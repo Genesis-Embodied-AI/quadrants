@@ -7,6 +7,7 @@ from quadrants.types.enums import AutodiffMode
 if TYPE_CHECKING:
     from quadrants._lib.core.quadrants_python import CompiledKernelData
     from quadrants.lang._fast_caching.args_hasher import LaunchArgSchemas
+    from quadrants.lang.kernel_arguments import ArgMetadata
 
 
 class KernelBatchedArgType(IntEnum):
@@ -45,10 +46,19 @@ ArgsHash: TypeAlias = tuple[int, ...]
 
 
 @dataclass(slots=True)
-class KernelLaunchContext:
-    """Hold one call's state through specialization selection, compilation, and launch.
+class KernelSpecializationLaunchContext:
+    """Supply the argument metadata and cache policy for one launch."""
 
-    Kernel.current_launch retains this object for inspection until the next call or runtime reset.
+    arg_metas: list["ArgMetadata"]
+    template_slot_locations: list[int]
+    mapping_cache_disabled: bool | None = None
+
+
+@dataclass(slots=True)
+class KernelLaunchContext:
+    """Hold one launch's state through specialization selection, compilation, and launch.
+
+    Kernel.current_launch retains this object for inspection until the next launch or runtime reset.
     """
 
     raise_on_templated_floats: bool = False

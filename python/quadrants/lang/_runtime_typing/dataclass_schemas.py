@@ -8,7 +8,7 @@ without modifying the user's class or its annotations.
 import dataclasses
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
-from dataclasses import _FIELD
+from dataclasses import _FIELD  # type: ignore[reportAttributeAccessIssue]
 from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
