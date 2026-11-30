@@ -73,7 +73,7 @@ class KernelSpecializationMapper:
         # ``Final`` validation runs then.
         self._mapping_cache_disabled: bool | None = None
 
-    def build_arguments_specialization_signature(
+    def build_argument_specialization_signatures(
         self,
         raise_on_templated_floats: bool,
         args: tuple[Any, ...],
@@ -157,7 +157,7 @@ class KernelSpecializationMapper:
         if nd_ids:
             args_hash = args_hash + tuple(nd_ids)
         # A Final-bearing argument disables this cache: reusing a cached specialization would skip
-        # ``build_arguments_specialization_signature()`` and
+        # ``build_argument_specialization_signatures()`` and
         # its per-launch ``validate_value_for_final_field_and_get_key`` revalidation. Final-free mappers are unaffected.
         cache_disabled = self._mapping_cache_disabled
         if cache_disabled is None:
@@ -185,7 +185,7 @@ class KernelSpecializationMapper:
         # data-oriented argument keeps the same identity.
         cache_disabled |= bool(nested_signatures)
         specialization_signature = (
-            self.build_arguments_specialization_signature(
+            self.build_argument_specialization_signatures(
                 raise_on_templated_floats, args, final_value_specialization_signature_by_value_id
             )
             + (cached_get_container_alias_key(args),)
