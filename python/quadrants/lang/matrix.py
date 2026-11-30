@@ -7,6 +7,7 @@ from typing import NoReturn, cast
 import numpy as np
 
 from quadrants._lib import core as qd_python_core
+from quadrants._lib.core.quadrants_python import DataTypeCxx
 from quadrants._lib.utils import qd_python_core as _qd_python_core
 from quadrants.lang import expr, impl, runtime_ops
 from quadrants.lang import ops as ops_mod
@@ -40,6 +41,7 @@ from quadrants.lang.util import (
     quadrants_scope,
     to_numpy_type,
     to_pytorch_type,
+    to_quadrants_type,
     warning,
 )
 from quadrants.types import primitive_types
@@ -265,7 +267,7 @@ class Matrix(QuadrantsOperations):
         if len(arr) == 0:
             self.ndim = 0
             self.n, self.m = 0, 0
-            self._entries = np.array([])
+            self._entries = np.array(arr, None if dt is None else to_numpy_type(dt))
             self.is_host_access = False
         elif isinstance(arr[0], Matrix):
             raise Exception("cols/rows required when using list of vectors")
@@ -288,6 +290,18 @@ class Matrix(QuadrantsOperations):
                 self._entries = np.array(arr, None if dt is None else to_numpy_type(dt))
                 self.is_host_access = False
 
+        if self.is_host_access:
+            first_accessor = self._accessors[0][0] if self.ndim == 2 else self._accessors[0]
+            if isinstance(first_accessor, SNodeHostAccess):
+                self._dtype = first_accessor.accessor.dtype
+            else:
+                self._dtype = first_accessor.ndarr.dtype
+        elif self._entries.dtype == np.object_:
+            # Static-loop casts can construct matrices of compiler expressions rather than numeric values.
+            self._dtype = _infer_array_dt(self._entries.ravel())
+        else:
+            self._dtype = to_quadrants_type(self._entries.dtype)
+
         if self.n * self.m > 144:
             warning(
                 f"Quadrants matrices/vectors with {self.n}x{self.m} > 144 entries are not suggested."
@@ -300,6 +314,11 @@ class Matrix(QuadrantsOperations):
                 UserWarning,
                 stacklevel=2,
             )
+
+    @property
+    def dtype(self) -> DataTypeCxx:
+        """Return the element compute dtype without reading element values or calling to_numpy()."""
+        return self._dtype
 
     def get_shape(self):
         if self.ndim == 1:
