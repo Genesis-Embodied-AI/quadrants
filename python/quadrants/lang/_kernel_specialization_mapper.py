@@ -78,6 +78,13 @@ class KernelSpecializationMapper:
         args: tuple[Any, ...],
         final_value_specialization_signature_by_value_id: FinalValueSpecializationSignatureCache | None = None,
     ) -> Key:
+        """Build a tuple of specialization signatures for the direct arguments using their current metadata.
+
+        Each argument contributes a signature describing the properties that affect kernel specialization. This is
+        only part of the full key: lookup() adds the container alias pattern and signatures for dataclasses nested
+        under data-oriented arguments. This method does not assign specialization identifiers or manage the mapping
+        cache.
+        """
         # Optional ndarray + None gets its own key: _build_argument_specialization_signature's NdarrayType branch reads
         # .shape and raises on None.
         return tuple(
@@ -104,6 +111,13 @@ class KernelSpecializationMapper:
         final_value_specialization_signature_by_value_id: FinalValueSpecializationSignatureCache | None = None,
         runtime_kernel=None,
     ) -> tuple[int, Key]:
+        """Select a specialization for this call and return (specialization_id, full_key).
+
+        When runtime_kernel is supplied, first update its dataclass metadata and this mapper's arguments and cache
+        eligibility. Reuse an eligible argument-identity cache entry when available. Otherwise, build the full key
+        from direct argument signatures, the container alias pattern, and nested dataclass signatures; find or assign
+        an identifier for that key, and cache the result when eligible. This method does not compile or launch kernels.
+        """
         if len(args) != self.num_args:
             raise TypeError(f"{self.num_args} argument(s) needed but {len(args)} provided.")
 
