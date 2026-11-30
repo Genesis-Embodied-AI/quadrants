@@ -155,11 +155,11 @@ def test_uint_max(dt, val):
     f = qd.field(dt, shape=N)
 
     @qd.kernel
-    def run(value: dt):
+    def run():
         for i in f:
-            f[i] = value
+            f[i] = dt(val)
 
-    run(val)
+    run()
     fs = f.to_numpy()
     for f in fs:
         assert f == val
