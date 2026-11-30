@@ -457,7 +457,7 @@ def dataclass_call_arguments(
     keywords: dict[str, Any],
     bound: bool = False,
 ) -> Iterator[None]:
-    """Use the arriving dataclasses' schemas while compiling an inlined call."""
+    """Use the arriving dataclasses' schemas while compiling a function call."""
     wrapper = cast("FuncBase", func.wrapper)
     original_arg_metas = wrapper.arg_metas
     declared_arg_metas = wrapper.orig_arguments
@@ -476,7 +476,13 @@ def dataclass_call_arguments(
         if isinstance(py_obj, type) and hasattr(py_obj, "_qd_underlying_dataclass"):
             schema = py_obj
         elif hasattr(type(py_obj), "__dataclass_fields__"):
-            schema = cached_infer_dataclass_schema(cast(DataclassInstance, py_obj), meta.name)
+            kernel_context = impl.get_runtime()._current_kernel_compile_context
+            schema_entry = kernel_context.current_pass.runtime_schema_by_id.get(id(py_obj)) if kernel_context else None
+            schema = (
+                schema_entry[0]
+                if schema_entry
+                else cached_infer_dataclass_schema(cast(DataclassInstance, py_obj), meta.name)
+            )
         elif is_dataclass_annotation(meta.annotation):
             raise QuadrantsRuntimeTypeError(
                 f"Argument {meta.name!r} requires a Python dataclass instance, got {type(py_obj).__name__}"

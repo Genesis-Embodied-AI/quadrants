@@ -35,7 +35,7 @@ It's of course very subjective, but some guidelines you could consider:
 
 ### Runtime member types
 
-Use `qd.RuntimeTyped` on a kernel or `qd.func` parameter to accept a Python dataclass instance without naming its concrete class:
+Use `qd.RuntimeTyped` on a kernel, `qd.func`, or `qd.real_func` parameter to accept a Python dataclass instance without naming its concrete class:
 
 ```python
 @dataclass
@@ -58,7 +58,7 @@ When migrating existing containers, array annotation options such as `boundary="
 
 A member may be `None`. You can test whether the member is present with [`qd.static(state.member is not None)`](static.md). Dataclasses may contain unsupported Python values, provided kernel code does not access those members.
 
-Dataclass arguments to `@qd.func` must be passed explicitly. If a parameter has a dataclass instance as its default, omitting that argument raises an error, regardless of its annotation. Passing the dataclass explicitly, by position or keyword, is supported. Ordinary scalar defaults remain supported.
+Dataclass arguments to `@qd.func` and `@qd.real_func` must be passed explicitly. If a parameter has a dataclass instance as its default, omitting that argument raises an error, regardless of its annotation. Passing the dataclass explicitly, by position or keyword, is supported. Ordinary scalar defaults remain supported.
 
 `dataclasses.dataclass` allows you to create structs containing:
 - ndarrays
@@ -125,6 +125,8 @@ def k2(s: Outer) -> None:
     s.inner.x[0] = 1.0
     s.y[0] = 2.0
 ```
+
+`@qd.real_func` also accepts runtime-typed dataclasses. Runtime members are passed as native function parameters; `Final` members remain compile-time constants. Unlike an inlined `@qd.func`, a real function passes all supported runtime members, including unused ones.
 
 ### Passing nested sub-structs to a `qd.func`
 

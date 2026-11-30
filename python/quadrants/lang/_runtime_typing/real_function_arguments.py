@@ -4,6 +4,7 @@ import dataclasses
 from collections.abc import Iterator
 from typing import TYPE_CHECKING, Any
 
+from quadrants.lang import impl
 from quadrants.lang._container_aliases import cached_get_container_alias_key
 from quadrants.lang._final.final_dataclass_fields import final_field_names
 from quadrants.lang._kernel_specialization_mapper_hotpath import (
@@ -15,7 +16,7 @@ from quadrants.lang._runtime_typing.types import (
 )
 from quadrants.lang.exception import QuadrantsRuntimeTypeError
 from quadrants.lang.kernel_arguments import ArgMetadata
-from quadrants.types import Template
+from quadrants.types import Template, buffer_view_type, ndarray_type, primitive_types
 
 if TYPE_CHECKING:
     from quadrants.lang.ast.ast_transformer_utils import KernelCompileContext
@@ -24,8 +25,6 @@ if TYPE_CHECKING:
 
 def build_real_function_dataclass_signature(func: "Func", py_args: tuple[Any, ...]) -> tuple[int, tuple[Any, ...]]:
     """Specialize a real function using its inferred schemas and container aliases."""
-    from quadrants.lang import impl
-
     signatures = tuple(
         _build_argument_specialization_signature(
             impl.current_cfg().raise_on_templated_floats, py_arg, arg_meta.annotation, arg_meta.name
@@ -78,12 +77,23 @@ def _collect_dataclass_members(
             yield from _collect_dataclass_members(
                 getattr(dataclass_instance, field.name), annotation, kernel_ctx, seen_members
             )
-        elif annotation is not Template and not isinstance(annotation, Template):
+        elif isinstance(annotation, buffer_view_type.BufferViewType):
+            value = binding.member_access_result
+            yield ndarray_type.NdarrayType(), value.arr
+            yield primitive_types.i32, value.offset
+            yield primitive_types.i32, value.size
+        elif (
+            annotation is not Template
+            and not isinstance(annotation, Template)
+            and getattr(dataclass_instance, field.name) is not None
+        ):
             yield annotation, binding.member_access_result
 
 
 def create_real_function_compile_context(caller: "KernelCompileContext") -> "KernelCompileContext":
     """Give a real function its own member bindings and unpruned native parameter list."""
+    # These modules import Func while initializing.
+    # pylint: disable=import-outside-toplevel
     from quadrants.lang._pruning import Pruning
     from quadrants.lang.ast.ast_transformer_utils import (
         KernelCompileContext,

@@ -259,7 +259,7 @@ class FunctionDefTransformer:
                 ctx.py_args[i] if ctx.py_args is not None else None,
             )
 
-        if ctx.is_real_function:
+        if ctx.is_real_function and any(dataclasses.is_dataclass(meta.annotation) for meta in ctx.func.arg_metas):
             compiling_callable.finalize_params()
             return
 

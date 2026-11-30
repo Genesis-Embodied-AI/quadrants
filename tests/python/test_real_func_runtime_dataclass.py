@@ -68,3 +68,34 @@ def test_real_func_runtime_dataclass_final() -> None:
 
     assert run(State(3, 2, set())) == 7
     assert run(State(4, 3, set())) == 13
+
+
+@test_utils.test(arch=qd.cpu)
+def test_real_func_runtime_dataclass_composite_members() -> None:
+    """Real functions pass matrices, structs, buffer views, and absent members using their inferred types."""
+
+    @dataclass
+    class State:
+        vector: object
+        record: object
+        view: object
+        absent: object
+
+    record_type = qd.types.struct(count=qd.i32)
+    array = qd.ndarray(qd.i32, shape=3)
+    array[1] = 11
+    state = State(qd.Vector([2, 3]), record_type(count=5), qd.BufferView(array, 1, 1), None)
+
+    @qd.real_func
+    def read(state: qd.RuntimeTyped) -> qd.i32:
+        if qd.static(state.absent is None):
+            return state.vector[0] + state.record.count + state.view[0]
+        return -1
+
+    @qd.kernel
+    def run(state: qd.RuntimeTyped) -> qd.i32:
+        return read(state)
+
+    assert run(state) == 18
+    array[1] = 13
+    assert run(state) == 20
