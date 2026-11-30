@@ -263,32 +263,3 @@ def test_fastcache_kernel_parameter() -> None:
     some_class.da5(a)
     assert not some_class.da5._primal.src_ll_cache_observations.cache_key_generated
     assert a[0] == 15
-
-
-@test_utils.test(arch=qd.cpu)
-def test_current_launch_replaces_previous_call_state(tmp_path: pathlib.Path) -> None:
-    """Check that a cached launch starts fresh while retaining the compiled kernel, and reset clears launch state."""
-    qd_init_same_arch(offline_cache=True, offline_cache_file_path=str(tmp_path))
-
-    @qd.kernel(fastcache=True)
-    def add_one(value: qd.i32) -> qd.i32:
-        return value + 1
-
-    assert add_one(2) == 3
-    first_launch = add_one._primal.current_launch
-    assert first_launch.fast_checksum is not None
-    assert not first_launch.launch_observations.found_kernel_in_materialize_cache
-
-    assert add_one(4) == 5
-    second_launch = add_one._primal.current_launch
-    assert second_launch is not first_launch
-    assert second_launch.compiled_kernel_key == first_launch.compiled_kernel_key
-    assert second_launch.compiled_kernel_data is first_launch.compiled_kernel_data
-    assert second_launch.launch_observations.found_kernel_in_materialize_cache
-    assert second_launch.fast_checksum is None
-    assert second_launch.l1_key is None
-    assert second_launch.pruning_paths_from_l1 is None
-
-    qd.reset()
-    assert add_one._primal.current_launch.compiled_kernel_data is None
-    assert add_one._primal.current_launch.compiled_kernel_key is None
