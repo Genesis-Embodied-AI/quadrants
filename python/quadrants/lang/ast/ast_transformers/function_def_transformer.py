@@ -259,6 +259,10 @@ class FunctionDefTransformer:
                 ctx.py_args[i] if ctx.py_args is not None else None,
             )
 
+        if ctx.is_real_function:
+            compiling_callable.finalize_params()
+            return
+
         register_runtime_dataclass_schemas(ctx)
         scalar_members, dataclass_members = collect_runtime_members_from_data_oriented_args(
             ctx.py_args, ctx.func.arg_metas

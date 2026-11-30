@@ -6,6 +6,12 @@ from quadrants._lib.core.quadrants_python import (
 )
 from quadrants._lib.core.quadrants_python import FunctionKey
 from quadrants.lang import impl, ops
+from quadrants.lang._runtime_typing.real_function_arguments import (
+    build_real_function_dataclass_signature,
+    collect_real_function_dataclass_arguments,
+    create_real_function_compile_context,
+)
+from quadrants.lang._runtime_typing.types import is_runtime_dataclass_schema
 from quadrants.lang.any_array import AnyArray
 from quadrants.lang.ast import (
     transform_tree,
@@ -74,13 +80,23 @@ class Func(FuncBase):
         if self.is_real_function:
             if current_kernel.autodiff_mode != _NONE:
                 raise QuadrantsSyntaxError("Real function in gradient kernels unsupported.")
-            instance_id, arg_spec_sigs = self.mapper.build_kernel_specialization_signature(
-                impl.current_cfg().raise_on_templated_floats, py_args
-            )
+            has_dataclass_args = any(is_runtime_dataclass_schema(meta.annotation) for meta in self.arg_metas)
+            if has_dataclass_args:
+                instance_id, arg_spec_sigs = build_real_function_dataclass_signature(self, py_args)
+                native_arguments = collect_real_function_dataclass_arguments(
+                    py_args, self.arg_metas, kernel_compile_context
+                )
+            else:
+                instance_id, arg_spec_sigs = self.mapper.build_kernel_specialization_signature(
+                    impl.current_cfg().raise_on_templated_floats, py_args
+                )
+                native_arguments = None
             key = FunctionKey(self.func.__name__, self.func_id, instance_id)
             if key.instance_id not in self.compiled:
-                self.do_compile(key=key, args=py_args, arg_spec_sigs=arg_spec_sigs)
-            return self.func_call_rvalue(key=key, args=py_args)
+                self.do_compile(
+                    key=key, args=py_args, arg_spec_sigs=arg_spec_sigs, isolate_dataclass_bindings=has_dataclass_args
+                )
+            return self.func_call_rvalue(key=key, args=py_args, native_arguments=native_arguments)
         tree, ctx = self.get_tree_and_ctx(
             is_kernel=False,
             py_args=py_args,
@@ -95,26 +111,29 @@ class Func(FuncBase):
 
         return ret
 
-    def func_call_rvalue(self, key: FunctionKey, args: tuple[Any, ...]) -> Any:
+    def func_call_rvalue(
+        self, key: FunctionKey, args: tuple[Any, ...], native_arguments: list[tuple[Any, Any]] | None = None
+    ) -> Any:
         # Skip the template args, e.g., |self|
         assert self.is_real_function
         non_template_args = []
         dbg_info = _qd_core.DebugInfo(impl.get_runtime().get_current_src_info())
-        for i, kernel_arg in enumerate(self.arg_metas):
-            anno = kernel_arg.annotation
+        if native_arguments is None:
+            native_arguments = [(meta.annotation, arg) for meta, arg in zip(self.arg_metas, args)]
+        for anno, argument in native_arguments:
             if anno is not Template and type(anno) is not template:
                 if id(anno) in primitive_types.type_ids:
-                    non_template_args.append(ops.cast(args[i], anno))
+                    non_template_args.append(ops.cast(argument, anno))
                 elif isinstance(anno, primitive_types.RefType):
-                    non_template_args.append(_qd_core.make_reference(args[i].ptr, dbg_info))
+                    non_template_args.append(_qd_core.make_reference(argument.ptr, dbg_info))
                 elif isinstance(anno, ndarray_type.NdarrayType):
-                    if not isinstance(args[i], AnyArray):
+                    if not isinstance(argument, AnyArray):
                         raise QuadrantsTypeError(
-                            f"Expected ndarray in the kernel argument for argument {kernel_arg.name}, got {args[i]}"
+                            f"Expected ndarray in the kernel argument for argument with annotation {anno}, got {argument}"
                         )
-                    non_template_args += _qd_core.get_external_tensor_real_func_args(args[i].ptr, dbg_info)
+                    non_template_args += _qd_core.get_external_tensor_real_func_args(argument.ptr, dbg_info)
                 else:
-                    non_template_args.append(args[i])
+                    non_template_args.append(argument)
         non_template_args = impl.make_expr_group(non_template_args)
         compiling_callable = impl.get_runtime().compiling_callable
         assert compiling_callable is not None
@@ -137,11 +156,24 @@ class Func(FuncBase):
             return ret[0]
         return tuple(ret)
 
-    def do_compile(self, key: FunctionKey, args: tuple[Any, ...], arg_spec_sigs: tuple[Any, ...]) -> None:
+    def do_compile(
+        self,
+        key: FunctionKey,
+        args: tuple[Any, ...],
+        arg_spec_sigs: tuple[Any, ...],
+        isolate_dataclass_bindings: bool = False,
+    ) -> None:
         """
         only for real func
         """
+        runtime = impl.get_runtime()
+        caller_context = runtime._current_kernel_compile_context
+        assert caller_context is not None
+        function_context = (
+            create_real_function_compile_context(caller_context) if isolate_dataclass_bindings else caller_context
+        )
         tree, ctx = self.get_tree_and_ctx(
+            kernel_compile_context=function_context,
             is_kernel=False,
             py_args=args,
             arg_spec_sigs=arg_spec_sigs,
@@ -153,8 +185,13 @@ class Func(FuncBase):
             old_callable = impl.get_runtime().compiling_callable
             impl.get_runtime()._compiling_callable = fn
             ctx.ast_builder = fn.ast_builder()
-            transform_tree(tree, ctx)
-            impl.get_runtime()._compiling_callable = old_callable
+            old_context = runtime._current_kernel_compile_context
+            runtime._current_kernel_compile_context = function_context
+            try:
+                transform_tree(tree, ctx)
+            finally:
+                runtime._current_kernel_compile_context = old_context
+                runtime._compiling_callable = old_callable
 
         self.cxx_function_by_id[key.instance_id] = fn
         self.compiled[key.instance_id] = func_body
