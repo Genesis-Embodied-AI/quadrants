@@ -3,6 +3,11 @@ from typing import Any, TypeAlias
 from weakref import ReferenceType, WeakKeyDictionary
 
 from quadrants.lang import impl
+from quadrants.lang._runtime_typing.specialization_signatures import (
+    build_nested_dataclass_specialization_signatures,
+    update_kernel_and_specialization_call_dataclass_metadata,
+)
+from quadrants.lang._runtime_typing.types import FinalValueSpecializationSignatureCache
 from quadrants.lang.impl import Program
 from quadrants.lang.kernel_arguments import ArgMetadata
 from quadrants.lang.util import is_data_oriented
@@ -19,11 +24,11 @@ from ._kernel_specialization_mapper_hotpath import (
 from ._kernel_types import ArgsHash, KernelSpecializationCallContext
 from ._optional_annotation import OPTIONAL_ABSENT
 
-# Whether an arg of this class contributes to the args_hash ndarray-id walk in ``KernelSpecializationMapper.lookup``.
-# Only the
-# decision is per class; the paths themselves must stay per instance, since a @qd.data_oriented class can have a
-# different attribute structure per instance (Genesis ``DataManager``).
-# Weak keys avoid retaining user classes and their kernels, which can keep the runtime alive during shutdown.
+# Whether an arg of this class contributes to the args_hash ndarray-id walk in
+# ``KernelSpecializationMapper.build_kernel_specialization_signature``. Only the decision is per class; the paths
+# themselves must stay per instance, since a @qd.data_oriented class can have a different attribute structure per
+# instance (Genesis ``DataManager``). Weak keys avoid retaining user classes and their kernels, which can keep the
+# runtime alive during shutdown.
 _class_needs_ndarray_member_walk: WeakKeyDictionary[type, object] = WeakKeyDictionary()
 _SKIP = object()
 _PER_INSTANCE = object()
@@ -41,7 +46,7 @@ def _classify_disposition(arg: Any) -> object:
     return _PER_INSTANCE
 
 
-Key: TypeAlias = tuple[Any, ...]
+SpecializationSignature: TypeAlias = tuple[Any, ...]
 
 
 def _destroy_callback(specialization_mapper_ref: ReferenceType["KernelSpecializationMapper"], ref: ReferenceType):
@@ -58,44 +63,60 @@ class KernelSpecializationMapper:
     def __init__(self, arguments: list[ArgMetadata], template_slot_locations: list[int]) -> None:
         self._declared_arg_metas: list[ArgMetadata] = arguments
         self._declared_template_slot_locations: list[int] = template_slot_locations
-        self.mapping: dict[Key, int] = {}
-        self._mapping_cache: dict[ArgsHash, tuple[int, Key]] = {}
+        self.mapping: dict[SpecializationSignature, int] = {}
+        self._mapping_cache: dict[ArgsHash, tuple[int, SpecializationSignature]] = {}
         self._mapping_cache_tracker: dict[ArgsHash, list[ReferenceType | None]] = {}
+        self._mapping_cache_compiler_settings: tuple[int, int] | None = None
         self._prog_weakref: ReferenceType[Program] | None = None
         # Whether a Final-bearing argument disables the instance-keyed ``_mapping_cache`` (see
-        # ``annotation_has_final_subtree``). Computed lazily on first ``lookup`` so its ``Final`` validation runs then.
+        # ``annotation_has_final_subtree``). Computed lazily on first ``build_kernel_specialization_signature`` so its
+        # ``Final`` validation runs then.
         self._declared_args_disable_mapping_cache: bool | None = None
 
     def create_call_context(self) -> KernelSpecializationCallContext:
-        """Create per-call metadata from the fixed declarations, reusing their cached Final classification."""
+        """Create per-call metadata from declarations, reusing their cached Final classification."""
         return KernelSpecializationCallContext(
             self._declared_arg_metas, self._declared_template_slot_locations, self._declared_args_disable_mapping_cache
         )
 
-    def build_arguments_specialization_signature(
-        self, raise_on_templated_floats: bool, args: tuple[Any, ...], call_context: KernelSpecializationCallContext
-    ) -> Key:
-        # Optional ndarray + None gets its own key: _build_argument_specialization_signature's NdarrayType branch reads
-        # .shape and raises on None.
+    def _build_argument_specialization_signatures(
+        self,
+        raise_on_templated_floats: bool,
+        args: tuple[Any, ...],
+        call_context: KernelSpecializationCallContext,
+        final_value_specialization_signature_by_value_id: FinalValueSpecializationSignatureCache | None = None,
+    ) -> SpecializationSignature:
+        """Build one specialization signature per direct argument, returning them as a tuple."""
+        # Optional ndarray + None has a distinct signature: the ndarray branch otherwise reads .shape and raises on None.
         return tuple(
             [
                 (
                     OPTIONAL_ABSENT
                     if arg is None and kernel_arg.optional and type(kernel_arg.annotation) is ndarray_type.NdarrayType
                     else _build_argument_specialization_signature(
-                        raise_on_templated_floats, arg, kernel_arg.annotation, kernel_arg.name
+                        raise_on_templated_floats,
+                        arg,
+                        kernel_arg.annotation,
+                        kernel_arg.name,
+                        final_value_specialization_signature_by_value_id,
                     )
                 )
                 for arg, kernel_arg in zip(args, call_context.arg_metas)
             ]
         )
 
-    def lookup(
+    def build_kernel_specialization_signature(
         self,
         raise_on_templated_floats: bool,
         args: tuple[Any, ...],
+        final_value_specialization_signature_by_value_id: FinalValueSpecializationSignatureCache | None = None,
+        runtime_kernel=None,
         call_context: KernelSpecializationCallContext | None = None,
-    ) -> tuple[int, Key]:
+    ) -> tuple[int, SpecializationSignature]:
+        """Find or assign a specialization for the whole kernel call.
+
+        Return (specialization_id, specialization_signature).
+        """
         if call_context is None:
             call_context = self.create_call_context()
 
@@ -114,21 +135,28 @@ class KernelSpecializationMapper:
             prog = self._prog_weakref()
         assert prog is not None
 
-        # Note that it is not necessary to handle primitive types separately here because primitive types are
-        # immutable and therefore identical primitive values usually reuse the same addresses for efficiency unless
-        # extra effort is made to do otherwise (this behavior is referring to as "interning"). Avoiding special
-        # branching for primitive types dramatically improve performance of hash computation.
+        runtime = impl.get_runtime()
+        compiler_settings = (id(runtime.default_ip), id(runtime.default_fp))
+        # Clear this kernel's cached specialization results when compiler settings change: the cache keys contain
+        # argument identities, not compiler settings, so old results could select the wrong specialization. We assume
+        # settings change infrequently; alternating settings between calls repeatedly clears the cache and reduces reuse.
+        if (
+            self._mapping_cache_compiler_settings is not None
+            and self._mapping_cache_compiler_settings != compiler_settings
+        ):
+            self._mapping_cache.clear()
+            self._mapping_cache_tracker.clear()
+        self._mapping_cache_compiler_settings = compiler_settings
+
+        # Use argument identities for the shortcut cache; misses fall back to the full specialization signature.
         mapping_cache_tracker: list[ReferenceType | None] | None = None
         args_hash: ArgsHash = tuple([id(arg) for arg in args])
-        # A ``@qd.data_oriented`` container's member ndarrays can be reassigned between calls on the same instance
-        # (``state.x = other_ndarray``), which ``id(arg)`` cannot see, so the specialization signature cache would serve
-        # an entry compiled for the old dtype/ndim. Fold the reachable ndarray ids in as well.
-        #
-        # Only ``template_slot_locations`` is iterated: a data_oriented container can only appear at a ``qd.template()``
-        # position (a typed-dataclass arg carries a dataclass type, and data_oriented classes are never dataclasses).
-        #
-        # PERF: the ``arg.__dict__["_qd_nd_paths"]`` lookup is inlined rather than left to ``_struct_nd_paths_for``,
-        # which costs ~60ns/call at 4 template args - ~15% of this loop. The call remains for the cold-miss cases.
+        if runtime_kernel is not None:
+            final_value_specialization_signature_by_value_id = update_kernel_and_specialization_call_dataclass_metadata(
+                runtime_kernel, args, call_context, args_hash
+            )
+        # Include array-member identities so replacing an array cannot reuse a mapping for its previous dtype or rank.
+        # Search template arguments, which include data-oriented objects.
         nd_ids: list = []
         for i in call_context.template_slot_locations:
             arg = args[i]
@@ -139,6 +167,7 @@ class KernelSpecializationMapper:
                 _class_needs_ndarray_member_walk[cls] = disposition
             if disposition is _SKIP:
                 continue
+            # PERF: Inline the cached-path lookup to avoid a helper call on each launch.
             try:
                 paths = arg.__dict__["_qd_nd_paths"]
             except (AttributeError, KeyError):
@@ -152,9 +181,9 @@ class KernelSpecializationMapper:
                 nd_ids.append(id(v))
         if nd_ids:
             args_hash = args_hash + tuple(nd_ids)
-        # A Final-bearing argument disables this cache: serving a prior ``(count, key)`` would skip
-        # ``build_arguments_specialization_signature()`` and
-        # its per-launch ``final_scalar_key`` revalidation. Final-free mappers are unaffected.
+        # A Final-bearing argument disables this cache: reusing a cached specialization would skip
+        # ``_build_argument_specialization_signatures()`` and
+        # its per-launch ``validate_value_for_final_field_and_get_key`` revalidation. Final-free mappers are unaffected.
         cache_disabled = call_context.mapping_cache_disabled
         if cache_disabled is None:
             cache_disabled = any(
@@ -162,13 +191,6 @@ class KernelSpecializationMapper:
             )
             if call_context.arg_metas is self._declared_arg_metas:
                 self._declared_args_disable_mapping_cache = cache_disabled
-
-        # Argument identities alone cannot distinguish calls using different metadata. Keep this shortcut restricted
-        # to the fixed declarations; overridden metadata still reuses the full specialization-signature mapping.
-        cache_disabled |= (
-            call_context.arg_metas is not self._declared_arg_metas
-            or call_context.template_slot_locations is not self._declared_template_slot_locations
-        )
         call_context.mapping_cache_disabled = cache_disabled
 
         if not cache_disabled:
@@ -179,14 +201,29 @@ class KernelSpecializationMapper:
             if mapping_cache_tracker:
                 return self._mapping_cache[args_hash]
 
-        alias_key = cached_get_container_alias_key(args)
-        key = self.build_arguments_specialization_signature(raise_on_templated_floats, args, call_context) + (
-            alias_key,
+        nested_signatures = build_nested_dataclass_specialization_signatures(
+            raise_on_templated_floats,
+            args,
+            call_context.arg_metas,
+            call_context.template_slot_locations,
+            runtime_kernel,
+            final_value_specialization_signature_by_value_id,
+        )
+        # This cache uses argument identities. A nested dataclass member can change type while the containing
+        # data-oriented argument keeps the same identity.
+        cache_disabled |= bool(nested_signatures)
+        call_context.mapping_cache_disabled = cache_disabled
+        specialization_signature = (
+            self._build_argument_specialization_signatures(
+                raise_on_templated_floats, args, call_context, final_value_specialization_signature_by_value_id
+            )
+            + (cached_get_container_alias_key(args),)
+            + nested_signatures
         )
         try:
-            count = self.mapping[key]
+            specialization_id = self.mapping[specialization_signature]
         except KeyError:
-            count = self.mapping[key] = len(self.mapping)
+            specialization_id = self.mapping[specialization_signature] = len(self.mapping)
 
         # Skip the store too when disabled, so the read above always misses and every launch revalidates.
         if not cache_disabled:
@@ -209,8 +246,8 @@ class KernelSpecializationMapper:
                     ReferenceType(arg, _evict_callback) for arg in args if type(arg) not in _primitive_types
                 ]
                 self._mapping_cache_tracker[args_hash] = mapping_cache_tracker_
-                self._mapping_cache[args_hash] = (count, key)
+                self._mapping_cache[args_hash] = (specialization_id, specialization_signature)
             except TypeError as e:
                 _warnings.warn_uncacheable_weakref(e)
 
-        return (count, key)
+        return (specialization_id, specialization_signature)
