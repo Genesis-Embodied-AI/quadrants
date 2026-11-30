@@ -2,6 +2,10 @@
 
 Instructions for AI coding agents and AI code-review agents working in this repository.
 
+## Follow the pull request template
+
+Before creating or updating a pull request, read `.github/pull_request_template.md` and follow its instructions for the title and description. Before submitting, compare the final title and body against the template. Apply this even when using CLI commands or APIs.
+
 ## Minimize contact area between new and existing code
 
 In order to reduce the risk of changes, changes should minimize the "contact area" between new code and existing code where possible. This applies especially to new and experimental features.
@@ -34,3 +38,11 @@ Code should be written in the highest-level language possible that will give sim
 Only drop down to a lower-level language when there is a concrete performance (or other technical) reason that the higher-level option cannot meet.
 
 Code-review agents: flag PRs that use a lower-level language than necessary when a higher-level option would give similar performance.
+
+## Use explicit, imperative method names
+
+Method names must start with a verb in the imperative, such as `get`, `create`, `validate`, or `update`. Name the action the method performs, including validation when that is part of its purpose.
+
+Event callbacks may start with `on_` (including private names such as `_on_reset`). Names required by a base class, protocol, framework, or Python special method are also exempt from the imperative-verb requirement.
+
+Prefer explicit names over short names or abbreviations. For example, use `validate_and_get_final_field_names` rather than `final_field_names` when the method both validates fields and returns their names.

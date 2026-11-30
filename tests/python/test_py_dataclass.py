@@ -1235,17 +1235,22 @@ def test_substruct_deep_nesting() -> None:
 
 @pytest.mark.parametrize("use_slots", [False, True])
 @test_utils.test()
-def test_template_mapper_cache(use_slots, monkeypatch):
-    # Mock '_extract_arg' to track the number of (recursive) calls
+def test_kernel_specialization_mapper_cache(use_slots, monkeypatch):
+    # Mock '_build_argument_specialization_signature' to track the number of (recursive) calls
     counter = 0
-    _extract_arg_orig = qd.lang._template_mapper_hotpath._extract_arg
+    _build_argument_specialization_signature_orig = (
+        qd.lang._kernel_specialization_mapper_hotpath._build_argument_specialization_signature
+    )
 
-    def _extract_arg(*args, **kwargs):
+    def _build_argument_specialization_signature(*args, **kwargs):
         nonlocal counter
         counter += 1
-        return _extract_arg_orig(*args, **kwargs)
+        return _build_argument_specialization_signature_orig(*args, **kwargs)
 
-    monkeypatch.setattr("quadrants.lang._template_mapper_hotpath._extract_arg", _extract_arg)
+    monkeypatch.setattr(
+        "quadrants.lang._kernel_specialization_mapper_hotpath._build_argument_specialization_signature",
+        _build_argument_specialization_signature,
+    )
 
     @dataclass(frozen=True, slots=use_slots)
     class MyStruct:
@@ -3212,9 +3217,10 @@ def test_pruning_iterate_function_no_iterate() -> None:
 def test_dataclass_with_template_emits_deprecation_warning():
     """A frozen ``@dataclasses.dataclass`` passed into a ``qd.Template``-annotated kernel parameter must emit a
     ``DeprecationWarning`` at materialize time. The pattern was never an intentional Quadrants pattern (the template
-    walker happens to handle dataclass-shaped objects, but the supported annotation is the dataclass type itself).
-    The warning is emitted from ``Kernel.materialize`` after the cache-hit early return, so it fires once per
-    (kernel, spec-key) and stays off the steady-state launch hot path. See ``compound_types.md`` Overview."""
+    walker happens to handle dataclass-shaped objects, but the supported annotation is the dataclass type itself). The
+    warning is emitted from ``Kernel.materialize`` after the cache-hit early return, so it fires once per (kernel,
+    specialization signature) and stays off the steady-state launch hot path. See ``compound_types.md`` Overview.
+    """
 
     @dataclass(frozen=True)
     class Foo:
@@ -3458,14 +3464,14 @@ def test_frozen_dataclass_passed_to_multiple_ancestor_annotations():
 # ``@dataclasses.dataclass`` config as ``typing.Final[T]`` to signal that the field's value must be baked as a
 # compile-time constant. Unlike ``@qd.data_oriented`` + ``qd.Template`` for static configs, this does not require
 # opting the whole class into the data_oriented machinery or paying the associated per-launch overhead in
-# ``_class_needs_ndarray_member_walk`` in ``TemplateMapper.lookup``.
+# ``_class_needs_ndarray_member_walk`` in ``KernelSpecializationMapper.lookup``.
 #
 # Semantics:
 # - ``config.field`` accessed inside a kernel body resolves at AST-build time to the actual Python value baked into
 #   ``config``. ``qd.static(config.field)`` therefore works, as does ``if qd.static(config.flag): ...`` dead-branch
 #   elimination.
-# - The value of every ``Final[T]`` field is folded into the template mapper's spec key; two configs that differ on
-#   any Final field compile distinct kernels.
+# - The value of every ``Final[T]`` field is folded into the template mapper's specialization signature; two configs
+#   that differ on any Final field compile distinct kernels.
 # - Final fields are NOT declared as runtime scalar kernel args and are NOT pushed into the launch context.
 # - Fields without ``Final`` retain the current typed-dataclass behavior (declared as runtime scalar / ndarray kernel
 #   args and passed at launch time). Mixing Final and non-Final fields in the same dataclass is supported.
@@ -3508,8 +3514,9 @@ def test_final_field_bakes_as_compile_time_constant_via_qd_static():
 @test_utils.test()
 def test_final_field_value_change_triggers_recompilation():
     """Two ``SimConfig`` instances with different Final-field values must compile as distinct kernels - the Final
-    field's value has to be part of the template mapper spec key, otherwise the second launch would reuse the
-    first's baked-in constant and produce the wrong output."""
+    field's value has to be part of the template mapper specialization signature, otherwise the second launch would
+    reuse the first's baked-in constant and produce the wrong output.
+    """
     from typing import Final
 
     @dataclass(frozen=True)
@@ -3558,9 +3565,10 @@ def test_final_and_non_final_fields_mix():
 @test_utils.test()
 def test_final_field_identical_values_share_compiled_kernel():
     """Kernel caching correctness: two ``SimConfig`` instances with the same Final-field value must reuse the same
-    compiled kernel. Two consecutive launches with equal Final values keep ``template_mapper.mapping`` size at 1;
-    a third launch with a different value grows it to 2. Guards against accidentally hashing the *instance* rather
-    than the *value* in the spec key."""
+    compiled kernel. Two consecutive launches with equal Final values keep ``mapper.mapping`` size at 1; a
+    third launch with a different value grows it to 2. Guards against accidentally hashing the *instance* rather than
+    the *value* in the specialization signature.
+    """
     from typing import Final
 
     @dataclass(frozen=True)
@@ -3741,7 +3749,8 @@ def test_mutable_ancestor_of_nested_final_field_is_rejected():
     """Every dataclass on the path down to a ``Final`` leaf must be non-reassignable, not just its direct carrier.
 
     A frozen ``Inner`` holding ``n: Final[int]`` protects ``inner.n``, but a mutable ``Outer`` holding ``child: Inner``
-    still allows ``outer.child = Inner(n=9)``. ``TemplateMapper.lookup`` memoises the specialisation on the top-level
+    still allows ``outer.child = Inner(n=9)``. ``KernelSpecializationMapper.lookup`` memoises the specialisation on the
+    top-level
     ``id(arg)``, so re-launching with that same ``outer`` would silently reuse the kernel compiled with the previous
     child's baked constant and produce results for the old value. Reject the mutable ancestor instead."""
     from typing import Final
@@ -3785,9 +3794,9 @@ def test_mutable_ancestor_of_nested_final_field_is_rejected():
     ):
         final_field_names(MutableMid)
 
-    # A frozen top level does not launder a mutable class further down: the spec-key walk validates each nested
-    # dataclass type it descends into, so the error still surfaces on the first launch rather than silently baking a
-    # value that ``top.mid.child = Inner(n=9)`` could change.
+    # A frozen top level does not launder a mutable class further down: the specialization signature walk validates each
+    # nested dataclass type it descends into, so the error still surfaces on the first launch rather than silently
+    # baking a value that ``top.mid.child = Inner(n=9)`` could change.
     @qd.kernel
     def k_deep(t: FrozenTop, out: qd.types.NDArray[qd.i32, 1]):
         v = qd.static(t.mid.child.n)
@@ -4000,7 +4009,8 @@ def test_final_float_field_honors_raise_on_templated_floats():
     the same way a ``qd.Template`` float does.
 
     Note this is deliberately *stricter* than the ``@qd.data_oriented`` pattern ``Final`` replaces: a float member of
-    a data_oriented template arg currently bypasses the guard, because ``_extract_arg``'s data_oriented branch returns
+    a data_oriented template arg currently bypasses the guard, because ``_build_argument_specialization_signature``'s
+    data_oriented branch returns
     ``weakref.ref(arg)`` before reaching the float check. That gap is pre-existing and out of scope here; the point of
     this test is that the new annotation does not inherit it."""
     from typing import Final
@@ -4027,7 +4037,7 @@ def test_final_float_field_honors_raise_on_templated_floats():
 
 
 @test_utils.test()
-def test_final_float_cached_spec_key_revalidated_after_reinit():
+def test_final_float_cached_specialization_signature_revalidated_after_reinit():
     """Revalidate a reused config after qd.init enables raise_on_templated_floats."""
     from typing import Final
 
@@ -4050,10 +4060,11 @@ def test_final_float_cached_spec_key_revalidated_after_reinit():
     cfg = Cfg(dt=0.5, n=3)
 
     # First launch with the option OFF: compiles fine. A Final-bearing config is deliberately never cached, so the
-    # instance carries no ``_qd_spec_key`` to short-circuit (and thus bypass a guard) on later launches.
+    # instance carries no ``_qd_spec_sig`` to short-circuit (and thus bypass a guard) on later launches.
     qd.init(arch=getattr(qd, arch_name))
     run(cfg)
-    assert not hasattr(cfg, "_qd_spec_key")  # Final-bearing config is never cached; every launch recomputes+revalidates
+    # Final-bearing config is never cached; every launch recomputes+revalidates
+    assert not hasattr(cfg, "_qd_spec_sig")
 
     # Re-initialise with the option ON and reuse the SAME instance: the recompute must re-run the guard.
     qd.init(arch=getattr(qd, arch_name), raise_on_templated_floats=True)
@@ -4359,8 +4370,8 @@ def test_final_scalar_key_distinguishes_signed_zero_and_nan_payloads():
     assert final_scalar_key(et.A) != final_scalar_key(eo.A)
 
     # Even with identical name AND value, two dynamically recreated (behavior-free) classes have genuinely distinct
-    # members - for a plain ``Enum``, ``First.A != Second.A`` - so a kernel branching on ``cfg.mode == First.A``
-    # needs distinct specializations. ``module``/``qualname``/name/value are all identical, so the key adds a per-class
+    # members - for a plain ``Enum``, ``First.A != Second.A`` - so a kernel branching on ``cfg.mode == First.A`` needs
+    # distinct specializations. ``module``/``qualname``/name/value are all identical, so the key adds a per-class
     # identity token (a ``_ClassRef`` in-process, a non-recyclable ``_dynamic_class_serial`` offline) for such
     # non-uniquely-identifiable classes to keep them apart.
     first, second = _make_enum(1), _make_enum(1)
@@ -4393,7 +4404,7 @@ def test_final_scalar_key_distinguishes_signed_zero_and_nan_payloads():
         final_scalar_key(Arbitrary("a"))
 
     # An enum whose member value is mutable/unsupported (e.g. a ``list``) is rejected too, since the value is routed
-    # through ``final_scalar_key`` and a mutable value could silently change under the cached spec key.
+    # through ``final_scalar_key`` and a mutable value could silently change under the cached specialization signature.
     class ListValued(enum.Enum):
         A = [1, 2, 3]
 
@@ -4724,7 +4735,7 @@ def test_final_float_signed_zero_keys_distinct_kernels():
 
 
 @test_utils.test()
-def test_final_key_field_name_does_not_shadow_internal_spec_key_cache():
+def test_final_key_field_name_does_not_shadow_internal_specialization_signature_cache():
     """A user field named _key must not hide changes to Final constants from kernel selection.
 
     Internal instance caches use the _qd_ prefix to avoid collisions with user fields.
@@ -4753,10 +4764,11 @@ def test_final_key_field_name_does_not_shadow_internal_spec_key_cache():
 
 @test_utils.test()
 def test_final_subtree_has_final_fields_predicate():
-    """``subtree_has_final_fields`` gates the per-instance spec-key / offline-repr caches. It must report a ``Final``
-    field anywhere in the *transitive* dataclass subtree, so a Final-free dataclass keeps caching (untouched hot path)
-    while any Final-bearing one - even one reaching a ``Final`` leaf only through a nested dataclass - is forced to
-    recompute and revalidate each launch."""
+    """``subtree_has_final_fields`` gates the per-instance specialization signature / offline-repr caches. It must
+    report a ``Final`` field anywhere in the *transitive* dataclass subtree, so a Final-free dataclass keeps caching
+    (untouched hot path) while any Final-bearing one - even one reaching a ``Final`` leaf only through a nested
+    dataclass - is forced to recompute and revalidate each launch.
+    """
     from typing import Final
 
     from quadrants.lang._final.final_dataclass_fields import (
@@ -5448,7 +5460,8 @@ def test_final_enum_key_incorporates_full_member_map():
 
 @test_utils.test()
 def test_final_outer_mapping_cache_disabled_for_final_bearing_arg():
-    """``TemplateMapper.lookup`` keeps an instance-keyed ``(count, key)`` cache that returns the prior result for the
+    """``KernelSpecializationMapper.lookup`` keeps an instance-keyed ``(count, key)`` cache that returns the prior
+    result for the
     same live argument *before* calling ``extract()``. For a Final-bearing argument that would bypass
     ``final_scalar_key``'s per-launch revalidation - so a launch could reuse the specialization compiled before a
     ``Final`` value's class was monkey-patched behaviorful. This cache is therefore disabled for any mapper carrying a
@@ -5457,14 +5470,14 @@ def test_final_outer_mapping_cache_disabled_for_final_bearing_arg():
     import enum
     from typing import Final
 
-    from quadrants.lang._template_mapper import TemplateMapper
+    from quadrants.lang._kernel_specialization_mapper import KernelSpecializationMapper
     from quadrants.lang.kernel_arguments import ArgMetadata
 
     @dataclass(frozen=True)
     class Plain:
         a: int
 
-    plain_mapper = TemplateMapper([ArgMetadata(Plain, "p")], [])
+    plain_mapper = KernelSpecializationMapper([ArgMetadata(Plain, "p")], [])
     p = Plain(a=1)
     plain_mapper.lookup(False, (p,))
     plain_mapper.lookup(False, (p,))
@@ -5478,7 +5491,7 @@ def test_final_outer_mapping_cache_disabled_for_final_bearing_arg():
     class Cfg:
         mode: Final[Mode]
 
-    final_mapper = TemplateMapper([ArgMetadata(Cfg, "cfg")], [])
+    final_mapper = KernelSpecializationMapper([ArgMetadata(Cfg, "cfg")], [])
     cfg = Cfg(mode=Mode.A)
     final_mapper.lookup(False, (cfg,))  # clean enum accepted on the first launch
     assert not final_mapper._mapping_cache, "a Final-bearing mapper must not populate the instance-keyed cache"

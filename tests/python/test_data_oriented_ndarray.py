@@ -199,10 +199,12 @@ def test_data_oriented_ndarray_reassign_same_shape():
 
 
 # ---------------------------------------------------------------------------
-# 7. Mutation cross-shape: reassign ndarray attribute to a *different-dtype* ndarray. The template-mapper specialisation
-#    key (in ``_template_mapper_hotpath._extract_arg``) returns ``weakref.ref(arg)`` for ``is_data_oriented(arg)``; it
-#    does NOT descend into ndarray children to compute a dtype/ndim-dependent spec key. So a reassignment to a different
-#    dtype on an unchanged instance id must still re-specialise.
+# 7. Mutation cross-shape: reassign ndarray attribute to a *different-dtype* ndarray. The template-mapper specialization
+#    signature (in ``_kernel_specialization_mapper_hotpath._build_argument_specialization_signature``) returns
+# ``weakref.ref(arg)`` for
+#    ``is_data_oriented(arg)``; it does NOT descend into ndarray children to compute a dtype/ndim-dependent
+#    specialization signature. So a reassignment to a different dtype on an unchanged instance id must still
+#    re-specialise.
 # ---------------------------------------------------------------------------
 
 
@@ -233,9 +235,9 @@ def test_data_oriented_ndarray_reassign_different_dtype():
 
 
 # ---------------------------------------------------------------------------
-# 8. Distinct instances of same class -> spec-key behaviour. Documents that today each fresh instance triggers a
-#    recompile (because the spec key is ``weakref.ref(arg)`` identity). This is a perf concern, not a correctness one.
-#    We assert correctness here; the recompile count is documented as a perf note.
+# 8. Distinct instances of same class -> specialization signature behaviour. Documents that today each fresh instance
+#    triggers a recompile (because the specialization signature is ``weakref.ref(arg)`` identity). This is a perf
+#    concern, not a correctness one. We assert correctness here; the recompile count is documented as a perf note.
 # ---------------------------------------------------------------------------
 
 
@@ -699,8 +701,8 @@ def test_data_oriented_ndarray_via_func():
 
 # ---------------------------------------------------------------------------
 # 18. Reassign ndarray to a *different ndim* on the same data_oriented instance. Complementary to test 7 (different-
-#     dtype). Spec key must change so a 2D-specialised kernel is not reused for a 1D ndarray. Pins the Gap A fix from
-#     the dtype side.
+#     dtype). Specialization signature must change so a 2D-specialised kernel is not reused for a 1D ndarray. Pins the
+#     Gap A fix from the dtype side.
 # ---------------------------------------------------------------------------
 
 
@@ -734,8 +736,8 @@ def test_data_oriented_ndarray_reassign_different_ndim():
 
 
 # ---------------------------------------------------------------------------
-# 19. Spec-key descent for nested data_oriented + ndarray reassign at the leaf. Confirms the recursive walker in
-#     ``_collect_struct_nd_descriptors`` reaches through nested data_oriented.
+# 19. Specialization signature descent for nested data_oriented + ndarray reassign at the leaf. Confirms the recursive
+#     walker in ``_collect_struct_nd_descriptors`` reaches through nested data_oriented.
 # ---------------------------------------------------------------------------
 
 
@@ -774,9 +776,9 @@ def test_data_oriented_nested_ndarray_reassign_different_dtype():
 
 
 # ---------------------------------------------------------------------------
-# 20. No spec-key regression for data_oriented containers WITHOUT ndarrays. The Gap A fix prepends ndarray descriptors
-#     only when ndarrays are present; otherwise the original ``weakref.ref(arg)`` spec key is preserved (one spec per
-#     instance). This test pins the no-ndarray case.
+# 20. No specialization signature regression for data_oriented containers WITHOUT ndarrays. The Gap A fix prepends
+#     ndarray descriptors only when ndarrays are present; otherwise the original ``weakref.ref(arg)`` specialization
+#     signature is preserved (one spec per instance). This test pins the no-ndarray case.
 # ---------------------------------------------------------------------------
 
 
@@ -1332,7 +1334,8 @@ def test_data_oriented_nested_primitive_via_qd_func_distinguishes_cache_key(tmp_
 # ---------------------------------------------------------------------------
 # 23. @qd.data_oriented holding a qd.Tensor wrapper around an ndarray.
 #
-# Both ``_build_struct_nd_paths`` and ``_collect_struct_nd_descriptors`` in ``_template_mapper_hotpath.py`` have an ``if
+# Both ``_build_struct_nd_paths`` and ``_collect_struct_nd_descriptors`` in ``_kernel_specialization_mapper_hotpath.py``
+# have an ``if
 # type(v) in _TENSOR_WRAPPER_TYPES: v = v._unwrap()`` branch that the rest of the file doesn't exercise (every other test
 # attaches a bare ``qd.ndarray``). This test covers that unwrap path for the ndarray-backed wrapper: the struct-walker
 # should treat ``state.a`` as if it were a bare ndarray (paths cached on the class, shape descriptors collected from the

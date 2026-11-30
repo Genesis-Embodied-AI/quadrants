@@ -42,7 +42,10 @@ from quadrants.lang import impl, runtime_ops
 # construction to those free functions so this hot file doesn't accrete checkpoint-feature-specific blocks.
 from quadrants.lang import kernel_checkpoint as _checkpoint_helpers
 from quadrants.lang._fast_caching import src_hasher
-from quadrants.lang._template_mapper_hotpath import chain_has_mutable_container
+from quadrants.lang._kernel_specialization_mapper import KernelSpecializationMapper
+from quadrants.lang._kernel_specialization_mapper_hotpath import (
+    chain_has_mutable_container,
+)
 from quadrants.lang._wrap_inspect import FunctionSourceInfo, get_source_info_and_src
 from quadrants.lang.ast import (
     KernelSimplicityASTChecker,
@@ -392,6 +395,7 @@ class Kernel(FuncBase):
         self._mutable_nd_cached_key: CompiledKernelKeyType | None = None
         self._mutable_nd_cached_val: list[tuple[int, tuple[str, ...]]] = []
         self._tensor_unwrap_indices: tuple[int, ...] | None = None
+        impl.on_reset(self._on_reset)
 
     def ast_builder(self) -> ASTBuilder:
         assert self.kernel_cpp is not None
@@ -404,6 +408,22 @@ class Kernel(FuncBase):
         self._last_compiled_kernel_data = None
         self.src_ll_cache_observations = SrcLlCacheObservations()
         self.fe_ll_cache_observations = FeLlCacheObservations()
+
+    def _on_reset(self) -> None:
+        """Release cached arguments and launch metadata when the runtime publishes a reset."""
+        # Specialization identifiers restart with the mapper; discard their launch metadata together.
+        self.mapper = KernelSpecializationMapper(self.arg_metas, self.template_slot_locations)
+        self.kernel_cpp = None
+        self._last_launch_key = None
+        self.used_py_dataclass_parameters_by_key_enforcing.clear()
+        self._struct_ndarray_launch_info_by_key.clear()
+        self._launch_infos_for_root_dataclasses_in_data_oriented_by_key.clear()
+        self._runtime_scalar_launch_infos_by_compiled_kernel_key.clear()
+        self._mutable_nd_cached_key = None
+        self._mutable_nd_cached_val = []
+        self._tensor_unwrap_indices = None
+        self.launch_context_buffer_cache = LaunchContextBufferCache()
+        self.launch_observations = LaunchObservations()
 
     def _try_load_fastcache(self, args: tuple[Any, ...], key: "CompiledKernelKeyType") -> set[str] | None:
         """Two-phase fastcache lookup: L1 (source+config, no args) for pruning info, then a narrow args walk over
@@ -508,7 +528,7 @@ class Kernel(FuncBase):
             print(f"[NOT_PURE] Debug information: not pure: {self.func.__name__}")
         return None
 
-    def materialize(self, key: "CompiledKernelKeyType | None", py_args: tuple[Any, ...], arg_features=None):
+    def materialize(self, key: "CompiledKernelKeyType | None", py_args: tuple[Any, ...], arg_spec_sigs=None):
         if key is None:
             key = (self.func, 0, self.autodiff_mode)
         if key in self.materialized_kernels:
@@ -518,9 +538,10 @@ class Kernel(FuncBase):
         # parameter was never an intentional Quadrants pattern. It works inadvertently because the template walker
         # happens to handle dataclass-shaped objects, but the supported annotation for a ``@dataclasses.dataclass`` is
         # the dataclass type itself (flat-by-fields path). We fire the warning here, after the ``materialized_kernels``
-        # cache-hit early return above, so it only runs on the first compile for each unique spec-key — zero cost on the
-        # steady-state launch hot path. Doubly-decorated objects (``@qd.data_oriented`` over ``@dataclasses.dataclass``)
-        # are excluded because that combination is a legitimate pattern routed through the data-oriented path.
+        # cache-hit early return above, so it only runs on the first compile for each unique specialization signature -
+        # zero cost on the steady-state launch hot path. Doubly-decorated objects (``@qd.data_oriented`` over
+        # ``@dataclasses.dataclass``) are excluded because that combination is a legitimate pattern routed through the
+        # data-oriented path.
         for arg_meta, val in zip(self.arg_metas, py_args):
             ann = arg_meta.annotation
             if ann is not template and type(ann) is not template:
@@ -564,7 +585,7 @@ class Kernel(FuncBase):
                     kernel_compile_context=kernel_ctx,
                     py_args=py_args,
                     template_slot_locations=self.template_slot_locations,
-                    arg_features=arg_features,
+                    arg_spec_sigs=arg_spec_sigs,
                 )
                 runtime._current_kernel_compile_context = ctx.kernel_compile_context
 
@@ -657,7 +678,8 @@ class Kernel(FuncBase):
 
         callbacks: list[Callable[[], None]] = []
         launch_ctx = t_kernel.make_launch_context()
-        # Special treatment for primitive types is unecessary and detrimental. See 'TemplateMapper.lookup' for details.
+        # Special treatment for primitive types is unecessary and detrimental. See 'KernelSpecializationMapper.lookup'
+        # for details.
         args_hash: "ArgsHash" = (id(t_kernel), *[id(arg) for arg in args])
         # Stale-cache guard for mutable structs containing ndarrays. Frozen dataclass fields cannot be reassigned, so
         # id(struct) in args_hash is already sufficient. For mutable structs, ndarray attributes can change between
@@ -966,11 +988,11 @@ class Kernel(FuncBase):
 
     def ensure_compiled(self, *py_args: tuple[Any, ...]) -> tuple[Callable, int, AutodiffMode]:
         try:
-            instance_id, arg_features = self.mapper.lookup(self.raise_on_templated_floats, py_args)
+            instance_id, arg_spec_sigs = self.mapper.lookup(self.raise_on_templated_floats, py_args)
         except Exception as e:
             raise type(e)(f"exception while trying to ensure compiled {self.func}:\n{e}") from e
         key = (self.func, instance_id, self.autodiff_mode)
-        self.materialize(key=key, py_args=py_args, arg_features=arg_features)
+        self.materialize(key=key, py_args=py_args, arg_spec_sigs=arg_spec_sigs)
         return key
 
     # For small kernels (< 3us), the performance can be pretty sensitive to overhead in __call__
