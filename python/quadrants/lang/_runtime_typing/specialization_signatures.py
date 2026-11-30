@@ -19,13 +19,15 @@ if TYPE_CHECKING:
     from quadrants.lang.kernel import Kernel
 
 
-def prepare_kernel_dataclass_args_for_mapper(
+def update_kernel_and_mapper_dataclass_metadata(
     kernel: "Kernel", py_objs: tuple[Any, ...], args_hash: tuple[int, ...] | None = None
 ) -> FinalValueSpecializationSignatureCache | None:
-    """Update dataclass argument types, template slots, cache eligibility, and deferred-member status for a launch.
+    """Update kernel and mapper metadata using the arriving dataclass arguments.
 
-    Reuse metadata when argument identities and numeric defaults match a live mapper cache entry.
-    Return Final keys already validated during this call so specialization can reuse them.
+    Updates argument schemas, template slots, cache eligibility, and launch metadata.
+    Reuses existing metadata when the metadata-cache checks pass.
+
+    Returns a per-call cache of validated Final specialization signatures, or None when existing metadata is reused.
     """
     defaults = (id(kernel.runtime.default_ip), id(kernel.runtime.default_fp))
     if (
