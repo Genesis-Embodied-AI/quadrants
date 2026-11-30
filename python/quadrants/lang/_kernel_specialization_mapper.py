@@ -46,7 +46,7 @@ def _classify_disposition(arg: Any) -> object:
     return _PER_INSTANCE
 
 
-Key: TypeAlias = tuple[Any, ...]
+SpecializationSignature: TypeAlias = tuple[Any, ...]
 
 
 def _destroy_callback(specialization_mapper_ref: ReferenceType["KernelSpecializationMapper"], ref: ReferenceType):
@@ -64,8 +64,8 @@ class KernelSpecializationMapper:
         self.arguments: list[ArgMetadata] = arguments
         self.num_args: int = len(arguments)
         self.template_slot_locations: list[int] = template_slot_locations
-        self.mapping: dict[Key, int] = {}
-        self._mapping_cache: dict[ArgsHash, tuple[int, Key]] = {}
+        self.mapping: dict[SpecializationSignature, int] = {}
+        self._mapping_cache: dict[ArgsHash, tuple[int, SpecializationSignature]] = {}
         self._mapping_cache_tracker: dict[ArgsHash, list[ReferenceType | None]] = {}
         self._prog_weakref: ReferenceType[Program] | None = None
         # Whether a Final-bearing argument disables the instance-keyed ``_mapping_cache`` (see
@@ -77,10 +77,9 @@ class KernelSpecializationMapper:
         raise_on_templated_floats: bool,
         args: tuple[Any, ...],
         final_value_specialization_signature_by_value_id: FinalValueSpecializationSignatureCache | None = None,
-    ) -> Key:
+    ) -> SpecializationSignature:
         """Build one specialization signature per direct argument, returning them as a tuple."""
-        # Optional ndarray + None gets its own key: _build_argument_specialization_signature's NdarrayType branch reads
-        # .shape and raises on None.
+        # Optional ndarray + None has a distinct signature: the ndarray branch otherwise reads .shape and raises on None.
         return tuple(
             [
                 (
@@ -104,7 +103,7 @@ class KernelSpecializationMapper:
         args: tuple[Any, ...],
         final_value_specialization_signature_by_value_id: FinalValueSpecializationSignatureCache | None = None,
         runtime_kernel=None,
-    ) -> tuple[int, Key]:
+    ) -> tuple[int, SpecializationSignature]:
         """Find or assign a specialization for the whole kernel call.
 
         Return (specialization_id, specialization_signature).
@@ -156,7 +155,7 @@ class KernelSpecializationMapper:
                 nd_ids.append(id(v))
         if nd_ids:
             args_hash = args_hash + tuple(nd_ids)
-        # A Final-bearing argument disables this cache: serving a prior ``(count, key)`` would skip
+        # A Final-bearing argument disables this cache: reusing a cached specialization would skip
         # ``build_arguments_specialization_signature()`` and
         # its per-launch ``validate_value_for_final_field_and_get_key`` revalidation. Final-free mappers are unaffected.
         cache_disabled = self._mapping_cache_disabled
@@ -184,7 +183,7 @@ class KernelSpecializationMapper:
         # This cache uses argument identities. A nested dataclass member can change type while the containing
         # data-oriented argument keeps the same identity.
         cache_disabled |= bool(nested_signatures)
-        key = (
+        specialization_signature = (
             self.build_arguments_specialization_signature(
                 raise_on_templated_floats, args, final_value_specialization_signature_by_value_id
             )
@@ -192,9 +191,9 @@ class KernelSpecializationMapper:
             + nested_signatures
         )
         try:
-            count = self.mapping[key]
+            specialization_id = self.mapping[specialization_signature]
         except KeyError:
-            count = self.mapping[key] = len(self.mapping)
+            specialization_id = self.mapping[specialization_signature] = len(self.mapping)
 
         # Skip the store too when disabled, so the read above always misses and every launch revalidates.
         if not cache_disabled:
@@ -217,8 +216,8 @@ class KernelSpecializationMapper:
                     ReferenceType(arg, _evict_callback) for arg in args if type(arg) not in _primitive_types
                 ]
                 self._mapping_cache_tracker[args_hash] = mapping_cache_tracker_
-                self._mapping_cache[args_hash] = (count, key)
+                self._mapping_cache[args_hash] = (specialization_id, specialization_signature)
             except TypeError as e:
                 _warnings.warn_uncacheable_weakref(e)
 
-        return (count, key)
+        return (specialization_id, specialization_signature)
