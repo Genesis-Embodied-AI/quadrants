@@ -983,7 +983,11 @@ class Kernel(FuncBase):
 
     def ensure_compiled(self, *py_args: tuple[Any, ...]) -> tuple[Callable, int, AutodiffMode]:
         try:
-            instance_id, arg_spec_sigs = self.mapper.lookup(self.current_launch.raise_on_templated_floats, py_args)
+            if self.current_launch.specialization is None:
+                self.current_launch.specialization = self.mapper.create_call_context()
+            instance_id, arg_spec_sigs = self.mapper.lookup(
+                self.current_launch.raise_on_templated_floats, py_args, self.current_launch.specialization
+            )
         except Exception as e:
             raise type(e)(f"exception while trying to ensure compiled {self.func}:\n{e}") from e
         key = (self.func, instance_id, self.autodiff_mode)

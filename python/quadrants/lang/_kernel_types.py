@@ -6,6 +6,7 @@ from quadrants.types.enums import AutodiffMode
 
 if TYPE_CHECKING:
     from quadrants._lib.core.quadrants_python import CompiledKernelData
+    from quadrants.lang.kernel_arguments import ArgMetadata
 
 
 class KernelBatchedArgType(IntEnum):
@@ -44,6 +45,15 @@ ArgsHash: TypeAlias = tuple[int, ...]
 
 
 @dataclass(slots=True)
+class KernelSpecializationCallContext:
+    """Supply the argument metadata and cache policy for one specialization lookup."""
+
+    arg_metas: list["ArgMetadata"]
+    template_slot_locations: list[int]
+    mapping_cache_disabled: bool | None = None
+
+
+@dataclass(slots=True)
 class KernelLaunchContext:
     """Hold one call's state through specialization selection, compilation, and launch.
 
@@ -51,6 +61,7 @@ class KernelLaunchContext:
     """
 
     raise_on_templated_floats: bool = False
+    specialization: KernelSpecializationCallContext | None = None
     l1_key: str | None = None
     pruning_paths_from_l1: set[str] | None = None
     fast_checksum: str | None = None
