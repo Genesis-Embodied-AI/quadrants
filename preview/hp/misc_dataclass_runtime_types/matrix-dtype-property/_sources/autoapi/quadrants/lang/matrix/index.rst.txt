@@ -66,7 +66,7 @@ Module Contents
 
 
    .. py:property:: dtype
-      :type: quadrants._lib.core.DataTypeCxx
+      :type: quadrants._lib.core.quadrants_python.DataTypeCxx
 
 
       Return the element compute dtype without reading element values or calling to_numpy().

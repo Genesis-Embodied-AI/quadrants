@@ -524,7 +524,7 @@
 </section>
 <section id="reading-a-matrix-or-vector-s-dtype-in-python">
 <span id="reading-a-matrix-or-vectors-dtype-in-python"></span><h2>Reading a matrix or vector’s dtype in Python<a class="headerlink" href="#reading-a-matrix-or-vector-s-dtype-in-python" title="Link to this heading">#</a></h2>
-<p>Use <code class="docutils literal notranslate"><span class="pre">.dtype</span></code> to read a <code class="docutils literal notranslate"><span class="pre">qd.Matrix</span></code> or <code class="docutils literal notranslate"><span class="pre">qd.Vector</span></code> element type without reading its values or converting it to NumPy:</p>
+<p>Use <code class="docutils literal notranslate"><span class="pre">.dtype</span></code> to read a <code class="docutils literal notranslate"><span class="pre">qd.Matrix</span></code> or <code class="docutils literal notranslate"><span class="pre">qd.Vector</span></code> element type:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">matrix</span> <span class="o">=</span> <span class="n">qd</span><span class="o">.</span><span class="n">Matrix</span><span class="p">([[</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">],</span> <span class="p">[</span><span class="mi">3</span><span class="p">,</span> <span class="mi">4</span><span class="p">]],</span> <span class="n">dt</span><span class="o">=</span><span class="n">qd</span><span class="o">.</span><span class="n">i32</span><span class="p">)</span>
 <span class="nb">print</span><span class="p">(</span><span class="n">matrix</span><span class="o">.</span><span class="n">dtype</span><span class="p">)</span>  <span class="c1"># i32</span>
 </pre></div>
