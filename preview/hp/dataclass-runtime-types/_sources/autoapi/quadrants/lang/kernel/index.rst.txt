@@ -185,9 +185,6 @@ Module Contents
       :type:  quadrants.lang._kernel_types.FeLlCacheObservations
 
 
-   .. py:attribute:: launch_observations
-
-
    .. py:attribute:: launch_context_buffer_cache
 
 
