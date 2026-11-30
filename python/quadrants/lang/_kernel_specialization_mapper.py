@@ -24,11 +24,11 @@ from ._kernel_specialization_mapper_hotpath import (
 from ._kernel_types import ArgsHash
 from ._optional_annotation import OPTIONAL_ABSENT
 
-# Whether an arg of this class contributes to the args_hash ndarray-id walk in ``KernelSpecializationMapper.lookup``.
-# Only the
-# decision is per class; the paths themselves must stay per instance, since a @qd.data_oriented class can have a
-# different attribute structure per instance (Genesis ``DataManager``).
-# Weak keys avoid retaining user classes and their kernels, which can keep the runtime alive during shutdown.
+# Whether an arg of this class contributes to the args_hash ndarray-id walk in
+# ``KernelSpecializationMapper.build_kernel_specialization_signature``. Only the decision is per class; the paths
+# themselves must stay per instance, since a @qd.data_oriented class can have a different attribute structure per
+# instance (Genesis ``DataManager``). Weak keys avoid retaining user classes and their kernels, which can keep the
+# runtime alive during shutdown.
 _class_needs_ndarray_member_walk: WeakKeyDictionary[type, object] = WeakKeyDictionary()
 _SKIP = object()
 _PER_INSTANCE = object()
@@ -69,7 +69,8 @@ class KernelSpecializationMapper:
         self._mapping_cache_tracker: dict[ArgsHash, list[ReferenceType | None]] = {}
         self._prog_weakref: ReferenceType[Program] | None = None
         # Whether a Final-bearing argument disables the instance-keyed ``_mapping_cache`` (see
-        # ``annotation_has_final_subtree``). Computed lazily on first ``lookup`` so its ``Final`` validation runs then.
+        # ``annotation_has_final_subtree``). Computed lazily on first ``build_kernel_specialization_signature`` so its
+        # ``Final`` validation runs then.
         self._mapping_cache_disabled: bool | None = None
 
     def build_arguments_specialization_signature(
@@ -97,7 +98,7 @@ class KernelSpecializationMapper:
             ]
         )
 
-    def lookup(
+    def build_kernel_specialization_signature(
         self,
         raise_on_templated_floats: bool,
         args: tuple[Any, ...],

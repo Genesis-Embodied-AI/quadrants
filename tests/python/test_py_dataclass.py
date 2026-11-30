@@ -3417,7 +3417,7 @@ def test_frozen_dataclass_passed_to_multiple_ancestor_annotations():
 # ``@dataclasses.dataclass`` config as ``typing.Final[T]`` to signal that the field's value must be baked as a
 # compile-time constant. Unlike ``@qd.data_oriented`` + ``qd.Template`` for static configs, this does not require
 # opting the whole class into the data_oriented machinery or paying the associated per-launch overhead in
-# ``_class_needs_ndarray_member_walk`` in ``KernelSpecializationMapper.lookup``.
+# ``_class_needs_ndarray_member_walk`` in ``KernelSpecializationMapper.build_kernel_specialization_signature``.
 #
 # Semantics:
 # - ``config.field`` accessed inside a kernel body resolves at AST-build time to the actual Python value baked into
@@ -3702,10 +3702,10 @@ def test_mutable_ancestor_of_nested_final_field_is_rejected():
     """Every dataclass on the path down to a ``Final`` leaf must be non-reassignable, not just its direct carrier.
 
     A frozen ``Inner`` holding ``n: Final[int]`` protects ``inner.n``, but a mutable ``Outer`` holding ``child: Inner``
-    still allows ``outer.child = Inner(n=9)``. ``KernelSpecializationMapper.lookup`` memoises the specialisation on the
-    top-level
-    ``id(arg)``, so re-launching with that same ``outer`` would silently reuse the kernel compiled with the previous
-    child's baked constant and produce results for the old value. Reject the mutable ancestor instead.
+    still allows ``outer.child = Inner(n=9)``. ``KernelSpecializationMapper.build_kernel_specialization_signature``
+    memoises the specialisation on the top-level ``id(arg)``, so re-launching with that same ``outer`` would silently
+    reuse the kernel compiled with the previous child's baked constant and produce results for the old value. Reject the
+    mutable ancestor instead.
     """
     from typing import Final
 
@@ -5501,13 +5501,12 @@ def test_final_enum_key_incorporates_full_member_map():
 
 @test_utils.test()
 def test_final_outer_mapping_cache_disabled_for_final_bearing_arg():
-    """``KernelSpecializationMapper.lookup`` keeps an instance-keyed ``(count, key)`` cache that returns the prior
-    result for the
-    same live argument *before* calling ``extract()``. For a Final-bearing argument that would bypass
-    ``validate_value_for_final_field_and_get_key``'s per-launch revalidation - so a launch could reuse the
-    specialization compiled before a ``Final`` value's class was monkey-patched behaviorful. This cache is therefore
-    disabled for any mapper carrying a Final-bearing argument: it stores nothing and revalidates every launch. A
-    Final-free mapper still caches, so the common hot path is untouched.
+    """``KernelSpecializationMapper.build_kernel_specialization_signature`` keeps an instance-keyed ``(count, key)``
+    cache that returns the prior result for the same live argument *before* calling ``extract()``. For a Final-bearing
+    argument that would bypass ``validate_value_for_final_field_and_get_key``'s per-launch revalidation - so a launch
+    could reuse the specialization compiled before a ``Final`` value's class was monkey-patched behaviorful. This cache
+    is therefore disabled for any mapper carrying a Final-bearing argument: it stores nothing and revalidates every
+    launch. A Final-free mapper still caches, so the common hot path is untouched.
     """
     import enum
     from typing import Final
@@ -5521,8 +5520,8 @@ def test_final_outer_mapping_cache_disabled_for_final_bearing_arg():
 
     plain_mapper = KernelSpecializationMapper([ArgMetadata(Plain, "p")], [])
     p = Plain(a=1)
-    plain_mapper.lookup(False, (p,))
-    plain_mapper.lookup(False, (p,))
+    plain_mapper.build_kernel_specialization_signature(False, (p,))
+    plain_mapper.build_kernel_specialization_signature(False, (p,))
     assert plain_mapper._mapping_cache, "a Final-free mapper must keep its instance-keyed (count, key) cache"
 
     class Mode(enum.Enum):
@@ -5535,14 +5534,14 @@ def test_final_outer_mapping_cache_disabled_for_final_bearing_arg():
 
     final_mapper = KernelSpecializationMapper([ArgMetadata(Cfg, "cfg")], [])
     cfg = Cfg(mode=Mode.A)
-    final_mapper.lookup(False, (cfg,))  # clean enum accepted on the first launch
+    final_mapper.build_kernel_specialization_signature(False, (cfg,))  # clean enum accepted on the first launch
     assert not final_mapper._mapping_cache, "a Final-bearing mapper must not populate the instance-keyed cache"
 
     # Monkey-patch the enum class behaviorful; the SAME live instance must now be re-rejected, proving the second
     # lookup re-ran extract()+validation rather than returning a cached key.
     Mode._generate_next_value_ = staticmethod(lambda name, start, count, last_values: name)
     with pytest.raises(TypeError, match="observable class-level behavior"):
-        final_mapper.lookup(False, (cfg,))
+        final_mapper.build_kernel_specialization_signature(False, (cfg,))
 
 
 @pytest.mark.parametrize("base", [int, float, str, np.int64, np.float64, np.str_])
