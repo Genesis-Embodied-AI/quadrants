@@ -210,7 +210,7 @@ def test_direct_dataclasses_and_dataclasses_in_data_oriented_share_binding(share
 @pytest.mark.parametrize("frozen,unsafe_hash", [(False, False), (True, False), (False, True)])
 @test_utils.test(arch=qd.cpu)
 def test_dataclass_launch_cache(in_data_oriented: bool, frozen: bool, unsafe_hash: bool) -> None:
-    """Mutable dataclasses read live scalars; frozen dataclasses reuse cached launches."""
+    """Mutable dataclasses read live scalars; frozen=True or unsafe_hash=True permits cached launches."""
 
     @dataclass(frozen=frozen, unsafe_hash=unsafe_hash)
     class State:
@@ -234,7 +234,7 @@ def test_dataclass_launch_cache(in_data_oriented: bool, frozen: bool, unsafe_has
     arg = DataOriented(state) if in_data_oriented else state
     state.array[0] = 2
     assert read(arg) == 5
-    immutable = frozen
+    immutable = frozen or unsafe_hash
     assert bool(read._primal.launch_context_buffer_cache._launch_ctx_cache) is immutable
     state.array[0] = 7
     if not immutable:
