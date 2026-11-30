@@ -31,8 +31,9 @@ def update_kernel_and_mapper_dataclass_metadata(
     """
     compiler_settings = (id(kernel.runtime.default_ip), id(kernel.runtime.default_fp))
     # Reuse the existing schemas when the tuple of argument IDs and compiler settings match, and the mapper still
-    # tracks a live cache entry for these arguments. Returning None skips creating a per-call Final-value signature
-    # cache; the kernel launch continues.
+    # tracks a live cache entry for these arguments. Final fields in direct dataclass arguments, including nested
+    # dataclasses, disable this shortcut by leaving _runtime_metadata_args_hash as None. Returning None therefore
+    # skips a Final-value signature cache that these arguments do not need; the kernel launch continues.
     if (
         args_hash is not None
         and kernel._runtime_metadata_args_hash == args_hash
