@@ -7,6 +7,7 @@ from typing import NoReturn, cast
 import numpy as np
 
 from quadrants._lib import core as qd_python_core
+from quadrants._lib.core.quadrants_python import DataTypeCxx
 from quadrants._lib.utils import qd_python_core as _qd_python_core
 from quadrants.lang import expr, impl, runtime_ops
 from quadrants.lang import ops as ops_mod
@@ -314,7 +315,7 @@ class Matrix(QuadrantsOperations):
             )
 
     @property
-    def dtype(self) -> qd_python_core.DataTypeCxx:
+    def dtype(self) -> DataTypeCxx:
         """Return the element compute dtype without reading element values or calling to_numpy()."""
         return self._dtype
 
