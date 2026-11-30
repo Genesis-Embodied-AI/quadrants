@@ -1,8 +1,11 @@
 from dataclasses import dataclass
 from enum import IntEnum
-from typing import Callable, TypeAlias
+from typing import TYPE_CHECKING, Callable, TypeAlias
 
 from quadrants.types.enums import AutodiffMode
+
+if TYPE_CHECKING:
+    from quadrants._lib.core.quadrants_python import CompiledKernelData
 
 
 class KernelBatchedArgType(IntEnum):
@@ -27,14 +30,25 @@ class FeLlCacheObservations:
 
 
 @dataclass
-class LaunchObservations:
-    found_kernel_in_materialize_cache: bool = False
-
-
-@dataclass
 class LaunchStats:
     kernel_args_count_by_type: dict[KernelBatchedArgType, int]
 
 
 CompiledKernelKeyType = tuple[Callable, int, AutodiffMode]
 ArgsHash: TypeAlias = tuple[int, ...]
+
+
+@dataclass(slots=True)
+class KernelLaunchContext:
+    """Hold one call's state through specialization selection, compilation, and launch.
+
+    Kernel.current_launch retains this object for inspection until the next call or runtime reset.
+    """
+
+    raise_on_templated_floats: bool = False
+    l1_key: str | None = None
+    pruning_paths_from_l1: set[str] | None = None
+    fast_checksum: str | None = None
+    compiled_kernel_key: CompiledKernelKeyType | None = None
+    compiled_kernel_data: "CompiledKernelData | None" = None
+    found_kernel_in_materialize_cache: bool = False
