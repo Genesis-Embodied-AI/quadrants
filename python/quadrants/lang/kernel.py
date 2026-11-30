@@ -31,7 +31,9 @@ from quadrants._lib.core.quadrants_python import (
     CompiledKernelData,
     CompileResult,
     KernelCxx,
-    KernelLaunchContext,
+)
+from quadrants._lib.core.quadrants_python import (
+    KernelLaunchContext as KernelLaunchContextCxx,
 )
 from quadrants._tensor_wrapper import _TENSOR_WRAPPER_TYPES
 from quadrants._tensor_wrapper import Tensor as _TensorClass
@@ -78,7 +80,7 @@ from ._kernel_types import (
     CompiledKernelKeyType,
     FeLlCacheObservations,
     KernelBatchedArgType,
-    KernelCallContext,
+    KernelLaunchContext,
     LaunchStats,
     SrcLlCacheObservations,
 )
@@ -121,7 +123,7 @@ class LaunchContextBufferCache:
         # * '_prog_weakref'is used for bounding the lifetime of the entire cache to the Quadrants programm managing all
         #   the launch context being stored in cache.
         # See 'launch_kernel' for details regarding the intended use of caching.
-        self._launch_ctx_cache: dict["ArgsHash", KernelLaunchContext] = {}
+        self._launch_ctx_cache: dict["ArgsHash", KernelLaunchContextCxx] = {}
         self._launch_ctx_cache_tracker: dict["ArgsHash", list[ReferenceType | None]] = {}
 
     @staticmethod
@@ -136,7 +138,7 @@ class LaunchContextBufferCache:
         self,
         t_kernel,
         args_hash: "ArgsHash",
-        launch_ctx: KernelLaunchContext,
+        launch_ctx: KernelLaunchContextCxx,
         launch_ctx_buffer: dict[KernelBatchedArgType, list[tuple]],
     ) -> None:
         # TODO: It some rare occurrences, arguments can be cached yet not hashable. Ignoring for now...
@@ -166,7 +168,7 @@ class LaunchContextBufferCache:
             launch_ctx_cache_tracker_ += [ReferenceType(arr_grad, _evict_callback) for arr_grad in arrs_grad]
         self._launch_ctx_cache_tracker[args_hash] = launch_ctx_cache_tracker_
 
-    def populate_launch_ctx_from_cache(self, args_hash: "ArgsHash", launch_ctx: KernelLaunchContext) -> bool:
+    def populate_launch_ctx_from_cache(self, args_hash: "ArgsHash", launch_ctx: KernelLaunchContextCxx) -> bool:
         if self._prog_weakref is None:
             prog = impl.get_runtime().prog
             assert prog is not None
@@ -402,7 +404,7 @@ class Kernel(FuncBase):
         self.runtime = impl.get_runtime()
         self.materialized_kernels = {}
         self.compiled_kernel_data_by_key = {}
-        self.current_launch = KernelCallContext()
+        self.current_launch = KernelLaunchContext()
         self.src_ll_cache_observations = SrcLlCacheObservations()
         self.fe_ll_cache_observations = FeLlCacheObservations()
 
@@ -900,7 +902,7 @@ class Kernel(FuncBase):
             return self.construct_kernel_ret(launch_ctx, return_type[0], (0,))
         return tuple([self.construct_kernel_ret(launch_ctx, ret_type, (i,)) for i, ret_type in enumerate(return_type)])
 
-    def construct_kernel_ret(self, launch_ctx: KernelLaunchContext, ret_type: Any, indices: tuple[int, ...]):
+    def construct_kernel_ret(self, launch_ctx: KernelLaunchContextCxx, ret_type: Any, indices: tuple[int, ...]):
         if isinstance(ret_type, CompoundType):
             return ret_type.from_kernel_struct_ret(launch_ctx, indices)
         if ret_type in primitive_types.integer_types:
@@ -1022,7 +1024,7 @@ class Kernel(FuncBase):
             )
         config = impl.current_cfg()
 
-        self.current_launch = KernelCallContext(raise_on_templated_floats=config.raise_on_templated_floats)
+        self.current_launch = KernelLaunchContext(raise_on_templated_floats=config.raise_on_templated_floats)
         py_args = self.fuse_args(
             is_func=False, is_pyfunc=False, py_args=py_args, kwargs=kwargs, kernel_compile_context=None
         )
@@ -1102,7 +1104,7 @@ class Kernel(FuncBase):
         self.current_launch.compiled_kernel_key = key
         kernel_cpp = self.materialized_kernels[key]
         compiled_kernel_data = self.compiled_kernel_data_by_key.get(key, None)
-        self.current_launch.found_kernel_in_materialize_cache = compiled_kernel_data is not None
+        self.current_launch.launch_observations.found_kernel_in_materialize_cache = compiled_kernel_data is not None
         # Hot-path fast lane: for non-checkpoint kernels (`use_checkpoints=False`), skip every piece of checkpoint
         # plumbing -- no label translation, no extra kwarg on `launch_kernel`, no post-launch GraphStatus build. This
         # restores per-launch overhead to parity with `main` for the overwhelming majority of kernels (~120k launches/s

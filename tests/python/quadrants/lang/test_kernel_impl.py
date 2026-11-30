@@ -277,14 +277,14 @@ def test_current_launch_replaces_previous_call_state(tmp_path: pathlib.Path) -> 
     assert add_one(2) == 3
     first_launch = add_one._primal.current_launch
     assert first_launch.fast_checksum is not None
-    assert not first_launch.found_kernel_in_materialize_cache
+    assert not first_launch.launch_observations.found_kernel_in_materialize_cache
 
     assert add_one(4) == 5
     second_launch = add_one._primal.current_launch
     assert second_launch is not first_launch
     assert second_launch.compiled_kernel_key == first_launch.compiled_kernel_key
     assert second_launch.compiled_kernel_data is first_launch.compiled_kernel_data
-    assert second_launch.found_kernel_in_materialize_cache
+    assert second_launch.launch_observations.found_kernel_in_materialize_cache
     assert second_launch.fast_checksum is None
     assert second_launch.l1_key is None
     assert second_launch.pruning_paths_from_l1 is None

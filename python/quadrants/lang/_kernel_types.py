@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import IntEnum
 from typing import TYPE_CHECKING, Callable, TypeAlias
 
@@ -30,6 +30,11 @@ class FeLlCacheObservations:
 
 
 @dataclass
+class LaunchObservations:
+    found_kernel_in_materialize_cache: bool = False
+
+
+@dataclass
 class LaunchStats:
     kernel_args_count_by_type: dict[KernelBatchedArgType, int]
 
@@ -39,7 +44,7 @@ ArgsHash: TypeAlias = tuple[int, ...]
 
 
 @dataclass(slots=True)
-class KernelCallContext:
+class KernelLaunchContext:
     """Hold one call's state through specialization selection, compilation, and launch.
 
     Kernel.current_launch retains this object for inspection until the next call or runtime reset.
@@ -51,4 +56,4 @@ class KernelCallContext:
     fast_checksum: str | None = None
     compiled_kernel_key: CompiledKernelKeyType | None = None
     compiled_kernel_data: "CompiledKernelData | None" = None
-    found_kernel_in_materialize_cache: bool = False
+    launch_observations: LaunchObservations = field(default_factory=LaunchObservations)
