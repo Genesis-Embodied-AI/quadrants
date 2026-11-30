@@ -31,7 +31,9 @@ from quadrants._lib.core.quadrants_python import (
     CompiledKernelData,
     CompileResult,
     KernelCxx,
-    KernelLaunchContext,
+)
+from quadrants._lib.core.quadrants_python import (
+    KernelLaunchContext as KernelLaunchContextCxx,
 )
 from quadrants._tensor_wrapper import _TENSOR_WRAPPER_TYPES
 from quadrants._tensor_wrapper import Tensor as _TensorClass
@@ -78,7 +80,7 @@ from ._kernel_types import (
     CompiledKernelKeyType,
     FeLlCacheObservations,
     KernelBatchedArgType,
-    LaunchObservations,
+    KernelLaunchContext,
     LaunchStats,
     SrcLlCacheObservations,
 )
@@ -121,7 +123,7 @@ class LaunchContextBufferCache:
         # * '_prog_weakref'is used for bounding the lifetime of the entire cache to the Quadrants programm managing all
         #   the launch context being stored in cache.
         # See 'launch_kernel' for details regarding the intended use of caching.
-        self._launch_ctx_cache: dict["ArgsHash", KernelLaunchContext] = {}
+        self._launch_ctx_cache: dict["ArgsHash", KernelLaunchContextCxx] = {}
         self._launch_ctx_cache_tracker: dict["ArgsHash", list[ReferenceType | None]] = {}
 
     @staticmethod
@@ -136,7 +138,7 @@ class LaunchContextBufferCache:
         self,
         t_kernel,
         args_hash: "ArgsHash",
-        launch_ctx: KernelLaunchContext,
+        launch_ctx: KernelLaunchContextCxx,
         launch_ctx_buffer: dict[KernelBatchedArgType, list[tuple]],
     ) -> None:
         # TODO: It some rare occurrences, arguments can be cached yet not hashable. Ignoring for now...
@@ -166,7 +168,7 @@ class LaunchContextBufferCache:
             launch_ctx_cache_tracker_ += [ReferenceType(arr_grad, _evict_callback) for arr_grad in arrs_grad]
         self._launch_ctx_cache_tracker[args_hash] = launch_ctx_cache_tracker_
 
-    def populate_launch_ctx_from_cache(self, args_hash: "ArgsHash", launch_ctx: KernelLaunchContext) -> bool:
+    def populate_launch_ctx_from_cache(self, args_hash: "ArgsHash", launch_ctx: KernelLaunchContextCxx) -> bool:
         if self._prog_weakref is None:
             prog = impl.get_runtime().prog
             assert prog is not None
@@ -367,8 +369,6 @@ class Kernel(FuncBase):
         self.visited_functions: set[FunctionSourceInfo] = set()
         self.kernel_function_info: FunctionSourceInfo | None = None
         self.compiled_kernel_data_by_key: dict[CompiledKernelKeyType, CompiledKernelData] = {}
-        self._last_compiled_kernel_data: CompiledKernelData | None = None  # for dev/debug
-        self._last_launch_key = None  # for dev/debug
 
         # next two parameters are ONLY used at kernel launch time,
         # NOT for compilation. (for compilation, kernel_compile_context.pruning is used).
@@ -378,7 +378,6 @@ class Kernel(FuncBase):
 
         self.src_ll_cache_observations: SrcLlCacheObservations = SrcLlCacheObservations()
         self.fe_ll_cache_observations: FeLlCacheObservations = FeLlCacheObservations()
-        self.launch_observations = LaunchObservations()
 
         self.launch_context_buffer_cache = LaunchContextBufferCache()
         self._struct_ndarray_launch_info_by_key: dict[CompiledKernelKeyType, list[tuple[int, int, tuple[str, ...]]]] = (
@@ -405,7 +404,7 @@ class Kernel(FuncBase):
         self.runtime = impl.get_runtime()
         self.materialized_kernels = {}
         self.compiled_kernel_data_by_key = {}
-        self._last_compiled_kernel_data = None
+        self.current_launch = KernelLaunchContext()
         self.src_ll_cache_observations = SrcLlCacheObservations()
         self.fe_ll_cache_observations = FeLlCacheObservations()
 
@@ -414,7 +413,6 @@ class Kernel(FuncBase):
         # Specialization identifiers restart with the mapper; discard their launch metadata together.
         self.mapper = KernelSpecializationMapper(self.arg_metas, self.template_slot_locations)
         self.kernel_cpp = None
-        self._last_launch_key = None
         self.used_py_dataclass_parameters_by_key_enforcing.clear()
         self._struct_ndarray_launch_info_by_key.clear()
         self._launch_infos_for_root_dataclasses_in_data_oriented_by_key.clear()
@@ -423,7 +421,6 @@ class Kernel(FuncBase):
         self._mutable_nd_cached_val = []
         self._tensor_unwrap_indices = None
         self.launch_context_buffer_cache = LaunchContextBufferCache()
-        self.launch_observations = LaunchObservations()
 
     def _try_load_fastcache(self, args: tuple[Any, ...], key: "CompiledKernelKeyType") -> set[str] | None:
         """Two-phase fastcache lookup: L1 (source+config, no args) for pruning info, then a narrow args walk over
@@ -434,37 +431,35 @@ class Kernel(FuncBase):
         pass 1 runs in ``only_parse_function_def`` mode and never enters a callee body; otherwise the build fails
         looking up callee variables in an empty used-set ("Name __qd_... is not defined").
 
-        Sets ``self._l1_key``, ``self._pruning_paths_from_l1`` and ``self.fast_checksum``, all read after the compile
-        by ``_maybe_persist_l1_and_set_l2_key``.
+        Stores lookup results in current_launch for fastcache storage after compilation.
         """
-        self._l1_key = None  # type: ignore[attr-defined]
-        self._pruning_paths_from_l1 = None  # type: ignore[attr-defined]
-        self.fast_checksum = None
         if self.runtime.src_ll_cache and self.quadrants_callable and self.quadrants_callable.is_pure:
             kernel_source_info, _src = get_source_info_and_src(self.func)
             self._kernel_source_info_cached = kernel_source_info  # reused by materialize / launch_kernel
-            self._l1_key = src_hasher.make_source_config_key(kernel_source_info)
+            self.current_launch.l1_key = src_hasher.make_source_config_key(kernel_source_info)
 
             # Phase 1: L1 lookup - pruning info only, no args walk yet.
-            pruning_paths, cached_graph_do_while_levels = src_hasher.load_pruning_info(self._l1_key)
+            pruning_paths, cached_graph_do_while_levels = src_hasher.load_pruning_info(self.current_launch.l1_key)
             if pruning_paths is None:
                 # ``cache_key_generated`` stays False: it means "fastcache produced a valid L2 args hash", and whether
                 # the narrow args walk will succeed isn't known until after the compile.
                 return None
-            self._pruning_paths_from_l1 = pruning_paths
+            self.current_launch.pruning_paths_from_l1 = pruning_paths
 
             # Phase 2: narrow args hash + L2 lookup.
             narrow_args_hash = src_hasher.compute_narrow_args_hash(
-                self.raise_on_templated_floats, kernel_source_info, args, self.arg_metas, pruning_paths
+                self.current_launch.raise_on_templated_floats, kernel_source_info, args, self.arg_metas, pruning_paths
             )
             if narrow_args_hash is None:
                 # Recognised-but-unsupported tensor-like (Field / MatrixField): leaving ``fast_checksum`` None keeps any
                 # L2 entry from being written for this call.
                 return None
-            self.fast_checksum = src_hasher.make_full_cache_key(self._l1_key, narrow_args_hash)
+            self.current_launch.fast_checksum = src_hasher.make_full_cache_key(
+                self.current_launch.l1_key, narrow_args_hash
+            )
             self.src_ll_cache_observations.cache_key_generated = True
 
-            cache_value = src_hasher.load(self.fast_checksum)
+            cache_value = src_hasher.load(self.current_launch.fast_checksum)
             if cache_value is not None:
                 frontend_cache_key = cache_value.frontend_cache_key
                 self.src_ll_cache_observations.cache_validated = True
@@ -646,7 +641,7 @@ class Kernel(FuncBase):
     def _maybe_persist_l1_and_set_l2_key(self, key: "CompiledKernelKeyType", py_args: tuple[Any, ...]) -> None:
         """Thin delegate to ``src_hasher.persist_l1_and_set_l2_key``; see that function's docstring for behaviour."""
         new_fast_checksum, generated = src_hasher.persist_l1_and_set_l2_key(
-            l1_key=getattr(self, "_l1_key", None),
+            l1_key=self.current_launch.l1_key,
             kernel_source_info=getattr(self, "_kernel_source_info_cached", None),
             used_py_dataclass_parameters=self.used_py_dataclass_parameters_by_key_enforcing.get(key),
             visited_functions=self.visited_functions,
@@ -654,14 +649,14 @@ class Kernel(FuncBase):
                 (level.cond_arg_name, level.parent_id, level.cond_cpp_arg_id) for level in self.graph_do_while_levels
             ]
             or None,
-            pruning_paths_from_l1=getattr(self, "_pruning_paths_from_l1", None),
-            fast_checksum=self.fast_checksum,
-            raise_on_templated_floats=self.raise_on_templated_floats,
+            pruning_paths_from_l1=self.current_launch.pruning_paths_from_l1,
+            fast_checksum=self.current_launch.fast_checksum,
+            raise_on_templated_floats=self.current_launch.raise_on_templated_floats,
             py_args=py_args,
             arg_metas=self.arg_metas,
         )
         # Assigned even when ``generated`` is False: that is also how a re-keyed L2 entry comes back.
-        self.fast_checksum = new_fast_checksum
+        self.current_launch.fast_checksum = new_fast_checksum
         if generated:
             self.src_ll_cache_observations.cache_key_generated = True
 
@@ -840,10 +835,10 @@ class Kernel(FuncBase):
                 compiled_kernel_data = compile_result.compiled_kernel_data
                 if compile_result.cache_hit:
                     self.fe_ll_cache_observations.cache_hit = True
-                if self.fast_checksum:
+                if self.current_launch.fast_checksum:
                     src_hasher.store(
                         compile_result.cache_key,
-                        self.fast_checksum,
+                        self.current_launch.fast_checksum,
                         self.visited_functions,
                         self.used_py_dataclass_parameters_by_key_enforcing[key],
                         graph_do_while_levels=[  # type: ignore[reportCallIssue]
@@ -855,7 +850,7 @@ class Kernel(FuncBase):
                         checkpoint_user_labels_by_cp_id=list(self.checkpoint_user_labels_by_cp_id),
                     )
                     self.src_ll_cache_observations.cache_stored = True
-            self._last_compiled_kernel_data = compiled_kernel_data
+            self.current_launch.compiled_kernel_data = compiled_kernel_data
             launch_ctx.use_graph = self.use_graph and _GRAPH_ENABLED
             if self.use_graph and qd_stream is not None:
                 raise RuntimeError(
@@ -907,7 +902,7 @@ class Kernel(FuncBase):
             return self.construct_kernel_ret(launch_ctx, return_type[0], (0,))
         return tuple([self.construct_kernel_ret(launch_ctx, ret_type, (i,)) for i, ret_type in enumerate(return_type)])
 
-    def construct_kernel_ret(self, launch_ctx: KernelLaunchContext, ret_type: Any, indices: tuple[int, ...]):
+    def construct_kernel_ret(self, launch_ctx: KernelLaunchContextCxx, ret_type: Any, indices: tuple[int, ...]):
         if isinstance(ret_type, CompoundType):
             return ret_type.from_kernel_struct_ret(launch_ctx, indices)
         if ret_type in primitive_types.integer_types:
@@ -988,7 +983,7 @@ class Kernel(FuncBase):
 
     def ensure_compiled(self, *py_args: tuple[Any, ...]) -> tuple[Callable, int, AutodiffMode]:
         try:
-            instance_id, arg_spec_sigs = self.mapper.lookup(self.raise_on_templated_floats, py_args)
+            instance_id, arg_spec_sigs = self.mapper.lookup(self.current_launch.raise_on_templated_floats, py_args)
         except Exception as e:
             raise type(e)(f"exception while trying to ensure compiled {self.func}:\n{e}") from e
         key = (self.func, instance_id, self.autodiff_mode)
@@ -1029,7 +1024,7 @@ class Kernel(FuncBase):
             )
         config = impl.current_cfg()
 
-        self.raise_on_templated_floats = config.raise_on_templated_floats
+        self.current_launch = KernelLaunchContext(raise_on_templated_floats=config.raise_on_templated_floats)
         py_args = self.fuse_args(
             is_func=False, is_pyfunc=False, py_args=py_args, kwargs=kwargs, kernel_compile_context=None
         )
@@ -1106,10 +1101,10 @@ class Kernel(FuncBase):
             _logging.warn("""opt_level = 1 is enforced to enable gradient computation.""")
             impl.current_cfg().opt_level = 1
         key = self.ensure_compiled(*py_args)  # type: ignore[arg-type]
-        self._last_launch_key = key
+        self.current_launch.compiled_kernel_key = key
         kernel_cpp = self.materialized_kernels[key]
         compiled_kernel_data = self.compiled_kernel_data_by_key.get(key, None)
-        self.launch_observations.found_kernel_in_materialize_cache = compiled_kernel_data is not None
+        self.current_launch.launch_observations.found_kernel_in_materialize_cache = compiled_kernel_data is not None
         # Hot-path fast lane: for non-checkpoint kernels (`use_checkpoints=False`), skip every piece of checkpoint
         # plumbing -- no label translation, no extra kwarg on `launch_kernel`, no post-launch GraphStatus build. This
         # restores per-launch overhead to parity with `main` for the overwhelming majority of kernels (~120k launches/s
@@ -1117,8 +1112,8 @@ class Kernel(FuncBase):
         if not self.use_checkpoints:
             ret = self.launch_kernel(key, kernel_cpp, compiled_kernel_data, *py_args, qd_stream=qd_stream)
             if compiled_kernel_data is None:
-                assert self._last_compiled_kernel_data is not None
-                self.compiled_kernel_data_by_key[key] = self._last_compiled_kernel_data
+                assert self.current_launch.compiled_kernel_data is not None
+                self.compiled_kernel_data_by_key[key] = self.current_launch.compiled_kernel_data
             return ret
         # Checkpoint-enabled slow path: translate the user-supplied `from_checkpoint=` label into the dense,
         # source-order internal cp_id the runtime uses. Translation happens here (after `ensure_compiled`) because
@@ -1149,8 +1144,8 @@ class Kernel(FuncBase):
                 _resume_from_checkpoint=_resume_from_checkpoint,
             )
         if compiled_kernel_data is None:
-            assert self._last_compiled_kernel_data is not None
-            self.compiled_kernel_data_by_key[key] = self._last_compiled_kernel_data
+            assert self.current_launch.compiled_kernel_data is not None
+            self.compiled_kernel_data_by_key[key] = self.current_launch.compiled_kernel_data
         # Surface a GraphStatus for kernels with `qd.checkpoint(yield_on=...)` so the host can drive the qipc-style
         # re-entrant loop. Kernels without yield-capable checkpoints get `ret` (typically `None`) passed through;
         # short-circuit the helper call so the hot non-checkpoint path doesn't even enter the Python frame.
