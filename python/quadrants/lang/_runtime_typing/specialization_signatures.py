@@ -29,16 +29,19 @@ def update_kernel_and_mapper_dataclass_metadata(
 
     Returns a per-call cache of validated Final specialization signatures, or None when existing metadata is reused.
     """
-    defaults = (id(kernel.runtime.default_ip), id(kernel.runtime.default_fp))
+    compiler_settings = (id(kernel.runtime.default_ip), id(kernel.runtime.default_fp))
     if (
         args_hash is not None
         and kernel._runtime_metadata_args_hash == args_hash
-        and kernel._runtime_metadata_defaults == defaults
+        and kernel._runtime_metadata_compiler_settings == compiler_settings
         and kernel.mapper._mapping_cache_tracker.get(args_hash)
     ):
         return None
 
-    if kernel._runtime_metadata_defaults is not None and kernel._runtime_metadata_defaults != defaults:
+    if (
+        kernel._runtime_metadata_compiler_settings is not None
+        and kernel._runtime_metadata_compiler_settings != compiler_settings
+    ):
         kernel.mapper._mapping_cache.clear()
         kernel.mapper._mapping_cache_tracker.clear()
     kernel._launch_arg_schemas = ()
@@ -65,7 +68,7 @@ def update_kernel_and_mapper_dataclass_metadata(
     # A dataclass's member types can change without changing the identity of the outer object.
     kernel.mapper._mapping_cache_disabled = unstable or None
     kernel._runtime_metadata_args_hash = args_hash if not unstable and not has_deferred_error else None
-    kernel._runtime_metadata_defaults = defaults
+    kernel._runtime_metadata_compiler_settings = compiler_settings
 
     return final_value_specialization_signature_by_value_id
 

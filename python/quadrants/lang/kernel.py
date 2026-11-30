@@ -328,7 +328,7 @@ class Kernel(FuncBase):
         self._runtime_has_deferred = False
         self._launch_arg_schemas: LaunchArgSchemas = ()
         self._runtime_metadata_args_hash: tuple[int, ...] | None = None
-        self._runtime_metadata_defaults: tuple[int, int] | None = None
+        self._runtime_metadata_compiler_settings: tuple[int, int] | None = None
         self.use_graph: bool = False
         # Opt-in flag set by `@qd.kernel(graph=True, checkpoints=True)`. When True, the AST transformer enables
         # `qd.checkpoint(...)` recognition AND auto-wraps every top-level for-loop that isn't already inside a `with
