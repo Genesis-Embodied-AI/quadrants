@@ -1158,6 +1158,7 @@
 
 <span class="k">class</span><span class="w"> </span><span class="nc">SNodeHostAccessor</span><span class="p">:</span>
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">snode</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">dtype</span> <span class="o">=</span> <span class="n">snode</span><span class="o">.</span><span class="n">data_type</span><span class="p">()</span><span class="o">.</span><span class="n">get_compute_type</span><span class="p">()</span>
         <span class="k">if</span> <span class="n">_qd_core</span><span class="o">.</span><span class="n">is_real</span><span class="p">(</span><span class="n">snode</span><span class="o">.</span><span class="n">data_type</span><span class="p">()):</span>
             <span class="n">write_func</span> <span class="o">=</span> <span class="n">snode</span><span class="o">.</span><span class="n">write_float</span>
             <span class="n">read_func</span> <span class="o">=</span> <span class="n">snode</span><span class="o">.</span><span class="n">read_float</span>

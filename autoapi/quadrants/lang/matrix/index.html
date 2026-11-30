@@ -432,6 +432,12 @@ you can even initialize a matrix with an empty list:
 0
 </pre></div>
 </div>
+<dl class="py property">
+<dt class="sig sig-object py" id="quadrants.lang.matrix.Matrix.dtype">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">dtype</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">quadrants._lib.core.quadrants_python.DataTypeCxx</span></span><a class="reference internal" href="../../../../_modules/quadrants/lang/matrix.html#Matrix.dtype"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.matrix.Matrix.dtype" title="Link to this definition">#</a></dt>
+<dd><p>Return the element compute dtype without reading element values or calling to_numpy().</p>
+</dd></dl>
+
 <dl class="py method">
 <dt class="sig sig-object py" id="quadrants.lang.matrix.Matrix.get_shape">
 <span class="sig-name descname"><span class="pre">get_shape</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/quadrants/lang/matrix.html#Matrix.get_shape"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.matrix.Matrix.get_shape" title="Link to this definition">#</a></dt>
@@ -562,7 +568,7 @@ and has the same direction with <cite>v</cite>. It’s equal to <cite>v/|v|</cit
 <dd class="field-odd"><p>The determinant of this matrix.</p>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
-<dd class="field-even"><p><a class="reference internal" href="../field/index.html#quadrants.lang.field.Field.dtype" title="quadrants.lang.field.Field.dtype">dtype</a></p>
+<dd class="field-even"><p><a class="reference internal" href="#quadrants.lang.matrix.Matrix.dtype" title="quadrants.lang.matrix.Matrix.dtype">dtype</a></p>
 </dd>
 <dt class="field-odd">Raises<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>Exception</strong> – Determinants of matrices with sizes &gt;= 5 are not supported.</p>
@@ -1582,6 +1588,7 @@ See <code class="xref py py-meth docutils literal notranslate"><span class="pre"
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#classes">Classes</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#module-contents">Module Contents</a><ul class="nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#quadrants.lang.matrix.Matrix"><code class="docutils literal notranslate"><span class="pre">Matrix</span></code></a><ul class="nav section-nav flex-column">
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#quadrants.lang.matrix.Matrix.dtype"><code class="docutils literal notranslate"><span class="pre">Matrix.dtype</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#quadrants.lang.matrix.Matrix.get_shape"><code class="docutils literal notranslate"><span class="pre">Matrix.get_shape()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#quadrants.lang.matrix.Matrix.to_list"><code class="docutils literal notranslate"><span class="pre">Matrix.to_list()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#quadrants.lang.matrix.Matrix.cast"><code class="docutils literal notranslate"><span class="pre">Matrix.cast()</span></code></a></li>
