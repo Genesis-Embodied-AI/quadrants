@@ -41,15 +41,6 @@ def update_kernel_and_mapper_dataclass_metadata(
     ):
         return None
 
-    # Clear this kernel's cached specialization results when compiler settings change: the cache keys contain
-    # argument identities, not compiler settings, so old results could select the wrong specialization. We assume
-    # settings change infrequently; alternating settings between calls repeatedly clears the cache and reduces reuse.
-    if (
-        kernel._runtime_metadata_compiler_settings is not None
-        and kernel._runtime_metadata_compiler_settings != compiler_settings
-    ):
-        kernel.mapper._mapping_cache.clear()
-        kernel.mapper._mapping_cache_tracker.clear()
     kernel._launch_arg_schemas = ()
     # Per-call cache: id(value) -> (value, specialization signature); retain the value to verify its identity.
     final_value_specialization_signature_by_value_id: FinalValueSpecializationSignatureCache = {}
