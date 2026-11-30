@@ -99,7 +99,7 @@ def mat_vec() -> None:
 
 ## Reading a matrix or vector's dtype in Python
 
-Use `.dtype` to read a `qd.Matrix` or `qd.Vector` element type without reading its values or converting it to NumPy:
+Use `.dtype` to read a `qd.Matrix` or `qd.Vector` element type:
 
 ```python
 matrix = qd.Matrix([[1, 2], [3, 4]], dt=qd.i32)
