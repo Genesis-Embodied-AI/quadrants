@@ -375,7 +375,6 @@
 <span class="c1"># construction to those free functions so this hot file doesn't accrete checkpoint-feature-specific blocks.</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">quadrants.lang</span><span class="w"> </span><span class="kn">import</span> <span class="n">kernel_checkpoint</span> <span class="k">as</span> <span class="n">_checkpoint_helpers</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">quadrants.lang._fast_caching</span><span class="w"> </span><span class="kn">import</span> <span class="n">src_hasher</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">quadrants.lang._fast_caching.args_hasher</span><span class="w"> </span><span class="kn">import</span> <span class="n">LaunchArgSchemas</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">quadrants.lang._kernel_specialization_mapper</span><span class="w"> </span><span class="kn">import</span> <span class="n">KernelSpecializationMapper</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">quadrants.lang._kernel_specialization_mapper_hotpath</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">chain_has_mutable_container</span><span class="p">,</span>
@@ -727,8 +726,6 @@
 <a class="viewcode-back" href="../../../autoapi/quadrants/lang/kernel/index.html#quadrants.lang.kernel.Kernel.has_print">[docs]</a>
         <span class="bp">self</span><span class="o">.</span><span class="n">has_print</span> <span class="o">=</span> <span class="kc">False</span></div>
 
-        <span class="bp">self</span><span class="o">.</span><span class="n">_runtime_has_deferred</span> <span class="o">=</span> <span class="kc">False</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_launch_arg_schemas</span><span class="p">:</span> <span class="n">LaunchArgSchemas</span> <span class="o">=</span> <span class="p">()</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_runtime_metadata_args_hash</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_runtime_metadata_compiler_settings</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
 <div class="viewcode-block" id="Kernel.use_graph">
@@ -887,7 +884,7 @@
 
 <span class="sd">        Stores lookup results in current_launch for fastcache storage after compilation.</span>
 <span class="sd">        """</span>
-        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_runtime_has_deferred</span><span class="p">:</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">current_launch</span><span class="o">.</span><span class="n">has_deferred_errors</span><span class="p">:</span>
             <span class="k">return</span> <span class="kc">None</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">runtime</span><span class="o">.</span><span class="n">src_ll_cache</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">quadrants_callable</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">quadrants_callable</span><span class="o">.</span><span class="n">is_pure</span><span class="p">:</span>
             <span class="n">kernel_source_info</span><span class="p">,</span> <span class="n">_src</span> <span class="o">=</span> <span class="n">get_source_info_and_src</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">func</span><span class="p">)</span>
@@ -909,7 +906,7 @@
                 <span class="n">args</span><span class="p">,</span>
                 <span class="bp">self</span><span class="o">.</span><span class="n">arg_metas</span><span class="p">,</span>
                 <span class="n">pruning_paths</span><span class="p">,</span>
-                <span class="n">launch_arg_schemas</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_launch_arg_schemas</span><span class="p">,</span>
+                <span class="n">launch_arg_schemas</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">current_launch</span><span class="o">.</span><span class="n">launch_arg_schemas</span><span class="p">,</span>
             <span class="p">)</span>
             <span class="k">if</span> <span class="n">narrow_args_hash</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
                 <span class="c1"># Recognised-but-unsupported tensor-like (Field / MatrixField): leaving ``fast_checksum`` None keeps any</span>
@@ -1100,7 +1097,7 @@
             <span class="n">raise_on_templated_floats</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">current_launch</span><span class="o">.</span><span class="n">raise_on_templated_floats</span><span class="p">,</span>
             <span class="n">py_args</span><span class="o">=</span><span class="n">py_args</span><span class="p">,</span>
             <span class="n">arg_metas</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">arg_metas</span><span class="p">,</span>
-            <span class="n">launch_arg_schemas</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_launch_arg_schemas</span><span class="p">,</span>
+            <span class="n">launch_arg_schemas</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">current_launch</span><span class="o">.</span><span class="n">launch_arg_schemas</span><span class="p">,</span>
         <span class="p">)</span>
         <span class="c1"># Assigned even when ``generated`` is False: that is also how a re-keyed L2 entry comes back.</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">current_launch</span><span class="o">.</span><span class="n">fast_checksum</span> <span class="o">=</span> <span class="n">new_fast_checksum</span>
@@ -1284,7 +1281,7 @@
                 <span class="n">compiled_kernel_data</span> <span class="o">=</span> <span class="n">compile_result</span><span class="o">.</span><span class="n">compiled_kernel_data</span>
                 <span class="k">if</span> <span class="n">compile_result</span><span class="o">.</span><span class="n">cache_hit</span><span class="p">:</span>
                     <span class="bp">self</span><span class="o">.</span><span class="n">fe_ll_cache_observations</span><span class="o">.</span><span class="n">cache_hit</span> <span class="o">=</span> <span class="kc">True</span>
-                <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">current_launch</span><span class="o">.</span><span class="n">fast_checksum</span> <span class="ow">and</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">_runtime_has_deferred</span><span class="p">:</span>
+                <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">current_launch</span><span class="o">.</span><span class="n">fast_checksum</span> <span class="ow">and</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">current_launch</span><span class="o">.</span><span class="n">has_deferred_errors</span><span class="p">:</span>
                     <span class="n">src_hasher</span><span class="o">.</span><span class="n">store</span><span class="p">(</span>
                         <span class="n">compile_result</span><span class="o">.</span><span class="n">cache_key</span><span class="p">,</span>
                         <span class="bp">self</span><span class="o">.</span><span class="n">current_launch</span><span class="o">.</span><span class="n">fast_checksum</span><span class="p">,</span>
