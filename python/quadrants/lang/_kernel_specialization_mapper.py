@@ -113,10 +113,7 @@ class KernelSpecializationMapper:
     ) -> tuple[int, Key]:
         """Select a specialization for this call and return (specialization_id, full_key).
 
-        When runtime_kernel is supplied, first update its dataclass metadata and this mapper's arguments and cache
-        eligibility. Reuse an eligible argument-identity cache entry when available. Otherwise, build the full key
-        from direct argument signatures, the container alias pattern, and nested dataclass signatures; find or assign
-        an identifier for that key, and cache the result when eligible. This method does not compile or launch kernels.
+        Reuse a cached result, or build the full specialization key and find or assign its identifier.
         """
         if len(args) != self.num_args:
             raise TypeError(f"{self.num_args} argument(s) needed but {len(args)} provided.")
