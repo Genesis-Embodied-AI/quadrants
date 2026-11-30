@@ -39,7 +39,7 @@ ArgsHash: TypeAlias = tuple[int, ...]
 
 
 @dataclass(slots=True)
-class KernelLaunchContext:
+class KernelCallContext:
     """Hold one call's state through specialization selection, compilation, and launch.
 
     Kernel.current_launch retains this object for inspection until the next call or runtime reset.

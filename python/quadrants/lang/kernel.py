@@ -78,7 +78,7 @@ from ._kernel_types import (
     CompiledKernelKeyType,
     FeLlCacheObservations,
     KernelBatchedArgType,
-    KernelLaunchContext,
+    KernelCallContext,
     LaunchStats,
     SrcLlCacheObservations,
 )
@@ -402,7 +402,7 @@ class Kernel(FuncBase):
         self.runtime = impl.get_runtime()
         self.materialized_kernels = {}
         self.compiled_kernel_data_by_key = {}
-        self.current_launch = KernelLaunchContext()
+        self.current_launch = KernelCallContext()
         self.src_ll_cache_observations = SrcLlCacheObservations()
         self.fe_ll_cache_observations = FeLlCacheObservations()
 
@@ -1022,7 +1022,7 @@ class Kernel(FuncBase):
             )
         config = impl.current_cfg()
 
-        self.current_launch = KernelLaunchContext(raise_on_templated_floats=config.raise_on_templated_floats)
+        self.current_launch = KernelCallContext(raise_on_templated_floats=config.raise_on_templated_floats)
         py_args = self.fuse_args(
             is_func=False, is_pyfunc=False, py_args=py_args, kwargs=kwargs, kernel_compile_context=None
         )
