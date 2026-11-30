@@ -43,7 +43,6 @@ from quadrants.lang import impl, runtime_ops
 # construction to those free functions so this hot file doesn't accrete checkpoint-feature-specific blocks.
 from quadrants.lang import kernel_checkpoint as _checkpoint_helpers
 from quadrants.lang._fast_caching import src_hasher
-from quadrants.lang._fast_caching.args_hasher import LaunchArgSchemas
 from quadrants.lang._kernel_specialization_mapper import KernelSpecializationMapper
 from quadrants.lang._kernel_specialization_mapper_hotpath import (
     chain_has_mutable_container,
@@ -327,8 +326,6 @@ class Kernel(FuncBase):
         # converted at least as far as AST and front-end IR, but not necessarily any further.
         self.materialized_kernels: dict[CompiledKernelKeyType, KernelCxx] = {}
         self.has_print = False
-        self._runtime_has_deferred = False
-        self._launch_arg_schemas: LaunchArgSchemas = ()
         self._runtime_metadata_args_hash: tuple[int, ...] | None = None
         self._runtime_metadata_compiler_settings: tuple[int, int] | None = None
         self.use_graph: bool = False
@@ -436,7 +433,7 @@ class Kernel(FuncBase):
 
         Stores lookup results in current_launch for fastcache storage after compilation.
         """
-        if self._runtime_has_deferred:
+        if self.current_launch.has_deferred_errors:
             return None
         if self.runtime.src_ll_cache and self.quadrants_callable and self.quadrants_callable.is_pure:
             kernel_source_info, _src = get_source_info_and_src(self.func)
@@ -458,7 +455,7 @@ class Kernel(FuncBase):
                 args,
                 self.arg_metas,
                 pruning_paths,
-                launch_arg_schemas=self._launch_arg_schemas,
+                launch_arg_schemas=self.current_launch.launch_arg_schemas,
             )
             if narrow_args_hash is None:
                 # Recognised-but-unsupported tensor-like (Field / MatrixField): leaving ``fast_checksum`` None keeps any
@@ -646,7 +643,7 @@ class Kernel(FuncBase):
             raise_on_templated_floats=self.current_launch.raise_on_templated_floats,
             py_args=py_args,
             arg_metas=self.arg_metas,
-            launch_arg_schemas=self._launch_arg_schemas,
+            launch_arg_schemas=self.current_launch.launch_arg_schemas,
         )
         # Assigned even when ``generated`` is False: that is also how a re-keyed L2 entry comes back.
         self.current_launch.fast_checksum = new_fast_checksum
@@ -828,7 +825,7 @@ class Kernel(FuncBase):
                 compiled_kernel_data = compile_result.compiled_kernel_data
                 if compile_result.cache_hit:
                     self.fe_ll_cache_observations.cache_hit = True
-                if self.current_launch.fast_checksum and not self._runtime_has_deferred:
+                if self.current_launch.fast_checksum and not self.current_launch.has_deferred_errors:
                     src_hasher.store(
                         compile_result.cache_key,
                         self.current_launch.fast_checksum,

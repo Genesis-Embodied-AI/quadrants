@@ -41,7 +41,6 @@ def update_kernel_and_mapper_dataclass_metadata(
     ):
         return None
 
-    kernel._launch_arg_schemas = ()
     # Per-call cache: id(value) -> (value, specialization signature); retain the value to verify its identity.
     final_value_specialization_signature_by_value_id: FinalValueSpecializationSignatureCache = {}
     kernel.arg_metas = infer_kernel_dataclass_arg_types(
@@ -55,7 +54,7 @@ def update_kernel_and_mapper_dataclass_metadata(
         if hasattr(schema, "_qd_underlying_dataclass"):
             has_deferred_error |= schema._qd_has_deferred_errors
             unstable |= schema._qd_needs_member_check
-    kernel._runtime_has_deferred = has_deferred_error
+    kernel.current_launch.has_deferred_errors = has_deferred_error
     kernel.template_slot_locations = [
         i
         for i in kernel.original_template_slot_locations
@@ -83,8 +82,8 @@ def build_nested_dataclass_specialization_signatures(
         py_args, arg_metas, template_slot_locations, final_value_specialization_signature_by_value_id
     )
     if runtime_kernel is not None:
-        runtime_kernel._launch_arg_schemas = launch_arg_schemas
-        runtime_kernel._runtime_has_deferred |= any(
+        runtime_kernel.current_launch.launch_arg_schemas = launch_arg_schemas
+        runtime_kernel.current_launch.has_deferred_errors |= any(
             schema._qd_has_deferred_errors for _, _, schema in launch_arg_schemas
         )
 

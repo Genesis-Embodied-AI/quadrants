@@ -6,6 +6,7 @@ from quadrants.types.enums import AutodiffMode
 
 if TYPE_CHECKING:
     from quadrants._lib.core.quadrants_python import CompiledKernelData
+    from quadrants.lang._fast_caching.args_hasher import LaunchArgSchemas
 
 
 class KernelBatchedArgType(IntEnum):
@@ -51,6 +52,8 @@ class KernelLaunchContext:
     """
 
     raise_on_templated_floats: bool = False
+    launch_arg_schemas: "LaunchArgSchemas" = ()
+    has_deferred_errors: bool = False
     l1_key: str | None = None
     pruning_paths_from_l1: set[str] | None = None
     fast_checksum: str | None = None

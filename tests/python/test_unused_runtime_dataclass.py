@@ -282,7 +282,7 @@ def test_runtime_deferred_members_disable_offline_cache(tmp_path: Path) -> None:
                 assert not observed.cache_loaded
                 assert not observed.cache_stored
                 assert not observed.cache_key_generated
-        assert run._primal._runtime_has_deferred
+        assert run._primal.current_launch.has_deferred_errors
 
 
 @test_utils.test()
