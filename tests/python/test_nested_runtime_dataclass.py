@@ -450,7 +450,7 @@ def test_dataclass_data_oriented_member_rejected_before_fastcache(frozen: bool, 
         assert unused(arg) == 3
         with pytest.raises(Exception, match="Data-oriented objects inside Python dataclass"):
             read(arg, via_func)
-        assert read._primal.fast_checksum is None
+        assert read._primal.current_launch.fast_checksum is None
 
 
 @pytest.mark.parametrize("container_kind", ["dataclass", "data_oriented"])
