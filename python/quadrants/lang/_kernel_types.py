@@ -46,8 +46,8 @@ ArgsHash: TypeAlias = tuple[int, ...]
 
 
 @dataclass(slots=True)
-class KernelSpecializationCallContext:
-    """Supply the argument metadata and cache policy for one specialization lookup."""
+class KernelSpecializationLaunchContext:
+    """Supply the argument metadata and cache policy for one launch."""
 
     arg_metas: list["ArgMetadata"]
     template_slot_locations: list[int]
@@ -56,13 +56,12 @@ class KernelSpecializationCallContext:
 
 @dataclass(slots=True)
 class KernelLaunchContext:
-    """Hold one call's state through specialization selection, compilation, and launch.
+    """Hold one launch's state through specialization selection, compilation, and launch.
 
-    Kernel.current_launch retains this object for inspection until the next call or runtime reset.
+    Kernel.current_launch retains this object for inspection until the next launch or runtime reset.
     """
 
     raise_on_templated_floats: bool = False
-    specialization: KernelSpecializationCallContext | None = None
     launch_arg_schemas: "LaunchArgSchemas" = ()
     has_deferred_errors: bool = False
     l1_key: str | None = None
