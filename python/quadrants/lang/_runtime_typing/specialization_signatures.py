@@ -30,6 +30,9 @@ def update_kernel_and_mapper_dataclass_metadata(
     Returns a per-call cache of validated Final specialization signatures, or None when existing metadata is reused.
     """
     compiler_settings = (id(kernel.runtime.default_ip), id(kernel.runtime.default_fp))
+    # Reuse the existing schemas when the tuple of argument IDs and compiler settings match, and the mapper still
+    # tracks a live cache entry for these arguments. Returning None skips creating a per-call Final-value signature
+    # cache; the kernel launch continues.
     if (
         args_hash is not None
         and kernel._runtime_metadata_args_hash == args_hash
