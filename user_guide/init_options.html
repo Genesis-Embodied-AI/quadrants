@@ -430,6 +430,10 @@
   <section class="tex2jax_ignore mathjax_ignore" id="qd-init-options">
 <span id="qdinit-options"></span><h1>qd.init options<a class="headerlink" href="#qd-init-options" title="Link to this heading">#</a></h1>
 <p><code class="docutils literal notranslate"><span class="pre">qd.init(...)</span></code> accepts a range of keyword options that tune how Quadrants compiles and runs your kernels; most are also settable as an environment variable of the form <code class="docutils literal notranslate"><span class="pre">QD_&lt;UPPERCASE_NAME&gt;</span></code> (e.g. <code class="docutils literal notranslate"><span class="pre">QD_OFFLINE_CACHE=0</span></code>). This page walks through the options most commonly tuned in practice; the <a class="reference internal" href="#all-options">full list of options</a> is at the bottom.</p>
+<section id="numeric-defaults">
+<h2>Numeric defaults<a class="headerlink" href="#numeric-defaults" title="Link to this heading">#</a></h2>
+<p>Choose the default floating-point and integer types with <code class="docutils literal notranslate"><span class="pre">qd.init(default_fp=qd.f64,</span> <span class="pre">default_ip=qd.i64)</span></code>. Assigning runtime <code class="docutils literal notranslate"><span class="pre">default_fp</span></code> or <code class="docutils literal notranslate"><span class="pre">default_ip</span></code>, or calling their internal setters, after initialization raises an error. To change them, call <code class="docutils literal notranslate"><span class="pre">qd.init(...)</span></code> again; this resets the runtime and invalidates existing allocations and compiled kernels.</p>
+</section>
 <section id="caching">
 <h2>Caching<a class="headerlink" href="#caching" title="Link to this heading">#</a></h2>
 <section id="offline-cache">
@@ -1136,6 +1140,7 @@
   </div>
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#numeric-defaults">Numeric defaults</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#caching">Caching</a><ul class="nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#offline-cache"><code class="docutils literal notranslate"><span class="pre">offline_cache</span></code></a></li>
 </ul>
