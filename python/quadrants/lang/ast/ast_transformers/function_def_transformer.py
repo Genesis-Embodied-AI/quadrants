@@ -238,7 +238,9 @@ class FunctionDefTransformer:
 
     @staticmethod
     def _transform_as_kernel(ctx: FuncCompilePassContext, node: ast.FunctionDef, args: ast.arguments) -> None:
-        arg_metas = ctx.kernel_compile_context.current_kernel.current_launch.arg_metas
+        arg_metas = (
+            ctx.kernel_compile_context.current_kernel.current_launch.arg_metas if ctx.is_kernel else ctx.func.arg_metas
+        )
         assert ctx.func is not None
         assert ctx.arg_spec_sigs is not None
         if node.returns is not None:
@@ -301,7 +303,9 @@ class FunctionDefTransformer:
         from quadrants.lang._pruning import Pruning  # pylint: disable=C0415
         from quadrants.lang.util import cook_dtype  # pylint: disable=C0415
 
-        arg_metas = ctx.kernel_compile_context.current_kernel.current_launch.arg_metas
+        arg_metas = (
+            ctx.kernel_compile_context.current_kernel.current_launch.arg_metas if ctx.is_kernel else ctx.func.arg_metas
+        )
         cache = ctx.kernel_compile_context.current_pass.ndarray_to_any_array
         launch_info = ctx.kernel_compile_context.current_pass.struct_ndarray_launch_info
         pruning = ctx.kernel_compile_context.pruning
