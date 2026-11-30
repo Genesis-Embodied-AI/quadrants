@@ -2,6 +2,10 @@
 
 `qd.init(...)` accepts a range of keyword options that tune how Quadrants compiles and runs your kernels; most are also settable as an environment variable of the form `QD_<UPPERCASE_NAME>` (e.g. `QD_OFFLINE_CACHE=0`). This page walks through the options most commonly tuned in practice; the [full list of options](#all-options) is at the bottom.
 
+## Numeric defaults
+
+Choose the default floating-point and integer types with `qd.init(default_fp=qd.f64, default_ip=qd.i64)`. Assigning runtime `default_fp` or `default_ip`, or calling their internal setters, after initialization raises an error. To change them, call `qd.init(...)` again; this resets the runtime and invalidates existing allocations and compiled kernels.
+
 ## Caching
 
 ### `offline_cache`

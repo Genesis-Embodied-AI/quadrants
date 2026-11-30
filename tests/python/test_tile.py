@@ -1887,14 +1887,13 @@ def test_proxy_in_func(TILE, make_tile, tdim, m_size, tensor_type):
 
 
 @pytest.mark.parametrize("tensor_type", [qd.ndarray, qd.field])
-@test_utils.test(arch=qd.gpu, exclude=[qd.vulkan, qd.metal])
+@test_utils.test(arch=qd.gpu, exclude=[qd.vulkan, qd.metal], default_fp=qd.f64)
 def test_proxy_default_dtype_survives_reinit(TILE, make_tile, tdim, m_size, tensor_type):
     """Proxy with default dtype must follow default_fp across init/reset cycles.
 
     This is the actual regression scenario: init with f64, compile a kernel, reset, reinit with f32, compile the
     same kernel pattern -- the second kernel must use f32 tiles, not stale f64.
     """
-    from quadrants.lang import impl  # pylint: disable=import-outside-toplevel
 
     def _make(dtype):
         if tensor_type == qd.ndarray:
@@ -1920,7 +1919,6 @@ def test_proxy_default_dtype_survives_reinit(TILE, make_tile, tdim, m_size, tens
             t = TILE.eye()
             dst[0:tile_size, 0:tile_size] = t
 
-    impl.get_runtime().set_default_fp(qd.f64)
     dst64 = _make(qd.f64)
     write_eye_f64(dst64, tdim)
     np.testing.assert_allclose(dst64.to_numpy(), np.eye(tdim))
