@@ -1443,7 +1443,11 @@ def test_prune_used_parameters2():
 
     k1_primal: Kernel = k1._primal
     kernel_args_count_by_type = k1_primal.launch_stats.kernel_args_count_by_type
-    print(sorted(list(k1_primal.used_py_dataclass_parameters_by_key_enforcing[k1_primal._last_launch_key])))
+    print(
+        sorted(
+            list(k1_primal.used_py_dataclass_parameters_by_key_enforcing[k1_primal.current_launch.compiled_kernel_key])
+        )
+    )
     assert kernel_args_count_by_type[KernelBatchedArgType.QD_ARRAY] == 7  # +1 for envs_idx
 
 
@@ -2537,12 +2541,14 @@ def test_pruning_reuse_func_same_kernel_diff_call() -> None:
     k1(False, my_struct)
     k1_primal: Kernel = k1._primal
     kernel_args_count_by_type = k1_primal.launch_stats.kernel_args_count_by_type
-    assert not k1_primal.launch_observations.found_kernel_in_materialize_cache
+    assert not k1_primal.current_launch.launch_observations.found_kernel_in_materialize_cache
     assert my_struct._k1[0, 0] == 100
     assert my_struct._f1_no_flag[0, 0] == 102
     assert my_struct._f1_with_flag[0, 0] == 0
     assert kernel_args_count_by_type[KernelBatchedArgType.QD_ARRAY] == 2
-    assert sorted(list(k1_primal.used_py_dataclass_parameters_by_key_enforcing[k1_primal._last_launch_key])) == [
+    assert sorted(
+        list(k1_primal.used_py_dataclass_parameters_by_key_enforcing[k1_primal.current_launch.compiled_kernel_key])
+    ) == [
         "__qd_struct_k1",
         "__qd_struct_k1__qd__f1_no_flag",
         "__qd_struct_k1__qd__k1",
@@ -2551,12 +2557,14 @@ def test_pruning_reuse_func_same_kernel_diff_call() -> None:
     my_struct = make_struct()
     k1(False, my_struct)
     kernel_args_count_by_type = k1_primal.launch_stats.kernel_args_count_by_type
-    assert k1_primal.launch_observations.found_kernel_in_materialize_cache
+    assert k1_primal.current_launch.launch_observations.found_kernel_in_materialize_cache
     assert my_struct._k1[0, 0] == 100
     assert my_struct._f1_no_flag[0, 0] == 102
     assert my_struct._f1_with_flag[0, 0] == 0
     assert kernel_args_count_by_type[KernelBatchedArgType.QD_ARRAY] == 2
-    assert sorted(list(k1_primal.used_py_dataclass_parameters_by_key_enforcing[k1_primal._last_launch_key])) == [
+    assert sorted(
+        list(k1_primal.used_py_dataclass_parameters_by_key_enforcing[k1_primal.current_launch.compiled_kernel_key])
+    ) == [
         "__qd_struct_k1",
         "__qd_struct_k1__qd__f1_no_flag",
         "__qd_struct_k1__qd__k1",
@@ -2565,12 +2573,14 @@ def test_pruning_reuse_func_same_kernel_diff_call() -> None:
     my_struct = make_struct()
     k1(True, my_struct)
     kernel_args_count_by_type = k1_primal.launch_stats.kernel_args_count_by_type
-    assert not k1_primal.launch_observations.found_kernel_in_materialize_cache
+    assert not k1_primal.current_launch.launch_observations.found_kernel_in_materialize_cache
     assert my_struct._k1[0, 0] == 100
     assert my_struct._f1_no_flag[0, 0] == 0
     assert my_struct._f1_with_flag[0, 0] == 101
     assert kernel_args_count_by_type[KernelBatchedArgType.QD_ARRAY] == 2
-    assert sorted(list(k1_primal.used_py_dataclass_parameters_by_key_enforcing[k1_primal._last_launch_key])) == [
+    assert sorted(
+        list(k1_primal.used_py_dataclass_parameters_by_key_enforcing[k1_primal.current_launch.compiled_kernel_key])
+    ) == [
         "__qd_struct_k1",
         "__qd_struct_k1__qd__f1_with_flag",
         "__qd_struct_k1__qd__k1",
@@ -2579,12 +2589,14 @@ def test_pruning_reuse_func_same_kernel_diff_call() -> None:
     my_struct = make_struct()
     k1(False, my_struct)
     kernel_args_count_by_type = k1_primal.launch_stats.kernel_args_count_by_type
-    assert k1_primal.launch_observations.found_kernel_in_materialize_cache
+    assert k1_primal.current_launch.launch_observations.found_kernel_in_materialize_cache
     assert my_struct._k1[0, 0] == 100
     assert my_struct._f1_no_flag[0, 0] == 102
     assert my_struct._f1_with_flag[0, 0] == 0
     assert kernel_args_count_by_type[KernelBatchedArgType.QD_ARRAY] == 2
-    assert sorted(list(k1_primal.used_py_dataclass_parameters_by_key_enforcing[k1_primal._last_launch_key])) == [
+    assert sorted(
+        list(k1_primal.used_py_dataclass_parameters_by_key_enforcing[k1_primal.current_launch.compiled_kernel_key])
+    ) == [
         "__qd_struct_k1",
         "__qd_struct_k1__qd__f1_no_flag",
         "__qd_struct_k1__qd__k1",
@@ -2593,12 +2605,14 @@ def test_pruning_reuse_func_same_kernel_diff_call() -> None:
     my_struct = make_struct()
     k1(True, my_struct)
     kernel_args_count_by_type = k1_primal.launch_stats.kernel_args_count_by_type
-    assert k1_primal.launch_observations.found_kernel_in_materialize_cache
+    assert k1_primal.current_launch.launch_observations.found_kernel_in_materialize_cache
     assert my_struct._k1[0, 0] == 100
     assert my_struct._f1_no_flag[0, 0] == 0
     assert my_struct._f1_with_flag[0, 0] == 101
     assert kernel_args_count_by_type[KernelBatchedArgType.QD_ARRAY] == 2
-    assert sorted(list(k1_primal.used_py_dataclass_parameters_by_key_enforcing[k1_primal._last_launch_key])) == [
+    assert sorted(
+        list(k1_primal.used_py_dataclass_parameters_by_key_enforcing[k1_primal.current_launch.compiled_kernel_key])
+    ) == [
         "__qd_struct_k1",
         "__qd_struct_k1__qd__f1_with_flag",
         "__qd_struct_k1__qd__k1",
@@ -2654,7 +2668,7 @@ def test_pruning_kwargs_same_param_names_diff_names() -> None:
     k1(my_struct)
     k1_primal: Kernel = k1._primal
     kernel_args_count_by_type = k1_primal.launch_stats.kernel_args_count_by_type
-    assert not k1_primal.launch_observations.found_kernel_in_materialize_cache
+    assert not k1_primal.current_launch.launch_observations.found_kernel_in_materialize_cache
     assert my_struct._k1[0, 0] == 100
     assert my_struct._f1[0, 0] == 101
     assert my_struct._f2a[0, 0] == 6
@@ -2792,7 +2806,7 @@ def test_pruning_pass_element_of_tensor_of_dataclass() -> None:
     k1(my_struct)
     k1_primal: Kernel = k1._primal
     kernel_args_count_by_type = k1_primal.launch_stats.kernel_args_count_by_type
-    assert not k1_primal.launch_observations.found_kernel_in_materialize_cache
+    assert not k1_primal.current_launch.launch_observations.found_kernel_in_materialize_cache
     assert my_struct._k1[0, 0][0] == 100
     assert my_struct._f1[0, 0][0] == 101
     assert my_struct._out[0, 0][0] == 5
@@ -2849,7 +2863,7 @@ def test_pruning_kwargs_swap_order() -> None:
     k1(my_struct1, my_struct2)
     k1_primal: Kernel = k1._primal
     kernel_args_count_by_type = k1_primal.launch_stats.kernel_args_count_by_type
-    assert not k1_primal.launch_observations.found_kernel_in_materialize_cache
+    assert not k1_primal.current_launch.launch_observations.found_kernel_in_materialize_cache
     assert my_struct1._k1[0, 0] == 100
     assert my_struct2._k1[0, 0] == 101
     assert my_struct1._f1[0, 0] == 102
@@ -2915,7 +2929,7 @@ def test_pruning_kwargs_swap_order_bound_callable() -> None:
     k1(my_data_oriented, my_struct1, my_struct2)
     k1_primal: Kernel = k1._primal
     kernel_args_count_by_type = k1_primal.launch_stats.kernel_args_count_by_type
-    assert not k1_primal.launch_observations.found_kernel_in_materialize_cache
+    assert not k1_primal.current_launch.launch_observations.found_kernel_in_materialize_cache
     assert my_struct1._k1[0, 0] == 100
     assert my_struct2._k1[0, 0] == 101
     assert my_struct1._f1[0, 0] == 102
@@ -2972,7 +2986,7 @@ def test_pruning_bound_callable_args() -> None:
     k1(my_data_oriented, my_struct1, my_struct2)
     k1_primal: Kernel = k1._primal
     kernel_args_count_by_type = k1_primal.launch_stats.kernel_args_count_by_type
-    assert not k1_primal.launch_observations.found_kernel_in_materialize_cache
+    assert not k1_primal.current_launch.launch_observations.found_kernel_in_materialize_cache
     assert my_struct1._k1[0] == 100
     assert my_struct2._k1[0] == 101
     assert my_struct1._f1[0, 0] == 102
@@ -3029,7 +3043,7 @@ def test_pruning_bound_callable_kwargs() -> None:
     k1(my_data_oriented=my_data_oriented, struct1_k1=my_struct1, struct2_k1=my_struct2)
     k1_primal: Kernel = k1._primal
     kernel_args_count_by_type = k1_primal.launch_stats.kernel_args_count_by_type
-    assert not k1_primal.launch_observations.found_kernel_in_materialize_cache
+    assert not k1_primal.current_launch.launch_observations.found_kernel_in_materialize_cache
     assert my_struct1._k1[0] == 100
     assert my_struct2._k1[0] == 101
     assert my_struct1._f1[0, 0] == 102
@@ -3123,7 +3137,7 @@ def test_pruning_iterate_function() -> None:
     k1(struct_k1=my_struct)
     k1_primal: Kernel = k1._primal
     kernel_args_count_by_type = k1_primal.launch_stats.kernel_args_count_by_type
-    assert not k1_primal.launch_observations.found_kernel_in_materialize_cache
+    assert not k1_primal.current_launch.launch_observations.found_kernel_in_materialize_cache
     assert my_struct._k1[0, 0] == 100
     assert my_struct._f1[0, 0] == 101
     assert my_struct._f2[0, 0] == 102
@@ -3166,7 +3180,7 @@ def test_pruning_iterate_function_no_iterate() -> None:
     k1(struct_k1=my_struct)
     k1_primal: Kernel = k1._primal
     kernel_args_count_by_type = k1_primal.launch_stats.kernel_args_count_by_type
-    assert not k1_primal.launch_observations.found_kernel_in_materialize_cache
+    assert not k1_primal.current_launch.launch_observations.found_kernel_in_materialize_cache
     assert my_struct._k1[0, 0] == 100
     assert my_struct._f1[0, 0] == 101
     assert my_struct._f2[0, 0] == 102

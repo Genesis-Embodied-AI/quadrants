@@ -40,7 +40,7 @@ def test_frozen_tensor_reuses_metadata_in_both_kernels(monkeypatch: pytest.Monke
 
 
 @test_utils.test(arch=qd.cpu, require=qd.extension.data64)
-def test_cached_inference_rechecks_numeric_defaults() -> None:
+def test_cached_inference_uses_reinitialized_numeric_defaults() -> None:
     @dataclass(frozen=True)
     class State:
         value: object
@@ -51,6 +51,6 @@ def test_cached_inference_rechecks_numeric_defaults() -> None:
 
     state = State(1.0 + 2**-30)
     assert read(state) == 1.0
-    qd.lang.impl.get_runtime().default_fp = qd.f64
+    qd.init(arch=qd.cpu, default_fp=qd.f64)
     assert read(state) == state.value
-    assert len(read._primal.materialized_kernels) == 2
+    assert len(read._primal.materialized_kernels) == 1

@@ -298,6 +298,9 @@ class Matrix(QuadrantsOperations):
                 self._dtype = first_accessor.accessor.dtype
             else:
                 self._dtype = first_accessor.ndarr.dtype
+        elif self._entries.dtype == np.object_:
+            # Static-loop casts can construct matrices of compiler expressions rather than numeric values.
+            self._dtype = _infer_array_dt(self._entries.ravel())
         else:
             self._dtype = to_quadrants_type(self._entries.dtype)
 

@@ -162,3 +162,28 @@ def test_reset_clears_nested_dataclass_launch_metadata() -> None:
     assert read(data) == 21
     data.state.count = 11
     assert read(data) == 25
+
+
+@test_utils.test(arch=qd.cpu, require=qd.extension.data64, offline_cache=False)
+def test_numeric_defaults_require_reinitialization() -> None:
+    """Check that defaults cannot change after init and a new init recompiles with the new defaults."""
+    runtime = qd.lang.impl.get_runtime()
+    for name, dtype in (("default_fp", qd.f64), ("default_ip", qd.i64)):
+        original = getattr(runtime, name)
+        with pytest.raises(qd.QuadrantsRuntimeError, match=f"Cannot change {name} after initialization"):
+            setattr(runtime, name, dtype)
+        with pytest.raises(qd.QuadrantsRuntimeError, match=f"Cannot change {name} after initialization"):
+            getattr(runtime, f"set_{name}")(dtype)
+        assert getattr(runtime, name) == original
+
+    @qd.kernel
+    def read() -> qd.f64:
+        return 1.0 + 2.0**-30
+
+    assert read() == 1.0
+    qd.init(arch=qd.cpu, default_fp=qd.f64, default_ip=qd.i64, offline_cache=False)
+    runtime = qd.lang.impl.get_runtime()
+    assert runtime.default_fp == qd.f64
+    assert runtime.default_ip == qd.i64
+    assert runtime.default_up == qd.u64
+    assert read() == 1.0 + 2.0**-30
