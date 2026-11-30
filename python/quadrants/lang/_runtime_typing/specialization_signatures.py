@@ -40,20 +40,21 @@ def update_kernel_and_mapper_dataclass_metadata(
         and kernel._runtime_metadata_compiler_settings == compiler_settings
         and kernel.mapper._mapping_cache_tracker.get(args_hash)
     ):
-        mapper_current_launch.arg_metas = kernel.arg_metas
+        kernel.current_launch.arg_metas = kernel._runtime_metadata_arg_metas
+        mapper_current_launch.arg_metas = kernel.current_launch.arg_metas
         mapper_current_launch.template_slot_locations = kernel.template_slot_locations
         mapper_current_launch.mapping_cache_disabled = False
         return None
 
     # Per-launch cache: id(value) -> (value, specialization signature); retain the value to verify its identity.
     final_value_specialization_signature_by_value_id: FinalValueSpecializationSignatureCache = {}
-    kernel.arg_metas = infer_kernel_dataclass_arg_types(
+    kernel.current_launch.arg_metas = infer_kernel_dataclass_arg_types(
         kernel.orig_arguments, py_objs, final_value_specialization_signature_by_value_id
     )
-    mapper_current_launch.arg_metas = kernel.arg_metas
+    mapper_current_launch.arg_metas = kernel.current_launch.arg_metas
     has_deferred_error = False
     unstable = False
-    for meta in kernel.arg_metas:
+    for meta in kernel.current_launch.arg_metas:
         schema = meta.annotation
         if hasattr(schema, "_qd_underlying_dataclass"):
             has_deferred_error |= schema._qd_has_deferred_errors
@@ -62,13 +63,14 @@ def update_kernel_and_mapper_dataclass_metadata(
     kernel.template_slot_locations = [
         i
         for i in kernel.original_template_slot_locations
-        if not hasattr(kernel.arg_metas[i].annotation, "_qd_underlying_dataclass")
+        if not hasattr(kernel.current_launch.arg_metas[i].annotation, "_qd_underlying_dataclass")
     ]
     mapper_current_launch.template_slot_locations = kernel.template_slot_locations
     # A dataclass's member types can change without changing the identity of the outer object.
     mapper_current_launch.mapping_cache_disabled = unstable or None
     kernel._runtime_metadata_args_hash = args_hash if not unstable and not has_deferred_error else None
     kernel._runtime_metadata_compiler_settings = compiler_settings
+    kernel._runtime_metadata_arg_metas = kernel.current_launch.arg_metas
 
     return final_value_specialization_signature_by_value_id
 

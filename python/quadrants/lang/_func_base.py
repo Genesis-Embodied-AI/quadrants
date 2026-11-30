@@ -405,7 +405,7 @@ class FuncBase:
         if is_kernel or is_real_function:
             self._populate_global_vars_for_templates(
                 template_slot_locations=self.template_slot_locations,
-                argument_metas=self.arg_metas,
+                argument_metas=current_kernel.current_launch.arg_metas if is_kernel else self.arg_metas,
                 global_vars=template_vars,
                 py_args=py_args,
             )

@@ -238,6 +238,7 @@ class FunctionDefTransformer:
 
     @staticmethod
     def _transform_as_kernel(ctx: FuncCompilePassContext, node: ast.FunctionDef, args: ast.arguments) -> None:
+        arg_metas = ctx.kernel_compile_context.current_kernel.current_launch.arg_metas
         assert ctx.func is not None
         assert ctx.arg_spec_sigs is not None
         if node.returns is not None:
@@ -250,7 +251,7 @@ class FunctionDefTransformer:
         compiling_callable.finalize_rets()
 
         for i in range(len(args.args)):
-            arg_meta = ctx.func.arg_metas[i]
+            arg_meta = arg_metas[i]
             FunctionDefTransformer._bind_kernel_arg_or_nested_dataclass(
                 ctx,
                 arg_meta.name,
@@ -260,11 +261,9 @@ class FunctionDefTransformer:
             )
 
         register_runtime_dataclass_schemas(ctx)
-        scalar_members, dataclass_members = collect_runtime_members_from_data_oriented_args(
-            ctx.py_args, ctx.func.arg_metas
-        )
+        scalar_members, dataclass_members = collect_runtime_members_from_data_oriented_args(ctx.py_args, arg_metas)
         for arg_idx, path, dataclass_instance in dataclass_members:
-            flat_name = create_flat_name_from_parts([ctx.func.arg_metas[arg_idx].name, *path])
+            flat_name = create_flat_name_from_parts([arg_metas[arg_idx].name, *path])
             if ctx.kernel_compile_context.pruning.enforcing and not ctx.kernel_compile_context.pruning.is_used(
                 ctx.func.func_id, flat_name
             ):
@@ -302,6 +301,7 @@ class FunctionDefTransformer:
         from quadrants.lang._pruning import Pruning  # pylint: disable=C0415
         from quadrants.lang.util import cook_dtype  # pylint: disable=C0415
 
+        arg_metas = ctx.kernel_compile_context.current_kernel.current_launch.arg_metas
         cache = ctx.kernel_compile_context.current_pass.ndarray_to_any_array
         launch_info = ctx.kernel_compile_context.current_pass.struct_ndarray_launch_info
         pruning = ctx.kernel_compile_context.pruning
@@ -356,9 +356,9 @@ class FunctionDefTransformer:
             if prune and key not in used_ids:
                 return
             if prune_from_flat_names:
-                if arg_idx < 0 or arg_idx >= len(ctx.func.arg_metas):
+                if arg_idx < 0 or arg_idx >= len(arg_metas):
                     return
-                arg_name = ctx.func.arg_metas[arg_idx].name
+                arg_name = arg_metas[arg_idx].name
                 if not arg_name:
                     return
                 flat = arg_name
@@ -387,7 +387,7 @@ class FunctionDefTransformer:
             launch_info.append((arg_id_vec[0], arg_idx, attr_chain))
 
         assert ctx.py_args is not None
-        for i, arg_meta in enumerate(ctx.func.arg_metas):
+        for i, arg_meta in enumerate(arg_metas):
             anno = arg_meta.annotation
             is_template = anno is annotations.template or isinstance(anno, annotations.template)
             is_tensor_anno = anno is _TensorClass
