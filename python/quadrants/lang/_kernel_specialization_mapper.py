@@ -105,7 +105,10 @@ class KernelSpecializationMapper:
         final_value_specialization_signature_by_value_id: FinalValueSpecializationSignatureCache | None = None,
         runtime_kernel=None,
     ) -> tuple[int, Key]:
-        """Find or assign a specialization for the whole kernel call, returning (specialization_id, full_key)."""
+        """Find or assign a specialization for the whole kernel call.
+
+        Return (specialization_id, specialization_signature).
+        """
         if len(args) != self.num_args:
             raise TypeError(f"{self.num_args} argument(s) needed but {len(args)} provided.")
 
