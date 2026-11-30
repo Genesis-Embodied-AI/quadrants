@@ -20,9 +20,7 @@ if TYPE_CHECKING:
 
 
 def update_kernel_and_specialization_launch_dataclass_metadata(
-    kernel: "Kernel",
-    py_objs: tuple[Any, ...],
-    args_hash: tuple[int, ...] | None = None,
+    kernel: "Kernel", py_objs: tuple[Any, ...], args_hash: tuple[int, ...] | None = None
 ) -> FinalValueSpecializationSignatureCache | None:
     """Update kernel and specialization-launch metadata using the arriving dataclass arguments.
 
@@ -31,7 +29,7 @@ def update_kernel_and_specialization_launch_dataclass_metadata(
 
     Returns a per-launch cache of validated Final specialization signatures, or None when existing metadata is reused.
     """
-    launch_context = kernel.mapper.current_launch
+    specialization_launch_context = kernel.mapper.current_launch
     compiler_settings = (id(kernel.runtime.default_ip), id(kernel.runtime.default_fp))
     # Reuse the existing schemas when the tuple of argument IDs and compiler settings match, and the mapper still
     # tracks a live cache entry for these arguments. Final fields in direct dataclass arguments, including nested
@@ -42,9 +40,9 @@ def update_kernel_and_specialization_launch_dataclass_metadata(
         and kernel._runtime_metadata_compiler_settings == compiler_settings
         and kernel.mapper._mapping_cache_tracker.get(args_hash)
     ):
-        launch_context.arg_metas = kernel.arg_metas
-        launch_context.template_slot_locations = kernel.template_slot_locations
-        launch_context.mapping_cache_disabled = False
+        specialization_launch_context.arg_metas = kernel.arg_metas
+        specialization_launch_context.template_slot_locations = kernel.template_slot_locations
+        specialization_launch_context.mapping_cache_disabled = False
         return None
 
     # Per-launch cache: id(value) -> (value, specialization signature); retain the value to verify its identity.
@@ -52,7 +50,7 @@ def update_kernel_and_specialization_launch_dataclass_metadata(
     kernel.arg_metas = infer_kernel_dataclass_arg_types(
         kernel.orig_arguments, py_objs, final_value_specialization_signature_by_value_id
     )
-    launch_context.arg_metas = kernel.arg_metas
+    specialization_launch_context.arg_metas = kernel.arg_metas
     has_deferred_error = False
     unstable = False
     for meta in kernel.arg_metas:
@@ -66,9 +64,9 @@ def update_kernel_and_specialization_launch_dataclass_metadata(
         for i in kernel.original_template_slot_locations
         if not hasattr(kernel.arg_metas[i].annotation, "_qd_underlying_dataclass")
     ]
-    launch_context.template_slot_locations = kernel.template_slot_locations
+    specialization_launch_context.template_slot_locations = kernel.template_slot_locations
     # A dataclass's member types can change without changing the identity of the outer object.
-    launch_context.mapping_cache_disabled = unstable or None
+    specialization_launch_context.mapping_cache_disabled = unstable or None
     kernel._runtime_metadata_args_hash = args_hash if not unstable and not has_deferred_error else None
     kernel._runtime_metadata_compiler_settings = compiler_settings
 
