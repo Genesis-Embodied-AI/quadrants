@@ -19,7 +19,7 @@ if TYPE_CHECKING:
     from quadrants.lang.kernel import Kernel
 
 
-def update_kernel_and_specialization_launch_dataclass_metadata(
+def update_kernel_and_mapper_dataclass_metadata(
     kernel: "Kernel", py_objs: tuple[Any, ...], args_hash: tuple[int, ...] | None = None
 ) -> FinalValueSpecializationSignatureCache | None:
     """Update kernel and specialization-launch metadata using the arriving dataclass arguments.

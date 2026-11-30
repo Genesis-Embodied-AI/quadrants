@@ -5,7 +5,7 @@ from weakref import ReferenceType, WeakKeyDictionary
 from quadrants.lang import impl
 from quadrants.lang._runtime_typing.specialization_signatures import (
     build_nested_dataclass_specialization_signatures,
-    update_kernel_and_specialization_launch_dataclass_metadata,
+    update_kernel_and_mapper_dataclass_metadata,
 )
 from quadrants.lang._runtime_typing.types import FinalValueSpecializationSignatureCache
 from quadrants.lang.impl import Program
@@ -151,8 +151,8 @@ class KernelSpecializationMapper:
         mapping_cache_tracker: list[ReferenceType | None] | None = None
         args_hash: ArgsHash = tuple([id(arg) for arg in args])
         if runtime_kernel is not None:
-            final_value_specialization_signature_by_value_id = (
-                update_kernel_and_specialization_launch_dataclass_metadata(runtime_kernel, args, args_hash)
+            final_value_specialization_signature_by_value_id = update_kernel_and_mapper_dataclass_metadata(
+                runtime_kernel, args, args_hash
             )
         # Include array-member identities so replacing an array cannot reuse a mapping for its previous dtype or rank.
         # Search template arguments, which include data-oriented objects.
