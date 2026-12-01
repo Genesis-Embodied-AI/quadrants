@@ -188,9 +188,10 @@ class KernelSpecializationMapper:
         # ``_build_argument_specialization_signatures()`` and
         # its per-launch ``validate_value_for_final_field_and_get_key`` revalidation. Final-free mappers are unaffected.
         if cache_disabled is None:
-            cache_disabled = any(annotation_has_final_subtree(kernel_arg.annotation) for kernel_arg in arg_metas)
+            args_have_final_fields = any(annotation_has_final_subtree(arg_meta.annotation) for arg_meta in arg_metas)
             if arg_metas is self._declared_arg_metas:
-                self._args_have_final_fields = cache_disabled
+                self._args_have_final_fields = args_have_final_fields
+            cache_disabled = args_have_final_fields
 
         nested_signatures, launch_arg_schemas, has_deferred_errors = build_nested_dataclass_specialization_signatures(
             raise_on_templated_floats,
