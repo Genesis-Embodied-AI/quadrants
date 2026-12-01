@@ -179,7 +179,6 @@ class KernelSpecializationMapper:
                 nd_ids.append(id(v))
         if nd_ids:
             args_hash = args_hash + tuple(nd_ids)
-        # Entries are stored only when their specialization and metadata are reusable by argument identity.
         cached_entry = self._mapping_cache.get(args_hash)
         if cached_entry is not None:
             result, arg_metas, runtime_template_slot_locations, _ = cached_entry
