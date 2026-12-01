@@ -79,12 +79,9 @@ class KernelSpecializationMapper:
         ] = {}
         self._mapping_cache_compiler_settings: tuple[int, int] | None = None
         self._prog_weakref: ReferenceType[Program] | None = None
-        # Whether a Final-bearing argument disables the instance-keyed ``_mapping_cache`` (see
-        # ``annotation_has_final_subtree``). Computed lazily on first ``build_kernel_specialization_signature`` so its
-        # ``Final`` validation runs then.
-        self._declared_args_disable_mapping_cache: bool | None = None
+        self._args_have_final_fields: bool | None = None
         self.mapper_current_launch = KernelSpecializationLaunchContext(
-            self._declared_arg_metas, self._declared_template_slot_locations, self._declared_args_disable_mapping_cache
+            self._declared_arg_metas, self._declared_template_slot_locations, self._args_have_final_fields
         )
 
     def _build_argument_specialization_signatures(
@@ -124,7 +121,7 @@ class KernelSpecializationMapper:
         Return (specialization_id, specialization_signature).
         """
         self.mapper_current_launch = KernelSpecializationLaunchContext(
-            self._declared_arg_metas, self._declared_template_slot_locations, self._declared_args_disable_mapping_cache
+            self._declared_arg_metas, self._declared_template_slot_locations, self._args_have_final_fields
         )
         mapper_current_launch = self.mapper_current_launch
 
@@ -213,7 +210,7 @@ class KernelSpecializationMapper:
                 annotation_has_final_subtree(kernel_arg.annotation) for kernel_arg in mapper_current_launch.arg_metas
             )
             if mapper_current_launch.arg_metas is self._declared_arg_metas:
-                self._declared_args_disable_mapping_cache = cache_disabled
+                self._args_have_final_fields = cache_disabled
         mapper_current_launch.mapping_cache_disabled = cache_disabled
 
         nested_signatures, launch_arg_schemas, has_deferred_errors = build_nested_dataclass_specialization_signatures(
