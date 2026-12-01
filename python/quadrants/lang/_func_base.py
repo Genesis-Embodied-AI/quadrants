@@ -235,7 +235,6 @@ class FuncBase:
         self.pos_info_cache: dict[tuple, str] = {}
 
         self.check_parameter_annotations()
-        self.original_template_slot_locations = tuple(self.template_slot_locations)
 
         self.mapper = KernelSpecializationMapper(self.arg_metas, self.template_slot_locations)
 
@@ -404,7 +403,9 @@ class FuncBase:
         template_vars = {}
         if is_kernel or is_real_function:
             self._populate_global_vars_for_templates(
-                template_slot_locations=self.template_slot_locations,
+                template_slot_locations=(
+                    current_kernel.current_launch.template_slot_locations if is_kernel else self.template_slot_locations
+                ),
                 argument_metas=self.arg_metas,
                 global_vars=template_vars,
                 py_args=py_args,

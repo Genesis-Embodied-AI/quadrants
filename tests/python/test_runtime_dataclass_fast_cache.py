@@ -54,3 +54,33 @@ def test_cached_inference_uses_reinitialized_numeric_defaults() -> None:
     qd.init(arch=qd.cpu, default_fp=qd.f64)
     assert read(state) == state.value
     assert len(read._primal.materialized_kernels) == 1
+
+
+@test_utils.test(arch=qd.cpu)
+def test_alternating_dataclass_and_data_oriented_template_positions() -> None:
+    """Alternating containers restore the template positions needed by each launch."""
+
+    @dataclass(frozen=True)
+    class State:
+        value: int
+
+    @qd.data_oriented
+    class Container:
+        def __init__(self, value: int) -> None:
+            self.value = value
+
+    @qd.kernel
+    def read(state: qd.Template) -> qd.i32:
+        return state.value
+
+    dataclass_instance = State(7)
+    data_oriented_obj = Container(3)
+    for py_obj, expected in (
+        (data_oriented_obj, 3),
+        (data_oriented_obj, 3),
+        (dataclass_instance, 7),
+        (dataclass_instance, 7),
+        (data_oriented_obj, 3),
+        (dataclass_instance, 7),
+    ):
+        assert read(py_obj) == expected

@@ -404,7 +404,8 @@ class Kernel(FuncBase):
         self.runtime = impl.get_runtime()
         self.materialized_kernels = {}
         self.compiled_kernel_data_by_key = {}
-        self.current_launch = KernelLaunchContext()
+        self.current_launch = KernelLaunchContext(template_slot_locations=self.template_slot_locations)
+        self._runtime_metadata_template_slot_locations = self.template_slot_locations
         self.src_ll_cache_observations = SrcLlCacheObservations()
         self.fe_ll_cache_observations = FeLlCacheObservations()
 
@@ -563,7 +564,7 @@ class Kernel(FuncBase):
                 tree, ctx = self.get_tree_and_ctx(
                     kernel_compile_context=kernel_ctx,
                     py_args=py_args,
-                    template_slot_locations=self.template_slot_locations,
+                    template_slot_locations=self.current_launch.template_slot_locations,
                     arg_spec_sigs=arg_spec_sigs,
                 )
                 runtime._current_kernel_compile_context = ctx.kernel_compile_context
@@ -1016,7 +1017,10 @@ class Kernel(FuncBase):
             )
         config = impl.current_cfg()
 
-        self.current_launch = KernelLaunchContext(raise_on_templated_floats=config.raise_on_templated_floats)
+        self.current_launch = KernelLaunchContext(
+            template_slot_locations=self.template_slot_locations,
+            raise_on_templated_floats=config.raise_on_templated_floats,
+        )
         py_args = self.fuse_args(
             is_func=False, is_pyfunc=False, py_args=py_args, kwargs=kwargs, kernel_compile_context=None
         )
