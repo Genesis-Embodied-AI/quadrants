@@ -31,8 +31,8 @@ def update_kernel_dataclass_metadata(
     )
     has_deferred_error = False
     unstable = False
-    for meta in kernel.current_launch.runtime_arg_metas:
-        schema = meta.annotation
+    for arg_meta in kernel.current_launch.runtime_arg_metas:
+        schema = arg_meta.annotation
         if hasattr(schema, "_qd_underlying_dataclass"):
             has_deferred_error |= schema._qd_has_deferred_errors
             unstable |= schema._qd_needs_member_check
