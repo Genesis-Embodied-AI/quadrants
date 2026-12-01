@@ -19,10 +19,7 @@ struct RuntimeContext {
 
   int32_t cpu_thread_id{0};
 
-  // We move the pointer of result buffer from LLVMRuntime to RuntimeContext
-  // because each real function need a place to store its result, but
-  // LLVMRuntime is shared among functions. So we moved the pointer to
-  // RuntimeContext which each function have one.
+  // Buffer receiving the kernel return values.
   uint64_t *result_buffer;
 
   // Set to 1 by quadrants_assert_format_ctx when a runtime assertion (e.g.

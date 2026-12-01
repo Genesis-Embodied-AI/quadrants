@@ -400,20 +400,6 @@ class TypeCheck : public IRVisitor {
     stmt->ret_type = stmt->input->ret_type;
   }
 
-  void visit(FuncCallStmt *stmt) override {
-    auto *func = stmt->func;
-    QD_ASSERT(func);
-    stmt->ret_type = func->ret_type;
-    stmt->ret_type.set_is_pointer(true);
-  }
-
-  void visit(FrontendFuncCallStmt *stmt) override {
-    auto *func = stmt->func;
-    QD_ASSERT(func);
-    stmt->ret_type = func->ret_type;
-    stmt->ret_type.set_is_pointer(true);
-  }
-
   void visit(GetElementStmt *stmt) override {
     QD_ASSERT(stmt->src->ret_type->is<PointerType>());
     stmt->ret_type = stmt->src->ret_type.ptr_removed()->as<StructType>()->get_element_type(stmt->index);
@@ -541,11 +527,6 @@ class TypeCheck : public IRVisitor {
 
   void visit(BitStructStoreStmt *stmt) override {
     // do nothing
-  }
-
-  void visit(ReferenceStmt *stmt) override {
-    stmt->ret_type = stmt->var->ret_type;
-    stmt->ret_type.set_is_pointer(true);
   }
 
   void visit(MatrixInitStmt *stmt) override {

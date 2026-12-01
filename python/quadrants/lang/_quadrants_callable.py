@@ -13,12 +13,12 @@ class QuadrantsCallable:
     Design requirements for QuadrantsCallable:
     - wrap/contain a reference to a class Func instance, and allow (the QuadrantsCallable) being passed around
       like normal function pointer
-    - expose attributes of the wrapped class Func, such as `_if_real_function`, `_primal`, etc
+    - expose attributes of the wrapped class Func, such as `_primal`, etc
     - allow for (now limited) strong typing, and enable type checkers, such as pyright/mypy
         - currently QuadrantsCallable is a shared type used for all functions marked with @qd.func, @qd.kernel,
           python functions (?)
         - note: current type-checking implementation does not distinguish between different type flavors of
-          QuadrantsCallable, with different values of `_if_real_function`, `_primal`, etc
+          QuadrantsCallable, with different values of `_primal`, etc
     - handle not only class-less functions, but also class-instance methods (where determining the `self`
       reference is a challenge)
 
@@ -82,7 +82,6 @@ class QuadrantsCallable:
     def __init__(self, fn: Callable, wrapper: Callable) -> None:
         self.fn: Callable = fn
         self.wrapper: Callable = wrapper
-        self._is_real_function: bool = False
         self._is_quadrants_function: bool = False
         self._qd_requires_top_level: bool = False
         self._is_wrapped_kernel: bool = False

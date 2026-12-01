@@ -14,8 +14,6 @@
 
 namespace quadrants::lang {
 
-class Function;
-
 Kernel::Kernel(Program &program,
                const std::function<void()> &func,
                const std::string &primal_name,

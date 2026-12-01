@@ -1249,16 +1249,6 @@ void MeshIndexConversionExpression::flatten(FlattenContext *ctx) {
   stmt = ctx->back_stmt();
 }
 
-void ReferenceExpression::type_check(const CompileConfig *) {
-  ret_type = TypeFactory::get_instance().get_pointer_type(var->ret_type);
-}
-
-void ReferenceExpression::flatten(FlattenContext *ctx) {
-  auto var_stmt = flatten_lvalue(var, ctx);
-  ctx->push_back<ReferenceStmt>(var_stmt, dbg_info);
-  stmt = ctx->back_stmt();
-}
-
 Block *ASTBuilder::current_block() {
   if (stack_.empty())
     return nullptr;
@@ -1415,22 +1405,6 @@ Expr ASTBuilder::expr_alloca(const DebugInfo &dbg_info) {
   this->insert(std::make_unique<FrontendAllocaStmt>(std::static_pointer_cast<IdExpression>(var.expr)->id,
                                                     PrimitiveType::unknown, dbg_info));
   return var;
-}
-
-std::optional<Expr> ASTBuilder::insert_func_call(Function *func, const ExprGroup &args, const DebugInfo &dbg_info) {
-  ExprGroup expanded_args;
-  expanded_args.exprs = this->expand_exprs(args.exprs);
-  if (!func->rets.empty()) {
-    auto var = Expr(std::make_shared<IdExpression>(get_next_id()));
-    this->insert(std::make_unique<FrontendFuncCallStmt>(
-        func, expanded_args, std::static_pointer_cast<IdExpression>(var.expr)->id, dbg_info));
-    var.expr->ret_type = func->ret_type;
-    var.expr->ret_type.set_is_pointer(true);
-    return var;
-  } else {
-    this->insert(std::make_unique<FrontendFuncCallStmt>(func, expanded_args, /*id=*/std::nullopt, dbg_info));
-    return std::nullopt;
-  }
 }
 
 Expr ASTBuilder::make_matrix_expr(const std::vector<int> &shape,

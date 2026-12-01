@@ -8,7 +8,6 @@
 #include "quadrants/ir/ir.h"
 #include "quadrants/ir/expression.h"
 #include "quadrants/rhi/arch.h"
-#include "quadrants/program/function.h"
 #include "quadrants/ir/mesh.h"
 #include "quadrants/ir/type_system.h"
 
@@ -798,28 +797,6 @@ class ExternalTensorBasePtrExpression : public Expression {
   QD_DEFINE_ACCEPT_FOR_EXPRESSION
 };
 
-class FrontendFuncCallStmt : public Stmt {
- public:
-  std::optional<Identifier> ident;
-  Function *func;
-  ExprGroup args;
-
-  explicit FrontendFuncCallStmt(Function *func,
-                                const ExprGroup &args,
-                                const std::optional<Identifier> &id = std::nullopt,
-                                const DebugInfo &dbg_info = DebugInfo())
-      : Stmt(dbg_info), ident(id), func(func), args(args) {
-    QD_ASSERT(id.has_value() == !func->rets.empty());
-  }
-
-  bool is_container_statement() const override {
-    return false;
-  }
-
-  QD_DEFINE_ACCEPT
-  QD_DEFINE_CLONE_FOR_FRONTEND_IR
-};
-
 class GetElementExpression : public Expression {
  public:
   Expr src;
@@ -893,20 +870,6 @@ class MeshIndexConversionExpression : public Expression {
                                 const Expr idx,
                                 mesh::ConvType conv_type,
                                 const DebugInfo &dbg_info = DebugInfo());
-
-  void flatten(FlattenContext *ctx) override;
-
-  QD_DEFINE_ACCEPT_FOR_EXPRESSION
-};
-
-class ReferenceExpression : public Expression {
- public:
-  Expr var;
-  void type_check(const CompileConfig *config) override;
-
-  explicit ReferenceExpression(const Expr &expr, const DebugInfo &dbg_info = DebugInfo())
-      : Expression(dbg_info), var(expr) {
-  }
 
   void flatten(FlattenContext *ctx) override;
 
@@ -1018,7 +981,6 @@ class ASTBuilder {
                              const DebugInfo &dbg_info = DebugInfo());
 
   void expr_assign(const Expr &lhs, const Expr &rhs, const DebugInfo &dbg_info = DebugInfo());
-  std::optional<Expr> insert_func_call(Function *func, const ExprGroup &args, const DebugInfo &dbg_info = DebugInfo());
   void create_assert_stmt(const Expr &cond,
                           const std::string &msg,
                           const std::vector<Expr> &args,

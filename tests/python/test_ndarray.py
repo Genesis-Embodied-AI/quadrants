@@ -14,7 +14,7 @@ from quadrants.lang.exception import (
 )
 from quadrants.lang.misc import get_host_arch_list
 from quadrants.lang.util import has_pytorch
-from quadrants.math import ivec3, vec3
+from quadrants.math import ivec3
 
 from tests.helpers import test_utils
 from tests.helpers.kernel_loading import load_kernel_from_string
@@ -1010,39 +1010,6 @@ def test_pass_ndarray_to_func():
     assert foo(weight) == 42.0
 
 
-@test_utils.test(arch=[qd.cpu, qd.cuda, qd.amdgpu])
-def test_pass_ndarray_to_real_func():
-
-    @qd.real_func
-    def bar(weight: qd.types.NDArray[qd.f32, 3]) -> qd.f32:
-        return weight[1, 1, 1]
-
-    @qd.kernel
-    def foo(weight: qd.types.NDArray[qd.f32, 3]) -> qd.f32:
-        return bar(weight)
-
-    weight = qd.ndarray(dtype=qd.f32, shape=(2, 2, 2))
-    weight.fill(42.0)
-    assert foo(weight) == 42.0
-
-
-@test_utils.test(arch=[qd.cpu, qd.cuda, qd.amdgpu])
-def test_pass_ndarray_outside_kernel_to_real_func():
-    weight = qd.ndarray(dtype=qd.f32, shape=(2, 2, 2))
-
-    @qd.real_func
-    def bar(weight: qd.types.NDArray[qd.f32, 3]) -> qd.f32:
-        return weight[1, 1, 1]
-
-    @qd.kernel
-    def foo() -> qd.f32:
-        return bar(weight)
-
-    weight.fill(42.0)
-    with pytest.raises(qd.QuadrantsTypeError, match=r"Expected ndarray in the kernel argument for argument weight"):
-        foo()
-
-
 @test_utils.test(arch=supported_archs_quadrants_ndarray)
 def test_ndarray_oob_clamp():
     @qd.kernel
@@ -1108,41 +1075,6 @@ def test_ndarray_arg_builtin_float_type():
     x = qd.ndarray(qd.f32, shape=())
     x[()] = 42
     assert foo(x) == 42
-
-
-@test_utils.test(arch=[qd.cpu, qd.cuda, qd.amdgpu])
-def test_real_func_vector_ndarray_arg():
-
-    @qd.real_func
-    def foo(x: qd.types.NDArray[vec3, 1]) -> vec3:
-        return x[0]
-
-    @qd.kernel
-    def test(x: qd.types.NDArray[vec3, 1]) -> vec3:
-        return foo(x)
-
-    x = qd.Vector.ndarray(3, qd.f32, shape=(1))
-    x[0] = vec3(1, 2, 3)
-    assert (test(x) == vec3(1, 2, 3)).all()
-
-
-@test_utils.test(arch=[qd.cpu, qd.cuda, qd.amdgpu])
-def test_real_func_write_ndarray_cfg():
-    @qd.real_func
-    def bar(a: qd.types.NDArray[qd.types.vector(3, float), 1]):
-        a[0] = vec3(1)
-
-    @qd.kernel
-    def foo(
-        a: qd.types.NDArray[qd.types.vector(3, float), 1],
-    ):
-        a[0] = vec3(3)
-        bar(a)
-        a[0] = vec3(3)
-
-    a = qd.Vector.ndarray(3, float, shape=(2,))
-    foo(a)
-    assert (a[0] == vec3(3)).all()
 
 
 # exclude metal, because metal limited to < 30 parametrs AFAIK

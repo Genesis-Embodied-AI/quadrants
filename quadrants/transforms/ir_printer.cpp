@@ -335,29 +335,6 @@ class IRPrinter : public IRVisitor {
     dbg_info_printer_(stmt);
   }
 
-  void visit(FrontendFuncCallStmt *stmt) override {
-    std::string args;
-    for (int i = 0; i < stmt->args.exprs.size(); i++) {
-      if (i) {
-        args += ", ";
-      }
-      args += expr_to_string(stmt->args.exprs[i]);
-    }
-    print("{}${} = call \"{}\", args = ({}), ret = {}", stmt->type_hint(), stmt->id, stmt->func->get_name(), args,
-          stmt->ident.has_value() ? stmt->ident->name() : "none");
-    dbg_info_printer_(stmt);
-  }
-
-  void visit(FuncCallStmt *stmt) override {
-    std::vector<std::string> args;
-    for (const auto &arg : stmt->args) {
-      args.push_back(arg->name());
-    }
-    print("{}{} = call \"{}\", args = {{{}}}", stmt->type_hint(), stmt->name(), stmt->func->get_name(),
-          fmt::join(args, ", "));
-    dbg_info_printer_(stmt);
-  }
-
   void visit(FrontendFuncDefStmt *stmt) override {
     print("function \"{}\" {{", stmt->funcid);
     stmt->body->accept(this);
@@ -843,11 +820,6 @@ class IRPrinter : public IRVisitor {
       print(expr_to_string(s));
     }
     print(")");
-    dbg_info_printer_(stmt);
-  }
-
-  void visit(ReferenceStmt *stmt) override {
-    print("{}{} = ref({})", stmt->type_hint(), stmt->name(), stmt->var->name());
     dbg_info_printer_(stmt);
   }
 

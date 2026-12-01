@@ -18,7 +18,6 @@ __version_str__ = ".".join(map(str, __version__))
 from quadrants import (
     ad,
     algorithms,
-    experimental,
     interop,  # noqa: F401
     linalg,
     math,
@@ -72,7 +71,6 @@ __all__ = [
     "Tensor",
     "ad",
     "algorithms",
-    "experimental",
     "linalg",
     "math",
     "sparse",

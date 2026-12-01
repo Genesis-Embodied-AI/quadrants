@@ -13,7 +13,6 @@
 #include "quadrants/ir/transforms.h"
 #include "quadrants/program/adstack_size_expr_eval.h"
 #include "quadrants/program/extension.h"
-#include "quadrants/program/function.h"
 #include "quadrants/runtime/program_impls/llvm/llvm_program.h"
 #include "quadrants/codegen/llvm/struct_llvm.h"
 #include "quadrants/util/file_sequence_writer.h"
@@ -348,7 +347,6 @@ TaskCodeGenLLVM::TaskCodeGenLLVM(int id,
   physical_coordinate_ty = get_runtime_type(kLLVMPhysicalCoordinatesName);
 
   kernel_name = kernel->name + "_kernel";
-  current_callable = kernel;
 }
 
 void TaskCodeGenLLVM::visit(DecorationStmt *stmt) {
@@ -1163,9 +1161,9 @@ void TaskCodeGenLLVM::visit(ReturnStmt *stmt) {
   if (std::any_of(types.begin(), types.end(), [](const DataType &t) { return t.is_pointer(); })) {
     QD_NOT_IMPLEMENTED
   } else {
-    QD_ASSERT(stmt->values.size() == current_callable->ret_type->get_flattened_num_elements());
+    QD_ASSERT(stmt->values.size() == kernel->ret_type->get_flattened_num_elements());
     auto *buffer = call("RuntimeContext_get_result_buffer", get_context());
-    set_struct_to_buffer(current_callable->ret_type, buffer, stmt->values);
+    set_struct_to_buffer(kernel->ret_type, buffer, stmt->values);
   }
   builder->CreateBr(final_block);
   returned = true;
@@ -3338,50 +3336,6 @@ llvm::Value *TaskCodeGenLLVM::create_mesh_xlogue(std::unique_ptr<Block> &block) 
   return xlogue;
 }
 
-void TaskCodeGenLLVM::visit(ReferenceStmt *stmt) {
-  llvm_val[stmt] = llvm_val[stmt->var];
-}
-
-void TaskCodeGenLLVM::visit(FuncCallStmt *stmt) {
-  if (!func_map.count(stmt->func)) {
-    auto guard = get_function_creation_guard({llvm::PointerType::get(get_runtime_type("RuntimeContext"), 0)},
-                                             stmt->func->get_name());
-    const Callable *old_callable = current_callable;
-    current_callable = stmt->func;
-    func_map.insert({stmt->func, guard.body});
-    stmt->func->ir->accept(this);
-    current_callable = old_callable;
-  }
-  llvm::Function *llvm_func = func_map[stmt->func];
-  // FIXME: when cpu_assert_failed fires inside a @qd.real_func callee, the
-  // flag is set on new_ctx but never propagated back to the caller's context.
-  // Regular @qd.func is AST-inlined so assertions are handled by the caller's
-  // visit(AssertStmt) directly.  real_func needs: (1) zero-init new_ctx's
-  // cpu_assert_failed before the call, (2) post-call check + propagate to
-  // get_context(), (3) emit ret void on failure.
-  auto *new_ctx = create_entry_block_alloca(get_runtime_type("RuntimeContext"));
-  call("RuntimeContext_set_runtime", new_ctx, get_runtime());
-  if (arch_is_cpu(current_arch())) {
-    // A real function inherits the scheduling block of its caller.
-    call("RuntimeContext_set_cpu_block_idx", new_ctx, call("RuntimeContext_get_cpu_block_idx", get_context()));
-  }
-  if (!stmt->func->parameter_list.empty()) {
-    auto *buffer = create_entry_block_alloca(tlctx->get_data_type(stmt->func->args_type));
-    set_args_ptr(stmt->func, new_ctx, buffer);
-    set_struct_to_buffer(stmt->func->args_type, buffer, stmt->args);
-  }
-  llvm::Value *result_buffer = nullptr;
-  if (!stmt->func->rets.empty()) {
-    auto *ret_type = tlctx->get_data_type(stmt->func->ret_type);
-    result_buffer = create_entry_block_alloca(ret_type);
-    auto *result_buffer_u64 =
-        builder->CreatePointerCast(result_buffer, llvm::PointerType::get(tlctx->get_data_type<uint64>(), 0));
-    call("RuntimeContext_set_result_buffer", new_ctx, result_buffer_u64);
-  }
-  call(llvm_func, new_ctx);
-  llvm_val[stmt] = result_buffer;
-}
-
 void TaskCodeGenLLVM::visit(GetElementStmt *stmt) {
   auto *struct_type = tlctx->get_data_type(stmt->src->ret_type.ptr_removed());
   std::vector<llvm::Value *> index;
@@ -3451,8 +3405,8 @@ llvm::Value *TaskCodeGenLLVM::maybe_tag_amdgpu_global_ptr(llvm::Value *ptr) {
 }
 
 llvm::Value *TaskCodeGenLLVM::get_struct_arg(const std::vector<int> &index, bool create_load) {
-  auto *args_ptr = get_args_ptr(current_callable, get_context());
-  auto *args_type = current_callable->args_type;
+  auto *args_ptr = get_args_ptr(kernel, get_context());
+  auto *args_type = kernel->args_type;
   auto *arg_type = args_type->get_element_type(index);
   std::vector<llvm::Value *> gep_index;
   gep_index.reserve(index.size() + 1);
@@ -3465,12 +3419,7 @@ llvm::Value *TaskCodeGenLLVM::get_struct_arg(const std::vector<int> &index, bool
     return gep;
   }
   llvm::Value *loaded = builder->CreateLoad(tlctx->get_data_type(arg_type), gep);
-  // Don't tag a Function (@qd.real_func) callee's args: they come from a
-  // caller-local alloca (private memory, e.g. qd.ref params), so tagging them
-  // global would be unsound.
-  if (dynamic_cast<const Function *>(current_callable) == nullptr) {
-    loaded = maybe_tag_amdgpu_global_ptr(loaded);
-  }
+  loaded = maybe_tag_amdgpu_global_ptr(loaded);
   return loaded;
 }
 
@@ -3484,25 +3433,9 @@ llvm::Value *TaskCodeGenLLVM::get_args_ptr(const Callable *callable, llvm::Value
   args_ptr = builder->CreatePointerCast(args_ptr, llvm::PointerType::get(llvm::PointerType::get(args_type, 0), 0));
   // loading the address of the arg buffer (args_type *)
   args_ptr = builder->CreateLoad(llvm::PointerType::get(args_type, 0), args_ptr);
-  // Only the top-level kernel's arg buffer is device-staged in global memory; a
-  // Function (@qd.real_func) callee's buffer is a caller-local alloca, so don't
-  // tag it.
-  if (dynamic_cast<const Function *>(callable) == nullptr) {
-    args_ptr = maybe_tag_amdgpu_global_ptr(args_ptr);
-  }
+  args_ptr = maybe_tag_amdgpu_global_ptr(args_ptr);
   return args_ptr;
 }
-void TaskCodeGenLLVM::set_args_ptr(Callable *callable, llvm::Value *context, llvm::Value *ptr) {
-  auto *runtime_context_type = get_runtime_type("RuntimeContext");
-  auto *args_type = tlctx->get_data_type(callable->args_type);
-  auto *zero = tlctx->get_constant(0);
-  // The address of the arg buffer is the first element of RuntimeContext
-  auto *args_ptr = builder->CreateGEP(runtime_context_type, context, {zero, zero});
-  // casting from i8 ** to args_type **
-  args_ptr = builder->CreatePointerCast(args_ptr, llvm::PointerType::get(llvm::PointerType::get(args_type, 0), 0));
-  // storing the address of the arg buffer (args_type *)
-  builder->CreateStore(ptr, args_ptr);
-};
 
 LLVMCompiledTask LLVMCompiledTask::clone() const {
   return {tasks, llvm::CloneModule(*module), used_tree_ids, struct_for_tls_sizes};

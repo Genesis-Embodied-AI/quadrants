@@ -547,16 +547,14 @@ class ASTTransformer(Builder):
 
     @staticmethod
     def build_Return(ctx: FuncCompilePassContext, node: ast.Return) -> None:
-        if not ctx.is_real_function:
-            if ctx.is_in_non_static_control_flow():
-                raise QuadrantsSyntaxError("Return inside non-static if/for is not supported")
+        if ctx.is_in_non_static_control_flow():
+            raise QuadrantsSyntaxError("Return inside non-static if/for is not supported")
         if node.value is not None:
             build_stmt(ctx, node.value)
         if node.value is None or node.value.ptr is None:
-            if not ctx.is_real_function:
-                ctx.returned = ReturnStatus.ReturnedVoid
+            ctx.returned = ReturnStatus.ReturnedVoid
             return None
-        if ctx.is_kernel or ctx.is_real_function:
+        if ctx.is_kernel:
             # TODO: check if it's at the end of a kernel, throw QuadrantsSyntaxError if not
             if ctx.func.return_type is None:
                 raise QuadrantsSyntaxError(
@@ -662,8 +660,7 @@ class ASTTransformer(Builder):
                         ctx.return_data[i] = qd_ops.cast(ctx.return_data[i], return_type)
                 if len(ctx.func.return_type) == 1:
                     ctx.return_data = ctx.return_data[0]
-        if not ctx.is_real_function:
-            ctx.returned = ReturnStatus.ReturnedValue
+        ctx.returned = ReturnStatus.ReturnedValue
         return None
 
     @staticmethod

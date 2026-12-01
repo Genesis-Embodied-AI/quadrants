@@ -236,12 +236,6 @@ class ExpressionHumanFriendlyPrinter : public ExpressionPrinter {
     emit(")");
   }
 
-  void visit(ReferenceExpression *expr) override {
-    emit("ref(");
-    expr->var->accept(this);
-    emit(")");
-  }
-
   void visit(GetElementExpression *expr) override {
     emit("get_element(");
     expr->src->accept(this);

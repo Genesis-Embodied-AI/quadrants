@@ -24,6 +24,8 @@ The following Python features work inside kernels:
 
 ## Not supported
 
+Separately compiled device functions and runtime recursion are unsupported. Use `@qd.func` for helpers that are inlined into the calling kernel.
+
 The following Python features will raise errors or produce unexpected behavior inside kernels:
 
 ### Statements
@@ -63,7 +65,7 @@ The following Python features will raise errors or produce unexpected behavior i
 
 ### Control flow restrictions
 
-- **`return` inside non-static `if`/`for`**: not allowed in `@qd.func` (allowed in `@qd.real_func`)
+- **`return` inside non-static `if`/`for`**: not allowed in `@qd.func`
 - **`break` in the outermost (parallelized) for loop**: not allowed — the outermost loop is mapped to GPU threads
 - **`break`/`continue` in a static `for` inside a non-static `if`**: not allowed
 - **Reassigning kernel arguments**: kernel parameters are immutable; create a local copy instead

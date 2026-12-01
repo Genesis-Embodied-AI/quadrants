@@ -60,7 +60,6 @@ class TaskCodeGenLLVM : public IRVisitor, public LLVMModuleBuilder {
   bool returned{false};
   std::unordered_set<int> used_tree_ids;
   std::unordered_set<int> struct_for_tls_sizes;
-  const Callable *current_callable{nullptr};
 
   // The task_codegen_id represents the id of the offloaded task
   int task_codegen_id{0};
@@ -159,8 +158,6 @@ class TaskCodeGenLLVM : public IRVisitor, public LLVMModuleBuilder {
 
   std::unordered_map<const Stmt *, std::vector<llvm::Value *>> loop_vars_llvm;
 
-  std::unordered_map<Function *, llvm::Function *> func_map;
-
   using IRVisitor::visit;
   using LLVMModuleBuilder::call;
 
@@ -186,8 +183,6 @@ class TaskCodeGenLLVM : public IRVisitor, public LLVMModuleBuilder {
   // Tag a device pointer as addrspace(1) so InferAddressSpaces can promote its
   // flat_* accesses to global_*. AMDGPU only; no-op elsewhere.
   llvm::Value *maybe_tag_amdgpu_global_ptr(llvm::Value *ptr);
-
-  void set_args_ptr(Callable *callable, llvm::Value *context, llvm::Value *ptr);
 
   llvm::Value *get_context();
 
@@ -480,8 +475,6 @@ class TaskCodeGenLLVM : public IRVisitor, public LLVMModuleBuilder {
 
   void visit(MeshPatchIndexStmt *stmt) override;
 
-  void visit(ReferenceStmt *stmt) override;
-
   void visit(MatrixInitStmt *stmt) override;
 
   llvm::Value *create_xlogue(std::unique_ptr<Block> &block);
@@ -495,8 +488,6 @@ class TaskCodeGenLLVM : public IRVisitor, public LLVMModuleBuilder {
   llvm::Value *extract_digits_from_f32_with_shared_exponent(llvm::Value *f, llvm::Value *shared_exp);
 
   llvm::Value *get_exponent_offset(llvm::Value *exponent, QuantFloatType *qflt);
-
-  void visit(FuncCallStmt *stmt) override;
 
   void visit(GetElementStmt *stmt) override;
 

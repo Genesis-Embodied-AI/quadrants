@@ -136,14 +136,6 @@ const CompiledKernelData *Program::load_fast_cache(const std::string &checksum,
   return mgr.load_fast_cache(checksum, kernel_name, compile_config, device_caps);
 }
 
-Function *Program::create_function(const FunctionKey &func_key) {
-  QD_TRACE("Creating function {}...", func_key.get_full_name());
-  functions_.emplace_back(std::make_unique<Function>(this, func_key));
-  QD_ASSERT(function_map_.count(func_key) == 0);
-  function_map_[func_key] = functions_.back().get();
-  return functions_.back().get();
-}
-
 Kernel &Program::create_kernel(const std::function<void(Kernel *)> &body,
                                const std::string &name,
                                AutodiffMode autodiff_mode) {

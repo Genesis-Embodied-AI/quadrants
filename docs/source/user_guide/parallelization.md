@@ -218,7 +218,7 @@ k_record_blocks(out)
 # out contains 32 zeros, 32 ones, 32 twos, and 32 threes.
 ```
 
-Nested serial loops retain the enclosing block's index. On CPU, code outside a scheduled block, including a top-level explicitly serialized loop, returns `0`. The function is available inside kernels and their called functions. Calls through `@qd.func` retain the caller's block index. The same holds for `@qd.real_func`, which defines a separately compiled function. Empty blocks execute no original iterations, so the example does not record them.
+Nested serial loops retain the enclosing block's index. On CPU, code outside a scheduled block, including a top-level explicitly serialized loop, returns `0`. The function is available inside kernels and their called functions. Calls through `@qd.func` retain the caller's block index. Empty blocks execute no original iterations, so the example does not record them.
 
 On GPUs, `qd.block_idx()` returns the hardware thread-block index along the x dimension. Vulkan and Metal call these blocks workgroups. A hardware block contains multiple GPU threads and can process several groups of original iterations. Its index stays the same when it processes another group. Serial GPU code runs in block zero.
 

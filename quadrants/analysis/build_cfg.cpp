@@ -1,29 +1,6 @@
 #include "quadrants/ir/control_flow_graph.h"
 #include "quadrants/ir/ir.h"
 #include "quadrants/ir/statements.h"
-#include "quadrants/program/function.h"
-
-namespace quadrants::lang {
-
-struct CFGFuncKey {
-  FunctionKey func_key{"", -1, -1};
-  bool in_parallel_for{false};
-
-  bool operator==(const CFGFuncKey &other_key) const {
-    return func_key == other_key.func_key && in_parallel_for == other_key.in_parallel_for;
-  }
-};
-
-}  // namespace quadrants::lang
-
-namespace std {
-template <>
-struct hash<quadrants::lang::CFGFuncKey> {
-  std::size_t operator()(const quadrants::lang::CFGFuncKey &key) const noexcept {
-    return std::hash<quadrants::lang::FunctionKey>()(key.func_key) ^ ((std::size_t)key.in_parallel_for << 32);
-  }
-};
-}  // namespace std
 
 namespace quadrants::lang {
 
@@ -443,8 +420,6 @@ class CFGBuilder : public IRVisitor {
   std::vector<CFGNode *> prev_nodes_;
   OffloadedStmt *current_offload_;
   bool in_parallel_for_;
-  std::unordered_map<CFGFuncKey, CFGNode *> node_func_begin_;
-  std::unordered_map<CFGFuncKey, CFGNode *> node_func_end_;
 };
 
 namespace irpass::analysis {
