@@ -31,9 +31,9 @@ def update_kernel_and_mapper_dataclass_metadata(
     """
     mapper_current_launch = kernel.mapper.mapper_current_launch
     # Per-launch cache: id(value) -> (value, specialization signature); retain the value to verify its identity.
-    final_value_specialization_signature_by_value_id: FinalValueSpecializationSignatureCache = {}
+    final_value_spec_sig_by_value_id: FinalValueSpecializationSignatureCache = {}
     kernel.current_launch.arg_metas = infer_kernel_dataclass_arg_types(
-        kernel.orig_arguments, py_objs, final_value_specialization_signature_by_value_id
+        kernel.orig_arguments, py_objs, final_value_spec_sig_by_value_id
     )
     mapper_current_launch.arg_metas = kernel.current_launch.arg_metas
     has_deferred_error = False
@@ -53,7 +53,7 @@ def update_kernel_and_mapper_dataclass_metadata(
     # A dataclass's member types can change without changing the identity of the outer object.
     mapper_current_launch.mapping_cache_disabled = unstable or None
 
-    return final_value_specialization_signature_by_value_id
+    return final_value_spec_sig_by_value_id
 
 
 def build_nested_dataclass_specialization_signatures(
@@ -61,11 +61,11 @@ def build_nested_dataclass_specialization_signatures(
     py_args: tuple[Any, ...],
     arg_metas: list[ArgMetadata],
     runtime_template_slot_locations: list[int],
-    final_value_specialization_signature_by_value_id: FinalValueSpecializationSignatureCache | None,
+    final_value_spec_sig_by_value_id: FinalValueSpecializationSignatureCache | None,
 ) -> tuple[tuple[tuple[int, tuple[str, ...], Any], ...], "LaunchArgSchemas", bool]:
     """Return nested dataclass specialization signatures, their schemas, and whether any schema has deferred errors."""
     launch_arg_schemas = collect_dataclass_schemas_in_data_oriented_args(
-        py_args, arg_metas, runtime_template_slot_locations, final_value_specialization_signature_by_value_id
+        py_args, arg_metas, runtime_template_slot_locations, final_value_spec_sig_by_value_id
     )
     has_deferred_errors = any(schema._qd_has_deferred_errors for _, _, schema in launch_arg_schemas)
     nested_signatures = tuple(
@@ -77,7 +77,7 @@ def build_nested_dataclass_specialization_signatures(
                 get_member_at_path(py_args[index], path),
                 schema,
                 ".".join((arg_metas[index].name, *path)),
-                final_value_specialization_signature_by_value_id,
+                final_value_spec_sig_by_value_id,
             ),
         )
         for index, path, schema in launch_arg_schemas

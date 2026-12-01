@@ -115,7 +115,7 @@ class KernelSpecializationMapper:
         self,
         raise_on_templated_floats: bool,
         args: tuple[Any, ...],
-        final_value_specialization_signature_by_value_id: FinalValueSpecializationSignatureCache | None = None,
+        final_value_spec_sig_by_value_id: FinalValueSpecializationSignatureCache | None = None,
         runtime_kernel: "Kernel | None" = None,
     ) -> tuple[int, SpecializationSignature]:
         """Find or assign a specialization for the whole kernel call.
@@ -199,9 +199,7 @@ class KernelSpecializationMapper:
 
         if self.is_kernel:
             assert runtime_kernel is not None
-            final_value_specialization_signature_by_value_id = update_kernel_and_mapper_dataclass_metadata(
-                runtime_kernel, args
-            )
+            final_value_spec_sig_by_value_id = update_kernel_and_mapper_dataclass_metadata(runtime_kernel, args)
 
         # A Final-bearing argument disables this cache: reusing a cached specialization would skip
         # ``_build_argument_specialization_signatures()`` and
@@ -220,7 +218,7 @@ class KernelSpecializationMapper:
             args,
             mapper_current_launch.arg_metas,
             mapper_current_launch.runtime_template_slot_locations,
-            final_value_specialization_signature_by_value_id,
+            final_value_spec_sig_by_value_id,
         )
         # This cache uses argument identities. A nested dataclass member can change type while the containing
         # data-oriented argument keeps the same identity.
@@ -233,7 +231,7 @@ class KernelSpecializationMapper:
         mapper_current_launch.mapping_cache_disabled = cache_disabled
         specialization_signature = (
             self._build_argument_specialization_signatures(
-                raise_on_templated_floats, args, final_value_specialization_signature_by_value_id
+                raise_on_templated_floats, args, final_value_spec_sig_by_value_id
             )
             + (cached_get_container_alias_key(args),)
             + nested_signatures

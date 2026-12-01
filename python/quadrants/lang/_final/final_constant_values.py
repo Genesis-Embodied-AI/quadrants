@@ -69,17 +69,13 @@ def validate_value_for_final_field_and_get_key(value: Any, live: bool = False) -
 
 
 def cached_get_final_value_specialization_signature(
-    value: object, final_value_specialization_signature_by_value_id: "FinalValueSpecializationSignatureCache | None"
+    value: object, final_value_spec_sig_by_value_id: "FinalValueSpecializationSignatureCache | None"
 ) -> tuple[Any, ...]:
     """Return a cached Final-value specialization signature, or validate, build, and cache it for this kernel call."""
-    cached = (
-        final_value_specialization_signature_by_value_id.get(id(value))
-        if final_value_specialization_signature_by_value_id is not None
-        else None
-    )
+    cached = final_value_spec_sig_by_value_id.get(id(value)) if final_value_spec_sig_by_value_id is not None else None
     if cached is not None and cached[0] is value:
         return cached[1]
     specialization_signature = validate_value_for_final_field_and_get_key(value, live=True)
-    if final_value_specialization_signature_by_value_id is not None:
-        final_value_specialization_signature_by_value_id[id(value)] = (value, specialization_signature)
+    if final_value_spec_sig_by_value_id is not None:
+        final_value_spec_sig_by_value_id[id(value)] = (value, specialization_signature)
     return specialization_signature

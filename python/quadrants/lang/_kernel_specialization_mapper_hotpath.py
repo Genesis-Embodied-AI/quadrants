@@ -238,7 +238,7 @@ def _build_argument_specialization_signature(
     arg: Any,
     annotation: AnnotationType,
     arg_name: str,
-    final_value_specialization_signature_by_value_id: FinalValueSpecializationSignatureCache | None = None,
+    final_value_spec_sig_by_value_id: FinalValueSpecializationSignatureCache | None = None,
 ) -> Any:
     # ``qd.Tensor`` wrappers passed as struct fields. Top-level kernel-arg unwrap in ``Kernel.__call__`` covers direct
     # args, but the dataclass-field recursion at the bottom of this function walks struct attributes via raw
@@ -468,9 +468,7 @@ def _build_argument_specialization_signature(
                     # fastcache passes ``live=False`` (see ``validate_value_for_final_field_and_get_key`` /
                     # ``args_hasher``).
                     key_parts.append(
-                        cached_get_final_value_specialization_signature(
-                            field_value, final_value_specialization_signature_by_value_id
-                        )
+                        cached_get_final_value_specialization_signature(field_value, final_value_spec_sig_by_value_id)
                     )
                 else:
                     key_parts.append(
@@ -479,7 +477,7 @@ def _build_argument_specialization_signature(
                             field_value,
                             field.type,
                             create_flat_name(arg_name, field.name),
-                            final_value_specialization_signature_by_value_id,
+                            final_value_spec_sig_by_value_id,
                         )
                     )
             key = tuple(key_parts)
@@ -491,7 +489,7 @@ def _build_argument_specialization_signature(
                         getattr(arg, field.name),
                         field.type,
                         create_flat_name(arg_name, field.name),
-                        final_value_specialization_signature_by_value_id,
+                        final_value_spec_sig_by_value_id,
                     )
                     for field in annotation_fields.values()
                     if field._field_type is _FIELD

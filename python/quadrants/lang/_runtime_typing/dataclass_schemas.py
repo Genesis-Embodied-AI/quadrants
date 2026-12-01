@@ -149,7 +149,7 @@ def infer_member_type(
     path: str,
     ancestor_ids: frozenset[int],
     non_frozen_ancestor_path: str | None = None,
-    final_value_specialization_signature_by_value_id: FinalValueSpecializationSignatureCache | None = None,
+    final_value_spec_sig_by_value_id: FinalValueSpecializationSignatureCache | None = None,
 ) -> tuple[InferredMemberType | DeferredMemberType, bool]:
     """Return (member_type, needs_member_check) inferred from the arriving value.
 
@@ -163,7 +163,7 @@ def infer_member_type(
             path,
             ancestor_ids,
             non_frozen_ancestor_path,
-            final_value_specialization_signature_by_value_id,
+            final_value_spec_sig_by_value_id,
         )
         if is_runtime_dataclass_schema(member_type):
             return member_type, member_type._qd_needs_member_check
@@ -173,7 +173,7 @@ def infer_member_type(
 
     if hasattr(type(py_obj), "__dataclass_fields__"):
         schema = cached_infer_dataclass_schema(
-            py_obj, path, ancestor_ids, non_frozen_ancestor_path, final_value_specialization_signature_by_value_id
+            py_obj, path, ancestor_ids, non_frozen_ancestor_path, final_value_spec_sig_by_value_id
         )
         return schema, schema._qd_needs_member_check
 
@@ -253,7 +253,7 @@ def _infer_dataclass_runtime_member_types(
     path: str,
     ancestor_ids: frozenset[int],
     non_frozen_ancestor_path: str | None,
-    final_value_specialization_signature_by_value_id: FinalValueSpecializationSignatureCache | None,
+    final_value_spec_sig_by_value_id: FinalValueSpecializationSignatureCache | None,
 ) -> tuple[
     "list[InferredMemberType | DeferredMemberType | _SpecialForm]",
     bool,
@@ -279,7 +279,7 @@ def _infer_dataclass_runtime_member_types(
         if is_final:
             needs_member_check = True
             member_type = infer_final_field_annotation(
-                member, final_non_frozen_path, name, final_value_specialization_signature_by_value_id
+                member, final_non_frozen_path, name, final_value_spec_sig_by_value_id
             )
         else:
             member_non_frozen_ancestor_path = None
@@ -292,7 +292,7 @@ def _infer_dataclass_runtime_member_types(
                 f"{path}.{name}",
                 ancestor_ids,
                 member_non_frozen_ancestor_path,
-                final_value_specialization_signature_by_value_id,
+                final_value_spec_sig_by_value_id,
             )
             needs_member_check |= _needs_member_check
             if _needs_member_check:
@@ -350,7 +350,7 @@ def cached_infer_dataclass_schema(
     path: str,
     ancestor_ids: frozenset[int] = frozenset(),
     non_frozen_ancestor_path: str | None = None,
-    final_value_specialization_signature_by_value_id: FinalValueSpecializationSignatureCache | None = None,
+    final_value_spec_sig_by_value_id: FinalValueSpecializationSignatureCache | None = None,
 ) -> type[RuntimeDataclassSchema]:
     """Build or reuse a private schema class, validating mutable members before cache reuse when needed.
 
@@ -392,7 +392,7 @@ def cached_infer_dataclass_schema(
         path,
         ancestor_ids,
         non_frozen_ancestor_path,
-        final_value_specialization_signature_by_value_id,
+        final_value_spec_sig_by_value_id,
     )
     dataclass_type_and_member_types = (
         id(dataclass_type),
@@ -426,7 +426,7 @@ def cached_infer_dataclass_schema(
 def infer_kernel_dataclass_arg_types(
     arg_metas: list[ArgMetadata],
     py_objs: tuple[Any, ...],
-    final_value_specialization_signature_by_value_id: FinalValueSpecializationSignatureCache | None = None,
+    final_value_spec_sig_by_value_id: FinalValueSpecializationSignatureCache | None = None,
 ) -> list[ArgMetadata]:
     """Replace kernel dataclass parameter annotations with schemas inferred from their arriving values."""
     resolved_arg_metas = []
@@ -436,7 +436,7 @@ def infer_kernel_dataclass_arg_types(
                 cached_infer_dataclass_schema(
                     py_obj,
                     arg_meta.name,
-                    final_value_specialization_signature_by_value_id=final_value_specialization_signature_by_value_id,
+                    final_value_spec_sig_by_value_id=final_value_spec_sig_by_value_id,
                 ),
                 arg_meta.name,
                 arg_meta.default,
