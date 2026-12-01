@@ -87,8 +87,8 @@ class KernelSpecializationMapper:
     def _build_argument_specialization_signatures(
         self,
         raise_on_templated_floats: bool,
-        args: tuple[Any, ...],
-        final_value_specialization_signature_by_value_id: FinalValueSpecializationSignatureCache | None = None,
+        py_args: tuple[Any, ...],
+        final_value_spec_sig_by_value_id: FinalValueSpecializationSignatureCache | None = None,
     ) -> SpecializationSignature:
         """Build one specialization signature per direct argument, returning them as a tuple."""
         # Optional ndarray + None has a distinct signature: the ndarray branch otherwise reads .shape and raises on None.
@@ -96,16 +96,18 @@ class KernelSpecializationMapper:
             [
                 (
                     OPTIONAL_ABSENT
-                    if arg is None and kernel_arg.optional and type(kernel_arg.annotation) is ndarray_type.NdarrayType
+                    if py_arg is None
+                    and kernel_arg.optional
+                    and type(kernel_arg.annotation) is ndarray_type.NdarrayType
                     else _build_argument_specialization_signature(
                         raise_on_templated_floats,
-                        arg,
+                        py_arg,
                         kernel_arg.annotation,
                         kernel_arg.name,
-                        final_value_specialization_signature_by_value_id,
+                        final_value_spec_sig_by_value_id,
                     )
                 )
-                for arg, kernel_arg in zip(args, self.mapper_current_launch.arg_metas)
+                for py_arg, kernel_arg in zip(py_args, self.mapper_current_launch.arg_metas)
             ]
         )
 
