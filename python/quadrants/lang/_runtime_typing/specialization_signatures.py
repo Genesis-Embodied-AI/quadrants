@@ -42,7 +42,8 @@ def update_kernel_and_mapper_dataclass_metadata(
     ):
         kernel.current_launch.arg_metas = kernel._runtime_metadata_arg_metas
         mapper_current_launch.arg_metas = kernel.current_launch.arg_metas
-        mapper_current_launch.template_slot_locations = kernel.template_slot_locations
+        kernel.current_launch.template_slot_locations = kernel._runtime_metadata_template_slot_locations
+        mapper_current_launch.template_slot_locations = kernel.current_launch.template_slot_locations
         mapper_current_launch.mapping_cache_disabled = False
         return None
 
@@ -60,16 +61,17 @@ def update_kernel_and_mapper_dataclass_metadata(
             has_deferred_error |= schema._qd_has_deferred_errors
             unstable |= schema._qd_needs_member_check
     kernel.current_launch.has_deferred_errors = has_deferred_error
-    kernel.template_slot_locations = [
+    kernel.current_launch.template_slot_locations = [
         i
-        for i in kernel.original_template_slot_locations
+        for i in kernel.template_slot_locations
         if not hasattr(kernel.current_launch.arg_metas[i].annotation, "_qd_underlying_dataclass")
     ]
-    mapper_current_launch.template_slot_locations = kernel.template_slot_locations
+    mapper_current_launch.template_slot_locations = kernel.current_launch.template_slot_locations
     # A dataclass's member types can change without changing the identity of the outer object.
     mapper_current_launch.mapping_cache_disabled = unstable or None
     kernel._runtime_metadata_args_hash = args_hash if not unstable and not has_deferred_error else None
     kernel._runtime_metadata_compiler_settings = compiler_settings
+    kernel._runtime_metadata_template_slot_locations = kernel.current_launch.template_slot_locations
     kernel._runtime_metadata_arg_metas = kernel.current_launch.arg_metas
 
     return final_value_specialization_signature_by_value_id

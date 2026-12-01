@@ -404,7 +404,10 @@ class Kernel(FuncBase):
         self.runtime = impl.get_runtime()
         self.materialized_kernels = {}
         self.compiled_kernel_data_by_key = {}
-        self.current_launch = KernelLaunchContext(arg_metas=self.arg_metas)
+        self.current_launch = KernelLaunchContext(
+            arg_metas=self.arg_metas, template_slot_locations=self.template_slot_locations
+        )
+        self._runtime_metadata_template_slot_locations = self.template_slot_locations
         # Cached inference result, restored only when the metadata-cache checks pass.
         self._runtime_metadata_arg_metas = self.arg_metas
         self.src_ll_cache_observations = SrcLlCacheObservations()
@@ -566,7 +569,7 @@ class Kernel(FuncBase):
                 tree, ctx = self.get_tree_and_ctx(
                     kernel_compile_context=kernel_ctx,
                     py_args=py_args,
-                    template_slot_locations=self.template_slot_locations,
+                    template_slot_locations=self.current_launch.template_slot_locations,
                     arg_spec_sigs=arg_spec_sigs,
                 )
                 runtime._current_kernel_compile_context = ctx.kernel_compile_context
@@ -1024,7 +1027,9 @@ class Kernel(FuncBase):
         config = impl.current_cfg()
 
         self.current_launch = KernelLaunchContext(
-            arg_metas=self.arg_metas, raise_on_templated_floats=config.raise_on_templated_floats
+            arg_metas=self.arg_metas,
+            template_slot_locations=self.template_slot_locations,
+            raise_on_templated_floats=config.raise_on_templated_floats,
         )
         py_args = self.fuse_args(
             is_func=False, is_pyfunc=False, py_args=py_args, kwargs=kwargs, kernel_compile_context=None
