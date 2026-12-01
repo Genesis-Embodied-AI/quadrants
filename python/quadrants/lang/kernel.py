@@ -327,8 +327,6 @@ class Kernel(FuncBase):
         # converted at least as far as AST and front-end IR, but not necessarily any further.
         self.materialized_kernels: dict[CompiledKernelKeyType, KernelCxx] = {}
         self.has_print = False
-        self._runtime_metadata_args_hash: tuple[int, ...] | None = None
-        self._runtime_metadata_compiler_settings: tuple[int, int] | None = None
         self.use_graph: bool = False
         # Opt-in flag set by `@qd.kernel(graph=True, checkpoints=True)`. When True, the AST transformer enables
         # `qd.checkpoint(...)` recognition AND auto-wraps every top-level for-loop that isn't already inside a `with
@@ -416,8 +414,9 @@ class Kernel(FuncBase):
         self.runtime = impl.get_runtime()
         self.materialized_kernels = {}
         self.compiled_kernel_data_by_key = {}
-        self.current_launch = KernelLaunchContext(runtime_template_slot_locations=self.declared_template_slot_locations)
-        self._runtime_metadata_template_slot_locations = self.declared_template_slot_locations
+        self.current_launch = KernelLaunchContext(
+            arg_metas=self.arg_metas, runtime_template_slot_locations=self.declared_template_slot_locations
+        )
         self.src_ll_cache_observations = SrcLlCacheObservations()
         self.fe_ll_cache_observations = FeLlCacheObservations()
 
@@ -466,7 +465,7 @@ class Kernel(FuncBase):
                 self.current_launch.raise_on_templated_floats,
                 kernel_source_info,
                 args,
-                self.arg_metas,
+                self.current_launch.arg_metas,
                 pruning_paths,
                 launch_arg_schemas=self.current_launch.launch_arg_schemas,
             )
@@ -617,7 +616,9 @@ class Kernel(FuncBase):
                     # dataclass-arg expansion is the only other contributor to. Without them the narrow args hash walks
                     # nothing for a data_oriented arg, and a change of member dtype or value cannot invalidate the cache
                     # entry.
-                    pruning.fold_struct_nd_paths(self._struct_ndarray_launch_info_by_key.get(key, []), self.arg_metas)
+                    pruning.fold_struct_nd_paths(
+                        self._struct_ndarray_launch_info_by_key.get(key, []), self.current_launch.arg_metas
+                    )
                     pruning.fold_kernel_arg_chain_paths()
                     # Keep these maps empty for kernels without member inputs, avoiding per-key lookups at launch.
                     if kernel_ctx.current_pass.launch_infos_for_root_dataclasses_in_data_oriented:
@@ -629,7 +630,7 @@ class Kernel(FuncBase):
                         # The source cache hashes dotted argument paths; scalar bindings have separate native names.
                         pruning.fold_struct_nd_paths(
                             [(slot, index, path) for slot, index, path, _kind in runtime_scalar_launch_infos],
-                            self.arg_metas,
+                            self.current_launch.arg_metas,
                         )
                         self._runtime_scalar_launch_infos_by_compiled_kernel_key[key] = runtime_scalar_launch_infos
                 else:
@@ -669,7 +670,7 @@ class Kernel(FuncBase):
             fast_checksum=self.current_launch.fast_checksum,
             raise_on_templated_floats=self.current_launch.raise_on_templated_floats,
             py_args=py_args,
-            arg_metas=self.arg_metas,
+            arg_metas=self.current_launch.arg_metas,
             launch_arg_schemas=self.current_launch.launch_arg_schemas,
         )
         # Assigned even when ``generated`` is False: that is also how a re-keyed L2 entry comes back.
@@ -686,7 +687,9 @@ class Kernel(FuncBase):
         qd_stream=None,
         _resume_from_checkpoint: int | None = None,
     ) -> Any:
-        assert len(args) == len(self.arg_metas), f"{len(self.arg_metas)} arguments needed but {len(args)} provided"
+        assert len(args) == len(
+            self.current_launch.arg_metas
+        ), f"{len(self.current_launch.arg_metas)} arguments needed but {len(args)} provided"
 
         callbacks: list[Callable[[], None]] = []
         launch_ctx = t_kernel.make_launch_context()
@@ -742,15 +745,15 @@ class Kernel(FuncBase):
             # `CheckpointTransformer.build_checkpoint_with`); no per-arg name match is needed here. The launch path
             # below forwards the table to the launch context with a single `forward_yield_on_table_to_ctx` call.
             for i_in, val in enumerate(args):
-                needed_ = self.arg_metas[i_in].annotation
+                needed_ = self.current_launch.arg_metas[i_in].annotation
                 if needed_ is template or type(needed_) is template:
                     template_num += 1
                     i_out += 1
                     continue
                 if (
                     val is None
-                    and self.arg_metas[i_in].optional
-                    and type(self.arg_metas[i_in].annotation) is ndarray_type.NdarrayType
+                    and self.current_launch.arg_metas[i_in].optional
+                    and type(self.current_launch.arg_metas[i_in].annotation) is ndarray_type.NdarrayType
                 ):
                     # Optional ndarray + None is specialized away at compile time, so it consumes no runtime arg.
                     continue
@@ -769,7 +772,7 @@ class Kernel(FuncBase):
                 # (`qd.graph_do_while(self.counter)`).
                 num_args_, is_launch_ctx_cacheable_ = self._recursive_set_args(
                     self.used_py_dataclass_parameters_by_key_enforcing[key],
-                    self.arg_metas[i_in].name,
+                    self.current_launch.arg_metas[i_in].name,
                     launch_ctx,
                     launch_ctx_buffer,
                     needed_,
@@ -1044,6 +1047,7 @@ class Kernel(FuncBase):
         config = impl.current_cfg()
 
         self.current_launch = KernelLaunchContext(
+            arg_metas=self.arg_metas,
             runtime_template_slot_locations=self.declared_template_slot_locations,
             raise_on_templated_floats=config.raise_on_templated_floats,
         )

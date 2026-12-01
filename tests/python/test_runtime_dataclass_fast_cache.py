@@ -4,7 +4,7 @@ from dataclasses import dataclass
 import pytest
 
 import quadrants as qd
-from quadrants.lang._runtime_typing import dataclass_schemas
+from quadrants.lang._runtime_typing import specialization_signatures
 
 from tests.helpers import test_utils
 
@@ -33,7 +33,7 @@ def test_frozen_tensor_reuses_metadata_in_both_kernels(monkeypatch: pytest.Monke
     def reject_inference(*args: object, **kwargs: object) -> typing.NoReturn:
         raise AssertionError("unchanged arguments should reuse inferred metadata")
 
-    monkeypatch.setattr(dataclass_schemas, "infer_kernel_dataclass_arg_types", reject_inference)
+    monkeypatch.setattr(specialization_signatures, "infer_kernel_dataclass_arg_types", reject_inference)
     first[0] = 9
     assert read(state) == 9
     assert twice(state) == 18
@@ -54,6 +54,31 @@ def test_cached_inference_uses_reinitialized_numeric_defaults() -> None:
     qd.init(arch=qd.cpu, default_fp=qd.f64)
     assert read(state) == state.value
     assert len(read._primal.materialized_kernels) == 1
+
+
+@test_utils.test(arch=qd.cpu)
+def test_alternating_frozen_dataclasses_reuse_metadata(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Alternating argument instances reuse their metadata and preserve their different inferred scalar types."""
+
+    @dataclass(frozen=True)
+    class State:
+        value: object
+
+    @qd.kernel
+    def read(state: qd.RuntimeTyped) -> qd.f32:
+        return state.value
+
+    integer_state = State(3)
+    float_state = State(7.5)
+    assert read(integer_state) == 3.0
+    assert read(float_state) == 7.5
+
+    def reject_inference(*args: object, **kwargs: object) -> typing.NoReturn:
+        raise AssertionError("cached argument combinations should reuse their metadata")
+
+    monkeypatch.setattr(specialization_signatures, "infer_kernel_dataclass_arg_types", reject_inference)
+    assert read(integer_state) == 3.0
+    assert read(float_state) == 7.5
 
 
 @test_utils.test(arch=qd.cpu)
