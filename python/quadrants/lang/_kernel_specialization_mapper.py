@@ -185,13 +185,15 @@ class KernelSpecializationMapper:
                     mapper_current_launch.arg_metas = arg_metas
                 mapper_current_launch.runtime_template_slot_locations = runtime_template_slot_locations
                 mapper_current_launch.mapping_cache_disabled = False
-                if runtime_kernel is not None:
+                if self.is_kernel:
+                    assert runtime_kernel is not None
                     runtime_kernel.current_launch.arg_metas = arg_metas
                     runtime_kernel.current_launch.has_deferred_errors = False
                     runtime_kernel.current_launch.runtime_template_slot_locations = runtime_template_slot_locations
                 return result
 
-        if runtime_kernel is not None:
+        if self.is_kernel:
+            assert runtime_kernel is not None
             final_value_specialization_signature_by_value_id = update_kernel_and_mapper_dataclass_metadata(
                 runtime_kernel, args
             )
@@ -219,7 +221,8 @@ class KernelSpecializationMapper:
         # This cache uses argument identities. A nested dataclass member can change type while the containing
         # data-oriented argument keeps the same identity.
         cache_disabled |= bool(nested_signatures)
-        if runtime_kernel is not None:
+        if self.is_kernel:
+            assert runtime_kernel is not None
             cache_disabled |= runtime_kernel.current_launch.has_deferred_errors
         mapper_current_launch.mapping_cache_disabled = cache_disabled
         specialization_signature = (
