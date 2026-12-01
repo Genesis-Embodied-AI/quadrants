@@ -268,35 +268,6 @@ def test_struct_arg_with_matrix():
     assert ret == ret_std
 
 
-@test_utils.test(arch=[qd.cpu, qd.cuda, qd.amdgpu])
-def test_struct_arg_with_matrix_real_func():
-    mat = qd.types.matrix(3, 2, qd.f32)
-    s0 = qd.types.struct(a=mat, b=qd.f32)
-    s1 = qd.types.struct(a=qd.i32, b=s0)
-
-    @qd.real_func
-    def foo(a: s1) -> qd.i32:
-        ret = a.a + a.b.b
-        for i in range(3):
-            for j in range(2):
-                ret += a.b.a[i, j] * (i + 1) * (j + 2)
-        return ret
-
-    @qd.kernel
-    def bar(a: s1) -> qd.i32:
-        return foo(a)
-
-    arg = s1(a=1, b=s0(a=mat(1, 2, 3, 4, 5, 6), b=123))
-    ret_std = 1 + 123
-
-    for i in range(3):
-        for j in range(2):
-            ret_std += (i + 1) * (j + 2) * (i * 2 + j + 1)
-
-    ret = bar(arg)
-    assert ret == ret_std
-
-
 @test_utils.test()
 def test_func_scalar_arg_cast():
     @qd.func

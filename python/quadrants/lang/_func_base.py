@@ -74,7 +74,6 @@ from quadrants.types.utils import is_signed
 # scope to avoid per-call alloc.
 _TENSOR_T_NDARRAY_LAUNCH_ANNOTATION = ndarray_type.NdarrayType()
 
-from ._kernel_specialization_mapper import KernelSpecializationMapper
 from ._kernel_specialization_mapper_hotpath import _is_external_array
 from ._kernel_types import KernelBatchedArgType
 from ._optional_annotation import split_optional
@@ -213,13 +212,10 @@ class FuncBase:
     Base class for Kernels and Funcs
     """
 
-    def __init__(
-        self, func, func_id: int, is_kernel: bool, is_classkernel: bool, is_classfunc: bool, is_real_function: bool
-    ) -> None:
+    def __init__(self, func, func_id: int, is_kernel: bool, is_classkernel: bool, is_classfunc: bool) -> None:
         self.func = func
         self.func_id = func_id
         self.is_kernel = is_kernel
-        self.is_real_function = is_real_function
         # TODO: merge is_classkernel and is_classfunc?
         self.is_classkernel = is_classkernel
         self.is_classfunc = is_classfunc
@@ -231,8 +227,6 @@ class FuncBase:
         self.pos_info_cache: dict[tuple, str] = {}
 
         self.check_parameter_annotations()
-
-        self.mapper = KernelSpecializationMapper(self.arg_metas, self.template_slot_locations)
 
     def check_parameter_annotations(self) -> None:
         """
@@ -285,7 +279,7 @@ class FuncBase:
             if param.annotation is inspect.Parameter.empty:
                 if i == 0 and (self.is_classkernel or self.is_classfunc):  # The |self| parameter
                     annotation = template()
-                elif self.is_kernel or self.is_real_function:
+                elif self.is_kernel:
                     raise QuadrantsSyntaxError("Quadrants kernels parameters must be type annotated")
             else:
                 annotation, optional = split_optional(annotation)
@@ -358,7 +352,6 @@ class FuncBase:
         is_kernel: bool = True,
         arg_spec_sigs=None,
         ast_builder: "ASTBuilder | None" = None,
-        is_real_function: bool = False,
         kernel_compile_context: KernelCompileContext | None = None,
     ) -> tuple[ast.Module, FuncCompilePassContext]:
         function_source_info, src = get_source_info_and_src(self.func)
@@ -397,7 +390,7 @@ class FuncBase:
                 global_vars[_kcov.FIELD_VAR_NAME] = cov_field
 
         template_vars = {}
-        if is_kernel or is_real_function:
+        if is_kernel:
             self._populate_global_vars_for_templates(
                 template_slot_locations=self.template_slot_locations,
                 argument_metas=self.arg_metas,
@@ -422,7 +415,6 @@ class FuncBase:
             end_lineno=function_source_info.end_lineno,
             file=function_source_info.filepath,
             ast_builder=ast_builder,
-            is_real_function=is_real_function,
             autodiff_mode=autodiff_mode,
             raise_on_templated_floats=raise_on_templated_floats,
         )

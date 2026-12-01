@@ -2,7 +2,6 @@
 #include "quadrants/ir/statements.h"
 #include "quadrants/util/bit.h"
 #include "quadrants/program/kernel.h"
-#include "quadrants/program/function.h"
 
 namespace quadrants::lang {
 
@@ -147,13 +146,6 @@ ExternalTensorShapeAlongAxisStmt::ExternalTensorShapeAlongAxisStmt(int axis,
   QD_STMT_REG_FIELDS;
 }
 
-ExternalTensorBasePtrStmt::ExternalTensorBasePtrStmt(const std::vector<int> &arg_id,
-                                                     bool is_grad,
-                                                     const DebugInfo &dbg_info)
-    : Stmt(dbg_info), arg_id(arg_id), is_grad(is_grad) {
-  QD_STMT_REG_FIELDS;
-}
-
 LoopUniqueStmt::LoopUniqueStmt(Stmt *input, const std::vector<SNode *> &covers, const DebugInfo &dbg_info)
     : Stmt(dbg_info), input(input) {
   for (const auto &sn : covers) {
@@ -279,23 +271,6 @@ std::unique_ptr<Stmt> MeshForStmt::clone() const {
   new_stmt->mem_access_opt = mem_access_opt;
   new_stmt->graph_do_while_level_id = graph_do_while_level_id;
   return new_stmt;
-}
-
-FuncCallStmt::FuncCallStmt(Function *func, const std::vector<Stmt *> &args) : func(func), args(args) {
-  QD_STMT_REG_FIELDS;
-}
-
-stmt_refs FuncCallStmt::get_store_destination() const {
-  std::vector<Stmt *> ret;
-  for (auto &arg : args) {
-    if (auto ref = arg->cast<ReferenceStmt>()) {
-      ret.push_back(ref->var);
-    } else if (arg->ret_type.is_pointer()) {
-      ret.push_back(arg);
-    }
-  }
-  ret.insert(ret.end(), func->store_dests.begin(), func->store_dests.end());
-  return ret;
 }
 
 WhileStmt::WhileStmt(std::unique_ptr<Block> &&body) : mask(nullptr), body(std::move(body)) {

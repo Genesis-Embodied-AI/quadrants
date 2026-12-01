@@ -1,6 +1,3 @@
-import sys
-from typing import Tuple
-
 import pytest
 from pytest import approx
 
@@ -209,68 +206,6 @@ def test_struct_ret_with_matrix():
     assert ret.b.a[1] == approx(0.2)
     assert ret.b.a[2] == approx(3)
     assert ret.b.b == 1
-
-
-@pytest.mark.skipif(sys.version_info < (3, 9), reason="requires python3.9 or higher")
-@test_utils.test(arch=[qd.cpu, qd.cuda, qd.amdgpu])
-def test_real_func_tuple_ret_39():
-    s0 = qd.types.struct(a=qd.math.vec3, b=qd.i16)
-
-    @qd.real_func
-    def foo() -> tuple[qd.f32, s0]:
-        return 1, s0(a=qd.math.vec3([100, 0.2, 3]), b=65537)
-
-    @qd.kernel
-    def bar() -> tuple[qd.f32, s0]:
-        return foo()
-
-    ret_a, ret_b = bar()
-    assert ret_a == approx(1)
-    assert ret_b.a[0] == approx(100)
-    assert ret_b.a[1] == approx(0.2)
-    assert ret_b.a[2] == approx(3)
-    assert ret_b.b == 1
-
-
-@test_utils.test(arch=[qd.cpu, qd.cuda, qd.amdgpu])
-def test_real_func_tuple_ret_typing_tuple():
-    s0 = qd.types.struct(a=qd.math.vec3, b=qd.i16)
-
-    @qd.real_func
-    def foo() -> Tuple[qd.f32, s0]:
-        return 1, s0(a=qd.math.vec3([100, 0.2, 3]), b=65537)
-
-    @qd.kernel
-    def bar() -> Tuple[qd.f32, s0]:
-        return foo()
-
-    ret_a, ret_b = bar()
-    assert ret_a == approx(1)
-    assert ret_b.a[0] == approx(100)
-    assert ret_b.a[1] == approx(0.2)
-    assert ret_b.a[2] == approx(3)
-    assert ret_b.b == 1
-
-
-@test_utils.test(arch=[qd.cpu, qd.cuda, qd.amdgpu], debug=True)
-def test_real_func_tuple_ret():
-    s0 = qd.types.struct(a=qd.math.vec3, b=qd.i16)
-
-    @qd.real_func
-    def foo() -> (qd.f32, s0):
-        return 1, s0(a=qd.math.vec3([100, 0.2, 3]), b=65537)
-
-    @qd.kernel
-    def bar() -> (qd.f32, s0):
-        return foo()
-
-    # bar()
-    ret_a, ret_b = bar()
-    assert ret_a == approx(1)
-    assert ret_b.a[0] == approx(100)
-    assert ret_b.a[1] == approx(0.2)
-    assert ret_b.a[2] == approx(3)
-    assert ret_b.b == 1
 
 
 @test_utils.test(print_full_traceback=False)

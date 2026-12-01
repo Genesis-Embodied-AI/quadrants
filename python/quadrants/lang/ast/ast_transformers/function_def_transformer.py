@@ -566,10 +566,7 @@ class FunctionDefTransformer:
         if not ctx.is_kernel:  # qd.func
             assert ctx.py_args is not None
             assert ctx.func is not None
-            if ctx.is_real_function:
-                FunctionDefTransformer._transform_as_kernel(ctx, node, args)
-            else:
-                FunctionDefTransformer._transform_as_func(ctx, node, args)
+            FunctionDefTransformer._transform_as_func(ctx, node, args)
 
         if ctx.is_kernel:
             FunctionDefTransformer._validate_stream_parallel_exclusivity(node.body, ctx.global_vars)

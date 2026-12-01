@@ -247,7 +247,7 @@ class ASTGenerator:
                 self.current_kernel.graph_do_while_levels = []
                 self.current_kernel._graph_do_while_level_stack = []
             transform_tree(tree, ctx)
-            if not ctx.is_real_function and not ctx.only_parse_function_def:
+            if not ctx.only_parse_function_def:
                 if self.current_kernel.return_type and ctx.returned != ReturnStatus.ReturnedValue:
                     raise QuadrantsSyntaxError("Kernel has a return type but does not have a return statement")
         finally:
@@ -308,9 +308,9 @@ class Kernel(FuncBase):
             is_classfunc=False,
             is_kernel=True,
             is_classkernel=_is_classkernel,
-            is_real_function=False,
             func_id=Pruning.KERNEL_FUNC_ID,
         )
+        self.mapper = KernelSpecializationMapper(self.arg_metas, self.template_slot_locations)
         self.kernel_counter = Kernel.counter
         Kernel.counter += 1
         assert autodiff_mode in (

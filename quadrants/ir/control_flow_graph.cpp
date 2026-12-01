@@ -11,7 +11,6 @@
 #include "quadrants/ir/statements.h"
 #include "quadrants/ir/transforms.h"
 #include "quadrants/system/profiler.h"
-#include "quadrants/program/function.h"
 #include "quadrants/codegen/ir_dump.h"
 
 namespace quadrants::lang {
@@ -680,11 +679,6 @@ bool CFGNode::dead_store_elimination(bool after_lower_access) {
   // Reverse order traversal, starting from the last IR to the first IR
   for (int i = end_location - 1; i >= begin_location; i--) {
     auto stmt = block->statements[i].get();
-    if (stmt->is<FuncCallStmt>()) {
-      killed_in_this_node.clear();
-      live_load_in_this_node.clear();
-      continue;
-    }
     auto store_ptrs = irpass::analysis::get_store_destination(stmt);
 
     // TODO: Consider AD-stacks in get_store_destination instead of here
@@ -983,9 +977,6 @@ void ControlFlowGraph::reaching_definition_analysis(bool after_lower_access) {
         // TODO: unify them
         // A global pointer that may contain some data before this kernel.
         nodes[start_node]->reach_gen.insert(stmt);
-      } else if (auto func_call = stmt->cast<FuncCallStmt>()) {
-        const auto &dests = func_call->func->store_dests;
-        nodes[start_node]->reach_gen.insert(dests.begin(), dests.end());
       }
     }
   }

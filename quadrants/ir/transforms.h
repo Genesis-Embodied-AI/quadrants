@@ -16,13 +16,10 @@
 #include "quadrants/transforms/demote_mesh_statements.h"
 #include "quadrants/transforms/simplify.h"
 #include "quadrants/common/trait.h"
-#include "quadrants/program/function.h"
 
 namespace quadrants::lang {
 
 class ScratchPads;
-
-class Function;
 
 // IR passes
 namespace irpass {
@@ -175,14 +172,7 @@ void compile_to_executable(IRNode *ir,
                            bool make_block_local = false,
                            bool start_from_ast = true);
 // Compile a function with some basic optimizations
-void compile_function(IRNode *ir,
-                      const CompileConfig &config,
-                      Function *func,
-                      AutodiffMode autodiff_mode,
-                      bool verbose,
-                      Function::IRStage target_stage);
 
-void compile_quadrants_functions(IRNode *ir, const CompileConfig &compile_config, Function::IRStage target_stage);
 }  // namespace irpass
 
 }  // namespace quadrants::lang

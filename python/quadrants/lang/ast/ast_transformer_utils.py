@@ -245,7 +245,6 @@ class FuncCompilePassContext:
         src: list[str],
         start_lineno: int,
         ast_builder: ASTBuilder | None,
-        is_real_function: bool,
         autodiff_mode: AutodiffMode,
         raise_on_templated_floats: bool,
     ):
@@ -282,7 +281,6 @@ class FuncCompilePassContext:
         self.returned = ReturnStatus.NoReturn
         self.ast_builder = ast_builder
         self.visited_funcdef = False
-        self.is_real_function = is_real_function
         self.kernel_args: list = []
         # Bare (non-flattened) parameter names of the ``@qd.func`` being processed, so ``build_Name`` can seed
         # ``_qd_arg_chain`` for chains rooted at them. Kept apart from ``kernel_args`` rather than appended to it, which

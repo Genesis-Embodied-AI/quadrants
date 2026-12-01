@@ -209,7 +209,6 @@ gather_mesh_thread_local(OffloadedStmt *offload, const CompileConfig &config);
 std::unique_ptr<MeshBLSCaches> initialize_mesh_local_attribute(OffloadedStmt *offload,
                                                                bool auto_mesh_local,
                                                                const CompileConfig &config);
-void gather_func_store_dests(IRNode *ir);
 }  // namespace analysis
 }  // namespace irpass
 }  // namespace quadrants::lang

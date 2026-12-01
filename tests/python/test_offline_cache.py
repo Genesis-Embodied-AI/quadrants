@@ -663,69 +663,6 @@ def test_offline_cache_cleaning(curr_arch, factor, policy):
     assert added_files() == expected_num_cache_files(rem)
 
 
-# FIXME: Change to `supported_archs_offline_cache` after fixing bugs of real-function on gpu
-@pytest.mark.run_in_serial
-@pytest.mark.parametrize("curr_arch", {qd.cpu, qd.cuda} & supported_archs_offline_cache)
-@_test_offline_cache_dec
-@test_utils.test(cuda_stack_limit=8192)
-def test_offline_cache_for_kernels_calling_real_func(curr_arch):
-    count_of_cache_file = cache_files_cnt()
-
-    def added_files():
-        return cache_files_cnt() - count_of_cache_file
-
-    def helper1():
-        @qd.real_func
-        def sum(l: qd.i32, r: qd.i32) -> qd.i32:
-            if l == r:
-                return l
-            else:
-                return sum(l, (l + r) // 2) + sum((l + r) // 2 + 1, r)
-
-        @qd.kernel
-        def get_sum() -> qd.i32:
-            return sum(0, 99)
-
-        assert get_sum() == 99 * 50
-
-    def helper2():
-        @qd.real_func
-        def sum(l: qd.i32, r: qd.i32) -> qd.i32:
-            if l == r:
-                return l
-            else:
-                return sum((l + r) // 2 + 1, r) + sum(l, (l + r) // 2)
-
-        @qd.kernel
-        def get_sum() -> qd.i32:
-            return sum(0, 99)
-
-        assert get_sum() == 99 * 50
-
-    assert added_files() == expected_num_cache_files()
-
-    def my_init():
-        qd.init(arch=curr_arch, enable_fallback=False, **{**current_thread_ext_options(), "cuda_stack_limit": 4096})
-
-    my_init()
-    helper1()
-
-    my_init()
-    assert added_files() == expected_num_cache_files(1)
-    helper1()
-
-    my_init()
-    assert added_files() == expected_num_cache_files(1)
-    helper2()
-
-    my_init()
-    assert added_files() == expected_num_cache_files(2)
-    helper2()
-
-    qd.reset()
-    assert added_files() == expected_num_cache_files(2)
-
-
 @pytest.mark.parametrize("curr_arch", {qd.cpu, qd.cuda, qd.amdgpu} & supported_archs_offline_cache)
 @_test_offline_cache_dec
 def test_offline_cache_key_distinguishes_graph_parallel_regions(curr_arch):

@@ -9,7 +9,6 @@ import numpy as np
 from quadrants._lib import core as _qd_core
 from quadrants._lib.core.quadrants_python import (
     DataTypeCxx,
-    Function,
     KernelCxx,
     Program,
 )
@@ -416,7 +415,7 @@ class PyQuadrants:
         self.src_info_stack = []
         self.inside_kernel: bool = False
         self.compilation_lock = threading.RLock()
-        self._compiling_callable: KernelCxx | Kernel | Function | None = None
+        self._compiling_callable: KernelCxx | Kernel | None = None
         self._current_kernel_compile_context: "KernelCompileContext | None" = None
         self.global_vars = []
         self.grad_vars = []
@@ -441,7 +440,7 @@ class PyQuadrants:
         self.src_ll_cache: bool = True
 
     @property
-    def compiling_callable(self) -> KernelCxx | Kernel | Function:
+    def compiling_callable(self) -> KernelCxx | Kernel:
         if self._compiling_callable is None:
             raise QuadrantsRuntimeError(
                 "_compiling_callable attribute not initialized. Maybe you forgot to call `qd.init()` first?"

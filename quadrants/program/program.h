@@ -20,7 +20,6 @@
 #include "quadrants/util/lang_util.h"
 #include "quadrants/program/program_impl.h"
 #include "quadrants/program/callable.h"
-#include "quadrants/program/function.h"
 #include "quadrants/program/kernel.h"
 #include "quadrants/program/kernel_profiler.h"
 #include "quadrants/program/snode_expr_utils.h"
@@ -141,8 +140,6 @@ class QD_DLL_EXPORT Program {
   Kernel &create_kernel(const std::function<void(Kernel *)> &body,
                         const std::string &name = "",
                         AutodiffMode autodiff_mode = AutodiffMode::kNone);
-
-  Function *create_function(const FunctionKey &func_key);
 
   CompileResult compile_kernel(const CompileConfig &compile_config,
                                const DeviceCapabilityConfig &device_caps,
@@ -396,9 +393,6 @@ class QD_DLL_EXPORT Program {
   // `program/adstack_size_expr_eval.{h,cpp}`; routed through `adstack_cache()` getter.
   std::unique_ptr<AdStackCache> adstack_cache_;
   std::stack<int> free_snode_tree_ids_;
-
-  std::vector<std::unique_ptr<Function>> functions_;
-  std::unordered_map<FunctionKey, Function *> function_map_;
 
   std::unique_ptr<ProgramImpl> program_impl_;
   float64 total_compilation_time_{0.0};

@@ -422,7 +422,6 @@ void export_lang(nb::module_ &m) {
       .def("expand_exprs", &ASTBuilder::expand_exprs)
       .def("mesh_index_conversion", &ASTBuilder::mesh_index_conversion)
       .def("expr_subscript", &ASTBuilder::expr_subscript)
-      .def("insert_func_call", &ASTBuilder::insert_func_call)
       .def("sifakis_svd_f32", sifakis_svd_export<float32, int32>)
       .def("sifakis_svd_f64", sifakis_svd_export<float64, int64>)
       .def("expr_var", &ASTBuilder::make_var)
@@ -503,7 +502,6 @@ void export_lang(nb::module_ &m) {
             return &program->create_kernel(body, name, autodiff_mode);
           },
           nb::arg("body"), nb::arg("name"), nb::arg("autodiff_mode"), nb::rv_policy::reference)
-      .def("create_function", &Program::create_function, nb::arg("func_key"), nb::rv_policy::reference)
       .def("create_sparse_matrix",
            [](Program *program, int n, int m, DataType dtype, std::string storage_format) {
              QD_ERROR_IF(!arch_is_cpu(program->compile_config().arch) && !arch_is_cuda(program->compile_config().arch),
@@ -708,20 +706,6 @@ void export_lang(nb::module_ &m) {
       .def_rw("checkpoint_yield_on_arg_ids", &LaunchContextBuilder::checkpoint_yield_on_arg_ids)
       .def_rw("resume_from_checkpoint", &LaunchContextBuilder::resume_from_checkpoint);
 
-  nb::class_<Function>(m, "Function")
-      .def("insert_scalar_param", &Function::insert_scalar_param)
-      .def("insert_arr_param", &Function::insert_arr_param)
-      .def("insert_ndarray_param", &Function::insert_ndarray_param)
-      .def("insert_pointer_param", &Function::insert_pointer_param)
-      .def("insert_ret", &Function::insert_ret)
-      .def("set_function_body",
-           static_cast<void (Function::*)(const std::function<void()> &)>(&Function::set_function_body))
-      .def("finalize_rets", &Function::finalize_rets)
-      .def("finalize_params", &Function::finalize_params)
-      .def(
-          "ast_builder", [](Function *self) -> ASTBuilder * { return &self->context->builder(); },
-          nb::rv_policy::reference);
-
   nb::class_<Expr> expr(m, "ExprCxx");
   expr.def("snode", &Expr::snode, nb::rv_policy::reference)
       .def("is_external_tensor_expr", [](Expr *expr) { return expr->is<ExternalTensorExpression>(); })
@@ -902,8 +886,6 @@ void export_lang(nb::module_ &m) {
         Expr::make<ArgLoadExpression, const std::vector<int> &, const DataType &, bool, bool, const DebugInfo &>,
         "arg_id"_a, "dt"_a, "is_ptr"_a = false, "create_load"_a = true, "dbg_info"_a = DebugInfo());
 
-  m.def("make_reference", Expr::make<ReferenceExpression, const Expr &, const DebugInfo &>);
-
   m.def("make_external_tensor_expr", Expr::make<ExternalTensorExpression, const DataType &, int,
                                                 const std::vector<int> &, bool, const BoundaryMode &>);
 
@@ -993,27 +975,6 @@ void export_lang(nb::module_ &m) {
   m.def("get_external_tensor_shape_along_axis",
         Expr::make<ExternalTensorShapeAlongAxisExpression, const Expr &, int, const DebugInfo &>);
 
-  m.def("get_external_tensor_real_func_args", [](const Expr &expr, const DebugInfo &dbg_info = DebugInfo()) {
-    QD_ASSERT(expr.is<ExternalTensorExpression>());
-    auto external_tensor_expr = expr.cast<ExternalTensorExpression>();
-
-    std::vector<Expr> args;
-    for (int i = 0; i < external_tensor_expr->ndim; i++) {
-      args.push_back(Expr::make<ExternalTensorShapeAlongAxisExpression>(expr, i, expr->dbg_info));
-      args.back()->type_check(nullptr);
-    }
-
-    args.push_back(Expr::make<ExternalTensorBasePtrExpression>(expr, /*is_grad=*/false, dbg_info));
-    args.back()->type_check(nullptr);
-
-    if (external_tensor_expr->needs_grad) {
-      args.push_back(Expr::make<ExternalTensorBasePtrExpression>(expr, /*is_grad=*/true, dbg_info));
-      args.back()->type_check(nullptr);
-    }
-
-    return args;
-  });
-
   // Mesh related.
   m.def("get_relation_size", [](mesh::MeshPtr mesh_ptr, const Expr &mesh_idx, mesh::MeshElementType to_type,
                                 const DebugInfo &dbg_info = DebugInfo()) {
@@ -1024,10 +985,6 @@ void export_lang(nb::module_ &m) {
                                   const Expr &neighbor_idx, const DebugInfo &dbg_info = DebugInfo()) {
     return Expr::make<MeshRelationAccessExpression>(mesh_ptr.ptr.get(), mesh_idx, to_type, neighbor_idx, dbg_info);
   });
-
-  nb::class_<FunctionKey>(m, "FunctionKey")
-      .def(nb::init<const std::string &, int, int>())
-      .def_ro("instance_id", &FunctionKey::instance_id);
 
   m.def("test_throw", [] {
     try {

@@ -5,7 +5,6 @@
 #include "quadrants/ir/visitors.h"
 #include "quadrants/program/compile_config.h"
 #include "quadrants/program/extension.h"
-#include "quadrants/program/function.h"
 #include "quadrants/program/kernel.h"
 #include "quadrants/util/lang_util.h"
 #include "quadrants/codegen/ir_dump.h"
@@ -65,10 +64,6 @@ void compile_to_offloads(IRNode *ir,
   }
 
   dump_ir("quadrants1");
-  irpass::compile_quadrants_functions(ir, config, Function::IRStage::BeforeLowerAccess);
-  irpass::analysis::gather_func_store_dests(ir);
-  irpass::compile_quadrants_functions(ir, config, Function::IRStage::OptimizedIR);
-  irpass::analysis::gather_func_store_dests(ir);
 
   irpass::eliminate_immutable_local_vars(ir);
 
@@ -354,79 +349,6 @@ void compile_to_executable(IRNode *ir,
   offload_to_executable(ir, config, kernel, verbose,
                         /*determine_ad_stack_size=*/autodiff_mode == AutodiffMode::kReverse && ad_use_stack,
                         lower_global_access, make_thread_local, make_block_local);
-}
-
-void compile_function(IRNode *ir,
-                      const CompileConfig &config,
-                      Function *func,
-                      AutodiffMode autodiff_mode,
-                      bool verbose,
-                      Function::IRStage target_stage) {
-  QD_AUTO_PROF;
-
-  auto current_stage = func->ir_stage();
-  auto print = make_pass_printer(verbose, config.print_ir_dbg_info, func->get_name(), ir);
-  print("Initial IR");
-
-  if (target_stage >= Function::IRStage::BeforeLowerAccess && current_stage < Function::IRStage::BeforeLowerAccess) {
-    if (autodiff_mode == AutodiffMode::kReverse) {
-      irpass::reverse_segments(ir);
-      print("Segment reversed (for autodiff)");
-    }
-
-    if (current_stage < Function::IRStage::InitialIR) {
-      irpass::frontend_type_check(ir);
-      irpass::lower_ast(ir);
-      print("Lowered");
-    }
-
-    // Removes MatrixOfMatrixPtrStmt & MatrixOfGlobalPtrStmt
-    irpass::lower_matrix_ptr(ir, config.force_scalarize_matrix);
-    print("Matrix ptr lowered");
-
-    irpass::demote_atomics(ir, config);
-    print("Atomics demoted");
-    irpass::associate_continue_scope(ir, config);
-    print("Associated continue scope");
-    func->set_ir_stage(Function::IRStage::BeforeLowerAccess);
-  }
-
-  if (config.force_scalarize_matrix) {
-    irpass::scalarize(ir, false /*half2_optimization_enabled*/);
-  }
-
-  if (target_stage >= Function::IRStage::OptimizedIR && current_stage < Function::IRStage::OptimizedIR) {
-    irpass::lower_access(ir, config, {{}, true});
-    print("Access lowered");
-    irpass::analysis::verify_if_debug(ir, config);
-
-    irpass::die(ir);
-    print("DIE");
-    irpass::analysis::verify_if_debug(ir, config);
-
-    irpass::flag_access(ir);
-    print("Access flagged III");
-    irpass::analysis::verify_if_debug(ir, config);
-
-    irpass::type_check(ir, config);
-    print("Typechecked");
-
-    irpass::demote_operations(ir, config);
-    print("Operations demoted");
-
-    if (config.real_matrix_scalarize) {
-      if (irpass::scalarize(ir)) {
-        // Remove redundant MatrixInitStmt inserted during scalarization
-        irpass::die(ir);
-        print("Scalarized");
-      }
-    }
-
-    irpass::full_simplify(ir, config, {true, autodiff_mode != AutodiffMode::kNone, func->get_name(), verbose, "final"});
-    print("Simplified");
-    irpass::analysis::verify_if_debug(ir, config);
-    func->set_ir_stage(Function::IRStage::OptimizedIR);
-  }
 }
 
 }  // namespace irpass

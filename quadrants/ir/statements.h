@@ -12,8 +12,6 @@
 
 namespace quadrants::lang {
 
-class Function;
-
 /**
  * Allocate a local variable with initial value 0.
  */
@@ -580,21 +578,6 @@ class ExternalTensorShapeAlongAxisStmt : public Stmt {
   QD_DEFINE_ACCEPT_AND_CLONE
 };
 
-class ExternalTensorBasePtrStmt : public Stmt {
- public:
-  std::vector<int> arg_id;
-  bool is_grad;
-
-  ExternalTensorBasePtrStmt(const std::vector<int> &arg_id, bool is_grad, const DebugInfo &dbg_info = DebugInfo());
-
-  bool has_global_side_effect() const override {
-    return false;
-  }
-
-  QD_STMT_DEF_FIELDS(ret_type, arg_id, is_grad);
-  QD_DEFINE_ACCEPT_AND_CLONE
-};
-
 /**
  * An assertion.
  * If |cond| is false, print the formatted |text| with |args|, and terminate
@@ -1117,53 +1100,10 @@ class MeshForStmt : public Stmt {
 /**
  * Call an inline Quadrants function.
  */
-class FuncCallStmt : public Stmt, public ir_traits::Store {
- public:
-  Function *func;
-  std::vector<Stmt *> args;
-  bool global_side_effect{true};
-
-  FuncCallStmt(Function *func, const std::vector<Stmt *> &args);
-
-  bool has_global_side_effect() const override {
-    return global_side_effect;
-  }
-
-  // IR Trait: Store
-  stmt_refs get_store_destination() const override;
-
-  Stmt *get_store_data() const override {
-    return nullptr;
-  }
-
-  QD_STMT_DEF_FIELDS(ret_type, func, args);
-  QD_DEFINE_ACCEPT_AND_CLONE
-};
 
 /**
  * A reference to a variable.
  */
-class ReferenceStmt : public Stmt, public ir_traits::Load {
- public:
-  Stmt *var;
-  bool global_side_effect{false};
-
-  explicit ReferenceStmt(Stmt *var, const DebugInfo &dbg_info = DebugInfo()) : Stmt(dbg_info), var(var) {
-    QD_STMT_REG_FIELDS;
-  }
-
-  bool has_global_side_effect() const override {
-    return global_side_effect;
-  }
-
-  // IR Trait: Load
-  stmt_refs get_load_pointers() const override {
-    return var;
-  }
-
-  QD_STMT_DEF_FIELDS(ret_type, var);
-  QD_DEFINE_ACCEPT_AND_CLONE
-};
 
 /**
  * Gets an element from a struct

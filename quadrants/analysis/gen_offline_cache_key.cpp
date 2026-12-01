@@ -5,7 +5,6 @@
 #include "quadrants/ir/ir.h"
 #include "quadrants/ir/mesh.h"
 #include "quadrants/ir/type.h"
-#include "quadrants/program/function.h"
 #include "quadrants/program/program.h"
 
 namespace quadrants::lang {
@@ -210,17 +209,6 @@ class ASTSerializer : public IRVisitor, public ExpressionVisitor {
     emit(expr->axis);
   }
 
-  void visit(ExternalTensorBasePtrExpression *expr) override {
-    emit(ExprOpCode::ExternalTensorBasePtrExpression);
-    emit(expr->ptr);
-  }
-
-  void visit(FrontendFuncCallStmt *expr) override {
-    emit(StmtOpCode::FrontendFuncCallStmt);
-    emit(expr->func);
-    emit(expr->args.exprs);
-  }
-
   void visit(MeshPatchIndexExpression *expr) override {
     emit(ExprOpCode::MeshPatchIndexExpression);
   }
@@ -244,11 +232,6 @@ class ASTSerializer : public IRVisitor, public ExpressionVisitor {
     emit(expr->idx_type);
     emit(expr->idx);
     emit(expr->conv_type);
-  }
-
-  void visit(ReferenceExpression *expr) override {
-    emit(ExprOpCode::ReferenceExpression);
-    emit(expr->var);
   }
 
   void visit(GetElementExpression *expr) override {
@@ -422,14 +405,6 @@ class ASTSerializer : public IRVisitor, public ExpressionVisitor {
 
  private:
   void emit_dependencies() {
-    // Serialize dependent real-functions
-    emit(real_funcs_.size());
-    for (auto &[func, id] : real_funcs_) {
-      if (auto &ast_str = func->try_get_ast_serialization_data(); ast_str.has_value()) {
-        emit_bytes(ast_str->c_str(), ast_str->size());
-      }
-    }
-
     // Serialize snode_trees(Temporary: using offline-cache-key of SNode)
     // Note: The result of serializing snode_tree_roots_ is not parsable now
     emit(static_cast<std::size_t>(snode_tree_roots_.size()));
@@ -502,18 +477,6 @@ class ASTSerializer : public IRVisitor, public ExpressionVisitor {
     string_pool_.insert(string_pool_.end(), str.begin(), str.end());
     emit(size);
     emit(offset);
-  }
-
-  void emit(Function *func) {
-    QD_ASSERT(func);
-    auto iter = real_funcs_.find(func);
-    if (iter != real_funcs_.end()) {
-      emit(iter->second);
-    } else {
-      auto [iter, ok] = real_funcs_.insert({func, real_funcs_.size()});
-      QD_ASSERT(ok);
-      emit(iter->second);
-    }
   }
 
   void emit(const TypedConstant &val) {
@@ -674,7 +637,6 @@ class ASTSerializer : public IRVisitor, public ExpressionVisitor {
   std::ostream *os_{nullptr};
   std::vector<const SNode *> snode_tree_roots_;
   std::unordered_map<const SNode *, std::string> snode_key_cache_;
-  std::map<Function *, std::size_t> real_funcs_;
   std::vector<char> string_pool_;
 };
 

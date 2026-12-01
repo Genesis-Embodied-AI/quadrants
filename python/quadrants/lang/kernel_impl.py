@@ -29,14 +29,14 @@ F = TypeVar("F", bound=Callable)
 
 
 @overload
-def func(fn: F, *, is_real_function: bool = ..., requires_top_level: bool = ...) -> F: ...
+def func(fn: F, *, requires_top_level: bool = ...) -> F: ...
 
 
 @overload
-def func(fn: None = ..., *, is_real_function: bool = ..., requires_top_level: bool = ...) -> Callable[[F], F]: ...
+def func(fn: None = ..., *, requires_top_level: bool = ...) -> Callable[[F], F]: ...
 
 
-def func(fn=None, *, is_real_function=False, requires_top_level=False):
+def func(fn=None, *, requires_top_level=False):
     """Marks a function as callable in Quadrants-scope.
 
     This decorator transforms a Python function into a Quadrants one. Quadrants
@@ -46,7 +46,6 @@ def func(fn=None, *, is_real_function=False, requires_top_level=False):
 
     Args:
         fn (Callable): The Python function to be decorated
-        is_real_function (bool): Whether the function is a real function
         requires_top_level (bool): **Experimental** (behaviour/API may change). If True, the func may only
             be called at the **top level** of a kernel (or directly inside a ``while qd.graph.do_while(...)``
             body). Calling it nested inside ordinary runtime ``for`` / ``if`` / ``while`` control flow raises a
@@ -75,13 +74,12 @@ def func(fn=None, *, is_real_function=False, requires_top_level=False):
         # factory form ``@qd.func(...)`` is invoked directly by Python. Add the extra level in the
         # bare case so ``_inside_class`` inspects the user's class/def frame in both forms (mirrors
         # the offset handling in ``kernel``).
-        level = (4 if _bare else 3) + is_real_function
+        level = 4 if _bare else 3
         is_classfunc = _inside_class(level_of_class_stackframe=level)
 
-        fun = Func(fn, _classfunc=is_classfunc, is_real_function=is_real_function)
+        fun = Func(fn, _classfunc=is_classfunc)
         quadrants_callable = QuadrantsCallable(fn, fun)
         quadrants_callable._is_quadrants_function = True
-        quadrants_callable._is_real_function = is_real_function
         quadrants_callable._qd_requires_top_level = requires_top_level
 
         update_wrapper(quadrants_callable, fn)
@@ -90,10 +88,6 @@ def func(fn=None, *, is_real_function=False, requires_top_level=False):
     if fn is None:
         return decorator
     return decorator(fn, _bare=True)
-
-
-def real_func(fn: Callable) -> QuadrantsCallable:
-    return func(fn, is_real_function=True)  # type: ignore
 
 
 def pyfunc(fn: Callable) -> QuadrantsCallable:
@@ -115,7 +109,6 @@ def pyfunc(fn: Callable) -> QuadrantsCallable:
     fun = Func(fn, _classfunc=is_classfunc, _pyfunc=True)
     quadrants_callable = QuadrantsCallable(fn, fun)
     quadrants_callable._is_quadrants_function = True
-    quadrants_callable._is_real_function = False
     return quadrants_callable
 
 
@@ -422,4 +415,4 @@ def data_oriented(cls=None, *, stable_members: bool = False, template_primitives
     return cls
 
 
-__all__ = ["data_oriented", "func", "kernel", "pyfunc", "real_func"]
+__all__ = ["data_oriented", "func", "kernel", "pyfunc"]

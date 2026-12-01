@@ -205,12 +205,6 @@ class ExpressionHumanFriendlyPrinter : public ExpressionPrinter {
     emit(", ", expr->axis, ')');
   }
 
-  void visit(ExternalTensorBasePtrExpression *expr) override {
-    emit("external_tensor_base_ptr(");
-    expr->ptr->accept(this);
-    emit(", is_grad=", expr->is_grad, ')');
-  }
-
   void visit(MeshPatchIndexExpression *expr) override {
     emit("mesh_patch_idx()");
   }
@@ -233,12 +227,6 @@ class ExpressionHumanFriendlyPrinter : public ExpressionPrinter {
     emit("mesh_index_conversion(", mesh::conv_type_name(expr->conv_type), ", ", mesh::element_type_name(expr->idx_type),
          ", ");
     expr->idx->accept(this);
-    emit(")");
-  }
-
-  void visit(ReferenceExpression *expr) override {
-    emit("ref(");
-    expr->var->accept(this);
     emit(")");
   }
 
