@@ -77,7 +77,6 @@ class KernelSpecializationMapper:
             ArgsHash,
             tuple[tuple[int, SpecializationSignature], KernelSpecializationLaunchContext, list[ReferenceType]],
         ] = {}
-        self._mapping_cache_compiler_settings: tuple[int, int] | None = None
         self._prog_weakref: ReferenceType[Program] | None = None
         self._args_have_final_fields: bool | None = None
         self.mapper_current_launch: KernelSpecializationLaunchContext
@@ -134,18 +133,6 @@ class KernelSpecializationMapper:
             # paying the overhead of calling pybind11 functions (~200ns vs 5ns).
             prog = self._prog_weakref()
         assert prog is not None
-
-        runtime = impl.get_runtime()
-        compiler_settings = (id(runtime.default_ip), id(runtime.default_fp))
-        # Clear this kernel's cached specialization results when compiler settings change: the cache keys contain
-        # argument identities, not compiler settings, so old results could select the wrong specialization. We assume
-        # settings change infrequently; alternating settings between calls repeatedly clears the cache and reduces reuse.
-        if (
-            self._mapping_cache_compiler_settings is not None
-            and self._mapping_cache_compiler_settings != compiler_settings
-        ):
-            self._mapping_cache.clear()
-        self._mapping_cache_compiler_settings = compiler_settings
 
         # Use argument identities for the shortcut cache; misses fall back to the full specialization signature.
         args_hash: ArgsHash = tuple([id(arg) for arg in args])
