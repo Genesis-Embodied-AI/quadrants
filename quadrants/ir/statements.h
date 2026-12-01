@@ -1095,6 +1095,8 @@ class MeshForStmt : public Stmt {
   std::unordered_set<mesh::MeshRelationType> minor_relation_types{};
   MemoryAccessOptions mem_access_opt;
   int graph_do_while_level_id{-1};
+  // See `RangeForStmt::max_registers` -- same lifecycle.
+  int max_registers{0};
 
   MeshForStmt(mesh::Mesh *mesh,
               mesh::MeshElementType element_type,
@@ -1117,7 +1119,8 @@ class MeshForStmt : public Stmt {
                      major_to_types,
                      minor_relation_types,
                      mem_access_opt,
-                     graph_do_while_level_id);
+                     graph_do_while_level_id,
+                     max_registers);
   QD_DEFINE_ACCEPT
 };
 
@@ -1399,7 +1402,7 @@ class OffloadedStmt : public Stmt {
   std::string range_hint = "";
   std::string loop_name;
   // Registers per thread that the GPU kernel of this task may use, 0 for no cap. Set by `offload.cpp` from the source
-  // `RangeForStmt` / `StructForStmt`; the CUDA codegen turns it into the kernel's `.maxnreg`.
+  // `RangeForStmt` / `StructForStmt` / `MeshForStmt`; the CUDA codegen turns it into the kernel's `.maxnreg`.
   int max_registers{0};
 
   mesh::Mesh *mesh{nullptr};

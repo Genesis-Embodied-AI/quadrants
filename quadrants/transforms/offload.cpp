@@ -226,6 +226,7 @@ class Offloader {
         offloaded->minor_relation_types = std::move(st->minor_relation_types);
         offloaded->mem_access_opt = st->mem_access_opt;
         offloaded->graph_do_while_level_id = st->graph_do_while_level_id;
+        offloaded->max_registers = st->max_registers;
         root_block->insert(std::move(offloaded));
       } else {
         push_serial_statement(std::move(stmt));

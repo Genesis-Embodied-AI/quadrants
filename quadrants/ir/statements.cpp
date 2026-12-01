@@ -280,6 +280,7 @@ std::unique_ptr<Stmt> MeshForStmt::clone() const {
   new_stmt->minor_relation_types = minor_relation_types;
   new_stmt->mem_access_opt = mem_access_opt;
   new_stmt->graph_do_while_level_id = graph_do_while_level_id;
+  new_stmt->max_registers = max_registers;
   return new_stmt;
 }
 

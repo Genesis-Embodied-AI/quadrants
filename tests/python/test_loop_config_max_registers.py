@@ -53,6 +53,31 @@ def test_loop_config_max_registers_cuda_ptx(tmp_path: pathlib.Path, monkeypatch:
     np.testing.assert_array_equal(b.to_numpy(), np.arange(_N, dtype=np.int32) + 7)
 
 
+@test_utils.test(arch=[qd.cuda], require=qd.extension.mesh, offline_cache=False)
+def test_loop_config_max_registers_mesh_for_ptx(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setenv("QD_DUMP_IR", "1")
+    qd.lang.impl.current_cfg().debug_dump_path = str(tmp_path)
+    mesh_builder = qd.lang.mesh._TetMesh()
+    mesh_builder.verts.place({"t": qd.i32})
+    model = mesh_builder.build(qd.Mesh.load_meta(str(pathlib.Path(__file__).parent / "ell.json")))
+
+    @qd.kernel
+    def vert_cell():
+        qd.loop_config(max_registers=32)
+        for v in model.verts:
+            for j in range(v.cells.size):
+                v.t += v.cells[j].id
+
+    vert_cell()
+    qd.sync()
+
+    mesh_entries = [d for name, d in _get_ptx_entries(tmp_path).items() if "mesh_for" in name]
+    assert len(mesh_entries) == 1, mesh_entries
+    assert re.search(r"\.maxnreg\s+32\b", mesh_entries[0]), mesh_entries[0]
+    assert ".minnctapersm" not in mesh_entries[0], mesh_entries[0]
+    assert model.verts.t.to_numpy().sum() == 1104
+
+
 @test_utils.test(arch=[qd.cuda])
 def test_loop_config_max_registers_in_cache_key(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch):
     # Two kernels that differ only in their register cap must not share a cached compilation: the second one is
