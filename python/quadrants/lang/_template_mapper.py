@@ -2,9 +2,8 @@
 
 import warnings
 
-from quadrants.lang._kernel_specialization_mapper import (
-    KernelSpecializationMapper as TemplateMapper,
-)
+from quadrants.lang._kernel_specialization_mapper import KernelSpecializationMapper
+from quadrants.lang.kernel_arguments import ArgMetadata
 
 warnings.warn(
     "quadrants.lang._template_mapper.TemplateMapper is deprecated. "
@@ -12,5 +11,13 @@ warnings.warn(
     DeprecationWarning,
     stacklevel=2,
 )
+
+
+class TemplateMapper(KernelSpecializationMapper):
+    """Create a kernel mapper for Genesis's legacy reset hook."""
+
+    def __init__(self, arguments: list[ArgMetadata], template_slot_locations: list[int]) -> None:
+        super().__init__(arguments, template_slot_locations, is_kernel=True)
+
 
 __all__ = ["TemplateMapper"]

@@ -423,7 +423,9 @@ class Kernel(FuncBase):
     def _on_reset(self) -> None:
         """Release cached arguments and launch metadata when the runtime publishes a reset."""
         # Specialization identifiers restart with the mapper; discard their launch metadata together.
-        self.mapper = KernelSpecializationMapper(self.arg_metas, self.declared_template_slot_locations)
+        self.mapper = KernelSpecializationMapper(
+            self.arg_metas, self.declared_template_slot_locations, is_kernel=self.is_kernel
+        )
         self.kernel_cpp = None
         self.used_py_dataclass_parameters_by_key_enforcing.clear()
         self._struct_ndarray_launch_info_by_key.clear()

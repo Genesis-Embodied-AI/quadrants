@@ -59,7 +59,10 @@ def _destroy_callback(specialization_mapper_ref: ReferenceType["KernelSpecializa
 class KernelSpecializationMapper:
     """Map argument specialization signatures to kernel-specialization identifiers."""
 
-    def __init__(self, arguments: list[ArgMetadata], declared_template_slot_locations: list[int]) -> None:
+    def __init__(
+        self, arguments: list[ArgMetadata], declared_template_slot_locations: list[int], *, is_kernel: bool = False
+    ) -> None:
+        self.is_kernel = is_kernel
         self._declared_arg_metas: list[ArgMetadata] = arguments
         self._declared_template_slot_locations: list[int] = declared_template_slot_locations
         self.mapping: dict[SpecializationSignature, int] = {}
@@ -177,7 +180,7 @@ class KernelSpecializationMapper:
         cached_entry = self._mapping_cache.get(args_hash)
         if cached_entry is not None:
             result, arg_metas, runtime_template_slot_locations, _ = cached_entry
-            if runtime_kernel is None or arg_metas is not None:
+            if not self.is_kernel or arg_metas is not None:
                 if arg_metas is not None:
                     mapper_current_launch.arg_metas = arg_metas
                 mapper_current_launch.runtime_template_slot_locations = runtime_template_slot_locations
@@ -247,7 +250,7 @@ class KernelSpecializationMapper:
                 ]
                 self._mapping_cache[args_hash] = (
                     (specialization_id, specialization_signature),
-                    mapper_current_launch.arg_metas if runtime_kernel is not None else None,
+                    mapper_current_launch.arg_metas if self.is_kernel else None,
                     mapper_current_launch.runtime_template_slot_locations,
                     argument_weak_refs,
                 )

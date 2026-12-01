@@ -236,7 +236,9 @@ class FuncBase:
 
         self.check_parameter_annotations()
 
-        self.mapper = KernelSpecializationMapper(self.arg_metas, self.declared_template_slot_locations)
+        self.mapper = KernelSpecializationMapper(
+            self.arg_metas, self.declared_template_slot_locations, is_kernel=self.is_kernel
+        )
 
     def check_parameter_annotations(self) -> None:
         """
