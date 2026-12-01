@@ -213,13 +213,11 @@ class KernelSpecializationMapper:
                 self._declared_args_disable_mapping_cache = cache_disabled
         mapper_current_launch.mapping_cache_disabled = cache_disabled
 
-        nested_signatures = build_nested_dataclass_specialization_signatures(
+        nested_signatures, launch_arg_schemas, has_deferred_errors = build_nested_dataclass_specialization_signatures(
             raise_on_templated_floats,
             args,
             mapper_current_launch.arg_metas,
             mapper_current_launch.runtime_template_slot_locations,
-            runtime_kernel,
-            self.is_kernel,
             final_value_specialization_signature_by_value_id,
         )
         # This cache uses argument identities. A nested dataclass member can change type while the containing
@@ -227,6 +225,8 @@ class KernelSpecializationMapper:
         cache_disabled |= bool(nested_signatures)
         if self.is_kernel:
             assert runtime_kernel is not None
+            runtime_kernel.current_launch.launch_arg_schemas = launch_arg_schemas
+            runtime_kernel.current_launch.has_deferred_errors |= has_deferred_errors
             cache_disabled |= runtime_kernel.current_launch.has_deferred_errors
         mapper_current_launch.mapping_cache_disabled = cache_disabled
         specialization_signature = (
