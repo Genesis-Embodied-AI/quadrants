@@ -118,8 +118,14 @@ class JITSessionCPU : public JITSession {
 #else
         object_layer_(es_,
                       [this, reserve_alloc = JTMB.getTargetTriple().isOSBinFormatCOFF()](const MemoryBuffer &) {
-                        // COFF unwind relocations use 32-bit offsets from the object's lowest section. Reserve one
-                        // block so address-space fragmentation cannot place sections more than 4 GiB apart.
+                        // This factory runs once per compiled object, which can contain multiple sections: code,
+                        // read-only data, and writable data. By default, the manager can allocate these sections in
+                        // separate memory blocks, reusing spare space where possible. Windows COFF unwind relocations
+                        // use 32-bit offsets from the object's lowest section, so the referenced locations must be
+                        // less than 4 GiB from that base. Fragmentation can place separate allocations farther apart.
+                        // With reserve_alloc=true, LLVM calculates the space needed and reserves one block for all
+                        // sections of the object. A larger contiguous block can be harder to fit in fragmented memory,
+                        // so preserve the default allocation policy for non-COFF targets.
                         auto smgr = std::make_unique<SectionMemoryManager>(nullptr, reserve_alloc);
                         memory_manager_ = smgr.get();
                         return smgr;
