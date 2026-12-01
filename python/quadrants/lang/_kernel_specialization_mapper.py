@@ -1,5 +1,5 @@
 from functools import partial
-from typing import Any, TypeAlias
+from typing import TYPE_CHECKING, Any, TypeAlias
 from weakref import ReferenceType, WeakKeyDictionary
 
 from quadrants.lang import impl
@@ -23,6 +23,9 @@ from ._kernel_specialization_mapper_hotpath import (
 )
 from ._kernel_types import ArgsHash, KernelSpecializationLaunchContext
 from ._optional_annotation import OPTIONAL_ABSENT
+
+if TYPE_CHECKING:
+    from quadrants.lang.kernel import Kernel
 
 # Whether an arg of this class contributes to the args_hash ndarray-id walk in
 # ``KernelSpecializationMapper.build_kernel_specialization_signature``. Only the decision is per class; the paths
@@ -110,7 +113,7 @@ class KernelSpecializationMapper:
         raise_on_templated_floats: bool,
         args: tuple[Any, ...],
         final_value_specialization_signature_by_value_id: FinalValueSpecializationSignatureCache | None = None,
-        runtime_kernel=None,
+        runtime_kernel: "Kernel | None" = None,
     ) -> tuple[int, SpecializationSignature]:
         """Find or assign a specialization for the whole kernel call.
 
@@ -186,7 +189,7 @@ class KernelSpecializationMapper:
                 mapper_current_launch.runtime_template_slot_locations = runtime_template_slot_locations
                 mapper_current_launch.mapping_cache_disabled = False
                 if self.is_kernel:
-                    assert runtime_kernel is not None
+                    assert runtime_kernel is not None and arg_metas is not None
                     runtime_kernel.current_launch.arg_metas = arg_metas
                     runtime_kernel.current_launch.has_deferred_errors = False
                     runtime_kernel.current_launch.runtime_template_slot_locations = runtime_template_slot_locations
