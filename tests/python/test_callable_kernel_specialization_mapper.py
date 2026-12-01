@@ -72,3 +72,12 @@ def test_callable_kernel_specialization_mapper_numpy():
     assert mapper.lookup(False, (0, 0, np.ones(shape=(1, 2, 3), dtype=np.float32)))[0] == 0
     assert mapper.lookup(False, (0, 0, np.ones(shape=(1, 2, 4), dtype=np.float32)))[0] == 0
     assert mapper.lookup(False, (0, 0, np.ones(shape=(1, 2, 1), dtype=np.int32)))[0] == 1
+
+    # Retaining the weak references in the entry must still evict it when the array dies.
+    array = np.ones(shape=(1, 2, 3), dtype=np.float32)
+    args_hash = (id(0), id(0), id(array))
+    result = mapper.lookup(False, (0, 0, array))
+    assert mapper.lookup(False, (0, 0, array)) == result
+    assert args_hash in mapper._mapping_cache
+    del array
+    assert args_hash not in mapper._mapping_cache
