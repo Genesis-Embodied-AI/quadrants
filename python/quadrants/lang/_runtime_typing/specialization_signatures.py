@@ -11,7 +11,10 @@ from quadrants.lang._runtime_typing.dataclass_in_data_oriented import (
 from quadrants.lang._runtime_typing.dataclass_schemas import (
     infer_kernel_dataclass_arg_types,
 )
-from quadrants.lang._runtime_typing.types import FinalValueSpecializationSignatureCache
+from quadrants.lang._runtime_typing.types import (
+    FinalValueSpecializationSignatureCache,
+    is_runtime_dataclass_schema,
+)
 from quadrants.lang.kernel_arguments import ArgMetadata
 from quadrants.lang.util import get_member_at_path
 
@@ -33,14 +36,14 @@ def update_kernel_dataclass_metadata(
     unstable = False
     for arg_meta in kernel.current_launch.runtime_arg_metas:
         schema = arg_meta.annotation
-        if hasattr(schema, "_qd_underlying_dataclass"):
+        if is_runtime_dataclass_schema(schema):
             has_deferred_error |= schema._qd_has_deferred_errors
             unstable |= schema._qd_needs_member_check
     kernel.current_launch.has_deferred_errors = has_deferred_error
     kernel.current_launch.runtime_template_slot_locations = [
         i
         for i in kernel.declared_template_slot_locations
-        if not hasattr(kernel.current_launch.runtime_arg_metas[i].annotation, "_qd_underlying_dataclass")
+        if not is_runtime_dataclass_schema(kernel.current_launch.runtime_arg_metas[i].annotation)
     ]
     # A dataclass's member types can change without changing the identity of the outer object.
     return final_value_spec_sig_by_value_id, unstable or None
