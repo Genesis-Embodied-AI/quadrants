@@ -9,6 +9,7 @@ import quadrants as qd
 from tests.helpers import test_utils
 
 
+@pytest.mark.slow
 @pytest.mark.skipif(sys.platform != "win32", reason="Exercises Windows virtual-memory allocation and COFF relocations")
 @pytest.mark.parametrize("gap_gib", [3, 6])
 @test_utils.test(arch=qd.cpu)
