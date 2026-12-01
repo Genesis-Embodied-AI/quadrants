@@ -63,10 +63,10 @@ class KernelSpecializationMapper:
     """Map argument specialization signatures to kernel-specialization identifiers."""
 
     def __init__(
-        self, arguments: list[ArgMetadata], declared_template_slot_locations: list[int], *, is_kernel: bool = False
+        self, arg_metas: list[ArgMetadata], declared_template_slot_locations: list[int], *, is_kernel: bool = False
     ) -> None:
         self.is_kernel = is_kernel
-        self._declared_arg_metas: list[ArgMetadata] = arguments
+        self._declared_arg_metas: list[ArgMetadata] = arg_metas
         self._declared_template_slot_locations: list[int] = declared_template_slot_locations
         self.mapping: dict[SpecializationSignature, int] = {}
         self._mapping_cache: dict[
