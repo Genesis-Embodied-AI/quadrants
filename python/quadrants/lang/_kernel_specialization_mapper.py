@@ -5,7 +5,7 @@ from weakref import ReferenceType, WeakKeyDictionary
 from quadrants.lang import impl
 from quadrants.lang._runtime_typing.specialization_signatures import (
     build_nested_dataclass_specialization_signatures,
-    update_kernel_and_mapper_dataclass_metadata,
+    update_kernel_dataclass_metadata,
 )
 from quadrants.lang._runtime_typing.types import FinalValueSpecializationSignatureCache
 from quadrants.lang.impl import Program
@@ -75,14 +75,12 @@ class KernelSpecializationMapper:
         self.mapping: dict[SpecializationSignature, int] = {}
         self._mapping_cache: dict[
             ArgsHash,
-            tuple[tuple[int, SpecializationSignature], list[ArgMetadata] | None, list[int], list[ReferenceType]],
+            tuple[tuple[int, SpecializationSignature], KernelSpecializationLaunchContext, list[ReferenceType]],
         ] = {}
         self._mapping_cache_compiler_settings: tuple[int, int] | None = None
         self._prog_weakref: ReferenceType[Program] | None = None
         self._args_have_final_fields: bool | None = None
-        self.mapper_current_launch = KernelSpecializationLaunchContext(
-            self._declared_arg_metas, self._declared_template_slot_locations, self._args_have_final_fields
-        )
+        self.mapper_current_launch: KernelSpecializationLaunchContext
 
     def _build_argument_specialization_signatures(
         self,
@@ -122,12 +120,7 @@ class KernelSpecializationMapper:
 
         Return (specialization_id, specialization_signature).
         """
-        self.mapper_current_launch = KernelSpecializationLaunchContext(
-            self._declared_arg_metas, self._declared_template_slot_locations, self._args_have_final_fields
-        )
-        mapper_current_launch = self.mapper_current_launch
-
-        num_args = len(mapper_current_launch.arg_metas)
+        num_args = len(self._declared_arg_metas)
         if len(args) != num_args:
             raise TypeError(f"{num_args} argument(s) needed but {len(args)} provided.")
 
@@ -184,40 +177,39 @@ class KernelSpecializationMapper:
             args_hash = args_hash + tuple(nd_ids)
         cached_entry = self._mapping_cache.get(args_hash)
         if cached_entry is not None:
-            result, arg_metas, runtime_template_slot_locations, _ = cached_entry
-            if arg_metas is not None or not self.is_kernel:
-                if arg_metas is not None:
-                    mapper_current_launch.arg_metas = arg_metas
-                mapper_current_launch.runtime_template_slot_locations = runtime_template_slot_locations
-                mapper_current_launch.mapping_cache_disabled = False
-                if self.is_kernel:
-                    assert runtime_kernel is not None and arg_metas is not None
-                    runtime_kernel.current_launch.arg_metas = arg_metas
-                    runtime_kernel.current_launch.has_deferred_errors = False
-                    runtime_kernel.current_launch.runtime_template_slot_locations = runtime_template_slot_locations
-                return result
+            result, mapper_current_launch, _ = cached_entry
+            self.mapper_current_launch = mapper_current_launch
+            if self.is_kernel:
+                assert runtime_kernel is not None
+                runtime_kernel.current_launch.arg_metas = mapper_current_launch.arg_metas
+                runtime_kernel.current_launch.has_deferred_errors = False
+                runtime_kernel.current_launch.runtime_template_slot_locations = (
+                    mapper_current_launch.runtime_template_slot_locations
+                )
+            return result
 
+        arg_metas = self._declared_arg_metas
+        runtime_template_slot_locations = self._declared_template_slot_locations
+        cache_disabled = self._args_have_final_fields
         if self.is_kernel:
             assert runtime_kernel is not None
-            final_value_spec_sig_by_value_id = update_kernel_and_mapper_dataclass_metadata(runtime_kernel, args)
+            final_value_spec_sig_by_value_id, cache_disabled = update_kernel_dataclass_metadata(runtime_kernel, args)
+            arg_metas = runtime_kernel.current_launch.arg_metas
+            runtime_template_slot_locations = runtime_kernel.current_launch.runtime_template_slot_locations
 
         # A Final-bearing argument disables this cache: reusing a cached specialization would skip
         # ``_build_argument_specialization_signatures()`` and
         # its per-launch ``validate_value_for_final_field_and_get_key`` revalidation. Final-free mappers are unaffected.
-        cache_disabled = mapper_current_launch.mapping_cache_disabled
         if cache_disabled is None:
-            cache_disabled = any(
-                annotation_has_final_subtree(kernel_arg.annotation) for kernel_arg in mapper_current_launch.arg_metas
-            )
-            if mapper_current_launch.arg_metas is self._declared_arg_metas:
+            cache_disabled = any(annotation_has_final_subtree(kernel_arg.annotation) for kernel_arg in arg_metas)
+            if arg_metas is self._declared_arg_metas:
                 self._args_have_final_fields = cache_disabled
-        mapper_current_launch.mapping_cache_disabled = cache_disabled
 
         nested_signatures, launch_arg_schemas, has_deferred_errors = build_nested_dataclass_specialization_signatures(
             raise_on_templated_floats,
             args,
-            mapper_current_launch.arg_metas,
-            mapper_current_launch.runtime_template_slot_locations,
+            arg_metas,
+            runtime_template_slot_locations,
             final_value_spec_sig_by_value_id,
         )
         # This cache uses argument identities. A nested dataclass member can change type while the containing
@@ -228,7 +220,9 @@ class KernelSpecializationMapper:
             runtime_kernel.current_launch.launch_arg_schemas = launch_arg_schemas
             runtime_kernel.current_launch.has_deferred_errors |= has_deferred_errors
             cache_disabled |= runtime_kernel.current_launch.has_deferred_errors
-        mapper_current_launch.mapping_cache_disabled = cache_disabled
+        self.mapper_current_launch = mapper_current_launch = KernelSpecializationLaunchContext(
+            arg_metas, runtime_template_slot_locations, cache_disabled
+        )
         specialization_signature = (
             self._build_argument_specialization_signatures(
                 raise_on_templated_floats, args, final_value_spec_sig_by_value_id
@@ -257,8 +251,7 @@ class KernelSpecializationMapper:
                 ]
                 self._mapping_cache[args_hash] = (
                     (specialization_id, specialization_signature),
-                    mapper_current_launch.arg_metas if self.is_kernel else None,
-                    mapper_current_launch.runtime_template_slot_locations,
+                    mapper_current_launch,
                     argument_weak_refs,
                 )
             except TypeError as e:

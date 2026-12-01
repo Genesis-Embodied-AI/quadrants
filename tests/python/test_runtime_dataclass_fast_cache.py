@@ -71,14 +71,18 @@ def test_alternating_frozen_dataclasses_reuse_metadata(monkeypatch: pytest.Monke
     integer_state = State(3)
     float_state = State(7.5)
     assert read(integer_state) == 3.0
+    integer_launch = read._primal.mapper.mapper_current_launch
     assert read(float_state) == 7.5
+    float_launch = read._primal.mapper.mapper_current_launch
 
     def reject_inference(*args: object, **kwargs: object) -> typing.NoReturn:
         raise AssertionError("cached argument combinations should reuse their metadata")
 
     monkeypatch.setattr(specialization_signatures, "infer_kernel_dataclass_arg_types", reject_inference)
     assert read(integer_state) == 3.0
+    assert read._primal.mapper.mapper_current_launch is integer_launch
     assert read(float_state) == 7.5
+    assert read._primal.mapper.mapper_current_launch is float_launch
 
 
 @test_utils.test(arch=qd.cpu)

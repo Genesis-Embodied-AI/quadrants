@@ -1,6 +1,6 @@
 from dataclasses import dataclass, field
 from enum import IntEnum
-from typing import TYPE_CHECKING, Callable, TypeAlias
+from typing import TYPE_CHECKING, Callable, NamedTuple, TypeAlias
 
 from quadrants.types.enums import AutodiffMode
 
@@ -45,13 +45,12 @@ CompiledKernelKeyType = tuple[Callable, int, AutodiffMode]
 ArgsHash: TypeAlias = tuple[int, ...]
 
 
-@dataclass(slots=True)
-class KernelSpecializationLaunchContext:
-    """Supply the argument metadata and cache policy for one launch."""
+class KernelSpecializationLaunchContext(NamedTuple):
+    """Store completed launch metadata for reuse on mapper cache hits."""
 
     arg_metas: list["ArgMetadata"]
     runtime_template_slot_locations: list[int]
-    mapping_cache_disabled: bool | None = None
+    mapping_cache_disabled: bool
 
 
 @dataclass(slots=True)
