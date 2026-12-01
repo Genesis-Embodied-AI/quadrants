@@ -169,7 +169,7 @@ class KernelSpecializationMapper:
             if self.is_kernel:
                 assert runtime_kernel is not None
                 runtime_kernel.current_launch.runtime_arg_metas = mapper_current_launch.runtime_arg_metas
-                runtime_kernel.current_launch.has_deferred_errors = False
+                runtime_kernel.current_launch.has_deferred_errors = mapper_current_launch.has_deferred_errors
                 runtime_kernel.current_launch.runtime_template_slot_locations = (
                     mapper_current_launch.runtime_template_slot_locations
                 )
@@ -205,9 +205,9 @@ class KernelSpecializationMapper:
             assert runtime_kernel is not None
             runtime_kernel.current_launch.launch_arg_schemas = launch_arg_schemas
             runtime_kernel.current_launch.has_deferred_errors |= has_deferred_errors
-            cache_disabled |= runtime_kernel.current_launch.has_deferred_errors
+            has_deferred_errors = runtime_kernel.current_launch.has_deferred_errors
         self.mapper_current_launch = mapper_current_launch = KernelSpecializationLaunchContext(
-            arg_metas, runtime_template_slot_locations, cache_disabled
+            arg_metas, runtime_template_slot_locations, cache_disabled, has_deferred_errors
         )
         specialization_signature = (
             self._build_argument_specialization_signatures(

@@ -1,5 +1,6 @@
 import typing
 from dataclasses import dataclass
+from pathlib import Path
 
 import pytest
 
@@ -113,3 +114,47 @@ def test_alternating_dataclass_and_data_oriented_template_positions() -> None:
         (dataclass_instance, 7),
     ):
         assert read(py_obj) == expected
+
+
+@test_utils.test(arch=qd.cpu)
+def test_unused_deferred_members_reuse_mapper_metadata(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """Reuse metadata with unused deferred errors while preserving diagnostics and offline-cache restrictions."""
+    qd.init(arch=qd.cpu, offline_cache=True, offline_cache_file_path=str(tmp_path))
+
+    @dataclass(frozen=True)
+    class State:
+        output: object
+        unused: object
+
+    @qd.kernel(fastcache=True)
+    def run(state: qd.RuntimeTyped) -> None:
+        state.output[0] += 1
+
+    @qd.kernel
+    def invalid(state: qd.RuntimeTyped) -> None:
+        print(state.unused)
+
+    output = qd.ndarray(qd.i32, shape=1)
+    output[0] = 0
+    state = State(output, set())
+    run(state)
+    mapper = run._primal.mapper
+    assert mapper._mapping_cache
+    assert run._primal.current_launch.has_deferred_errors
+
+    def reject_inference(*args: object, **kwargs: object) -> typing.NoReturn:
+        raise AssertionError("mapper cache should skip inference")
+
+    with monkeypatch.context() as patched:
+        patched.setattr(specialization_signatures, "infer_kernel_dataclass_arg_types", reject_inference)
+        state.unused.add(4)
+        run(state)
+        assert output[0] == 2
+        assert run._primal.current_launch.has_deferred_errors
+        assert not run._primal.src_ll_cache_observations.cache_stored
+        assert not run._primal.src_ll_cache_observations.cache_loaded
+
+    for _ in range(2):
+        with pytest.raises(Exception, match="unused"):
+            invalid(state)
+    assert invalid._primal.mapper._mapping_cache
