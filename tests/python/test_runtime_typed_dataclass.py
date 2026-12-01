@@ -1,3 +1,4 @@
+import warnings
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Final
@@ -508,3 +509,25 @@ def test_runtime_frozen_guards_keep_final_value_validation() -> None:
     object.__setattr__(state, "bias", 5)
     assert read(state) == 7
     assert len(read._primal.materialized_kernels) == compiled + 1
+
+
+@test_utils.test(arch=qd.cpu)
+def test_dataclass_template_deprecation_skips_cached_launches() -> None:
+    """Warn for a dataclass in a Template parameter only when materializing its specialization."""
+
+    @dataclass(frozen=True)
+    class State:
+        value: int
+
+    @qd.kernel
+    def read(state: qd.Template) -> qd.i32:
+        return state.value
+
+    state = State(3)
+    with pytest.warns(DeprecationWarning, match="passing a dataclass to a qd.Template-annotated parameter"):
+        assert read(state) == 3
+
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always", DeprecationWarning)
+        assert read(state) == 3
+    assert not caught
