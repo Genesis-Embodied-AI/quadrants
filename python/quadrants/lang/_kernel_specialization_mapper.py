@@ -74,7 +74,7 @@ class KernelSpecializationMapper:
         # ``annotation_has_final_subtree``). Computed lazily on first ``build_kernel_specialization_signature`` so its
         # ``Final`` validation runs then.
         self._declared_args_disable_mapping_cache: bool | None = None
-        self.current_launch = self.create_launch_context()
+        self.mapper_current_launch = self.create_launch_context()
 
     def create_launch_context(self) -> KernelSpecializationLaunchContext:
         """Create per-launch metadata from declarations, reusing their cached Final classification."""
@@ -103,7 +103,7 @@ class KernelSpecializationMapper:
                         final_value_specialization_signature_by_value_id,
                     )
                 )
-                for arg, kernel_arg in zip(args, self.current_launch.arg_metas)
+                for arg, kernel_arg in zip(args, self.mapper_current_launch.arg_metas)
             ]
         )
 
@@ -118,8 +118,8 @@ class KernelSpecializationMapper:
 
         Return (specialization_id, specialization_signature).
         """
-        self.current_launch = self.create_launch_context()
-        mapper_current_launch = self.current_launch
+        self.mapper_current_launch = self.create_launch_context()
+        mapper_current_launch = self.mapper_current_launch
 
         num_args = len(mapper_current_launch.arg_metas)
         if len(args) != num_args:

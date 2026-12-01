@@ -28,7 +28,7 @@ def update_kernel_and_mapper_dataclass_metadata(
 
     Returns a per-launch cache of validated Final specialization signatures.
     """
-    mapper_current_launch = kernel.mapper.current_launch
+    mapper_current_launch = kernel.mapper.mapper_current_launch
     # Per-launch cache: id(value) -> (value, specialization signature); retain the value to verify its identity.
     final_value_specialization_signature_by_value_id: FinalValueSpecializationSignatureCache = {}
     kernel.current_launch.arg_metas = infer_kernel_dataclass_arg_types(
