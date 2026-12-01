@@ -146,13 +146,6 @@ ExternalTensorShapeAlongAxisStmt::ExternalTensorShapeAlongAxisStmt(int axis,
   QD_STMT_REG_FIELDS;
 }
 
-ExternalTensorBasePtrStmt::ExternalTensorBasePtrStmt(const std::vector<int> &arg_id,
-                                                     bool is_grad,
-                                                     const DebugInfo &dbg_info)
-    : Stmt(dbg_info), arg_id(arg_id), is_grad(is_grad) {
-  QD_STMT_REG_FIELDS;
-}
-
 LoopUniqueStmt::LoopUniqueStmt(Stmt *input, const std::vector<SNode *> &covers, const DebugInfo &dbg_info)
     : Stmt(dbg_info), input(input) {
   for (const auto &sn : covers) {

@@ -578,21 +578,6 @@ class ExternalTensorShapeAlongAxisStmt : public Stmt {
   QD_DEFINE_ACCEPT_AND_CLONE
 };
 
-class ExternalTensorBasePtrStmt : public Stmt {
- public:
-  std::vector<int> arg_id;
-  bool is_grad;
-
-  ExternalTensorBasePtrStmt(const std::vector<int> &arg_id, bool is_grad, const DebugInfo &dbg_info = DebugInfo());
-
-  bool has_global_side_effect() const override {
-    return false;
-  }
-
-  QD_STMT_DEF_FIELDS(ret_type, arg_id, is_grad);
-  QD_DEFINE_ACCEPT_AND_CLONE
-};
-
 /**
  * An assertion.
  * If |cond| is false, print the formatted |text| with |args|, and terminate

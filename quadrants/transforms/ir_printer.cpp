@@ -758,12 +758,6 @@ class IRPrinter : public IRVisitor {
     dbg_info_printer_(stmt);
   }
 
-  void visit(ExternalTensorBasePtrStmt *stmt) override {
-    print("{}{} = external_tensor_base_ptr (arg_id=[{}], is_grad={})", stmt->type_hint(), stmt->name(),
-          fmt::join(stmt->arg_id, ", "), stmt->is_grad);
-    dbg_info_printer_(stmt);
-  }
-
   void visit(BitStructStoreStmt *stmt) override {
     std::string ch_ids;
     std::string values;

@@ -1859,13 +1859,6 @@ void TaskCodeGenLLVM::visit(ExternalTensorShapeAlongAxisStmt *stmt) {
   llvm_val[stmt] = get_struct_arg(extended_arg_id, /*create_load=*/true);
 }
 
-void TaskCodeGenLLVM::visit(ExternalTensorBasePtrStmt *stmt) {
-  auto arg_id = stmt->arg_id;
-  int pos = stmt->is_grad ? TypeFactory::GRAD_PTR_POS_IN_NDARRAY : TypeFactory::DATA_PTR_POS_IN_NDARRAY;
-  arg_id.push_back(pos);
-  llvm_val[stmt] = get_struct_arg(arg_id, /*create_load=*/true);
-}
-
 std::string TaskCodeGenLLVM::init_offloaded_task_function(OffloadedStmt *stmt, std::string suffix) {
   current_loop_reentry = nullptr;
   current_while_after_loop = nullptr;
