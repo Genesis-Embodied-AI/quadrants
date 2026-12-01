@@ -62,7 +62,7 @@ def test_kernel_cache_no_fragmentation_under_wrapping(backend):
 
     a = _alloc_bare(backend, qd.i32, (2,))
     # ``noop`` is a ``QuadrantsCallable``; the actual ``Kernel`` (which owns the JIT cache) lives at ``._primal``.
-    cache = noop._primal.materialized_kernels
+    cache = noop._primal._materialized_kernels
 
     noop(a)
     n_after_bare = len(cache)
