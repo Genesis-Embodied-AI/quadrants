@@ -317,7 +317,7 @@ def _build_argument_specialization_signature(
             # the live ``weakref`` alone is too coarse: same instance with ``state.x = other_ndarray`` of a different
             # dtype/ndim would re-use the previously-compiled kernel, which was specialised for the old shape. Walk the
             # reachable ndarrays and prepend their shape descriptors so dtype/ndim changes trigger re-specialisation.
-            # Mirrors what the dataclass branch below does via ``annotation_fields``.
+            # Mirrors what the dataclass branch below does via ``dataclass_fields``.
             #
             # Containers with no ndarrays keep the original short-path (one spec per instance via weakref) so this is
             # a no-op for the existing data_oriented + qd.field workloads (genesis field-backend).
@@ -415,8 +415,8 @@ def _build_argument_specialization_signature(
             element_type = arg.dtype
         return element_type, len(shape) - len(element_shape), needs_grad, annotation.boundary, None
     # Inlining `dataclasses.is_dataclass` and `dataclasess.fields`, which are very slow due to extra runtime checks
-    annotation_fields = getattr(annotation, _FIELDS, None)
-    if annotation_fields is not None:
+    dataclass_fields = getattr(annotation, _FIELDS, None)
+    if dataclass_fields is not None:
         # Some dataclasses may be declared as "frozen", which means that changing pointers of fields is not allowed.
         # This property is sufficient to guarantee that its quadrants "key" will never change and therefore can be stored
         # as a static attribute, much like its hash which is computed once and for all during instantiation.
@@ -448,7 +448,7 @@ def _build_argument_specialization_signature(
         final_names = final_field_names(annotation)
         if final_names:
             key_parts = []
-            for field in annotation_fields.values():
+            for field in dataclass_fields.values():
                 if field._field_type is not _FIELD:
                     continue
                 field_value = getattr(arg, field.name)
@@ -491,7 +491,7 @@ def _build_argument_specialization_signature(
                         create_flat_name(arg_name, field.name),
                         final_value_spec_sig_by_value_id,
                     )
-                    for field in annotation_fields.values()
+                    for field in dataclass_fields.values()
                     if field._field_type is _FIELD
                 ]
             )
