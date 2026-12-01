@@ -1,4 +1,5 @@
 #include "quadrants/ir/ir.h"
+#include "quadrants/program/callable.h"
 
 #include <numeric>
 #include <thread>
