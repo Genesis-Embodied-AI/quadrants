@@ -4,6 +4,7 @@ import json
 import os
 import pathlib
 import time
+import warnings
 from collections import defaultdict
 from dataclasses import _FIELDS  # type: ignore[reportAttributeAccessIssue]
 
@@ -536,6 +537,20 @@ class Kernel(FuncBase):
             key = (self.func, 0, self.autodiff_mode)
         if key in self.materialized_kernels:
             return
+
+        # Check original annotations only when materializing a specialization, not on cached launches.
+        for arg_meta, py_arg in zip(self.orig_arguments, py_args):
+            annotation = arg_meta.annotation
+            if annotation is not template and type(annotation) is not template:
+                continue
+            if dataclasses.is_dataclass(py_arg) and not isinstance(py_arg, type):
+                warnings.warn(
+                    f"Kernel {self.func.__qualname__!r} parameter {arg_meta.name!r}: passing a dataclass to a "
+                    "qd.Template-annotated parameter is deprecated. Use qd.RuntimeTyped or the dataclass type "
+                    "as the annotation instead. Dataclass member types are inferred from the arriving values.",
+                    DeprecationWarning,
+                    stacklevel=4,
+                )
 
         if _kernel_coverage_enabled():
             from . import _kernel_coverage  # pylint: disable=import-outside-toplevel
