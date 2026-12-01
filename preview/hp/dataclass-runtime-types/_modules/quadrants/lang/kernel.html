@@ -849,6 +849,20 @@
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">kernel_cpp</span><span class="o">.</span><span class="n">ast_builder</span><span class="p">()</span></div>
 
 
+    <span class="nd">@property</span>
+<div class="viewcode-block" id="Kernel.template_slot_locations">
+<a class="viewcode-back" href="../../../autoapi/quadrants/lang/kernel/index.html#quadrants.lang.kernel.Kernel.template_slot_locations">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">template_slot_locations</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""Return declared template positions for legacy Genesis reset hooks."""</span>
+        <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span>
+            <span class="s2">"Kernel.template_slot_locations is deprecated; use declared_template_slot_locations instead. "</span>
+            <span class="s2">"These attributes are internal compiler metadata."</span><span class="p">,</span>
+            <span class="ne">DeprecationWarning</span><span class="p">,</span>
+            <span class="n">stacklevel</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">declared_template_slot_locations</span></div>
+
+
 <div class="viewcode-block" id="Kernel.reset">
 <a class="viewcode-back" href="../../../autoapi/quadrants/lang/kernel/index.html#quadrants.lang.kernel.Kernel.reset">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">reset</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>

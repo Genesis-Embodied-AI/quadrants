@@ -191,6 +191,13 @@ Module Contents
    .. py:method:: ast_builder() -> quadrants._lib.core.quadrants_python.ASTBuilder
 
 
+   .. py:property:: template_slot_locations
+      :type: list[int]
+
+
+      Return declared template positions for legacy Genesis reset hooks.
+
+
    .. py:method:: reset() -> None
 
 
