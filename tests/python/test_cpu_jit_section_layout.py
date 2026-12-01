@@ -1,29 +1,16 @@
+import ctypes
 import os
 import subprocess
 import sys
+from ctypes import wintypes
+from pathlib import Path
 
+import numpy as np
 import pytest
 
 import quadrants as qd
 
 from tests.helpers import test_utils
-
-
-@pytest.mark.slow
-@pytest.mark.skipif(sys.platform != "win32", reason="Exercises Windows virtual-memory allocation and COFF relocations")
-@pytest.mark.parametrize("gap_gib", [3, 6])
-@test_utils.test(arch=qd.cpu)
-def test_cpu_jit_fragmented_address_space(tmp_path, gap_gib):
-    # Isolate reservations and native failures from the worker. The parent timeout also covers a stuck Program teardown.
-    script = tmp_path / "fragmented_cpu_jit.py"
-    script.write_text(
-        r"""
-import ctypes
-import sys
-from ctypes import wintypes
-
-import numpy as np
-import quadrants as qd
 
 
 class MemoryBasicInformation(ctypes.Structure):
@@ -72,33 +59,48 @@ def fragment_address_space(gap):
     assert reservations > 0
 
 
-qd.init(arch=qd.cpu, offline_cache=False, src_ll_cache=False)
+def run_fragmented_cpu_jit_child(args):
+    qd.init(arch=qd.cpu, offline_cache=False, src_ll_cache=False)
+
+    @qd.kernel
+    def update(x: qd.types.ndarray(), c: qd.template()):
+        for j in range(x.shape[0]):
+            x[j] = qd.sin(x[j] + c) / (1.0 + qd.exp(-x[j]))
+
+    expected = np.linspace(-1, 1, 64, dtype=np.float32)
+    x = qd.ndarray(qd.f32, shape=64)
+    x.from_numpy(expected)
+    for index, constant in enumerate((0.5, 1.0, 2.0, 3.0)):
+        if index == 1:
+            fragment_address_space(int(args[0]) << 30)
+        # Each template value forces a new JIT module after the initial, unfragmented warmup.
+        update(x, constant)
+        expected = np.sin(expected + constant) / (1.0 + np.exp(-expected))
+        np.testing.assert_allclose(x.to_numpy(), expected, rtol=1e-5, atol=1e-6)
+    qd.reset()
+    print("kernels and teardown completed", flush=True)
 
 
-@qd.kernel
-def update(x: qd.types.ndarray(), c: qd.template()):
-    for j in range(x.shape[0]):
-        x[j] = qd.sin(x[j] + c) / (1.0 + qd.exp(-x[j]))
-
-
-expected = np.linspace(-1, 1, 64, dtype=np.float32)
-x = qd.ndarray(qd.f32, shape=64)
-x.from_numpy(expected)
-for index, constant in enumerate((0.5, 1.0, 2.0, 3.0)):
-    if index == 1:
-        fragment_address_space(int(sys.argv[1]) << 30)
-    # Each template value forces a new JIT module after the initial, unfragmented warmup.
-    update(x, constant)
-    expected = np.sin(expected + constant) / (1.0 + np.exp(-expected))
-    np.testing.assert_allclose(x.to_numpy(), expected, rtol=1e-5, atol=1e-6)
-qd.reset()
-print("kernels and teardown completed", flush=True)
-"""
-    )
+@pytest.mark.slow
+@pytest.mark.skipif(sys.platform != "win32", reason="Exercises Windows virtual-memory allocation and COFF relocations")
+@pytest.mark.parametrize("gap_gib", [3, 6])
+@test_utils.test(arch=qd.cpu)
+def test_cpu_jit_fragmented_address_space(gap_gib):
+    # Isolate reservations and native failures from the worker. The parent timeout also covers a stuck Program teardown.
     env = {key: value for key, value in os.environ.items() if key != "QD_OFFLINE_CACHE"}
+    env["PYTHONPATH"] = os.pathsep.join(filter(None, (str(Path(__file__).resolve().parents[2]), env.get("PYTHONPATH"))))
     result = subprocess.run(
-        [sys.executable, str(script), str(gap_gib)], env=env, capture_output=True, text=True, timeout=120
+        [sys.executable, __file__, run_fragmented_cpu_jit_child.__name__, str(gap_gib)],
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=120,
     )
     output = result.stdout + result.stderr
     assert result.returncode == 0, output
     assert "kernels and teardown completed" in output, output
+
+
+# Dispatch the child workload when this file is executed by the subprocess test.
+if __name__ == "__main__":
+    globals()[sys.argv[1]](sys.argv[2:])
