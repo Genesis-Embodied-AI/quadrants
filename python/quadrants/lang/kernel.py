@@ -326,8 +326,6 @@ class Kernel(FuncBase):
         # converted at least as far as AST and front-end IR, but not necessarily any further.
         self.materialized_kernels: dict[CompiledKernelKeyType, KernelCxx] = {}
         self.has_print = False
-        self._runtime_metadata_args_hash: tuple[int, ...] | None = None
-        self._runtime_metadata_compiler_settings: tuple[int, int] | None = None
         self.use_graph: bool = False
         # Opt-in flag set by `@qd.kernel(graph=True, checkpoints=True)`. When True, the AST transformer enables
         # `qd.checkpoint(...)` recognition AND auto-wraps every top-level for-loop that isn't already inside a `with
@@ -405,8 +403,6 @@ class Kernel(FuncBase):
         self.materialized_kernels = {}
         self.compiled_kernel_data_by_key = {}
         self.current_launch = KernelLaunchContext(arg_metas=self.arg_metas)
-        # Cached inference result, restored only when the metadata-cache checks pass.
-        self._runtime_metadata_arg_metas = self.arg_metas
         self.src_ll_cache_observations = SrcLlCacheObservations()
         self.fe_ll_cache_observations = FeLlCacheObservations()
 
@@ -414,7 +410,6 @@ class Kernel(FuncBase):
         """Release cached arguments and launch metadata when the runtime publishes a reset."""
         # Specialization identifiers restart with the mapper; discard their launch metadata together.
         self.mapper = KernelSpecializationMapper(self.arg_metas, self.template_slot_locations)
-        self._runtime_metadata_arg_metas = self.arg_metas
         self.kernel_cpp = None
         self.used_py_dataclass_parameters_by_key_enforcing.clear()
         self._struct_ndarray_launch_info_by_key.clear()

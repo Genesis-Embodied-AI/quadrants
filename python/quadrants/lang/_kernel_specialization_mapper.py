@@ -64,7 +64,9 @@ class KernelSpecializationMapper:
         self._declared_arg_metas: list[ArgMetadata] = arguments
         self._declared_template_slot_locations: list[int] = template_slot_locations
         self.mapping: dict[SpecializationSignature, int] = {}
-        self._mapping_cache: dict[ArgsHash, tuple[int, SpecializationSignature]] = {}
+        self._mapping_cache: dict[
+            ArgsHash, tuple[tuple[int, SpecializationSignature], list[ArgMetadata] | None, list[int]]
+        ] = {}
         self._mapping_cache_tracker: dict[ArgsHash, list[ReferenceType | None]] = {}
         self._mapping_cache_compiler_settings: tuple[int, int] | None = None
         self._prog_weakref: ReferenceType[Program] | None = None
@@ -148,16 +150,11 @@ class KernelSpecializationMapper:
         self._mapping_cache_compiler_settings = compiler_settings
 
         # Use argument identities for the shortcut cache; misses fall back to the full specialization signature.
-        mapping_cache_tracker: list[ReferenceType | None] | None = None
         args_hash: ArgsHash = tuple([id(arg) for arg in args])
-        if runtime_kernel is not None:
-            final_value_specialization_signature_by_value_id = update_kernel_and_mapper_dataclass_metadata(
-                runtime_kernel, args, args_hash
-            )
         # Include array-member identities so replacing an array cannot reuse a mapping for its previous dtype or rank.
         # Search template arguments, which include data-oriented objects.
         nd_ids: list = []
-        for i in mapper_current_launch.template_slot_locations:
+        for i in self._declared_template_slot_locations:
             arg = args[i]
             cls = type(arg)
             disposition = _class_needs_ndarray_member_walk.get(cls)
@@ -180,6 +177,26 @@ class KernelSpecializationMapper:
                 nd_ids.append(id(v))
         if nd_ids:
             args_hash = args_hash + tuple(nd_ids)
+        # Entries are stored only when their specialization and metadata are reusable by argument identity.
+        mapping_cache_tracker = self._mapping_cache_tracker.get(args_hash)
+        if mapping_cache_tracker:
+            result, arg_metas, template_slot_locations = self._mapping_cache[args_hash]
+            if runtime_kernel is None or arg_metas is not None:
+                if arg_metas is not None:
+                    mapper_current_launch.arg_metas = arg_metas
+                mapper_current_launch.template_slot_locations = template_slot_locations
+                mapper_current_launch.mapping_cache_disabled = False
+                if runtime_kernel is not None:
+                    runtime_kernel.current_launch.arg_metas = arg_metas
+                    runtime_kernel.current_launch.has_deferred_errors = False
+                    runtime_kernel.template_slot_locations = template_slot_locations
+                return result
+
+        if runtime_kernel is not None:
+            final_value_specialization_signature_by_value_id = update_kernel_and_mapper_dataclass_metadata(
+                runtime_kernel, args
+            )
+
         # A Final-bearing argument disables this cache: reusing a cached specialization would skip
         # ``_build_argument_specialization_signatures()`` and
         # its per-launch ``validate_value_for_final_field_and_get_key`` revalidation. Final-free mappers are unaffected.
@@ -192,14 +209,6 @@ class KernelSpecializationMapper:
                 self._declared_args_disable_mapping_cache = cache_disabled
         mapper_current_launch.mapping_cache_disabled = cache_disabled
 
-        if not cache_disabled:
-            try:
-                mapping_cache_tracker = self._mapping_cache_tracker[args_hash]
-            except KeyError:
-                pass
-            if mapping_cache_tracker:
-                return self._mapping_cache[args_hash]
-
         nested_signatures = build_nested_dataclass_specialization_signatures(
             raise_on_templated_floats,
             args,
@@ -211,6 +220,8 @@ class KernelSpecializationMapper:
         # This cache uses argument identities. A nested dataclass member can change type while the containing
         # data-oriented argument keeps the same identity.
         cache_disabled |= bool(nested_signatures)
+        if runtime_kernel is not None:
+            cache_disabled |= runtime_kernel.current_launch.has_deferred_errors
         mapper_current_launch.mapping_cache_disabled = cache_disabled
         specialization_signature = (
             self._build_argument_specialization_signatures(
@@ -245,7 +256,11 @@ class KernelSpecializationMapper:
                     ReferenceType(arg, _evict_callback) for arg in args if type(arg) not in _primitive_types
                 ]
                 self._mapping_cache_tracker[args_hash] = mapping_cache_tracker_
-                self._mapping_cache[args_hash] = (specialization_id, specialization_signature)
+                self._mapping_cache[args_hash] = (
+                    (specialization_id, specialization_signature),
+                    mapper_current_launch.arg_metas if runtime_kernel is not None else None,
+                    mapper_current_launch.template_slot_locations,
+                )
             except TypeError as e:
                 _warnings.warn_uncacheable_weakref(e)
 

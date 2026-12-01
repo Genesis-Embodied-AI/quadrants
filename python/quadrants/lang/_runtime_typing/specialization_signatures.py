@@ -20,32 +20,15 @@ if TYPE_CHECKING:
 
 
 def update_kernel_and_mapper_dataclass_metadata(
-    kernel: "Kernel", py_objs: tuple[Any, ...], args_hash: tuple[int, ...] | None = None
-) -> FinalValueSpecializationSignatureCache | None:
+    kernel: "Kernel", py_objs: tuple[Any, ...]
+) -> FinalValueSpecializationSignatureCache:
     """Update kernel and specialization-launch metadata using the arriving dataclass arguments.
 
     Updates argument schemas, template slots, cache eligibility, and launch metadata.
-    Reuses existing metadata when the metadata-cache checks pass.
 
-    Returns a per-launch cache of validated Final specialization signatures, or None when existing metadata is reused.
+    Returns a per-launch cache of validated Final specialization signatures.
     """
     mapper_current_launch = kernel.mapper.current_launch
-    compiler_settings = (id(kernel.runtime.default_ip), id(kernel.runtime.default_fp))
-    # Reuse the existing schemas when the tuple of argument IDs and compiler settings match, and the mapper still
-    # tracks a live cache entry for these arguments. Final fields in direct dataclass arguments, including nested
-    # dataclasses, disable this shortcut by setting _runtime_metadata_args_hash to None.
-    if (
-        args_hash is not None
-        and kernel._runtime_metadata_args_hash == args_hash
-        and kernel._runtime_metadata_compiler_settings == compiler_settings
-        and kernel.mapper._mapping_cache_tracker.get(args_hash)
-    ):
-        kernel.current_launch.arg_metas = kernel._runtime_metadata_arg_metas
-        mapper_current_launch.arg_metas = kernel.current_launch.arg_metas
-        mapper_current_launch.template_slot_locations = kernel.template_slot_locations
-        mapper_current_launch.mapping_cache_disabled = False
-        return None
-
     # Per-launch cache: id(value) -> (value, specialization signature); retain the value to verify its identity.
     final_value_specialization_signature_by_value_id: FinalValueSpecializationSignatureCache = {}
     kernel.current_launch.arg_metas = infer_kernel_dataclass_arg_types(
@@ -68,9 +51,6 @@ def update_kernel_and_mapper_dataclass_metadata(
     mapper_current_launch.template_slot_locations = kernel.template_slot_locations
     # A dataclass's member types can change without changing the identity of the outer object.
     mapper_current_launch.mapping_cache_disabled = unstable or None
-    kernel._runtime_metadata_args_hash = args_hash if not unstable and not has_deferred_error else None
-    kernel._runtime_metadata_compiler_settings = compiler_settings
-    kernel._runtime_metadata_arg_metas = kernel.current_launch.arg_metas
 
     return final_value_specialization_signature_by_value_id
 
