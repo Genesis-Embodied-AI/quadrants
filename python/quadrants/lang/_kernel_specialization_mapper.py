@@ -180,7 +180,7 @@ class KernelSpecializationMapper:
         cached_entry = self._mapping_cache.get(args_hash)
         if cached_entry is not None:
             result, arg_metas, runtime_template_slot_locations, _ = cached_entry
-            if not self.is_kernel or arg_metas is not None:
+            if arg_metas is not None or not self.is_kernel:
                 if arg_metas is not None:
                     mapper_current_launch.arg_metas = arg_metas
                 mapper_current_launch.runtime_template_slot_locations = runtime_template_slot_locations
