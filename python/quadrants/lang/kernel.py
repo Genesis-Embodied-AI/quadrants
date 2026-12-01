@@ -404,7 +404,7 @@ class Kernel(FuncBase):
         self.materialized_kernels = {}
         self.compiled_kernel_data_by_key = {}
         self.current_launch = KernelLaunchContext(
-            arg_metas=self.arg_metas, template_slot_locations=self.template_slot_locations
+            arg_metas=self.arg_metas, runtime_template_slot_locations=self.declared_template_slot_locations
         )
         self.src_ll_cache_observations = SrcLlCacheObservations()
         self.fe_ll_cache_observations = FeLlCacheObservations()
@@ -412,7 +412,7 @@ class Kernel(FuncBase):
     def _on_reset(self) -> None:
         """Release cached arguments and launch metadata when the runtime publishes a reset."""
         # Specialization identifiers restart with the mapper; discard their launch metadata together.
-        self.mapper = KernelSpecializationMapper(self.arg_metas, self.template_slot_locations)
+        self.mapper = KernelSpecializationMapper(self.arg_metas, self.declared_template_slot_locations)
         self.kernel_cpp = None
         self.used_py_dataclass_parameters_by_key_enforcing.clear()
         self._struct_ndarray_launch_info_by_key.clear()
@@ -578,7 +578,7 @@ class Kernel(FuncBase):
                 tree, ctx = self.get_tree_and_ctx(
                     kernel_compile_context=kernel_ctx,
                     py_args=py_args,
-                    template_slot_locations=self.current_launch.template_slot_locations,
+                    runtime_template_slot_locations=self.current_launch.runtime_template_slot_locations,
                     arg_spec_sigs=arg_spec_sigs,
                 )
                 runtime._current_kernel_compile_context = ctx.kernel_compile_context
@@ -1037,7 +1037,7 @@ class Kernel(FuncBase):
 
         self.current_launch = KernelLaunchContext(
             arg_metas=self.arg_metas,
-            template_slot_locations=self.template_slot_locations,
+            runtime_template_slot_locations=self.declared_template_slot_locations,
             raise_on_templated_floats=config.raise_on_templated_floats,
         )
         py_args = self.fuse_args(

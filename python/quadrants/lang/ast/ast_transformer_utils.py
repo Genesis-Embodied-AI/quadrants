@@ -235,7 +235,7 @@ class FuncCompilePassContext:
     def __init__(
         self,
         kernel_compile_context: KernelCompileContext,
-        template_slot_locations,
+        runtime_template_slot_locations,
         end_lineno: int,
         is_kernel: bool,
         func: "FuncBase",
@@ -258,7 +258,7 @@ class FuncCompilePassContext:
         self.func: "FuncBase" = func
         self.local_scopes: list[dict[str, Any]] = []
         self.loop_scopes: List[LoopScopeAttribute] = []
-        self.template_slot_locations = template_slot_locations
+        self.runtime_template_slot_locations = runtime_template_slot_locations
         self.is_kernel: bool = is_kernel
         self.arg_spec_sigs: list[tuple[Any, ...]] = arg_spec_sigs
         self.returns = None

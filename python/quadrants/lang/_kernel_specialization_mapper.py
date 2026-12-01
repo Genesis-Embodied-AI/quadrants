@@ -60,9 +60,9 @@ def _destroy_callback(specialization_mapper_ref: ReferenceType["KernelSpecializa
 class KernelSpecializationMapper:
     """Map argument specialization signatures to kernel-specialization identifiers."""
 
-    def __init__(self, arguments: list[ArgMetadata], template_slot_locations: list[int]) -> None:
+    def __init__(self, arguments: list[ArgMetadata], declared_template_slot_locations: list[int]) -> None:
         self._declared_arg_metas: list[ArgMetadata] = arguments
-        self._declared_template_slot_locations: list[int] = template_slot_locations
+        self._declared_template_slot_locations: list[int] = declared_template_slot_locations
         self.mapping: dict[SpecializationSignature, int] = {}
         self._mapping_cache: dict[
             ArgsHash, tuple[tuple[int, SpecializationSignature], list[ArgMetadata] | None, list[int]]
@@ -180,16 +180,16 @@ class KernelSpecializationMapper:
         # Entries are stored only when their specialization and metadata are reusable by argument identity.
         mapping_cache_tracker = self._mapping_cache_tracker.get(args_hash)
         if mapping_cache_tracker:
-            result, arg_metas, template_slot_locations = self._mapping_cache[args_hash]
+            result, arg_metas, runtime_template_slot_locations = self._mapping_cache[args_hash]
             if runtime_kernel is None or arg_metas is not None:
                 if arg_metas is not None:
                     mapper_current_launch.arg_metas = arg_metas
-                mapper_current_launch.template_slot_locations = template_slot_locations
+                mapper_current_launch.runtime_template_slot_locations = runtime_template_slot_locations
                 mapper_current_launch.mapping_cache_disabled = False
                 if runtime_kernel is not None:
                     runtime_kernel.current_launch.arg_metas = arg_metas
                     runtime_kernel.current_launch.has_deferred_errors = False
-                    runtime_kernel.current_launch.template_slot_locations = template_slot_locations
+                    runtime_kernel.current_launch.runtime_template_slot_locations = runtime_template_slot_locations
                 return result
 
         if runtime_kernel is not None:
@@ -213,7 +213,7 @@ class KernelSpecializationMapper:
             raise_on_templated_floats,
             args,
             mapper_current_launch.arg_metas,
-            mapper_current_launch.template_slot_locations,
+            mapper_current_launch.runtime_template_slot_locations,
             runtime_kernel,
             final_value_specialization_signature_by_value_id,
         )
@@ -259,7 +259,7 @@ class KernelSpecializationMapper:
                 self._mapping_cache[args_hash] = (
                     (specialization_id, specialization_signature),
                     mapper_current_launch.arg_metas if runtime_kernel is not None else None,
-                    mapper_current_launch.template_slot_locations,
+                    mapper_current_launch.runtime_template_slot_locations,
                 )
             except TypeError as e:
                 _warnings.warn_uncacheable_weakref(e)
