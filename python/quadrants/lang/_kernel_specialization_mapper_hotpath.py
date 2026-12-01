@@ -451,9 +451,7 @@ def _build_argument_specialization_signature(
                             f"value compiles a separate kernel. Drop the ``Final`` to make it an ordinary runtime "
                             f"field, or unset ``raise_on_templated_floats``."
                         )
-                    # ``live=True``: in-process key, so a subclass/enum is keyed by class identity. The offline
-                    # fastcache passes ``live=False`` (see ``validate_value_for_final_field_and_get_key`` /
-                    # ``args_hasher``).
+                    # ``live=True``: in-process key, so a subclass/enum is keyed by class identity.
                     key_parts.append(validate_value_for_final_field_and_get_key(field_value, live=True))
                 else:
                     key_parts.append(
