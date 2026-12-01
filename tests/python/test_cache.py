@@ -25,7 +25,6 @@ def test_cache_primitive_args():
 
     assert len(fun._primal.compiled_kernel_data_by_key) == 0
     assert len(fun._primal.mapper._mapping_cache) == 0
-    assert len(fun._primal.mapper._mapping_cache_tracker) == 0
     assert len(fun._primal.launch_context_buffer_cache._launch_ctx_cache) == 0
     assert len(fun._primal.launch_context_buffer_cache._launch_ctx_cache_tracker) == 0
 
@@ -38,7 +37,6 @@ def test_cache_primitive_args():
     assert value[()] == 2
     assert len(fun._primal.compiled_kernel_data_by_key) == 1
     assert len(fun._primal.mapper._mapping_cache) == 1
-    assert len(fun._primal.mapper._mapping_cache_tracker) == 1
     assert len(fun._primal.launch_context_buffer_cache._launch_ctx_cache) == 1
     assert len(fun._primal.launch_context_buffer_cache._launch_ctx_cache_tracker) == 1
 
@@ -46,7 +44,6 @@ def test_cache_primitive_args():
     assert value[()] == 3
     assert len(fun._primal.compiled_kernel_data_by_key) == 1
     assert len(fun._primal.mapper._mapping_cache) == 1
-    assert len(fun._primal.mapper._mapping_cache_tracker) == 1
     assert len(fun._primal.launch_context_buffer_cache._launch_ctx_cache) == 1
     assert len(fun._primal.launch_context_buffer_cache._launch_ctx_cache_tracker) == 1
 
@@ -56,7 +53,6 @@ def test_cache_primitive_args():
     assert value[()] == 4
     assert len(fun._primal.compiled_kernel_data_by_key) == 2
     assert len(fun._primal.mapper._mapping_cache) == 2
-    assert len(fun._primal.mapper._mapping_cache_tracker) == 2
     assert len(fun._primal.launch_context_buffer_cache._launch_ctx_cache) == 2
     assert len(fun._primal.launch_context_buffer_cache._launch_ctx_cache_tracker) == 2
 
@@ -72,7 +68,6 @@ def test_cache_multi_entry_static():
 
     assert len(fun._primal.compiled_kernel_data_by_key) == 0
     assert len(fun._primal.mapper._mapping_cache) == 0
-    assert len(fun._primal.mapper._mapping_cache_tracker) == 0
     assert len(fun._primal.launch_context_buffer_cache._launch_ctx_cache) == 0
     assert len(fun._primal.launch_context_buffer_cache._launch_ctx_cache_tracker) == 0
 
@@ -83,7 +78,6 @@ def test_cache_multi_entry_static():
     assert value[()] == 2
     assert len(fun._primal.compiled_kernel_data_by_key) == 1
     assert len(fun._primal.mapper._mapping_cache) == 1
-    assert len(fun._primal.mapper._mapping_cache_tracker) == 1
     assert len(fun._primal.launch_context_buffer_cache._launch_ctx_cache) == 1
     assert len(fun._primal.launch_context_buffer_cache._launch_ctx_cache_tracker) == 1
 
@@ -91,7 +85,6 @@ def test_cache_multi_entry_static():
     assert value[()] == 3
     assert len(fun._primal.compiled_kernel_data_by_key) == 1
     assert len(fun._primal.mapper._mapping_cache) == 1
-    assert len(fun._primal.mapper._mapping_cache_tracker) == 1
     assert len(fun._primal.launch_context_buffer_cache._launch_ctx_cache) == 1
     assert len(fun._primal.launch_context_buffer_cache._launch_ctx_cache_tracker) == 1
 
@@ -99,7 +92,6 @@ def test_cache_multi_entry_static():
     assert value[()] == 2
     assert len(fun._primal.compiled_kernel_data_by_key) == 2
     assert len(fun._primal.mapper._mapping_cache) == 2
-    assert len(fun._primal.mapper._mapping_cache_tracker) == 2
     assert len(fun._primal.launch_context_buffer_cache._launch_ctx_cache) == 2
     assert len(fun._primal.launch_context_buffer_cache._launch_ctx_cache_tracker) == 2
 
@@ -115,7 +107,6 @@ def test_cache_fields_only():
 
     assert len(fun._primal.compiled_kernel_data_by_key) == 0
     assert len(fun._primal.mapper._mapping_cache) == 0
-    assert len(fun._primal.mapper._mapping_cache_tracker) == 0
     assert len(fun._primal.launch_context_buffer_cache._launch_ctx_cache) == 0
     assert len(fun._primal.launch_context_buffer_cache._launch_ctx_cache_tracker) == 0
 
@@ -127,7 +118,6 @@ def test_cache_fields_only():
     assert value[()] == 2
     assert len(fun._primal.compiled_kernel_data_by_key) == 1
     assert len(fun._primal.mapper._mapping_cache) == 1
-    assert len(fun._primal.mapper._mapping_cache_tracker) == 1
     assert len(fun._primal.launch_context_buffer_cache._launch_ctx_cache) == 1
     assert len(fun._primal.launch_context_buffer_cache._launch_ctx_cache_tracker) == 1
 
@@ -135,7 +125,6 @@ def test_cache_fields_only():
     assert value[()] == 3
     assert len(fun._primal.compiled_kernel_data_by_key) == 1
     assert len(fun._primal.mapper._mapping_cache) == 1
-    assert len(fun._primal.mapper._mapping_cache_tracker) == 1
     assert len(fun._primal.launch_context_buffer_cache._launch_ctx_cache) == 1
     assert len(fun._primal.launch_context_buffer_cache._launch_ctx_cache_tracker) == 1
 
@@ -148,7 +137,6 @@ def test_cache_ndarray_only():
 
     assert len(fun._primal.compiled_kernel_data_by_key) == 0
     assert len(fun._primal.mapper._mapping_cache) == 0
-    assert len(fun._primal.mapper._mapping_cache_tracker) == 0
     assert len(fun._primal.launch_context_buffer_cache._launch_ctx_cache) == 0
     assert len(fun._primal.launch_context_buffer_cache._launch_ctx_cache_tracker) == 0
 
@@ -159,7 +147,6 @@ def test_cache_ndarray_only():
     assert value[()] == 2
     assert len(fun._primal.compiled_kernel_data_by_key) == 1
     assert len(fun._primal.mapper._mapping_cache) == 1
-    assert len(fun._primal.mapper._mapping_cache_tracker) == 1
     assert len(fun._primal.launch_context_buffer_cache._launch_ctx_cache) == 1
     assert len(fun._primal.launch_context_buffer_cache._launch_ctx_cache_tracker) == 1
 
@@ -167,7 +154,6 @@ def test_cache_ndarray_only():
     assert value[()] == 3
     assert len(fun._primal.compiled_kernel_data_by_key) == 1
     assert len(fun._primal.mapper._mapping_cache) == 1
-    assert len(fun._primal.mapper._mapping_cache_tracker) == 1
     assert len(fun._primal.launch_context_buffer_cache._launch_ctx_cache) == 1
     assert len(fun._primal.launch_context_buffer_cache._launch_ctx_cache_tracker) == 1
 
@@ -181,7 +167,6 @@ def test_cache_primitive():
 
     assert len(fun._primal.compiled_kernel_data_by_key) == 0
     assert len(fun._primal.mapper._mapping_cache) == 0
-    assert len(fun._primal.mapper._mapping_cache_tracker) == 0
     assert len(fun._primal.launch_context_buffer_cache._launch_ctx_cache) == 0
     assert len(fun._primal.launch_context_buffer_cache._launch_ctx_cache_tracker) == 0
 
@@ -194,7 +179,6 @@ def test_cache_primitive():
             assert value[()] == 1 + (offset * (i + 1) if offset > 0 else 0)
             assert len(fun._primal.compiled_kernel_data_by_key) == 1
             assert len(fun._primal.mapper._mapping_cache) == i_arg
-            assert len(fun._primal.mapper._mapping_cache_tracker) == i_arg
             assert len(fun._primal.launch_context_buffer_cache._launch_ctx_cache) == i_arg
             assert len(fun._primal.launch_context_buffer_cache._launch_ctx_cache_tracker) == i_arg
         value[()] = 1
@@ -203,7 +187,6 @@ def test_cache_primitive():
     assert value[()] == 10001
     assert len(fun._primal.compiled_kernel_data_by_key) == 1
     assert len(fun._primal.mapper._mapping_cache) == i_arg + 1
-    assert len(fun._primal.mapper._mapping_cache_tracker) == i_arg + 1
     # Kernel context is only cached for 'interned' integers, ie in range [-5, 256] for CPython.
     assert len(fun._primal.launch_context_buffer_cache._launch_ctx_cache) == i_arg
     assert len(fun._primal.launch_context_buffer_cache._launch_ctx_cache_tracker) == i_arg

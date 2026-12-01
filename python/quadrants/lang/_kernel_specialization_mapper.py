@@ -53,7 +53,6 @@ def _destroy_callback(specialization_mapper_ref: ReferenceType["KernelSpecializa
     maybe_kernel_specialization_mapper = specialization_mapper_ref()
     if maybe_kernel_specialization_mapper is not None:
         maybe_kernel_specialization_mapper._mapping_cache.clear()
-        maybe_kernel_specialization_mapper._mapping_cache_tracker.clear()
         maybe_kernel_specialization_mapper._prog_weakref = None
 
 
@@ -65,9 +64,9 @@ class KernelSpecializationMapper:
         self._declared_template_slot_locations: list[int] = declared_template_slot_locations
         self.mapping: dict[SpecializationSignature, int] = {}
         self._mapping_cache: dict[
-            ArgsHash, tuple[tuple[int, SpecializationSignature], list[ArgMetadata] | None, list[int]]
+            ArgsHash,
+            tuple[tuple[int, SpecializationSignature], list[ArgMetadata] | None, list[int], list[ReferenceType]],
         ] = {}
-        self._mapping_cache_tracker: dict[ArgsHash, list[ReferenceType | None]] = {}
         self._mapping_cache_compiler_settings: tuple[int, int] | None = None
         self._prog_weakref: ReferenceType[Program] | None = None
         # Whether a Final-bearing argument disables the instance-keyed ``_mapping_cache`` (see
@@ -144,7 +143,6 @@ class KernelSpecializationMapper:
             and self._mapping_cache_compiler_settings != compiler_settings
         ):
             self._mapping_cache.clear()
-            self._mapping_cache_tracker.clear()
         self._mapping_cache_compiler_settings = compiler_settings
 
         # Use argument identities for the shortcut cache; misses fall back to the full specialization signature.
@@ -176,8 +174,9 @@ class KernelSpecializationMapper:
         if nd_ids:
             args_hash = args_hash + tuple(nd_ids)
         # Entries are stored only when their specialization and metadata are reusable by argument identity.
-        if self._mapping_cache_tracker.get(args_hash):
-            result, arg_metas, runtime_template_slot_locations = self._mapping_cache[args_hash]
+        cached_entry = self._mapping_cache.get(args_hash)
+        if cached_entry is not None:
+            result, arg_metas, runtime_template_slot_locations, _ = cached_entry
             if runtime_kernel is None or arg_metas is not None:
                 if arg_metas is not None:
                     mapper_current_launch.arg_metas = arg_metas
@@ -234,29 +233,23 @@ class KernelSpecializationMapper:
 
         # Skip the store too when disabled, so the read above always misses and every launch revalidates.
         if not cache_disabled:
-            # Note that it is important to prepend the cache tracker with 'None' to avoid misclassifying no argument with
-            # expired cache entry caused by deallocated argument.
-            mapping_cache_tracker_: list[ReferenceType | None] = [None]
 
-            # Clear the tracker (original invalidation) and also remove the stale
-            # dict entries so they do not accumulate indefinitely.
-            def _evict_callback(ref, _tracker=mapping_cache_tracker_, _self=self, _hash=args_hash):
-                _tracker.clear()
-                _self._mapping_cache.pop(_hash, None)
-                _self._mapping_cache_tracker.pop(_hash, None)
+            def _evict_callback(ref: ReferenceType) -> None:
+                """Remove the cache entry when a tracked argument is destroyed."""
+                self._mapping_cache.pop(args_hash, None)
 
             try:
                 # Note that it is necessary to handle primitive types separately because it does not make sense to use
                 # these arguments to track the lifetime of the corresponding cache entry and taking weakref of primitive
                 # types if forbidden anyway.
-                mapping_cache_tracker_ += [
+                argument_weak_refs = [
                     ReferenceType(arg, _evict_callback) for arg in args if type(arg) not in _primitive_types
                 ]
-                self._mapping_cache_tracker[args_hash] = mapping_cache_tracker_
                 self._mapping_cache[args_hash] = (
                     (specialization_id, specialization_signature),
                     mapper_current_launch.arg_metas if runtime_kernel is not None else None,
                     mapper_current_launch.runtime_template_slot_locations,
+                    argument_weak_refs,
                 )
             except TypeError as e:
                 _warnings.warn_uncacheable_weakref(e)
