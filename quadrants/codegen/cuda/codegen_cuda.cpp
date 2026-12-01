@@ -675,6 +675,7 @@ class TaskCodeGenCUDA : public TaskCodeGenLLVM {
       current_task->stream_parallel_group_id = stmt->stream_parallel_group_id;
       current_task->graph_parallel_region_id = stmt->graph_parallel_region_id;
       current_task->checkpoint_id = stmt->checkpoint_id;
+      current_task->max_registers = stmt->max_registers;
       QD_ASSERT(current_task->grid_dim != 0);
       QD_ASSERT(current_task->block_dim != 0);
       // Host-side adstack sizing. For non-range_for and for const-bound range_for the launcher uses

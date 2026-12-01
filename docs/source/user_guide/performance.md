@@ -30,6 +30,22 @@ Kernel launch latency matters when kernels are relatively small. Then the GPU ca
 
 Independently of graphs, you can also shrink the launch latency itself by reducing the number and complexity of kernel parameters - field arguments are cheaper than ndarray arguments, and global fields incur no parameter-related launch latency. See [Parallelization](parallelization.md#does-gpu-kernel-launch-latency-matter) for these launch-tuning guidelines.
 
+## Registers per thread
+
+A GPU thread keeps its local variables in registers, and the threads resident on a streaming multiprocessor (SM) share that SM's register file. The more registers each thread of a GPU kernel uses, the fewer of its blocks fit on an SM at once. On an RTX 3080 (65,536 registers per SM), blocks of 128 threads at 76 registers per thread fit 6 to an SM, and at 64 registers 8. A loop whose threads often wait on memory can run faster with more threads resident, because the SM can run other threads while some of them wait.
+
+On CUDA, `qd.loop_config(max_registers=N)` caps the registers per thread of the GPU kernel that the next top-level for-loop compiles to, with `N` from 1 to 255:
+
+```python
+@qd.kernel
+def trace(rays: qd.types.ndarray(dtype=qd.f32, ndim=2), depth: qd.types.ndarray(dtype=qd.f32, ndim=1)):
+    qd.loop_config(block_dim=128, max_registers=64)
+    for i in range(depth.shape[0]):
+        ...
+```
+
+The compiler keeps the values that do not fit in `N` registers in local memory instead (a spill), and reading them back costs a memory access each time. Whether a cap pays off depends on the loop and on the GPU, so time the loop with and without it. Without a cap, Quadrants asks the compiler to use few enough registers that 2 blocks of the loop fit on an SM; a cap replaces that request. Like `name`, the cap only applies to a top-level for-loop, since a loop nested in another one does not become a GPU kernel of its own. Backends other than CUDA ignore `max_registers`.
+
 ## Other performance tools
 
 The rest of this section covers tools that improve performance in other ways, not by reducing launch latency:

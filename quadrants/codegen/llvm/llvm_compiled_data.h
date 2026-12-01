@@ -132,6 +132,10 @@ class OffloadedTask {
   // at launch to reconstruct nested graph_do_while loops (CUDA native conditional nodes / host fallback). See
   // docs/source/user_guide/graph.md.
   int graph_do_while_level_id{-1};
+  // Registers per thread the task's GPU kernel may use, 0 for no cap. Set by the CUDA codegen from
+  // `OffloadedStmt::max_registers` and applied to the kernel function as `nvvm.maxnreg` before the module is compiled,
+  // so it is not needed after compilation and is not serialised.
+  int max_registers{0};
   AdStackSizingInfo ad_stack{};
 
   // Snode IDs this task writes to (read-modify-write counts as a write). Computed at codegen time

@@ -990,6 +990,9 @@ class RangeForStmt : public Stmt {
   // runtime can reconstruct nested graph_do_while loops. See graph_do_while docs.
   int graph_do_while_level_id{-1};
   std::string loop_name;
+  // Registers per thread that the GPU kernel of this loop may use, 0 for no cap. Propagated from
+  // `FrontendForStmt::max_registers` by `lower_ast.cpp` and on to `OffloadedStmt` by `offload.cpp`.
+  int max_registers{0};
 
   RangeForStmt(Stmt *begin,
                Stmt *end,
@@ -1021,7 +1024,8 @@ class RangeForStmt : public Stmt {
                      stream_parallel_group_id,
                      graph_parallel_region_id,
                      checkpoint_id,
-                     graph_do_while_level_id);
+                     graph_do_while_level_id,
+                     max_registers);
   QD_DEFINE_ACCEPT
 };
 
@@ -1047,6 +1051,8 @@ class StructForStmt : public Stmt {
   int checkpoint_id{-1};
   int graph_do_while_level_id{-1};
   std::string loop_name;
+  // See `RangeForStmt::max_registers` -- same lifecycle.
+  int max_registers{0};
 
   StructForStmt(SNode *snode,
                 std::unique_ptr<Block> &&body,
@@ -1069,7 +1075,8 @@ class StructForStmt : public Stmt {
                      stream_parallel_group_id,
                      graph_parallel_region_id,
                      checkpoint_id,
-                     graph_do_while_level_id);
+                     graph_do_while_level_id,
+                     max_registers);
   QD_DEFINE_ACCEPT
 };
 
@@ -1391,6 +1398,9 @@ class OffloadedStmt : public Stmt {
   Stmt *end_stmt{nullptr};
   std::string range_hint = "";
   std::string loop_name;
+  // Registers per thread that the GPU kernel of this task may use, 0 for no cap. Set by `offload.cpp` from the source
+  // `RangeForStmt` / `StructForStmt`; the CUDA codegen turns it into the kernel's `.maxnreg`.
+  int max_registers{0};
 
   mesh::Mesh *mesh{nullptr};
   mesh::MeshElementType major_from_type;
@@ -1482,7 +1492,8 @@ class OffloadedStmt : public Stmt {
                      stream_parallel_group_id,
                      graph_parallel_region_id,
                      checkpoint_id,
-                     graph_do_while_level_id);
+                     graph_do_while_level_id,
+                     max_registers);
   QD_DEFINE_ACCEPT
 };
 
