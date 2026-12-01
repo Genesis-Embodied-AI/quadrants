@@ -63,6 +63,7 @@ from quadrants.lang.exception import (
     handle_exception_from_cpp,
 )
 from quadrants.lang.impl import Program
+from quadrants.lang.kernel_arguments import ArgMetadata
 from quadrants.lang.shell import _shell_pop_print
 from quadrants.lang.util import cook_dtype, is_data_oriented
 from quadrants.types import (
@@ -399,6 +400,56 @@ class Kernel(FuncBase):
     def ast_builder(self) -> ASTBuilder:
         assert self._kernel_cpp is not None
         return self._kernel_cpp.ast_builder()
+
+    @property
+    def arg_metas(self) -> list[ArgMetadata]:
+        """Return internal metadata for legacy Genesis integrations."""
+        warnings.warn("Kernel.arg_metas is deprecated; use _arg_metas.", DeprecationWarning, stacklevel=2)
+        return self._arg_metas
+
+    @property
+    def template_slot_locations(self) -> list[int]:
+        """Return internal metadata for legacy Genesis integrations."""
+        warnings.warn(
+            "Kernel.template_slot_locations is deprecated; use _declared_template_slot_locations.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        return self._declared_template_slot_locations
+
+    @property
+    def mapper(self) -> KernelSpecializationMapper:
+        """Return internal metadata for legacy Genesis integrations."""
+        warnings.warn("Kernel.mapper is deprecated; use _mapper.", DeprecationWarning, stacklevel=2)
+        return self._mapper
+
+    @mapper.setter
+    def mapper(self, value: KernelSpecializationMapper) -> None:
+        """Update internal metadata for legacy Genesis reset hooks."""
+        warnings.warn("Kernel.mapper is deprecated; use _mapper.", DeprecationWarning, stacklevel=2)
+        self._mapper = value
+
+    @property
+    def used_py_dataclass_parameters_by_key_enforcing(self) -> dict[CompiledKernelKeyType, set[str]]:
+        """Return internal metadata for legacy Genesis integrations."""
+        warnings.warn(
+            "Kernel.used_py_dataclass_parameters_by_key_enforcing is deprecated; "
+            "use _used_py_dataclass_parameters_by_key_enforcing.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        return self._used_py_dataclass_parameters_by_key_enforcing
+
+    @used_py_dataclass_parameters_by_key_enforcing.setter
+    def used_py_dataclass_parameters_by_key_enforcing(self, value: dict[CompiledKernelKeyType, set[str]]) -> None:
+        """Update internal metadata for legacy Genesis reset hooks."""
+        warnings.warn(
+            "Kernel.used_py_dataclass_parameters_by_key_enforcing is deprecated; "
+            "use _used_py_dataclass_parameters_by_key_enforcing.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        self._used_py_dataclass_parameters_by_key_enforcing = value
 
     def reset(self) -> None:
         self.runtime = impl.get_runtime()
