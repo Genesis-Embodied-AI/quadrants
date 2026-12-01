@@ -170,6 +170,7 @@ def _struct_nd_paths_for(arg: Any) -> list[tuple]:
     paths = []
     _build_struct_nd_paths(arg, (), paths)
     try:
+        # FIXME: Do not modify arg. Do not use setattr.
         object.__setattr__(arg, "_qd_nd_paths", paths)
     except AttributeError:
         # No ``__dict__`` to stash in - degrade to per-class caching.
@@ -438,7 +439,7 @@ def _build_argument_specialization_signature(
                     continue
                 field_value = getattr(arg, field.name)
                 if field.name in final_names:
-                    # A ``Final[float]`` drives specialisation, so honour ``raise_on_templated_floats`` like a
+                    # A floating-point Final value drives specialisation, so honour ``raise_on_templated_floats`` like a
                     # ``qd.template()`` float. The ``isinstance`` runs only in strict mode; ``bool`` is not a ``float``.
                     if raise_on_templated_floats and (
                         type(field_value) is float or isinstance(field_value, (float, np.floating))
@@ -484,7 +485,7 @@ def _build_argument_specialization_signature(
                 _key_map = None
             if _key_map is None:
                 try:
-                    # FIXME: Avoid setattr and store this cache without modifying passed-in objects.
+                    # FIXME: Do not modify arg. Do not use setattr.
                     object.__setattr__(arg, "_qd_spec_sig", {id(annotation): (annotation, key)})
                 except AttributeError:
                     # Impossible to store _qd_spec_sig at instance-level if 'slots=True'. It is recomputed each time.
