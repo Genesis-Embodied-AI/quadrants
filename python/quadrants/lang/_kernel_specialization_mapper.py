@@ -125,9 +125,7 @@ class KernelSpecializationMapper:
                 nd_ids.append(id(v))
         if nd_ids:
             args_hash = args_hash + tuple(nd_ids)
-        # A Final-bearing argument disables this cache: serving a prior ``(count, key)`` would skip
-        # ``build_arguments_specialization_signature()`` and
-        # its per-launch ``final_scalar_key`` revalidation. Final-free mappers are unaffected.
+        # Final values need validation on every launch; a cache hit would skip it.
         cache_disabled = self._mapping_cache_disabled
         if cache_disabled is None:
             cache_disabled = self._mapping_cache_disabled = any(
