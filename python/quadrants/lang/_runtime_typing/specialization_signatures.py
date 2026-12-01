@@ -43,12 +43,12 @@ def update_kernel_and_mapper_dataclass_metadata(
             has_deferred_error |= schema._qd_has_deferred_errors
             unstable |= schema._qd_needs_member_check
     kernel.current_launch.has_deferred_errors = has_deferred_error
-    kernel.template_slot_locations = [
+    kernel.current_launch.template_slot_locations = [
         i
-        for i in kernel.original_template_slot_locations
+        for i in kernel.template_slot_locations
         if not hasattr(kernel.current_launch.arg_metas[i].annotation, "_qd_underlying_dataclass")
     ]
-    mapper_current_launch.template_slot_locations = kernel.template_slot_locations
+    mapper_current_launch.template_slot_locations = kernel.current_launch.template_slot_locations
     # A dataclass's member types can change without changing the identity of the outer object.
     mapper_current_launch.mapping_cache_disabled = unstable or None
 

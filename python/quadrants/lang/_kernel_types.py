@@ -62,6 +62,7 @@ class KernelLaunchContext:
     """
 
     arg_metas: list["ArgMetadata"] = field(default_factory=list)
+    template_slot_locations: list[int] = field(default_factory=list)
     raise_on_templated_floats: bool = False
     launch_arg_schemas: "LaunchArgSchemas" = ()
     has_deferred_errors: bool = False

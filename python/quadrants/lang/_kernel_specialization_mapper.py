@@ -189,7 +189,7 @@ class KernelSpecializationMapper:
                 if runtime_kernel is not None:
                     runtime_kernel.current_launch.arg_metas = arg_metas
                     runtime_kernel.current_launch.has_deferred_errors = False
-                    runtime_kernel.template_slot_locations = template_slot_locations
+                    runtime_kernel.current_launch.template_slot_locations = template_slot_locations
                 return result
 
         if runtime_kernel is not None:
