@@ -60,9 +60,9 @@ def _destroy_callback(specialization_mapper_ref: ReferenceType["KernelSpecializa
 class KernelSpecializationMapper:
     """Map argument specialization signatures to kernel-specialization identifiers."""
 
-    def __init__(self, arguments: list[ArgMetadata], template_slot_locations: list[int]) -> None:
+    def __init__(self, arguments: list[ArgMetadata], declared_template_slot_locations: list[int]) -> None:
         self._declared_arg_metas: list[ArgMetadata] = arguments
-        self._declared_template_slot_locations: list[int] = template_slot_locations
+        self._declared_template_slot_locations: list[int] = declared_template_slot_locations
         self.mapping: dict[SpecializationSignature, int] = {}
         self._mapping_cache: dict[ArgsHash, tuple[int, SpecializationSignature]] = {}
         self._mapping_cache_tracker: dict[ArgsHash, list[ReferenceType | None]] = {}
@@ -157,7 +157,7 @@ class KernelSpecializationMapper:
         # Include array-member identities so replacing an array cannot reuse a mapping for its previous dtype or rank.
         # Search template arguments, which include data-oriented objects.
         nd_ids: list = []
-        for i in mapper_current_launch.template_slot_locations:
+        for i in mapper_current_launch.runtime_template_slot_locations:
             arg = args[i]
             cls = type(arg)
             disposition = _class_needs_ndarray_member_walk.get(cls)
@@ -204,7 +204,7 @@ class KernelSpecializationMapper:
             raise_on_templated_floats,
             args,
             mapper_current_launch.arg_metas,
-            mapper_current_launch.template_slot_locations,
+            mapper_current_launch.runtime_template_slot_locations,
             runtime_kernel,
             final_value_specialization_signature_by_value_id,
         )
