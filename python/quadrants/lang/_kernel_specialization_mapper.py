@@ -219,6 +219,7 @@ class KernelSpecializationMapper:
             mapper_current_launch.arg_metas,
             mapper_current_launch.runtime_template_slot_locations,
             runtime_kernel,
+            self.is_kernel,
             final_value_specialization_signature_by_value_id,
         )
         # This cache uses argument identities. A nested dataclass member can change type while the containing

@@ -61,13 +61,15 @@ def build_nested_dataclass_specialization_signatures(
     arg_metas: list[ArgMetadata],
     runtime_template_slot_locations: list[int],
     runtime_kernel: "Kernel | None",
+    is_kernel: bool,
     final_value_specialization_signature_by_value_id: FinalValueSpecializationSignatureCache | None,
 ) -> tuple[tuple[int, tuple[str, ...], Any], ...]:
     """Collect nested dataclass schemas, update kernel metadata, and return their specialization signatures."""
     launch_arg_schemas = collect_dataclass_schemas_in_data_oriented_args(
         py_args, arg_metas, runtime_template_slot_locations, final_value_specialization_signature_by_value_id
     )
-    if runtime_kernel is not None:
+    if is_kernel:
+        assert runtime_kernel is not None
         runtime_kernel.current_launch.launch_arg_schemas = launch_arg_schemas
         runtime_kernel.current_launch.has_deferred_errors |= any(
             schema._qd_has_deferred_errors for _, _, schema in launch_arg_schemas
