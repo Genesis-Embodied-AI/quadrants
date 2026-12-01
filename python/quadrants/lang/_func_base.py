@@ -236,7 +236,7 @@ class FuncBase:
 
         self.check_parameter_annotations()
 
-        self.mapper = KernelSpecializationMapper(self.arg_metas, self.template_slot_locations)
+        self.mapper = KernelSpecializationMapper(self.arg_metas, self.declared_template_slot_locations)
 
     def check_parameter_annotations(self) -> None:
         """
@@ -332,7 +332,7 @@ class FuncBase:
             self.arg_metas.append(ArgMetadata(annotation, param.name, param.default, optional=optional))
             self.orig_arguments.append(ArgMetadata(annotation, param.name, param.default, optional=optional))
 
-        self.template_slot_locations: list[int] = []
+        self.declared_template_slot_locations: list[int] = []
         for i, arg in enumerate(self.arg_metas):
             if (
                 arg.annotation == template
@@ -341,24 +341,24 @@ class FuncBase:
                 # An optional ndarray registers as a template slot so presence (None vs array) can specialize.
                 or (arg.optional and type(arg.annotation) is ndarray_type.NdarrayType)
             ):
-                self.template_slot_locations.append(i)
+                self.declared_template_slot_locations.append(i)
 
     def _populate_global_vars_for_templates(
         self,
-        template_slot_locations: list[int],
+        runtime_template_slot_locations: list[int],
         argument_metas: list[ArgMetadata],
         global_vars: dict[str, Any],
         py_args: tuple[Any, ...],
     ):
         """Expose template argument objects to the compiler."""
-        for i in template_slot_locations:
+        for i in runtime_template_slot_locations:
             template_var_name = argument_metas[i].name
             global_vars[template_var_name] = py_args[i]
 
     def get_tree_and_ctx(
         self,
         py_args: tuple[Any, ...],
-        template_slot_locations=(),
+        runtime_template_slot_locations=(),
         is_kernel: bool = True,
         arg_spec_sigs=None,
         ast_builder: "ASTBuilder | None" = None,
@@ -403,8 +403,10 @@ class FuncBase:
         template_vars = {}
         if is_kernel or is_real_function:
             self._populate_global_vars_for_templates(
-                template_slot_locations=(
-                    current_kernel.current_launch.template_slot_locations if is_kernel else self.template_slot_locations
+                runtime_template_slot_locations=(
+                    current_kernel.current_launch.runtime_template_slot_locations
+                    if is_kernel
+                    else self.declared_template_slot_locations
                 ),
                 argument_metas=self.arg_metas,
                 global_vars=template_vars,
@@ -415,7 +417,7 @@ class FuncBase:
 
         ctx = FuncCompilePassContext(
             kernel_compile_context=kernel_compile_context,  # type: ignore[arg-type]
-            template_slot_locations=template_slot_locations,
+            runtime_template_slot_locations=runtime_template_slot_locations,
             is_kernel=is_kernel,
             is_pure=is_pure,
             func=self,  # type: ignore[arg-type]

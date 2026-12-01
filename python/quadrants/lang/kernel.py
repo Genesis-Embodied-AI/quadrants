@@ -405,15 +405,15 @@ class Kernel(FuncBase):
         self.runtime = impl.get_runtime()
         self.materialized_kernels = {}
         self.compiled_kernel_data_by_key = {}
-        self.current_launch = KernelLaunchContext(template_slot_locations=self.template_slot_locations)
-        self._runtime_metadata_template_slot_locations = self.template_slot_locations
+        self.current_launch = KernelLaunchContext(runtime_template_slot_locations=self.declared_template_slot_locations)
+        self._runtime_metadata_template_slot_locations = self.declared_template_slot_locations
         self.src_ll_cache_observations = SrcLlCacheObservations()
         self.fe_ll_cache_observations = FeLlCacheObservations()
 
     def _on_reset(self) -> None:
         """Release cached arguments and launch metadata when the runtime publishes a reset."""
         # Specialization identifiers restart with the mapper; discard their launch metadata together.
-        self.mapper = KernelSpecializationMapper(self.arg_metas, self.template_slot_locations)
+        self.mapper = KernelSpecializationMapper(self.arg_metas, self.declared_template_slot_locations)
         self.kernel_cpp = None
         self.used_py_dataclass_parameters_by_key_enforcing.clear()
         self._struct_ndarray_launch_info_by_key.clear()
@@ -579,7 +579,7 @@ class Kernel(FuncBase):
                 tree, ctx = self.get_tree_and_ctx(
                     kernel_compile_context=kernel_ctx,
                     py_args=py_args,
-                    template_slot_locations=self.current_launch.template_slot_locations,
+                    runtime_template_slot_locations=self.current_launch.runtime_template_slot_locations,
                     arg_spec_sigs=arg_spec_sigs,
                 )
                 runtime._current_kernel_compile_context = ctx.kernel_compile_context
@@ -1033,7 +1033,7 @@ class Kernel(FuncBase):
         config = impl.current_cfg()
 
         self.current_launch = KernelLaunchContext(
-            template_slot_locations=self.template_slot_locations,
+            runtime_template_slot_locations=self.declared_template_slot_locations,
             raise_on_templated_floats=config.raise_on_templated_floats,
         )
         py_args = self.fuse_args(
