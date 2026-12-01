@@ -19,11 +19,11 @@ from ._kernel_specialization_mapper_hotpath import (
 from ._kernel_types import ArgsHash
 from ._optional_annotation import OPTIONAL_ABSENT
 
-# Whether an arg of this class contributes to the args_hash ndarray-id walk in ``KernelSpecializationMapper.lookup``.
-# Only the
-# decision is per class; the paths themselves must stay per instance, since a @qd.data_oriented class can have a
-# different attribute structure per instance (Genesis ``DataManager``).
-# Weak keys avoid retaining user classes and their kernels, which can keep the runtime alive during shutdown.
+# Whether an arg of this class contributes to the args_hash ndarray-id walk in
+# ``KernelSpecializationMapper.build_kernel_specialization_signature``. Only the decision is per class; the paths
+# themselves must stay per instance, since a @qd.data_oriented class can have a different attribute structure per
+# instance (Genesis ``DataManager``). Weak keys avoid retaining user classes and their kernels, which can keep the
+# runtime alive during shutdown.
 _class_needs_ndarray_member_walk: WeakKeyDictionary[type, object] = WeakKeyDictionary()
 _SKIP = object()
 _PER_INSTANCE = object()
@@ -41,7 +41,7 @@ def _classify_disposition(arg: Any) -> object:
     return _PER_INSTANCE
 
 
-Key: TypeAlias = tuple[Any, ...]
+SpecializationSignature: TypeAlias = tuple[Any, ...]
 
 
 def _destroy_callback(specialization_mapper_ref: ReferenceType["KernelSpecializationMapper"], ref: ReferenceType):
@@ -59,31 +59,38 @@ class KernelSpecializationMapper:
         self.arguments: list[ArgMetadata] = arguments
         self.num_args: int = len(arguments)
         self.template_slot_locations: list[int] = template_slot_locations
-        self.mapping: dict[Key, int] = {}
-        self._mapping_cache: dict[ArgsHash, tuple[int, Key]] = {}
+        self.mapping: dict[SpecializationSignature, int] = {}
+        self._mapping_cache: dict[ArgsHash, tuple[int, SpecializationSignature]] = {}
         self._mapping_cache_tracker: dict[ArgsHash, list[ReferenceType | None]] = {}
         self._prog_weakref: ReferenceType[Program] | None = None
         # Whether a Final-bearing argument disables the instance-keyed ``_mapping_cache`` (see
-        # ``annotation_has_final_subtree``). Computed lazily on first ``lookup`` so its ``Final`` validation runs then.
-        self._mapping_cache_disabled: bool | None = None
+        # ``annotation_has_final_subtree``). Computed lazily on first ``build_kernel_specialization_signature`` so its
+        # ``Final`` validation runs then.
+        self._args_have_final_fields: bool | None = None
 
-    def build_arguments_specialization_signature(self, raise_on_templated_floats: bool, args: tuple[Any, ...]) -> Key:
+    def _build_argument_specialization_signatures(
+        self, raise_on_templated_floats: bool, py_args: tuple[Any, ...]
+    ) -> SpecializationSignature:
         # Optional ndarray + None gets its own key: _build_argument_specialization_signature's NdarrayType branch reads
         # .shape and raises on None.
         return tuple(
             [
                 (
                     OPTIONAL_ABSENT
-                    if arg is None and kernel_arg.optional and type(kernel_arg.annotation) is ndarray_type.NdarrayType
+                    if py_arg is None
+                    and kernel_arg.optional
+                    and type(kernel_arg.annotation) is ndarray_type.NdarrayType
                     else _build_argument_specialization_signature(
-                        raise_on_templated_floats, arg, kernel_arg.annotation, kernel_arg.name
+                        raise_on_templated_floats, py_arg, kernel_arg.annotation, kernel_arg.name
                     )
                 )
-                for arg, kernel_arg in zip(args, self.arguments)
+                for py_arg, kernel_arg in zip(py_args, self.arguments)
             ]
         )
 
-    def lookup(self, raise_on_templated_floats: bool, args: tuple[Any, ...]) -> tuple[int, Key]:
+    def build_kernel_specialization_signature(
+        self, raise_on_templated_floats: bool, args: tuple[Any, ...]
+    ) -> tuple[int, SpecializationSignature]:
         if len(args) != self.num_args:
             raise TypeError(f"{self.num_args} argument(s) needed but {len(args)} provided.")
 
@@ -137,11 +144,11 @@ class KernelSpecializationMapper:
         if nd_ids:
             args_hash = args_hash + tuple(nd_ids)
         # A Final-bearing argument disables this cache: serving a prior ``(count, key)`` would skip
-        # ``build_arguments_specialization_signature()`` and
-        # its per-launch ``final_scalar_key`` revalidation. Final-free mappers are unaffected.
-        cache_disabled = self._mapping_cache_disabled
+        # ``_build_argument_specialization_signatures()`` and
+        # its per-launch ``validate_value_for_final_field_and_get_key`` revalidation. Final-free mappers are unaffected.
+        cache_disabled = self._args_have_final_fields
         if cache_disabled is None:
-            cache_disabled = self._mapping_cache_disabled = any(
+            cache_disabled = self._args_have_final_fields = any(
                 annotation_has_final_subtree(kernel_arg.annotation) for kernel_arg in self.arguments
             )
 
@@ -154,7 +161,7 @@ class KernelSpecializationMapper:
                 return self._mapping_cache[args_hash]
 
         alias_key = cached_get_container_alias_key(args)
-        key = self.build_arguments_specialization_signature(raise_on_templated_floats, args) + (alias_key,)
+        key = self._build_argument_specialization_signatures(raise_on_templated_floats, args) + (alias_key,)
         try:
             count = self.mapping[key]
         except KeyError:

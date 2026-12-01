@@ -87,12 +87,12 @@ def _rebinding_is_prevented(dc_type: type) -> bool:
 
 
 # Cache nested Final paths by type identity. Retain each type to prevent id reuse.
-_final_path_cache: "dict[int, tuple[type, tuple[str, ...] | None]]" = {}
+_first_direct_or_nested_final_field_path_by_dataclass_type: "dict[int, tuple[type, tuple[str, ...] | None]]" = {}
 
 
 def _first_final_path(dc_type: type, visiting: "frozenset[int]") -> "tuple[str, ...] | None":
     """Validate nested dataclass declarations and return the first Final field path, if any."""
-    entry = _final_path_cache.get(id(dc_type))
+    entry = _first_direct_or_nested_final_field_path_by_dataclass_type.get(id(dc_type))
     if entry is not None and entry[0] is dc_type:  # identity guard against a recycled ``id``
         return entry[1]
     # IDs keep custom metaclass equality and hashing out of cycle detection.
@@ -108,7 +108,7 @@ def _first_final_path(dc_type: type, visiting: "frozenset[int]") -> "tuple[str, 
                 if child is not None:
                     path = (field.name,) + child
                     break
-    _final_path_cache[id(dc_type)] = (dc_type, path)
+    _first_direct_or_nested_final_field_path_by_dataclass_type[id(dc_type)] = (dc_type, path)
     return path
 
 
@@ -171,7 +171,8 @@ def _build_final_plan(dc_type: type) -> "frozenset[str]":
         final_names.append(field.name)
 
     if final_names and not _rebinding_is_prevented(dc_type):
-        # ``lookup`` memoises on ``id(arg)``, so a reassignment after launch one would reuse the stale kernel.
+        # ``build_kernel_specialization_signature`` memoises on ``id(arg)``, so a reassignment after launch one would
+        # reuse the stale kernel.
         raise TypeError(
             f"{dc_type.__name__} has ``Final`` field(s) {sorted(final_names)} but is not frozen. A ``Final`` field's "
             f"value is baked into the compiled kernel, so it must not be reassignable - reassigning it would silently "
@@ -201,16 +202,16 @@ def _build_final_plan(dc_type: type) -> "frozenset[str]":
 
 
 # Cache Final field names by type identity. Retain each type to prevent id reuse.
-_final_plan_cache: "dict[int, tuple[type, frozenset[str]]]" = {}
+_direct_final_field_names_by_dataclass_type: "dict[int, tuple[type, frozenset[str]]]" = {}
 
 
 def final_field_names(dc_type: Any) -> "frozenset[str]":
     """Return cached Final field names, validating declarations on the first lookup."""
-    entry = _final_plan_cache.get(id(dc_type))
+    entry = _direct_final_field_names_by_dataclass_type.get(id(dc_type))
     if entry is not None and entry[0] is dc_type:  # identity guard against a recycled ``id``
         return entry[1]
     names = _build_final_plan(dc_type)
-    _final_plan_cache[id(dc_type)] = (dc_type, names)
+    _direct_final_field_names_by_dataclass_type[id(dc_type)] = (dc_type, names)
     return names
 
 

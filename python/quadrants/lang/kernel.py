@@ -673,8 +673,8 @@ class Kernel(FuncBase):
 
         callbacks: list[Callable[[], None]] = []
         launch_ctx = t_kernel.make_launch_context()
-        # Special treatment for primitive types is unecessary and detrimental. See 'KernelSpecializationMapper.lookup'
-        # for details.
+        # Special treatment for primitive types is unecessary and detrimental. See
+        # 'KernelSpecializationMapper.build_kernel_specialization_signature' for details.
         args_hash: "ArgsHash" = (id(t_kernel), *[id(arg) for arg in args])
         # Stale-cache guard for mutable structs containing ndarrays. Frozen dataclass fields cannot be reassigned, so
         # id(struct) in args_hash is already sufficient. For mutable structs, ndarray attributes can change between
@@ -983,7 +983,9 @@ class Kernel(FuncBase):
 
     def ensure_compiled(self, *py_args: tuple[Any, ...]) -> tuple[Callable, int, AutodiffMode]:
         try:
-            instance_id, arg_spec_sigs = self.mapper.lookup(self.current_launch.raise_on_templated_floats, py_args)
+            instance_id, arg_spec_sigs = self.mapper.build_kernel_specialization_signature(
+                self.current_launch.raise_on_templated_floats, py_args
+            )
         except Exception as e:
             raise type(e)(f"exception while trying to ensure compiled {self.func}:\n{e}") from e
         key = (self.func, instance_id, self.autodiff_mode)
