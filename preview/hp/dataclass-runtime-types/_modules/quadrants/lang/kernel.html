@@ -336,6 +336,7 @@
 <span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">pathlib</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">time</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">warnings</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">collections</span><span class="w"> </span><span class="kn">import</span> <span class="n">defaultdict</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">_FIELDS</span>  <span class="c1"># type: ignore[reportAttributeAccessIssue]</span>
 
@@ -854,7 +855,8 @@
         <span class="bp">self</span><span class="o">.</span><span class="n">runtime</span> <span class="o">=</span> <span class="n">impl</span><span class="o">.</span><span class="n">get_runtime</span><span class="p">()</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">materialized_kernels</span> <span class="o">=</span> <span class="p">{}</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">compiled_kernel_data_by_key</span> <span class="o">=</span> <span class="p">{}</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">current_launch</span> <span class="o">=</span> <span class="n">KernelLaunchContext</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">current_launch</span> <span class="o">=</span> <span class="n">KernelLaunchContext</span><span class="p">(</span><span class="n">runtime_template_slot_locations</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">declared_template_slot_locations</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_runtime_metadata_template_slot_locations</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">declared_template_slot_locations</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">src_ll_cache_observations</span> <span class="o">=</span> <span class="n">SrcLlCacheObservations</span><span class="p">()</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">fe_ll_cache_observations</span> <span class="o">=</span> <span class="n">FeLlCacheObservations</span><span class="p">()</span></div>
 
@@ -862,7 +864,7 @@
     <span class="k">def</span><span class="w"> </span><span class="nf">_on_reset</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""Release cached arguments and launch metadata when the runtime publishes a reset."""</span>
         <span class="c1"># Specialization identifiers restart with the mapper; discard their launch metadata together.</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">mapper</span> <span class="o">=</span> <span class="n">KernelSpecializationMapper</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">arg_metas</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">template_slot_locations</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">mapper</span> <span class="o">=</span> <span class="n">KernelSpecializationMapper</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">arg_metas</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">declared_template_slot_locations</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">kernel_cpp</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">used_py_dataclass_parameters_by_key_enforcing</span><span class="o">.</span><span class="n">clear</span><span class="p">()</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_struct_ndarray_launch_info_by_key</span><span class="o">.</span><span class="n">clear</span><span class="p">()</span>
@@ -989,6 +991,20 @@
         <span class="k">if</span> <span class="n">key</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">materialized_kernels</span><span class="p">:</span>
             <span class="k">return</span>
 
+        <span class="c1"># Check original annotations only when materializing a specialization, not on cached launches.</span>
+        <span class="k">for</span> <span class="n">arg_meta</span><span class="p">,</span> <span class="n">py_arg</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">orig_arguments</span><span class="p">,</span> <span class="n">py_args</span><span class="p">):</span>
+            <span class="n">annotation</span> <span class="o">=</span> <span class="n">arg_meta</span><span class="o">.</span><span class="n">annotation</span>
+            <span class="k">if</span> <span class="n">annotation</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">template</span> <span class="ow">and</span> <span class="nb">type</span><span class="p">(</span><span class="n">annotation</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">template</span><span class="p">:</span>
+                <span class="k">continue</span>
+            <span class="k">if</span> <span class="n">dataclasses</span><span class="o">.</span><span class="n">is_dataclass</span><span class="p">(</span><span class="n">py_arg</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">py_arg</span><span class="p">,</span> <span class="nb">type</span><span class="p">):</span>
+                <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span>
+                    <span class="sa">f</span><span class="s2">"Kernel </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">func</span><span class="o">.</span><span class="vm">__qualname__</span><span class="si">!r}</span><span class="s2"> parameter </span><span class="si">{</span><span class="n">arg_meta</span><span class="o">.</span><span class="n">name</span><span class="si">!r}</span><span class="s2">: passing a dataclass to a "</span>
+                    <span class="s2">"qd.Template-annotated parameter is deprecated. Use qd.RuntimeTyped or the dataclass type "</span>
+                    <span class="s2">"as the annotation instead. Dataclass member types are inferred from the arriving values."</span><span class="p">,</span>
+                    <span class="ne">DeprecationWarning</span><span class="p">,</span>
+                    <span class="n">stacklevel</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span>
+                <span class="p">)</span>
+
         <span class="k">if</span> <span class="n">_kernel_coverage_enabled</span><span class="p">():</span>
             <span class="kn">from</span><span class="w"> </span><span class="nn">.</span><span class="w"> </span><span class="kn">import</span> <span class="n">_kernel_coverage</span>  <span class="c1"># pylint: disable=import-outside-toplevel</span>
 
@@ -1016,7 +1032,7 @@
                 <span class="n">tree</span><span class="p">,</span> <span class="n">ctx</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_tree_and_ctx</span><span class="p">(</span>
                     <span class="n">kernel_compile_context</span><span class="o">=</span><span class="n">kernel_ctx</span><span class="p">,</span>
                     <span class="n">py_args</span><span class="o">=</span><span class="n">py_args</span><span class="p">,</span>
-                    <span class="n">template_slot_locations</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">template_slot_locations</span><span class="p">,</span>
+                    <span class="n">runtime_template_slot_locations</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">current_launch</span><span class="o">.</span><span class="n">runtime_template_slot_locations</span><span class="p">,</span>
                     <span class="n">arg_spec_sigs</span><span class="o">=</span><span class="n">arg_spec_sigs</span><span class="p">,</span>
                 <span class="p">)</span>
                 <span class="n">runtime</span><span class="o">.</span><span class="n">_current_kernel_compile_context</span> <span class="o">=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">kernel_compile_context</span>
@@ -1479,7 +1495,10 @@
             <span class="p">)</span>
         <span class="n">config</span> <span class="o">=</span> <span class="n">impl</span><span class="o">.</span><span class="n">current_cfg</span><span class="p">()</span>
 
-        <span class="bp">self</span><span class="o">.</span><span class="n">current_launch</span> <span class="o">=</span> <span class="n">KernelLaunchContext</span><span class="p">(</span><span class="n">raise_on_templated_floats</span><span class="o">=</span><span class="n">config</span><span class="o">.</span><span class="n">raise_on_templated_floats</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">current_launch</span> <span class="o">=</span> <span class="n">KernelLaunchContext</span><span class="p">(</span>
+            <span class="n">runtime_template_slot_locations</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">declared_template_slot_locations</span><span class="p">,</span>
+            <span class="n">raise_on_templated_floats</span><span class="o">=</span><span class="n">config</span><span class="o">.</span><span class="n">raise_on_templated_floats</span><span class="p">,</span>
+        <span class="p">)</span>
         <span class="n">py_args</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">fuse_args</span><span class="p">(</span>
             <span class="n">is_func</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">is_pyfunc</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">py_args</span><span class="o">=</span><span class="n">py_args</span><span class="p">,</span> <span class="n">kwargs</span><span class="o">=</span><span class="n">kwargs</span><span class="p">,</span> <span class="n">kernel_compile_context</span><span class="o">=</span><span class="kc">None</span>
         <span class="p">)</span>
