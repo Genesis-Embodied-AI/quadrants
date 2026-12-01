@@ -158,3 +158,45 @@ def test_unused_deferred_members_reuse_mapper_metadata(monkeypatch: pytest.Monke
         with pytest.raises(Exception, match="unused"):
             invalid(state)
     assert invalid._primal.mapper._mapping_cache
+
+
+@pytest.mark.parametrize("frozen", [False, True])
+@test_utils.test(arch=qd.cpu)
+def test_dataclass_in_data_oriented_mapper_cache(frozen: bool, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Reuse nested schemas when frozen; re-infer mutable dataclass members on later launches."""
+
+    @dataclass(frozen=frozen)
+    class State:
+        value: object
+        unused: object
+
+    @qd.data_oriented
+    class Container:
+        def __init__(self, state: State) -> None:
+            self.state = state
+
+    @qd.kernel
+    def read(container: qd.Template) -> qd.f32:
+        return container.state.value
+
+    state = State(3, set())
+    container = Container(state)
+    assert read(container) == 3
+    schemas = read._primal.current_launch.launch_arg_schemas
+    assert schemas
+
+    if frozen:
+
+        def reject_collection(*args: object, **kwargs: object) -> typing.NoReturn:
+            raise AssertionError("cached arguments should reuse nested schemas")
+
+        monkeypatch.setattr(
+            specialization_signatures, "collect_dataclass_schemas_in_data_oriented_args", reject_collection
+        )
+        assert read(container) == 3
+        assert read._primal.current_launch.launch_arg_schemas is schemas
+    else:
+        state.value = 4.5
+        assert read(container) == 4.5
+        assert not read._primal.mapper._mapping_cache
+    assert read._primal.current_launch.has_deferred_errors

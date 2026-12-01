@@ -170,6 +170,7 @@ class KernelSpecializationMapper:
                 assert runtime_kernel is not None
                 runtime_kernel.current_launch.runtime_arg_metas = mapper_current_launch.runtime_arg_metas
                 runtime_kernel.current_launch.has_deferred_errors = mapper_current_launch.has_deferred_errors
+                runtime_kernel.current_launch.launch_arg_schemas = mapper_current_launch.launch_arg_schemas
                 runtime_kernel.current_launch.runtime_template_slot_locations = (
                     mapper_current_launch.runtime_template_slot_locations
                 )
@@ -198,16 +199,15 @@ class KernelSpecializationMapper:
             runtime_template_slot_locations,
             final_value_spec_sig_by_value_id,
         )
-        # This cache uses argument identities. A nested dataclass member can change type while the containing
-        # data-oriented argument keeps the same identity.
-        cache_disabled |= bool(nested_signatures)
+        # Reuse nested schemas only when their member types need no checks between launches.
+        cache_disabled |= any(schema._qd_needs_member_check for _, _, schema in launch_arg_schemas)
         if self.is_kernel:
             assert runtime_kernel is not None
             runtime_kernel.current_launch.launch_arg_schemas = launch_arg_schemas
             runtime_kernel.current_launch.has_deferred_errors |= has_deferred_errors
             has_deferred_errors = runtime_kernel.current_launch.has_deferred_errors
         self.mapper_current_launch = mapper_current_launch = KernelSpecializationLaunchContext(
-            arg_metas, runtime_template_slot_locations, cache_disabled, has_deferred_errors
+            arg_metas, runtime_template_slot_locations, cache_disabled, has_deferred_errors, launch_arg_schemas
         )
         specialization_signature = (
             self._build_argument_specialization_signatures(

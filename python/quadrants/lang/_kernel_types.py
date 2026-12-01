@@ -52,6 +52,7 @@ class KernelSpecializationLaunchContext(NamedTuple):
     runtime_template_slot_locations: list[int]
     mapping_cache_disabled: bool
     has_deferred_errors: bool
+    launch_arg_schemas: "LaunchArgSchemas"
 
 
 @dataclass(slots=True)
