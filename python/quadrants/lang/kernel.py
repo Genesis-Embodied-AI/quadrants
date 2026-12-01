@@ -401,6 +401,17 @@ class Kernel(FuncBase):
         assert self.kernel_cpp is not None
         return self.kernel_cpp.ast_builder()
 
+    @property
+    def template_slot_locations(self) -> list[int]:
+        """Return declared template positions for legacy Genesis reset hooks."""
+        warnings.warn(
+            "Kernel.template_slot_locations is deprecated; use declared_template_slot_locations instead. "
+            "These attributes are internal compiler metadata.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        return self.declared_template_slot_locations
+
     def reset(self) -> None:
         self.runtime = impl.get_runtime()
         self.materialized_kernels = {}
