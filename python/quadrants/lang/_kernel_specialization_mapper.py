@@ -176,8 +176,7 @@ class KernelSpecializationMapper:
         if nd_ids:
             args_hash = args_hash + tuple(nd_ids)
         # Entries are stored only when their specialization and metadata are reusable by argument identity.
-        mapping_cache_tracker = self._mapping_cache_tracker.get(args_hash)
-        if mapping_cache_tracker:
+        if self._mapping_cache_tracker.get(args_hash):
             result, arg_metas, runtime_template_slot_locations = self._mapping_cache[args_hash]
             if runtime_kernel is None or arg_metas is not None:
                 if arg_metas is not None:
