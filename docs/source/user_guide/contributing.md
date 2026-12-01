@@ -248,7 +248,3 @@ QD_LOAD_IR=1 QD_DEBUG_DUMP_PATH=/tmp/ir python my_script.py  # run what you edit
 Sometimes, it could be useful to have a `LLVM` version that allows to print intermediate passes or with debug symbols to find out where and why LLVM fails (for example, when Instruction Selection fails). To do so you would have to build LLVM by yourself. If so, you should take some inspiration from our [CI pipeline to build LLVM](https://github.com/Genesis-Embodied-AI/quadrants-sdk-builds/blob/main/.github/workflows/llvm-ci.yml) to tweak a little bit to your liking (and not enable/disable options that would create discrepancies).
 
 You can then use `LLVM_DIR` to point to the `LLVM` build directory.
-
-### Kernel implementation attributes
-
-Kernel argument metadata, specialization mappers, launch state, and compiler caches are private implementation details. Their attribute names now start with `_`; `template_slot_locations` is named `_declared_template_slot_locations`. Integrations that accessed the old names must update those references. Use `qd.reset()` to release runtime caches rather than replacing a kernel's mapper in a reset hook.
