@@ -26,12 +26,12 @@ def update_kernel_dataclass_metadata(
     """Update kernel argument metadata and return the Final-value cache and initial mapping-cache policy."""
     # Per-launch cache: id(value) -> (value, specialization signature); retain the value to verify its identity.
     final_value_spec_sig_by_value_id: FinalValueSpecializationSignatureCache = {}
-    kernel.current_launch.arg_metas = infer_kernel_dataclass_arg_types(
+    kernel.current_launch.runtime_arg_metas = infer_kernel_dataclass_arg_types(
         kernel.orig_arguments, py_objs, final_value_spec_sig_by_value_id
     )
     has_deferred_error = False
     unstable = False
-    for meta in kernel.current_launch.arg_metas:
+    for meta in kernel.current_launch.runtime_arg_metas:
         schema = meta.annotation
         if hasattr(schema, "_qd_underlying_dataclass"):
             has_deferred_error |= schema._qd_has_deferred_errors
@@ -40,7 +40,7 @@ def update_kernel_dataclass_metadata(
     kernel.current_launch.runtime_template_slot_locations = [
         i
         for i in kernel.declared_template_slot_locations
-        if not hasattr(kernel.current_launch.arg_metas[i].annotation, "_qd_underlying_dataclass")
+        if not hasattr(kernel.current_launch.runtime_arg_metas[i].annotation, "_qd_underlying_dataclass")
     ]
     # A dataclass's member types can change without changing the identity of the outer object.
     return final_value_spec_sig_by_value_id, unstable or None

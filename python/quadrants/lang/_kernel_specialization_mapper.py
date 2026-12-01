@@ -104,7 +104,7 @@ class KernelSpecializationMapper:
                         final_value_spec_sig_by_value_id,
                     )
                 )
-                for py_arg, kernel_arg in zip(py_args, self.mapper_current_launch.arg_metas)
+                for py_arg, kernel_arg in zip(py_args, self.mapper_current_launch.runtime_arg_metas)
             ]
         )
 
@@ -168,7 +168,7 @@ class KernelSpecializationMapper:
             self.mapper_current_launch = mapper_current_launch
             if self.is_kernel:
                 assert runtime_kernel is not None
-                runtime_kernel.current_launch.arg_metas = mapper_current_launch.arg_metas
+                runtime_kernel.current_launch.runtime_arg_metas = mapper_current_launch.runtime_arg_metas
                 runtime_kernel.current_launch.has_deferred_errors = False
                 runtime_kernel.current_launch.runtime_template_slot_locations = (
                     mapper_current_launch.runtime_template_slot_locations
@@ -181,7 +181,7 @@ class KernelSpecializationMapper:
         if self.is_kernel:
             assert runtime_kernel is not None
             final_value_spec_sig_by_value_id, cache_disabled = update_kernel_dataclass_metadata(runtime_kernel, args)
-            arg_metas = runtime_kernel.current_launch.arg_metas
+            arg_metas = runtime_kernel.current_launch.runtime_arg_metas
             runtime_template_slot_locations = runtime_kernel.current_launch.runtime_template_slot_locations
 
         # Final values need validation on every launch; a cache hit would skip it.

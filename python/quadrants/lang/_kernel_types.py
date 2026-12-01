@@ -48,7 +48,7 @@ ArgsHash: TypeAlias = tuple[int, ...]
 class KernelSpecializationLaunchContext(NamedTuple):
     """Store completed launch metadata for reuse on mapper cache hits."""
 
-    arg_metas: list["ArgMetadata"]
+    runtime_arg_metas: list["ArgMetadata"]
     runtime_template_slot_locations: list[int]
     mapping_cache_disabled: bool
 
@@ -60,7 +60,7 @@ class KernelLaunchContext:
     Kernel.current_launch retains this object for inspection until the next launch or runtime reset.
     """
 
-    arg_metas: list["ArgMetadata"] = field(default_factory=list)
+    runtime_arg_metas: list["ArgMetadata"] = field(default_factory=list)
     runtime_template_slot_locations: list[int] = field(default_factory=list)
     raise_on_templated_floats: bool = False
     launch_arg_schemas: "LaunchArgSchemas" = ()
