@@ -184,9 +184,7 @@ class KernelSpecializationMapper:
             arg_metas = runtime_kernel.current_launch.arg_metas
             runtime_template_slot_locations = runtime_kernel.current_launch.runtime_template_slot_locations
 
-        # A Final-bearing argument disables this cache: reusing a cached specialization would skip
-        # ``_build_argument_specialization_signatures()`` and
-        # its per-launch ``validate_value_for_final_field_and_get_key`` revalidation. Final-free mappers are unaffected.
+        # Final values need validation on every launch; a cache hit would skip it.
         if cache_disabled is None:
             args_have_final_fields = any(annotation_has_final_subtree(arg_meta.annotation) for arg_meta in arg_metas)
             if arg_metas is self._declared_arg_metas:
