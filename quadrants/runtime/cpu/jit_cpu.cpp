@@ -117,8 +117,10 @@ class JITSessionCPU : public JITSession {
         object_layer_(es_),
 #else
         object_layer_(es_,
-                      [&](const MemoryBuffer &) {
-                        auto smgr = std::make_unique<SectionMemoryManager>();
+                      [this, reserve_alloc = JTMB.getTargetTriple().isOSBinFormatCOFF()](const MemoryBuffer &) {
+                        // COFF unwind relocations use 32-bit offsets from the object's lowest section. Reserve one
+                        // block so address-space fragmentation cannot place sections more than 4 GiB apart.
+                        auto smgr = std::make_unique<SectionMemoryManager>(nullptr, reserve_alloc);
                         memory_manager_ = smgr.get();
                         return smgr;
                       }),

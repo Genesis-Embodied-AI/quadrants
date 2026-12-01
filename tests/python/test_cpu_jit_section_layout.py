@@ -1,0 +1,103 @@
+import os
+import subprocess
+import sys
+
+import pytest
+
+import quadrants as qd
+
+from tests.helpers import test_utils
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Exercises Windows virtual-memory allocation and COFF relocations")
+@pytest.mark.parametrize("gap_gib", [3, 6])
+@test_utils.test(arch=qd.cpu)
+def test_cpu_jit_fragmented_address_space(tmp_path, gap_gib):
+    # Isolate reservations and native failures from the worker. The parent timeout also covers a stuck Program teardown.
+    script = tmp_path / "fragmented_cpu_jit.py"
+    script.write_text(
+        r"""
+import ctypes
+import sys
+from ctypes import wintypes
+
+import numpy as np
+import quadrants as qd
+
+
+class MemoryBasicInformation(ctypes.Structure):
+    _fields_ = [
+        ("BaseAddress", ctypes.c_void_p),
+        ("AllocationBase", ctypes.c_void_p),
+        ("AllocationProtect", wintypes.DWORD),
+        ("PartitionId", wintypes.WORD),
+        ("RegionSize", ctypes.c_size_t),
+        ("State", wintypes.DWORD),
+        ("Protect", wintypes.DWORD),
+        ("Type", wintypes.DWORD),
+    ]
+
+
+def fragment_address_space(gap):
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.VirtualAlloc.restype = ctypes.c_void_p
+    kernel32.VirtualAlloc.argtypes = [ctypes.c_void_p, ctypes.c_size_t, wintypes.DWORD, wintypes.DWORD]
+    kernel32.VirtualQuery.restype = ctypes.c_size_t
+    kernel32.VirtualQuery.argtypes = [ctypes.c_void_p, ctypes.POINTER(MemoryBasicInformation), ctypes.c_size_t]
+    granularity = 65536
+    limit = 16 << 40
+    address = granularity
+    reservations = 0
+    while address < limit:
+        info = MemoryBasicInformation()
+        if not kernel32.VirtualQuery(address, ctypes.byref(info), ctypes.sizeof(info)):
+            raise ctypes.WinError(ctypes.get_last_error())
+        start = info.BaseAddress or 0
+        next_address = start + info.RegionSize
+        if info.State == 0x10000:  # MEM_FREE
+            current = (start + granularity - 1) // granularity * granularity
+            end = min(next_address, limit) // granularity * granularity
+            while current < end:
+                hole = (current + gap - 1) // gap * gap
+                stop = min(hole, end)
+                if stop > current:
+                    # MEM_RESERVE / PAGE_NOACCESS consumes address space, without committing physical memory.
+                    if not kernel32.VirtualAlloc(current, stop - current, 0x2000, 0x01):
+                        next_address = current
+                        break
+                    reservations += 1
+                current = hole + granularity
+        address = max(next_address, address + granularity)
+    assert reservations > 0
+
+
+qd.init(arch=qd.cpu, offline_cache=False, src_ll_cache=False)
+
+
+@qd.kernel
+def update(x: qd.types.ndarray(), c: qd.template()):
+    for j in range(x.shape[0]):
+        x[j] = qd.sin(x[j] + c) / (1.0 + qd.exp(-x[j]))
+
+
+expected = np.linspace(-1, 1, 64, dtype=np.float32)
+x = qd.ndarray(qd.f32, shape=64)
+x.from_numpy(expected)
+for index, constant in enumerate((0.5, 1.0, 2.0, 3.0)):
+    if index == 1:
+        fragment_address_space(int(sys.argv[1]) << 30)
+    # Each template value forces a new JIT module after the initial, unfragmented warmup.
+    update(x, constant)
+    expected = np.sin(expected + constant) / (1.0 + np.exp(-expected))
+    np.testing.assert_allclose(x.to_numpy(), expected, rtol=1e-5, atol=1e-6)
+qd.reset()
+print("kernels and teardown completed", flush=True)
+"""
+    )
+    env = {key: value for key, value in os.environ.items() if key != "QD_OFFLINE_CACHE"}
+    result = subprocess.run(
+        [sys.executable, str(script), str(gap_gib)], env=env, capture_output=True, text=True, timeout=120
+    )
+    output = result.stdout + result.stderr
+    assert result.returncode == 0, output
+    assert "kernels and teardown completed" in output, output
