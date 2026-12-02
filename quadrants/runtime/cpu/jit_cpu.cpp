@@ -95,6 +95,7 @@ class COFFImageBasePlugin : public ObjectLinkingLayer::Plugin {
                         jitlink::LinkGraph &,
                         jitlink::PassConfiguration &config) override {
     // The registered pass runs after addresses are assigned, but before external symbol lookup and relocation.
+
     config.PostAllocationPasses.push_back([](jitlink::LinkGraph &graph) -> Error {
       auto *image_base = graph.findExternalSymbolByName(graph.intern("__ImageBase"));
       if (!image_base)
