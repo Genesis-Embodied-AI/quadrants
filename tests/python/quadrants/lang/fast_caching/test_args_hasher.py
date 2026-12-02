@@ -476,7 +476,7 @@ def test_args_hasher_frozen_dataclass_failure_does_not_poison_narrower_walk() ->
 @pytest.mark.parametrize("array_kind", ["torch", "scalar", "vector", "matrix", "numpy"])
 @test_utils.test()
 def test_array_gradient_signatures(array_kind: str) -> None:
-    """Gradient storage and explicit parameter requirements distinguish disk signatures."""
+    """Disk signatures use the effective gradient requirement, including annotation overrides."""
     if array_kind == "numpy":
         array = np.zeros(2, dtype=np.float32)
         inferred = ArgMetadata(qd.types.ndarray(), "a")
@@ -501,4 +501,5 @@ def test_array_gradient_signatures(array_kind: str) -> None:
     plain_sig = args_hasher.stringify_obj_type(False, ("0",), plain, inferred)
     grad_sig = args_hasher.stringify_obj_type(False, ("0",), with_grad, inferred)
     disabled_sig = args_hasher.stringify_obj_type(False, ("0",), with_grad, disabled)
-    assert len({plain_sig, grad_sig, disabled_sig}) == 3
+    assert plain_sig != grad_sig
+    assert disabled_sig == plain_sig

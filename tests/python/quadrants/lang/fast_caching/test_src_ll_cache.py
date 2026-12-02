@@ -1077,17 +1077,18 @@ if __name__ == "__main__":
     globals()[sys.argv[1]](sys.argv[2:])
 
 
+@pytest.mark.parametrize("annotation_needs_grad", [None, False])
 @test_utils.test(arch=qd.cpu)
-def test_torch_gradient_disk_cache(tmp_path: pathlib.Path) -> None:
-    """Changing PyTorch gradient storage misses the disk cache; repeating it reuses the artifact."""
+def test_torch_gradient_disk_cache(tmp_path: pathlib.Path, annotation_needs_grad: bool | None) -> None:
+    """Disk cache reuse follows effective gradient requirements, including explicit overrides."""
     torch = pytest.importorskip("torch")
 
     @qd.pure
     @qd.kernel
-    def write(a: qd.types.ndarray()) -> None:
+    def write(a: qd.types.ndarray(needs_grad=annotation_needs_grad)) -> None:
         a[0] = 7.0
 
-    for needs_grad, expect_hit in ((False, False), (True, False), (True, True)):
+    for needs_grad, expect_hit in ((False, False), (True, annotation_needs_grad is False), (True, True)):
         qd.reset()
         qd.init(arch=qd.cpu, offline_cache=True, offline_cache_file_path=str(tmp_path))
         a = torch.zeros(1, requires_grad=needs_grad)

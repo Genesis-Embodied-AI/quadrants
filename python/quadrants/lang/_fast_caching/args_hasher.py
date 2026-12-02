@@ -309,14 +309,19 @@ def _is_template(arg_meta: ArgMetadata | None) -> bool:
     return annot is Template or isinstance(annot, Template)
 
 
-def _get_array_grad_tag(has_grad: bool, arg_meta: ArgMetadata | None) -> str:
-    """Encode allocated gradient storage and any explicit gradient parameter requirement."""
-    tag = "-g" if has_grad else ""
+def _get_array_grad_tag(obj: object, arg_meta: ArgMetadata | None) -> str:
+    """Encode the annotation's gradient requirement, inferring it from the object when unspecified."""
+    needs_grad = None
     if arg_meta is not None and isinstance(arg_meta.annotation, NdarrayType):
         needs_grad = arg_meta.annotation.needs_grad
-        if needs_grad is not None and needs_grad != has_grad:
-            tag += f"-needs-grad-{int(needs_grad)}"
-    return tag
+    if needs_grad is None:
+        if isinstance(obj, (ScalarNdarray, VectorNdarray, MatrixNdarray)):
+            needs_grad = obj.grad is not None
+        elif isinstance(obj, torch_type):
+            needs_grad = obj.requires_grad
+        else:
+            needs_grad = False
+    return "-g" if needs_grad else ""
 
 
 def stringify_obj_type(
@@ -357,10 +362,10 @@ def stringify_obj_type(
     # layout, so two ndarrays alike but for ``needs_grad`` must hash distinctly or the artifact is launched against a
     # slot of the other shape (silent miscomputation or OOB).
     if isinstance(obj, ScalarNdarray):
-        _grad_tag = _get_array_grad_tag(obj.grad is not None, arg_meta)
+        _grad_tag = _get_array_grad_tag(obj, arg_meta)
         return f"[nd-{obj.dtype}-{len(obj.shape)}{_layout_tag}{_grad_tag}]"  # type: ignore[arg-type]
     if isinstance(obj, VectorNdarray):
-        _grad_tag = _get_array_grad_tag(obj.grad is not None, arg_meta)
+        _grad_tag = _get_array_grad_tag(obj, arg_meta)
         return f"[ndv-{obj.n}-{obj.dtype}-{len(obj.shape)}{_layout_tag}{_grad_tag}]"  # type: ignore[arg-type]
     if isinstance(obj, ScalarField):
         # disabled for now, because we need to think about how to handle field offset
@@ -369,14 +374,14 @@ def stringify_obj_type(
         _mark_warn_if_not_tensor_annotation(arg_meta)
         return _FAIL_FASTCACHE
     if isinstance(obj, MatrixNdarray):
-        _grad_tag = _get_array_grad_tag(obj.grad is not None, arg_meta)
+        _grad_tag = _get_array_grad_tag(obj, arg_meta)
         return f"[ndm-{obj.m}-{obj.n}-{obj.dtype}-{len(obj.shape)}{_layout_tag}{_grad_tag}]"  # type: ignore[arg-type]
     if isinstance(obj, torch_type):
         # Tag both cases so neither can load an older artifact whose key omitted gradient state.
-        _grad_tag = _get_array_grad_tag(obj.requires_grad, arg_meta) or "-g0"
+        _grad_tag = _get_array_grad_tag(obj, arg_meta) or "-g0"
         return f"[pt-{obj.dtype}-{obj.ndim}{_grad_tag}]"  # type: ignore
     if isinstance(obj, np.ndarray):
-        _grad_tag = _get_array_grad_tag(False, arg_meta)
+        _grad_tag = _get_array_grad_tag(obj, arg_meta)
         return f"[np-{obj.dtype}-{obj.ndim}{_grad_tag}]"
     if isinstance(obj, MatrixField):
         # disabled for now, because we need to think about how to handle field offset
