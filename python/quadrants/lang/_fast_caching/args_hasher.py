@@ -253,7 +253,9 @@ def dataclass_to_repr(
             # bare-``str`` case, so a ``Final[str]`` would disable fastcache for the whole arg. Included even when
             # ``pruning_paths`` does not mention the field - the value is baked into the generated code, so a key that
             # omits it could serve a kernel baked with a different constant.
-            repr_l.append(f"{field.name}: (final) = {validate_value_for_final_field_and_get_key(child_value)}")
+            repr_l.append(
+                f"{field.name}: (final) = {validate_value_for_final_field_and_get_key(child_value, live=False)}"
+            )
             continue
         child_flat = _child_flat(parent_flat, field.name)
         if not _is_path_used(pruning_paths, child_flat):

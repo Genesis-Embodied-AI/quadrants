@@ -4134,24 +4134,30 @@ def test_final_scalar_key_distinguishes_signed_zero_and_nan_payloads():
 
     # Signed zero: Python conflates these; the bit encoding must not.
     assert 0.0 == -0.0 and hash(0.0) == hash(-0.0)
-    assert validate_value_for_final_field_and_get_key(0.0) != validate_value_for_final_field_and_get_key(-0.0)
+    assert validate_value_for_final_field_and_get_key(0.0, live=False) != validate_value_for_final_field_and_get_key(
+        -0.0, live=False
+    )
 
     # NaN sign/payload: ``str`` renders them all ``"nan"``; the bit encoding keeps them distinct.
     payload_nan = struct.unpack("<d", struct.pack("<Q", 0x7FF8000000000ABC))[0]
     nan_keys = {
-        validate_value_for_final_field_and_get_key(math.nan),
-        validate_value_for_final_field_and_get_key(-math.nan),
-        validate_value_for_final_field_and_get_key(payload_nan),
+        validate_value_for_final_field_and_get_key(math.nan, live=False),
+        validate_value_for_final_field_and_get_key(-math.nan, live=False),
+        validate_value_for_final_field_and_get_key(payload_nan, live=False),
     }
     assert len(nan_keys) == 3, "distinct NaN bit patterns must produce distinct keys"
 
     # Equal floats produce equal keys, so kernel reuse stays correct.
-    assert validate_value_for_final_field_and_get_key(1.5) == validate_value_for_final_field_and_get_key(1.5)
+    assert validate_value_for_final_field_and_get_key(1.5, live=False) == validate_value_for_final_field_and_get_key(
+        1.5, live=False
+    )
 
     # A ``Final[float]`` field may legally receive an ``int`` at runtime, so the encoded float is tagged: its bits
     # must not collide with a bare int equal to those bits (both bake different constants).
     one_as_bits = struct.unpack("<Q", struct.pack("<d", 1.0))[0]  # == 4607182418800017408
-    assert validate_value_for_final_field_and_get_key(1.0) != validate_value_for_final_field_and_get_key(one_as_bits)
+    assert validate_value_for_final_field_and_get_key(1.0, live=False) != validate_value_for_final_field_and_get_key(
+        one_as_bits, live=False
+    )
 
     # ``IntEnum`` / ``StrEnum`` members are ``==`` (with equal hashes) to their bare scalar value and to same-valued
     # members of other enum classes; keying on class + member identity must keep all of these distinct.
@@ -4163,14 +4169,20 @@ def test_final_scalar_key_distinguishes_signed_zero_and_nan_payloads():
     class ModeB(enum.IntEnum):
         Y = 0
 
-    assert validate_value_for_final_field_and_get_key(ModeA.X) != validate_value_for_final_field_and_get_key(
-        0
+    assert validate_value_for_final_field_and_get_key(
+        ModeA.X, live=False
+    ) != validate_value_for_final_field_and_get_key(
+        0, live=False
     )  # enum vs bare int
-    assert validate_value_for_final_field_and_get_key(ModeA.X) != validate_value_for_final_field_and_get_key(
-        ModeB.Y
+    assert validate_value_for_final_field_and_get_key(
+        ModeA.X, live=False
+    ) != validate_value_for_final_field_and_get_key(
+        ModeB.Y, live=False
     )  # same value, different enum class
-    assert validate_value_for_final_field_and_get_key(ModeA.X) == validate_value_for_final_field_and_get_key(
-        ModeA.X
+    assert validate_value_for_final_field_and_get_key(
+        ModeA.X, live=False
+    ) == validate_value_for_final_field_and_get_key(
+        ModeA.X, live=False
     )  # same member is stable
 
     # Unnamed ``IntFlag`` composites have ``name is None``, so distinct bitmasks must be kept apart by their value.
@@ -4179,20 +4191,24 @@ def test_final_scalar_key_distinguishes_signed_zero_and_nan_payloads():
         W = 2
         X = 4
 
-    assert validate_value_for_final_field_and_get_key(Perm.R | Perm.W) != validate_value_for_final_field_and_get_key(
-        Perm.R | Perm.X
+    assert validate_value_for_final_field_and_get_key(
+        Perm.R | Perm.W, live=False
+    ) != validate_value_for_final_field_and_get_key(
+        Perm.R | Perm.X, live=False
     )  # values 3 vs 5 (name may be None)
-    assert validate_value_for_final_field_and_get_key(Perm.R | Perm.W) == validate_value_for_final_field_and_get_key(
-        Perm.R | Perm.W
+    assert validate_value_for_final_field_and_get_key(
+        Perm.R | Perm.W, live=False
+    ) == validate_value_for_final_field_and_get_key(
+        Perm.R | Perm.W, live=False
     )  # stable
 
     # Inverting a flag member caches the value-derived ``_inverted_`` on the member (CPython >=3.11). That is enum
     # bookkeeping, not user state, so a member that has been inverted anywhere must still be accepted and key the
     # same as before the inversion.
-    key_before = validate_value_for_final_field_and_get_key(Perm.R)
+    key_before = validate_value_for_final_field_and_get_key(Perm.R, live=False)
     _ = ~Perm.R  # populates ``Perm.R._inverted_`` on 3.11+
     assert (
-        validate_value_for_final_field_and_get_key(Perm.R) == key_before
+        validate_value_for_final_field_and_get_key(Perm.R, live=False) == key_before
     )  # not rejected, and the cache does not perturb the key
 
     # Enum members follow the same rule: user-defined per-member state (attributes set in ``__init__``) is rejected,
@@ -4205,7 +4221,7 @@ def test_final_scalar_key_distinguishes_signed_zero_and_nan_payloads():
             self.unit = unit
 
     with pytest.raises(TypeError, match="user-defined per-member state"):
-        validate_value_for_final_field_and_get_key(StatefulMode.A)
+        validate_value_for_final_field_and_get_key(StatefulMode.A, live=False)
 
     # Per-member state stored in a ``__slots__`` slot never appears in ``__dict__``, so the rejection must inspect
     # populated slots too (otherwise the slot stays observable by kernel code while the Final key ignores it).
@@ -4223,7 +4239,7 @@ def test_final_scalar_key_distinguishes_signed_zero_and_nan_payloads():
     }  # __dict__ carries only enum bookkeeping; the state lives in the ``unit`` slot
     assert SlottedMode.A.unit == "m"
     with pytest.raises(TypeError, match="user-defined per-member state"):
-        validate_value_for_final_field_and_get_key(SlottedMode.A)
+        validate_value_for_final_field_and_get_key(SlottedMode.A, live=False)
 
     # State stashed under a *dunder-looking* name is still observable (``cfg.mode.__unit__``), so the allowlist is
     # exact rather than "skip every dunder" - only the known enum bookkeeping dunders (e.g. ``__objclass__``) pass.
@@ -4235,7 +4251,7 @@ def test_final_scalar_key_distinguishes_signed_zero_and_nan_payloads():
 
     assert DunderStateMode.A.__unit__ == "m"  # a genuine dunder-named per-member attribute
     with pytest.raises(TypeError, match="user-defined per-member state"):
-        validate_value_for_final_field_and_get_key(DunderStateMode.A)
+        validate_value_for_final_field_and_get_key(DunderStateMode.A, live=False)
 
     # Class-level behavior on the enum class is unkeyable, like for primitive subclasses: a factory can build
     # same-named enum classes whose ``label`` property closes over different strings, colliding while
@@ -4254,7 +4270,7 @@ def test_final_scalar_key_distinguishes_signed_zero_and_nan_payloads():
     lab_x, lab_y = _labeled_enum("x"), _labeled_enum("y")
     assert type(lab_x.A).__qualname__ == type(lab_y.A).__qualname__  # same qualname, distinct classes/behavior
     with pytest.raises(TypeError, match="observable class-level behavior"):
-        validate_value_for_final_field_and_get_key(lab_x.A)
+        validate_value_for_final_field_and_get_key(lab_x.A, live=False)
 
     # An overridden operator dunder on the enum class is observable behavior too (``qd.static(cfg.mode == 1)``),
     # and the enum machinery never injects e.g. ``__eq__`` into a user enum's own class dict, so it is rejected -
@@ -4269,7 +4285,7 @@ def test_final_scalar_key_distinguishes_signed_zero_and_nan_payloads():
             return 0
 
     with pytest.raises(TypeError, match="observable class-level behavior"):
-        validate_value_for_final_field_and_get_key(EqEnum.A)
+        validate_value_for_final_field_and_get_key(EqEnum.A, live=False)
 
     # An enum can also inherit observable behavior/state from a *non-enum* mixin (``class Mode(Labels, enum.Enum)``).
     # ``cfg.mode.label`` is then observable at compile time but absent from the key (which records only
@@ -4286,7 +4302,7 @@ def test_final_scalar_key_distinguishes_signed_zero_and_nan_payloads():
 
     assert MixinMode.A.label == "x"  # observable via cfg.mode.label, not captured by the key
     with pytest.raises(TypeError, match="observable class-level behavior"):
-        validate_value_for_final_field_and_get_key(MixinMode.A)
+        validate_value_for_final_field_and_get_key(MixinMode.A, live=False)
 
     # A user-defined enum *sunder hook* (``_missing_`` on any version; ``_repr_html_`` on 3.13+) is observable
     # behavior on the baked member, but a blanket "skip every ``_x_`` name" would mistake it for enum bookkeeping.
@@ -4302,7 +4318,7 @@ def test_final_scalar_key_distinguishes_signed_zero_and_nan_payloads():
 
     assert "_missing_" in vars(MissingHook)  # the user hook lands in the class's own dict, not merely inherited
     with pytest.raises(TypeError, match="observable class-level behavior"):
-        validate_value_for_final_field_and_get_key(MissingHook.A)
+        validate_value_for_final_field_and_get_key(MissingHook.A, live=False)
 
     # Enum classes rebuilt by a local factory share module+qualname and can have same-named members with different
     # values; the key includes the value so those stay distinct.
@@ -4314,8 +4330,8 @@ def test_final_scalar_key_distinguishes_signed_zero_and_nan_payloads():
 
     e1, e2 = _make_int_enum(1), _make_int_enum(2)
     assert type(e1.A).__qualname__ == type(e2.A).__qualname__  # identical qualname across the two factory enums
-    assert validate_value_for_final_field_and_get_key(e1.A) != validate_value_for_final_field_and_get_key(
-        e2.A
+    assert validate_value_for_final_field_and_get_key(e1.A, live=False) != validate_value_for_final_field_and_get_key(
+        e2.A, live=False
     )  # but different values -> distinct keys
 
     # The member value is itself routed through ``validate_value_for_final_field_and_get_key``, so two factory members
@@ -4330,7 +4346,9 @@ def test_final_scalar_key_distinguishes_signed_zero_and_nan_payloads():
     et, eo = _make_enum(True), _make_enum(1)
     assert type(et.A).__qualname__ == type(eo.A).__qualname__
     assert et.A.value == eo.A.value and hash(et.A.value) == hash(eo.A.value)  # True == 1, equal hashes
-    assert validate_value_for_final_field_and_get_key(et.A) != validate_value_for_final_field_and_get_key(eo.A)
+    assert validate_value_for_final_field_and_get_key(et.A, live=False) != validate_value_for_final_field_and_get_key(
+        eo.A, live=False
+    )
 
     # Even with identical name AND value, two dynamically recreated (behavior-free) classes have genuinely distinct
     # members - for a plain ``Enum``, ``First.A != Second.A`` - so a kernel branching on ``cfg.mode == First.A`` needs
@@ -4340,20 +4358,34 @@ def test_final_scalar_key_distinguishes_signed_zero_and_nan_payloads():
     first, second = _make_enum(1), _make_enum(1)
     assert type(first.A).__qualname__ == type(second.A).__qualname__ and first.A.value == second.A.value
     assert first.A != second.A  # plain Enum uses identity equality: distinct class objects -> distinct members
-    assert validate_value_for_final_field_and_get_key(first.A) != validate_value_for_final_field_and_get_key(
-        second.A
+    assert validate_value_for_final_field_and_get_key(
+        first.A, live=False
+    ) != validate_value_for_final_field_and_get_key(
+        second.A, live=False
     )  # ...kept distinct via the per-class identity token
-    assert validate_value_for_final_field_and_get_key(first.A) == validate_value_for_final_field_and_get_key(
-        first.A
+    assert validate_value_for_final_field_and_get_key(
+        first.A, live=False
+    ) == validate_value_for_final_field_and_get_key(
+        first.A, live=False
     )  # stable for the same class
 
     # Equal constants with different Python types must select distinct specializations.
-    assert validate_value_for_final_field_and_get_key(True) != validate_value_for_final_field_and_get_key(1)
-    assert validate_value_for_final_field_and_get_key(7) != validate_value_for_final_field_and_get_key("7")
+    assert validate_value_for_final_field_and_get_key(True, live=False) != validate_value_for_final_field_and_get_key(
+        1, live=False
+    )
+    assert validate_value_for_final_field_and_get_key(7, live=False) != validate_value_for_final_field_and_get_key(
+        "7", live=False
+    )
     # ...but equal values of the same type stay equal, so legitimate kernel reuse is preserved.
-    assert validate_value_for_final_field_and_get_key(7) == validate_value_for_final_field_and_get_key(7)
-    assert validate_value_for_final_field_and_get_key("abc") == validate_value_for_final_field_and_get_key("abc")
-    assert validate_value_for_final_field_and_get_key(True) == validate_value_for_final_field_and_get_key(True)
+    assert validate_value_for_final_field_and_get_key(7, live=False) == validate_value_for_final_field_and_get_key(
+        7, live=False
+    )
+    assert validate_value_for_final_field_and_get_key("abc", live=False) == validate_value_for_final_field_and_get_key(
+        "abc", live=False
+    )
+    assert validate_value_for_final_field_and_get_key(True, live=False) == validate_value_for_final_field_and_get_key(
+        True, live=False
+    )
 
     # Annotations are not enforced at runtime: an arbitrary object (whose ``__eq__``/``__hash__`` we cannot trust to
     # capture all observable state) is rejected rather than keyed by identity/value.
@@ -4368,7 +4400,7 @@ def test_final_scalar_key_distinguishes_signed_zero_and_nan_payloads():
             return 0
 
     with pytest.raises(TypeError, match="not a supported compile-time constant"):
-        validate_value_for_final_field_and_get_key(Arbitrary("a"))
+        validate_value_for_final_field_and_get_key(Arbitrary("a"), live=False)
 
     # An enum whose member value is mutable/unsupported (e.g. a ``list``) is rejected too, since the value is routed
     # through ``validate_value_for_final_field_and_get_key`` and a mutable value could silently change under the cached
@@ -4377,7 +4409,7 @@ def test_final_scalar_key_distinguishes_signed_zero_and_nan_payloads():
         A = [1, 2, 3]
 
     with pytest.raises(TypeError, match="not a supported compile-time constant"):
-        validate_value_for_final_field_and_get_key(ListValued.A)
+        validate_value_for_final_field_and_get_key(ListValued.A, live=False)
 
 
 @test_utils.test()
@@ -4400,13 +4432,13 @@ def test_final_scalar_key_live_preserves_class_identity_across_module_rebind():
         # Bind a class so it is uniquely resolvable via ``module``/``qualname`` (offline id component is None).
         old = enum.IntEnum("Foo", {"VALUE": 1}, module=mod_name, qualname="Foo")
         mod.Foo = old
-        old_offline = validate_value_for_final_field_and_get_key(old(1))
+        old_offline = validate_value_for_final_field_and_get_key(old(1), live=False)
         old_live = validate_value_for_final_field_and_get_key(old(1), live=True)
 
         # "Reload": rebind the same name to a fresh, equally resolvable class object.
         new = enum.IntEnum("Foo", {"VALUE": 1}, module=mod_name, qualname="Foo")
         mod.Foo = new
-        new_offline = validate_value_for_final_field_and_get_key(new(1))
+        new_offline = validate_value_for_final_field_and_get_key(new(1), live=False)
         new_live = validate_value_for_final_field_and_get_key(new(1), live=True)
 
         assert old is not new
@@ -4470,7 +4502,7 @@ def test_final_scalar_key_live_uses_object_identity_not_class_equality():
     # But a metaclass ``__eq__``/``__hash__`` is observable (``qd.static(cfg.x.__class__ == Expected)``) and the key
     # cannot capture a later mutation of the state it consults, so the value itself is rejected.
     with pytest.raises(TypeError, match="Custom scalar subclasses"):
-        validate_value_for_final_field_and_get_key(first(1))
+        validate_value_for_final_field_and_get_key(first(1), live=False)
 
 
 @test_utils.test()
@@ -4494,15 +4526,19 @@ def test_final_scalar_key_offline_dynamic_class_is_process_unique():
 
     loc = _make_local_enum()
     assert fdf._PROCESS_NONCE in str(
-        validate_value_for_final_field_and_get_key(loc(1))
+        validate_value_for_final_field_and_get_key(loc(1), live=False)
     )  # dynamic-class offline key -> process-unique
     assert fdf._PROCESS_NONCE not in str(
         validate_value_for_final_field_and_get_key(loc(1), live=True)
     )  # live key never carries the nonce
     # Distinct dynamic classes still separate within this process (same nonce, different serial); the class is stable.
     other = _make_local_enum()
-    assert validate_value_for_final_field_and_get_key(loc(1)) != validate_value_for_final_field_and_get_key(other(1))
-    assert validate_value_for_final_field_and_get_key(loc(1)) == validate_value_for_final_field_and_get_key(loc(1))
+    assert validate_value_for_final_field_and_get_key(loc(1), live=False) != validate_value_for_final_field_and_get_key(
+        other(1), live=False
+    )
+    assert validate_value_for_final_field_and_get_key(loc(1), live=False) == validate_value_for_final_field_and_get_key(
+        loc(1), live=False
+    )
 
 
 @test_utils.test()
@@ -4577,7 +4613,7 @@ def test_final_scalar_key_live_hashable_under_unhashable_metaclass():
 
     # But the value itself is rejected: the metaclass carries observable ``__hash__``/``__eq__`` behavior.
     with pytest.raises(TypeError, match="Custom scalar subclasses"):
-        validate_value_for_final_field_and_get_key(a(1))
+        validate_value_for_final_field_and_get_key(a(1), live=False)
 
 
 @test_utils.test()
@@ -4657,18 +4693,18 @@ def test_final_enum_rejects_observable_metaclass_state():
         B = 2
 
     with pytest.raises(TypeError, match="observable class-level behavior"):
-        validate_value_for_final_field_and_get_key(Mode.A)
+        validate_value_for_final_field_and_get_key(Mode.A, live=False)
 
     class Plain(en.Enum):  # metaclass is the framework ``EnumMeta`` -> not inspected -> accepted
         A = 1
         B = 2
 
-    validate_value_for_final_field_and_get_key(Plain.A)  # does not raise
+    validate_value_for_final_field_and_get_key(Plain.A, live=False)  # does not raise
 
     class Weekday(en.IntEnum):  # IntEnum still uses the framework metaclass -> accepted
         MON = 0
 
-    validate_value_for_final_field_and_get_key(Weekday.MON)  # does not raise
+    validate_value_for_final_field_and_get_key(Weekday.MON, live=False)  # does not raise
 
 
 @test_utils.test()
@@ -4686,14 +4722,14 @@ def test_final_rejects_scalar_subclasses_with_spoofed_module():
 
     BehaviorSubclass.__module__ = "numpy"  # spoof - must not buy trusted-base treatment
     with pytest.raises(TypeError, match="Custom scalar subclasses"):
-        validate_value_for_final_field_and_get_key(BehaviorSubclass(1))
+        validate_value_for_final_field_and_get_key(BehaviorSubclass(1), live=False)
 
     class FreeSubclass(int):  # behavior-free, also spoofing the module
         pass
 
     FreeSubclass.__module__ = "numpy"
     with pytest.raises(TypeError, match="Custom scalar subclasses"):
-        validate_value_for_final_field_and_get_key(FreeSubclass(1))
+        validate_value_for_final_field_and_get_key(FreeSubclass(1), live=False)
 
 
 @test_utils.test()
@@ -4916,7 +4952,7 @@ def test_final_exact_baked_type_membership_is_identity_not_equality():
     )  # exact builtins still recognised
     # A metaclass ``__eq__``/``__hash__`` is observable, so the value is rejected rather than keyed as an exact int.
     with pytest.raises(TypeError, match="Custom scalar subclasses"):
-        validate_value_for_final_field_and_get_key(Spoof(1))
+        validate_value_for_final_field_and_get_key(Spoof(1), live=False)
 
 
 @test_utils.test()
@@ -4944,11 +4980,11 @@ def test_final_enum_rejects_user_override_of_generated_hook():
         A = 1
 
     validate_value_for_final_field_and_get_key(
-        Clean.A
+        Clean.A, live=False
     )  # inherited ``_generate_next_value_`` default -> accepted (plain Enum)
-    validate_value_for_final_field_and_get_key(CleanInt.A)  # ... IntEnum
+    validate_value_for_final_field_and_get_key(CleanInt.A, live=False)  # ... IntEnum
     validate_value_for_final_field_and_get_key(
-        CleanFlag.A
+        CleanFlag.A, live=False
     )  # ... IntFlag (all three would fail on 3.12+ under a wrapper-identity check)
 
     class Overridden(enum.Enum):
@@ -4959,16 +4995,16 @@ def test_final_enum_rejects_user_override_of_generated_hook():
         B = enum.auto()
 
     with pytest.raises(TypeError, match="observable class-level behavior"):
-        validate_value_for_final_field_and_get_key(Overridden.A)
+        validate_value_for_final_field_and_get_key(Overridden.A, live=False)
 
     # Monkey-patching the hook onto a previously-clean enum must flip it from accepted to rejected on the next key.
     class Patched(enum.Enum):
         A = 1
 
-    validate_value_for_final_field_and_get_key(Patched.A)  # accepted while it holds the inherited default
+    validate_value_for_final_field_and_get_key(Patched.A, live=False)  # accepted while it holds the inherited default
     Patched._generate_next_value_ = staticmethod(lambda name, start, count, last_values: name)
     with pytest.raises(TypeError, match="observable class-level behavior"):
-        validate_value_for_final_field_and_get_key(Patched.A)
+        validate_value_for_final_field_and_get_key(Patched.A, live=False)
 
 
 @test_utils.test()
@@ -4988,17 +5024,17 @@ def test_final_enum_rejects_user_override_of_mixin_dependent_hook():
         B = 2
 
     validate_value_for_final_field_and_get_key(
-        DirectIntMixin.A
+        DirectIntMixin.A, live=False
     )  # a legitimate mix-in default must not be flagged as a user override
 
     class Patched(enum.Enum):
         A = 1
         B = 2
 
-    validate_value_for_final_field_and_get_key(Patched.A)  # accepted while it holds the machinery default
+    validate_value_for_final_field_and_get_key(Patched.A, live=False)  # accepted while it holds the machinery default
     Patched._value_repr_ = staticmethod(lambda value: "custom")  # observable as cfg.mode._value_repr_
     with pytest.raises(TypeError, match="observable class-level behavior"):
-        validate_value_for_final_field_and_get_key(Patched.A)
+        validate_value_for_final_field_and_get_key(Patched.A, live=False)
 
 
 @test_utils.test()
@@ -5018,25 +5054,29 @@ def test_final_enum_rejects_user_added_enum_valued_class_attribute():
         B = 2
         ALIAS = 1  # a machinery-defined alias for A - keyed by member identity, must stay accepted
 
-    validate_value_for_final_field_and_get_key(WithAlias.A)  # a plain enum carrying a canonical alias is accepted
-    validate_value_for_final_field_and_get_key(WithAlias.ALIAS)  # the alias resolves to A and is likewise accepted
+    validate_value_for_final_field_and_get_key(
+        WithAlias.A, live=False
+    )  # a plain enum carrying a canonical alias is accepted
+    validate_value_for_final_field_and_get_key(
+        WithAlias.ALIAS, live=False
+    )  # the alias resolves to A and is likewise accepted
 
     class Flags(enum.IntFlag):  # carries the enum-valued machinery sunder ``_boundary_`` (a FlagBoundary member)
         A = 1
         B = 2
 
     validate_value_for_final_field_and_get_key(
-        Flags.A
+        Flags.A, live=False
     )  # a plain IntFlag must not be rejected for its ``_boundary_`` bookkeeping
 
     class Mode(enum.Enum):
         A = 1
         B = 2
 
-    validate_value_for_final_field_and_get_key(Mode.A)  # clean, accepted
+    validate_value_for_final_field_and_get_key(Mode.A, live=False)  # clean, accepted
     Mode.X = Mode.A  # a user-added enum-valued class attribute (not an official member), observable and unkeyed
     with pytest.raises(TypeError, match="observable class-level behavior"):
-        validate_value_for_final_field_and_get_key(Mode.A)
+        validate_value_for_final_field_and_get_key(Mode.A, live=False)
 
 
 @test_utils.test()
@@ -5056,10 +5096,10 @@ def test_final_enum_rejects_cross_kind_machinery_sunder():
         A = 1
         B = 2
 
-    validate_value_for_final_field_and_get_key(Mode.A)  # clean, accepted
+    validate_value_for_final_field_and_get_key(Mode.A, live=False)  # clean, accepted
     Mode._boundary_ = 1  # a name generated only for Flag/IntFlag, added by a user to a plain Enum (not this shape)
     with pytest.raises(TypeError, match="observable class-level behavior"):
-        validate_value_for_final_field_and_get_key(Mode.A)
+        validate_value_for_final_field_and_get_key(Mode.A, live=False)
 
     if hasattr(enum, "IntFlag") and hasattr(enum, "FlagBoundary"):
 
@@ -5068,13 +5108,13 @@ def test_final_enum_rejects_cross_kind_machinery_sunder():
             B = 2
 
         validate_value_for_final_field_and_get_key(
-            Flags.A
+            Flags.A, live=False
         )  # ``_boundary_`` here is genuine machinery for this kind -> accepted
         default_boundary = Flags._boundary_
         other = next(b for b in enum.FlagBoundary if b is not default_boundary)
         Flags._boundary_ = other  # override the machinery value -> observable as cfg.mode.__class__._boundary_
         with pytest.raises(TypeError, match="observable class-level behavior"):
-            validate_value_for_final_field_and_get_key(Flags.A)
+            validate_value_for_final_field_and_get_key(Flags.A, live=False)
 
 
 @test_utils.test()
@@ -5093,11 +5133,11 @@ def test_final_enum_rejects_state_on_unselected_member():
         A = 1
         B = 2
 
-    validate_value_for_final_field_and_get_key(Mode.A)  # clean, accepted
+    validate_value_for_final_field_and_get_key(Mode.A, live=False)  # clean, accepted
     Mode.B.unit = "m"  # state on a *sibling* of the selected member
     assert not Mode.A.__dict__.get("unit")  # the selected member itself stays state-free
     with pytest.raises(TypeError, match="per-member state"):
-        validate_value_for_final_field_and_get_key(Mode.A)
+        validate_value_for_final_field_and_get_key(Mode.A, live=False)
 
 
 @test_utils.test()
@@ -5493,13 +5533,13 @@ def test_final_enum_key_incorporates_full_member_map():
             mod.Mode = Mode  # resolvable via module+qualname -> None class-identity component (member map is the guard)
             return Mode
 
-        key_b2 = validate_value_for_final_field_and_get_key(define(2).A)
+        key_b2 = validate_value_for_final_field_and_get_key(define(2).A, live=False)
         assert (
-            validate_value_for_final_field_and_get_key(define(2).A) == key_b2
+            validate_value_for_final_field_and_get_key(define(2).A, live=False) == key_b2
         )  # identical resolvable definition -> identical key (reuse kept)
         changed = define(3)  # a changed *sibling* value, selected member A and class name unchanged
-        assert validate_value_for_final_field_and_get_key(changed.A) != key_b2  # in-process key flips
-        assert str(validate_value_for_final_field_and_get_key(changed.A)) != str(
+        assert validate_value_for_final_field_and_get_key(changed.A, live=False) != key_b2  # in-process key flips
+        assert str(validate_value_for_final_field_and_get_key(changed.A, live=False)) != str(
             key_b2
         )  # and the offline (fastcache) string flips too
 
@@ -5508,7 +5548,7 @@ def test_final_enum_key_incorporates_full_member_map():
             B = [1, 2]  # a mutable, unkeyable sibling - observable as cfg.mode.__class__.B.value
 
         with pytest.raises(TypeError, match="not a supported"):
-            validate_value_for_final_field_and_get_key(Bad.A)
+            validate_value_for_final_field_and_get_key(Bad.A, live=False)
     finally:
         del sys.modules[mod_name]
 
