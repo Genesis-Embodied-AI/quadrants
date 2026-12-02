@@ -128,10 +128,10 @@ class JITModuleCPU : public JITModule {
 
 class JITSessionCPU : public JITSession {
  private:
-  ExecutionSession es_;
+  ExecutionSession execution_session_;
   ObjectLinkingLayer object_layer_;
   IRCompileLayer compile_layer_;
-  DataLayout dl_;
+  DataLayout data_layout_;
   MangleAndInterner mangle_;
   std::mutex mut_;
   std::vector<llvm::orc::JITDylib *> all_libs_;
@@ -144,13 +144,13 @@ class JITSessionCPU : public JITSession {
                 JITTargetMachineBuilder JTMB,
                 DataLayout DL)
       : JITSession(tlctx, config),
-        es_(std::move(EPC)),
+        execution_session_(std::move(EPC)),
         // The executor's InProcessMemoryManager allocates one contiguous block for each compiled object.
         // It returns allocation failures through JITLink's normal error path, without separate-section fallback.
-        object_layer_(es_),
-        compile_layer_(es_, object_layer_, std::make_unique<ConcurrentIRCompiler>(JTMB)),
-        dl_(DL),
-        mangle_(es_, this->dl_),
+        object_layer_(execution_session_),
+        compile_layer_(execution_session_, object_layer_, std::make_unique<ConcurrentIRCompiler>(JTMB)),
+        data_layout_(DL),
+        mangle_(execution_session_, this->data_layout_),
         module_counter_(0) {
     if (JTMB.getTargetTriple().isOSBinFormatCOFF()) {
       object_layer_.setOverrideObjectFlagsWithResponsibilityFlags(true);
@@ -159,7 +159,7 @@ class JITSessionCPU : public JITSession {
     } else {
       // ELF and Mach-O objects need their exception-unwind metadata registered while their code is live.
       // This plugin also arranges deregistration when JITLink releases the allocation.
-      auto plugin = EHFrameRegistrationPlugin::Create(es_);
+      auto plugin = EHFrameRegistrationPlugin::Create(execution_session_);
       if (!plugin) {
         auto error = llvm::toString(plugin.takeError());
         QD_ERROR("Failed to configure CPU unwind registration: {}", error);
@@ -172,22 +172,23 @@ class JITSessionCPU : public JITSession {
     std::lock_guard<std::mutex> _(mut_);
     // The object layer owns the allocations and their cleanup actions, including unwind deregistration.
     // endSession() releases them without keeping raw pointers to per-object resources.
-    if (auto Err = es_.endSession())
-      es_.reportError(std::move(Err));
+    if (auto Err = execution_session_.endSession())
+      execution_session_.reportError(std::move(Err));
   }
 
   DataLayout get_data_layout() override {
-    return dl_;
+    return data_layout_;
   }
 
   JITModule *add_module(std::unique_ptr<llvm::Module> M, int max_reg, bool /*cache*/ = false) override {
     QD_ASSERT(max_reg == 0);  // No need to specify max_reg on CPUs
     QD_ASSERT(M);
     std::lock_guard<std::mutex> _(mut_);
-    auto dylib_expect = es_.createJITDylib(fmt::format("{}", module_counter_));
+    auto dylib_expect = execution_session_.createJITDylib(fmt::format("{}", module_counter_));
     QD_ASSERT(dylib_expect);
     auto &dylib = dylib_expect.get();
-    dylib.addGenerator(cantFail(llvm::orc::DynamicLibrarySearchGenerator::GetForCurrentProcess(dl_.getGlobalPrefix())));
+    dylib.addGenerator(
+        cantFail(llvm::orc::DynamicLibrarySearchGenerator::GetForCurrentProcess(data_layout_.getGlobalPrefix())));
     auto *thread_safe_context = this->tlctx_->get_this_thread_thread_safe_context();
     cantFail(compile_layer_.add(dylib, llvm::orc::ThreadSafeModule(std::move(M), *thread_safe_context)));
     all_libs_.push_back(&dylib);
@@ -200,7 +201,7 @@ class JITSessionCPU : public JITSession {
 
   void *lookup(const std::string Name) override {
     std::lock_guard<std::mutex> _(mut_);
-    auto symbol = es_.lookup(all_libs_, mangle_(Name));
+    auto symbol = execution_session_.lookup(all_libs_, mangle_(Name));
     if (!symbol) {
       auto error = llvm::toString(symbol.takeError());
       QD_ERROR("Failed to look up CPU function \"{}\": {}", Name, error);
@@ -210,7 +211,7 @@ class JITSessionCPU : public JITSession {
 
   void *lookup_in_module(JITDylib *lib, const std::string Name) {
     std::lock_guard<std::mutex> _(mut_);
-    auto symbol = es_.lookup({lib}, mangle_(Name));
+    auto symbol = execution_session_.lookup({lib}, mangle_(Name));
     if (!symbol) {
       auto error = llvm::toString(symbol.takeError());
       QD_ERROR("Failed to look up CPU function \"{}\": {}", Name, error);
