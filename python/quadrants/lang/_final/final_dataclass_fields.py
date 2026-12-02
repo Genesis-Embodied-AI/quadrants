@@ -9,6 +9,7 @@ from quadrants.lang._final.final_annotation import (  # pylint: disable=unused-i
     is_final_annotation as is_final_annotation,
 )
 from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
+from quadrants.lang._kernel_types import MEM_SPEC_SIG
 from quadrants.lang._runtime_typing.deferred_errors import (
     create_deferred_member_type_for_invalid_dataclass_member,
 )
@@ -69,7 +70,7 @@ def validate_final_field_and_cache_spec_sig(
             py_obj,
         )
     try:
-        spec_sig = get_final_value_spec_sig(py_obj, live=True)
+        spec_sig = get_final_value_spec_sig(py_obj, spec_sig_target=MEM_SPEC_SIG)
         if final_value_spec_sig_by_value_id is not None:
             final_value_spec_sig_by_value_id[id(py_obj)] = (py_obj, spec_sig)
     except TypeError as error:

@@ -9,6 +9,7 @@ import types
 import uuid
 from typing import Any, NoReturn
 
+from quadrants.lang._kernel_types import MEM_SPEC_SIG, SpecSigTarget
 from quadrants.lang._weak_identity_cache import WeakIdentityCache
 
 _MISSING = object()  # Distinguish missing attributes from attributes whose value is None.
@@ -128,7 +129,7 @@ class _ClassRef:
 
     def __repr__(self) -> str:
         """Display the retained object's identity without invoking its representation."""
-        return f"<_ClassRef 0x{id(self.cls):x}>"  # identity only; the live key is never serialized
+        return f"<_ClassRef 0x{id(self.cls):x}>"  # identity only; the memory signature is never serialized
 
 
 # Assign unique serials to dynamic objects for offline cache keys.
@@ -155,13 +156,13 @@ def _dynamic_class_serial(obj: Any) -> int:
     return serial
 
 
-def _identity_component(obj: Any, live: bool) -> _ClassRef | tuple[str, int] | None:
-    """Return an identity key for live or offline caching.
+def _identity_component(obj: Any, spec_sig_target: SpecSigTarget) -> _ClassRef | tuple[str, int] | None:
+    """Return an object identity token for memory signatures or a fallback token for disk signatures.
 
     Offline keys use no token for objects recoverable by module and qualified name. Dynamic objects need a process-
     specific token to prevent incorrect reuse across processes.
     """
-    if live:
+    if spec_sig_target is MEM_SPEC_SIG:
         return _ClassRef(obj)
     return (_PROCESS_NONCE, _dynamic_class_serial(obj)) if _class_not_uniquely_identified(obj) else None
 
@@ -208,7 +209,7 @@ def _reject_structural_subclass(val: Any) -> NoReturn:
     )
 
 
-def _canonical_attr_value(val: Any, live: bool) -> Any:
+def _canonical_attr_value(val: Any, spec_sig_target: SpecSigTarget) -> Any:
     """Build a hashable snapshot of a class attribute, rejecting unsupported values.
 
     Preserve distinctions observable during compilation, including float bit patterns and container types. A lossy
@@ -224,7 +225,7 @@ def _canonical_attr_value(val: Any, live: bool) -> Any:
         # pylint: disable-next=import-outside-toplevel
         from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
 
-        return ("scalarsub", get_final_value_spec_sig(val, live))
+        return ("scalarsub", get_final_value_spec_sig(val, spec_sig_target))
     if isinstance(val, float):  # exact float (subclasses routed above); IEEE bits so ``0.0``/``-0.0`` never collapse
         return (type(val).__qualname__, _unpack_u64(_pack_f64(val))[0])
     if isinstance(val, complex):
@@ -240,15 +241,18 @@ def _canonical_attr_value(val: Any, live: bool) -> Any:
     if isinstance(val, (tuple, list)):
         if type(val) not in (tuple, list):  # a container subclass may add per-instance state / a distinct identity
             _reject_structural_subclass(val)
-        return (type(val).__qualname__, tuple(_canonical_attr_value(v, live) for v in val))
+        return (type(val).__qualname__, tuple(_canonical_attr_value(v, spec_sig_target) for v in val))
     if isinstance(val, (set, frozenset)):
         if type(val) not in (set, frozenset):
             _reject_structural_subclass(val)
-        return (type(val).__qualname__, frozenset(_canonical_attr_value(v, live) for v in val))
+        return (type(val).__qualname__, frozenset(_canonical_attr_value(v, spec_sig_target) for v in val))
     if isinstance(val, dict):
         if type(val) is not dict:
             _reject_structural_subclass(val)
-        items = tuple((_canonical_attr_value(k, live), _canonical_attr_value(v, live)) for k, v in val.items())
+        items = tuple(
+            (_canonical_attr_value(k, spec_sig_target), _canonical_attr_value(v, spec_sig_target))
+            for k, v in val.items()
+        )
         return ("dict", items)
     if isinstance(val, _DESCRIPTOR_ATTR_TYPES):
         # Include the descriptor's owner so descriptors borrowed from different classes remain distinct.
@@ -259,7 +263,7 @@ def _canonical_attr_value(val: Any, live: bool) -> Any:
             getattr(val, "__name__", None),
             getattr(identified, "__module__", None),
             getattr(identified, "__qualname__", None),
-            _identity_component(identified, live),
+            _identity_component(identified, spec_sig_target),
         )
     if isinstance(val, _IDENTIFIED_ATTR_TYPES):
         # These objects can change behavior without changing identity, making cached compiled code stale.
@@ -279,14 +283,14 @@ def _canonical_attr_value(val: Any, live: bool) -> Any:
     )
 
 
-def _attr_kind(klass: type, name: str, live: bool) -> Any:
+def _attr_kind(klass: type, name: str, spec_sig_target: SpecSigTarget) -> Any:
     """Build a key for a class attribute, distinguishing missing attributes from present values."""
     if name not in klass.__dict__:
         return _ATTR_ABSENT
-    return _canonical_attr_value(klass.__dict__[name], live)
+    return _canonical_attr_value(klass.__dict__[name], spec_sig_target)
 
 
-def _kind_entry(klass: type, live: bool) -> tuple:
+def _kind_entry(klass: type, spec_sig_target: SpecSigTarget) -> tuple:
     """Build a key for one class's identity and observable structural attributes.
 
     Static built-in classes are immutable, so their structural values are omitted to keep keys small.
@@ -298,22 +302,27 @@ def _kind_entry(klass: type, live: bool) -> tuple:
         klass.__qualname__,
         # __name__ can change independently of __qualname__ and is absent from vars(klass).
         klass.__name__,
-        *(_attr_kind(klass, name, live) for name in _KEYED_STRUCTURAL_ATTRS),
-        _identity_component(klass, live),
+        *(_attr_kind(klass, name, spec_sig_target) for name in _KEYED_STRUCTURAL_ATTRS),
+        _identity_component(klass, spec_sig_target),
     )
 
 
-def _class_kind(cls: type, live: bool) -> tuple:
+def _class_kind(cls: type, spec_sig_target: SpecSigTarget) -> tuple:
     """Build a key for a class's base classes and metaclasses.
 
     A class can keep its module and qualified name while its bases, metaclass, or structural attributes change.
     """
     metaclass: type = type(cls)  # annotate as instance so ``.__mro__`` is the tuple, not the descriptor (pyright)
-    base_kind = tuple(_kind_entry(base, live) for base in cls.__mro__)
-    meta_kind = tuple(_kind_entry(meta, live) for meta in metaclass.__mro__)
+    base_kind = tuple(_kind_entry(base, spec_sig_target) for base in cls.__mro__)
+    meta_kind = tuple(_kind_entry(meta, spec_sig_target) for meta in metaclass.__mro__)
     return (base_kind, meta_kind)
 
 
-def _subclass_identity(cls: type, live: bool) -> tuple:
+def _subclass_identity(cls: type, spec_sig_target: SpecSigTarget) -> tuple:
     """Build a key that distinguishes scalar or enum classes and their observable structure."""
-    return (cls.__module__, cls.__qualname__, _class_kind(cls, live), _identity_component(cls, live))
+    return (
+        cls.__module__,
+        cls.__qualname__,
+        _class_kind(cls, spec_sig_target),
+        _identity_component(cls, spec_sig_target),
+    )

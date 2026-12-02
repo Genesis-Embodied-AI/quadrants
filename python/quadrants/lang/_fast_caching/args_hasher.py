@@ -11,6 +11,7 @@ from quadrants import _logging, _tensor_wrapper
 from quadrants._tensor_wrapper import _TENSOR_WRAPPER_TYPES
 from quadrants._tensor_wrapper import Tensor as _TensorWrapper
 from quadrants.lang._container_aliases import get_container_alias_key
+from quadrants.lang._kernel_types import DISK_SPEC_SIG
 from quadrants.types import primitive_types
 from quadrants.types.annotations import Template
 
@@ -253,7 +254,9 @@ def build_dataclass_disk_spec_sig(
             # bare-``str`` case, so a ``Final[str]`` would disable fastcache for the whole arg. Included even when
             # ``pruning_paths`` does not mention the field - the value is baked into the generated code, so a key that
             # omits it could serve a kernel baked with a different constant.
-            member_disk_spec_sigs.append(f"{field.name}: (final) = {get_final_value_spec_sig(child_value, live=False)}")
+            member_disk_spec_sigs.append(
+                f"{field.name}: (final) = {get_final_value_spec_sig(child_value, spec_sig_target=DISK_SPEC_SIG)}"
+            )
             continue
         child_flat = _child_flat(parent_flat, field.name)
         if not _is_path_used(pruning_paths, child_flat):

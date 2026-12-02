@@ -10,6 +10,7 @@ from quadrants.lang._final.final_class_identity import (
     _unpack_u64,
 )
 from quadrants.lang._final.final_enum_validation import _reject_stateful_enum_member
+from quadrants.lang._kernel_types import MEM_SPEC_SIG, SpecSigTarget
 
 if TYPE_CHECKING:
     from quadrants.lang._runtime_typing.types import (
@@ -22,7 +23,7 @@ _ENUM_KEY_TAG = "enum"
 _SCALAR_KEY_TAG = "scalar"
 
 
-def _enum_member_map_key(cls: type, live: bool) -> tuple:
+def _enum_member_map_key(cls: type, spec_sig_target: SpecSigTarget) -> tuple:
     """Build a key for every enum member's name and value.
 
     Include siblings because compiled code can access them through the selected member's class.
@@ -30,16 +31,16 @@ def _enum_member_map_key(cls: type, live: bool) -> tuple:
     member_map = getattr(cls, "_member_map_", None)
     if not isinstance(member_map, dict):
         return ()
-    return tuple((name, get_final_value_spec_sig(member.value, live)) for name, member in member_map.items())
+    return tuple((name, get_final_value_spec_sig(member.value, spec_sig_target)) for name, member in member_map.items())
 
 
 # FIXME: Cache enum validation and specialization signatures under the documented immutability assumption.
 # Benchmark this before migrating frequently used Genesis Config objects to dataclass Final fields.
-def get_final_value_spec_sig(value: Any, live: bool) -> tuple[Any, ...]:
+def get_final_value_spec_sig(value: Any, spec_sig_target: SpecSigTarget) -> tuple[Any, ...]:
     """Validate a Final value and build its specialization signature.
 
-    live=True produces a mem_spec_sig using class identity; live=False produces a disk_spec_sig using class names
-    where possible, with process-specific identities for dynamically created classes.
+    MEMORY uses class identity. DISK uses class names where possible, with process-specific identities for dynamically
+    created classes.
 
     Keep distinct constants separate even when Python considers them equal, such as True and 1 or an IntEnum member and
     its integer value. Float keys preserve exact bits, including signed zero and NaN payloads.
@@ -54,10 +55,10 @@ def get_final_value_spec_sig(value: Any, live: bool) -> tuple[Any, ...]:
         cls = type(value)
         return (
             _ENUM_KEY_TAG,
-            *_subclass_identity(cls, live),
+            *_subclass_identity(cls, spec_sig_target),
             value.name,
-            get_final_value_spec_sig(value.value, live),
-            _enum_member_map_key(cls, live),
+            get_final_value_spec_sig(value.value, spec_sig_target),
+            _enum_member_map_key(cls, spec_sig_target),
         )
     cls = type(value)
     if not _is_supported_builtin_scalar_type(cls):
@@ -76,7 +77,7 @@ def cached_get_final_value_spec_sig(
     cached = final_value_spec_sig_by_value_id.get(id(value)) if final_value_spec_sig_by_value_id is not None else None
     if cached is not None and cached[0] is value:
         return cached[1]
-    specialization_signature = get_final_value_spec_sig(value, live=True)
+    specialization_signature = get_final_value_spec_sig(value, spec_sig_target=MEM_SPEC_SIG)
     if final_value_spec_sig_by_value_id is not None:
         final_value_spec_sig_by_value_id[id(value)] = (value, specialization_signature)
     return specialization_signature

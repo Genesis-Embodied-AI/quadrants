@@ -459,9 +459,7 @@ def _build_argument_mem_spec_sig(
                             f"value compiles a separate kernel. Drop the ``Final`` to make it an ordinary runtime "
                             f"field, or unset ``raise_on_templated_floats``."
                         )
-                    # ``live=True``: in-process mem_spec_sig, so a subclass/enum is keyed by class identity. The offline
-                    # fastcache passes ``live=False`` (see ``get_final_value_spec_sig`` /
-                    # ``args_hasher``).
+                    # Memory signatures distinguish enum classes by object identity.
                     member_mem_spec_sigs.append(
                         cached_get_final_value_spec_sig(field_value, final_value_spec_sig_by_value_id)
                     )
