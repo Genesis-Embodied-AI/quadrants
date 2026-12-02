@@ -14,6 +14,8 @@ from tests.helpers import test_utils
 
 
 class MemoryBasicInformation(ctypes.Structure):
+    """Match Windows MEMORY_BASIC_INFORMATION so VirtualQuery can report each address region's size and state."""
+
     _fields_ = [
         ("BaseAddress", ctypes.c_void_p),
         ("AllocationBase", ctypes.c_void_p),
