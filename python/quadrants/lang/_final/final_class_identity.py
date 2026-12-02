@@ -240,12 +240,8 @@ def _canonical_attr_value(val: Any, live: bool) -> Any:
             _reject_structural_subclass(val)
         return (type(val).__qualname__, _unpack_u64(_pack_f64(val.real))[0], _unpack_u64(_pack_f64(val.imag))[0])
     if isinstance(val, (bool, int, str, bytes)):  # exact only: bool/int/str subclasses routed above, so a subclass here
-        if type(val) not in (
-            bool,
-            int,
-            str,
-            bytes,
-        ):  # is a ``bytes`` subclass, unkeyable by ``get_final_value_spec_sig``
+        # A bytes subclass is unkeyable by get_final_value_spec_sig.
+        if type(val) not in (bool, int, str, bytes):
             _reject_structural_subclass(val)
         return (type(val).__qualname__, val)  # tag the exact type: ``True``/``1`` compare equal but differ
     if isinstance(val, (tuple, list)):
