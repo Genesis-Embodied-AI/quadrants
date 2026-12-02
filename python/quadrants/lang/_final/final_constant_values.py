@@ -30,15 +30,12 @@ def _enum_member_map_key(cls: type, live: bool) -> tuple:
     member_map = getattr(cls, "_member_map_", None)
     if not isinstance(member_map, dict):
         return ()
-    return tuple(
-        (name, validate_value_for_final_field_and_get_spec_sig(member.value, live))
-        for name, member in member_map.items()
-    )
+    return tuple((name, get_final_value_spec_sig(member.value, live)) for name, member in member_map.items())
 
 
 # FIXME: Cache enum validation and specialization signatures under the documented immutability assumption.
 # Benchmark this before migrating frequently used Genesis Config objects to dataclass Final fields.
-def validate_value_for_final_field_and_get_spec_sig(value: Any, live: bool) -> tuple[Any, ...]:
+def get_final_value_spec_sig(value: Any, live: bool) -> tuple[Any, ...]:
     """Validate a Final value and build its specialization signature.
 
     Keep distinct constants separate even when Python considers them equal, such as True and 1 or an IntEnum member and
@@ -56,7 +53,7 @@ def validate_value_for_final_field_and_get_spec_sig(value: Any, live: bool) -> t
             _ENUM_KEY_TAG,
             *_subclass_identity(cls, live),
             value.name,
-            validate_value_for_final_field_and_get_spec_sig(value.value, live),
+            get_final_value_spec_sig(value.value, live),
             _enum_member_map_key(cls, live),
         )
     cls = type(value)
@@ -69,14 +66,14 @@ def validate_value_for_final_field_and_get_spec_sig(value: Any, live: bool) -> t
     return (_SCALAR_KEY_TAG, cls.__module__, cls.__qualname__, value)
 
 
-def cached_get_final_value_specialization_signature(
+def cached_get_final_value_spec_sig(
     value: object, final_value_spec_sig_by_value_id: "FinalValueSpecializationSignatureCache | None"
 ) -> tuple[Any, ...]:
     """Return a cached Final-value specialization signature, or validate, build, and cache it for this kernel call."""
     cached = final_value_spec_sig_by_value_id.get(id(value)) if final_value_spec_sig_by_value_id is not None else None
     if cached is not None and cached[0] is value:
         return cached[1]
-    specialization_signature = validate_value_for_final_field_and_get_spec_sig(value, live=True)
+    specialization_signature = get_final_value_spec_sig(value, live=True)
     if final_value_spec_sig_by_value_id is not None:
         final_value_spec_sig_by_value_id[id(value)] = (value, specialization_signature)
     return specialization_signature

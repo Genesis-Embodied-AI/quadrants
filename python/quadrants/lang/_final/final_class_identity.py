@@ -27,7 +27,7 @@ if hasattr(os, "register_at_fork"):  # POSIX only; ``spawn``/Windows re-import a
     os.register_at_fork(after_in_child=_reseed_process_nonce)
 
 
-# Pack/unpack a ``float`` as its exact IEEE-754 bits (see ``validate_value_for_final_field_and_get_spec_sig``).
+# Pack/unpack a ``float`` as its exact IEEE-754 bits (see ``get_final_value_spec_sig``).
 _pack_f64 = struct.Struct("<d").pack
 _unpack_u64 = struct.Struct("<Q").unpack
 
@@ -222,11 +222,9 @@ def _canonical_attr_value(val: Any, live: bool) -> Any:
     ):
         # Scalar keys include class identity too. Import only for this recursive case, after both modules are loaded.
         # pylint: disable-next=import-outside-toplevel
-        from quadrants.lang._final.final_constant_values import (
-            validate_value_for_final_field_and_get_spec_sig,
-        )
+        from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
 
-        return ("scalarsub", validate_value_for_final_field_and_get_spec_sig(val, live))
+        return ("scalarsub", get_final_value_spec_sig(val, live))
     if isinstance(val, float):  # exact float (subclasses routed above); IEEE bits so ``0.0``/``-0.0`` never collapse
         return (type(val).__qualname__, _unpack_u64(_pack_f64(val))[0])
     if isinstance(val, complex):

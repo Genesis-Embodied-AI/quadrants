@@ -14,9 +14,7 @@ from quadrants.lang._container_aliases import get_container_alias_key
 from quadrants.types import primitive_types
 from quadrants.types.annotations import Template
 
-from .._final.final_constant_values import (
-    validate_value_for_final_field_and_get_spec_sig,
-)
+from .._final.final_constant_values import get_final_value_spec_sig
 from .._final.final_dataclass_fields import final_field_names
 from .._name_utils import create_flat_name
 from .._ndarray import ScalarNdarray
@@ -251,13 +249,11 @@ def dataclass_to_repr(
                 return _FAIL_FASTCACHE
             continue
         if field.name in final_names:
-            # ``validate_value_for_final_field_and_get_spec_sig`` rather than ``stringify_obj_type``: the latter has no
+            # ``get_final_value_spec_sig`` rather than ``stringify_obj_type``: the latter has no
             # bare-``str`` case, so a ``Final[str]`` would disable fastcache for the whole arg. Included even when
             # ``pruning_paths`` does not mention the field - the value is baked into the generated code, so a key that
             # omits it could serve a kernel baked with a different constant.
-            repr_l.append(
-                f"{field.name}: (final) = {validate_value_for_final_field_and_get_spec_sig(child_value, live=False)}"
-            )
+            repr_l.append(f"{field.name}: (final) = {get_final_value_spec_sig(child_value, live=False)}")
             continue
         child_flat = _child_flat(parent_flat, field.name)
         if not _is_path_used(pruning_paths, child_flat):

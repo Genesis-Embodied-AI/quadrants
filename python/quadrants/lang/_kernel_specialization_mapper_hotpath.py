@@ -41,9 +41,7 @@ from quadrants._tensor import (
 )
 from quadrants._tensor_wrapper import _TENSOR_WRAPPER_TYPES
 from quadrants._tensor_wrapper import Tensor as _TensorClass
-from quadrants.lang._final.final_constant_values import (
-    cached_get_final_value_specialization_signature,
-)
+from quadrants.lang._final.final_constant_values import cached_get_final_value_spec_sig
 from quadrants.lang._final.final_dataclass_fields import (
     final_field_names,
     subtree_has_final_fields,
@@ -465,11 +463,9 @@ def _build_argument_specialization_signature(
                             f"field, or unset ``raise_on_templated_floats``."
                         )
                     # ``live=True``: in-process key, so a subclass/enum is keyed by class identity. The offline
-                    # fastcache passes ``live=False`` (see ``validate_value_for_final_field_and_get_spec_sig`` /
+                    # fastcache passes ``live=False`` (see ``get_final_value_spec_sig`` /
                     # ``args_hasher``).
-                    key_parts.append(
-                        cached_get_final_value_specialization_signature(field_value, final_value_spec_sig_by_value_id)
-                    )
+                    key_parts.append(cached_get_final_value_spec_sig(field_value, final_value_spec_sig_by_value_id))
                 else:
                     key_parts.append(
                         _build_argument_specialization_signature(
