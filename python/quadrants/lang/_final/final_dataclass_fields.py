@@ -66,16 +66,12 @@ def infer_final_field_annotation(
             "No dataclass on the path to a used Final value may be reassignable.",
             py_obj,
         )
-    # Exact Python bool, int, float, and str values are always valid Final values.
-    # Recheck other values each launch: enum members can acquire mutable state even inside a frozen dataclass.
-    value_type = type(py_obj)
-    if value_type is not bool and value_type is not int and value_type is not float and value_type is not str:
-        try:
-            key = get_final_value_spec_sig(py_obj, live=True)
-            if final_value_spec_sig_by_value_id is not None:
-                final_value_spec_sig_by_value_id[id(py_obj)] = (py_obj, key)
-        except TypeError as error:
-            return create_deferred_member_type_for_invalid_dataclass_member(TypeError, str(error), py_obj)
+    try:
+        spec_sig = get_final_value_spec_sig(py_obj, live=True)
+        if final_value_spec_sig_by_value_id is not None:
+            final_value_spec_sig_by_value_id[id(py_obj)] = (py_obj, spec_sig)
+    except TypeError as error:
+        return create_deferred_member_type_for_invalid_dataclass_member(TypeError, str(error), py_obj)
     # A schema needs only the marker; the specialization signature and compiler retain the actual value and its type.
     return _FINAL_MARKER
 
