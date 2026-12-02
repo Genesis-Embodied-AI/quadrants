@@ -465,6 +465,10 @@ def build_argument_disk_spec_sig(
     return _fail_unknown_type(obj, index_and_path)
 
 
+# FIXME: Remove this compatibility alias once Genesis has been upgraded to remove its monkey patch.
+stringify_obj_type = build_argument_disk_spec_sig
+
+
 def build_arguments_disk_spec_sig(
     raise_on_templated_floats: bool,
     args: Sequence[Any],
