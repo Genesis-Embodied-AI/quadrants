@@ -473,10 +473,19 @@ def test_args_hasher_frozen_dataclass_failure_does_not_poison_narrower_walk() ->
     assert isinstance(h_none, FastcacheSkip), f"unpruned walk should fail fastcache; got {h_none!r}"
 
 
-@pytest.mark.parametrize("array_kind", ["torch", "scalar", "vector", "matrix"])
+@pytest.mark.parametrize("array_kind", ["torch", "scalar", "vector", "matrix", "numpy"])
 @test_utils.test()
 def test_array_gradient_signatures(array_kind: str) -> None:
     """Gradient storage and explicit parameter requirements distinguish disk signatures."""
+    if array_kind == "numpy":
+        array = np.zeros(2, dtype=np.float32)
+        inferred = ArgMetadata(qd.types.ndarray(), "a")
+        enabled = ArgMetadata(qd.types.ndarray(needs_grad=True), "a")
+        assert args_hasher.stringify_obj_type(False, ("0",), array, inferred) != args_hasher.stringify_obj_type(
+            False, ("0",), array, enabled
+        )
+        return
+
     if array_kind == "torch":
         if not has_pytorch():
             pytest.skip("PyTorch is unavailable")
