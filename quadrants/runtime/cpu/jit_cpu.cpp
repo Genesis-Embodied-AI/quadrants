@@ -104,7 +104,7 @@ class COFFImageBasePlugin : public ObjectLinkingLayer::Plugin {
       if (!first_block)
         return first_block.takeError();
 
-      // makeAbsolute also makes the symbol local, so it cannot conflict with another object's image base.
+      // Resolve __ImageBase to the first allocated block's address and make the symbol local to this object.
       graph.makeAbsolute(*image_base, (*first_block)->getAddress());
       return Error::success();
     });
