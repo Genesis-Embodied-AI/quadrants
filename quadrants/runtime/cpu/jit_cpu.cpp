@@ -14,7 +14,7 @@
 #include "llvm/ExecutionEngine/Orc/IRCompileLayer.h"
 #include "llvm/ExecutionEngine/Orc/IRTransformLayer.h"
 // From https://github.com/JuliaLang/julia/pull/43664
-#if defined(__APPLE__) && defined(__aarch64__)
+#if (defined(__APPLE__) && defined(__aarch64__)) || (defined(_WIN32) && defined(_M_X64))
 #include "llvm/ExecutionEngine/Orc/ObjectLinkingLayer.h"
 #else
 #include "llvm/ExecutionEngine/Orc/RTDyldObjectLinkingLayer.h"
@@ -55,7 +55,7 @@ namespace quadrants::lang {
 #ifdef QD_WITH_LLVM
 using namespace llvm;
 using namespace llvm::orc;
-#if defined(__APPLE__) && defined(__aarch64__)
+#if (defined(__APPLE__) && defined(__aarch64__)) || (defined(_WIN32) && defined(_M_X64))
 typedef orc::ObjectLinkingLayer ObjLayerT;
 #else
 typedef orc::RTDyldObjectLinkingLayer ObjLayerT;
@@ -112,21 +112,15 @@ class JITSessionCPU : public JITSession {
                 DataLayout DL)
       : JITSession(tlctx, config),
         es_(std::move(EPC)),
-#if defined(__APPLE__) && defined(__aarch64__)
+#if (defined(__APPLE__) && defined(__aarch64__)) || (defined(_WIN32) && defined(_M_X64))
+        // JITLink uses the executor's InProcessMemoryManager, which allocates one contiguous block per object.
+        // An object can contain code, read-only data, and writable data. Keeping these sections together avoids
+        // overflowing Windows COFF's 32-bit image-relative relocations when the address space is fragmented.
+        // If the block cannot be allocated, JITLink returns an error through the pending lookup. Unlike
+        // SectionMemoryManager's reservation mode, it does not fall back to separate section allocations.
         object_layer_(es_),
 #else
-        object_layer_(es_,
-                      [reserve_alloc = JTMB.getTargetTriple().isOSBinFormatCOFF()](const MemoryBuffer &) {
-                        // This factory runs once per compiled object, which can contain multiple sections: code,
-                        // read-only data, and writable data. By default, the manager can allocate these sections in
-                        // separate memory blocks, reusing spare space where possible. Windows COFF unwind relocations
-                        // use 32-bit offsets from the object's lowest section, so the referenced locations must be
-                        // less than 4 GiB from that base. Fragmentation can place separate allocations farther apart.
-                        // With reserve_alloc=true, LLVM calculates the space needed and reserves one block for all
-                        // sections of the object. A larger contiguous block can be harder to fit in fragmented memory,
-                        // so preserve the default allocation policy for non-COFF targets.
-                        return std::make_unique<SectionMemoryManager>(nullptr, reserve_alloc);
-                      }),
+        object_layer_(es_, [](const MemoryBuffer &) { return std::make_unique<SectionMemoryManager>(); }),
 #endif
         compile_layer_(es_, object_layer_, std::make_unique<ConcurrentIRCompiler>(JTMB)),
         dl_(DL),
