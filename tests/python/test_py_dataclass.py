@@ -4499,8 +4499,7 @@ def test_get_final_value_spec_sig_offline_dynamic_class_is_process_unique():
     process-local and restarts from zero in every process. So the *offline* (cross-process) key for a non-resolvable
     (locally/dynamically created) class also embeds a per-process nonce: its serialized string is unique to this
     process, guaranteeing a dynamic class is a cross-process cache miss (never a wrong reuse of a kernel baked for a
-    distinct class in another worker). The *in-process* (``spec_sig_target=MEM_SPEC_SIG``) key is process-local anyway, so it stays
-    nonce-free."""
+    distinct class in another worker). The memory signature is process-local anyway, so it stays nonce-free."""
     from quadrants.lang._final import final_class_identity as fdf
     from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
 
