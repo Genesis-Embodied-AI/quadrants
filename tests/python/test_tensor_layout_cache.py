@@ -2,7 +2,7 @@
 
 an earlier change plumbed the ``_qd_layout`` slot through ``KernelSpecializationMapper`` specialization signatures,
 making it part of the kernel cache key automatically. This file pins that contract down via direct
-``Kernel.mapper.mapping`` inspection so a future refactor that drops the slot would surface immediately.
+``Kernel._mapper.mapping`` inspection so a future refactor that drops the slot would surface immediately.
 
 Why this matters: if two different layouts shared a single compiled kernel, the AST subscript rewrite would happen
 exactly once (for the layout chosen at first compile time), and subsequent calls with a different layout would either
@@ -51,10 +51,10 @@ def test_two_layouts_produce_two_cache_entries():
     a_swap = _allocate(M, N, layout=(1, 0))
 
     k(a_id)
-    assert len(k._primal.mapper.mapping) == 1
+    assert len(k._primal._mapper.mapping) == 1
 
     k(a_swap)
-    assert len(k._primal.mapper.mapping) == 2
+    assert len(k._primal._mapper.mapping) == 2
 
 
 @test_utils.test(arch=qd.cpu)
@@ -76,7 +76,7 @@ def test_untagged_vs_identity_tagged_are_different_cache_entries():
 
     k(untagged)
     k(identity)
-    keys = list(k._primal.mapper.mapping.keys())
+    keys = list(k._primal._mapper.mapping.keys())
     assert len(keys) == 2
     # Inner tuple shape: (element_type, ndim, needs_grad, boundary, layout)
     layouts = sorted(
@@ -102,9 +102,9 @@ def test_repeat_same_layout_reuses_cache():
     a2 = _allocate(2, 3, layout=(1, 0))
 
     k(a1)
-    assert len(k._primal.mapper.mapping) == 1
+    assert len(k._primal._mapper.mapping) == 1
     k(a2)
-    assert len(k._primal.mapper.mapping) == 1
+    assert len(k._primal._mapper.mapping) == 1
 
 
 # ----------------------------------------------------------------------------
@@ -125,7 +125,7 @@ def test_switching_layouts_does_not_pollute_cache():
     for _ in range(3):
         k(a_id)
         k(a_swap)
-    assert len(k._primal.mapper.mapping) == 2
+    assert len(k._primal._mapper.mapping) == 2
 
 
 # ----------------------------------------------------------------------------
@@ -142,7 +142,7 @@ def test_layout_is_trailing_feature_slot():
 
     a = _allocate(2, 3, layout=(1, 0))
     k(a)
-    keys = list(k._primal.mapper.mapping.keys())
+    keys = list(k._primal._mapper.mapping.keys())
     assert len(keys) == 1
     inner = keys[0][0]
     # (element_type_or_id, ndim, needs_grad, boundary, layout)
@@ -177,8 +177,8 @@ def test_ndim_distinct_in_cache_key():
     k1d(a1)
     k2d(a2)
 
-    assert len(k1d._primal.mapper.mapping) == 1
-    assert len(k2d._primal.mapper.mapping) == 1
+    assert len(k1d._primal._mapper.mapping) == 1
+    assert len(k2d._primal._mapper.mapping) == 1
 
 
 @test_utils.test(arch=qd.cpu)
@@ -264,8 +264,8 @@ def test_compound_layout_offline_cache(backend: qd.Backend, dtype: MatrixType, t
         for layout in layouts:
             # Start each launch with empty in-memory caches and flush the preceding runtime's disk cache.
             qd_init_same_arch(offline_cache=True, src_ll_cache=False, offline_cache_file_path=str(tmp_path))
-            assert not k1._primal.compiled_kernel_data_by_key
-            assert not k1._primal.materialized_kernels
+            assert not k1._primal._compiled_kernel_data_by_key
+            assert not k1._primal._materialized_kernels
 
             x = qd.tensor(dtype, shape, backend=backend, layout=layout)
             # The observation is cumulative, so reset it to check this particular layout's launch.
@@ -299,8 +299,8 @@ def test_compound_layout_fastcache(dtype: MatrixType, tmp_path: Path) -> None:
         for layout in layouts:
             # Start each launch with empty in-memory caches and flush the preceding runtime's disk cache.
             qd_init_same_arch(offline_cache=True, src_ll_cache=True, offline_cache_file_path=str(tmp_path))
-            assert not k1._primal.compiled_kernel_data_by_key
-            assert not k1._primal.materialized_kernels
+            assert not k1._primal._compiled_kernel_data_by_key
+            assert not k1._primal._materialized_kernels
 
             x = qd.tensor(dtype, shape, backend=qd.Backend.NDARRAY, layout=layout)
             k1._primal.src_ll_cache_observations.cache_loaded = False

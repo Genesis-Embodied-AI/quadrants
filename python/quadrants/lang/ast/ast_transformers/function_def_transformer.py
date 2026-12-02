@@ -236,7 +236,7 @@ class FunctionDefTransformer:
         compiling_callable.finalize_rets()
 
         for i in range(len(args.args)):
-            arg_meta = ctx.func.arg_metas[i]
+            arg_meta = ctx.func._arg_metas[i]
             FunctionDefTransformer._bind_kernel_arg_or_nested_dataclass(
                 ctx,
                 arg_meta.name,
@@ -246,10 +246,10 @@ class FunctionDefTransformer:
             )
 
         scalar_members, dataclass_members = collect_runtime_members_from_data_oriented_args(
-            ctx.py_args, ctx.func.arg_metas
+            ctx.py_args, ctx.func._arg_metas
         )
         for arg_idx, path, dataclass_instance in dataclass_members:
-            flat_name = create_flat_name_from_parts([ctx.func.arg_metas[arg_idx].name, *path])
+            flat_name = create_flat_name_from_parts([ctx.func._arg_metas[arg_idx].name, *path])
             if ctx.kernel_compile_context.pruning.enforcing and not ctx.kernel_compile_context.pruning.is_used(
                 ctx.func.func_id, flat_name
             ):
@@ -336,9 +336,9 @@ class FunctionDefTransformer:
             if prune and key not in used_ids:
                 return
             if prune_from_flat_names:
-                if arg_idx < 0 or arg_idx >= len(ctx.func.arg_metas):
+                if arg_idx < 0 or arg_idx >= len(ctx.func._arg_metas):
                     return
-                arg_name = ctx.func.arg_metas[arg_idx].name
+                arg_name = ctx.func._arg_metas[arg_idx].name
                 if not arg_name:
                     return
                 flat = arg_name
@@ -367,7 +367,7 @@ class FunctionDefTransformer:
             launch_info.append((arg_id_vec[0], arg_idx, attr_chain))
 
         assert ctx.py_args is not None
-        for i, arg_meta in enumerate(ctx.func.arg_metas):
+        for i, arg_meta in enumerate(ctx.func._arg_metas):
             anno = arg_meta.annotation
             is_template = anno is annotations.template or isinstance(anno, annotations.template)
             is_tensor_anno = anno is _TensorClass
@@ -476,7 +476,7 @@ class FunctionDefTransformer:
             return None
 
         # BufferView arguments are passed by reference. Dtype validation happens at the kernel boundary
-        # (_kernel_specialization_mapper_hotpath._build_argument_mem_spec_sig), not here — data.arr is an Expr node
+        # (_kernel_specialization_mapper_hotpath._build_argument_mem_spec_sig), not here - data.arr is an Expr node
         # during func compilation, not a real Ndarray.
         if isinstance(argument_type, buffer_view_type.BufferViewType):
             if not isinstance(data, BufferView):
@@ -535,7 +535,7 @@ class FunctionDefTransformer:
         assert isinstance(ctx.func, Func)
         assert ctx.py_args is not None
         for py_arg_i, py_arg in enumerate(ctx.py_args):
-            argument = ctx.func.arg_metas[py_arg_i]
+            argument = ctx.func._arg_metas[py_arg_i]
             FunctionDefTransformer._transform_func_arg(ctx, argument.name, argument.annotation, py_arg)
 
     @staticmethod

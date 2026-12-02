@@ -33,9 +33,9 @@ def test_nested_scalar_aliases(monkeypatch: pytest.MonkeyPatch) -> None:
         data_oriented_obj = DataOriented(shared)
         assert read(data_oriented_obj) == (6 if shared else 3 + 7)
         data_oriented_obj.second.value = 11
-        count = len(read._primal.materialized_kernels)
+        count = len(read._primal._materialized_kernels)
         assert read(data_oriented_obj) == (22 if shared else 3 + 11)
-        assert len(read._primal.materialized_kernels) == count
+        assert len(read._primal._materialized_kernels) == count
 
     def unexpected_walk(args: tuple[object, ...]) -> None:
         raise AssertionError("A warmed call must reuse its cached alias key")
@@ -234,7 +234,7 @@ def test_dataclass_launch_cache(in_data_oriented: bool, frozen: bool, unsafe_has
     state.array[0] = 2
     assert read(arg) == 5
     immutable = frozen or unsafe_hash
-    assert bool(read._primal.launch_context_buffer_cache._launch_ctx_cache) is immutable
+    assert bool(read._primal._launch_context_buffer_cache._launch_ctx_cache) is immutable
     state.array[0] = 7
     if not immutable:
         state.count = 9

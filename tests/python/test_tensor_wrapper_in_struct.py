@@ -146,7 +146,7 @@ def test_mixed_bare_and_wrapper_struct_fields():
 # recompile-avoidance for the whole call. Following the harness used by ``test_src_ll_cache_arg_warnings``: capfd +
 # ``@qd.pure`` makes the warning observable end-to-end.
 #
-# Ndarray-only — fastcache exercises the dataclass walker (``build_dataclass_disk_spec_sig``) for this struct shape; the
+# Ndarray-only - fastcache exercises the dataclass walker (``build_dataclass_disk_spec_sig``) for this struct shape; the
 # data_oriented walker has its own per-field code path which is exercised transitively by the dataclass test via the
 # same ``build_argument_disk_spec_sig`` recursion.
 # ----------------------------------------------------------------------------
@@ -205,7 +205,7 @@ def test_struct_wrapper_field_shares_cache_with_bare():
     bare = qd.ndarray(qd.i32, (2,))
     wrapped = qd.Tensor(bare)
 
-    cache = k._primal.materialized_kernels
+    cache = k._primal._materialized_kernels
 
     k(State(a=bare))
     n_after_bare = len(cache)
