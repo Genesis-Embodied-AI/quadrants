@@ -3,6 +3,12 @@
 #include <memory>
 
 #ifdef QD_WITH_LLVM
+#ifdef _WIN32
+#ifndef _M_X64
+#error "Windows JITLink requires an x64 target; Windows ARM64 and x86 are not supported."
+#endif
+#endif
+
 #include "llvm/Analysis/TargetTransformInfo.h"
 #include "llvm/ADT/StringRef.h"
 #include "llvm/ExecutionEngine/ExecutionEngine.h"
@@ -14,7 +20,7 @@
 #include "llvm/ExecutionEngine/Orc/IRCompileLayer.h"
 #include "llvm/ExecutionEngine/Orc/IRTransformLayer.h"
 // From https://github.com/JuliaLang/julia/pull/43664
-#if defined(__APPLE__) && defined(__aarch64__)
+#if (defined(__APPLE__) && defined(__aarch64__)) || defined(_WIN32)
 #include "llvm/ExecutionEngine/Orc/ObjectLinkingLayer.h"
 #else
 #include "llvm/ExecutionEngine/Orc/RTDyldObjectLinkingLayer.h"
@@ -55,7 +61,7 @@ namespace quadrants::lang {
 #ifdef QD_WITH_LLVM
 using namespace llvm;
 using namespace llvm::orc;
-#if defined(__APPLE__) && defined(__aarch64__)
+#if (defined(__APPLE__) && defined(__aarch64__)) || defined(_WIN32)
 typedef orc::ObjectLinkingLayer ObjLayerT;
 #else
 typedef orc::RTDyldObjectLinkingLayer ObjLayerT;
@@ -76,6 +82,63 @@ std::pair<JITTargetMachineBuilder, llvm::DataLayout> get_host_target_info() {
 }
 
 class JITSessionCPU;
+
+#if defined(_WIN32)
+// This plugin finds the allocated block with the lowest memory address in a single compiled object and assigns
+// its address to the object's unresolved __ImageBase symbol. The symbol is then resolved and local to this object.
+//
+// COFF relocations use __ImageBase as the origin of their 32-bit offsets. Each JIT object needs its own origin,
+// rather than the base of the Python executable or a previously linked object.
+class COFFImageBasePlugin : public ObjectLinkingLayer::Plugin {
+ public:
+  void modifyPassConfig(MaterializationResponsibility &,
+                        jitlink::LinkGraph &,
+                        jitlink::PassConfiguration &config) override {
+    // This registered pass runs after addresses are assigned, but before external symbol lookup and relocation.
+
+    config.PostAllocationPasses.push_back([](jitlink::LinkGraph &graph) -> Error {
+      auto *image_base = graph.findExternalSymbolByName(graph.intern("__ImageBase"));
+      if (!image_base)
+        return Error::success();
+
+      auto first_block = get_first_allocated_block(graph);
+      if (!first_block)
+        return first_block.takeError();
+
+      // Resolve __ImageBase symbol, and make local.
+      // makeAbsolute also makes the symbol local, so it cannot conflict with another object's image base.
+      graph.makeAbsolute(*image_base, (*first_block)->getAddress());
+      return Error::success();
+    });
+  }
+
+  Error notifyFailed(MaterializationResponsibility &) override {
+    // Success means the plugin handled the notification successfully, not that linking succeeded.
+    // The original linking error still propagates.
+    return Error::success();
+  }
+  Error notifyRemovingResources(JITDylib &, ResourceKey) override {
+    return Error::success();
+  }
+  void notifyTransferringResources(JITDylib &, ResourceKey, ResourceKey) override {
+  }
+
+ private:
+  // Return the allocated block with the lowest memory address, or an error if the graph has no allocated blocks.
+  static Expected<jitlink::Block *> get_first_allocated_block(jitlink::LinkGraph &graph) {
+    jitlink::Block *first_block = nullptr;
+    for (auto *block : graph.blocks()) {
+      if (block->getSection().getMemLifetime() == MemLifetime::NoAlloc)
+        continue;
+      if (!first_block || block->getAddress() < first_block->getAddress())
+        first_block = block;
+    }
+    if (!first_block)
+      return make_error<StringError>("COFF object has no allocated block for __ImageBase", inconvertibleErrorCode());
+    return first_block;
+  }
+};
+#endif
 
 class JITModuleCPU : public JITModule {
  private:
@@ -103,7 +166,6 @@ class JITSessionCPU : public JITSession {
   std::mutex mut_;
   std::vector<llvm::orc::JITDylib *> all_libs_;
   int module_counter_;
-  SectionMemoryManager *memory_manager_;
 
  public:
   JITSessionCPU(QuadrantsLLVMContext *tlctx,
@@ -113,21 +175,24 @@ class JITSessionCPU : public JITSession {
                 DataLayout DL)
       : JITSession(tlctx, config),
         execution_session_(std::move(execution_process_control)),
-#if defined(__APPLE__) && defined(__aarch64__)
+#if (defined(__APPLE__) && defined(__aarch64__)) || defined(_WIN32)
+        // JITLink uses the executor's InProcessMemoryManager, which allocates one contiguous block per object.
+        // An object can contain code, read-only data, and writable data. Keeping these sections together avoids
+        // overflowing Windows COFF's 32-bit image-relative relocations when the address space is fragmented.
+        // If the block cannot be allocated, JITLink returns an error through the pending lookup. Unlike
+        // SectionMemoryManager's reservation mode, it does not fall back to separate section allocations.
         object_layer_(execution_session_),
 #else
         object_layer_(execution_session_,
-                      [&](const MemoryBuffer &) {
-                        auto smgr = std::make_unique<SectionMemoryManager>();
-                        memory_manager_ = smgr.get();
-                        return smgr;
-                      }),
+                      [](const MemoryBuffer &) { return std::make_unique<SectionMemoryManager>(); }),
 #endif
         compile_layer_(execution_session_, object_layer_, std::make_unique<ConcurrentIRCompiler>(JTMB)),
         data_layout_(DL),
         mangle_(execution_session_, this->data_layout_),
-        module_counter_(0),
-        memory_manager_(nullptr) {
+        module_counter_(0) {
+#if defined(_WIN32)
+    object_layer_.addPlugin(std::make_unique<COFFImageBasePlugin>());
+#endif
 #if defined(__linux__) && defined(__aarch64__)
     // On ELF-based targets LLVM's ORC JIT expects the object layer to claim
     // responsibility for every symbol emitted by the module. Without this the
@@ -147,8 +212,6 @@ class JITSessionCPU : public JITSession {
 
   ~JITSessionCPU() override {
     std::lock_guard<std::mutex> _(mut_);
-    if (memory_manager_)
-      memory_manager_->deregisterEHFrames();
     if (auto Err = execution_session_.endSession())
       execution_session_.reportError(std::move(Err));
   }
@@ -183,8 +246,11 @@ class JITSessionCPU : public JITSession {
 #else
     auto symbol = execution_session_.lookup(all_libs_, execution_session_.intern(Name));
 #endif
-    if (!symbol)
-      QD_ERROR("Function \"{}\" not found", Name);
+    if (!symbol) {
+      // Lookup returned an error rather than a function address.
+      auto error = llvm::toString(symbol.takeError());
+      QD_ERROR("Failed to look up CPU function \"{}\": {}", Name, error);
+    }
     return symbol->getAddress().toPtr<void *>();
   }
 
@@ -195,8 +261,11 @@ class JITSessionCPU : public JITSession {
 #else
     auto symbol = execution_session_.lookup({lib}, execution_session_.intern(Name));
 #endif
-    if (!symbol)
-      QD_ERROR("Function \"{}\" not found", Name);
+    if (!symbol) {
+      // Lookup returned an error rather than a function address.
+      auto error = llvm::toString(symbol.takeError());
+      QD_ERROR("Failed to look up CPU function \"{}\": {}", Name, error);
+    }
     return symbol->getAddress().toPtr<void *>();
   }
 };
