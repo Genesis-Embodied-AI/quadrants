@@ -3760,7 +3760,8 @@ def test_final_field_on_non_frozen_dataclass_is_rejected():
 
 @test_utils.test()
 def test_mutable_ancestor_of_nested_final_field_is_rejected():
-    """Every dataclass on the path down to a ``Final`` leaf must be non-reassignable, not just its direct carrier.
+    """
+    Every dataclass on the path down to a ``Final`` leaf must be non-reassignable, not just its direct carrier.
 
     A frozen ``Inner`` holding ``n: Final[int]`` protects ``inner.n``, but a mutable ``Outer`` holding ``child: Inner``
     still allows ``outer.child = Inner(n=9)``. ``KernelSpecializationMapper.build_kernel_mem_spec_sig`` memoises the

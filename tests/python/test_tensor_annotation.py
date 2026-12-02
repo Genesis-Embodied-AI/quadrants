@@ -246,7 +246,8 @@ def test_tensor_slot_later_wrapper_uses_impl_identity_cache():
 
 @test_utils.test()
 def test_none_argument_populates_specialization_signature_cache():
-    """A ``None`` in a ``qd.Tensor`` slot must land in the template mapper's specialization signature cache.
+    """
+    A ``None`` in a ``qd.Tensor`` slot must land in the template mapper's specialization signature cache.
 
     ``KernelSpecializationMapper.build_kernel_mem_spec_sig`` skips ``weakref``-tracking any argument whose type is in
     ``_primitive_types``.

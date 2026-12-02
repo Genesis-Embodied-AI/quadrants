@@ -1,4 +1,5 @@
-"""Kernel-side tests for the ``qd.Tensor`` wrapper.
+"""
+Kernel-side tests for the ``qd.Tensor`` wrapper.
 
 Pins two contracts:
 
@@ -8,10 +9,10 @@ Pins two contracts:
    ``id``-based hashes.
 
 2. **Functional equivalence.** A kernel called with a wrapper must read and write the same memory as the same kernel
-   called with the bare impl, on both backends. No data corruption, no shape confusion.
+called with the bare impl, on both backends. No data corruption, no shape confusion.
 
-``qd.tensor()`` returns wrappers, so to construct a *bare* impl for these tests we drop down to
-``qd.field`` / ``qd.ndarray`` directly. Wrapping then goes through ``qd.Tensor(impl)``.
+``qd.tensor()`` returns wrappers, so to construct a *bare* impl for these tests we drop down to ``qd.field`` /
+``qd.ndarray`` directly. Wrapping then goes through ``qd.Tensor(impl)``.
 """
 
 import pytest
