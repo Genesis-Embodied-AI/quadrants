@@ -37,6 +37,8 @@ struct ForLoopConfig {
   // tasks by their `checkpoint_id` and wrap each group in an IF conditional node.
   int checkpoint_id{-1};
   std::string loop_name{""};
+  // Registers per thread that the GPU kernel of this loop may use (`qd.loop_config(max_registers=...)`), 0 for no cap.
+  int max_registers{0};
 };
 
 #define QD_DEFINE_CLONE_FOR_FRONTEND_IR                                           \
@@ -216,6 +218,7 @@ class FrontendForStmt : public Stmt {
   int graph_do_while_level_id{-1};
   int checkpoint_id{-1};
   std::string loop_name;
+  int max_registers{0};
 
   FrontendForStmt(const ExprGroup &loop_vars,
                   SNode *snode,
@@ -938,6 +941,7 @@ class ASTBuilder {
       config.graph_do_while_level_id = -1;
       config.checkpoint_id = -1;
       config.loop_name.clear();
+      config.max_registers = 0;
     }
   };
 
@@ -1087,6 +1091,10 @@ class ASTBuilder {
 
   void set_loop_name(const std::string &loop_name) {
     for_loop_dec_.config.loop_name = loop_name;
+  }
+
+  void set_max_registers(int max_registers) {
+    for_loop_dec_.config.max_registers = max_registers;
   }
 
   void insert_snode_access_flag(SNodeAccessFlag v, const Expr &field) {

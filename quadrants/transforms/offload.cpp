@@ -199,6 +199,7 @@ class Offloader {
         offloaded->graph_do_while_level_id = s->graph_do_while_level_id;
         offloaded->checkpoint_id = s->checkpoint_id;
         offloaded->loop_name = s->loop_name;
+        offloaded->max_registers = s->max_registers;
         root_block->insert(std::move(offloaded));
       } else if (auto st = stmt->cast<StructForStmt>()) {
         GraphRegionTag pre_for_tag{st->graph_do_while_level_id, st->stream_parallel_group_id};
@@ -225,6 +226,7 @@ class Offloader {
         offloaded->minor_relation_types = std::move(st->minor_relation_types);
         offloaded->mem_access_opt = st->mem_access_opt;
         offloaded->graph_do_while_level_id = st->graph_do_while_level_id;
+        offloaded->max_registers = st->max_registers;
         root_block->insert(std::move(offloaded));
       } else {
         push_serial_statement(std::move(stmt));
@@ -319,6 +321,7 @@ class Offloader {
     offloaded_struct_for->graph_do_while_level_id = for_stmt->graph_do_while_level_id;
     offloaded_struct_for->checkpoint_id = for_stmt->checkpoint_id;
     offloaded_struct_for->loop_name = for_stmt->loop_name;
+    offloaded_struct_for->max_registers = for_stmt->max_registers;
 
     root_block->insert(std::move(offloaded_struct_for));
   }

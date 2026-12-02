@@ -3257,7 +3257,7 @@ LLVMCompiledTask TaskCodeGenLLVM::run_compilation() {
     for (const auto &task : offloaded_tasks) {
       llvm::Function *func = module->getFunction(task.name);
       QD_ASSERT(func);
-      tlctx->mark_function_as_cuda_kernel(func, task.block_dim);
+      tlctx->mark_function_as_cuda_kernel(func, task.block_dim, task.max_registers);
     }
   } else if (compile_config.arch == Arch::amdgpu) {
     for (const auto &task : offloaded_tasks) {
