@@ -41,7 +41,9 @@ from quadrants._tensor import (
 )
 from quadrants._tensor_wrapper import _TENSOR_WRAPPER_TYPES
 from quadrants._tensor_wrapper import Tensor as _TensorClass
-from quadrants.lang._final.final_constant_values import final_scalar_key
+from quadrants.lang._final.final_constant_values import (
+    validate_value_for_final_field_and_get_key,
+)
 from quadrants.lang._final.final_dataclass_fields import (
     final_field_names,
     subtree_has_final_fields,
@@ -80,10 +82,11 @@ AnnotationType = Union[
 
 
 def annotation_has_final_subtree(annotation: Any) -> bool:
-    """True iff ``annotation`` is a dataclass type whose transitive subtree declares a ``Final`` field. The ``_FIELDS``
-    probe is needed because ``subtree_has_final_fields`` would raise on the non-dataclass annotation shapes a kernel
-    arg can carry. ``KernelSpecializationMapper.lookup`` uses it to disable its instance-keyed cache for a Final-bearing
-    mapper.
+    """
+    True iff ``annotation`` is a dataclass type whose transitive subtree declares a ``Final`` field. The ``_FIELDS``
+    probe is needed because ``subtree_has_final_fields`` would raise on the non-dataclass annotation shapes a kernel arg
+    can carry. ``KernelSpecializationMapper.build_kernel_specialization_signature`` uses it to disable its
+    instance-keyed cache for a Final-bearing mapper.
     """
     return getattr(annotation, _FIELDS, None) is not None and subtree_has_final_fields(annotation)
 
@@ -91,11 +94,10 @@ def annotation_has_final_subtree(annotation: Any) -> bool:
 _ExprCxx = _qd_core.ExprCxx
 _composite_mutable_types = {list, dict, set}
 # ``type(None)`` belongs here so ``None`` arguments are treated like other primitives and excluded from the
-# weakref-based specialization signature cache tracker in ``KernelSpecializationMapper.lookup``: ``weakref.ref(None)``
-# raises
-# ``TypeError``, and ``None`` is an immortal singleton that never needs lifetime tracking. Without it, the
-# specialization signature cache entry for a ``None`` argument is dropped and every such launch re-runs full
-# specialization signature extraction.
+# weakref-based specialization signature cache tracker in
+# ``KernelSpecializationMapper.build_kernel_specialization_signature``: ``weakref.ref(None)`` raises ``TypeError``, and
+# ``None`` is an immortal singleton that never needs lifetime tracking. Without it, the specialization signature cache
+# entry for a ``None`` argument is dropped and every such launch re-runs full specialization signature extraction.
 _primitive_types = {int, float, bool, type(None)}
 _np_ndarray = np.ndarray
 
@@ -303,7 +305,7 @@ def _build_argument_specialization_signature(
             # the live ``weakref`` alone is too coarse: same instance with ``state.x = other_ndarray`` of a different
             # dtype/ndim would re-use the previously-compiled kernel, which was specialised for the old shape. Walk the
             # reachable ndarrays and prepend their shape descriptors so dtype/ndim changes trigger re-specialisation.
-            # Mirrors what the dataclass branch below does via ``annotation_fields``.
+            # Mirrors what the dataclass branch below does via ``dataclass_fields``.
             #
             # Containers with no ndarrays keep the original short-path (one spec per instance via weakref) so this is
             # a no-op for the existing data_oriented + qd.field workloads (genesis field-backend).
@@ -401,8 +403,8 @@ def _build_argument_specialization_signature(
             element_type = arg.dtype
         return element_type, len(shape) - len(element_shape), needs_grad, annotation.boundary, None
     # Inlining `dataclasses.is_dataclass` and `dataclasess.fields`, which are very slow due to extra runtime checks
-    annotation_fields = getattr(annotation, _FIELDS, None)
-    if annotation_fields is not None:
+    dataclass_fields = getattr(annotation, _FIELDS, None)
+    if dataclass_fields is not None:
         # Some dataclasses may be declared as "frozen", which means that changing pointers of fields is not allowed.
         # This property is sufficient to guarantee that its quadrants "key" will never change and therefore can be stored
         # as a static attribute, much like its hash which is computed once and for all during instantiation.
@@ -433,7 +435,7 @@ def _build_argument_specialization_signature(
         final_names = final_field_names(annotation)
         if final_names:
             key_parts = []
-            for field in annotation_fields.values():
+            for field in dataclass_fields.values():
                 if field._field_type is not _FIELD:
                     continue
                 field_value = getattr(arg, field.name)
@@ -449,9 +451,8 @@ def _build_argument_specialization_signature(
                             f"value compiles a separate kernel. Drop the ``Final`` to make it an ordinary runtime "
                             f"field, or unset ``raise_on_templated_floats``."
                         )
-                    # ``live=True``: in-process key, so a subclass/enum is keyed by class identity. The offline
-                    # fastcache passes ``live=False`` (see ``final_scalar_key`` / ``args_hasher``).
-                    key_parts.append(final_scalar_key(field_value, live=True))
+                    # ``live=True``: in-process key, so a subclass/enum is keyed by class identity.
+                    key_parts.append(validate_value_for_final_field_and_get_key(field_value, live=True))
                 else:
                     key_parts.append(
                         _build_argument_specialization_signature(
@@ -471,7 +472,7 @@ def _build_argument_specialization_signature(
                         field.type,
                         create_flat_name(arg_name, field.name),
                     )
-                    for field in annotation_fields.values()
+                    for field in dataclass_fields.values()
                     if field._field_type is _FIELD
                 ]
             )
