@@ -1,38 +1,33 @@
-"""Two-level fastcache key derivation and persistence.
+"""
+Two-level fastcache key derivation and persistence.
 
-Two-level cache
----------------
-Pruning information, already produced during compile, is exposed as a first-class lookup so the args hash can walk
-*only* the paths the kernel reads:
+Two-level cache --------------- Pruning information, already produced during compile, is exposed as a first-class lookup
+so the args hash can walk *only* the paths the kernel reads:
 
-  - L1 (this module's ``make_source_config_key`` + ``load_pruning_info`` / ``store_pruning_info``): keyed by
-    source+config only (no args). Stores ``PruningInfo`` - the set of kernel-accessed flat names (e.g.
-    ``__qd_state__qd_x``) plus the ``graph_do_while_levels`` table (also a kernel-source property). The flat-name set
-    is the *union* over every specialization compiled so far, not the reads of one specialization - see "Pruning is
-    per-specialization" below.
+- L1 (this module's ``make_source_config_key`` + ``load_pruning_info`` / ``store_pruning_info``): keyed by source+config
+only (no args). Stores ``PruningInfo`` - the set of kernel-accessed flat names (e.g. ``__qd_state__qd_x``) plus the
+``graph_do_while_levels`` table (also a kernel-source property). The flat-name set is the *union* over every
+specialization compiled so far, not the reads of one specialization - see "Pruning is per-specialization" below.
 
-  - L2 (``make_full_cache_key`` + ``load_full`` / ``store_full``): keyed by L1 key + the *narrow* args hash computed
-    with pruning info from L1. Stores the C++ ``frontend_cache_key`` that names the compiled artifact.
+- L2 (``make_full_cache_key`` + ``load_full`` / ``store_full``): keyed by L1 key + the *narrow* args hash computed with
+pruning info from L1. Stores the C++ ``frontend_cache_key`` that names the compiled artifact.
 
 Lookup flow on a warm call: L1 lookup -> narrow args hash (paths from L1) -> L2 lookup -> load artifact.
 
 Cold compile flow: L1 miss -> cold compile (pass 0 + pass 1) -> store L1 -> compute narrow args hash -> store L2.
 
-Safety implication
-------------------
-A kernel-unused path's contents (any type, including unrecognised tensor-likes) is *guaranteed* not to affect kernel
-codegen, so dropping it from the hash is correct by construction. Paths the kernel *does* read still go through
-``args_hasher.stringify_obj_type``; if it encounters an unrecognised type at such a path it fails the call's fastcache
-loudly (one-shot ``[FASTCACHE][UNKNOWN_TYPE]`` warning identifying the offending ``type(v).__qualname__``), so a missed
-type registration is impossible to miss and cannot serve stale cached results.
+Safety implication ------------------ A kernel-unused path's contents (any type, including unrecognised tensor-likes) is
+*guaranteed* not to affect kernel codegen, so dropping it from the hash is correct by construction. Paths the kernel
+*does* read still go through ``args_hasher.build_argument_disk_spec_sig``; if it encounters an unrecognised type at such
+a path it fails the call's fastcache loudly (one-shot ``[FASTCACHE][UNKNOWN_TYPE]`` warning identifying the offending
+``type(v).__qualname__``), so a missed type registration is impossible to miss and cannot serve stale cached results.
 
-Pruning is per-specialization
------------------------------
-Which paths a kernel reads is not a source+config property: ``qd.static(state.flag)`` can make one specialization
-read ``state.x`` and another read ``state.y``. One L1 entry is shared by all of them, so it holds the union of their
-paths and every L2 key is derived from that union. The invariant this buys: a stored L2 entry's key covers every path
-the specialization it names reads, so a dtype / ndim / baked-value change at any of them changes the key. The cost is
-over-invalidation - a path read by one specialization enters its siblings' keys too.
+Pruning is per-specialization ----------------------------- Which paths a kernel reads is not a source+config property:
+``qd.static(state.flag)`` can make one specialization read ``state.x`` and another read ``state.y``. One L1 entry is
+shared by all of them, so it holds the union of their paths and every L2 key is derived from that union. The invariant
+this buys: a stored L2 entry's key covers every path the specialization it names reads, so a dtype / ndim / baked-value
+change at any of them changes the key. The cost is over-invalidation - a path read by one specialization enters its
+siblings' keys too.
 """
 
 import importlib
@@ -152,12 +147,14 @@ def make_source_config_key(kernel_source_info: FunctionSourceInfo) -> str:
     )
 
 
-def make_full_cache_key(source_config_key: str, narrow_args_hash: str) -> str:
+def make_full_cache_key(source_config_key: str, pruned_args_disk_spec_sig: str) -> str:
     """Build the L2 cache key from the L1 key + narrow args hash. See module docstring."""
-    return hash_iterable_strings((_L2_MARKER, source_config_key, narrow_args_hash, _CACHE_VALUE_SCHEMA_VERSION))
+    return hash_iterable_strings(
+        (_L2_MARKER, source_config_key, pruned_args_disk_spec_sig, _CACHE_VALUE_SCHEMA_VERSION)
+    )
 
 
-def compute_narrow_args_hash(
+def build_pruned_args_disk_spec_sig(
     raise_on_templated_floats: bool,
     kernel_source_info: FunctionSourceInfo,
     args: Sequence[Any],
@@ -167,9 +164,11 @@ def compute_narrow_args_hash(
     """Compute the args hash narrowed by ``pruning_paths`` (or wide if ``pruning_paths is None``), or ``None`` if an
     unsupported type forces fastcache off for this call.
     """
-    args_hash = args_hasher.hash_args(raise_on_templated_floats, args, arg_metas, pruning_paths=pruning_paths)
-    if isinstance(args_hash, FastcacheSkip):
-        if args_hash is FastcacheSkip.WARN:
+    args_disk_spec_sig = args_hasher.build_arguments_disk_spec_sig(
+        raise_on_templated_floats, args, arg_metas, pruning_paths=pruning_paths
+    )
+    if isinstance(args_disk_spec_sig, FastcacheSkip):
+        if args_disk_spec_sig is FastcacheSkip.WARN:
             # the bit in caps at start should not be modified without modifying corresponding text
             # freetext bit can be freely modified
             _logging.warn(
@@ -177,7 +176,7 @@ def compute_narrow_args_hash(
                 "fast cached, because one or more parameter types were invalid"
             )
         return None
-    return args_hash
+    return args_disk_spec_sig
 
 
 class L1CacheValue(BaseModel):
@@ -279,15 +278,15 @@ def persist_l1_and_set_l2_key(
         )
         fast_checksum = None
     if fast_checksum is None:
-        narrow_args_hash = compute_narrow_args_hash(
+        pruned_args_disk_spec_sig = build_pruned_args_disk_spec_sig(
             raise_on_templated_floats,
             kernel_source_info,
             py_args,
             arg_metas,
             key_paths,
         )
-        if narrow_args_hash is not None:
-            return make_full_cache_key(l1_key, narrow_args_hash), not had_checksum
+        if pruned_args_disk_spec_sig is not None:
+            return make_full_cache_key(l1_key, pruned_args_disk_spec_sig), not had_checksum
     return fast_checksum, False
 
 
