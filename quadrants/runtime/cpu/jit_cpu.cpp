@@ -95,10 +95,10 @@ class JITModuleCPU : public JITModule {
 
 class JITSessionCPU : public JITSession {
  private:
-  ExecutionSession es_;
+  ExecutionSession execution_session_;
   ObjLayerT object_layer_;
   IRCompileLayer compile_layer_;
-  DataLayout dl_;
+  DataLayout data_layout_;
   MangleAndInterner mangle_;
   std::mutex mut_;
   std::vector<llvm::orc::JITDylib *> all_libs_;
@@ -107,25 +107,25 @@ class JITSessionCPU : public JITSession {
 
  public:
   JITSessionCPU(QuadrantsLLVMContext *tlctx,
-                std::unique_ptr<ExecutorProcessControl> EPC,
+                std::unique_ptr<ExecutorProcessControl> execution_process_control,
                 const CompileConfig &config,
                 JITTargetMachineBuilder JTMB,
                 DataLayout DL)
       : JITSession(tlctx, config),
-        es_(std::move(EPC)),
+        execution_session_(std::move(execution_process_control)),
 #if defined(__APPLE__) && defined(__aarch64__)
-        object_layer_(es_),
+        object_layer_(execution_session_),
 #else
-        object_layer_(es_,
+        object_layer_(execution_session_,
                       [&](const MemoryBuffer &) {
                         auto smgr = std::make_unique<SectionMemoryManager>();
                         memory_manager_ = smgr.get();
                         return smgr;
                       }),
 #endif
-        compile_layer_(es_, object_layer_, std::make_unique<ConcurrentIRCompiler>(JTMB)),
-        dl_(DL),
-        mangle_(es_, this->dl_),
+        compile_layer_(execution_session_, object_layer_, std::make_unique<ConcurrentIRCompiler>(JTMB)),
+        data_layout_(DL),
+        mangle_(execution_session_, this->data_layout_),
         module_counter_(0),
         memory_manager_(nullptr) {
 #if defined(__linux__) && defined(__aarch64__)
@@ -149,22 +149,23 @@ class JITSessionCPU : public JITSession {
     std::lock_guard<std::mutex> _(mut_);
     if (memory_manager_)
       memory_manager_->deregisterEHFrames();
-    if (auto Err = es_.endSession())
-      es_.reportError(std::move(Err));
+    if (auto Err = execution_session_.endSession())
+      execution_session_.reportError(std::move(Err));
   }
 
   DataLayout get_data_layout() override {
-    return dl_;
+    return data_layout_;
   }
 
   JITModule *add_module(std::unique_ptr<llvm::Module> M, int max_reg, bool /*cache*/ = false) override {
     QD_ASSERT(max_reg == 0);  // No need to specify max_reg on CPUs
     QD_ASSERT(M);
     std::lock_guard<std::mutex> _(mut_);
-    auto dylib_expect = es_.createJITDylib(fmt::format("{}", module_counter_));
+    auto dylib_expect = execution_session_.createJITDylib(fmt::format("{}", module_counter_));
     QD_ASSERT(dylib_expect);
     auto &dylib = dylib_expect.get();
-    dylib.addGenerator(cantFail(llvm::orc::DynamicLibrarySearchGenerator::GetForCurrentProcess(dl_.getGlobalPrefix())));
+    dylib.addGenerator(
+        cantFail(llvm::orc::DynamicLibrarySearchGenerator::GetForCurrentProcess(data_layout_.getGlobalPrefix())));
     auto *thread_safe_context = this->tlctx_->get_this_thread_thread_safe_context();
     cantFail(compile_layer_.add(dylib, llvm::orc::ThreadSafeModule(std::move(M), *thread_safe_context)));
     all_libs_.push_back(&dylib);
@@ -178,9 +179,9 @@ class JITSessionCPU : public JITSession {
   void *lookup(const std::string Name) override {
     std::lock_guard<std::mutex> _(mut_);
 #ifdef __APPLE__
-    auto symbol = es_.lookup(all_libs_, mangle_(Name));
+    auto symbol = execution_session_.lookup(all_libs_, mangle_(Name));
 #else
-    auto symbol = es_.lookup(all_libs_, es_.intern(Name));
+    auto symbol = execution_session_.lookup(all_libs_, execution_session_.intern(Name));
 #endif
     if (!symbol)
       QD_ERROR("Function \"{}\" not found", Name);
@@ -190,9 +191,9 @@ class JITSessionCPU : public JITSession {
   void *lookup_in_module(JITDylib *lib, const std::string Name) {
     std::lock_guard<std::mutex> _(mut_);
 #ifdef __APPLE__
-    auto symbol = es_.lookup({lib}, mangle_(Name));
+    auto symbol = execution_session_.lookup({lib}, mangle_(Name));
 #else
-    auto symbol = es_.lookup({lib}, es_.intern(Name));
+    auto symbol = execution_session_.lookup({lib}, execution_session_.intern(Name));
 #endif
     if (!symbol)
       QD_ERROR("Function \"{}\" not found", Name);
@@ -209,9 +210,10 @@ std::unique_ptr<JITSession> create_llvm_jit_session_cpu(QuadrantsLLVMContext *tl
                                                         Arch arch) {
   QD_ASSERT(arch_is_cpu(arch));
   auto target_info = get_host_target_info();
-  auto EPC = SelfExecutorProcessControl::Create();
-  QD_ASSERT(EPC);
-  return std::make_unique<JITSessionCPU>(tlctx, std::move(*EPC), config, target_info.first, target_info.second);
+  auto execution_process_control = SelfExecutorProcessControl::Create();
+  QD_ASSERT(execution_process_control);
+  return std::make_unique<JITSessionCPU>(tlctx, std::move(*execution_process_control), config, target_info.first,
+                                         target_info.second);
 }
 
 }  // namespace quadrants::lang
