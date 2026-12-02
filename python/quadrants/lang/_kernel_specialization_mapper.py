@@ -20,10 +20,10 @@ from ._kernel_types import ArgsHash
 from ._optional_annotation import OPTIONAL_ABSENT
 
 # Whether an arg of this class contributes to the args_hash ndarray-id walk in
-# ``KernelSpecializationMapper.build_kernel_mem_spec_sig``. Only the decision is per class; the paths
-# themselves must stay per instance, since a @qd.data_oriented class can have a different attribute structure per
-# instance (Genesis ``DataManager``). Weak keys avoid retaining user classes and their kernels, which can keep the
-# runtime alive during shutdown.
+# ``KernelSpecializationMapper.build_kernel_mem_spec_sig``. Only the decision is per class; the paths themselves must
+# stay per instance, since a @qd.data_oriented class can have a different attribute structure per instance (Genesis
+# ``DataManager``). Weak keys avoid retaining user classes and their kernels, which can keep the runtime alive during
+# shutdown.
 _class_needs_ndarray_member_walk: WeakKeyDictionary[type, object] = WeakKeyDictionary()
 _SKIP = object()
 _PER_INSTANCE = object()
@@ -62,8 +62,8 @@ class KernelSpecializationMapper:
         self._mapping_cache: dict[ArgsHash, tuple[tuple[int, MemSpecSig], list[ReferenceType]]] = {}
         self._prog_weakref: ReferenceType[Program] | None = None
         # Whether a Final-bearing argument disables the instance-keyed ``_mapping_cache`` (see
-        # ``annotation_has_final_subtree``). Computed lazily on first ``build_kernel_mem_spec_sig`` so its
-        # ``Final`` validation runs then.
+        # ``annotation_has_final_subtree``). Computed lazily on first ``build_kernel_mem_spec_sig`` so its ``Final``
+        # validation runs then.
         self._args_have_final_fields: bool | None = None
 
     def _build_argument_mem_spec_sigs(self, raise_on_templated_floats: bool, py_args: tuple[Any, ...]) -> MemSpecSig:
@@ -139,8 +139,8 @@ class KernelSpecializationMapper:
         if nd_ids:
             args_hash = args_hash + tuple(nd_ids)
         # A Final-bearing argument disables this cache: serving a prior ``(count, mem_spec_sig)`` would skip
-        # ``_build_argument_mem_spec_sigs()`` and
-        # its per-launch ``get_final_value_spec_sig`` revalidation. Final-free mappers are unaffected.
+        # ``_build_argument_mem_spec_sigs()`` and its per-launch ``get_final_value_spec_sig`` revalidation. Final-free
+        # mappers are unaffected.
         cache_disabled = self._args_have_final_fields
         if cache_disabled is None:
             cache_disabled = self._args_have_final_fields = any(

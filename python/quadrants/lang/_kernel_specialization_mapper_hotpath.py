@@ -1,10 +1,10 @@
 # pyright: reportAttributeAccessIssue=false
 
 """
-This function '_build_argument_mem_spec_sig' is called so often during physics simulation with Genesis that
-it becomes a major bottleneck for simple scenes running faster than 10M FPS. In practice, it adds about 100% overhead
-when running 20M FPS, and things get worst as FPS increases. At this scale, it is necessary to chase not just us
-(microseconds) but also ns (nanoseconds). This requires special optimization technics, to name a few:
+This function '_build_argument_mem_spec_sig' is called so often during physics simulation with Genesis that it becomes a
+major bottleneck for simple scenes running faster than 10M FPS. In practice, it adds about 100% overhead when running
+20M FPS, and things get worst as FPS increases. At this scale, it is necessary to chase not just us (microseconds) but
+also ns (nanoseconds). This requires special optimization technics, to name a few:
 * Avoid attribute lookup as much as possible, indirectly for submodules, instance methods and class attributes.
 * Do not define local-scope function, because the definition itself is costly, and called methods that are not in
   global scope is slowe
@@ -81,10 +81,9 @@ AnnotationType = Union[
 
 def annotation_has_final_subtree(annotation: Any) -> bool:
     """True iff ``annotation`` is a dataclass type whose transitive subtree declares a ``Final`` field. The ``_FIELDS``
-    probe is needed because ``subtree_has_final_fields`` would raise on the non-dataclass annotation shapes a kernel
-    arg can carry. ``KernelSpecializationMapper.build_kernel_mem_spec_sig`` uses it to disable its instance-keyed cache
-    for a Final-bearing
-    mapper.
+    probe is needed because ``subtree_has_final_fields`` would raise on the non-dataclass annotation shapes a kernel arg
+    can carry. ``KernelSpecializationMapper.build_kernel_mem_spec_sig`` uses it to disable its instance-keyed cache for
+    a Final-bearing mapper.
     """
     return getattr(annotation, _FIELDS, None) is not None and subtree_has_final_fields(annotation)
 

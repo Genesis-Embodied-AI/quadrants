@@ -171,8 +171,8 @@ def _build_final_plan(dc_type: type) -> "frozenset[str]":
         final_names.append(field.name)
 
     if final_names and not _rebinding_is_prevented(dc_type):
-        # ``build_kernel_mem_spec_sig`` memoises on ``id(arg)``, so a reassignment after launch one would
-        # reuse the stale kernel.
+        # ``build_kernel_mem_spec_sig`` memoises on ``id(arg)``, so a reassignment after launch one would reuse the
+        # stale kernel.
         raise TypeError(
             f"{dc_type.__name__} has ``Final`` field(s) {sorted(final_names)} but is not frozen. A ``Final`` field's "
             f"value is baked into the compiled kernel, so it must not be reassignable - reassigning it would silently "
