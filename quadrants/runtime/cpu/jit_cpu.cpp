@@ -3,6 +3,12 @@
 #include <memory>
 
 #ifdef QD_WITH_LLVM
+#ifdef _WIN32
+#ifndef _M_X64
+#error "Quadrants Windows JITLink requires an x64 target; Windows ARM64 and x86 are not supported."
+#endif
+#endif
+
 #include "llvm/Analysis/TargetTransformInfo.h"
 #include "llvm/ADT/StringRef.h"
 #include "llvm/ExecutionEngine/ExecutionEngine.h"
