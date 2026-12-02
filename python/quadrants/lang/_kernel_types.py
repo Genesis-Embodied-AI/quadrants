@@ -1,5 +1,5 @@
 from dataclasses import dataclass, field
-from enum import IntEnum
+from enum import Enum, IntEnum, auto
 from typing import TYPE_CHECKING, Callable, NamedTuple, TypeAlias
 
 from quadrants.types.enums import AutodiffMode
@@ -8,6 +8,13 @@ if TYPE_CHECKING:
     from quadrants._lib.core.quadrants_python import CompiledKernelData
     from quadrants.lang._fast_caching.args_hasher import LaunchArgSchemas
     from quadrants.lang.kernel_arguments import ArgMetadata
+
+
+class SpecSigTarget(Enum):
+    """Select whether a specialization signature targets memory or disk caching."""
+
+    MEMORY = auto()
+    DISK = auto()
 
 
 class KernelBatchedArgType(IntEnum):

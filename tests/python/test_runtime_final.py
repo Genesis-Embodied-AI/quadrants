@@ -8,6 +8,7 @@ import numpy as np
 import pytest
 
 import quadrants as qd
+from quadrants.lang._kernel_types import SpecSigTarget
 
 from tests.helpers import test_utils
 
@@ -204,8 +205,8 @@ def test_numpy_final_scalar_is_rejected_when_used(value: object) -> None:
     class Mode(enum.Enum):
         VALUE = value
 
-    for live in (False, True):
+    for spec_sig_target in (SpecSigTarget.DISK, SpecSigTarget.MEMORY):
         with pytest.raises(TypeError, match="NumPy scalars are not supported"):
-            get_final_value_spec_sig(value, live=live)
+            get_final_value_spec_sig(value, spec_sig_target=spec_sig_target)
         with pytest.raises(TypeError, match="NumPy scalars are not supported"):
-            get_final_value_spec_sig(Mode.VALUE, live=live)
+            get_final_value_spec_sig(Mode.VALUE, spec_sig_target=spec_sig_target)
