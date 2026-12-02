@@ -29,7 +29,12 @@ class MemoryBasicInformation(ctypes.Structure):
 
 
 def fragment_address_space(gap):
-    """Reserve free address space below 16 TiB, leaving 64 KiB holes spaced by gap bytes without committing RAM."""
+    """Reserve free address space below 16 TiB, leaving 64 KiB holes spaced by gap bytes without committing RAM.
+
+    Query Windows for free regions and reserve them except for a 64 KiB hole at each multiple of gap. Existing
+    allocations are left untouched. Separate JIT section allocations can then land in distant holes, exposing COFF's
+    32-bit offset limit. The reservations remain until the child process exits, which releases them automatically.
+    """
     kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
     kernel32.VirtualAlloc.restype = ctypes.c_void_p
     kernel32.VirtualAlloc.argtypes = [ctypes.c_void_p, ctypes.c_size_t, wintypes.DWORD, wintypes.DWORD]
