@@ -61,9 +61,6 @@ std::pair<JITTargetMachineBuilder, llvm::DataLayout> get_host_target_info() {
   if (!expected_jtmb)
     QD_ERROR("LLVM TargetMachineBuilder has failed.");
   auto jtmb = *expected_jtmb;
-  // Match LLVM's LLJIT configuration for JITLink: position-independent code with nearby code/data references.
-  jtmb.setRelocationModel(Reloc::PIC_);
-  jtmb.setCodeModel(CodeModel::Small);
   auto expected_data_layout = jtmb.getDefaultDataLayoutForTarget();
   if (!expected_data_layout) {
     QD_ERROR("LLVM TargetMachineBuilder has failed when getting data layout.");
