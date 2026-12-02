@@ -59,9 +59,9 @@ def test_runtime_primitive_no_respecialization(monkeypatch):
     materialize_orig = qd.lang.kernel_impl.Kernel.materialize
 
     def counting_materialize(self, *a, **k):
-        before = len(self.materialized_kernels)
+        before = len(self._materialized_kernels)
         ret = materialize_orig(self, *a, **k)
-        if self.func.__name__ == "step" and len(self.materialized_kernels) > before:
+        if self.func.__name__ == "step" and len(self._materialized_kernels) > before:
             compile_count[0] += 1
         return ret
 

@@ -74,7 +74,7 @@ class Func(FuncBase):
         if self.is_real_function:
             if current_kernel.autodiff_mode != _NONE:
                 raise QuadrantsSyntaxError("Real function in gradient kernels unsupported.")
-            instance_id, arg_spec_sigs = self.mapper.build_kernel_specialization_signature(
+            instance_id, arg_spec_sigs = self._mapper.build_kernel_specialization_signature(
                 impl.current_cfg().raise_on_templated_floats, py_args
             )
             key = FunctionKey(self.func.__name__, self.func_id, instance_id)
@@ -100,7 +100,7 @@ class Func(FuncBase):
         assert self.is_real_function
         non_template_args = []
         dbg_info = _qd_core.DebugInfo(impl.get_runtime().get_current_src_info())
-        for i, kernel_arg in enumerate(self.arg_metas):
+        for i, kernel_arg in enumerate(self._arg_metas):
             anno = kernel_arg.annotation
             if anno is not Template and type(anno) is not template:
                 if id(anno) in primitive_types.type_ids:

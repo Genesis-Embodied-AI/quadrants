@@ -205,7 +205,7 @@ def test_struct_wrapper_field_shares_cache_with_bare():
     bare = qd.ndarray(qd.i32, (2,))
     wrapped = qd.Tensor(bare)
 
-    cache = k._primal.materialized_kernels
+    cache = k._primal._materialized_kernels
 
     k(State(a=bare))
     n_after_bare = len(cache)
