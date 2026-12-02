@@ -48,7 +48,6 @@ def _destroy_callback(specialization_mapper_ref: ReferenceType["KernelSpecializa
     maybe_kernel_specialization_mapper = specialization_mapper_ref()
     if maybe_kernel_specialization_mapper is not None:
         maybe_kernel_specialization_mapper._mapping_cache.clear()
-        maybe_kernel_specialization_mapper._mapping_cache_tracker.clear()
         maybe_kernel_specialization_mapper._prog_weakref = None
 
 
@@ -60,8 +59,7 @@ class KernelSpecializationMapper:
         self.num_args: int = len(arguments)
         self.template_slot_locations: list[int] = template_slot_locations
         self.mapping: dict[Key, int] = {}
-        self._mapping_cache: dict[ArgsHash, tuple[int, Key]] = {}
-        self._mapping_cache_tracker: dict[ArgsHash, list[ReferenceType | None]] = {}
+        self._mapping_cache: dict[ArgsHash, tuple[tuple[int, Key], list[ReferenceType]]] = {}
         self._prog_weakref: ReferenceType[Program] | None = None
         # Whether a Final-bearing argument disables the instance-keyed ``_mapping_cache`` (see
         # ``annotation_has_final_subtree``). Computed lazily on first ``lookup`` so its ``Final`` validation runs then.
@@ -102,7 +100,6 @@ class KernelSpecializationMapper:
         # immutable and therefore identical primitive values usually reuse the same addresses for efficiency unless
         # extra effort is made to do otherwise (this behavior is referring to as "interning"). Avoiding special
         # branching for primitive types dramatically improve performance of hash computation.
-        mapping_cache_tracker: list[ReferenceType | None] | None = None
         args_hash: ArgsHash = tuple([id(arg) for arg in args])
         # A ``@qd.data_oriented`` container's member ndarrays can be reassigned between calls on the same instance
         # (``state.x = other_ndarray``), which ``id(arg)`` cannot see, so the specialization signature cache would serve
@@ -146,12 +143,10 @@ class KernelSpecializationMapper:
             )
 
         if not cache_disabled:
-            try:
-                mapping_cache_tracker = self._mapping_cache_tracker[args_hash]
-            except KeyError:
-                pass
-            if mapping_cache_tracker:
-                return self._mapping_cache[args_hash]
+            cached_entry = self._mapping_cache.get(args_hash)
+            if cached_entry is not None:
+                result, _ = cached_entry
+                return result
 
         alias_key = cached_get_container_alias_key(args)
         key = self.build_arguments_specialization_signature(raise_on_templated_floats, args) + (alias_key,)
@@ -162,26 +157,19 @@ class KernelSpecializationMapper:
 
         # Skip the store too when disabled, so the read above always misses and every launch revalidates.
         if not cache_disabled:
-            # Note that it is important to prepend the cache tracker with 'None' to avoid misclassifying no argument with
-            # expired cache entry caused by deallocated argument.
-            mapping_cache_tracker_: list[ReferenceType | None] = [None]
 
-            # Clear the tracker (original invalidation) and also remove the stale
-            # dict entries so they do not accumulate indefinitely.
-            def _evict_callback(ref, _tracker=mapping_cache_tracker_, _self=self, _hash=args_hash):
-                _tracker.clear()
-                _self._mapping_cache.pop(_hash, None)
-                _self._mapping_cache_tracker.pop(_hash, None)
+            def _evict_callback(ref: ReferenceType) -> None:
+                """Remove the cache entry when a tracked argument is destroyed."""
+                self._mapping_cache.pop(args_hash, None)
 
             try:
                 # Note that it is necessary to handle primitive types separately because it does not make sense to use
                 # these arguments to track the lifetime of the corresponding cache entry and taking weakref of primitive
                 # types if forbidden anyway.
-                mapping_cache_tracker_ += [
+                argument_weak_refs = [
                     ReferenceType(arg, _evict_callback) for arg in args if type(arg) not in _primitive_types
                 ]
-                self._mapping_cache_tracker[args_hash] = mapping_cache_tracker_
-                self._mapping_cache[args_hash] = (count, key)
+                self._mapping_cache[args_hash] = ((count, key), argument_weak_refs)
             except TypeError as e:
                 _warnings.warn_uncacheable_weakref(e)
 
