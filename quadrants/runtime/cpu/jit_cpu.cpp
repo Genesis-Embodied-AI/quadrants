@@ -217,6 +217,7 @@ class JITSessionCPU : public JITSession {
     std::lock_guard<std::mutex> _(mut_);
     auto symbol = execution_session_.lookup(all_libs_, mangle_(Name));
     if (!symbol) {
+      // Lookup returned an error rather than a function address.
       auto error = llvm::toString(symbol.takeError());
       QD_ERROR("Failed to look up CPU function \"{}\": {}", Name, error);
     }
@@ -227,6 +228,7 @@ class JITSessionCPU : public JITSession {
     std::lock_guard<std::mutex> _(mut_);
     auto symbol = execution_session_.lookup({lib}, mangle_(Name));
     if (!symbol) {
+      // Lookup returned an error rather than a function address.
       auto error = llvm::toString(symbol.takeError());
       QD_ERROR("Failed to look up CPU function \"{}\": {}", Name, error);
     }
