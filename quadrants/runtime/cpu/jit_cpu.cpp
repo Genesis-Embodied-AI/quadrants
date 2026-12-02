@@ -14,7 +14,7 @@
 #include "llvm/ExecutionEngine/Orc/IRCompileLayer.h"
 #include "llvm/ExecutionEngine/Orc/IRTransformLayer.h"
 // From https://github.com/JuliaLang/julia/pull/43664
-#if (defined(__APPLE__) && defined(__aarch64__)) || (defined(_WIN32) && defined(_M_X64))
+#if (defined(__APPLE__) && defined(__aarch64__)) || defined(_WIN32)
 #include "llvm/ExecutionEngine/Orc/ObjectLinkingLayer.h"
 #else
 #include "llvm/ExecutionEngine/Orc/RTDyldObjectLinkingLayer.h"
@@ -55,7 +55,7 @@ namespace quadrants::lang {
 #ifdef QD_WITH_LLVM
 using namespace llvm;
 using namespace llvm::orc;
-#if (defined(__APPLE__) && defined(__aarch64__)) || (defined(_WIN32) && defined(_M_X64))
+#if (defined(__APPLE__) && defined(__aarch64__)) || defined(_WIN32)
 typedef orc::ObjectLinkingLayer ObjLayerT;
 #else
 typedef orc::RTDyldObjectLinkingLayer ObjLayerT;
@@ -77,7 +77,11 @@ std::pair<JITTargetMachineBuilder, llvm::DataLayout> get_host_target_info() {
 
 class JITSessionCPU;
 
-#if defined(_WIN32) && defined(_M_X64)
+#if defined(_WIN32)
+#ifndef _M_X64
+#error "Quadrants Windows JITLink requires an x64 target; Windows ARM64 and x86 are not supported."
+#endif
+
 // COFF relocations use __ImageBase as the origin of their 32-bit offsets. Each JIT object needs its own origin,
 // rather than the base of the Python executable or a previously linked object.
 class COFFImageBasePlugin : public ObjectLinkingLayer::Plugin {
@@ -153,7 +157,7 @@ class JITSessionCPU : public JITSession {
                 DataLayout DL)
       : JITSession(tlctx, config),
         es_(std::move(EPC)),
-#if (defined(__APPLE__) && defined(__aarch64__)) || (defined(_WIN32) && defined(_M_X64))
+#if (defined(__APPLE__) && defined(__aarch64__)) || defined(_WIN32)
         // JITLink uses the executor's InProcessMemoryManager, which allocates one contiguous block per object.
         // An object can contain code, read-only data, and writable data. Keeping these sections together avoids
         // overflowing Windows COFF's 32-bit image-relative relocations when the address space is fragmented.
@@ -167,7 +171,7 @@ class JITSessionCPU : public JITSession {
         dl_(DL),
         mangle_(es_, this->dl_),
         module_counter_(0) {
-#if defined(_WIN32) && defined(_M_X64)
+#if defined(_WIN32)
     object_layer_.addPlugin(std::make_unique<COFFImageBasePlugin>());
 #endif
 #if defined(__linux__) && defined(__aarch64__)
