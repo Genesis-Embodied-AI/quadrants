@@ -99,6 +99,8 @@ class COFFImageBasePlugin : public ObjectLinkingLayer::Plugin {
     });
   }
 
+  // Success means the plugin handled the notification successfully, not that linking succeeded.
+  // The original linking error still propagates.
   Error notifyFailed(MaterializationResponsibility &) override {
     return Error::success();
   }
