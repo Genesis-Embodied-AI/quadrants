@@ -58,13 +58,13 @@ def test_nested_dataclass_scalar_changes_are_runtime(template_primitives: bool) 
 
     data_oriented_obj = DataOriented()
     assert read(data_oriented_obj) == 3
-    compiled = len(read._primal.materialized_kernels)
+    compiled = len(read._primal._materialized_kernels)
     data_oriented_obj.state.value = 8
     assert read(data_oriented_obj) == 8
-    assert len(read._primal.materialized_kernels) == compiled
+    assert len(read._primal._materialized_kernels) == compiled
     data_oriented_obj.state.value = 2.5
     assert read(data_oriented_obj) == 2.5
-    assert len(read._primal.materialized_kernels) == compiled + 1
+    assert len(read._primal._materialized_kernels) == compiled + 1
 
 
 @test_utils.test()
@@ -450,7 +450,7 @@ def test_dataclass_data_oriented_member_rejected_before_fastcache(frozen: bool, 
         assert unused(arg) == 3
         with pytest.raises(Exception, match="Data-oriented objects inside Python dataclass"):
             read(arg, via_func)
-        assert read._primal.current_launch.fast_checksum is None
+        assert read._primal._current_launch.fast_checksum is None
 
 
 @pytest.mark.parametrize("container_kind", ["dataclass", "data_oriented"])

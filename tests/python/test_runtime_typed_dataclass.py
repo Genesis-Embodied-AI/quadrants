@@ -84,19 +84,19 @@ def test_runtime_members_ignore_annotations(annotation_kind: str) -> None:
     state = State(values, 1.25)
     advance(state)
     assert values[0] == 1.25
-    compiled = len(advance._primal.materialized_kernels)
+    compiled = len(advance._primal._materialized_kernels)
     state.increment = 2.5
     advance(state)
     assert values[0] == 3.75
-    assert len(advance._primal.materialized_kernels) == compiled
+    assert len(advance._primal._materialized_kernels) == compiled
     state.increment = 3
     advance(state)
     assert values[0] == 6.75
-    assert len(advance._primal.materialized_kernels) == compiled + 1
+    assert len(advance._primal._materialized_kernels) == compiled + 1
     state.increment = 1.25
     advance(state)
     assert values[0] == 8
-    assert len(advance._primal.materialized_kernels) == compiled + 1
+    assert len(advance._primal._materialized_kernels) == compiled + 1
 
 
 @test_utils.test()
@@ -451,16 +451,16 @@ def test_runtime_frozen_wrapper_and_nested_scalar_changes() -> None:
     inner = Inner(1.5)
     state = State(wrapped, inner)
     assert read(state) == 3.5
-    compiled = len(read._primal.materialized_kernels)
+    compiled = len(read._primal._materialized_kernels)
     inner.increment = 2.5
     assert read(state) == 4.5
-    assert len(read._primal.materialized_kernels) == compiled
+    assert len(read._primal._materialized_kernels) == compiled
     inner.increment = 3
     assert read(state) == 5
-    assert len(read._primal.materialized_kernels) == compiled + 1
+    assert len(read._primal._materialized_kernels) == compiled + 1
     inner.increment = 1.5
     assert read(state) == 3.5
-    assert len(read._primal.materialized_kernels) == compiled + 1
+    assert len(read._primal._materialized_kernels) == compiled + 1
 
 
 @test_utils.test()
@@ -505,10 +505,10 @@ def test_runtime_frozen_guards_keep_final_value_validation() -> None:
     array[0] = 2
     state = State(qd.Tensor(array), 3)
     assert read(state) == 5
-    compiled = len(read._primal.materialized_kernels)
+    compiled = len(read._primal._materialized_kernels)
     object.__setattr__(state, "bias", 5)
     assert read(state) == 7
-    assert len(read._primal.materialized_kernels) == compiled + 1
+    assert len(read._primal._materialized_kernels) == compiled + 1
 
 
 @test_utils.test(arch=qd.cpu)

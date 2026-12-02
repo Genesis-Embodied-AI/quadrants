@@ -50,12 +50,12 @@ def test_final_uses_actual_type_and_value(annotation: typing.Any) -> None:
     values = [True, 1, 1.0, "one", Mode.A]
     for value in values:
         assert run(State(value)) == encode(value)
-    assert len(run._primal.materialized_kernels) == len(values)
+    assert len(run._primal._materialized_kernels) == len(values)
     for value in values:
         assert run(State(value)) == encode(value)
-    assert len(run._primal.materialized_kernels) == len(values)
+    assert len(run._primal._materialized_kernels) == len(values)
     assert run(State(2)) == encode(2)
-    assert len(run._primal.materialized_kernels) == len(values) + 1
+    assert len(run._primal._materialized_kernels) == len(values) + 1
 
 
 @test_utils.test()
@@ -156,7 +156,7 @@ def test_nonfinal_string_annotation_is_not_a_marker() -> None:
 
     assert run(State(1, 2, 3)) == 6
     assert run(State(2, 3, 4)) == 9
-    assert len(run._primal.materialized_kernels) == 1
+    assert len(run._primal._materialized_kernels) == 1
 
 
 @test_utils.test()
@@ -173,7 +173,7 @@ def test_string_alias_to_subscripted_final() -> None:
     assert run(State(3)) == 3
     assert run(State(5)) == 5
     assert run(State(3)) == 3
-    assert len(run._primal.materialized_kernels) == 2
+    assert len(run._primal._materialized_kernels) == 2
 
 
 @pytest.mark.parametrize(

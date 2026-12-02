@@ -172,9 +172,9 @@ def register_runtime_dataclass_schemas(func_ctx: FuncCompilePassContext) -> None
     """Register inferred schemas and stored attribute paths for this compilation pass."""
     assert func_ctx.py_args is not None
     pass_ctx = func_ctx.kernel_compile_context.current_pass
-    for index, path, schema in func_ctx.kernel_compile_context.current_kernel.current_launch.launch_arg_schemas:
+    for index, path, schema in func_ctx.kernel_compile_context.current_kernel._current_launch.launch_arg_schemas:
         obj = func_ctx.py_args[index]
-        name = func_ctx.func.arg_metas[index].name
+        name = func_ctx.func._arg_metas[index].name
         for attr in path:
             pass_ctx.runtime_dataclass_members.add((id(obj), attr))
             obj = getattr(obj, attr)

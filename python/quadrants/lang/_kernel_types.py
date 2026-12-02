@@ -59,7 +59,7 @@ class KernelSpecializationLaunchContext(NamedTuple):
 class KernelLaunchContext:
     """Hold one launch's state through specialization selection, compilation, and launch.
 
-    Kernel.current_launch retains this object for inspection until the next launch or runtime reset.
+    Kernel._current_launch retains this object for inspection until the next launch or runtime reset.
     """
 
     runtime_arg_metas: list["ArgMetadata"] = field(default_factory=list)

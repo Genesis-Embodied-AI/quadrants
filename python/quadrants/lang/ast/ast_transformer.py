@@ -1053,7 +1053,7 @@ class ASTTransformer(Builder):
                 else:
                     template_node = None
                     template_side = None
-                template_arg_names = {ctx.func.arg_metas[index].name for index in ctx.runtime_template_slot_locations}
+                template_arg_names = {ctx.func._arg_metas[index].name for index in ctx.runtime_template_slot_locations}
                 runtime_member = isinstance(template_node, ast.Attribute) and id(template_node.value.ptr) in (
                     ctx.kernel_compile_context.current_pass.runtime_schema_by_id
                 )

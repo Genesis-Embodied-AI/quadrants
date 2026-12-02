@@ -54,7 +54,7 @@ def test_cached_inference_uses_reinitialized_numeric_defaults() -> None:
     assert read(state) == 1.0
     qd.init(arch=qd.cpu, default_fp=qd.f64)
     assert read(state) == state.value
-    assert len(read._primal.materialized_kernels) == 1
+    assert len(read._primal._materialized_kernels) == 1
 
 
 @test_utils.test(arch=qd.cpu)
@@ -72,18 +72,18 @@ def test_alternating_frozen_dataclasses_reuse_metadata(monkeypatch: pytest.Monke
     integer_state = State(3)
     float_state = State(7.5)
     assert read(integer_state) == 3.0
-    integer_launch = read._primal.mapper.mapper_current_launch
+    integer_launch = read._primal._mapper.mapper_current_launch
     assert read(float_state) == 7.5
-    float_launch = read._primal.mapper.mapper_current_launch
+    float_launch = read._primal._mapper.mapper_current_launch
 
     def reject_inference(*args: object, **kwargs: object) -> typing.NoReturn:
         raise AssertionError("cached argument combinations should reuse their metadata")
 
     monkeypatch.setattr(specialization_signatures, "infer_kernel_dataclass_arg_types", reject_inference)
     assert read(integer_state) == 3.0
-    assert read._primal.mapper.mapper_current_launch is integer_launch
+    assert read._primal._mapper.mapper_current_launch is integer_launch
     assert read(float_state) == 7.5
-    assert read._primal.mapper.mapper_current_launch is float_launch
+    assert read._primal._mapper.mapper_current_launch is float_launch
 
 
 @test_utils.test(arch=qd.cpu)
@@ -138,9 +138,9 @@ def test_unused_deferred_members_reuse_mapper_metadata(monkeypatch: pytest.Monke
     output[0] = 0
     state = State(output, set())
     run(state)
-    mapper = run._primal.mapper
+    mapper = run._primal._mapper
     assert mapper._mapping_cache
-    assert run._primal.current_launch.has_deferred_errors
+    assert run._primal._current_launch.has_deferred_errors
 
     def reject_inference(*args: object, **kwargs: object) -> typing.NoReturn:
         raise AssertionError("mapper cache should skip inference")
@@ -150,14 +150,14 @@ def test_unused_deferred_members_reuse_mapper_metadata(monkeypatch: pytest.Monke
         state.unused.add(4)
         run(state)
         assert output[0] == 2
-        assert run._primal.current_launch.has_deferred_errors
+        assert run._primal._current_launch.has_deferred_errors
         assert not run._primal.src_ll_cache_observations.cache_stored
         assert not run._primal.src_ll_cache_observations.cache_loaded
 
     for _ in range(2):
         with pytest.raises(Exception, match="unused"):
             invalid(state)
-    assert invalid._primal.mapper._mapping_cache
+    assert invalid._primal._mapper._mapping_cache
 
 
 @pytest.mark.parametrize("frozen", [False, True])
@@ -182,7 +182,7 @@ def test_dataclass_in_data_oriented_mapper_cache(frozen: bool, monkeypatch: pyte
     state = State(3, set())
     container = Container(state)
     assert read(container) == 3
-    schemas = read._primal.current_launch.launch_arg_schemas
+    schemas = read._primal._current_launch.launch_arg_schemas
     assert schemas
 
     if frozen:
@@ -194,9 +194,9 @@ def test_dataclass_in_data_oriented_mapper_cache(frozen: bool, monkeypatch: pyte
             specialization_signatures, "collect_dataclass_schemas_in_data_oriented_args", reject_collection
         )
         assert read(container) == 3
-        assert read._primal.current_launch.launch_arg_schemas is schemas
+        assert read._primal._current_launch.launch_arg_schemas is schemas
     else:
         state.value = 4.5
         assert read(container) == 4.5
-        assert not read._primal.mapper._mapping_cache
-    assert read._primal.current_launch.has_deferred_errors
+        assert not read._primal._mapper._mapping_cache
+    assert read._primal._current_launch.has_deferred_errors

@@ -227,23 +227,23 @@ class FuncBase:
         # TODO: merge is_classkernel and is_classfunc?
         self.is_classkernel = is_classkernel
         self.is_classfunc = is_classfunc
-        self.arg_metas: list[ArgMetadata] = []
-        self.orig_arguments: list[ArgMetadata] = []
+        self._arg_metas: list[ArgMetadata] = []
+        self._orig_arguments: list[ArgMetadata] = []
         self.return_type = None
         # Shared by every AST transform of this function; see
         # FuncCompilePassContext.memoized_get_formatted_location_with_source_context.
-        self.pos_info_cache: dict[tuple, str] = {}
+        self._pos_info_cache: dict[tuple, str] = {}
 
         self.check_parameter_annotations()
 
-        self.mapper = KernelSpecializationMapper(
-            self.arg_metas, self.declared_template_slot_locations, is_kernel=self.is_kernel
+        self._mapper = KernelSpecializationMapper(
+            self._arg_metas, self._declared_template_slot_locations, is_kernel=self.is_kernel
         )
 
     def check_parameter_annotations(self) -> None:
         """
-        Look at annotations of function parameters, and store into self.arg_metas
-        and self.orig_arguments (both are identical after this call)
+        Look at annotations of function parameters, and store into self._arg_metas
+        and self._orig_arguments (both are identical after this call)
         - they just contain the original parameter annotations after this call, unexpanded
         - this function mostly just does checking
 
@@ -331,11 +331,11 @@ class FuncBase:
                     raise QuadrantsSyntaxError(
                         f"Invalid type annotation (argument {i}) of Quadrants kernel: {annotation}"
                     )
-            self.arg_metas.append(ArgMetadata(annotation, param.name, param.default, optional=optional))
-            self.orig_arguments.append(ArgMetadata(annotation, param.name, param.default, optional=optional))
+            self._arg_metas.append(ArgMetadata(annotation, param.name, param.default, optional=optional))
+            self._orig_arguments.append(ArgMetadata(annotation, param.name, param.default, optional=optional))
 
-        self.declared_template_slot_locations: list[int] = []
-        for i, arg in enumerate(self.arg_metas):
+        self._declared_template_slot_locations: list[int] = []
+        for i, arg in enumerate(self._arg_metas):
             if (
                 arg.annotation == template
                 or isinstance(arg.annotation, template)
@@ -343,7 +343,7 @@ class FuncBase:
                 # An optional ndarray registers as a template slot so presence (None vs array) can specialize.
                 or (arg.optional and type(arg.annotation) is ndarray_type.NdarrayType)
             ):
-                self.declared_template_slot_locations.append(i)
+                self._declared_template_slot_locations.append(i)
 
     def _populate_global_vars_for_templates(
         self,
@@ -406,11 +406,11 @@ class FuncBase:
         if is_kernel or is_real_function:
             self._populate_global_vars_for_templates(
                 runtime_template_slot_locations=(
-                    current_kernel.current_launch.runtime_template_slot_locations
+                    current_kernel._current_launch.runtime_template_slot_locations
                     if is_kernel
-                    else self.declared_template_slot_locations
+                    else self._declared_template_slot_locations
                 ),
-                argument_metas=current_kernel.current_launch.runtime_arg_metas if is_kernel else self.arg_metas,
+                argument_metas=current_kernel._current_launch.runtime_arg_metas if is_kernel else self._arg_metas,
                 global_vars=template_vars,
                 py_args=py_args,
             )
@@ -461,15 +461,15 @@ class FuncBase:
     ) -> tuple[Any, ...]:
         """Combine positional arguments, keyword arguments, and defaults in parameter order."""
         num_args = len(py_args)
-        num_arg_metas = len(self.arg_metas)
+        num_arg_metas = len(self._arg_metas)
         if num_args > num_arg_metas:
             arg_str = ", ".join(map(str, py_args))
-            expected_str = ", ".join(f"{arg.name} : {arg.annotation}" for arg in self.arg_metas)
+            expected_str = ", ".join(f"{arg.name} : {arg.annotation}" for arg in self._arg_metas)
             msg_l = []
             msg_l.append(f"Too many arguments. Expected ({expected_str}), got ({arg_str}).")
             for i in range(num_args):
                 if i < num_arg_metas:
-                    msg_l.append(f" - {i} arg meta: {self.arg_metas[i].name} arg type: {type(py_args[i])}")
+                    msg_l.append(f" - {i} arg meta: {self._arg_metas[i].name} arg type: {type(py_args[i])}")
                 else:
                     msg_l.append(f" - {i} arg meta: <out of arg metas> arg type: {type(py_args[i])}")
             msg_l.append(f"In function: {self.func}")
@@ -479,12 +479,12 @@ class FuncBase:
         if not (kwargs or num_arg_metas > num_args):
             return py_args
 
-        fused_py_args: list[Any] = [*py_args, *[arg_meta.default for arg_meta in self.arg_metas[num_args:]]]
+        fused_py_args: list[Any] = [*py_args, *[arg_meta.default for arg_meta in self._arg_metas[num_args:]]]
         errors_l: list[str] = []
         if kwargs:
             num_invalid_kwargs_args = len(kwargs)
             for i in range(num_args, num_arg_metas):
-                arg_meta = self.arg_metas[i]
+                arg_meta = self._arg_metas[i]
                 py_arg = kwargs.get(arg_meta.name, _ARG_EMPTY)
                 if py_arg is not _ARG_EMPTY:
                     fused_py_args[i] = py_arg
@@ -494,7 +494,7 @@ class FuncBase:
                     continue
             if num_invalid_kwargs_args:
                 for key, py_arg in kwargs.items():
-                    for i, arg_meta in enumerate(self.arg_metas):
+                    for i, arg_meta in enumerate(self._arg_metas):
                         if key == arg_meta.name:
                             if i < num_args:
                                 errors_l.append(f"Multiple values for argument '{key}'.")
@@ -504,7 +504,7 @@ class FuncBase:
         else:
             for i in range(num_args, num_arg_metas):
                 if fused_py_args[i] is _ARG_EMPTY:
-                    arg_meta = self.arg_metas[i]
+                    arg_meta = self._arg_metas[i]
                     errors_l.append(f"Missing argument '{arg_meta.name}'.")
                     continue
 

@@ -182,7 +182,7 @@ def test_frozen_dc_unwrapped_cache_populated():
     noop(state)
     assert hasattr(state, "_qd_dc_unwrapped")
     cache = state._qd_dc_unwrapped
-    schema = noop._primal.current_launch.runtime_arg_metas[0].annotation
+    schema = noop._primal._current_launch.runtime_arg_metas[0].annotation
     assert id(schema) in cache
     retained_ty, cached = cache[id(schema)]
     assert retained_ty is schema
@@ -225,10 +225,10 @@ def test_frozen_dc_template_key_cache_populated():
 
     assert not hasattr(sub, "_qd_spec_sig")
     use1(sub)
-    schema1 = use1._primal.current_launch.runtime_arg_metas[0].annotation
+    schema1 = use1._primal._current_launch.runtime_arg_metas[0].annotation
     assert id(schema1) in sub._qd_spec_sig
     use2(sub)
-    schema2 = use2._primal.current_launch.runtime_arg_metas[0].annotation
+    schema2 = use2._primal._current_launch.runtime_arg_metas[0].annotation
     assert id(schema1) in sub._qd_spec_sig and id(schema2) in sub._qd_spec_sig
     assert sub._qd_spec_sig[id(schema1)][0] is schema1 and sub._qd_spec_sig[id(schema2)][0] is schema2
 
@@ -273,10 +273,10 @@ def test_frozen_dc_all_field_cache_per_annotated_type():
     sub = Sub(a=a, b=b)
 
     use1(sub)
-    schema1 = use1._primal.current_launch.runtime_arg_metas[0].annotation
+    schema1 = use1._primal._current_launch.runtime_arg_metas[0].annotation
     assert sub._qd_all_field == {id(schema1): (schema1, True)}
     use2(sub)
-    schema2 = use2._primal.current_launch.runtime_arg_metas[0].annotation
+    schema2 = use2._primal._current_launch.runtime_arg_metas[0].annotation
     # Second annotation gets its own entry rather than reusing Base1's shortcut verdict.
     assert sub._qd_all_field == {id(schema1): (schema1, True), id(schema2): (schema2, True)}
 

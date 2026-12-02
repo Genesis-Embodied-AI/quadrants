@@ -1,4 +1,5 @@
-"""Kernel-side tests for the ``qd.Tensor`` wrapper.
+"""
+Kernel-side tests for the ``qd.Tensor`` wrapper.
 
 Pins two contracts:
 
@@ -8,10 +9,10 @@ Pins two contracts:
    ``KernelSpecializationMapper.build_kernel_specialization_signature`` computes ``id``-based hashes.
 
 2. **Functional equivalence.** A kernel called with a wrapper must read and write the same memory as the same kernel
-   called with the bare impl, on both backends. No data corruption, no shape confusion.
+called with the bare impl, on both backends. No data corruption, no shape confusion.
 
-``qd.tensor()`` returns wrappers, so to construct a *bare* impl for these tests we drop down to
-``qd.field`` / ``qd.ndarray`` directly. Wrapping then goes through ``qd.Tensor(impl)``.
+``qd.tensor()`` returns wrappers, so to construct a *bare* impl for these tests we drop down to ``qd.field`` /
+``qd.ndarray`` directly. Wrapping then goes through ``qd.Tensor(impl)``.
 """
 
 import pytest
@@ -63,7 +64,7 @@ def test_kernel_cache_no_fragmentation_under_wrapping(backend):
 
     a = _alloc_bare(backend, qd.i32, (2,))
     # ``noop`` is a ``QuadrantsCallable``; the actual ``Kernel`` (which owns the JIT cache) lives at ``._primal``.
-    cache = noop._primal.materialized_kernels
+    cache = noop._primal._materialized_kernels
 
     noop(a)
     n_after_bare = len(cache)

@@ -49,14 +49,14 @@ def test_src_ll_cache1(tmp_path: pathlib.Path) -> None:
     assert not has_pure._primal.src_ll_cache_observations.cache_validated
     assert not has_pure._primal.src_ll_cache_observations.cache_loaded
     assert has_pure._primal.src_ll_cache_observations.cache_stored
-    assert has_pure._primal.current_launch.compiled_kernel_data is not None
+    assert has_pure._primal._current_launch.compiled_kernel_data is not None
 
     last_compiled_kernel_data_str = None
     if quadrants.lang.impl.current_cfg().arch in [qd.cpu, qd.cuda]:
         # we only support compiled-kernel data inspection on cpu and cuda
         # and it only changes anything on cuda anyway, because it affects the PTX
         # cache
-        last_compiled_kernel_data_str = has_pure._primal.current_launch.compiled_kernel_data._debug_dump_to_string()
+        last_compiled_kernel_data_str = has_pure._primal._current_launch.compiled_kernel_data._debug_dump_to_string()
         assert last_compiled_kernel_data_str is not None and last_compiled_kernel_data_str != ""
 
     qd_init_same_arch(offline_cache_file_path=str(tmp_path), offline_cache=True)
@@ -67,7 +67,7 @@ def test_src_ll_cache1(tmp_path: pathlib.Path) -> None:
     assert has_pure._primal.src_ll_cache_observations.cache_loaded
     if quadrants.lang.impl.current_cfg().arch in [qd.cpu, qd.cuda]:
         assert (
-            has_pure._primal.current_launch.compiled_kernel_data._debug_dump_to_string()
+            has_pure._primal._current_launch.compiled_kernel_data._debug_dump_to_string()
             == last_compiled_kernel_data_str
         )
 
@@ -91,7 +91,7 @@ def test_src_ll_cache_with_corruption(tmp_path: pathlib.Path) -> None:
     assert not has_pure._primal.src_ll_cache_observations.cache_validated
     assert not has_pure._primal.src_ll_cache_observations.cache_loaded
     assert has_pure._primal.src_ll_cache_observations.cache_stored
-    assert has_pure._primal.current_launch.compiled_kernel_data is not None
+    assert has_pure._primal._current_launch.compiled_kernel_data is not None
 
     # reset observations
     has_pure._primal.src_ll_cache_observations = SrcLlCacheObservations()
@@ -102,7 +102,7 @@ def test_src_ll_cache_with_corruption(tmp_path: pathlib.Path) -> None:
         # we only support compiled-kernel data inspection on cpu and cuda
         # and it only changes anything on cuda anyway, because it affects the PTX
         # cache
-        last_compiled_kernel_data_str = has_pure._primal.current_launch.compiled_kernel_data._debug_dump_to_string()
+        last_compiled_kernel_data_str = has_pure._primal._current_launch.compiled_kernel_data._debug_dump_to_string()
         assert last_compiled_kernel_data_str is not None and last_compiled_kernel_data_str != ""
 
     qd_init_same_arch(offline_cache_file_path=str(tmp_path), offline_cache=True)
@@ -121,7 +121,7 @@ def test_src_ll_cache_with_corruption(tmp_path: pathlib.Path) -> None:
     has_pure._primal.src_ll_cache_observations = SrcLlCacheObservations()
     if quadrants.lang.impl.current_cfg().arch in [qd.cpu, qd.cuda]:
         assert (
-            has_pure._primal.current_launch.compiled_kernel_data._debug_dump_to_string()
+            has_pure._primal._current_launch.compiled_kernel_data._debug_dump_to_string()
             == last_compiled_kernel_data_str
         )
 
@@ -134,7 +134,7 @@ def test_src_ll_cache_with_corruption(tmp_path: pathlib.Path) -> None:
     has_pure._primal.src_ll_cache_observations = SrcLlCacheObservations()
     if quadrants.lang.impl.current_cfg().arch in [qd.cpu, qd.cuda]:
         assert (
-            has_pure._primal.current_launch.compiled_kernel_data._debug_dump_to_string()
+            has_pure._primal._current_launch.compiled_kernel_data._debug_dump_to_string()
             == last_compiled_kernel_data_str
         )
 

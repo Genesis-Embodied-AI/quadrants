@@ -461,8 +461,8 @@ def dataclass_call_arguments(
 ) -> Iterator[None]:
     """Use the arriving dataclasses' schemas while compiling an inlined call."""
     wrapper = cast("FuncBase", func.wrapper)
-    original_arg_metas = wrapper.arg_metas
-    declared_arg_metas = wrapper.orig_arguments
+    original_arg_metas = wrapper._arg_metas
+    declared_arg_metas = wrapper._orig_arguments
     arg_metas = list(declared_arg_metas)
     offset = int(bound)
     py_objs = {meta.name: arg for meta, arg in zip(arg_metas[offset:], args)}
@@ -486,10 +486,10 @@ def dataclass_call_arguments(
         else:
             continue
         arg_metas[i] = ArgMetadata(schema, meta.name, meta.default, optional=meta.optional)
-    wrapper.arg_metas = arg_metas
-    wrapper.orig_arguments = arg_metas
+    wrapper._arg_metas = arg_metas
+    wrapper._orig_arguments = arg_metas
     try:
         yield
     finally:
-        wrapper.arg_metas = original_arg_metas
-        wrapper.orig_arguments = declared_arg_metas
+        wrapper._arg_metas = original_arg_metas
+        wrapper._orig_arguments = declared_arg_metas

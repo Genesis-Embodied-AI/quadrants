@@ -424,11 +424,11 @@ class FuncCompilePassContext:
         """Return the location, source lines, and caret markers, caching the result for each source span and node type."""
         key = (node.lineno, node.col_offset, node.end_lineno, node.end_col_offset, node.__class__.__name__)
         # self.func is persistent, whereas context is ephemeral
-        cached = self.func.pos_info_cache.get(key)
+        cached = self.func._pos_info_cache.get(key)
         if cached is not None:
             return cached
         msg = self._get_formatted_location_with_source_context(node)
-        self.func.pos_info_cache[key] = msg
+        self.func._pos_info_cache[key] = msg
         return msg
 
     def _get_formatted_location_with_source_context(self, node: ast.AST) -> str:
