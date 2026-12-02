@@ -186,8 +186,6 @@ class JITSessionCPU : public JITSession {
 
   ~JITSessionCPU() override {
     std::lock_guard<std::mutex> _(mut_);
-    // The object layer owns the allocations and their cleanup actions, including unwind deregistration.
-    // endSession() releases them without keeping raw pointers to per-object resources.
     if (auto Err = execution_session_.endSession())
       execution_session_.reportError(std::move(Err));
   }
