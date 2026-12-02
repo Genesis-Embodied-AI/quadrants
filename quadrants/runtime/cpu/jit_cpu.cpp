@@ -103,7 +103,6 @@ class JITSessionCPU : public JITSession {
   std::mutex mut_;
   std::vector<llvm::orc::JITDylib *> all_libs_;
   int module_counter_;
-  SectionMemoryManager *memory_manager_;
 
  public:
   JITSessionCPU(QuadrantsLLVMContext *tlctx,
@@ -117,7 +116,7 @@ class JITSessionCPU : public JITSession {
         object_layer_(es_),
 #else
         object_layer_(es_,
-                      [this, reserve_alloc = JTMB.getTargetTriple().isOSBinFormatCOFF()](const MemoryBuffer &) {
+                      [reserve_alloc = JTMB.getTargetTriple().isOSBinFormatCOFF()](const MemoryBuffer &) {
                         // This factory runs once per compiled object, which can contain multiple sections: code,
                         // read-only data, and writable data. By default, the manager can allocate these sections in
                         // separate memory blocks, reusing spare space where possible. Windows COFF unwind relocations
@@ -126,16 +125,13 @@ class JITSessionCPU : public JITSession {
                         // With reserve_alloc=true, LLVM calculates the space needed and reserves one block for all
                         // sections of the object. A larger contiguous block can be harder to fit in fragmented memory,
                         // so preserve the default allocation policy for non-COFF targets.
-                        auto smgr = std::make_unique<SectionMemoryManager>(nullptr, reserve_alloc);
-                        memory_manager_ = smgr.get();
-                        return smgr;
+                        return std::make_unique<SectionMemoryManager>(nullptr, reserve_alloc);
                       }),
 #endif
         compile_layer_(es_, object_layer_, std::make_unique<ConcurrentIRCompiler>(JTMB)),
         dl_(DL),
         mangle_(es_, this->dl_),
-        module_counter_(0),
-        memory_manager_(nullptr) {
+        module_counter_(0) {
 #if defined(__linux__) && defined(__aarch64__)
     // On ELF-based targets LLVM's ORC JIT expects the object layer to claim
     // responsibility for every symbol emitted by the module. Without this the
@@ -155,8 +151,8 @@ class JITSessionCPU : public JITSession {
 
   ~JITSessionCPU() override {
     std::lock_guard<std::mutex> _(mut_);
-    if (memory_manager_)
-      memory_manager_->deregisterEHFrames();
+    // The object layer owns the memory managers and deregisters their unwind information during endSession().
+    // A failed link can destroy its manager immediately, so retaining a raw pointer here would be unsafe.
     if (auto Err = es_.endSession())
       es_.reportError(std::move(Err));
   }
@@ -190,8 +186,10 @@ class JITSessionCPU : public JITSession {
 #else
     auto symbol = es_.lookup(all_libs_, es_.intern(Name));
 #endif
-    if (!symbol)
-      QD_ERROR("Function \"{}\" not found", Name);
+    if (!symbol) {
+      auto error = llvm::toString(symbol.takeError());
+      QD_ERROR("Failed to look up CPU function \"{}\": {}", Name, error);
+    }
     return symbol->getAddress().toPtr<void *>();
   }
 
@@ -202,8 +200,10 @@ class JITSessionCPU : public JITSession {
 #else
     auto symbol = es_.lookup({lib}, es_.intern(Name));
 #endif
-    if (!symbol)
-      QD_ERROR("Function \"{}\" not found", Name);
+    if (!symbol) {
+      auto error = llvm::toString(symbol.takeError());
+      QD_ERROR("Failed to look up CPU function \"{}\": {}", Name, error);
+    }
     return symbol->getAddress().toPtr<void *>();
   }
 };
