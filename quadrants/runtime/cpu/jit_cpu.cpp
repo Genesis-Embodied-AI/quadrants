@@ -87,18 +87,12 @@ class COFFImageBasePlugin : public ObjectLinkingLayer::Plugin {
         return Error::success();
 
       // Addresses are now assigned, but external symbol lookup and relocation have not run yet.
-      jitlink::Block *first_block = nullptr;
-      for (auto *block : graph.blocks()) {
-        if (block->getSection().getMemLifetime() == MemLifetime::NoAlloc)
-          continue;
-        if (!first_block || block->getAddress() < first_block->getAddress())
-          first_block = block;
-      }
+      auto first_block = get_first_allocated_block(graph);
       if (!first_block)
-        return make_error<StringError>("COFF object has no allocated block for __ImageBase", inconvertibleErrorCode());
+        return first_block.takeError();
 
       // makeAbsolute also makes the symbol local, so it cannot conflict with another object's image base.
-      graph.makeAbsolute(*image_base, first_block->getAddress());
+      graph.makeAbsolute(*image_base, (*first_block)->getAddress());
       return Error::success();
     });
   }
@@ -110,6 +104,20 @@ class COFFImageBasePlugin : public ObjectLinkingLayer::Plugin {
     return Error::success();
   }
   void notifyTransferringResources(JITDylib &, ResourceKey, ResourceKey) override {
+  }
+
+ private:
+  static Expected<jitlink::Block *> get_first_allocated_block(jitlink::LinkGraph &graph) {
+    jitlink::Block *first_block = nullptr;
+    for (auto *block : graph.blocks()) {
+      if (block->getSection().getMemLifetime() == MemLifetime::NoAlloc)
+        continue;
+      if (!first_block || block->getAddress() < first_block->getAddress())
+        first_block = block;
+    }
+    if (!first_block)
+      return make_error<StringError>("COFF object has no allocated block for __ImageBase", inconvertibleErrorCode());
+    return first_block;
   }
 };
 
