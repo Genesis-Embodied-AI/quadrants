@@ -122,6 +122,7 @@ class COFFImageBasePlugin : public ObjectLinkingLayer::Plugin {
   }
 
  private:
+  // Return the allocated block with the lowest memory address, or an error if the graph has no allocated blocks.
   static Expected<jitlink::Block *> get_first_allocated_block(jitlink::LinkGraph &graph) {
     jitlink::Block *first_block = nullptr;
     for (auto *block : graph.blocks()) {
