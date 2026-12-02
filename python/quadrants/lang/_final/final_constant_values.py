@@ -31,13 +31,14 @@ def _enum_member_map_key(cls: type, live: bool) -> tuple:
     if not isinstance(member_map, dict):
         return ()
     return tuple(
-        (name, validate_value_for_final_field_and_get_key(member.value, live)) for name, member in member_map.items()
+        (name, validate_value_for_final_field_and_get_spec_sig(member.value, live))
+        for name, member in member_map.items()
     )
 
 
 # FIXME: Cache enum validation and specialization signatures under the documented immutability assumption.
 # Benchmark this before migrating frequently used Genesis Config objects to dataclass Final fields.
-def validate_value_for_final_field_and_get_key(value: Any, live: bool) -> tuple[Any, ...]:
+def validate_value_for_final_field_and_get_spec_sig(value: Any, live: bool) -> tuple[Any, ...]:
     """Validate a Final value and build its specialization signature.
 
     Keep distinct constants separate even when Python considers them equal, such as True and 1 or an IntEnum member and
@@ -55,7 +56,7 @@ def validate_value_for_final_field_and_get_key(value: Any, live: bool) -> tuple[
             _ENUM_KEY_TAG,
             *_subclass_identity(cls, live),
             value.name,
-            validate_value_for_final_field_and_get_key(value.value, live),
+            validate_value_for_final_field_and_get_spec_sig(value.value, live),
             _enum_member_map_key(cls, live),
         )
     cls = type(value)
@@ -75,7 +76,7 @@ def cached_get_final_value_specialization_signature(
     cached = final_value_spec_sig_by_value_id.get(id(value)) if final_value_spec_sig_by_value_id is not None else None
     if cached is not None and cached[0] is value:
         return cached[1]
-    specialization_signature = validate_value_for_final_field_and_get_key(value, live=True)
+    specialization_signature = validate_value_for_final_field_and_get_spec_sig(value, live=True)
     if final_value_spec_sig_by_value_id is not None:
         final_value_spec_sig_by_value_id[id(value)] = (value, specialization_signature)
     return specialization_signature

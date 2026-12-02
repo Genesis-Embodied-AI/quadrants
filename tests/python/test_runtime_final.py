@@ -183,7 +183,7 @@ def test_string_alias_to_subscripted_final() -> None:
 def test_numpy_final_scalar_is_rejected_when_used(value: object) -> None:
     """Reject NumPy Final scalars while allowing unused unsupported fields."""
     from quadrants.lang._final.final_constant_values import (
-        validate_value_for_final_field_and_get_key,
+        validate_value_for_final_field_and_get_spec_sig,
     )
 
     @dataclasses.dataclass(frozen=True)
@@ -208,6 +208,6 @@ def test_numpy_final_scalar_is_rejected_when_used(value: object) -> None:
 
     for live in (False, True):
         with pytest.raises(TypeError, match="NumPy scalars are not supported"):
-            validate_value_for_final_field_and_get_key(value, live=live)
+            validate_value_for_final_field_and_get_spec_sig(value, live=live)
         with pytest.raises(TypeError, match="NumPy scalars are not supported"):
-            validate_value_for_final_field_and_get_key(Mode.VALUE, live=live)
+            validate_value_for_final_field_and_get_spec_sig(Mode.VALUE, live=live)

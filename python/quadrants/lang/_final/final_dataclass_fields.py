@@ -9,7 +9,7 @@ from quadrants.lang._final.final_annotation import (  # pylint: disable=unused-i
     is_final_annotation as is_final_annotation,
 )
 from quadrants.lang._final.final_constant_values import (
-    validate_value_for_final_field_and_get_key,
+    validate_value_for_final_field_and_get_spec_sig,
 )
 from quadrants.lang._runtime_typing.deferred_errors import (
     create_deferred_member_type_for_invalid_dataclass_member,
@@ -73,7 +73,7 @@ def infer_final_field_annotation(
     value_type = type(py_obj)
     if value_type is not bool and value_type is not int and value_type is not float and value_type is not str:
         try:
-            key = validate_value_for_final_field_and_get_key(py_obj, live=True)
+            key = validate_value_for_final_field_and_get_spec_sig(py_obj, live=True)
             if final_value_spec_sig_by_value_id is not None:
                 final_value_spec_sig_by_value_id[id(py_obj)] = (py_obj, key)
         except TypeError as error:
