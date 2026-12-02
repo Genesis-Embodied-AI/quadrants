@@ -27,8 +27,6 @@ from ..matrix import MatrixField, MatrixNdarray, VectorNdarray
 from ..util import is_data_oriented, is_dataclass_instance, uses_template_primitives
 from .hash_utils import hash_iterable_strings
 
-DISK_SPEC_SIG = SpecSigTarget.DISK
-
 _FIELD_TYPES = (ScalarField, MatrixField)
 
 try:
@@ -257,7 +255,7 @@ def build_dataclass_disk_spec_sig(
             # ``pruning_paths`` does not mention the field - the value is baked into the generated code, so a key that
             # omits it could serve a kernel baked with a different constant.
             member_disk_spec_sigs.append(
-                f"{field.name}: (final) = {get_final_value_spec_sig(child_value, spec_sig_target=DISK_SPEC_SIG)}"
+                f"{field.name}: (final) = {get_final_value_spec_sig(child_value, spec_sig_target=SpecSigTarget.DISK)}"
             )
             continue
         child_flat = _child_flat(parent_flat, field.name)

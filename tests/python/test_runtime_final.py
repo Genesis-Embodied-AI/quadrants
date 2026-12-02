@@ -12,9 +12,6 @@ from quadrants.lang._kernel_types import SpecSigTarget
 
 from tests.helpers import test_utils
 
-DISK_SPEC_SIG = SpecSigTarget.DISK
-MEM_SPEC_SIG = SpecSigTarget.MEMORY
-
 
 class Mode(enum.IntEnum):
     A = 1
@@ -208,7 +205,7 @@ def test_numpy_final_scalar_is_rejected_when_used(value: object) -> None:
     class Mode(enum.Enum):
         VALUE = value
 
-    for spec_sig_target in (DISK_SPEC_SIG, MEM_SPEC_SIG):
+    for spec_sig_target in (SpecSigTarget.DISK, SpecSigTarget.MEMORY):
         with pytest.raises(TypeError, match="NumPy scalars are not supported"):
             get_final_value_spec_sig(value, spec_sig_target=spec_sig_target)
         with pytest.raises(TypeError, match="NumPy scalars are not supported"):

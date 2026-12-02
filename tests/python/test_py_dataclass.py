@@ -16,9 +16,6 @@ from quadrants.lang.impl import Kernel
 
 from tests.helpers import test_utils
 
-DISK_SPEC_SIG = SpecSigTarget.DISK
-MEM_SPEC_SIG = SpecSigTarget.MEMORY
-
 
 @pytest.fixture
 def qd_type(use_ndarray: bool) -> Any:
@@ -4136,29 +4133,29 @@ def test_get_final_value_spec_sig_distinguishes_signed_zero_and_nan_payloads():
 
     # Signed zero: Python conflates these; the bit encoding must not.
     assert 0.0 == -0.0 and hash(0.0) == hash(-0.0)
-    assert get_final_value_spec_sig(0.0, spec_sig_target=DISK_SPEC_SIG) != get_final_value_spec_sig(
-        -0.0, spec_sig_target=DISK_SPEC_SIG
+    assert get_final_value_spec_sig(0.0, spec_sig_target=SpecSigTarget.DISK) != get_final_value_spec_sig(
+        -0.0, spec_sig_target=SpecSigTarget.DISK
     )
 
     # NaN sign/payload: ``str`` renders them all ``"nan"``; the bit encoding keeps them distinct.
     payload_nan = struct.unpack("<d", struct.pack("<Q", 0x7FF8000000000ABC))[0]
     nan_keys = {
-        get_final_value_spec_sig(math.nan, spec_sig_target=DISK_SPEC_SIG),
-        get_final_value_spec_sig(-math.nan, spec_sig_target=DISK_SPEC_SIG),
-        get_final_value_spec_sig(payload_nan, spec_sig_target=DISK_SPEC_SIG),
+        get_final_value_spec_sig(math.nan, spec_sig_target=SpecSigTarget.DISK),
+        get_final_value_spec_sig(-math.nan, spec_sig_target=SpecSigTarget.DISK),
+        get_final_value_spec_sig(payload_nan, spec_sig_target=SpecSigTarget.DISK),
     }
     assert len(nan_keys) == 3, "distinct NaN bit patterns must produce distinct keys"
 
     # Equal floats produce equal keys, so kernel reuse stays correct.
-    assert get_final_value_spec_sig(1.5, spec_sig_target=DISK_SPEC_SIG) == get_final_value_spec_sig(
-        1.5, spec_sig_target=DISK_SPEC_SIG
+    assert get_final_value_spec_sig(1.5, spec_sig_target=SpecSigTarget.DISK) == get_final_value_spec_sig(
+        1.5, spec_sig_target=SpecSigTarget.DISK
     )
 
     # A ``Final[float]`` field may legally receive an ``int`` at runtime, so the encoded float is tagged: its bits
     # must not collide with a bare int equal to those bits (both bake different constants).
     one_as_bits = struct.unpack("<Q", struct.pack("<d", 1.0))[0]  # == 4607182418800017408
-    assert get_final_value_spec_sig(1.0, spec_sig_target=DISK_SPEC_SIG) != get_final_value_spec_sig(
-        one_as_bits, spec_sig_target=DISK_SPEC_SIG
+    assert get_final_value_spec_sig(1.0, spec_sig_target=SpecSigTarget.DISK) != get_final_value_spec_sig(
+        one_as_bits, spec_sig_target=SpecSigTarget.DISK
     )
 
     # ``IntEnum`` / ``StrEnum`` members are ``==`` (with equal hashes) to their bare scalar value and to same-valued
@@ -4171,14 +4168,14 @@ def test_get_final_value_spec_sig_distinguishes_signed_zero_and_nan_payloads():
     class ModeB(enum.IntEnum):
         Y = 0
 
-    assert get_final_value_spec_sig(ModeA.X, spec_sig_target=DISK_SPEC_SIG) != get_final_value_spec_sig(
-        0, spec_sig_target=DISK_SPEC_SIG
+    assert get_final_value_spec_sig(ModeA.X, spec_sig_target=SpecSigTarget.DISK) != get_final_value_spec_sig(
+        0, spec_sig_target=SpecSigTarget.DISK
     )  # enum vs bare int
-    assert get_final_value_spec_sig(ModeA.X, spec_sig_target=DISK_SPEC_SIG) != get_final_value_spec_sig(
-        ModeB.Y, spec_sig_target=DISK_SPEC_SIG
+    assert get_final_value_spec_sig(ModeA.X, spec_sig_target=SpecSigTarget.DISK) != get_final_value_spec_sig(
+        ModeB.Y, spec_sig_target=SpecSigTarget.DISK
     )  # same value, different enum class
-    assert get_final_value_spec_sig(ModeA.X, spec_sig_target=DISK_SPEC_SIG) == get_final_value_spec_sig(
-        ModeA.X, spec_sig_target=DISK_SPEC_SIG
+    assert get_final_value_spec_sig(ModeA.X, spec_sig_target=SpecSigTarget.DISK) == get_final_value_spec_sig(
+        ModeA.X, spec_sig_target=SpecSigTarget.DISK
     )  # same member is stable
 
     # Unnamed ``IntFlag`` composites have ``name is None``, so distinct bitmasks must be kept apart by their value.
@@ -4187,20 +4184,20 @@ def test_get_final_value_spec_sig_distinguishes_signed_zero_and_nan_payloads():
         W = 2
         X = 4
 
-    assert get_final_value_spec_sig(Perm.R | Perm.W, spec_sig_target=DISK_SPEC_SIG) != get_final_value_spec_sig(
-        Perm.R | Perm.X, spec_sig_target=DISK_SPEC_SIG
+    assert get_final_value_spec_sig(Perm.R | Perm.W, spec_sig_target=SpecSigTarget.DISK) != get_final_value_spec_sig(
+        Perm.R | Perm.X, spec_sig_target=SpecSigTarget.DISK
     )  # values 3 vs 5 (name may be None)
-    assert get_final_value_spec_sig(Perm.R | Perm.W, spec_sig_target=DISK_SPEC_SIG) == get_final_value_spec_sig(
-        Perm.R | Perm.W, spec_sig_target=DISK_SPEC_SIG
+    assert get_final_value_spec_sig(Perm.R | Perm.W, spec_sig_target=SpecSigTarget.DISK) == get_final_value_spec_sig(
+        Perm.R | Perm.W, spec_sig_target=SpecSigTarget.DISK
     )  # stable
 
     # Inverting a flag member caches the value-derived ``_inverted_`` on the member (CPython >=3.11). That is enum
     # bookkeeping, not user state, so a member that has been inverted anywhere must still be accepted and key the
     # same as before the inversion.
-    key_before = get_final_value_spec_sig(Perm.R, spec_sig_target=DISK_SPEC_SIG)
+    key_before = get_final_value_spec_sig(Perm.R, spec_sig_target=SpecSigTarget.DISK)
     _ = ~Perm.R  # populates ``Perm.R._inverted_`` on 3.11+
     assert (
-        get_final_value_spec_sig(Perm.R, spec_sig_target=DISK_SPEC_SIG) == key_before
+        get_final_value_spec_sig(Perm.R, spec_sig_target=SpecSigTarget.DISK) == key_before
     )  # not rejected, and the cache does not perturb the key
 
     # Enum members follow the same rule: user-defined per-member state (attributes set in ``__init__``) is rejected,
@@ -4213,7 +4210,7 @@ def test_get_final_value_spec_sig_distinguishes_signed_zero_and_nan_payloads():
             self.unit = unit
 
     with pytest.raises(TypeError, match="user-defined per-member state"):
-        get_final_value_spec_sig(StatefulMode.A, spec_sig_target=DISK_SPEC_SIG)
+        get_final_value_spec_sig(StatefulMode.A, spec_sig_target=SpecSigTarget.DISK)
 
     # Per-member state stored in a ``__slots__`` slot never appears in ``__dict__``, so the rejection must inspect
     # populated slots too (otherwise the slot stays observable by kernel code while the Final key ignores it).
@@ -4231,7 +4228,7 @@ def test_get_final_value_spec_sig_distinguishes_signed_zero_and_nan_payloads():
     }  # __dict__ carries only enum bookkeeping; the state lives in the ``unit`` slot
     assert SlottedMode.A.unit == "m"
     with pytest.raises(TypeError, match="user-defined per-member state"):
-        get_final_value_spec_sig(SlottedMode.A, spec_sig_target=DISK_SPEC_SIG)
+        get_final_value_spec_sig(SlottedMode.A, spec_sig_target=SpecSigTarget.DISK)
 
     # State stashed under a *dunder-looking* name is still observable (``cfg.mode.__unit__``), so the allowlist is
     # exact rather than "skip every dunder" - only the known enum bookkeeping dunders (e.g. ``__objclass__``) pass.
@@ -4243,7 +4240,7 @@ def test_get_final_value_spec_sig_distinguishes_signed_zero_and_nan_payloads():
 
     assert DunderStateMode.A.__unit__ == "m"  # a genuine dunder-named per-member attribute
     with pytest.raises(TypeError, match="user-defined per-member state"):
-        get_final_value_spec_sig(DunderStateMode.A, spec_sig_target=DISK_SPEC_SIG)
+        get_final_value_spec_sig(DunderStateMode.A, spec_sig_target=SpecSigTarget.DISK)
 
     # Class-level behavior on the enum class is unkeyable, like for primitive subclasses: a factory can build
     # same-named enum classes whose ``label`` property closes over different strings, colliding while
@@ -4262,7 +4259,7 @@ def test_get_final_value_spec_sig_distinguishes_signed_zero_and_nan_payloads():
     lab_x, lab_y = _labeled_enum("x"), _labeled_enum("y")
     assert type(lab_x.A).__qualname__ == type(lab_y.A).__qualname__  # same qualname, distinct classes/behavior
     with pytest.raises(TypeError, match="observable class-level behavior"):
-        get_final_value_spec_sig(lab_x.A, spec_sig_target=DISK_SPEC_SIG)
+        get_final_value_spec_sig(lab_x.A, spec_sig_target=SpecSigTarget.DISK)
 
     # An overridden operator dunder on the enum class is observable behavior too (``qd.static(cfg.mode == 1)``),
     # and the enum machinery never injects e.g. ``__eq__`` into a user enum's own class dict, so it is rejected -
@@ -4277,7 +4274,7 @@ def test_get_final_value_spec_sig_distinguishes_signed_zero_and_nan_payloads():
             return 0
 
     with pytest.raises(TypeError, match="observable class-level behavior"):
-        get_final_value_spec_sig(EqEnum.A, spec_sig_target=DISK_SPEC_SIG)
+        get_final_value_spec_sig(EqEnum.A, spec_sig_target=SpecSigTarget.DISK)
 
     # An enum can also inherit observable behavior/state from a *non-enum* mixin (``class Mode(Labels, enum.Enum)``).
     # ``cfg.mode.label`` is then observable at compile time but absent from the key (which records only
@@ -4294,7 +4291,7 @@ def test_get_final_value_spec_sig_distinguishes_signed_zero_and_nan_payloads():
 
     assert MixinMode.A.label == "x"  # observable via cfg.mode.label, not captured by the key
     with pytest.raises(TypeError, match="observable class-level behavior"):
-        get_final_value_spec_sig(MixinMode.A, spec_sig_target=DISK_SPEC_SIG)
+        get_final_value_spec_sig(MixinMode.A, spec_sig_target=SpecSigTarget.DISK)
 
     # A user-defined enum *sunder hook* (``_missing_`` on any version; ``_repr_html_`` on 3.13+) is observable
     # behavior on the baked member, but a blanket "skip every ``_x_`` name" would mistake it for enum bookkeeping.
@@ -4310,7 +4307,7 @@ def test_get_final_value_spec_sig_distinguishes_signed_zero_and_nan_payloads():
 
     assert "_missing_" in vars(MissingHook)  # the user hook lands in the class's own dict, not merely inherited
     with pytest.raises(TypeError, match="observable class-level behavior"):
-        get_final_value_spec_sig(MissingHook.A, spec_sig_target=DISK_SPEC_SIG)
+        get_final_value_spec_sig(MissingHook.A, spec_sig_target=SpecSigTarget.DISK)
 
     # Enum classes rebuilt by a local factory share module+qualname and can have same-named members with different
     # values; the key includes the value so those stay distinct.
@@ -4322,8 +4319,8 @@ def test_get_final_value_spec_sig_distinguishes_signed_zero_and_nan_payloads():
 
     e1, e2 = _make_int_enum(1), _make_int_enum(2)
     assert type(e1.A).__qualname__ == type(e2.A).__qualname__  # identical qualname across the two factory enums
-    assert get_final_value_spec_sig(e1.A, spec_sig_target=DISK_SPEC_SIG) != get_final_value_spec_sig(
-        e2.A, spec_sig_target=DISK_SPEC_SIG
+    assert get_final_value_spec_sig(e1.A, spec_sig_target=SpecSigTarget.DISK) != get_final_value_spec_sig(
+        e2.A, spec_sig_target=SpecSigTarget.DISK
     )  # but different values -> distinct keys
 
     # The member value is itself routed through ``get_final_value_spec_sig``, so two factory
@@ -4338,8 +4335,8 @@ def test_get_final_value_spec_sig_distinguishes_signed_zero_and_nan_payloads():
     et, eo = _make_enum(True), _make_enum(1)
     assert type(et.A).__qualname__ == type(eo.A).__qualname__
     assert et.A.value == eo.A.value and hash(et.A.value) == hash(eo.A.value)  # True == 1, equal hashes
-    assert get_final_value_spec_sig(et.A, spec_sig_target=DISK_SPEC_SIG) != get_final_value_spec_sig(
-        eo.A, spec_sig_target=DISK_SPEC_SIG
+    assert get_final_value_spec_sig(et.A, spec_sig_target=SpecSigTarget.DISK) != get_final_value_spec_sig(
+        eo.A, spec_sig_target=SpecSigTarget.DISK
     )
 
     # Even with identical name AND value, two dynamically recreated (behavior-free) classes have genuinely distinct
@@ -4350,29 +4347,29 @@ def test_get_final_value_spec_sig_distinguishes_signed_zero_and_nan_payloads():
     first, second = _make_enum(1), _make_enum(1)
     assert type(first.A).__qualname__ == type(second.A).__qualname__ and first.A.value == second.A.value
     assert first.A != second.A  # plain Enum uses identity equality: distinct class objects -> distinct members
-    assert get_final_value_spec_sig(first.A, spec_sig_target=DISK_SPEC_SIG) != get_final_value_spec_sig(
-        second.A, spec_sig_target=DISK_SPEC_SIG
+    assert get_final_value_spec_sig(first.A, spec_sig_target=SpecSigTarget.DISK) != get_final_value_spec_sig(
+        second.A, spec_sig_target=SpecSigTarget.DISK
     )  # ...kept distinct via the per-class identity token
-    assert get_final_value_spec_sig(first.A, spec_sig_target=DISK_SPEC_SIG) == get_final_value_spec_sig(
-        first.A, spec_sig_target=DISK_SPEC_SIG
+    assert get_final_value_spec_sig(first.A, spec_sig_target=SpecSigTarget.DISK) == get_final_value_spec_sig(
+        first.A, spec_sig_target=SpecSigTarget.DISK
     )  # stable for the same class
 
     # Equal constants with different Python types must select distinct specializations.
-    assert get_final_value_spec_sig(True, spec_sig_target=DISK_SPEC_SIG) != get_final_value_spec_sig(
-        1, spec_sig_target=DISK_SPEC_SIG
+    assert get_final_value_spec_sig(True, spec_sig_target=SpecSigTarget.DISK) != get_final_value_spec_sig(
+        1, spec_sig_target=SpecSigTarget.DISK
     )
-    assert get_final_value_spec_sig(7, spec_sig_target=DISK_SPEC_SIG) != get_final_value_spec_sig(
-        "7", spec_sig_target=DISK_SPEC_SIG
+    assert get_final_value_spec_sig(7, spec_sig_target=SpecSigTarget.DISK) != get_final_value_spec_sig(
+        "7", spec_sig_target=SpecSigTarget.DISK
     )
     # ...but equal values of the same type stay equal, so legitimate kernel reuse is preserved.
-    assert get_final_value_spec_sig(7, spec_sig_target=DISK_SPEC_SIG) == get_final_value_spec_sig(
-        7, spec_sig_target=DISK_SPEC_SIG
+    assert get_final_value_spec_sig(7, spec_sig_target=SpecSigTarget.DISK) == get_final_value_spec_sig(
+        7, spec_sig_target=SpecSigTarget.DISK
     )
-    assert get_final_value_spec_sig("abc", spec_sig_target=DISK_SPEC_SIG) == get_final_value_spec_sig(
-        "abc", spec_sig_target=DISK_SPEC_SIG
+    assert get_final_value_spec_sig("abc", spec_sig_target=SpecSigTarget.DISK) == get_final_value_spec_sig(
+        "abc", spec_sig_target=SpecSigTarget.DISK
     )
-    assert get_final_value_spec_sig(True, spec_sig_target=DISK_SPEC_SIG) == get_final_value_spec_sig(
-        True, spec_sig_target=DISK_SPEC_SIG
+    assert get_final_value_spec_sig(True, spec_sig_target=SpecSigTarget.DISK) == get_final_value_spec_sig(
+        True, spec_sig_target=SpecSigTarget.DISK
     )
 
     # Annotations are not enforced at runtime: an arbitrary object (whose ``__eq__``/``__hash__`` we cannot trust to
@@ -4388,7 +4385,7 @@ def test_get_final_value_spec_sig_distinguishes_signed_zero_and_nan_payloads():
             return 0
 
     with pytest.raises(TypeError, match="not a supported compile-time constant"):
-        get_final_value_spec_sig(Arbitrary("a"), spec_sig_target=DISK_SPEC_SIG)
+        get_final_value_spec_sig(Arbitrary("a"), spec_sig_target=SpecSigTarget.DISK)
 
     # An enum whose member value is mutable/unsupported (e.g. a ``list``) is rejected too, since the value is routed
     # through ``get_final_value_spec_sig`` and a mutable value could silently change under the
@@ -4397,7 +4394,7 @@ def test_get_final_value_spec_sig_distinguishes_signed_zero_and_nan_payloads():
         A = [1, 2, 3]
 
     with pytest.raises(TypeError, match="not a supported compile-time constant"):
-        get_final_value_spec_sig(ListValued.A, spec_sig_target=DISK_SPEC_SIG)
+        get_final_value_spec_sig(ListValued.A, spec_sig_target=SpecSigTarget.DISK)
 
 
 @test_utils.test()
@@ -4418,14 +4415,14 @@ def test_get_final_value_spec_sig_live_preserves_class_identity_across_module_re
         # Bind a class so it is uniquely resolvable via ``module``/``qualname`` (offline id component is None).
         old = enum.IntEnum("Foo", {"VALUE": 1}, module=mod_name, qualname="Foo")
         mod.Foo = old
-        old_offline = get_final_value_spec_sig(old(1), spec_sig_target=DISK_SPEC_SIG)
-        old_live = get_final_value_spec_sig(old(1), spec_sig_target=MEM_SPEC_SIG)
+        old_offline = get_final_value_spec_sig(old(1), spec_sig_target=SpecSigTarget.DISK)
+        old_live = get_final_value_spec_sig(old(1), spec_sig_target=SpecSigTarget.MEMORY)
 
         # "Reload": rebind the same name to a fresh, equally resolvable class object.
         new = enum.IntEnum("Foo", {"VALUE": 1}, module=mod_name, qualname="Foo")
         mod.Foo = new
-        new_offline = get_final_value_spec_sig(new(1), spec_sig_target=DISK_SPEC_SIG)
-        new_live = get_final_value_spec_sig(new(1), spec_sig_target=MEM_SPEC_SIG)
+        new_offline = get_final_value_spec_sig(new(1), spec_sig_target=SpecSigTarget.DISK)
+        new_live = get_final_value_spec_sig(new(1), spec_sig_target=SpecSigTarget.MEMORY)
 
         assert old is not new
         # Offline: both resolvable while bound, so both carry a None id component and collide. That is the safe,
@@ -4434,7 +4431,7 @@ def test_get_final_value_spec_sig_live_preserves_class_identity_across_module_re
         # In-process: ``id(cls)`` keeps the two distinct classes apart.
         assert old_live != new_live
         # Same class -> stable in-process key across launches, so legitimate kernel reuse is preserved.
-        assert get_final_value_spec_sig(old(1), spec_sig_target=MEM_SPEC_SIG) == old_live
+        assert get_final_value_spec_sig(old(1), spec_sig_target=SpecSigTarget.MEMORY) == old_live
     finally:
         del sys.modules[mod_name]
 
@@ -4467,12 +4464,12 @@ def test_get_final_value_spec_sig_live_uses_object_identity_not_class_equality()
 
     # The identity component keys the two distinct classes apart (by ``id``/``is``), is stable/hashable for one class,
     # and retains the class object as a strong ref - all immune to the metaclass's ``==``/``hash``.
-    id_first = _fdf._subclass_identity(first, spec_sig_target=MEM_SPEC_SIG)
+    id_first = _fdf._subclass_identity(first, spec_sig_target=SpecSigTarget.MEMORY)
     assert id_first != _fdf._subclass_identity(
-        second, spec_sig_target=MEM_SPEC_SIG
+        second, spec_sig_target=SpecSigTarget.MEMORY
     )  # not collapsed by the metaclass ``==``
-    assert id_first == _fdf._subclass_identity(first, spec_sig_target=MEM_SPEC_SIG)
-    assert hash(id_first) == hash(_fdf._subclass_identity(first, spec_sig_target=MEM_SPEC_SIG))
+    assert id_first == _fdf._subclass_identity(first, spec_sig_target=SpecSigTarget.MEMORY)
+    assert hash(id_first) == hash(_fdf._subclass_identity(first, spec_sig_target=SpecSigTarget.MEMORY))
 
     def _flat(x):
         if isinstance(x, tuple):
@@ -4488,7 +4485,7 @@ def test_get_final_value_spec_sig_live_uses_object_identity_not_class_equality()
     # But a metaclass ``__eq__``/``__hash__`` is observable (``qd.static(cfg.x.__class__ == Expected)``) and the key
     # cannot capture a later mutation of the state it consults, so the value itself is rejected.
     with pytest.raises(TypeError, match="Custom scalar subclasses"):
-        get_final_value_spec_sig(first(1), spec_sig_target=DISK_SPEC_SIG)
+        get_final_value_spec_sig(first(1), spec_sig_target=SpecSigTarget.DISK)
 
 
 @test_utils.test()
@@ -4509,18 +4506,18 @@ def test_get_final_value_spec_sig_offline_dynamic_class_is_process_unique():
 
     loc = _make_local_enum()
     assert fdf._PROCESS_NONCE in str(
-        get_final_value_spec_sig(loc(1), spec_sig_target=DISK_SPEC_SIG)
+        get_final_value_spec_sig(loc(1), spec_sig_target=SpecSigTarget.DISK)
     )  # dynamic-class offline key -> process-unique
     assert fdf._PROCESS_NONCE not in str(
-        get_final_value_spec_sig(loc(1), spec_sig_target=MEM_SPEC_SIG)
+        get_final_value_spec_sig(loc(1), spec_sig_target=SpecSigTarget.MEMORY)
     )  # live key never carries the nonce
     # Distinct dynamic classes still separate within this process (same nonce, different serial); the class is stable.
     other = _make_local_enum()
-    assert get_final_value_spec_sig(loc(1), spec_sig_target=DISK_SPEC_SIG) != get_final_value_spec_sig(
-        other(1), spec_sig_target=DISK_SPEC_SIG
+    assert get_final_value_spec_sig(loc(1), spec_sig_target=SpecSigTarget.DISK) != get_final_value_spec_sig(
+        other(1), spec_sig_target=SpecSigTarget.DISK
     )
-    assert get_final_value_spec_sig(loc(1), spec_sig_target=DISK_SPEC_SIG) == get_final_value_spec_sig(
-        loc(1), spec_sig_target=DISK_SPEC_SIG
+    assert get_final_value_spec_sig(loc(1), spec_sig_target=SpecSigTarget.DISK) == get_final_value_spec_sig(
+        loc(1), spec_sig_target=SpecSigTarget.DISK
     )
 
 
@@ -4587,14 +4584,14 @@ def test_get_final_value_spec_sig_live_hashable_under_unhashable_metaclass():
 
     # ...yet the identity component (via ``_ClassRef.object.__hash__``) stays hashable, stable, and usable as a dict
     # key, and keeps distinct classes apart.
-    ka = _fdf._subclass_identity(a, spec_sig_target=MEM_SPEC_SIG)
-    assert hash(ka) == hash(_fdf._subclass_identity(a, spec_sig_target=MEM_SPEC_SIG))
-    assert {ka: 1}[_fdf._subclass_identity(a, spec_sig_target=MEM_SPEC_SIG)] == 1
-    assert ka != _fdf._subclass_identity(b, spec_sig_target=MEM_SPEC_SIG)
+    ka = _fdf._subclass_identity(a, spec_sig_target=SpecSigTarget.MEMORY)
+    assert hash(ka) == hash(_fdf._subclass_identity(a, spec_sig_target=SpecSigTarget.MEMORY))
+    assert {ka: 1}[_fdf._subclass_identity(a, spec_sig_target=SpecSigTarget.MEMORY)] == 1
+    assert ka != _fdf._subclass_identity(b, spec_sig_target=SpecSigTarget.MEMORY)
 
     # But the value itself is rejected: the metaclass carries observable ``__hash__``/``__eq__`` behavior.
     with pytest.raises(TypeError, match="Custom scalar subclasses"):
-        get_final_value_spec_sig(a(1), spec_sig_target=DISK_SPEC_SIG)
+        get_final_value_spec_sig(a(1), spec_sig_target=SpecSigTarget.DISK)
 
 
 @test_utils.test()
@@ -4672,18 +4669,18 @@ def test_final_enum_rejects_observable_metaclass_state():
         B = 2
 
     with pytest.raises(TypeError, match="observable class-level behavior"):
-        get_final_value_spec_sig(Mode.A, spec_sig_target=DISK_SPEC_SIG)
+        get_final_value_spec_sig(Mode.A, spec_sig_target=SpecSigTarget.DISK)
 
     class Plain(en.Enum):  # metaclass is the framework ``EnumMeta`` -> not inspected -> accepted
         A = 1
         B = 2
 
-    get_final_value_spec_sig(Plain.A, spec_sig_target=DISK_SPEC_SIG)  # does not raise
+    get_final_value_spec_sig(Plain.A, spec_sig_target=SpecSigTarget.DISK)  # does not raise
 
     class Weekday(en.IntEnum):  # IntEnum still uses the framework metaclass -> accepted
         MON = 0
 
-    get_final_value_spec_sig(Weekday.MON, spec_sig_target=DISK_SPEC_SIG)  # does not raise
+    get_final_value_spec_sig(Weekday.MON, spec_sig_target=SpecSigTarget.DISK)  # does not raise
 
 
 @test_utils.test()
@@ -4699,14 +4696,14 @@ def test_final_rejects_scalar_subclasses_with_spoofed_module():
 
     BehaviorSubclass.__module__ = "numpy"  # spoof - must not buy trusted-base treatment
     with pytest.raises(TypeError, match="Custom scalar subclasses"):
-        get_final_value_spec_sig(BehaviorSubclass(1), spec_sig_target=DISK_SPEC_SIG)
+        get_final_value_spec_sig(BehaviorSubclass(1), spec_sig_target=SpecSigTarget.DISK)
 
     class FreeSubclass(int):  # behavior-free, also spoofing the module
         pass
 
     FreeSubclass.__module__ = "numpy"
     with pytest.raises(TypeError, match="Custom scalar subclasses"):
-        get_final_value_spec_sig(FreeSubclass(1), spec_sig_target=DISK_SPEC_SIG)
+        get_final_value_spec_sig(FreeSubclass(1), spec_sig_target=SpecSigTarget.DISK)
 
 
 @test_utils.test()
@@ -4930,7 +4927,7 @@ def test_final_exact_baked_type_membership_is_identity_not_equality():
     )  # exact builtins still recognised
     # A metaclass ``__eq__``/``__hash__`` is observable, so the value is rejected rather than keyed as an exact int.
     with pytest.raises(TypeError, match="Custom scalar subclasses"):
-        get_final_value_spec_sig(Spoof(1), spec_sig_target=DISK_SPEC_SIG)
+        get_final_value_spec_sig(Spoof(1), spec_sig_target=SpecSigTarget.DISK)
 
 
 @test_utils.test()
@@ -4956,11 +4953,11 @@ def test_final_enum_rejects_user_override_of_generated_hook():
         A = 1
 
     get_final_value_spec_sig(
-        Clean.A, spec_sig_target=DISK_SPEC_SIG
+        Clean.A, spec_sig_target=SpecSigTarget.DISK
     )  # inherited ``_generate_next_value_`` default -> accepted (plain Enum)
-    get_final_value_spec_sig(CleanInt.A, spec_sig_target=DISK_SPEC_SIG)  # ... IntEnum
+    get_final_value_spec_sig(CleanInt.A, spec_sig_target=SpecSigTarget.DISK)  # ... IntEnum
     get_final_value_spec_sig(
-        CleanFlag.A, spec_sig_target=DISK_SPEC_SIG
+        CleanFlag.A, spec_sig_target=SpecSigTarget.DISK
     )  # ... IntFlag (all three would fail on 3.12+ under a wrapper-identity check)
 
     class Overridden(enum.Enum):
@@ -4971,16 +4968,18 @@ def test_final_enum_rejects_user_override_of_generated_hook():
         B = enum.auto()
 
     with pytest.raises(TypeError, match="observable class-level behavior"):
-        get_final_value_spec_sig(Overridden.A, spec_sig_target=DISK_SPEC_SIG)
+        get_final_value_spec_sig(Overridden.A, spec_sig_target=SpecSigTarget.DISK)
 
     # Monkey-patching the hook onto a previously-clean enum must flip it from accepted to rejected on the next key.
     class Patched(enum.Enum):
         A = 1
 
-    get_final_value_spec_sig(Patched.A, spec_sig_target=DISK_SPEC_SIG)  # accepted while it holds the inherited default
+    get_final_value_spec_sig(
+        Patched.A, spec_sig_target=SpecSigTarget.DISK
+    )  # accepted while it holds the inherited default
     Patched._generate_next_value_ = staticmethod(lambda name, start, count, last_values: name)
     with pytest.raises(TypeError, match="observable class-level behavior"):
-        get_final_value_spec_sig(Patched.A, spec_sig_target=DISK_SPEC_SIG)
+        get_final_value_spec_sig(Patched.A, spec_sig_target=SpecSigTarget.DISK)
 
 
 @test_utils.test()
@@ -4998,17 +4997,19 @@ def test_final_enum_rejects_user_override_of_mixin_dependent_hook():
         B = 2
 
     get_final_value_spec_sig(
-        DirectIntMixin.A, spec_sig_target=DISK_SPEC_SIG
+        DirectIntMixin.A, spec_sig_target=SpecSigTarget.DISK
     )  # a legitimate mix-in default must not be flagged as a user override
 
     class Patched(enum.Enum):
         A = 1
         B = 2
 
-    get_final_value_spec_sig(Patched.A, spec_sig_target=DISK_SPEC_SIG)  # accepted while it holds the machinery default
+    get_final_value_spec_sig(
+        Patched.A, spec_sig_target=SpecSigTarget.DISK
+    )  # accepted while it holds the machinery default
     Patched._value_repr_ = staticmethod(lambda value: "custom")  # observable as cfg.mode._value_repr_
     with pytest.raises(TypeError, match="observable class-level behavior"):
-        get_final_value_spec_sig(Patched.A, spec_sig_target=DISK_SPEC_SIG)
+        get_final_value_spec_sig(Patched.A, spec_sig_target=SpecSigTarget.DISK)
 
 
 @test_utils.test()
@@ -5027,10 +5028,10 @@ def test_final_enum_rejects_user_added_enum_valued_class_attribute():
         ALIAS = 1  # a machinery-defined alias for A - keyed by member identity, must stay accepted
 
     get_final_value_spec_sig(
-        WithAlias.A, spec_sig_target=DISK_SPEC_SIG
+        WithAlias.A, spec_sig_target=SpecSigTarget.DISK
     )  # a plain enum carrying a canonical alias is accepted
     get_final_value_spec_sig(
-        WithAlias.ALIAS, spec_sig_target=DISK_SPEC_SIG
+        WithAlias.ALIAS, spec_sig_target=SpecSigTarget.DISK
     )  # the alias resolves to A and is likewise accepted
 
     class Flags(enum.IntFlag):  # carries the enum-valued machinery sunder ``_boundary_`` (a FlagBoundary member)
@@ -5038,17 +5039,17 @@ def test_final_enum_rejects_user_added_enum_valued_class_attribute():
         B = 2
 
     get_final_value_spec_sig(
-        Flags.A, spec_sig_target=DISK_SPEC_SIG
+        Flags.A, spec_sig_target=SpecSigTarget.DISK
     )  # a plain IntFlag must not be rejected for its ``_boundary_`` bookkeeping
 
     class Mode(enum.Enum):
         A = 1
         B = 2
 
-    get_final_value_spec_sig(Mode.A, spec_sig_target=DISK_SPEC_SIG)  # clean, accepted
+    get_final_value_spec_sig(Mode.A, spec_sig_target=SpecSigTarget.DISK)  # clean, accepted
     Mode.X = Mode.A  # a user-added enum-valued class attribute (not an official member), observable and unkeyed
     with pytest.raises(TypeError, match="observable class-level behavior"):
-        get_final_value_spec_sig(Mode.A, spec_sig_target=DISK_SPEC_SIG)
+        get_final_value_spec_sig(Mode.A, spec_sig_target=SpecSigTarget.DISK)
 
 
 @test_utils.test()
@@ -5066,10 +5067,10 @@ def test_final_enum_rejects_cross_kind_machinery_sunder():
         A = 1
         B = 2
 
-    get_final_value_spec_sig(Mode.A, spec_sig_target=DISK_SPEC_SIG)  # clean, accepted
+    get_final_value_spec_sig(Mode.A, spec_sig_target=SpecSigTarget.DISK)  # clean, accepted
     Mode._boundary_ = 1  # a name generated only for Flag/IntFlag, added by a user to a plain Enum (not this shape)
     with pytest.raises(TypeError, match="observable class-level behavior"):
-        get_final_value_spec_sig(Mode.A, spec_sig_target=DISK_SPEC_SIG)
+        get_final_value_spec_sig(Mode.A, spec_sig_target=SpecSigTarget.DISK)
 
     if hasattr(enum, "IntFlag") and hasattr(enum, "FlagBoundary"):
 
@@ -5078,13 +5079,13 @@ def test_final_enum_rejects_cross_kind_machinery_sunder():
             B = 2
 
         get_final_value_spec_sig(
-            Flags.A, spec_sig_target=DISK_SPEC_SIG
+            Flags.A, spec_sig_target=SpecSigTarget.DISK
         )  # ``_boundary_`` here is genuine machinery for this kind -> accepted
         default_boundary = Flags._boundary_
         other = next(b for b in enum.FlagBoundary if b is not default_boundary)
         Flags._boundary_ = other  # override the machinery value -> observable as cfg.mode.__class__._boundary_
         with pytest.raises(TypeError, match="observable class-level behavior"):
-            get_final_value_spec_sig(Flags.A, spec_sig_target=DISK_SPEC_SIG)
+            get_final_value_spec_sig(Flags.A, spec_sig_target=SpecSigTarget.DISK)
 
 
 @test_utils.test()
@@ -5101,11 +5102,11 @@ def test_final_enum_rejects_state_on_unselected_member():
         A = 1
         B = 2
 
-    get_final_value_spec_sig(Mode.A, spec_sig_target=DISK_SPEC_SIG)  # clean, accepted
+    get_final_value_spec_sig(Mode.A, spec_sig_target=SpecSigTarget.DISK)  # clean, accepted
     Mode.B.unit = "m"  # state on a *sibling* of the selected member
     assert not Mode.A.__dict__.get("unit")  # the selected member itself stays state-free
     with pytest.raises(TypeError, match="per-member state"):
-        get_final_value_spec_sig(Mode.A, spec_sig_target=DISK_SPEC_SIG)
+        get_final_value_spec_sig(Mode.A, spec_sig_target=SpecSigTarget.DISK)
 
 
 @test_utils.test()
@@ -5121,7 +5122,7 @@ def test_final_enum_kind_in_offline_key():
         sys.modules[mod.__name__] = mod
         try:
             exec(f"import enum\nclass Mode(enum.{base_name}):\n    A = 1\n    B = 2\n", mod.__dict__)
-            return str(get_final_value_spec_sig(mod.Mode.A, spec_sig_target=DISK_SPEC_SIG))
+            return str(get_final_value_spec_sig(mod.Mode.A, spec_sig_target=SpecSigTarget.DISK))
         finally:
             sys.modules.pop(mod.__name__, None)
 
@@ -5147,21 +5148,21 @@ def test_final_subclass_structural_identified_object_rejected():
 
     Unit.__doc__ = helper
     with pytest.raises(TypeError, match="mutable behavior"):
-        get_final_value_spec_sig(Unit(1), spec_sig_target=MEM_SPEC_SIG)
+        get_final_value_spec_sig(Unit(1), spec_sig_target=SpecSigTarget.MEMORY)
     with pytest.raises(TypeError, match="mutable behavior"):
-        get_final_value_spec_sig(Unit(1), spec_sig_target=DISK_SPEC_SIG)
+        get_final_value_spec_sig(Unit(1), spec_sig_target=SpecSigTarget.DISK)
 
     class Payload:  # a class bound as a structural value
         pass
 
     Unit.__doc__ = Payload
     with pytest.raises(TypeError, match="mutable behavior"):
-        get_final_value_spec_sig(Unit(1), spec_sig_target=DISK_SPEC_SIG)
+        get_final_value_spec_sig(Unit(1), spec_sig_target=SpecSigTarget.DISK)
 
     Unit.__doc__ = "plain"  # reset so the next rejection is attributable to the nested value, not this attr
     Unit.__slots__ = (helper,)  # nested inside a container value -> rejected recursively
     with pytest.raises(TypeError, match="mutable behavior"):
-        get_final_value_spec_sig(Unit(1), spec_sig_target=MEM_SPEC_SIG)
+        get_final_value_spec_sig(Unit(1), spec_sig_target=SpecSigTarget.MEMORY)
 
 
 @test_utils.test()
@@ -5175,11 +5176,11 @@ def test_final_subclass_structural_float_bits_in_key():
         VALUE = 1
 
     Unit.__doc__ = 0.0
-    live_before = get_final_value_spec_sig(Unit(1), spec_sig_target=MEM_SPEC_SIG)
-    offline_before = str(get_final_value_spec_sig(Unit(1), spec_sig_target=DISK_SPEC_SIG))
+    live_before = get_final_value_spec_sig(Unit(1), spec_sig_target=SpecSigTarget.MEMORY)
+    offline_before = str(get_final_value_spec_sig(Unit(1), spec_sig_target=SpecSigTarget.DISK))
     Unit.__doc__ = -0.0  # == 0.0 with an equal hash, but a distinct bit pattern
-    assert get_final_value_spec_sig(Unit(1), spec_sig_target=MEM_SPEC_SIG) != live_before
-    assert str(get_final_value_spec_sig(Unit(1), spec_sig_target=DISK_SPEC_SIG)) != offline_before
+    assert get_final_value_spec_sig(Unit(1), spec_sig_target=SpecSigTarget.MEMORY) != live_before
+    assert str(get_final_value_spec_sig(Unit(1), spec_sig_target=SpecSigTarget.DISK)) != offline_before
 
 
 @test_utils.test()
@@ -5192,23 +5193,23 @@ def test_final_subclass_docstring_in_key():
     class Unit(enum.IntEnum):
         VALUE = 1
 
-    live_before = get_final_value_spec_sig(Unit(1), spec_sig_target=MEM_SPEC_SIG)
-    offline_before = str(get_final_value_spec_sig(Unit(1), spec_sig_target=DISK_SPEC_SIG))
+    live_before = get_final_value_spec_sig(Unit(1), spec_sig_target=SpecSigTarget.MEMORY)
+    offline_before = str(get_final_value_spec_sig(Unit(1), spec_sig_target=SpecSigTarget.DISK))
     Unit.__doc__ = "mutated between launches"
     assert (
-        get_final_value_spec_sig(Unit(1), spec_sig_target=MEM_SPEC_SIG) != live_before
+        get_final_value_spec_sig(Unit(1), spec_sig_target=SpecSigTarget.MEMORY) != live_before
     )  # in-process key flips (same class object)
     assert (
-        str(get_final_value_spec_sig(Unit(1), spec_sig_target=DISK_SPEC_SIG)) != offline_before
+        str(get_final_value_spec_sig(Unit(1), spec_sig_target=SpecSigTarget.DISK)) != offline_before
     )  # offline string flips too
 
     class Mode(enum.Enum):
         A = 1
         B = 2
 
-    enum_before = get_final_value_spec_sig(Mode.A, spec_sig_target=MEM_SPEC_SIG)
+    enum_before = get_final_value_spec_sig(Mode.A, spec_sig_target=SpecSigTarget.MEMORY)
     Mode.__doc__ = "changed"
-    assert get_final_value_spec_sig(Mode.A, spec_sig_target=MEM_SPEC_SIG) != enum_before
+    assert get_final_value_spec_sig(Mode.A, spec_sig_target=SpecSigTarget.MEMORY) != enum_before
 
 
 @test_utils.test()
@@ -5225,36 +5226,36 @@ def test_final_subclass_slots_in_key():
         VALUE = 1
         __slots__ = ()
 
-    live_before = get_final_value_spec_sig(Unit(1), spec_sig_target=MEM_SPEC_SIG)
-    offline_before = str(get_final_value_spec_sig(Unit(1), spec_sig_target=DISK_SPEC_SIG))
+    live_before = get_final_value_spec_sig(Unit(1), spec_sig_target=SpecSigTarget.MEMORY)
+    offline_before = str(get_final_value_spec_sig(Unit(1), spec_sig_target=SpecSigTarget.DISK))
     Unit.__slots__ = ("relabeled",)  # rebinds the observable value without adding a real slot descriptor
-    assert get_final_value_spec_sig(Unit(1), spec_sig_target=MEM_SPEC_SIG) != live_before
-    assert str(get_final_value_spec_sig(Unit(1), spec_sig_target=DISK_SPEC_SIG)) != offline_before
+    assert get_final_value_spec_sig(Unit(1), spec_sig_target=SpecSigTarget.MEMORY) != live_before
+    assert str(get_final_value_spec_sig(Unit(1), spec_sig_target=SpecSigTarget.DISK)) != offline_before
 
     # Container type is retained: () and [] compare unequal, so they must not collapse to the same key.
     class Empty(enum.IntEnum):
         VALUE = 1
         __slots__ = ()
 
-    empty_tuple = get_final_value_spec_sig(Empty(1), spec_sig_target=MEM_SPEC_SIG)
+    empty_tuple = get_final_value_spec_sig(Empty(1), spec_sig_target=SpecSigTarget.MEMORY)
     Empty.__slots__ = []
-    assert get_final_value_spec_sig(Empty(1), spec_sig_target=MEM_SPEC_SIG) != empty_tuple
+    assert get_final_value_spec_sig(Empty(1), spec_sig_target=SpecSigTarget.MEMORY) != empty_tuple
 
     # Absent __slots__ must stay distinct from an explicit ``__slots__ = None`` ('__slots__' in cls.__dict__ differs).
     class Absent(enum.IntEnum):
         VALUE = 1
 
-    absent_key = get_final_value_spec_sig(Absent(1), spec_sig_target=MEM_SPEC_SIG)
+    absent_key = get_final_value_spec_sig(Absent(1), spec_sig_target=SpecSigTarget.MEMORY)
     Absent.__slots__ = None
-    assert get_final_value_spec_sig(Absent(1), spec_sig_target=MEM_SPEC_SIG) != absent_key
+    assert get_final_value_spec_sig(Absent(1), spec_sig_target=SpecSigTarget.MEMORY) != absent_key
 
     class Mode(enum.Enum):
         A = 1
         B = 2
 
-    enum_before = get_final_value_spec_sig(Mode.A, spec_sig_target=MEM_SPEC_SIG)
+    enum_before = get_final_value_spec_sig(Mode.A, spec_sig_target=SpecSigTarget.MEMORY)
     Mode.__slots__ = ("relabeled",)
-    assert get_final_value_spec_sig(Mode.A, spec_sig_target=MEM_SPEC_SIG) != enum_before
+    assert get_final_value_spec_sig(Mode.A, spec_sig_target=SpecSigTarget.MEMORY) != enum_before
 
 
 @test_utils.test()
@@ -5270,19 +5271,19 @@ def test_final_subclass_weakref_in_key():
     class Unit(enum.IntEnum):
         VALUE = 1
 
-    live_before = get_final_value_spec_sig(Unit(1), spec_sig_target=MEM_SPEC_SIG)
-    offline_before = str(get_final_value_spec_sig(Unit(1), spec_sig_target=DISK_SPEC_SIG))
+    live_before = get_final_value_spec_sig(Unit(1), spec_sig_target=SpecSigTarget.MEMORY)
+    offline_before = str(get_final_value_spec_sig(Unit(1), spec_sig_target=SpecSigTarget.DISK))
     Unit.__weakref__ = None  # rebinding an exempt machinery attr to an observable value
-    assert get_final_value_spec_sig(Unit(1), spec_sig_target=MEM_SPEC_SIG) != live_before
-    assert str(get_final_value_spec_sig(Unit(1), spec_sig_target=DISK_SPEC_SIG)) != offline_before
+    assert get_final_value_spec_sig(Unit(1), spec_sig_target=SpecSigTarget.MEMORY) != live_before
+    assert str(get_final_value_spec_sig(Unit(1), spec_sig_target=SpecSigTarget.DISK)) != offline_before
 
     class Mode(enum.Enum):
         A = 1
         B = 2
 
-    enum_before = get_final_value_spec_sig(Mode.A, spec_sig_target=MEM_SPEC_SIG)
+    enum_before = get_final_value_spec_sig(Mode.A, spec_sig_target=SpecSigTarget.MEMORY)
     Mode.__weakref__ = None
-    assert get_final_value_spec_sig(Mode.A, spec_sig_target=MEM_SPEC_SIG) != enum_before
+    assert get_final_value_spec_sig(Mode.A, spec_sig_target=SpecSigTarget.MEMORY) != enum_before
 
 
 @test_utils.test()
@@ -5297,11 +5298,11 @@ def test_final_subclass_name_in_key():
     class Unit(enum.IntEnum):
         VALUE = 1
 
-    live_before = get_final_value_spec_sig(Unit(1), spec_sig_target=MEM_SPEC_SIG)
-    offline_before = str(get_final_value_spec_sig(Unit(1), spec_sig_target=DISK_SPEC_SIG))
+    live_before = get_final_value_spec_sig(Unit(1), spec_sig_target=SpecSigTarget.MEMORY)
+    offline_before = str(get_final_value_spec_sig(Unit(1), spec_sig_target=SpecSigTarget.DISK))
     Unit.__name__ = "Renamed"  # __qualname__ still ends in ".Unit", so only a __name__-aware key separates them
-    assert get_final_value_spec_sig(Unit(1), spec_sig_target=MEM_SPEC_SIG) != live_before
-    assert str(get_final_value_spec_sig(Unit(1), spec_sig_target=DISK_SPEC_SIG)) != offline_before
+    assert get_final_value_spec_sig(Unit(1), spec_sig_target=SpecSigTarget.MEMORY) != live_before
+    assert str(get_final_value_spec_sig(Unit(1), spec_sig_target=SpecSigTarget.DISK)) != offline_before
 
 
 @test_utils.test()
@@ -5317,10 +5318,10 @@ def test_final_subclass_structural_dict_value_is_lossless():
         VALUE = 1
 
     Unit.__slots__ = {"a": 1}
-    key_a = get_final_value_spec_sig(Unit(1), spec_sig_target=MEM_SPEC_SIG)
+    key_a = get_final_value_spec_sig(Unit(1), spec_sig_target=SpecSigTarget.MEMORY)
     Unit.__slots__ = {"b": 2}
     assert (
-        get_final_value_spec_sig(Unit(1), spec_sig_target=MEM_SPEC_SIG) != key_a
+        get_final_value_spec_sig(Unit(1), spec_sig_target=SpecSigTarget.MEMORY) != key_a
     )  # distinct dicts -> distinct keys, no lossy collapse
 
     class Opaque(enum.IntEnum):
@@ -5328,7 +5329,7 @@ def test_final_subclass_structural_dict_value_is_lossless():
 
     Opaque.__slots__ = object()  # not plain data and not a descriptor/callable -> unrepresentable
     with pytest.raises(TypeError, match="cannot be keyed faithfully"):
-        get_final_value_spec_sig(Opaque(1), spec_sig_target=MEM_SPEC_SIG)
+        get_final_value_spec_sig(Opaque(1), spec_sig_target=SpecSigTarget.MEMORY)
 
 
 @test_utils.test()
@@ -5346,18 +5347,18 @@ def test_final_subclass_313_metadata_in_key():
     class Unit(enum.IntEnum):
         VALUE = 1
 
-    live_before = get_final_value_spec_sig(Unit(1), spec_sig_target=MEM_SPEC_SIG)
-    offline_before = str(get_final_value_spec_sig(Unit(1), spec_sig_target=DISK_SPEC_SIG))
+    live_before = get_final_value_spec_sig(Unit(1), spec_sig_target=SpecSigTarget.MEMORY)
+    offline_before = str(get_final_value_spec_sig(Unit(1), spec_sig_target=SpecSigTarget.DISK))
     Unit.__firstlineno__ = 424242
-    assert get_final_value_spec_sig(Unit(1), spec_sig_target=MEM_SPEC_SIG) != live_before
-    assert str(get_final_value_spec_sig(Unit(1), spec_sig_target=DISK_SPEC_SIG)) != offline_before
+    assert get_final_value_spec_sig(Unit(1), spec_sig_target=SpecSigTarget.MEMORY) != live_before
+    assert str(get_final_value_spec_sig(Unit(1), spec_sig_target=SpecSigTarget.DISK)) != offline_before
 
     class Other(enum.IntEnum):
         VALUE = 1
 
-    static_before = get_final_value_spec_sig(Other(1), spec_sig_target=MEM_SPEC_SIG)
+    static_before = get_final_value_spec_sig(Other(1), spec_sig_target=SpecSigTarget.MEMORY)
     Other.__static_attributes__ = ("zzz",)
-    assert get_final_value_spec_sig(Other(1), spec_sig_target=MEM_SPEC_SIG) != static_before
+    assert get_final_value_spec_sig(Other(1), spec_sig_target=SpecSigTarget.MEMORY) != static_before
 
 
 @test_utils.test()
@@ -5375,7 +5376,7 @@ def test_final_subclass_structural_container_subclass_rejected():
 
     Unit.__slots__ = MyList()
     with pytest.raises(TypeError, match="builtin subclass"):
-        get_final_value_spec_sig(Unit(1), spec_sig_target=MEM_SPEC_SIG)
+        get_final_value_spec_sig(Unit(1), spec_sig_target=SpecSigTarget.MEMORY)
 
 
 @test_utils.test()
@@ -5398,11 +5399,11 @@ def test_final_subclass_structural_foreign_descriptor_identity():
         VALUE = 1
 
     Unit.__weakref__ = OwnerA.__dict__["__weakref__"]
-    live_a = get_final_value_spec_sig(Unit(1), spec_sig_target=MEM_SPEC_SIG)
-    offline_a = str(get_final_value_spec_sig(Unit(1), spec_sig_target=DISK_SPEC_SIG))
+    live_a = get_final_value_spec_sig(Unit(1), spec_sig_target=SpecSigTarget.MEMORY)
+    offline_a = str(get_final_value_spec_sig(Unit(1), spec_sig_target=SpecSigTarget.DISK))
     Unit.__weakref__ = OwnerB.__dict__["__weakref__"]  # distinct owner -> distinct qualname
-    assert get_final_value_spec_sig(Unit(1), spec_sig_target=MEM_SPEC_SIG) != live_a
-    assert str(get_final_value_spec_sig(Unit(1), spec_sig_target=DISK_SPEC_SIG)) != offline_a
+    assert get_final_value_spec_sig(Unit(1), spec_sig_target=SpecSigTarget.MEMORY) != live_a
+    assert str(get_final_value_spec_sig(Unit(1), spec_sig_target=SpecSigTarget.DISK)) != offline_a
 
     def make_owner():  # two owners sharing a qualname but distinct identity
         class Owner:
@@ -5411,10 +5412,10 @@ def test_final_subclass_structural_foreign_descriptor_identity():
         return Owner
 
     Unit.__weakref__ = make_owner().__dict__["__weakref__"]
-    live_c = get_final_value_spec_sig(Unit(1), spec_sig_target=MEM_SPEC_SIG)
+    live_c = get_final_value_spec_sig(Unit(1), spec_sig_target=SpecSigTarget.MEMORY)
     Unit.__weakref__ = make_owner().__dict__["__weakref__"]
     assert (
-        get_final_value_spec_sig(Unit(1), spec_sig_target=MEM_SPEC_SIG) != live_c
+        get_final_value_spec_sig(Unit(1), spec_sig_target=SpecSigTarget.MEMORY) != live_c
     )  # separated by the owner's identity component
 
 
@@ -5477,13 +5478,13 @@ def test_final_enum_key_incorporates_full_member_map():
             mod.Mode = Mode  # resolvable via module+qualname -> None class-identity component (member map is the guard)
             return Mode
 
-        key_b2 = get_final_value_spec_sig(define(2).A, spec_sig_target=DISK_SPEC_SIG)
+        key_b2 = get_final_value_spec_sig(define(2).A, spec_sig_target=SpecSigTarget.DISK)
         assert (
-            get_final_value_spec_sig(define(2).A, spec_sig_target=DISK_SPEC_SIG) == key_b2
+            get_final_value_spec_sig(define(2).A, spec_sig_target=SpecSigTarget.DISK) == key_b2
         )  # identical resolvable definition -> identical key (reuse kept)
         changed = define(3)  # a changed *sibling* value, selected member A and class name unchanged
-        assert get_final_value_spec_sig(changed.A, spec_sig_target=DISK_SPEC_SIG) != key_b2  # in-process key flips
-        assert str(get_final_value_spec_sig(changed.A, spec_sig_target=DISK_SPEC_SIG)) != str(
+        assert get_final_value_spec_sig(changed.A, spec_sig_target=SpecSigTarget.DISK) != key_b2  # in-process key flips
+        assert str(get_final_value_spec_sig(changed.A, spec_sig_target=SpecSigTarget.DISK)) != str(
             key_b2
         )  # and the offline (fastcache) string flips too
 
@@ -5492,7 +5493,7 @@ def test_final_enum_key_incorporates_full_member_map():
             B = [1, 2]  # a mutable, unkeyable sibling - observable as cfg.mode.__class__.B.value
 
         with pytest.raises(TypeError, match="not a supported"):
-            get_final_value_spec_sig(Bad.A, spec_sig_target=DISK_SPEC_SIG)
+            get_final_value_spec_sig(Bad.A, spec_sig_target=SpecSigTarget.DISK)
     finally:
         del sys.modules[mod_name]
 
@@ -5543,7 +5544,7 @@ def test_final_outer_mapping_cache_disabled_for_final_bearing_arg():
 
 
 @pytest.mark.parametrize("base", [int, float, str, np.int64, np.float64, np.str_])
-@pytest.mark.parametrize("spec_sig_target", [DISK_SPEC_SIG, MEM_SPEC_SIG])
+@pytest.mark.parametrize("spec_sig_target", [SpecSigTarget.DISK, SpecSigTarget.MEMORY])
 @test_utils.test()
 def test_final_rejects_custom_scalar_subclasses(base: type, spec_sig_target: SpecSigTarget) -> None:
     """Reject even empty scalar subclasses, including enum underlying values."""
