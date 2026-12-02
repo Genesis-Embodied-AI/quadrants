@@ -13,15 +13,8 @@
 #include "llvm/ExecutionEngine/Orc/ExecutionUtils.h"
 #include "llvm/ExecutionEngine/Orc/IRCompileLayer.h"
 #include "llvm/ExecutionEngine/Orc/IRTransformLayer.h"
-// From https://github.com/JuliaLang/julia/pull/43664
-#if defined(__APPLE__) && defined(__aarch64__)
+#include "llvm/ExecutionEngine/Orc/EHFrameRegistrationPlugin.h"
 #include "llvm/ExecutionEngine/Orc/ObjectLinkingLayer.h"
-#else
-#include "llvm/ExecutionEngine/Orc/RTDyldObjectLinkingLayer.h"
-#endif
-#include "llvm/ExecutionEngine/RTDyldMemoryManager.h"
-#include "llvm/ExecutionEngine/RuntimeDyld.h"
-#include "llvm/ExecutionEngine/SectionMemoryManager.h"
 #include "llvm/ExecutionEngine/Orc/SelfExecutorProcessControl.h"
 #include "llvm/ExecutionEngine/Orc/ThreadSafeModule.h"
 #include "llvm/IR/Module.h"
@@ -55,11 +48,6 @@ namespace quadrants::lang {
 #ifdef QD_WITH_LLVM
 using namespace llvm;
 using namespace llvm::orc;
-#if defined(__APPLE__) && defined(__aarch64__)
-typedef orc::ObjectLinkingLayer ObjLayerT;
-#else
-typedef orc::RTDyldObjectLinkingLayer ObjLayerT;
-#endif
 #endif
 
 std::pair<JITTargetMachineBuilder, llvm::DataLayout> get_host_target_info() {
@@ -67,6 +55,9 @@ std::pair<JITTargetMachineBuilder, llvm::DataLayout> get_host_target_info() {
   if (!expected_jtmb)
     QD_ERROR("LLVM TargetMachineBuilder has failed.");
   auto jtmb = *expected_jtmb;
+  // Match LLVM's LLJIT configuration for JITLink: position-independent code with nearby code/data references.
+  jtmb.setRelocationModel(Reloc::PIC_);
+  jtmb.setCodeModel(CodeModel::Small);
   auto expected_data_layout = jtmb.getDefaultDataLayoutForTarget();
   if (!expected_data_layout) {
     QD_ERROR("LLVM TargetMachineBuilder has failed when getting data layout.");
@@ -76,6 +67,45 @@ std::pair<JITTargetMachineBuilder, llvm::DataLayout> get_host_target_info() {
 }
 
 class JITSessionCPU;
+
+// COFF relocations use __ImageBase as the origin of their 32-bit offsets. Each JIT object needs its own origin,
+// rather than the base of the Python executable or a previously linked object.
+class COFFImageBasePlugin : public ObjectLinkingLayer::Plugin {
+ public:
+  void modifyPassConfig(MaterializationResponsibility &,
+                        jitlink::LinkGraph &,
+                        jitlink::PassConfiguration &config) override {
+    config.PostAllocationPasses.push_back([](jitlink::LinkGraph &graph) -> Error {
+      auto *image_base = graph.findExternalSymbolByName(graph.intern("__ImageBase"));
+      if (!image_base)
+        return Error::success();
+
+      // Addresses are now assigned, but external symbol lookup and relocation have not run yet.
+      jitlink::Block *first_block = nullptr;
+      for (auto *block : graph.blocks()) {
+        if (block->getSection().getMemLifetime() == MemLifetime::NoAlloc)
+          continue;
+        if (!first_block || block->getAddress() < first_block->getAddress())
+          first_block = block;
+      }
+      if (!first_block)
+        return make_error<StringError>("COFF object has no allocated block for __ImageBase", inconvertibleErrorCode());
+
+      // makeAbsolute also makes the symbol local, so it cannot conflict with another object's image base.
+      graph.makeAbsolute(*image_base, first_block->getAddress());
+      return Error::success();
+    });
+  }
+
+  Error notifyFailed(MaterializationResponsibility &) override {
+    return Error::success();
+  }
+  Error notifyRemovingResources(JITDylib &, ResourceKey) override {
+    return Error::success();
+  }
+  void notifyTransferringResources(JITDylib &, ResourceKey, ResourceKey) override {
+  }
+};
 
 class JITModuleCPU : public JITModule {
  private:
@@ -96,14 +126,13 @@ class JITModuleCPU : public JITModule {
 class JITSessionCPU : public JITSession {
  private:
   ExecutionSession es_;
-  ObjLayerT object_layer_;
+  ObjectLinkingLayer object_layer_;
   IRCompileLayer compile_layer_;
   DataLayout dl_;
   MangleAndInterner mangle_;
   std::mutex mut_;
   std::vector<llvm::orc::JITDylib *> all_libs_;
   int module_counter_;
-  SectionMemoryManager *memory_manager_;
 
  public:
   JITSessionCPU(QuadrantsLLVMContext *tlctx,
@@ -113,42 +142,33 @@ class JITSessionCPU : public JITSession {
                 DataLayout DL)
       : JITSession(tlctx, config),
         es_(std::move(EPC)),
-#if defined(__APPLE__) && defined(__aarch64__)
+        // The executor's InProcessMemoryManager allocates one contiguous block for each compiled object.
+        // It returns allocation failures through JITLink's normal error path, without separate-section fallback.
         object_layer_(es_),
-#else
-        object_layer_(es_,
-                      [&](const MemoryBuffer &) {
-                        auto smgr = std::make_unique<SectionMemoryManager>();
-                        memory_manager_ = smgr.get();
-                        return smgr;
-                      }),
-#endif
         compile_layer_(es_, object_layer_, std::make_unique<ConcurrentIRCompiler>(JTMB)),
         dl_(DL),
         mangle_(es_, this->dl_),
-        module_counter_(0),
-        memory_manager_(nullptr) {
-#if defined(__linux__) && defined(__aarch64__)
-    // On ELF-based targets LLVM's ORC JIT expects the object layer to claim
-    // responsibility for every symbol emitted by the module. Without this the
-    // resolver may encounter symbols that were not pre-registered in the
-    // materialization responsibility set and abort with
-    // "Resolving symbol outside this responsibility set" (observed on
-    // manylinux aarch64).
-    object_layer_.setOverrideObjectFlagsWithResponsibilityFlags(true);
-    object_layer_.setAutoClaimResponsibilityForObjectSymbols(true);
-#else
+        module_counter_(0) {
     if (JTMB.getTargetTriple().isOSBinFormatCOFF()) {
       object_layer_.setOverrideObjectFlagsWithResponsibilityFlags(true);
       object_layer_.setAutoClaimResponsibilityForObjectSymbols(true);
+      object_layer_.addPlugin(std::make_unique<COFFImageBasePlugin>());
+    } else {
+      // ELF and Mach-O objects need their exception-unwind metadata registered while their code is live.
+      // This plugin also arranges deregistration when JITLink releases the allocation.
+      auto plugin = EHFrameRegistrationPlugin::Create(es_);
+      if (!plugin) {
+        auto error = llvm::toString(plugin.takeError());
+        QD_ERROR("Failed to configure CPU unwind registration: {}", error);
+      }
+      object_layer_.addPlugin(std::move(*plugin));
     }
-#endif
   }
 
   ~JITSessionCPU() override {
     std::lock_guard<std::mutex> _(mut_);
-    if (memory_manager_)
-      memory_manager_->deregisterEHFrames();
+    // The object layer owns the allocations and their cleanup actions, including unwind deregistration.
+    // endSession() releases them without keeping raw pointers to per-object resources.
     if (auto Err = es_.endSession())
       es_.reportError(std::move(Err));
   }
@@ -177,25 +197,21 @@ class JITSessionCPU : public JITSession {
 
   void *lookup(const std::string Name) override {
     std::lock_guard<std::mutex> _(mut_);
-#ifdef __APPLE__
     auto symbol = es_.lookup(all_libs_, mangle_(Name));
-#else
-    auto symbol = es_.lookup(all_libs_, es_.intern(Name));
-#endif
-    if (!symbol)
-      QD_ERROR("Function \"{}\" not found", Name);
+    if (!symbol) {
+      auto error = llvm::toString(symbol.takeError());
+      QD_ERROR("Failed to look up CPU function \"{}\": {}", Name, error);
+    }
     return symbol->getAddress().toPtr<void *>();
   }
 
   void *lookup_in_module(JITDylib *lib, const std::string Name) {
     std::lock_guard<std::mutex> _(mut_);
-#ifdef __APPLE__
     auto symbol = es_.lookup({lib}, mangle_(Name));
-#else
-    auto symbol = es_.lookup({lib}, es_.intern(Name));
-#endif
-    if (!symbol)
-      QD_ERROR("Function \"{}\" not found", Name);
+    if (!symbol) {
+      auto error = llvm::toString(symbol.takeError());
+      QD_ERROR("Failed to look up CPU function \"{}\": {}", Name, error);
+    }
     return symbol->getAddress().toPtr<void *>();
   }
 };
