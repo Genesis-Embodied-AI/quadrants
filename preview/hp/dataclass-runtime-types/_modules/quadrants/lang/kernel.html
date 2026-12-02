@@ -395,6 +395,7 @@
     <span class="n">handle_exception_from_cpp</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">quadrants.lang.impl</span><span class="w"> </span><span class="kn">import</span> <span class="n">Program</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">quadrants.lang.kernel_arguments</span><span class="w"> </span><span class="kn">import</span> <span class="n">ArgMetadata</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">quadrants.lang.shell</span><span class="w"> </span><span class="kn">import</span> <span class="n">_shell_pop_print</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">quadrants.lang.util</span><span class="w"> </span><span class="kn">import</span> <span class="n">cook_dtype</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">quadrants.types</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
@@ -591,7 +592,7 @@
                 <span class="s2">"Note that some methods provided by the Quadrants standard library may invoke kernels, "</span>
                 <span class="s2">"and please move their invocations to Python-scope."</span>
             <span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">current_kernel</span><span class="o">.</span><span class="n">kernel_cpp</span> <span class="o">=</span> <span class="n">kernel_cxx</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">current_kernel</span><span class="o">.</span><span class="n">_kernel_cpp</span> <span class="o">=</span> <span class="n">kernel_cxx</span>
         <span class="n">ctx</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">ctx</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">runtime</span><span class="o">.</span><span class="n">inside_kernel</span> <span class="o">=</span> <span class="kc">True</span>
         <span class="k">assert</span> <span class="bp">self</span><span class="o">.</span><span class="n">runtime</span><span class="o">.</span><span class="n">_compiling_callable</span> <span class="ow">is</span> <span class="kc">None</span>
@@ -713,16 +714,10 @@
 
         <span class="n">impl</span><span class="o">.</span><span class="n">get_runtime</span><span class="p">()</span><span class="o">.</span><span class="n">kernels</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span>  <span class="c1"># type: ignore[arg-type]</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">reset</span><span class="p">()</span>
-<div class="viewcode-block" id="Kernel.kernel_cpp">
-<a class="viewcode-back" href="../../../autoapi/quadrants/lang/kernel/index.html#quadrants.lang.kernel.Kernel.kernel_cpp">[docs]</a>
-        <span class="bp">self</span><span class="o">.</span><span class="n">kernel_cpp</span><span class="p">:</span> <span class="kc">None</span> <span class="o">|</span> <span class="n">KernelCxx</span> <span class="o">=</span> <span class="kc">None</span></div>
-
+        <span class="bp">self</span><span class="o">.</span><span class="n">_kernel_cpp</span><span class="p">:</span> <span class="kc">None</span> <span class="o">|</span> <span class="n">KernelCxx</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="c1"># A materialized kernel is a KernelCxx object which may or may not have been compiled. It generally has been</span>
         <span class="c1"># converted at least as far as AST and front-end IR, but not necessarily any further.</span>
-<div class="viewcode-block" id="Kernel.materialized_kernels">
-<a class="viewcode-back" href="../../../autoapi/quadrants/lang/kernel/index.html#quadrants.lang.kernel.Kernel.materialized_kernels">[docs]</a>
-        <span class="bp">self</span><span class="o">.</span><span class="n">materialized_kernels</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="n">CompiledKernelKeyType</span><span class="p">,</span> <span class="n">KernelCxx</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span></div>
-
+        <span class="bp">self</span><span class="o">.</span><span class="n">_materialized_kernels</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="n">CompiledKernelKeyType</span><span class="p">,</span> <span class="n">KernelCxx</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
 <div class="viewcode-block" id="Kernel.has_print">
 <a class="viewcode-back" href="../../../autoapi/quadrants/lang/kernel/index.html#quadrants.lang.kernel.Kernel.has_print">[docs]</a>
         <span class="bp">self</span><span class="o">.</span><span class="n">has_print</span> <span class="o">=</span> <span class="kc">False</span></div>
@@ -797,19 +792,13 @@
 <a class="viewcode-back" href="../../../autoapi/quadrants/lang/kernel/index.html#quadrants.lang.kernel.Kernel.kernel_function_info">[docs]</a>
         <span class="bp">self</span><span class="o">.</span><span class="n">kernel_function_info</span><span class="p">:</span> <span class="n">FunctionSourceInfo</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span></div>
 
-<div class="viewcode-block" id="Kernel.compiled_kernel_data_by_key">
-<a class="viewcode-back" href="../../../autoapi/quadrants/lang/kernel/index.html#quadrants.lang.kernel.Kernel.compiled_kernel_data_by_key">[docs]</a>
-        <span class="bp">self</span><span class="o">.</span><span class="n">compiled_kernel_data_by_key</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="n">CompiledKernelKeyType</span><span class="p">,</span> <span class="n">CompiledKernelData</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span></div>
-
+        <span class="bp">self</span><span class="o">.</span><span class="n">_compiled_kernel_data_by_key</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="n">CompiledKernelKeyType</span><span class="p">,</span> <span class="n">CompiledKernelData</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
 
         <span class="c1"># next two parameters are ONLY used at kernel launch time,</span>
         <span class="c1"># NOT for compilation. (for compilation, kernel_compile_context.pruning is used).</span>
         <span class="c1"># These parameters here are used to filter args passed into the already-compiled kernel.</span>
         <span class="c1"># used_py_dataclass_parameters_by_key_enforcing will also be serialized with fast cache.</span>
-<div class="viewcode-block" id="Kernel.used_py_dataclass_parameters_by_key_enforcing">
-<a class="viewcode-back" href="../../../autoapi/quadrants/lang/kernel/index.html#quadrants.lang.kernel.Kernel.used_py_dataclass_parameters_by_key_enforcing">[docs]</a>
-        <span class="bp">self</span><span class="o">.</span><span class="n">used_py_dataclass_parameters_by_key_enforcing</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="n">CompiledKernelKeyType</span><span class="p">,</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span></div>
-
+        <span class="bp">self</span><span class="o">.</span><span class="n">_used_py_dataclass_parameters_by_key_enforcing</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="n">CompiledKernelKeyType</span><span class="p">,</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
 
 <div class="viewcode-block" id="Kernel.src_ll_cache_observations">
 <a class="viewcode-back" href="../../../autoapi/quadrants/lang/kernel/index.html#quadrants.lang.kernel.Kernel.src_ll_cache_observations">[docs]</a>
@@ -820,10 +809,7 @@
         <span class="bp">self</span><span class="o">.</span><span class="n">fe_ll_cache_observations</span><span class="p">:</span> <span class="n">FeLlCacheObservations</span> <span class="o">=</span> <span class="n">FeLlCacheObservations</span><span class="p">()</span></div>
 
 
-<div class="viewcode-block" id="Kernel.launch_context_buffer_cache">
-<a class="viewcode-back" href="../../../autoapi/quadrants/lang/kernel/index.html#quadrants.lang.kernel.Kernel.launch_context_buffer_cache">[docs]</a>
-        <span class="bp">self</span><span class="o">.</span><span class="n">launch_context_buffer_cache</span> <span class="o">=</span> <span class="n">LaunchContextBufferCache</span><span class="p">()</span></div>
-
+        <span class="bp">self</span><span class="o">.</span><span class="n">_launch_context_buffer_cache</span> <span class="o">=</span> <span class="n">LaunchContextBufferCache</span><span class="p">()</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_struct_ndarray_launch_info_by_key</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="n">CompiledKernelKeyType</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]]]]</span> <span class="o">=</span> <span class="p">(</span>
             <span class="p">{}</span>
         <span class="p">)</span>
@@ -843,32 +829,80 @@
 <div class="viewcode-block" id="Kernel.ast_builder">
 <a class="viewcode-back" href="../../../autoapi/quadrants/lang/kernel/index.html#quadrants.lang.kernel.Kernel.ast_builder">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">ast_builder</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ASTBuilder</span><span class="p">:</span>
-        <span class="k">assert</span> <span class="bp">self</span><span class="o">.</span><span class="n">kernel_cpp</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
-        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">kernel_cpp</span><span class="o">.</span><span class="n">ast_builder</span><span class="p">()</span></div>
+        <span class="k">assert</span> <span class="bp">self</span><span class="o">.</span><span class="n">_kernel_cpp</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_kernel_cpp</span><span class="o">.</span><span class="n">ast_builder</span><span class="p">()</span></div>
+
+
+    <span class="nd">@property</span>
+<div class="viewcode-block" id="Kernel.arg_metas">
+<a class="viewcode-back" href="../../../autoapi/quadrants/lang/kernel/index.html#quadrants.lang.kernel.Kernel.arg_metas">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">arg_metas</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">ArgMetadata</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""Return internal metadata for legacy Genesis integrations."""</span>
+        <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span><span class="s2">"Kernel.arg_metas is deprecated; use _arg_metas."</span><span class="p">,</span> <span class="ne">DeprecationWarning</span><span class="p">,</span> <span class="n">stacklevel</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_arg_metas</span></div>
 
 
     <span class="nd">@property</span>
 <div class="viewcode-block" id="Kernel.template_slot_locations">
 <a class="viewcode-back" href="../../../autoapi/quadrants/lang/kernel/index.html#quadrants.lang.kernel.Kernel.template_slot_locations">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">template_slot_locations</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]:</span>
-<span class="w">        </span><span class="sd">"""Return declared template positions for legacy Genesis reset hooks."""</span>
+<span class="w">        </span><span class="sd">"""Return internal metadata for legacy Genesis integrations."""</span>
         <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span>
-            <span class="s2">"Kernel.template_slot_locations is deprecated; use declared_template_slot_locations instead. "</span>
-            <span class="s2">"These attributes are internal compiler metadata."</span><span class="p">,</span>
+            <span class="s2">"Kernel.template_slot_locations is deprecated; use _declared_template_slot_locations."</span><span class="p">,</span>
             <span class="ne">DeprecationWarning</span><span class="p">,</span>
             <span class="n">stacklevel</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
         <span class="p">)</span>
-        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">declared_template_slot_locations</span></div>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_declared_template_slot_locations</span></div>
 
+
+    <span class="nd">@property</span>
+<div class="viewcode-block" id="Kernel.mapper">
+<a class="viewcode-back" href="../../../autoapi/quadrants/lang/kernel/index.html#quadrants.lang.kernel.Kernel.mapper">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">mapper</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">KernelSpecializationMapper</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Return internal metadata for legacy Genesis integrations."""</span>
+        <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span><span class="s2">"Kernel.mapper is deprecated; use _mapper."</span><span class="p">,</span> <span class="ne">DeprecationWarning</span><span class="p">,</span> <span class="n">stacklevel</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_mapper</span></div>
+
+
+    <span class="nd">@mapper</span><span class="o">.</span><span class="n">setter</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">mapper</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="n">KernelSpecializationMapper</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Update internal metadata for legacy Genesis reset hooks."""</span>
+        <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span><span class="s2">"Kernel.mapper is deprecated; use _mapper."</span><span class="p">,</span> <span class="ne">DeprecationWarning</span><span class="p">,</span> <span class="n">stacklevel</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_mapper</span> <span class="o">=</span> <span class="n">value</span>
+
+    <span class="nd">@property</span>
+<div class="viewcode-block" id="Kernel.used_py_dataclass_parameters_by_key_enforcing">
+<a class="viewcode-back" href="../../../autoapi/quadrants/lang/kernel/index.html#quadrants.lang.kernel.Kernel.used_py_dataclass_parameters_by_key_enforcing">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">used_py_dataclass_parameters_by_key_enforcing</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="n">CompiledKernelKeyType</span><span class="p">,</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]]:</span>
+<span class="w">        </span><span class="sd">"""Return internal metadata for legacy Genesis integrations."""</span>
+        <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span>
+            <span class="s2">"Kernel.used_py_dataclass_parameters_by_key_enforcing is deprecated; "</span>
+            <span class="s2">"use _used_py_dataclass_parameters_by_key_enforcing."</span><span class="p">,</span>
+            <span class="ne">DeprecationWarning</span><span class="p">,</span>
+            <span class="n">stacklevel</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_used_py_dataclass_parameters_by_key_enforcing</span></div>
+
+
+    <span class="nd">@used_py_dataclass_parameters_by_key_enforcing</span><span class="o">.</span><span class="n">setter</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">used_py_dataclass_parameters_by_key_enforcing</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="n">CompiledKernelKeyType</span><span class="p">,</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Update internal metadata for legacy Genesis reset hooks."""</span>
+        <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span>
+            <span class="s2">"Kernel.used_py_dataclass_parameters_by_key_enforcing is deprecated; "</span>
+            <span class="s2">"use _used_py_dataclass_parameters_by_key_enforcing."</span><span class="p">,</span>
+            <span class="ne">DeprecationWarning</span><span class="p">,</span>
+            <span class="n">stacklevel</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_used_py_dataclass_parameters_by_key_enforcing</span> <span class="o">=</span> <span class="n">value</span>
 
 <div class="viewcode-block" id="Kernel.reset">
 <a class="viewcode-back" href="../../../autoapi/quadrants/lang/kernel/index.html#quadrants.lang.kernel.Kernel.reset">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">reset</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">runtime</span> <span class="o">=</span> <span class="n">impl</span><span class="o">.</span><span class="n">get_runtime</span><span class="p">()</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">materialized_kernels</span> <span class="o">=</span> <span class="p">{}</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">compiled_kernel_data_by_key</span> <span class="o">=</span> <span class="p">{}</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">current_launch</span> <span class="o">=</span> <span class="n">KernelLaunchContext</span><span class="p">(</span>
-            <span class="n">runtime_arg_metas</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">arg_metas</span><span class="p">,</span> <span class="n">runtime_template_slot_locations</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">declared_template_slot_locations</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_materialized_kernels</span> <span class="o">=</span> <span class="p">{}</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_compiled_kernel_data_by_key</span> <span class="o">=</span> <span class="p">{}</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_current_launch</span> <span class="o">=</span> <span class="n">KernelLaunchContext</span><span class="p">(</span>
+            <span class="n">runtime_arg_metas</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_arg_metas</span><span class="p">,</span> <span class="n">runtime_template_slot_locations</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_declared_template_slot_locations</span>
         <span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">src_ll_cache_observations</span> <span class="o">=</span> <span class="n">SrcLlCacheObservations</span><span class="p">()</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">fe_ll_cache_observations</span> <span class="o">=</span> <span class="n">FeLlCacheObservations</span><span class="p">()</span></div>
@@ -877,18 +911,18 @@
     <span class="k">def</span><span class="w"> </span><span class="nf">_on_reset</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""Release cached arguments and launch metadata when the runtime publishes a reset."""</span>
         <span class="c1"># Specialization identifiers restart with the mapper; discard their launch metadata together.</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">mapper</span> <span class="o">=</span> <span class="n">KernelSpecializationMapper</span><span class="p">(</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">arg_metas</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">declared_template_slot_locations</span><span class="p">,</span> <span class="n">is_kernel</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">is_kernel</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_mapper</span> <span class="o">=</span> <span class="n">KernelSpecializationMapper</span><span class="p">(</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_arg_metas</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_declared_template_slot_locations</span><span class="p">,</span> <span class="n">is_kernel</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">is_kernel</span>
         <span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">kernel_cpp</span> <span class="o">=</span> <span class="kc">None</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">used_py_dataclass_parameters_by_key_enforcing</span><span class="o">.</span><span class="n">clear</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_kernel_cpp</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_used_py_dataclass_parameters_by_key_enforcing</span><span class="o">.</span><span class="n">clear</span><span class="p">()</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_struct_ndarray_launch_info_by_key</span><span class="o">.</span><span class="n">clear</span><span class="p">()</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_launch_infos_for_root_dataclasses_in_data_oriented_by_key</span><span class="o">.</span><span class="n">clear</span><span class="p">()</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_runtime_scalar_launch_infos_by_compiled_kernel_key</span><span class="o">.</span><span class="n">clear</span><span class="p">()</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_mutable_nd_cached_key</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_mutable_nd_cached_val</span> <span class="o">=</span> <span class="p">[]</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_tensor_unwrap_indices</span> <span class="o">=</span> <span class="kc">None</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">launch_context_buffer_cache</span> <span class="o">=</span> <span class="n">LaunchContextBufferCache</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_launch_context_buffer_cache</span> <span class="o">=</span> <span class="n">LaunchContextBufferCache</span><span class="p">()</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_try_load_fastcache</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">args</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Any</span><span class="p">,</span> <span class="o">...</span><span class="p">],</span> <span class="n">key</span><span class="p">:</span> <span class="s2">"CompiledKernelKeyType"</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""Two-phase fastcache lookup: L1 (source+config, no args) for pruning info, then a narrow args walk over</span>
@@ -901,53 +935,53 @@
 
 <span class="sd">        Stores lookup results in current_launch for fastcache storage after compilation.</span>
 <span class="sd">        """</span>
-        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">current_launch</span><span class="o">.</span><span class="n">has_deferred_errors</span><span class="p">:</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_current_launch</span><span class="o">.</span><span class="n">has_deferred_errors</span><span class="p">:</span>
             <span class="k">return</span> <span class="kc">None</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">runtime</span><span class="o">.</span><span class="n">src_ll_cache</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">quadrants_callable</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">quadrants_callable</span><span class="o">.</span><span class="n">is_pure</span><span class="p">:</span>
             <span class="n">kernel_source_info</span><span class="p">,</span> <span class="n">_src</span> <span class="o">=</span> <span class="n">get_source_info_and_src</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">func</span><span class="p">)</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_kernel_source_info_cached</span> <span class="o">=</span> <span class="n">kernel_source_info</span>  <span class="c1"># reused by materialize / launch_kernel</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">current_launch</span><span class="o">.</span><span class="n">l1_key</span> <span class="o">=</span> <span class="n">src_hasher</span><span class="o">.</span><span class="n">make_source_config_key</span><span class="p">(</span><span class="n">kernel_source_info</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_current_launch</span><span class="o">.</span><span class="n">l1_key</span> <span class="o">=</span> <span class="n">src_hasher</span><span class="o">.</span><span class="n">make_source_config_key</span><span class="p">(</span><span class="n">kernel_source_info</span><span class="p">)</span>
 
             <span class="c1"># Phase 1: L1 lookup - pruning info only, no args walk yet.</span>
-            <span class="n">pruning_paths</span><span class="p">,</span> <span class="n">cached_graph_do_while_levels</span> <span class="o">=</span> <span class="n">src_hasher</span><span class="o">.</span><span class="n">load_pruning_info</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">current_launch</span><span class="o">.</span><span class="n">l1_key</span><span class="p">)</span>
+            <span class="n">pruning_paths</span><span class="p">,</span> <span class="n">cached_graph_do_while_levels</span> <span class="o">=</span> <span class="n">src_hasher</span><span class="o">.</span><span class="n">load_pruning_info</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_current_launch</span><span class="o">.</span><span class="n">l1_key</span><span class="p">)</span>
             <span class="k">if</span> <span class="n">pruning_paths</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
                 <span class="c1"># ``cache_key_generated`` stays False: it means "fastcache produced a valid L2 args hash", and whether</span>
                 <span class="c1"># the narrow args walk will succeed isn't known until after the compile.</span>
                 <span class="k">return</span> <span class="kc">None</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">current_launch</span><span class="o">.</span><span class="n">pruning_paths_from_l1</span> <span class="o">=</span> <span class="n">pruning_paths</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_current_launch</span><span class="o">.</span><span class="n">pruning_paths_from_l1</span> <span class="o">=</span> <span class="n">pruning_paths</span>
 
             <span class="c1"># Phase 2: narrow args hash + L2 lookup.</span>
-            <span class="n">narrow_args_hash</span> <span class="o">=</span> <span class="n">src_hasher</span><span class="o">.</span><span class="n">compute_narrow_args_hash</span><span class="p">(</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">current_launch</span><span class="o">.</span><span class="n">raise_on_templated_floats</span><span class="p">,</span>
+            <span class="n">pruned_args_disk_spec_sig</span> <span class="o">=</span> <span class="n">src_hasher</span><span class="o">.</span><span class="n">build_pruned_args_disk_spec_sig</span><span class="p">(</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_current_launch</span><span class="o">.</span><span class="n">raise_on_templated_floats</span><span class="p">,</span>
                 <span class="n">kernel_source_info</span><span class="p">,</span>
                 <span class="n">args</span><span class="p">,</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">current_launch</span><span class="o">.</span><span class="n">runtime_arg_metas</span><span class="p">,</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_current_launch</span><span class="o">.</span><span class="n">runtime_arg_metas</span><span class="p">,</span>
                 <span class="n">pruning_paths</span><span class="p">,</span>
-                <span class="n">launch_arg_schemas</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">current_launch</span><span class="o">.</span><span class="n">launch_arg_schemas</span><span class="p">,</span>
+                <span class="n">launch_arg_schemas</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_current_launch</span><span class="o">.</span><span class="n">launch_arg_schemas</span><span class="p">,</span>
             <span class="p">)</span>
-            <span class="k">if</span> <span class="n">narrow_args_hash</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">pruned_args_disk_spec_sig</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
                 <span class="c1"># Recognised-but-unsupported tensor-like (Field / MatrixField): leaving ``fast_checksum`` None keeps any</span>
                 <span class="c1"># L2 entry from being written for this call.</span>
                 <span class="k">return</span> <span class="kc">None</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">current_launch</span><span class="o">.</span><span class="n">fast_checksum</span> <span class="o">=</span> <span class="n">src_hasher</span><span class="o">.</span><span class="n">make_full_cache_key</span><span class="p">(</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">current_launch</span><span class="o">.</span><span class="n">l1_key</span><span class="p">,</span> <span class="n">narrow_args_hash</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_current_launch</span><span class="o">.</span><span class="n">fast_checksum</span> <span class="o">=</span> <span class="n">src_hasher</span><span class="o">.</span><span class="n">make_full_cache_key</span><span class="p">(</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_current_launch</span><span class="o">.</span><span class="n">l1_key</span><span class="p">,</span> <span class="n">pruned_args_disk_spec_sig</span>
             <span class="p">)</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">src_ll_cache_observations</span><span class="o">.</span><span class="n">cache_key_generated</span> <span class="o">=</span> <span class="kc">True</span>
 
-            <span class="n">cache_value</span> <span class="o">=</span> <span class="n">src_hasher</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">current_launch</span><span class="o">.</span><span class="n">fast_checksum</span><span class="p">)</span>
+            <span class="n">cache_value</span> <span class="o">=</span> <span class="n">src_hasher</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_current_launch</span><span class="o">.</span><span class="n">fast_checksum</span><span class="p">)</span>
             <span class="k">if</span> <span class="n">cache_value</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
                 <span class="n">frontend_cache_key</span> <span class="o">=</span> <span class="n">cache_value</span><span class="o">.</span><span class="n">frontend_cache_key</span>
                 <span class="bp">self</span><span class="o">.</span><span class="n">src_ll_cache_observations</span><span class="o">.</span><span class="n">cache_validated</span> <span class="o">=</span> <span class="kc">True</span>
                 <span class="n">prog</span> <span class="o">=</span> <span class="n">impl</span><span class="o">.</span><span class="n">get_runtime</span><span class="p">()</span><span class="o">.</span><span class="n">prog</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">compiled_kernel_data_by_key</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">prog</span><span class="o">.</span><span class="n">load_fast_cache</span><span class="p">(</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_compiled_kernel_data_by_key</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">prog</span><span class="o">.</span><span class="n">load_fast_cache</span><span class="p">(</span>
                     <span class="n">frontend_cache_key</span><span class="p">,</span>
                     <span class="bp">self</span><span class="o">.</span><span class="n">func</span><span class="o">.</span><span class="vm">__name__</span><span class="p">,</span>
                     <span class="n">prog</span><span class="o">.</span><span class="n">config</span><span class="p">(),</span>
                     <span class="n">prog</span><span class="o">.</span><span class="n">get_device_caps</span><span class="p">(),</span>
                 <span class="p">)</span>
-                <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">compiled_kernel_data_by_key</span><span class="p">[</span><span class="n">key</span><span class="p">]:</span>
+                <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_compiled_kernel_data_by_key</span><span class="p">[</span><span class="n">key</span><span class="p">]:</span>
                     <span class="bp">self</span><span class="o">.</span><span class="n">src_ll_cache_observations</span><span class="o">.</span><span class="n">cache_loaded</span> <span class="o">=</span> <span class="kc">True</span>
-                    <span class="bp">self</span><span class="o">.</span><span class="n">used_py_dataclass_parameters_by_key_enforcing</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">cache_value</span><span class="o">.</span><span class="n">used_py_dataclass_parameters</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">_used_py_dataclass_parameters_by_key_enforcing</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">cache_value</span><span class="o">.</span><span class="n">used_py_dataclass_parameters</span>
                     <span class="c1"># Fast-cache restore skips AST transformation, so rebuild the AST-transformer-produced metadata from</span>
                     <span class="c1"># the cache value: nested graph_do_while level table (with the AST-resolved flat C++ arg-id) plus</span>
                     <span class="c1"># the per-checkpoint yield_on / user-label tables. Mirrors what `function_def_transformer.py` +</span>
@@ -1000,14 +1034,14 @@
 
 <div class="viewcode-block" id="Kernel.materialize">
 <a class="viewcode-back" href="../../../autoapi/quadrants/lang/kernel/index.html#quadrants.lang.kernel.Kernel.materialize">[docs]</a>
-    <span class="k">def</span><span class="w"> </span><span class="nf">materialize</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">key</span><span class="p">:</span> <span class="s2">"CompiledKernelKeyType | None"</span><span class="p">,</span> <span class="n">py_args</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Any</span><span class="p">,</span> <span class="o">...</span><span class="p">],</span> <span class="n">arg_spec_sigs</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">materialize</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">key</span><span class="p">:</span> <span class="s2">"CompiledKernelKeyType | None"</span><span class="p">,</span> <span class="n">py_args</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Any</span><span class="p">,</span> <span class="o">...</span><span class="p">],</span> <span class="n">arg_mem_spec_sigs</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
         <span class="k">if</span> <span class="n">key</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">key</span> <span class="o">=</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">func</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">autodiff_mode</span><span class="p">)</span>
-        <span class="k">if</span> <span class="n">key</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">materialized_kernels</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">key</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_materialized_kernels</span><span class="p">:</span>
             <span class="k">return</span>
 
         <span class="c1"># Check original annotations only when materializing a specialization, not on cached launches.</span>
-        <span class="k">for</span> <span class="n">arg_meta</span><span class="p">,</span> <span class="n">py_arg</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">orig_arguments</span><span class="p">,</span> <span class="n">py_args</span><span class="p">):</span>
+        <span class="k">for</span> <span class="n">arg_meta</span><span class="p">,</span> <span class="n">py_arg</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_orig_arguments</span><span class="p">,</span> <span class="n">py_args</span><span class="p">):</span>
             <span class="n">annotation</span> <span class="o">=</span> <span class="n">arg_meta</span><span class="o">.</span><span class="n">annotation</span>
             <span class="k">if</span> <span class="n">annotation</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">template</span> <span class="ow">and</span> <span class="nb">type</span><span class="p">(</span><span class="n">annotation</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">template</span><span class="p">:</span>
                 <span class="k">continue</span>
@@ -1026,7 +1060,7 @@
             <span class="n">_kernel_coverage</span><span class="o">.</span><span class="n">ensure_field_allocated</span><span class="p">()</span>
 
         <span class="k">with</span> <span class="bp">self</span><span class="o">.</span><span class="n">runtime</span><span class="o">.</span><span class="n">compilation_lock</span><span class="p">:</span>
-            <span class="k">if</span> <span class="n">key</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">materialized_kernels</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">key</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_materialized_kernels</span><span class="p">:</span>
                 <span class="k">return</span>
 
             <span class="bp">self</span><span class="o">.</span><span class="n">runtime</span><span class="o">.</span><span class="n">materialize</span><span class="p">()</span>
@@ -1047,8 +1081,8 @@
                 <span class="n">tree</span><span class="p">,</span> <span class="n">ctx</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_tree_and_ctx</span><span class="p">(</span>
                     <span class="n">kernel_compile_context</span><span class="o">=</span><span class="n">kernel_ctx</span><span class="p">,</span>
                     <span class="n">py_args</span><span class="o">=</span><span class="n">py_args</span><span class="p">,</span>
-                    <span class="n">runtime_template_slot_locations</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">current_launch</span><span class="o">.</span><span class="n">runtime_template_slot_locations</span><span class="p">,</span>
-                    <span class="n">arg_spec_sigs</span><span class="o">=</span><span class="n">arg_spec_sigs</span><span class="p">,</span>
+                    <span class="n">runtime_template_slot_locations</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_current_launch</span><span class="o">.</span><span class="n">runtime_template_slot_locations</span><span class="p">,</span>
+                    <span class="n">arg_mem_spec_sigs</span><span class="o">=</span><span class="n">arg_mem_spec_sigs</span><span class="p">,</span>
                 <span class="p">)</span>
                 <span class="n">runtime</span><span class="o">.</span><span class="n">_current_kernel_compile_context</span> <span class="o">=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">kernel_compile_context</span>
 
@@ -1059,7 +1093,7 @@
                     <span class="n">ctx</span><span class="o">=</span><span class="n">ctx</span><span class="p">,</span>
                     <span class="n">kernel_name</span><span class="o">=</span><span class="n">kernel_name</span><span class="p">,</span>
                     <span class="n">current_kernel</span><span class="o">=</span><span class="bp">self</span><span class="p">,</span>
-                    <span class="n">only_parse_function_def</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">compiled_kernel_data_by_key</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">,</span>
+                    <span class="n">only_parse_function_def</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_compiled_kernel_data_by_key</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">,</span>
                     <span class="n">tree</span><span class="o">=</span><span class="n">tree</span><span class="p">,</span>
                     <span class="n">dump_ast</span><span class="o">=</span><span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"QD_DUMP_AST"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"1"</span> <span class="ow">and</span> <span class="n">_pass</span> <span class="o">==</span> <span class="mi">1</span><span class="p">,</span>
                 <span class="p">)</span>
@@ -1067,15 +1101,15 @@
                     <span class="n">quadrants_ast_generator</span><span class="p">,</span> <span class="n">kernel_name</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">autodiff_mode</span>
                 <span class="p">)</span>
                 <span class="k">if</span> <span class="n">_pass</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span>
-                    <span class="k">assert</span> <span class="n">key</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">materialized_kernels</span>
-                    <span class="bp">self</span><span class="o">.</span><span class="n">materialized_kernels</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">quadrants_kernel</span>
+                    <span class="k">assert</span> <span class="n">key</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_materialized_kernels</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">_materialized_kernels</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">quadrants_kernel</span>
                     <span class="bp">self</span><span class="o">.</span><span class="n">_struct_ndarray_launch_info_by_key</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">kernel_ctx</span><span class="o">.</span><span class="n">current_pass</span><span class="o">.</span><span class="n">struct_ndarray_launch_info</span>
                     <span class="c1"># Both folds bring data_oriented member accesses into the kernel's used-flat-names set, which</span>
                     <span class="c1"># dataclass-arg expansion is the only other contributor to. Without them the narrow args hash walks</span>
                     <span class="c1"># nothing for a data_oriented arg, and a change of member dtype or value cannot invalidate the cache</span>
                     <span class="c1"># entry.</span>
                     <span class="n">pruning</span><span class="o">.</span><span class="n">fold_struct_nd_paths</span><span class="p">(</span>
-                        <span class="bp">self</span><span class="o">.</span><span class="n">_struct_ndarray_launch_info_by_key</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="p">[]),</span> <span class="bp">self</span><span class="o">.</span><span class="n">current_launch</span><span class="o">.</span><span class="n">runtime_arg_metas</span>
+                        <span class="bp">self</span><span class="o">.</span><span class="n">_struct_ndarray_launch_info_by_key</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="p">[]),</span> <span class="bp">self</span><span class="o">.</span><span class="n">_current_launch</span><span class="o">.</span><span class="n">runtime_arg_metas</span>
                     <span class="p">)</span>
                     <span class="n">pruning</span><span class="o">.</span><span class="n">fold_kernel_arg_chain_paths</span><span class="p">()</span>
                     <span class="c1"># Keep these maps empty for kernels without member inputs, avoiding per-key lookups at launch.</span>
@@ -1088,7 +1122,7 @@
                         <span class="c1"># The source cache hashes dotted argument paths; scalar bindings have separate native names.</span>
                         <span class="n">pruning</span><span class="o">.</span><span class="n">fold_struct_nd_paths</span><span class="p">(</span>
                             <span class="p">[(</span><span class="n">slot</span><span class="p">,</span> <span class="n">index</span><span class="p">,</span> <span class="n">path</span><span class="p">)</span> <span class="k">for</span> <span class="n">slot</span><span class="p">,</span> <span class="n">index</span><span class="p">,</span> <span class="n">path</span><span class="p">,</span> <span class="n">_kind</span> <span class="ow">in</span> <span class="n">runtime_scalar_launch_infos</span><span class="p">],</span>
-                            <span class="bp">self</span><span class="o">.</span><span class="n">current_launch</span><span class="o">.</span><span class="n">runtime_arg_metas</span><span class="p">,</span>
+                            <span class="bp">self</span><span class="o">.</span><span class="n">_current_launch</span><span class="o">.</span><span class="n">runtime_arg_metas</span><span class="p">,</span>
                         <span class="p">)</span>
                         <span class="bp">self</span><span class="o">.</span><span class="n">_runtime_scalar_launch_infos_by_compiled_kernel_key</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">runtime_scalar_launch_infos</span>
                 <span class="k">else</span><span class="p">:</span>
@@ -1106,7 +1140,7 @@
                                 <span class="n">new_used_parameters</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">joined</span><span class="p">)</span>
                         <span class="n">used_parameters</span><span class="o">.</span><span class="n">clear</span><span class="p">()</span>
                         <span class="n">used_parameters</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">new_used_parameters</span><span class="p">)</span>
-                    <span class="bp">self</span><span class="o">.</span><span class="n">used_py_dataclass_parameters_by_key_enforcing</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">pruning</span><span class="o">.</span><span class="n">used_vars_by_func_id</span><span class="p">[</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">_used_py_dataclass_parameters_by_key_enforcing</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">pruning</span><span class="o">.</span><span class="n">used_vars_by_func_id</span><span class="p">[</span>
                         <span class="n">Pruning</span><span class="o">.</span><span class="n">KERNEL_FUNC_ID</span>
                     <span class="p">]</span>
                 <span class="n">runtime</span><span class="o">.</span><span class="n">_current_kernel_compile_context</span> <span class="o">=</span> <span class="kc">None</span>
@@ -1117,23 +1151,23 @@
     <span class="k">def</span><span class="w"> </span><span class="nf">_maybe_persist_l1_and_set_l2_key</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">key</span><span class="p">:</span> <span class="s2">"CompiledKernelKeyType"</span><span class="p">,</span> <span class="n">py_args</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Any</span><span class="p">,</span> <span class="o">...</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""Thin delegate to ``src_hasher.persist_l1_and_set_l2_key``; see that function's docstring for behaviour."""</span>
         <span class="n">new_fast_checksum</span><span class="p">,</span> <span class="n">generated</span> <span class="o">=</span> <span class="n">src_hasher</span><span class="o">.</span><span class="n">persist_l1_and_set_l2_key</span><span class="p">(</span>
-            <span class="n">l1_key</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">current_launch</span><span class="o">.</span><span class="n">l1_key</span><span class="p">,</span>
+            <span class="n">l1_key</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_current_launch</span><span class="o">.</span><span class="n">l1_key</span><span class="p">,</span>
             <span class="n">kernel_source_info</span><span class="o">=</span><span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"_kernel_source_info_cached"</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span>
-            <span class="n">used_py_dataclass_parameters</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">used_py_dataclass_parameters_by_key_enforcing</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">),</span>
+            <span class="n">used_py_dataclass_parameters</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_used_py_dataclass_parameters_by_key_enforcing</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">),</span>
             <span class="n">visited_functions</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">visited_functions</span><span class="p">,</span>
             <span class="n">graph_do_while_levels</span><span class="o">=</span><span class="p">[</span>
                 <span class="p">(</span><span class="n">level</span><span class="o">.</span><span class="n">cond_arg_name</span><span class="p">,</span> <span class="n">level</span><span class="o">.</span><span class="n">parent_id</span><span class="p">,</span> <span class="n">level</span><span class="o">.</span><span class="n">cond_cpp_arg_id</span><span class="p">)</span> <span class="k">for</span> <span class="n">level</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">graph_do_while_levels</span>
             <span class="p">]</span>
             <span class="ow">or</span> <span class="kc">None</span><span class="p">,</span>
-            <span class="n">pruning_paths_from_l1</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">current_launch</span><span class="o">.</span><span class="n">pruning_paths_from_l1</span><span class="p">,</span>
-            <span class="n">fast_checksum</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">current_launch</span><span class="o">.</span><span class="n">fast_checksum</span><span class="p">,</span>
-            <span class="n">raise_on_templated_floats</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">current_launch</span><span class="o">.</span><span class="n">raise_on_templated_floats</span><span class="p">,</span>
+            <span class="n">pruning_paths_from_l1</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_current_launch</span><span class="o">.</span><span class="n">pruning_paths_from_l1</span><span class="p">,</span>
+            <span class="n">fast_checksum</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_current_launch</span><span class="o">.</span><span class="n">fast_checksum</span><span class="p">,</span>
+            <span class="n">raise_on_templated_floats</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_current_launch</span><span class="o">.</span><span class="n">raise_on_templated_floats</span><span class="p">,</span>
             <span class="n">py_args</span><span class="o">=</span><span class="n">py_args</span><span class="p">,</span>
-            <span class="n">arg_metas</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">current_launch</span><span class="o">.</span><span class="n">runtime_arg_metas</span><span class="p">,</span>
-            <span class="n">launch_arg_schemas</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">current_launch</span><span class="o">.</span><span class="n">launch_arg_schemas</span><span class="p">,</span>
+            <span class="n">arg_metas</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_current_launch</span><span class="o">.</span><span class="n">runtime_arg_metas</span><span class="p">,</span>
+            <span class="n">launch_arg_schemas</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_current_launch</span><span class="o">.</span><span class="n">launch_arg_schemas</span><span class="p">,</span>
         <span class="p">)</span>
         <span class="c1"># Assigned even when ``generated`` is False: that is also how a re-keyed L2 entry comes back.</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">current_launch</span><span class="o">.</span><span class="n">fast_checksum</span> <span class="o">=</span> <span class="n">new_fast_checksum</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_current_launch</span><span class="o">.</span><span class="n">fast_checksum</span> <span class="o">=</span> <span class="n">new_fast_checksum</span>
         <span class="k">if</span> <span class="n">generated</span><span class="p">:</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">src_ll_cache_observations</span><span class="o">.</span><span class="n">cache_key_generated</span> <span class="o">=</span> <span class="kc">True</span>
 
@@ -1149,13 +1183,13 @@
         <span class="n">_resume_from_checkpoint</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
         <span class="k">assert</span> <span class="nb">len</span><span class="p">(</span><span class="n">args</span><span class="p">)</span> <span class="o">==</span> <span class="nb">len</span><span class="p">(</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">current_launch</span><span class="o">.</span><span class="n">runtime_arg_metas</span>
-        <span class="p">),</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">current_launch</span><span class="o">.</span><span class="n">runtime_arg_metas</span><span class="p">)</span><span class="si">}</span><span class="s2"> arguments needed but </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">args</span><span class="p">)</span><span class="si">}</span><span class="s2"> provided"</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_current_launch</span><span class="o">.</span><span class="n">runtime_arg_metas</span>
+        <span class="p">),</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_current_launch</span><span class="o">.</span><span class="n">runtime_arg_metas</span><span class="p">)</span><span class="si">}</span><span class="s2"> arguments needed but </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">args</span><span class="p">)</span><span class="si">}</span><span class="s2"> provided"</span>
 
         <span class="n">callbacks</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Callable</span><span class="p">[[],</span> <span class="kc">None</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
         <span class="n">launch_ctx</span> <span class="o">=</span> <span class="n">t_kernel</span><span class="o">.</span><span class="n">make_launch_context</span><span class="p">()</span>
         <span class="c1"># Special treatment for primitive types is unecessary and detrimental. See</span>
-        <span class="c1"># 'KernelSpecializationMapper.build_kernel_specialization_signature' for details.</span>
+        <span class="c1"># 'KernelSpecializationMapper.build_kernel_mem_spec_sig' for details.</span>
         <span class="n">args_hash</span><span class="p">:</span> <span class="s2">"ArgsHash"</span> <span class="o">=</span> <span class="p">(</span><span class="nb">id</span><span class="p">(</span><span class="n">t_kernel</span><span class="p">),</span> <span class="o">*</span><span class="p">[</span><span class="nb">id</span><span class="p">(</span><span class="n">arg</span><span class="p">)</span> <span class="k">for</span> <span class="n">arg</span> <span class="ow">in</span> <span class="n">args</span><span class="p">])</span>
         <span class="c1"># Stale-cache guard for mutable structs containing ndarrays. Frozen dataclass fields cannot be reassigned, so</span>
         <span class="c1"># id(struct) in args_hash is already sufficient. For mutable structs, ndarray attributes can change between</span>
@@ -1196,7 +1230,7 @@
                 <span class="o">*</span><span class="n">args_hash</span><span class="p">,</span>
                 <span class="o">*</span><span class="p">(</span><span class="nb">id</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_get_live_container_member</span><span class="p">(</span><span class="n">args</span><span class="p">,</span> <span class="n">idx</span><span class="p">,</span> <span class="n">chain</span><span class="p">))</span> <span class="k">for</span> <span class="n">idx</span><span class="p">,</span> <span class="n">chain</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_mutable_nd_cached_val</span><span class="p">),</span>
             <span class="p">)</span>
-        <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">launch_context_buffer_cache</span><span class="o">.</span><span class="n">populate_launch_ctx_from_cache</span><span class="p">(</span><span class="n">args_hash</span><span class="p">,</span> <span class="n">launch_ctx</span><span class="p">):</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">_launch_context_buffer_cache</span><span class="o">.</span><span class="n">populate_launch_ctx_from_cache</span><span class="p">(</span><span class="n">args_hash</span><span class="p">,</span> <span class="n">launch_ctx</span><span class="p">):</span>
             <span class="n">launch_ctx_buffer</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="n">KernelBatchedArgType</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">]]</span> <span class="o">=</span> <span class="n">defaultdict</span><span class="p">(</span><span class="nb">list</span><span class="p">)</span>
             <span class="n">actual_argument_slot</span> <span class="o">=</span> <span class="mi">0</span>
             <span class="n">is_launch_ctx_cacheable</span> <span class="o">=</span> <span class="kc">True</span>
@@ -1206,15 +1240,15 @@
             <span class="c1"># `CheckpointTransformer.build_checkpoint_with`); no per-arg name match is needed here. The launch path</span>
             <span class="c1"># below forwards the table to the launch context with a single `forward_yield_on_table_to_ctx` call.</span>
             <span class="k">for</span> <span class="n">i_in</span><span class="p">,</span> <span class="n">val</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">args</span><span class="p">):</span>
-                <span class="n">needed_</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">current_launch</span><span class="o">.</span><span class="n">runtime_arg_metas</span><span class="p">[</span><span class="n">i_in</span><span class="p">]</span><span class="o">.</span><span class="n">annotation</span>
+                <span class="n">needed_</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_current_launch</span><span class="o">.</span><span class="n">runtime_arg_metas</span><span class="p">[</span><span class="n">i_in</span><span class="p">]</span><span class="o">.</span><span class="n">annotation</span>
                 <span class="k">if</span> <span class="n">needed_</span> <span class="ow">is</span> <span class="n">template</span> <span class="ow">or</span> <span class="nb">type</span><span class="p">(</span><span class="n">needed_</span><span class="p">)</span> <span class="ow">is</span> <span class="n">template</span><span class="p">:</span>
                     <span class="n">template_num</span> <span class="o">+=</span> <span class="mi">1</span>
                     <span class="n">i_out</span> <span class="o">+=</span> <span class="mi">1</span>
                     <span class="k">continue</span>
                 <span class="k">if</span> <span class="p">(</span>
                     <span class="n">val</span> <span class="ow">is</span> <span class="kc">None</span>
-                    <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">current_launch</span><span class="o">.</span><span class="n">runtime_arg_metas</span><span class="p">[</span><span class="n">i_in</span><span class="p">]</span><span class="o">.</span><span class="n">optional</span>
-                    <span class="ow">and</span> <span class="nb">type</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">current_launch</span><span class="o">.</span><span class="n">runtime_arg_metas</span><span class="p">[</span><span class="n">i_in</span><span class="p">]</span><span class="o">.</span><span class="n">annotation</span><span class="p">)</span> <span class="ow">is</span> <span class="n">ndarray_type</span><span class="o">.</span><span class="n">NdarrayType</span>
+                    <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">_current_launch</span><span class="o">.</span><span class="n">runtime_arg_metas</span><span class="p">[</span><span class="n">i_in</span><span class="p">]</span><span class="o">.</span><span class="n">optional</span>
+                    <span class="ow">and</span> <span class="nb">type</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_current_launch</span><span class="o">.</span><span class="n">runtime_arg_metas</span><span class="p">[</span><span class="n">i_in</span><span class="p">]</span><span class="o">.</span><span class="n">annotation</span><span class="p">)</span> <span class="ow">is</span> <span class="n">ndarray_type</span><span class="o">.</span><span class="n">NdarrayType</span>
                 <span class="p">):</span>
                     <span class="c1"># Optional ndarray + None is specialized away at compile time, so it consumes no runtime arg.</span>
                     <span class="k">continue</span>
@@ -1232,8 +1266,8 @@
                 <span class="c1"># (`qd.graph_do_while(counter)`) and `@qd.data_oriented` member conditions</span>
                 <span class="c1"># (`qd.graph_do_while(self.counter)`).</span>
                 <span class="n">num_args_</span><span class="p">,</span> <span class="n">is_launch_ctx_cacheable_</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_recursive_set_args</span><span class="p">(</span>
-                    <span class="bp">self</span><span class="o">.</span><span class="n">used_py_dataclass_parameters_by_key_enforcing</span><span class="p">[</span><span class="n">key</span><span class="p">],</span>
-                    <span class="bp">self</span><span class="o">.</span><span class="n">current_launch</span><span class="o">.</span><span class="n">runtime_arg_metas</span><span class="p">[</span><span class="n">i_in</span><span class="p">]</span><span class="o">.</span><span class="n">name</span><span class="p">,</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">_used_py_dataclass_parameters_by_key_enforcing</span><span class="p">[</span><span class="n">key</span><span class="p">],</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">_current_launch</span><span class="o">.</span><span class="n">runtime_arg_metas</span><span class="p">[</span><span class="n">i_in</span><span class="p">]</span><span class="o">.</span><span class="n">name</span><span class="p">,</span>
                     <span class="n">launch_ctx</span><span class="p">,</span>
                     <span class="n">launch_ctx_buffer</span><span class="p">,</span>
                     <span class="n">needed_</span><span class="p">,</span>
@@ -1251,7 +1285,7 @@
                 <span class="k">for</span> <span class="n">arg_idx</span><span class="p">,</span> <span class="n">path</span><span class="p">,</span> <span class="n">flat_name</span><span class="p">,</span> <span class="n">dataclass_type</span> <span class="ow">in</span> <span class="n">launch_infos</span><span class="p">:</span>
                     <span class="n">dataclass_instance</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_get_live_container_member</span><span class="p">(</span><span class="n">args</span><span class="p">,</span> <span class="n">arg_idx</span><span class="p">,</span> <span class="n">path</span><span class="p">)</span>
                     <span class="n">num_args</span><span class="p">,</span> <span class="n">cacheable</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_recursive_set_args</span><span class="p">(</span>
-                        <span class="bp">self</span><span class="o">.</span><span class="n">used_py_dataclass_parameters_by_key_enforcing</span><span class="p">[</span><span class="n">key</span><span class="p">],</span>
+                        <span class="bp">self</span><span class="o">.</span><span class="n">_used_py_dataclass_parameters_by_key_enforcing</span><span class="p">[</span><span class="n">key</span><span class="p">],</span>
                         <span class="n">flat_name</span><span class="p">,</span>
                         <span class="n">launch_ctx</span><span class="p">,</span>
                         <span class="n">launch_ctx_buffer</span><span class="p">,</span>
@@ -1303,7 +1337,7 @@
                 <span class="n">launch_ctx</span><span class="o">.</span><span class="n">set_args_ndarray_with_grad</span><span class="p">(</span><span class="o">*</span><span class="nb">zip</span><span class="p">(</span><span class="o">*</span><span class="n">launch_ctx_args</span><span class="p">))</span>  <span class="c1"># type: ignore</span>
 
             <span class="k">if</span> <span class="n">is_launch_ctx_cacheable</span> <span class="ow">and</span> <span class="n">args_hash</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">launch_context_buffer_cache</span><span class="o">.</span><span class="n">cache</span><span class="p">(</span><span class="n">t_kernel</span><span class="p">,</span> <span class="n">args_hash</span><span class="p">,</span> <span class="n">launch_ctx</span><span class="p">,</span> <span class="n">launch_ctx_buffer</span><span class="p">)</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_launch_context_buffer_cache</span><span class="o">.</span><span class="n">cache</span><span class="p">(</span><span class="n">t_kernel</span><span class="p">,</span> <span class="n">args_hash</span><span class="p">,</span> <span class="n">launch_ctx</span><span class="p">,</span> <span class="n">launch_ctx_buffer</span><span class="p">)</span>
 
         <span class="k">try</span><span class="p">:</span>
             <span class="n">prog</span> <span class="o">=</span> <span class="n">impl</span><span class="o">.</span><span class="n">get_runtime</span><span class="p">()</span><span class="o">.</span><span class="n">prog</span>
@@ -1316,12 +1350,12 @@
                 <span class="n">compiled_kernel_data</span> <span class="o">=</span> <span class="n">compile_result</span><span class="o">.</span><span class="n">compiled_kernel_data</span>
                 <span class="k">if</span> <span class="n">compile_result</span><span class="o">.</span><span class="n">cache_hit</span><span class="p">:</span>
                     <span class="bp">self</span><span class="o">.</span><span class="n">fe_ll_cache_observations</span><span class="o">.</span><span class="n">cache_hit</span> <span class="o">=</span> <span class="kc">True</span>
-                <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">current_launch</span><span class="o">.</span><span class="n">fast_checksum</span> <span class="ow">and</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">current_launch</span><span class="o">.</span><span class="n">has_deferred_errors</span><span class="p">:</span>
+                <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_current_launch</span><span class="o">.</span><span class="n">fast_checksum</span> <span class="ow">and</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">_current_launch</span><span class="o">.</span><span class="n">has_deferred_errors</span><span class="p">:</span>
                     <span class="n">src_hasher</span><span class="o">.</span><span class="n">store</span><span class="p">(</span>
                         <span class="n">compile_result</span><span class="o">.</span><span class="n">cache_key</span><span class="p">,</span>
-                        <span class="bp">self</span><span class="o">.</span><span class="n">current_launch</span><span class="o">.</span><span class="n">fast_checksum</span><span class="p">,</span>
+                        <span class="bp">self</span><span class="o">.</span><span class="n">_current_launch</span><span class="o">.</span><span class="n">fast_checksum</span><span class="p">,</span>
                         <span class="bp">self</span><span class="o">.</span><span class="n">visited_functions</span><span class="p">,</span>
-                        <span class="bp">self</span><span class="o">.</span><span class="n">used_py_dataclass_parameters_by_key_enforcing</span><span class="p">[</span><span class="n">key</span><span class="p">],</span>
+                        <span class="bp">self</span><span class="o">.</span><span class="n">_used_py_dataclass_parameters_by_key_enforcing</span><span class="p">[</span><span class="n">key</span><span class="p">],</span>
                         <span class="n">graph_do_while_levels</span><span class="o">=</span><span class="p">[</span>  <span class="c1"># type: ignore[reportCallIssue]</span>
                             <span class="p">(</span><span class="n">level</span><span class="o">.</span><span class="n">cond_arg_name</span><span class="p">,</span> <span class="n">level</span><span class="o">.</span><span class="n">parent_id</span><span class="p">,</span> <span class="n">level</span><span class="o">.</span><span class="n">cond_cpp_arg_id</span><span class="p">)</span>
                             <span class="k">for</span> <span class="n">level</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">graph_do_while_levels</span>
@@ -1331,7 +1365,7 @@
                         <span class="n">checkpoint_user_labels_by_cp_id</span><span class="o">=</span><span class="nb">list</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">checkpoint_user_labels_by_cp_id</span><span class="p">),</span>
                     <span class="p">)</span>
                     <span class="bp">self</span><span class="o">.</span><span class="n">src_ll_cache_observations</span><span class="o">.</span><span class="n">cache_stored</span> <span class="o">=</span> <span class="kc">True</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">current_launch</span><span class="o">.</span><span class="n">compiled_kernel_data</span> <span class="o">=</span> <span class="n">compiled_kernel_data</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_current_launch</span><span class="o">.</span><span class="n">compiled_kernel_data</span> <span class="o">=</span> <span class="n">compiled_kernel_data</span>
             <span class="n">launch_ctx</span><span class="o">.</span><span class="n">use_graph</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">use_graph</span> <span class="ow">and</span> <span class="n">_GRAPH_ENABLED</span>
             <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">use_graph</span> <span class="ow">and</span> <span class="n">qd_stream</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
                 <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span>
@@ -1470,13 +1504,13 @@
 <a class="viewcode-back" href="../../../autoapi/quadrants/lang/kernel/index.html#quadrants.lang.kernel.Kernel.ensure_compiled">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">ensure_compiled</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="n">py_args</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Any</span><span class="p">,</span> <span class="o">...</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Callable</span><span class="p">,</span> <span class="nb">int</span><span class="p">,</span> <span class="n">AutodiffMode</span><span class="p">]:</span>
         <span class="k">try</span><span class="p">:</span>
-            <span class="n">instance_id</span><span class="p">,</span> <span class="n">arg_spec_sigs</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">mapper</span><span class="o">.</span><span class="n">build_kernel_specialization_signature</span><span class="p">(</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">current_launch</span><span class="o">.</span><span class="n">raise_on_templated_floats</span><span class="p">,</span> <span class="n">py_args</span><span class="p">,</span> <span class="n">runtime_kernel</span><span class="o">=</span><span class="bp">self</span>
+            <span class="n">instance_id</span><span class="p">,</span> <span class="n">arg_mem_spec_sigs</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_mapper</span><span class="o">.</span><span class="n">build_kernel_mem_spec_sig</span><span class="p">(</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_current_launch</span><span class="o">.</span><span class="n">raise_on_templated_floats</span><span class="p">,</span> <span class="n">py_args</span><span class="p">,</span> <span class="n">runtime_kernel</span><span class="o">=</span><span class="bp">self</span>
             <span class="p">)</span>
         <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
             <span class="k">raise</span> <span class="nb">type</span><span class="p">(</span><span class="n">e</span><span class="p">)(</span><span class="sa">f</span><span class="s2">"exception while trying to ensure compiled </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">func</span><span class="si">}</span><span class="s2">:</span><span class="se">\n</span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">e</span>
         <span class="n">key</span> <span class="o">=</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">func</span><span class="p">,</span> <span class="n">instance_id</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">autodiff_mode</span><span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">materialize</span><span class="p">(</span><span class="n">key</span><span class="o">=</span><span class="n">key</span><span class="p">,</span> <span class="n">py_args</span><span class="o">=</span><span class="n">py_args</span><span class="p">,</span> <span class="n">arg_spec_sigs</span><span class="o">=</span><span class="n">arg_spec_sigs</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">materialize</span><span class="p">(</span><span class="n">key</span><span class="o">=</span><span class="n">key</span><span class="p">,</span> <span class="n">py_args</span><span class="o">=</span><span class="n">py_args</span><span class="p">,</span> <span class="n">arg_mem_spec_sigs</span><span class="o">=</span><span class="n">arg_mem_spec_sigs</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">key</span></div>
 
 
@@ -1514,9 +1548,9 @@
             <span class="p">)</span>
         <span class="n">config</span> <span class="o">=</span> <span class="n">impl</span><span class="o">.</span><span class="n">current_cfg</span><span class="p">()</span>
 
-        <span class="bp">self</span><span class="o">.</span><span class="n">current_launch</span> <span class="o">=</span> <span class="n">KernelLaunchContext</span><span class="p">(</span>
-            <span class="n">runtime_arg_metas</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">arg_metas</span><span class="p">,</span>
-            <span class="n">runtime_template_slot_locations</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">declared_template_slot_locations</span><span class="p">,</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_current_launch</span> <span class="o">=</span> <span class="n">KernelLaunchContext</span><span class="p">(</span>
+            <span class="n">runtime_arg_metas</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_arg_metas</span><span class="p">,</span>
+            <span class="n">runtime_template_slot_locations</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_declared_template_slot_locations</span><span class="p">,</span>
             <span class="n">raise_on_templated_floats</span><span class="o">=</span><span class="n">config</span><span class="o">.</span><span class="n">raise_on_templated_floats</span><span class="p">,</span>
         <span class="p">)</span>
         <span class="n">py_args</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">fuse_args</span><span class="p">(</span>
@@ -1537,7 +1571,7 @@
             <span class="k">if</span> <span class="n">_indices</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
                 <span class="n">_indices</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span>
                     <span class="n">i</span>
-                    <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="p">(</span><span class="n">a</span><span class="p">,</span> <span class="n">m</span><span class="p">)</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="nb">zip</span><span class="p">(</span><span class="n">py_args</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">arg_metas</span><span class="p">))</span>
+                    <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="p">(</span><span class="n">a</span><span class="p">,</span> <span class="n">m</span><span class="p">)</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="nb">zip</span><span class="p">(</span><span class="n">py_args</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_arg_metas</span><span class="p">))</span>
                     <span class="k">if</span> <span class="nb">type</span><span class="p">(</span><span class="n">a</span><span class="p">)</span> <span class="ow">in</span> <span class="n">_TENSOR_WRAPPER_TYPES</span> <span class="ow">or</span> <span class="n">m</span><span class="o">.</span><span class="n">annotation</span> <span class="ow">is</span> <span class="n">_TensorClass</span>
                 <span class="p">)</span>
                 <span class="bp">self</span><span class="o">.</span><span class="n">_tensor_unwrap_indices</span> <span class="o">=</span> <span class="n">_indices</span>
@@ -1595,10 +1629,10 @@
             <span class="n">_logging</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span><span class="s2">"""opt_level = 1 is enforced to enable gradient computation."""</span><span class="p">)</span>
             <span class="n">impl</span><span class="o">.</span><span class="n">current_cfg</span><span class="p">()</span><span class="o">.</span><span class="n">opt_level</span> <span class="o">=</span> <span class="mi">1</span>
         <span class="n">key</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">ensure_compiled</span><span class="p">(</span><span class="o">*</span><span class="n">py_args</span><span class="p">)</span>  <span class="c1"># type: ignore[arg-type]</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">current_launch</span><span class="o">.</span><span class="n">compiled_kernel_key</span> <span class="o">=</span> <span class="n">key</span>
-        <span class="n">kernel_cpp</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">materialized_kernels</span><span class="p">[</span><span class="n">key</span><span class="p">]</span>
-        <span class="n">compiled_kernel_data</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">compiled_kernel_data_by_key</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">current_launch</span><span class="o">.</span><span class="n">launch_observations</span><span class="o">.</span><span class="n">found_kernel_in_materialize_cache</span> <span class="o">=</span> <span class="n">compiled_kernel_data</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_current_launch</span><span class="o">.</span><span class="n">compiled_kernel_key</span> <span class="o">=</span> <span class="n">key</span>
+        <span class="n">kernel_cpp</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_materialized_kernels</span><span class="p">[</span><span class="n">key</span><span class="p">]</span>
+        <span class="n">compiled_kernel_data</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_compiled_kernel_data_by_key</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_current_launch</span><span class="o">.</span><span class="n">launch_observations</span><span class="o">.</span><span class="n">found_kernel_in_materialize_cache</span> <span class="o">=</span> <span class="n">compiled_kernel_data</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
         <span class="c1"># Hot-path fast lane: for non-checkpoint kernels (`use_checkpoints=False`), skip every piece of checkpoint</span>
         <span class="c1"># plumbing -- no label translation, no extra kwarg on `launch_kernel`, no post-launch GraphStatus build. This</span>
         <span class="c1"># restores per-launch overhead to parity with `main` for the overwhelming majority of kernels (~120k launches/s</span>
@@ -1606,8 +1640,8 @@
         <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">use_checkpoints</span><span class="p">:</span>
             <span class="n">ret</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">launch_kernel</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="n">kernel_cpp</span><span class="p">,</span> <span class="n">compiled_kernel_data</span><span class="p">,</span> <span class="o">*</span><span class="n">py_args</span><span class="p">,</span> <span class="n">qd_stream</span><span class="o">=</span><span class="n">qd_stream</span><span class="p">)</span>
             <span class="k">if</span> <span class="n">compiled_kernel_data</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-                <span class="k">assert</span> <span class="bp">self</span><span class="o">.</span><span class="n">current_launch</span><span class="o">.</span><span class="n">compiled_kernel_data</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">compiled_kernel_data_by_key</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">current_launch</span><span class="o">.</span><span class="n">compiled_kernel_data</span>
+                <span class="k">assert</span> <span class="bp">self</span><span class="o">.</span><span class="n">_current_launch</span><span class="o">.</span><span class="n">compiled_kernel_data</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_compiled_kernel_data_by_key</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_current_launch</span><span class="o">.</span><span class="n">compiled_kernel_data</span>
             <span class="k">return</span> <span class="n">ret</span>
         <span class="c1"># Checkpoint-enabled slow path: translate the user-supplied `from_checkpoint=` label into the dense,</span>
         <span class="c1"># source-order internal cp_id the runtime uses. Translation happens here (after `ensure_compiled`) because</span>
@@ -1638,8 +1672,8 @@
                 <span class="n">_resume_from_checkpoint</span><span class="o">=</span><span class="n">_resume_from_checkpoint</span><span class="p">,</span>
             <span class="p">)</span>
         <span class="k">if</span> <span class="n">compiled_kernel_data</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="k">assert</span> <span class="bp">self</span><span class="o">.</span><span class="n">current_launch</span><span class="o">.</span><span class="n">compiled_kernel_data</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">compiled_kernel_data_by_key</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">current_launch</span><span class="o">.</span><span class="n">compiled_kernel_data</span>
+            <span class="k">assert</span> <span class="bp">self</span><span class="o">.</span><span class="n">_current_launch</span><span class="o">.</span><span class="n">compiled_kernel_data</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_compiled_kernel_data_by_key</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_current_launch</span><span class="o">.</span><span class="n">compiled_kernel_data</span>
         <span class="c1"># Surface a GraphStatus for kernels with `qd.checkpoint(yield_on=...)` so the host can drive the qipc-style</span>
         <span class="c1"># re-entrant loop. Kernels without yield-capable checkpoints get `ret` (typically `None`) passed through;</span>
         <span class="c1"># short-circuit the helper call so the hot non-checkpoint path doesn't even enter the Python frame.</span>

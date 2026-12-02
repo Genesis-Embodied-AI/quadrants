@@ -791,7 +791,7 @@
 
     <span class="k">def</span><span class="w"> </span><span class="nf">clear_compiled_functions</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
         <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">kernels</span><span class="p">:</span>
-            <span class="n">k</span><span class="o">.</span><span class="n">materialized_kernels</span><span class="o">.</span><span class="n">clear</span><span class="p">()</span>
+            <span class="n">k</span><span class="o">.</span><span class="n">_materialized_kernels</span><span class="o">.</span><span class="n">clear</span><span class="p">()</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">finalize_fields_builder</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">builder</span><span class="p">):</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">unfinalized_fields_builder</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="n">builder</span><span class="p">)</span>
@@ -808,7 +808,7 @@
     <span class="k">def</span><span class="w"> </span><span class="nf">get_num_compiled_functions</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
         <span class="n">count</span> <span class="o">=</span> <span class="mi">0</span>
         <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">kernels</span><span class="p">:</span>
-            <span class="n">count</span> <span class="o">+=</span> <span class="nb">len</span><span class="p">(</span><span class="n">k</span><span class="o">.</span><span class="n">materialized_kernels</span><span class="p">)</span>
+            <span class="n">count</span> <span class="o">+=</span> <span class="nb">len</span><span class="p">(</span><span class="n">k</span><span class="o">.</span><span class="n">_materialized_kernels</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">count</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">src_info_guard</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">info</span><span class="p">):</span>
