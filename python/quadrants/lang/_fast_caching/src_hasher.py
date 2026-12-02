@@ -23,9 +23,8 @@ Safety implication
 A kernel-unused path's contents (any type, including unrecognised tensor-likes) is *guaranteed* not to affect kernel
 codegen, so dropping it from the hash is correct by construction. Paths the kernel *does* read still go through
 ``args_hasher.build_argument_disk_spec_sig``; if it encounters an unrecognised type at such a path it fails the call's
-fastcache
-loudly (one-shot ``[FASTCACHE][UNKNOWN_TYPE]`` warning identifying the offending ``type(v).__qualname__``), so a missed
-type registration is impossible to miss and cannot serve stale cached results.
+fastcache loudly (one-shot ``[FASTCACHE][UNKNOWN_TYPE]`` warning identifying the offending ``type(v).__qualname__``), so
+a missed type registration is impossible to miss and cannot serve stale cached results.
 
 Pruning is per-specialization
 -----------------------------
