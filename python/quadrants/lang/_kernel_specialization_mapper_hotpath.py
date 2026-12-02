@@ -80,11 +80,11 @@ AnnotationType = Union[
 
 
 def annotation_has_final_subtree(annotation: Any) -> bool:
-    """
-    True iff ``annotation`` is a dataclass type whose transitive subtree declares a ``Final`` field. The ``_FIELDS``
-    probe is needed because ``subtree_has_final_fields`` would raise on the non-dataclass annotation shapes a kernel arg
-    can carry. ``KernelSpecializationMapper.build_kernel_mem_spec_sig`` uses it to disable its instance-keyed cache for
-    a Final-bearing mapper.
+    """True iff ``annotation`` is a dataclass type whose transitive subtree declares a ``Final`` field. The ``_FIELDS``
+    probe is needed because ``subtree_has_final_fields`` would raise on the non-dataclass annotation shapes a kernel
+    arg can carry. ``KernelSpecializationMapper.build_kernel_mem_spec_sig`` uses it to disable its instance-keyed cache
+    for a Final-bearing
+    mapper.
     """
     return getattr(annotation, _FIELDS, None) is not None and subtree_has_final_fields(annotation)
 
@@ -181,7 +181,7 @@ def chain_has_mutable_container(args, template_arg_idx, attr_chain) -> bool:
     """Return True if any container along ``attr_chain`` from ``args[template_arg_idx]`` down to (but excluding) the
     leaf ndarray attribute is mutable in a way that lets it rebind its child attribute. Such a parent makes
     ``id(args[template_arg_idx])`` alone insufficient to uniquely identify the leaf, so the leaf id must be folded
-    into the launch-context cache mem_spec_sig.
+    into the launch-context cache key.
 
     A container is "mutable" here iff:
     - its type has ``__hash__ is None`` (Python sets this for non-frozen ``@dataclass(eq=True)`` types), or

@@ -1,33 +1,39 @@
-"""
-Two-level fastcache key derivation and persistence.
+"""Two-level fastcache key derivation and persistence.
 
-Two-level cache --------------- Pruning information, already produced during compile, is exposed as a first-class lookup
-so the args hash can walk *only* the paths the kernel reads:
+Two-level cache
+---------------
+Pruning information, already produced during compile, is exposed as a first-class lookup so the args hash can walk
+*only* the paths the kernel reads:
 
-- L1 (this module's ``make_source_config_key`` + ``load_pruning_info`` / ``store_pruning_info``): keyed by source+config
-only (no args). Stores ``PruningInfo`` - the set of kernel-accessed flat names (e.g. ``__qd_state__qd_x``) plus the
-``graph_do_while_levels`` table (also a kernel-source property). The flat-name set is the *union* over every
-specialization compiled so far, not the reads of one specialization - see "Pruning is per-specialization" below.
+  - L1 (this module's ``make_source_config_key`` + ``load_pruning_info`` / ``store_pruning_info``): keyed by
+    source+config only (no args). Stores ``PruningInfo`` - the set of kernel-accessed flat names (e.g.
+    ``__qd_state__qd_x``) plus the ``graph_do_while_levels`` table (also a kernel-source property). The flat-name set
+    is the *union* over every specialization compiled so far, not the reads of one specialization - see "Pruning is
+    per-specialization" below.
 
-- L2 (``make_full_cache_key`` + ``load_full`` / ``store_full``): keyed by L1 key + the *narrow* args hash computed with
-pruning info from L1. Stores the C++ ``frontend_cache_key`` that names the compiled artifact.
+  - L2 (``make_full_cache_key`` + ``load_full`` / ``store_full``): keyed by L1 key + the *narrow* args hash computed
+    with pruning info from L1. Stores the C++ ``frontend_cache_key`` that names the compiled artifact.
 
 Lookup flow on a warm call: L1 lookup -> narrow args hash (paths from L1) -> L2 lookup -> load artifact.
 
 Cold compile flow: L1 miss -> cold compile (pass 0 + pass 1) -> store L1 -> compute narrow args hash -> store L2.
 
-Safety implication ------------------ A kernel-unused path's contents (any type, including unrecognised tensor-likes) is
-*guaranteed* not to affect kernel codegen, so dropping it from the hash is correct by construction. Paths the kernel
-*does* read still go through ``args_hasher.build_argument_disk_spec_sig``; if it encounters an unrecognised type at such
-a path it fails the call's fastcache loudly (one-shot ``[FASTCACHE][UNKNOWN_TYPE]`` warning identifying the offending
-``type(v).__qualname__``), so a missed type registration is impossible to miss and cannot serve stale cached results.
+Safety implication
+------------------
+A kernel-unused path's contents (any type, including unrecognised tensor-likes) is *guaranteed* not to affect kernel
+codegen, so dropping it from the hash is correct by construction. Paths the kernel *does* read still go through
+``args_hasher.build_argument_disk_spec_sig``; if it encounters an unrecognised type at such a path it fails the call's
+fastcache
+loudly (one-shot ``[FASTCACHE][UNKNOWN_TYPE]`` warning identifying the offending ``type(v).__qualname__``), so a missed
+type registration is impossible to miss and cannot serve stale cached results.
 
-Pruning is per-specialization ----------------------------- Which paths a kernel reads is not a source+config property:
-``qd.static(state.flag)`` can make one specialization read ``state.x`` and another read ``state.y``. One L1 entry is
-shared by all of them, so it holds the union of their paths and every L2 key is derived from that union. The invariant
-this buys: a stored L2 entry's key covers every path the specialization it names reads, so a dtype / ndim / baked-value
-change at any of them changes the key. The cost is over-invalidation - a path read by one specialization enters its
-siblings' keys too.
+Pruning is per-specialization
+-----------------------------
+Which paths a kernel reads is not a source+config property: ``qd.static(state.flag)`` can make one specialization
+read ``state.x`` and another read ``state.y``. One L1 entry is shared by all of them, so it holds the union of their
+paths and every L2 key is derived from that union. The invariant this buys: a stored L2 entry's key covers every path
+the specialization it names reads, so a dtype / ndim / baked-value change at any of them changes the key. The cost is
+over-invalidation - a path read by one specialization enters its siblings' keys too.
 """
 
 import importlib

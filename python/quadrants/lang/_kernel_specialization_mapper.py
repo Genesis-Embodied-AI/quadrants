@@ -53,7 +53,7 @@ def _destroy_callback(specialization_mapper_ref: ReferenceType["KernelSpecializa
 
 
 class KernelSpecializationMapper:
-    """Map mem_spec_sigs to kernel-specialization identifiers."""
+    """Map argument specialization signatures to kernel-specialization identifiers."""
 
     def __init__(self, arguments: list[ArgMetadata], template_slot_locations: list[int]) -> None:
         self.arguments: list[ArgMetadata] = arguments

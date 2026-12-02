@@ -228,7 +228,7 @@ def build_dataclass_disk_spec_sig(
     pruning_paths: set[str] | None = None,
     parent_flat: str | None = None,
 ) -> str | _FailFastcache:
-    """Build a dataclass disk_spec_sig, visiting only fields listed in pruning_paths when supplied.
+    """Hash a dataclass instance, descending only into fields listed in ``pruning_paths`` (when given).
 
     Returns ``_FAIL_FASTCACHE`` if any visited subtree holds an unsupported tensor type.
     """
@@ -317,7 +317,7 @@ def build_argument_disk_spec_sig(
     pruning_paths: set[str] | None = None,
     parent_flat: str | None = None,
 ) -> str | _FailFastcache:
-    """Build an argument disk_spec_sig as a deterministic string that contributes to the fastcache key.
+    """Convert ``obj`` into a deterministic string that contributes to the fastcache key.
 
     Returns ``_FAIL_FASTCACHE`` for a value that cannot be safely hashed, which callers must propagate upward to
     disable fastcache for the whole call.
@@ -452,7 +452,7 @@ def build_arguments_disk_spec_sig(
     arg_metas: Sequence[ArgMetadata | None],
     pruning_paths: set[str] | None = None,
 ) -> str | FastcacheSkip:
-    """Build the combined disk_spec_sig by hashing argument signatures, or return a FastcacheSkip reason.
+    """Return the args hash string, or a ``FastcacheSkip`` explaining why hashing failed.
 
     ``pruning_paths`` are the kernel-accessed flat names from the L1 cache; children outside the set are skipped, so
     an opaque-typed member cannot affect the key unless the kernel reads it. A skip is always reported: the caller

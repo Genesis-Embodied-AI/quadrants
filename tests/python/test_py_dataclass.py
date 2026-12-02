@@ -3758,15 +3758,14 @@ def test_final_field_on_non_frozen_dataclass_is_rejected():
 
 @test_utils.test()
 def test_mutable_ancestor_of_nested_final_field_is_rejected():
-    """
-    Every dataclass on the path down to a ``Final`` leaf must be non-reassignable, not just its direct carrier.
+    """Every dataclass on the path down to a ``Final`` leaf must be non-reassignable, not just its direct carrier.
 
     A frozen ``Inner`` holding ``n: Final[int]`` protects ``inner.n``, but a mutable ``Outer`` holding ``child: Inner``
     still allows ``outer.child = Inner(n=9)``. ``KernelSpecializationMapper.build_kernel_mem_spec_sig`` memoises the
-    specialisation on the top-level ``id(arg)``, so re-launching with that same ``outer`` would silently reuse the
-    kernel compiled with the previous child's baked constant and produce results for the old value. Reject the mutable
-    ancestor instead.
-    """
+    specialisation on the
+    top-level
+    ``id(arg)``, so re-launching with that same ``outer`` would silently reuse the kernel compiled with the previous
+    child's baked constant and produce results for the old value. Reject the mutable ancestor instead."""
     from typing import Final
 
     from quadrants.lang._final.final_dataclass_fields import final_field_names
@@ -4829,12 +4828,12 @@ def test_final_subtree_has_final_fields_predicate():
 
 @test_utils.test()
 def test_final_offline_repr_not_cached_on_final_bearing_config():
-    """
-    The offline fastcache repr is cached on a frozen instance as ``_qd_dc_disk_spec_sig`` - but never on a Final-bearing
-    one. A cached repr could not notice a ``Final`` value's class turning behaviorful between launches (e.g. an enum
-    whose ``__eq__`` is monkey-patched), so such a config recomputes each launch to re-run ``get_final_value_spec_sig``
-    validation. A Final-free frozen dataclass still caches, keeping the offline hot path intact.
-    """
+    """The offline fastcache repr is cached on a frozen instance as ``_qd_dc_disk_spec_sig`` - but never on a
+    Final-bearing one.
+    A cached repr could not notice a ``Final`` value's class turning behaviorful between launches (e.g. an enum whose
+    ``__eq__`` is monkey-patched), so such a config recomputes each launch to re-run ``get_final_value_spec_sig``
+    validation.
+    A Final-free frozen dataclass still caches, keeping the offline hot path intact."""
     from typing import Final
 
     from quadrants.lang._fast_caching.args_hasher import build_dataclass_disk_spec_sig
@@ -4862,14 +4861,14 @@ def test_final_offline_repr_not_cached_on_final_bearing_config():
 
 @test_utils.test()
 def test_final_str_field_does_not_disable_offline_fastcache():
-    """
-    A ``Final[str]`` field must not disable the *offline* fastcache. ``build_argument_disk_spec_sig`` has no case for a
-    bare ``str`` (it fails and logs an UNKNOWN_TYPE warning), so routing the Final field's value through it would make
+    """A ``Final[str]`` field must not disable the *offline* fastcache. ``build_argument_disk_spec_sig`` has no case for
+    a bare
+    ``str`` (it fails and logs an UNKNOWN_TYPE warning), so routing the Final field's value through it would make
     ``build_dataclass_disk_spec_sig`` fail and force a recompile in every process for an explicitly supported field
-    type. Final fields are serialized directly via ``get_final_value_spec_sig``, which yields a non-None,
-    value-distinguishing repr; the neighbouring non-Final field confirms the ordinary type-only path still works
-    alongside it.
-    """
+    type. Final
+    fields are serialized directly via ``get_final_value_spec_sig``, which yields a non-None, value-distinguishing repr;
+    the
+    neighbouring non-Final field confirms the ordinary type-only path still works alongside it."""
     from typing import Final
 
     from quadrants.lang._fast_caching.args_hasher import build_dataclass_disk_spec_sig
@@ -4889,12 +4888,11 @@ def test_final_str_field_does_not_disable_offline_fastcache():
 
 @test_utils.test()
 def test_subclass_extra_field_offline_fastcache_uses_annotated_field_set():
-    """
-    A subclass passed where a *base* dataclass is annotated must fast-cache against the base's field set. Without an
+    """A subclass passed where a *base* dataclass is annotated must fast-cache against the base's field set. Without an
     ``annotated_type``, ``build_dataclass_disk_spec_sig`` hashes the runtime type, so a subclass adding a
-    non-fastcacheable field (``list``) fails and disables the offline cache. Passing the base restricts hashing to its
-    fields: the subclass then hashes identically to a plain base instance, and the extra field cannot affect the key.
-    """
+    non-fastcacheable field
+    (``list``) fails and disables the offline cache. Passing the base restricts hashing to its fields: the subclass
+    then hashes identically to a plain base instance, and the extra field cannot affect the key."""
     from typing import Final
 
     from quadrants.lang._fast_caching.args_hasher import (
@@ -5498,14 +5496,15 @@ def test_final_enum_key_incorporates_full_member_map():
 
 @test_utils.test()
 def test_final_outer_mapping_cache_disabled_for_final_bearing_arg():
-    """
-    ``KernelSpecializationMapper.build_kernel_mem_spec_sig`` keeps an instance-keyed ``(count, key)`` cache that returns
-    the prior result for the same live argument *before* calling ``extract()``. For a Final-bearing argument that would
-    bypass ``get_final_value_spec_sig``'s per-launch revalidation - so a launch could reuse the specialization compiled
-    before a ``Final`` value's class was monkey-patched behaviorful. This cache is therefore disabled for any mapper
-    carrying a Final-bearing argument: it stores nothing and revalidates every launch. A Final-free mapper still caches,
-    so the common hot path is untouched.
-    """
+    """``KernelSpecializationMapper.build_kernel_mem_spec_sig`` keeps an instance-keyed ``(count, key)`` cache that
+    returns the prior
+    result for the
+    same live argument *before* calling ``extract()``. For a Final-bearing argument that would bypass
+    ``get_final_value_spec_sig``'s per-launch revalidation - so a launch could reuse the specialization compiled before
+    a
+    ``Final`` value's class was monkey-patched behaviorful. This cache is therefore disabled for any mapper carrying a
+    Final-bearing argument: it stores nothing and revalidates every launch. A Final-free mapper still caches, so the
+    common hot path is untouched."""
     import enum
     from typing import Final
 
