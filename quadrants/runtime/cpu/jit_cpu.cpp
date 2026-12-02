@@ -77,6 +77,47 @@ std::pair<JITTargetMachineBuilder, llvm::DataLayout> get_host_target_info() {
 
 class JITSessionCPU;
 
+#if defined(_WIN32) && defined(_M_X64)
+// COFF relocations use __ImageBase as the origin of their 32-bit offsets. Each JIT object needs its own origin,
+// rather than the base of the Python executable or a previously linked object.
+class COFFImageBasePlugin : public ObjectLinkingLayer::Plugin {
+ public:
+  void modifyPassConfig(MaterializationResponsibility &,
+                        jitlink::LinkGraph &,
+                        jitlink::PassConfiguration &config) override {
+    config.PostAllocationPasses.push_back([](jitlink::LinkGraph &graph) -> Error {
+      auto *image_base = graph.findExternalSymbolByName(graph.intern("__ImageBase"));
+      if (!image_base)
+        return Error::success();
+
+      // Addresses are now assigned, but external symbol lookup and relocation have not run yet.
+      jitlink::Block *first_block = nullptr;
+      for (auto *block : graph.blocks()) {
+        if (block->getSection().getMemLifetime() == MemLifetime::NoAlloc)
+          continue;
+        if (!first_block || block->getAddress() < first_block->getAddress())
+          first_block = block;
+      }
+      if (!first_block)
+        return make_error<StringError>("COFF object has no allocated block for __ImageBase", inconvertibleErrorCode());
+
+      // makeAbsolute also makes the symbol local, so it cannot conflict with another object's image base.
+      graph.makeAbsolute(*image_base, first_block->getAddress());
+      return Error::success();
+    });
+  }
+
+  Error notifyFailed(MaterializationResponsibility &) override {
+    return Error::success();
+  }
+  Error notifyRemovingResources(JITDylib &, ResourceKey) override {
+    return Error::success();
+  }
+  void notifyTransferringResources(JITDylib &, ResourceKey, ResourceKey) override {
+  }
+};
+#endif
+
 class JITModuleCPU : public JITModule {
  private:
   JITSessionCPU *session_;
@@ -126,6 +167,9 @@ class JITSessionCPU : public JITSession {
         dl_(DL),
         mangle_(es_, this->dl_),
         module_counter_(0) {
+#if defined(_WIN32) && defined(_M_X64)
+    object_layer_.addPlugin(std::make_unique<COFFImageBasePlugin>());
+#endif
 #if defined(__linux__) && defined(__aarch64__)
     // On ELF-based targets LLVM's ORC JIT expects the object layer to claim
     // responsibility for every symbol emitted by the module. Without this the
