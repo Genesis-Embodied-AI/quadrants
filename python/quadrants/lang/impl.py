@@ -459,7 +459,7 @@ class PyQuadrants:
 
     def clear_compiled_functions(self):
         for k in self.kernels:
-            k.materialized_kernels.clear()
+            k._materialized_kernels.clear()
 
     def finalize_fields_builder(self, builder):
         self.unfinalized_fields_builder.pop(builder)
@@ -476,7 +476,7 @@ class PyQuadrants:
     def get_num_compiled_functions(self):
         count = 0
         for k in self.kernels:
-            count += len(k.materialized_kernels)
+            count += len(k._materialized_kernels)
         return count
 
     def src_info_guard(self, info):

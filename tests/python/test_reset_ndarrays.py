@@ -144,13 +144,13 @@ def test_reset_clears_nested_dataclass_launch_metadata() -> None:
     data = Data(3)
     assert read(data) == 9
     kernel = read._primal
-    assert kernel.mapper.mapping
+    assert kernel._mapper.mapping
     assert kernel._launch_infos_for_root_dataclasses_in_data_oriented_by_key
     assert kernel._runtime_scalar_launch_infos_by_compiled_kernel_key
 
     qd.reset()
-    assert not kernel.mapper.mapping
-    assert not kernel.used_py_dataclass_parameters_by_key_enforcing
+    assert not kernel._mapper.mapping
+    assert not kernel._used_py_dataclass_parameters_by_key_enforcing
     assert not kernel._struct_ndarray_launch_info_by_key
     assert not kernel._launch_infos_for_root_dataclasses_in_data_oriented_by_key
     assert not kernel._runtime_scalar_launch_infos_by_compiled_kernel_key
@@ -187,3 +187,32 @@ def test_numeric_defaults_require_reinitialization() -> None:
     assert runtime.default_ip == qd.i64
     assert runtime.default_up == qd.u64
     assert read() == 1.0 + 2.0**-30
+
+
+@test_utils.test(arch=qd.cpu)
+def test_legacy_kernel_metadata_warns_and_forwards() -> None:
+    """Check that Genesis's legacy metadata accesses warn and use the private kernel state."""
+
+    @qd.kernel
+    def noop(value: qd.Template):
+        pass
+
+    kernel = noop._primal
+    for name, expected in (
+        ("arg_metas", kernel._arg_metas),
+        ("template_slot_locations", kernel._declared_template_slot_locations),
+        ("mapper", kernel._mapper),
+        ("used_py_dataclass_parameters_by_key_enforcing", kernel._used_py_dataclass_parameters_by_key_enforcing),
+    ):
+        with pytest.warns(DeprecationWarning, match=rf"Kernel\.{name} is deprecated"):
+            assert getattr(kernel, name) is expected
+
+    replacement_mapper = type(kernel._mapper)(kernel._arg_metas, kernel._declared_template_slot_locations)
+    with pytest.warns(DeprecationWarning, match=r"Kernel\.mapper is deprecated"):
+        kernel.mapper = replacement_mapper
+    assert kernel._mapper is replacement_mapper
+
+    replacement_used_fields = {}
+    with pytest.warns(DeprecationWarning, match=r"Kernel\.used_py_dataclass_parameters_by_key_enforcing is deprecated"):
+        kernel.used_py_dataclass_parameters_by_key_enforcing = replacement_used_fields
+    assert kernel._used_py_dataclass_parameters_by_key_enforcing is replacement_used_fields
