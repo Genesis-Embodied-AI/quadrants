@@ -27,6 +27,7 @@ class MemoryBasicInformation(ctypes.Structure):
 
 
 def fragment_address_space(gap):
+    """Reserve free address space below 16 TiB, leaving 64 KiB holes spaced by gap bytes without committing RAM."""
     kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
     kernel32.VirtualAlloc.restype = ctypes.c_void_p
     kernel32.VirtualAlloc.argtypes = [ctypes.c_void_p, ctypes.c_size_t, wintypes.DWORD, wintypes.DWORD]
@@ -60,10 +61,12 @@ def fragment_address_space(gap):
 
 
 def run_fragmented_cpu_jit_child(args):
+    """Warm up the CPU runtime, fragment memory using the gap in GiB from args[0], then check new kernels and reset."""
     qd.init(arch=qd.cpu, offline_cache=False, src_ll_cache=False)
 
     @qd.kernel
     def update(x: qd.types.ndarray(), c: qd.template()):
+        """Apply a numerical update whose template parameter forces a new compiled kernel for each distinct value."""
         for j in range(x.shape[0]):
             x[j] = qd.sin(x[j] + c) / (1.0 + qd.exp(-x[j]))
 
@@ -86,6 +89,7 @@ def run_fragmented_cpu_jit_child(args):
 @pytest.mark.parametrize("gap_gib", [3, 6])
 @test_utils.test(arch=qd.cpu)
 def test_cpu_jit_fragmented_address_space(gap_gib):
+    """Verify that CPU kernels produce correct results and exit cleanly despite fragmented Windows address space."""
     # Isolate reservations and native failures from the worker. The parent timeout also covers a stuck Program teardown.
     env = {key: value for key, value in os.environ.items() if key != "QD_OFFLINE_CACHE"}
     env["PYTHONPATH"] = os.pathsep.join(filter(None, (str(Path(__file__).resolve().parents[2]), env.get("PYTHONPATH"))))
