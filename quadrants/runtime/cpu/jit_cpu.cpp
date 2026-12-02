@@ -71,8 +71,8 @@ std::pair<JITTargetMachineBuilder, llvm::DataLayout> get_host_target_info() {
 
 class JITSessionCPU;
 
-// This plugin finds the allocated block with the lowest memory address in each compiled object and assigns that
-// address to the object's unresolved __ImageBase symbol. Blocks that do not receive memory are ignored.
+// This plugin finds the allocated block with the lowest memory address in a single compiled object and assigns
+// its address to the object's unresolved __ImageBase symbol. Blocks that do not receive memory are ignored.
 //
 // COFF relocations use __ImageBase as the origin of their 32-bit offsets. Each JIT object needs its own origin,
 // rather than the base of the Python executable or a previously linked object.
