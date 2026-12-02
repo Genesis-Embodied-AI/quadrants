@@ -18,7 +18,9 @@ from quadrants._lib.core.quadrants_python import DataTypeCxx
 from quadrants._tensor_wrapper import Tensor
 from quadrants.lang import impl
 from quadrants.lang._final.final_annotation import dataclass_field_is_final
-from quadrants.lang._final.final_dataclass_fields import infer_final_field_annotation
+from quadrants.lang._final.final_dataclass_fields import (
+    validate_final_field_and_cache_spec_sig,
+)
 from quadrants.lang._ndarray import Ndarray
 from quadrants.lang._runtime_typing.deferred_errors import (
     create_deferred_member_type_for_invalid_dataclass_member,
@@ -278,7 +280,7 @@ def _infer_dataclass_runtime_member_types(
         member = getattr(dataclass_instance, name)
         if is_final:
             needs_member_check = True
-            member_type = infer_final_field_annotation(
+            member_type = validate_final_field_and_cache_spec_sig(
                 member, final_non_frozen_path, name, final_value_spec_sig_by_value_id
             )
         else:

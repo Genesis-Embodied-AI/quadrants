@@ -38,13 +38,15 @@ if TYPE_CHECKING:
 _FINAL_MARKER = typing.cast("_SpecialForm", typing.Final)
 
 
-def infer_final_field_annotation(
+def validate_final_field_and_cache_spec_sig(
     py_obj: object,
     non_frozen_ancestor_path: str | None,
     name: str,
     final_value_spec_sig_by_value_id: "FinalValueSpecializationSignatureCache | None" = None,
 ) -> "_SpecialForm | DeferredMemberType":
-    """Infer a Final field's schema annotation from its runtime value and ancestor constraints.
+    """Validate a Final field and cache its value's specialization signature when a cache is supplied.
+
+    Return the Final marker on success or a deferred error description on failure.
 
     Args:
         py_obj: The actual Python object stored in the Final field, such as 7.
