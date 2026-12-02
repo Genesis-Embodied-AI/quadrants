@@ -153,12 +153,12 @@ class JITSessionCPU : public JITSession {
 
  public:
   JITSessionCPU(QuadrantsLLVMContext *tlctx,
-                std::unique_ptr<ExecutorProcessControl> EPC,
+                std::unique_ptr<ExecutorProcessControl> execution_process_control,
                 const CompileConfig &config,
                 JITTargetMachineBuilder JTMB,
                 DataLayout DL)
       : JITSession(tlctx, config),
-        execution_session_(std::move(EPC)),
+        execution_session_(std::move(execution_process_control)),
 #if (defined(__APPLE__) && defined(__aarch64__)) || defined(_WIN32)
         // JITLink uses the executor's InProcessMemoryManager, which allocates one contiguous block per object.
         // An object can contain code, read-only data, and writable data. Keeping these sections together avoids
@@ -263,9 +263,10 @@ std::unique_ptr<JITSession> create_llvm_jit_session_cpu(QuadrantsLLVMContext *tl
                                                         Arch arch) {
   QD_ASSERT(arch_is_cpu(arch));
   auto target_info = get_host_target_info();
-  auto EPC = SelfExecutorProcessControl::Create();
-  QD_ASSERT(EPC);
-  return std::make_unique<JITSessionCPU>(tlctx, std::move(*EPC), config, target_info.first, target_info.second);
+  auto execution_process_control = SelfExecutorProcessControl::Create();
+  QD_ASSERT(execution_process_control);
+  return std::make_unique<JITSessionCPU>(tlctx, std::move(*execution_process_control), config, target_info.first,
+                                         target_info.second);
 }
 
 }  // namespace quadrants::lang
