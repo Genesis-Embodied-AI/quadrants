@@ -362,7 +362,7 @@ class FuncBase:
         py_args: tuple[Any, ...],
         runtime_template_slot_locations=(),
         is_kernel: bool = True,
-        arg_spec_sigs=None,
+        arg_mem_spec_sigs=None,
         ast_builder: "ASTBuilder | None" = None,
         is_real_function: bool = False,
         kernel_compile_context: KernelCompileContext | None = None,
@@ -423,7 +423,7 @@ class FuncBase:
             is_kernel=is_kernel,
             is_pure=is_pure,
             func=self,  # type: ignore[arg-type]
-            arg_spec_sigs=arg_spec_sigs,
+            arg_mem_spec_sigs=arg_mem_spec_sigs,
             global_vars=global_vars,
             template_vars=template_vars,
             py_args=py_args,

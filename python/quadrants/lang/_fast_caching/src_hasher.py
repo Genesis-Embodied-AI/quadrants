@@ -2,13 +2,14 @@
 
 Two-level cache
 ---------------
+
 Pruning information, already produced during compile, is exposed as a first-class lookup so the args hash can walk
 *only* the paths the kernel reads:
 
   - L1 (this module's ``make_source_config_key`` + ``load_pruning_info`` / ``store_pruning_info``): keyed by
     source+config only (no args). Stores ``PruningInfo`` - the set of kernel-accessed flat names (e.g.
-    ``__qd_state__qd_x``) plus the ``graph_do_while_levels`` table (also a kernel-source property). The flat-name set
-    is the *union* over every specialization compiled so far, not the reads of one specialization - see "Pruning is
+    ``__qd_state__qd_x``) plus the ``graph_do_while_levels`` table (also a kernel-source property). The flat-name set is
+    the *union* over every specialization compiled so far, not the reads of one specialization - see "Pruning is
     per-specialization" below.
 
   - L2 (``make_full_cache_key`` + ``load_full`` / ``store_full``): keyed by L1 key + the *narrow* args hash computed
@@ -20,18 +21,20 @@ Cold compile flow: L1 miss -> cold compile (pass 0 + pass 1) -> store L1 -> comp
 
 Safety implication
 ------------------
+
 A kernel-unused path's contents (any type, including unrecognised tensor-likes) is *guaranteed* not to affect kernel
 codegen, so dropping it from the hash is correct by construction. Paths the kernel *does* read still go through
-``args_hasher.stringify_obj_type``; if it encounters an unrecognised type at such a path it fails the call's fastcache
-loudly (one-shot ``[FASTCACHE][UNKNOWN_TYPE]`` warning identifying the offending ``type(v).__qualname__``), so a missed
-type registration is impossible to miss and cannot serve stale cached results.
+``args_hasher.build_argument_disk_spec_sig``; if it encounters an unrecognised type at such a path it fails the call's
+fastcache loudly (one-shot ``[FASTCACHE][UNKNOWN_TYPE]`` warning identifying the offending ``type(v).__qualname__``), so
+a missed type registration is impossible to miss and cannot serve stale cached results.
 
 Pruning is per-specialization
 -----------------------------
-Which paths a kernel reads is not a source+config property: ``qd.static(state.flag)`` can make one specialization
-read ``state.x`` and another read ``state.y``. One L1 entry is shared by all of them, so it holds the union of their
-paths and every L2 key is derived from that union. The invariant this buys: a stored L2 entry's key covers every path
-the specialization it names reads, so a dtype / ndim / baked-value change at any of them changes the key. The cost is
+
+Which paths a kernel reads is not a source+config property: ``qd.static(state.flag)`` can make one specialization read
+``state.x`` and another read ``state.y``. One L1 entry is shared by all of them, so it holds the union of their paths
+and every L2 key is derived from that union. The invariant this buys: a stored L2 entry's key covers every path the
+specialization it names reads, so a dtype / ndim / baked-value change at any of them changes the key. The cost is
 over-invalidation - a path read by one specialization enters its siblings' keys too.
 """
 
@@ -72,8 +75,8 @@ def _intenum_member_qualname(value: Any) -> str | None:
     enum member on fast-cache restore -- pydantic coerces ``IntEnum`` to plain ``int`` at ``CacheValue`` construction
     time (it sees ``list[int | None]``), which would otherwise silently break the documented contract that
     ``qd.checkpoint(Stage.X, ...)`` round-trips ``Stage.X`` rather than the raw int through ``status.checkpoint``.
-    Returns ``None`` for plain ints, ``None`` labels, anonymous enums (no ``__module__``), and other unsupported
-    shapes -- the loader falls back to the raw int in those cases.
+    Returns ``None`` for plain ints, ``None`` labels, anonymous enums (no ``__module__``), and other unsupported shapes
+    -- the loader falls back to the raw int in those cases.
     """
     if not isinstance(value, IntEnum):
         return None
@@ -152,12 +155,14 @@ def make_source_config_key(kernel_source_info: FunctionSourceInfo) -> str:
     )
 
 
-def make_full_cache_key(source_config_key: str, narrow_args_hash: str) -> str:
+def make_full_cache_key(source_config_key: str, pruned_args_disk_spec_sig: str) -> str:
     """Build the L2 cache key from the L1 key + narrow args hash. See module docstring."""
-    return hash_iterable_strings((_L2_MARKER, source_config_key, narrow_args_hash, _CACHE_VALUE_SCHEMA_VERSION))
+    return hash_iterable_strings(
+        (_L2_MARKER, source_config_key, pruned_args_disk_spec_sig, _CACHE_VALUE_SCHEMA_VERSION)
+    )
 
 
-def compute_narrow_args_hash(
+def build_pruned_args_disk_spec_sig(
     raise_on_templated_floats: bool,
     kernel_source_info: FunctionSourceInfo,
     args: Sequence[Any],
@@ -168,9 +173,11 @@ def compute_narrow_args_hash(
     """Compute the args hash narrowed by ``pruning_paths`` (or wide if ``pruning_paths is None``), or ``None`` if an
     unsupported type forces fastcache off for this call.
     """
-    args_hash = args_hasher.hash_args(raise_on_templated_floats, args, arg_metas, pruning_paths, launch_arg_schemas)
-    if isinstance(args_hash, FastcacheSkip):
-        if args_hash is FastcacheSkip.WARN:
+    args_disk_spec_sig = args_hasher.build_arguments_disk_spec_sig(
+        raise_on_templated_floats, args, arg_metas, pruning_paths, launch_arg_schemas
+    )
+    if isinstance(args_disk_spec_sig, FastcacheSkip):
+        if args_disk_spec_sig is FastcacheSkip.WARN:
             # the bit in caps at start should not be modified without modifying corresponding text
             # freetext bit can be freely modified
             _logging.warn(
@@ -178,22 +185,22 @@ def compute_narrow_args_hash(
                 "fast cached, because one or more parameter types were invalid"
             )
         return None
-    return args_hash
+    return args_disk_spec_sig
 
 
 class L1CacheValue(BaseModel):
     """Persisted L1 entry - pruning info that's args-independent (though not specialization-independent).
 
     Pruning info is the set of *flat names* (``__qd_<arg>__qd_<child>__qd_...``) that the kernel actually reads.
-    Computed during compile (``Pruning.used_vars_by_func_id``); persisted here so subsequent calls can build
-    a narrow args hash without having to recompile. The stored set is the union over specializations - see "Pruning is
+    Computed during compile (``Pruning.used_vars_by_func_id``); persisted here so subsequent calls can build a narrow
+    args hash without having to recompile. The stored set is the union over specializations - see "Pruning is
     per-specialization" in the module docstring.
 
-    ``graph_do_while_levels`` is only a pre-compile seed for the L1-hit / L2-miss path (the AST walk clears and
-    rebuilds the table anyway); a fast-cache *restore* takes the table from ``CacheValue`` instead, since a
-    ``qd.graph_do_while`` nested inside a ``qd.static`` branch belongs to some specializations and not others. Each
-    entry is ``(cond_arg_name, parent_id, cond_cpp_arg_id)``, indexed by level id (outer before inner); see
-    ``CacheValue`` for why the launch path needs the AST-resolved ``cond_cpp_arg_id``.
+    ``graph_do_while_levels`` is only a pre-compile seed for the L1-hit / L2-miss path (the AST walk clears and rebuilds
+    the table anyway); a fast-cache *restore* takes the table from ``CacheValue`` instead, since a ``qd.graph_do_while``
+    nested inside a ``qd.static`` branch belongs to some specializations and not others. Each entry is ``(cond_arg_name,
+    parent_id, cond_cpp_arg_id)``, indexed by level id (outer before inner); see ``CacheValue`` for why the launch path
+    needs the AST-resolved ``cond_cpp_arg_id``.
 
     ``hashed_function_source_infos`` rejects an L1 hit when a helper's source changed, which the key itself cannot
     catch: ``kernel_hash`` covers only the entry point.
@@ -239,8 +246,8 @@ def persist_l1_and_set_l2_key(
 ) -> tuple[str | None, bool]:
     """After a successful materialize, persist L1 (if missing or incomplete) and derive the L2 key.
 
-      1. L1 missing (``pruning_paths_from_l1 is None``): store the freshly-computed pruning info so the next call
-         from a new process can skip the args-walk warm-up.
+      1. L1 missing (``pruning_paths_from_l1 is None``): store the freshly-computed pruning info so the next call from a
+         new process can skip the args-walk warm-up.
 
       2. L1 present but not listing every path this specialization reads: grow it to the union, and drop the L2 key
          phase 2 derived from the smaller set - that key ignores paths this artifact depends on.
@@ -248,10 +255,10 @@ def persist_l1_and_set_l2_key(
       3. No ``fast_checksum`` at that point (L1 missing, dropped by 2., or phase 2 saw a FIELD-related
          ``FastcacheSkip``): derive the L2 key from the path set L1 now holds.
 
-    Returns ``(new_fast_checksum, generated)``, where ``generated`` means the kernel had no L2 key on entry and now
-    has one (it drives the caller's cache-observations counter). Case 2. re-keys with ``generated`` False, so the
-    caller must assign ``new_fast_checksum`` either way. ``(None, False)`` means fastcache is inactive for this
-    kernel (``l1_key`` falsy / source info missing / used-params not recorded).
+    Returns ``(new_fast_checksum, generated)``, where ``generated`` means the kernel had no L2 key on entry and now has
+    one (it drives the caller's cache-observations counter). Case 2. re-keys with ``generated`` False, so the caller
+    must assign ``new_fast_checksum`` either way. ``(None, False)`` means fastcache is inactive for this kernel
+    (``l1_key`` falsy / source info missing / used-params not recorded).
     """
     if not l1_key:
         return None, False
@@ -281,7 +288,7 @@ def persist_l1_and_set_l2_key(
         )
         fast_checksum = None
     if fast_checksum is None:
-        narrow_args_hash = compute_narrow_args_hash(
+        pruned_args_disk_spec_sig = build_pruned_args_disk_spec_sig(
             raise_on_templated_floats,
             kernel_source_info,
             py_args,
@@ -289,8 +296,8 @@ def persist_l1_and_set_l2_key(
             key_paths,
             launch_arg_schemas,
         )
-        if narrow_args_hash is not None:
-            return make_full_cache_key(l1_key, narrow_args_hash), not had_checksum
+        if pruned_args_disk_spec_sig is not None:
+            return make_full_cache_key(l1_key, pruned_args_disk_spec_sig), not had_checksum
     return fast_checksum, False
 
 
@@ -319,8 +326,8 @@ def load_pruning_info(
 class CacheValue(BaseModel):
     """Persisted L2 entry - frontend cache key for the compiled artifact + source-validation metadata.
 
-    ``used_py_dataclass_parameters`` duplicates what L1 stores, for compatibility with on-disk caches; L1's copy is
-    the one that narrows the args hash on warm calls.
+    ``used_py_dataclass_parameters`` duplicates what L1 stores, for compatibility with on-disk caches; L1's copy is the
+    one that narrows the args hash on warm calls.
     """
 
     frontend_cache_key: str
@@ -334,9 +341,9 @@ class CacheValue(BaseModel):
     graph_do_while_levels: list[tuple[str, int, int]] | None = None
     # AST-build-time-resolved checkpoint metadata, indexed by internal cp_id. Empty for kernels without any `with
     # qd.checkpoint(...)` block. See `Kernel.checkpoint_yield_on_args` / `Kernel.checkpoint_yield_on_cpp_arg_ids` /
-    # `Kernel.checkpoint_user_labels_by_cp_id` for what each entry means. Restored alongside the C++-side cached
-    # kernel so the launch path can forward `yield_on=` arg-ids and translate `from_checkpoint=` labels without
-    # re-running the AST transformer.
+    # `Kernel.checkpoint_user_labels_by_cp_id` for what each entry means. Restored alongside the C++-side cached kernel
+    # so the launch path can forward `yield_on=` arg-ids and translate `from_checkpoint=` labels without re-running the
+    # AST transformer.
     checkpoint_yield_on_args: list[str | None] = []
     checkpoint_yield_on_cpp_arg_ids: list[int] = []
     checkpoint_user_labels_by_cp_id: list[int | None] = []
@@ -365,6 +372,7 @@ def store(
     Note that unlike other caches, this cache does not store the compiled artifact itself; it stores what we need to
     validate that the cache key is still valid, plus the AST-transformer output that a fast-cache restore skips
     recomputing:
+
     - we have a cache key, based on args and top level kernel function
     - we want to use this to look up LLVM IR, in C++ side cache
     - however, before doing that, we first want to validate that the source code didn't change
@@ -372,8 +380,8 @@ def store(
     - the python side cache contains information we will use to verify that our cache key is valid
         - ie the list of function source infos
 
-    ``checkpoint_user_label_enum_qualnames`` is derived here rather than passed in, because the labels still hold
-    their original ``IntEnum`` instances at this point - ``CacheValue.__init__`` coerces them to plain ints.
+    ``checkpoint_user_label_enum_qualnames`` is derived here rather than passed in, because the labels still hold their
+    original ``IntEnum`` instances at this point - ``CacheValue.__init__`` coerces them to plain ints.
     """
     if not fast_cache_key:
         return

@@ -1196,20 +1196,18 @@ def test_substruct_deep_nesting() -> None:
 @pytest.mark.parametrize("use_slots", [False, True])
 @test_utils.test()
 def test_kernel_specialization_mapper_cache(use_slots, monkeypatch):
-    # Mock '_build_argument_specialization_signature' to track the number of (recursive) calls
+    # Mock '_build_argument_mem_spec_sig' to track the number of (recursive) calls
     counter = 0
-    _build_argument_specialization_signature_orig = (
-        qd.lang._kernel_specialization_mapper_hotpath._build_argument_specialization_signature
-    )
+    _build_argument_mem_spec_sig_orig = qd.lang._kernel_specialization_mapper_hotpath._build_argument_mem_spec_sig
 
-    def _build_argument_specialization_signature(*args, **kwargs):
+    def _build_argument_mem_spec_sig(*args, **kwargs):
         nonlocal counter
         counter += 1
-        return _build_argument_specialization_signature_orig(*args, **kwargs)
+        return _build_argument_mem_spec_sig_orig(*args, **kwargs)
 
     monkeypatch.setattr(
-        "quadrants.lang._kernel_specialization_mapper_hotpath._build_argument_specialization_signature",
-        _build_argument_specialization_signature,
+        "quadrants.lang._kernel_specialization_mapper_hotpath._build_argument_mem_spec_sig",
+        _build_argument_mem_spec_sig,
     )
 
     @dataclass(frozen=True, slots=use_slots)
@@ -3429,11 +3427,11 @@ def test_frozen_dataclass_passed_to_multiple_ancestor_annotations():
 # ---------------------------------------------------------------------------
 # POC: ``typing.Final[T]`` fields on frozen dataclasses => compile-time templates.
 #
-# Design goal: let users mark selected fields of a plain frozen
-# ``@dataclasses.dataclass`` config as ``typing.Final[T]`` to signal that the field's value must be baked as a
-# compile-time constant. Unlike ``@qd.data_oriented`` + ``qd.Template`` for static configs, this does not require
-# opting the whole class into the data_oriented machinery or paying the associated per-launch overhead in
-# ``_class_needs_ndarray_member_walk`` in ``KernelSpecializationMapper.build_kernel_specialization_signature``.
+# Design goal: let users mark selected fields of a plain frozen ``@dataclasses.dataclass`` config as ``typing.Final[T]``
+# to signal that the field's value must be baked as a compile-time constant. Unlike ``@qd.data_oriented`` +
+# ``qd.Template`` for static configs, this does not require opting the whole class into the data_oriented machinery or
+# paying the associated per-launch overhead in ``_class_needs_ndarray_member_walk`` in
+# ``KernelSpecializationMapper.build_kernel_mem_spec_sig``.
 #
 # Semantics:
 # - ``config.field`` accessed inside a kernel body resolves at AST-build time to the actual Python value baked into
@@ -3719,11 +3717,11 @@ def test_mutable_ancestor_of_nested_final_field_is_rejected():
     Every dataclass on the path down to a ``Final`` leaf must be non-reassignable, not just its direct carrier.
 
     A frozen ``Inner`` holding ``n: Final[int]`` protects ``inner.n``, but a mutable ``Outer`` holding ``child: Inner``
-    still allows ``outer.child = Inner(n=9)``. ``KernelSpecializationMapper.build_kernel_specialization_signature``
-    memoises the specialisation on the top-level ``id(arg)``, so re-launching with that same ``outer`` would silently
-    reuse the kernel compiled with the previous child's baked constant and produce results for the old value. Reject the
-    mutable ancestor instead.
-    """
+    still allows ``outer.child = Inner(n=9)``. ``KernelSpecializationMapper.build_kernel_mem_spec_sig`` memoises the
+    specialisation on the
+    top-level
+    ``id(arg)``, so re-launching with that same ``outer`` would silently reuse the kernel compiled with the previous
+    child's baked constant and produce results for the old value. Reject the mutable ancestor instead."""
     from typing import Final
 
     from quadrants.lang._final.final_dataclass_fields import final_field_names
@@ -3965,7 +3963,7 @@ def test_final_float_field_honors_raise_on_templated_floats():
     the same way a ``qd.Template`` float does.
 
     Note this is deliberately *stricter* than the ``@qd.data_oriented`` pattern ``Final`` replaces: a float member of
-    a data_oriented template arg currently bypasses the guard, because ``_build_argument_specialization_signature``'s
+    a data_oriented template arg currently bypasses the guard, because ``_build_argument_mem_spec_sig``'s
     data_oriented branch returns
     ``weakref.ref(arg)`` before reaching the float check. That gap is pre-existing and out of scope here; the point of
     this test is that the new annotation does not inherit it."""
@@ -4016,11 +4014,11 @@ def test_final_float_cached_specialization_signature_revalidated_after_reinit():
     cfg = Cfg(dt=0.5, n=3)
 
     # First launch with the option OFF: compiles fine. A Final-bearing config is deliberately never cached, so the
-    # instance carries no ``_qd_spec_sig`` to short-circuit (and thus bypass a guard) on later launches.
+    # instance carries no ``_qd_mem_spec_sig`` to short-circuit (and thus bypass a guard) on later launches.
     qd.init(arch=getattr(qd, arch_name))
     run(cfg)
     # Final-bearing config is never cached; every launch recomputes+revalidates
-    assert not hasattr(cfg, "_qd_spec_sig")
+    assert not hasattr(cfg, "_qd_mem_spec_sig")
 
     # Re-initialise with the option ON and reuse the SAME instance: the recompute must re-run the guard.
     qd.init(arch=getattr(qd, arch_name), raise_on_templated_floats=True)
@@ -4126,7 +4124,7 @@ def test_final_aliased_string_detected_despite_unresolvable_sibling():
 
 
 @test_utils.test()
-def test_final_scalar_key_distinguishes_signed_zero_and_nan_payloads():
+def test_get_final_value_spec_sig_distinguishes_signed_zero_and_nan_payloads():
     """Float keys preserve signed zero and NaN payloads in both live and offline caches."""
     import math
     import struct
@@ -4380,7 +4378,7 @@ def test_final_scalar_key_distinguishes_signed_zero_and_nan_payloads():
 
 
 @test_utils.test()
-def test_final_scalar_key_live_preserves_class_identity_across_module_rebind():
+def test_get_final_value_spec_sig_live_preserves_class_identity_across_module_rebind():
     """Live keys distinguish redefined enum classes; offline keys stay equal for equivalent importable definitions.
 
     Class identity matters because compiled code can compare the enum class with a saved class object.
@@ -4419,7 +4417,7 @@ def test_final_scalar_key_live_preserves_class_identity_across_module_rebind():
 
 
 @test_utils.test()
-def test_final_scalar_key_live_uses_object_identity_not_class_equality():
+def test_get_final_value_spec_sig_live_uses_object_identity_not_class_equality():
     """Class keys use identity despite custom equality, and retain the class to prevent ID reuse.
 
     This tests the identity helper directly; the value validator rejects these custom scalar subclasses.
@@ -4469,7 +4467,7 @@ def test_final_scalar_key_live_uses_object_identity_not_class_equality():
 
 
 @test_utils.test()
-def test_final_scalar_key_offline_dynamic_class_is_process_unique():
+def test_get_final_value_spec_sig_offline_dynamic_class_is_process_unique():
     """The per-class serial that distinguishes dynamic classes offline (``_dynamic_class_serial``) is only
     process-local and restarts from zero in every process. So the *offline* (cross-process) key for a non-resolvable
     (locally/dynamically created) class also embeds a per-process nonce: its serialized string is unique to this
@@ -4535,7 +4533,7 @@ def test_final_offline_dynamic_class_serial_is_monotonic_not_recyclable():
 
 
 @test_utils.test()
-def test_final_scalar_key_live_hashable_under_unhashable_metaclass():
+def test_get_final_value_spec_sig_live_hashable_under_unhashable_metaclass():
     """Class identity keys stay hashable even when the class itself is unhashable.
 
     This tests the identity helper directly; the value validator rejects these custom scalar subclasses.
@@ -4778,7 +4776,7 @@ def test_offline_dataclass_repr_does_not_modify_instance() -> None:
     """Hashing inferred schemas must not attach repr caches to application objects."""
     from typing import Final
 
-    from quadrants.lang._fast_caching.args_hasher import dataclass_to_repr
+    from quadrants.lang._fast_caching.args_hasher import build_dataclass_disk_spec_sig
     from quadrants.lang._runtime_typing.dataclass_schemas import (
         cached_infer_dataclass_schema,
     )
@@ -4794,23 +4792,23 @@ def test_offline_dataclass_repr_does_not_modify_instance() -> None:
     for config in (PlainCfg(a=1), FinalCfg(x=1)):
         original_members = vars(config).copy()
         schema = cached_infer_dataclass_schema(config, "config")
-        assert isinstance(dataclass_to_repr(False, (), config, schema), str)
+        assert isinstance(build_dataclass_disk_spec_sig(False, (), config, schema), str)
         assert vars(config) == original_members
 
 
 @test_utils.test()
 def test_final_str_field_does_not_disable_offline_fastcache():
-    """
-    A ``Final[str]`` field must not disable the *offline* fastcache. ``stringify_obj_type`` has no case for a bare
+    """A ``Final[str]`` field must not disable the *offline* fastcache. ``build_argument_disk_spec_sig`` has no case for
+    a bare
     ``str`` (it fails and logs an UNKNOWN_TYPE warning), so routing the Final field's value through it would make
-    ``dataclass_to_repr`` fail and force a recompile in every process for an explicitly supported field type. Final
+    ``build_dataclass_disk_spec_sig`` fail and force a recompile in every process for an explicitly supported field type. Final
     fields are serialized directly via ``get_final_value_spec_sig``, which yields a non-None,
     value-distinguishing repr; the neighbouring non-Final field confirms the ordinary type-only path still works
     alongside it.
     """
     from typing import Final
 
-    from quadrants.lang._fast_caching.args_hasher import dataclass_to_repr
+    from quadrants.lang._fast_caching.args_hasher import build_dataclass_disk_spec_sig
     from quadrants.lang._runtime_typing.dataclass_schemas import (
         cached_infer_dataclass_schema,
     )
@@ -4821,7 +4819,7 @@ def test_final_str_field_does_not_disable_offline_fastcache():
         scale: int
 
     r_a, r_a2, r_b = [
-        dataclass_to_repr(False, (), config, cached_infer_dataclass_schema(config, "config"))
+        build_dataclass_disk_spec_sig(False, (), config, cached_infer_dataclass_schema(config, "config"))
         for config in (Cfg(name="a", scale=1), Cfg(name="a", scale=1), Cfg(name="b", scale=1))
     ]
     assert isinstance(r_a, str), "a Final[str] field must not disable the offline fastcache"
@@ -4836,7 +4834,7 @@ def test_subclass_extra_field_offline_fastcache_uses_runtime_schema() -> None:
 
     from quadrants.lang._fast_caching.args_hasher import (
         _FAIL_FASTCACHE,
-        dataclass_to_repr,
+        build_dataclass_disk_spec_sig,
     )
     from quadrants.lang._name_utils import create_flat_name
     from quadrants.lang._runtime_typing.dataclass_schemas import (
@@ -4852,19 +4850,21 @@ def test_subclass_extra_field_offline_fastcache_uses_runtime_schema() -> None:
         name: list
 
     base = Base(scale=1)
-    base_repr = dataclass_to_repr(False, (), base, cached_infer_dataclass_schema(base, "config"))
+    base_repr = build_dataclass_disk_spec_sig(False, (), base, cached_infer_dataclass_schema(base, "config"))
     assert isinstance(base_repr, str) and "scale" in base_repr
 
     config = Sub(scale=1, name=["a"])
     schema = cached_infer_dataclass_schema(config, "config")
     assert "name" in schema.__dataclass_fields__
-    assert dataclass_to_repr(False, (), config, schema) is _FAIL_FASTCACHE
+    assert build_dataclass_disk_spec_sig(False, (), config, schema) is _FAIL_FASTCACHE
     used_fields = {create_flat_name("config", "scale")}
-    pruned_repr = dataclass_to_repr(False, (), config, schema, pruning_paths=used_fields, parent_flat="config")
+    pruned_repr = build_dataclass_disk_spec_sig(
+        False, (), config, schema, pruning_paths=used_fields, parent_flat="config"
+    )
     assert pruned_repr == base_repr
     config2 = Sub(scale=2, name=["a"])
     assert (
-        dataclass_to_repr(
+        build_dataclass_disk_spec_sig(
             False,
             (),
             config2,
@@ -5459,7 +5459,7 @@ def test_final_enum_key_incorporates_full_member_map():
 
 @test_utils.test()
 def test_final_outer_mapping_cache_disabled_for_final_bearing_arg():
-    """``KernelSpecializationMapper.build_kernel_specialization_signature`` keeps an instance-keyed ``(count, key)``
+    """``KernelSpecializationMapper.build_kernel_mem_spec_sig`` keeps an instance-keyed ``(count, key)``
     cache that returns the prior result for the same live argument *before* calling ``extract()``. For a Final-bearing
     argument that would bypass ``get_final_value_spec_sig``'s per-launch revalidation - so a
     launch could reuse the specialization compiled before a ``Final`` value's class was monkey-patched behaviorful. This
@@ -5478,8 +5478,8 @@ def test_final_outer_mapping_cache_disabled_for_final_bearing_arg():
 
     plain_mapper = KernelSpecializationMapper([ArgMetadata(Plain, "p")], [])
     p = Plain(a=1)
-    plain_mapper.build_kernel_specialization_signature(False, (p,))
-    plain_mapper.build_kernel_specialization_signature(False, (p,))
+    plain_mapper.build_kernel_mem_spec_sig(False, (p,))
+    plain_mapper.build_kernel_mem_spec_sig(False, (p,))
     assert plain_mapper._mapping_cache, "a Final-free mapper must keep its instance-keyed (count, key) cache"
 
     class Mode(enum.Enum):
@@ -5492,14 +5492,14 @@ def test_final_outer_mapping_cache_disabled_for_final_bearing_arg():
 
     final_mapper = KernelSpecializationMapper([ArgMetadata(Cfg, "cfg")], [])
     cfg = Cfg(mode=Mode.A)
-    final_mapper.build_kernel_specialization_signature(False, (cfg,))  # clean enum accepted on the first launch
+    final_mapper.build_kernel_mem_spec_sig(False, (cfg,))  # clean enum accepted on the first launch
     assert not final_mapper._mapping_cache, "a Final-bearing mapper must not populate the instance-keyed cache"
 
     # Monkey-patch the enum class behaviorful; the SAME live instance must now be re-rejected, proving the second
     # lookup re-ran extract()+validation rather than returning a cached key.
     Mode._generate_next_value_ = staticmethod(lambda name, start, count, last_values: name)
     with pytest.raises(TypeError, match="observable class-level behavior"):
-        final_mapper.build_kernel_specialization_signature(False, (cfg,))
+        final_mapper.build_kernel_mem_spec_sig(False, (cfg,))
 
 
 @pytest.mark.parametrize("base", [int, float, str, np.int64, np.float64, np.str_])

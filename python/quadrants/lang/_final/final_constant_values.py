@@ -38,6 +38,9 @@ def _enum_member_map_key(cls: type, live: bool) -> tuple:
 def get_final_value_spec_sig(value: Any, live: bool) -> tuple[Any, ...]:
     """Validate a Final value and build its specialization signature.
 
+    live=True produces a mem_spec_sig using class identity; live=False produces a disk_spec_sig using class names
+    where possible, with process-specific identities for dynamically created classes.
+
     Keep distinct constants separate even when Python considers them equal, such as True and 1 or an IntEnum member and
     its integer value. Float keys preserve exact bits, including signed zero and NaN payloads.
 

@@ -3,7 +3,10 @@ import dataclasses
 import pytest
 
 import quadrants as qd
-from quadrants.lang._fast_caching.args_hasher import _FAIL_FASTCACHE, dataclass_to_repr
+from quadrants.lang._fast_caching.args_hasher import (
+    _FAIL_FASTCACHE,
+    build_dataclass_disk_spec_sig,
+)
 from quadrants.lang._runtime_typing.dataclass_schemas import (
     cached_infer_dataclass_schema,
 )
@@ -64,7 +67,7 @@ def test_data_oriented_dataclass_member_disables_artifact_lookup() -> None:
 
     state = State(Inner())
     schema = cached_infer_dataclass_schema(state, "state")
-    assert dataclass_to_repr(False, ("0",), state, schema) is _FAIL_FASTCACHE
+    assert build_dataclass_disk_spec_sig(False, ("0",), state, schema) is _FAIL_FASTCACHE
 
 
 @pytest.mark.parametrize("in_data_oriented", [False, True])

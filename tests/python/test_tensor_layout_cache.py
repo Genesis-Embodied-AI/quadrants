@@ -186,14 +186,14 @@ def test_fastcache_layout_distinct_keys():
     """Two ndarrays of the same dtype/rank but different layouts must NOT share a fastcache entry, otherwise the second
     call reuses IR compiled for the first layout and silently mis-indexes.
     """
-    from quadrants.lang._fast_caching.args_hasher import stringify_obj_type
+    from quadrants.lang._fast_caching.args_hasher import build_argument_disk_spec_sig
 
     a_plain = qd.ndarray(qd.f32, shape=(4, 3))
     a_layout = qd.ndarray(qd.f32, shape=(3, 4))
     a_layout._qd_layout = (1, 0)
 
-    key_plain = stringify_obj_type(False, ("x",), a_plain, None)
-    key_layout = stringify_obj_type(False, ("x",), a_layout, None)
+    key_plain = build_argument_disk_spec_sig(False, ("x",), a_plain, None)
+    key_layout = build_argument_disk_spec_sig(False, ("x",), a_layout, None)
 
     assert key_plain is not None
     assert key_layout is not None
@@ -204,14 +204,14 @@ def test_fastcache_layout_distinct_keys():
 
 @test_utils.test(arch=qd.cpu)
 def test_fastcache_vector_ndarray_layout_distinct():
-    from quadrants.lang._fast_caching.args_hasher import stringify_obj_type
+    from quadrants.lang._fast_caching.args_hasher import build_argument_disk_spec_sig
 
     v_plain = qd.Vector.ndarray(3, qd.f32, shape=(4,))
     v_layout = qd.Vector.ndarray(3, qd.f32, shape=(4,))
     v_layout._qd_layout = (0,)
 
-    key_plain = stringify_obj_type(False, ("x",), v_plain, None)
-    key_layout = stringify_obj_type(False, ("x",), v_layout, None)
+    key_plain = build_argument_disk_spec_sig(False, ("x",), v_plain, None)
+    key_layout = build_argument_disk_spec_sig(False, ("x",), v_layout, None)
 
     assert key_plain is not None
     assert key_layout is not None
@@ -221,14 +221,14 @@ def test_fastcache_vector_ndarray_layout_distinct():
 
 @test_utils.test(arch=qd.cpu)
 def test_fastcache_matrix_ndarray_layout_distinct():
-    from quadrants.lang._fast_caching.args_hasher import stringify_obj_type
+    from quadrants.lang._fast_caching.args_hasher import build_argument_disk_spec_sig
 
     m_plain = qd.Matrix.ndarray(2, 2, qd.f32, shape=(4,))
     m_layout = qd.Matrix.ndarray(2, 2, qd.f32, shape=(4,))
     m_layout._qd_layout = (0,)
 
-    key_plain = stringify_obj_type(False, ("x",), m_plain, None)
-    key_layout = stringify_obj_type(False, ("x",), m_layout, None)
+    key_plain = build_argument_disk_spec_sig(False, ("x",), m_plain, None)
+    key_layout = build_argument_disk_spec_sig(False, ("x",), m_layout, None)
 
     assert key_plain is not None
     assert key_layout is not None

@@ -142,13 +142,13 @@ def test_mixed_bare_and_wrapper_struct_fields():
 #
 # Pins the soft-failure side of wrapper unwrapping: even when the kernel eventually runs (via the slow path), the
 # wrapper-as-struct-field would have tripped the fastcache's per-parameter validator
-# (``args_hasher.stringify_obj_type``) and emitted ``[FASTCACHE][PARAM_INVALID]``, killing the recompile-avoidance
-# for the whole call. Following the harness used by ``test_src_ll_cache_arg_warnings``: capfd + ``@qd.pure`` makes
-# the warning observable end-to-end.
+# (``args_hasher.build_argument_disk_spec_sig``) and emitted ``[FASTCACHE][PARAM_INVALID]``, killing the
+# recompile-avoidance for the whole call. Following the harness used by ``test_src_ll_cache_arg_warnings``: capfd +
+# ``@qd.pure`` makes the warning observable end-to-end.
 #
-# Ndarray-only — fastcache exercises the dataclass walker (``dataclass_to_repr``) for this struct shape; the
+# Ndarray-only - fastcache exercises the dataclass walker (``build_dataclass_disk_spec_sig``) for this struct shape; the
 # data_oriented walker has its own per-field code path which is exercised transitively by the dataclass test via the
-# same ``stringify_obj_type`` recursion.
+# same ``build_argument_disk_spec_sig`` recursion.
 # ----------------------------------------------------------------------------
 
 
@@ -175,7 +175,7 @@ def test_struct_wrapper_field_does_not_invalidate_fastcache(capfd):
 
     assert "[FASTCACHE][PARAM_INVALID]" not in err, (
         "Wrapper-in-struct must not be rejected by the fastcache validator. "
-        "If you see this, check args_hasher.stringify_obj_type unwraps "
+        "If you see this, check args_hasher.build_argument_disk_spec_sig unwraps "
         "qd.Tensor wrappers before its type whitelist."
     )
     assert "[FASTCACHE][INVALID_FUNC]" not in err
@@ -215,6 +215,6 @@ def test_struct_wrapper_field_shares_cache_with_bare():
     assert n_after_wrapped == n_after_bare, (
         f"struct-field cache fragmented: {n_after_bare} entries with bare "
         f"impl, {n_after_wrapped} with wrapper. The in-struct unwrap in "
-        f"_kernel_specialization_mapper_hotpath._build_argument_specialization_signature must run before id-based "
+        f"_kernel_specialization_mapper_hotpath._build_argument_mem_spec_sig must run before id-based "
         f"keying."
     )

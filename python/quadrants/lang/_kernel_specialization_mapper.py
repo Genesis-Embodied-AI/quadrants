@@ -16,7 +16,7 @@ from quadrants.types import ndarray_type
 from .. import _warnings
 from ._container_aliases import cached_get_container_alias_key
 from ._kernel_specialization_mapper_hotpath import (
-    _build_argument_specialization_signature,
+    _build_argument_mem_spec_sig,
     _primitive_types,
     _struct_nd_paths_for,
     annotation_has_final_subtree,
@@ -28,7 +28,7 @@ if TYPE_CHECKING:
     from quadrants.lang.kernel import Kernel
 
 # Whether an arg of this class contributes to the args_hash ndarray-id walk in
-# ``KernelSpecializationMapper.build_kernel_specialization_signature``. Only the decision is per class; the paths
+# ``KernelSpecializationMapper.build_kernel_mem_spec_sig``. Only the decision is per class; the paths
 # themselves must stay per instance, since a @qd.data_oriented class can have a different attribute structure per
 # instance (Genesis ``DataManager``). Weak keys avoid retaining user classes and their kernels, which can keep the
 # runtime alive during shutdown.
@@ -49,7 +49,7 @@ def _classify_disposition(arg: Any) -> object:
     return _PER_INSTANCE
 
 
-SpecializationSignature: TypeAlias = tuple[Any, ...]
+MemSpecSig: TypeAlias = tuple[Any, ...]
 
 
 def _destroy_callback(specialization_mapper_ref: ReferenceType["KernelSpecializationMapper"], ref: ReferenceType):
@@ -72,21 +72,21 @@ class KernelSpecializationMapper:
         self.is_kernel = is_kernel
         self._declared_arg_metas: list[ArgMetadata] = declared_arg_metas
         self._declared_template_slot_locations: list[int] = declared_template_slot_locations
-        self.mapping: dict[SpecializationSignature, int] = {}
+        self.mapping: dict[MemSpecSig, int] = {}
         self._mapping_cache: dict[
             ArgsHash,
-            tuple[tuple[int, SpecializationSignature], KernelSpecializationLaunchContext, list[ReferenceType]],
+            tuple[tuple[int, MemSpecSig], KernelSpecializationLaunchContext, list[ReferenceType]],
         ] = {}
         self._prog_weakref: ReferenceType[Program] | None = None
         self._args_have_final_fields: bool | None = None
         self.mapper_current_launch: KernelSpecializationLaunchContext
 
-    def _build_argument_specialization_signatures(
+    def _build_argument_mem_spec_sigs(
         self,
         raise_on_templated_floats: bool,
         py_args: tuple[Any, ...],
         final_value_spec_sig_by_value_id: FinalValueSpecializationSignatureCache | None = None,
-    ) -> SpecializationSignature:
+    ) -> MemSpecSig:
         """Build one specialization signature per direct argument, returning them as a tuple."""
         # Optional ndarray + None has a distinct signature: the ndarray branch otherwise reads .shape and raises on None.
         return tuple(
@@ -96,7 +96,7 @@ class KernelSpecializationMapper:
                     if py_arg is None
                     and kernel_arg.optional
                     and type(kernel_arg.annotation) is ndarray_type.NdarrayType
-                    else _build_argument_specialization_signature(
+                    else _build_argument_mem_spec_sig(
                         raise_on_templated_floats,
                         py_arg,
                         kernel_arg.annotation,
@@ -108,13 +108,13 @@ class KernelSpecializationMapper:
             ]
         )
 
-    def build_kernel_specialization_signature(
+    def build_kernel_mem_spec_sig(
         self,
         raise_on_templated_floats: bool,
         args: tuple[Any, ...],
         final_value_spec_sig_by_value_id: FinalValueSpecializationSignatureCache | None = None,
         runtime_kernel: "Kernel | None" = None,
-    ) -> tuple[int, SpecializationSignature]:
+    ) -> tuple[int, MemSpecSig]:
         """Find or assign a specialization for the whole kernel call.
 
         Return (specialization_id, specialization_signature).
@@ -210,9 +210,7 @@ class KernelSpecializationMapper:
             arg_metas, runtime_template_slot_locations, cache_disabled, has_deferred_errors, launch_arg_schemas
         )
         specialization_signature = (
-            self._build_argument_specialization_signatures(
-                raise_on_templated_floats, args, final_value_spec_sig_by_value_id
-            )
+            self._build_argument_mem_spec_sigs(raise_on_templated_floats, args, final_value_spec_sig_by_value_id)
             + (cached_get_container_alias_key(args),)
             + nested_signatures
         )
