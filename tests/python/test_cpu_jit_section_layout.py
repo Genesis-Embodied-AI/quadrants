@@ -28,21 +28,34 @@ class MemoryBasicInformation(ctypes.Structure):
     ]
 
 
-def fragment_address_space(gap_gb: int) -> None:
-    """Reserve free address space below 16 TiB, leaving 64 KiB holes spaced gap_gb GiB apart without committing RAM.
+def fragment_address_space(*, address_limit_tb: int, hole_spacing_gb: int, hole_size_kb: int) -> None:
+    """Reserve almost all free virtual address space below a boundary, leaving regularly spaced holes.
 
-    Query Windows for free regions and reserve them except for a 64 KiB hole at each multiple of gap_gb GiB. Existing
-    allocations are left untouched. Separate JIT section allocations can then land in distant holes, exposing COFF's
-    32-bit offset limit. The reservations remain until the child process exits, which releases them automatically.
+    This reserves virtual addresses, not physical RAM: MEM_RESERVE marks addresses unavailable without committing
+    physical memory. Existing allocations are untouched, and addresses above the boundary remain available. With a
+    16 TiB boundary, this therefore does not allocate 16 TiB of RAM or reserve the process's entire address space.
+
+    address_limit_tb is the upper address boundary in TiB, not an exact reservation volume. hole_size_kb is the width
+    of each free hole in KiB. hole_spacing_gb is the distance between hole starts in GiB. The space between holes is
+    reserved; existing allocations can split it into smaller reservations, so the number of reservations varies.
+    For example, 64 KiB holes spaced 6 GiB apart leave nearly 6 GiB reserved between successive holes.
+
+    Separate JIT section allocations can land in distant holes, exposing COFF's 32-bit offset limit. Reservations
+    remain until the child process exits, which releases them automatically.
     """
+    granularity = 65536
+    hole_spacing_bytes = hole_spacing_gb << 30
+    hole_size_bytes = hole_size_kb << 10
+    limit = address_limit_tb << 40
+    assert limit > granularity
+    assert 0 < hole_size_bytes < hole_spacing_bytes
+    assert hole_size_bytes % granularity == 0
+
     kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
     kernel32.VirtualAlloc.restype = ctypes.c_void_p
     kernel32.VirtualAlloc.argtypes = [ctypes.c_void_p, ctypes.c_size_t, wintypes.DWORD, wintypes.DWORD]
     kernel32.VirtualQuery.restype = ctypes.c_size_t
     kernel32.VirtualQuery.argtypes = [ctypes.c_void_p, ctypes.POINTER(MemoryBasicInformation), ctypes.c_size_t]
-    gap_bytes = gap_gb << 30
-    granularity = 65536
-    limit = 16 << 40
     address = granularity
     reservations = 0
     while address < limit:
@@ -55,7 +68,11 @@ def fragment_address_space(gap_gb: int) -> None:
             current = (start + granularity - 1) // granularity * granularity
             end = min(next_address, limit) // granularity * granularity
             while current < end:
-                hole = (current + gap_bytes - 1) // gap_bytes * gap_bytes
+                # A free region can start inside a hole; leave the remainder of that hole available too.
+                offset = current % hole_spacing_bytes
+                if offset < hole_size_bytes:
+                    current += hole_size_bytes - offset
+                hole = (current + hole_spacing_bytes - 1) // hole_spacing_bytes * hole_spacing_bytes
                 stop = min(hole, end)
                 if stop > current:
                     # MEM_RESERVE / PAGE_NOACCESS consumes address space, without committing physical memory.
@@ -63,7 +80,7 @@ def fragment_address_space(gap_gb: int) -> None:
                         next_address = current
                         break
                     reservations += 1
-                current = hole + granularity
+                current = hole + hole_size_bytes
         address = max(next_address, address + granularity)
     assert reservations > 0
 
@@ -83,7 +100,7 @@ def run_fragmented_cpu_jit_child(args: list[str]) -> None:
     x.from_numpy(expected)
     for index, constant in enumerate((0.5, 1.0, 2.0, 3.0)):
         if index == 1:
-            fragment_address_space(int(args[0]))
+            fragment_address_space(address_limit_tb=16, hole_spacing_gb=int(args[0]), hole_size_kb=64)
         # Each template value forces a new JIT module after the initial, unfragmented warmup.
         update(x, constant)
         expected = np.sin(expected + constant) / (1.0 + np.exp(-expected))
