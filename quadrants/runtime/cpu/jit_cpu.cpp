@@ -19,15 +19,8 @@
 #include "llvm/ExecutionEngine/Orc/ExecutionUtils.h"
 #include "llvm/ExecutionEngine/Orc/IRCompileLayer.h"
 #include "llvm/ExecutionEngine/Orc/IRTransformLayer.h"
-// From https://github.com/JuliaLang/julia/pull/43664
-#if (defined(__APPLE__) && defined(__aarch64__)) || defined(_WIN32)
+#include "llvm/ExecutionEngine/Orc/EHFrameRegistrationPlugin.h"
 #include "llvm/ExecutionEngine/Orc/ObjectLinkingLayer.h"
-#else
-#include "llvm/ExecutionEngine/Orc/RTDyldObjectLinkingLayer.h"
-#endif
-#include "llvm/ExecutionEngine/RTDyldMemoryManager.h"
-#include "llvm/ExecutionEngine/RuntimeDyld.h"
-#include "llvm/ExecutionEngine/SectionMemoryManager.h"
 #include "llvm/ExecutionEngine/Orc/SelfExecutorProcessControl.h"
 #include "llvm/ExecutionEngine/Orc/ThreadSafeModule.h"
 #include "llvm/IR/Module.h"
@@ -61,11 +54,6 @@ namespace quadrants::lang {
 #ifdef QD_WITH_LLVM
 using namespace llvm;
 using namespace llvm::orc;
-#if (defined(__APPLE__) && defined(__aarch64__)) || defined(_WIN32)
-typedef orc::ObjectLinkingLayer ObjLayerT;
-#else
-typedef orc::RTDyldObjectLinkingLayer ObjLayerT;
-#endif
 #endif
 
 std::pair<JITTargetMachineBuilder, llvm::DataLayout> get_host_target_info() {
@@ -83,7 +71,6 @@ std::pair<JITTargetMachineBuilder, llvm::DataLayout> get_host_target_info() {
 
 class JITSessionCPU;
 
-#if defined(_WIN32)
 // This plugin finds the allocated block with the lowest memory address in a single compiled object and assigns
 // its address to the object's unresolved __ImageBase symbol. The symbol is then resolved and local to this object.
 //
@@ -138,7 +125,6 @@ class COFFImageBasePlugin : public ObjectLinkingLayer::Plugin {
     return first_block;
   }
 };
-#endif
 
 class JITModuleCPU : public JITModule {
  private:
@@ -159,7 +145,7 @@ class JITModuleCPU : public JITModule {
 class JITSessionCPU : public JITSession {
  private:
   ExecutionSession execution_session_;
-  ObjLayerT object_layer_;
+  ObjectLinkingLayer object_layer_;
   IRCompileLayer compile_layer_;
   DataLayout data_layout_;
   MangleAndInterner mangle_;
@@ -175,39 +161,27 @@ class JITSessionCPU : public JITSession {
                 DataLayout DL)
       : JITSession(tlctx, config),
         execution_session_(std::move(execution_process_control)),
-#if (defined(__APPLE__) && defined(__aarch64__)) || defined(_WIN32)
-        // JITLink uses the executor's InProcessMemoryManager, which allocates one contiguous block per object.
-        // An object can contain code, read-only data, and writable data. Keeping these sections together avoids
-        // overflowing Windows COFF's 32-bit image-relative relocations when the address space is fragmented.
-        // If the block cannot be allocated, JITLink returns an error through the pending lookup. Unlike
-        // SectionMemoryManager's reservation mode, it does not fall back to separate section allocations.
+        // The executor's InProcessMemoryManager allocates one contiguous block for each compiled object.
+        // It returns allocation failures through JITLink's normal error path, without separate-section fallback.
         object_layer_(execution_session_),
-#else
-        object_layer_(execution_session_,
-                      [](const MemoryBuffer &) { return std::make_unique<SectionMemoryManager>(); }),
-#endif
         compile_layer_(execution_session_, object_layer_, std::make_unique<ConcurrentIRCompiler>(JTMB)),
         data_layout_(DL),
         mangle_(execution_session_, this->data_layout_),
         module_counter_(0) {
-#if defined(_WIN32)
-    object_layer_.addPlugin(std::make_unique<COFFImageBasePlugin>());
-#endif
-#if defined(__linux__) && defined(__aarch64__)
-    // On ELF-based targets LLVM's ORC JIT expects the object layer to claim
-    // responsibility for every symbol emitted by the module. Without this the
-    // resolver may encounter symbols that were not pre-registered in the
-    // materialization responsibility set and abort with
-    // "Resolving symbol outside this responsibility set" (observed on
-    // manylinux aarch64).
-    object_layer_.setOverrideObjectFlagsWithResponsibilityFlags(true);
-    object_layer_.setAutoClaimResponsibilityForObjectSymbols(true);
-#else
     if (JTMB.getTargetTriple().isOSBinFormatCOFF()) {
       object_layer_.setOverrideObjectFlagsWithResponsibilityFlags(true);
       object_layer_.setAutoClaimResponsibilityForObjectSymbols(true);
+      object_layer_.addPlugin(std::make_unique<COFFImageBasePlugin>());
+    } else {
+      // ELF and Mach-O objects need their exception-unwind metadata registered while their code is live.
+      // This plugin also arranges deregistration when JITLink releases the allocation.
+      auto plugin = EHFrameRegistrationPlugin::Create(execution_session_);
+      if (!plugin) {
+        auto error = llvm::toString(plugin.takeError());
+        QD_ERROR("Failed to configure CPU unwind registration: {}", error);
+      }
+      object_layer_.addPlugin(std::move(*plugin));
     }
-#endif
   }
 
   ~JITSessionCPU() override {
@@ -241,11 +215,7 @@ class JITSessionCPU : public JITSession {
 
   void *lookup(const std::string Name) override {
     std::lock_guard<std::mutex> _(mut_);
-#ifdef __APPLE__
     auto symbol = execution_session_.lookup(all_libs_, mangle_(Name));
-#else
-    auto symbol = execution_session_.lookup(all_libs_, execution_session_.intern(Name));
-#endif
     if (!symbol) {
       // Lookup returned an error rather than a function address.
       auto error = llvm::toString(symbol.takeError());
@@ -256,11 +226,7 @@ class JITSessionCPU : public JITSession {
 
   void *lookup_in_module(JITDylib *lib, const std::string Name) {
     std::lock_guard<std::mutex> _(mut_);
-#ifdef __APPLE__
     auto symbol = execution_session_.lookup({lib}, mangle_(Name));
-#else
-    auto symbol = execution_session_.lookup({lib}, execution_session_.intern(Name));
-#endif
     if (!symbol) {
       // Lookup returned an error rather than a function address.
       auto error = llvm::toString(symbol.takeError());

@@ -71,9 +71,9 @@ def test_args_hasher_none_is_cacheable() -> None:
     """A ``None`` argument must hash to a stable key rather than disabling fast cache.
 
     Reaching the catch-all in ``build_argument_disk_spec_sig`` makes ``build_arguments_disk_spec_sig`` return
-    ``FastcacheSkip.WARN``, which disables
-    fast cache for the whole call. ``None`` is a singleton, so it is tagged with a constant instead: it hashes, the
-    hash is stable across calls, and it does not poison the other arguments in the same call.
+    ``FastcacheSkip.WARN``, which disables fast cache for the whole call. ``None`` is a singleton, so it is tagged with
+    a constant instead: it hashes, the hash is stable across calls, and it does not poison the other arguments in the
+    same call.
     """
     for annotation in (None, qd.Tensor, qd.Template):
         arg_meta = ArgMetadata(name="", annotation=annotation)
@@ -362,8 +362,7 @@ def test_args_hasher_dataclass_with_field_child_returns_none() -> None:
     """A frozen dataclass whose fields contain ScalarField (non-cacheable) must produce hash=None.
 
     Before the fix, build_dataclass_disk_spec_sig embedded the literal string "(None)" for non-cacheable child fields
-    instead
-    of propagating None upward. This caused all instances of such dataclasses to share the same fastcache key,
+    instead of propagating None upward. This caused all instances of such dataclasses to share the same fastcache key,
     leading to stale compiled kernels being reused across tests with different SNode trees.
     """
 

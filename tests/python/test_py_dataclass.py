@@ -3718,10 +3718,9 @@ def test_mutable_ancestor_of_nested_final_field_is_rejected():
 
     A frozen ``Inner`` holding ``n: Final[int]`` protects ``inner.n``, but a mutable ``Outer`` holding ``child: Inner``
     still allows ``outer.child = Inner(n=9)``. ``KernelSpecializationMapper.build_kernel_mem_spec_sig`` memoises the
-    specialisation on the
-    top-level
-    ``id(arg)``, so re-launching with that same ``outer`` would silently reuse the kernel compiled with the previous
-    child's baked constant and produce results for the old value. Reject the mutable ancestor instead."""
+    specialisation on the top-level ``id(arg)``, so re-launching with that same ``outer`` would silently reuse the
+    kernel compiled with the previous child's baked constant and produce results for the old value. Reject the mutable
+    ancestor instead."""
     from typing import Final
 
     from quadrants.lang._final.final_dataclass_fields import final_field_names
@@ -3962,11 +3961,10 @@ def test_final_float_field_honors_raise_on_templated_floats():
     distinct value compiles another kernel. A ``Final[float]`` field does exactly that, so it must honour the setting
     the same way a ``qd.Template`` float does.
 
-    Note this is deliberately *stricter* than the ``@qd.data_oriented`` pattern ``Final`` replaces: a float member of
-    a data_oriented template arg currently bypasses the guard, because ``_build_argument_mem_spec_sig``'s
-    data_oriented branch returns
-    ``weakref.ref(arg)`` before reaching the float check. That gap is pre-existing and out of scope here; the point of
-    this test is that the new annotation does not inherit it."""
+    Note this is deliberately *stricter* than the ``@qd.data_oriented`` pattern ``Final`` replaces: a float member of a
+    data_oriented template arg currently bypasses the guard, because ``_build_argument_mem_spec_sig``'s data_oriented
+    branch returns ``weakref.ref(arg)`` before reaching the float check. That gap is pre-existing and out of scope here;
+    the point of this test is that the new annotation does not inherit it."""
     from typing import Final
 
     arch_name = qd.lang.impl.current_cfg().arch.name
@@ -4824,13 +4822,11 @@ def test_offline_dataclass_repr_does_not_modify_instance() -> None:
 @test_utils.test()
 def test_final_str_field_does_not_disable_offline_fastcache():
     """A ``Final[str]`` field must not disable the *offline* fastcache. ``build_argument_disk_spec_sig`` has no case for
-    a bare
-    ``str`` (it fails and logs an UNKNOWN_TYPE warning), so routing the Final field's value through it would make
-    ``build_dataclass_disk_spec_sig`` fail and force a recompile in every process for an explicitly supported field type. Final
-    fields are serialized directly via ``get_final_value_spec_sig``, which yields a non-None,
+    a bare ``str`` (it fails and logs an UNKNOWN_TYPE warning), so routing the Final field's value through it would make
+    ``build_dataclass_disk_spec_sig`` fail and force a recompile in every process for an explicitly supported field
+    type. Final fields are serialized directly via ``get_final_value_spec_sig``, which yields a non-None,
     value-distinguishing repr; the neighbouring non-Final field confirms the ordinary type-only path still works
-    alongside it.
-    """
+    alongside it."""
     from typing import Final
 
     from quadrants.lang._fast_caching.args_hasher import build_dataclass_disk_spec_sig
@@ -5500,13 +5496,12 @@ def test_final_enum_key_incorporates_full_member_map():
 
 @test_utils.test()
 def test_final_outer_mapping_cache_disabled_for_final_bearing_arg():
-    """``KernelSpecializationMapper.build_kernel_mem_spec_sig`` keeps an instance-keyed ``(count, key)``
-    cache that returns the prior result for the same live argument *before* calling ``extract()``. For a Final-bearing
-    argument that would bypass ``get_final_value_spec_sig``'s per-launch revalidation - so a
-    launch could reuse the specialization compiled before a ``Final`` value's class was monkey-patched behaviorful. This
-    cache is therefore disabled for any mapper carrying a Final-bearing argument: it stores nothing and revalidates
-    every launch. A Final-free mapper still caches, so the common hot path is untouched.
-    """
+    """``KernelSpecializationMapper.build_kernel_mem_spec_sig`` keeps an instance-keyed ``(count, key)`` cache that
+    returns the prior result for the same live argument *before* calling ``extract()``. For a Final-bearing argument
+    that would bypass ``get_final_value_spec_sig``'s per-launch revalidation - so a launch could reuse the
+    specialization compiled before a ``Final`` value's class was monkey-patched behaviorful. This cache is therefore
+    disabled for any mapper carrying a Final-bearing argument: it stores nothing and revalidates every launch. A
+    Final-free mapper still caches, so the common hot path is untouched."""
     import enum
     from typing import Final
 

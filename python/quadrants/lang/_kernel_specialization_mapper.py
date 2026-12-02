@@ -28,10 +28,10 @@ if TYPE_CHECKING:
     from quadrants.lang.kernel import Kernel
 
 # Whether an arg of this class contributes to the args_hash ndarray-id walk in
-# ``KernelSpecializationMapper.build_kernel_mem_spec_sig``. Only the decision is per class; the paths
-# themselves must stay per instance, since a @qd.data_oriented class can have a different attribute structure per
-# instance (Genesis ``DataManager``). Weak keys avoid retaining user classes and their kernels, which can keep the
-# runtime alive during shutdown.
+# ``KernelSpecializationMapper.build_kernel_mem_spec_sig``. Only the decision is per class; the paths themselves must
+# stay per instance, since a @qd.data_oriented class can have a different attribute structure per instance (Genesis
+# ``DataManager``). Weak keys avoid retaining user classes and their kernels, which can keep the runtime alive during
+# shutdown.
 _class_needs_ndarray_member_walk: WeakKeyDictionary[type, object] = WeakKeyDictionary()
 _SKIP = object()
 _PER_INSTANCE = object()
