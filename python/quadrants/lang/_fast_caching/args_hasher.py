@@ -18,7 +18,7 @@ from quadrants.types.ndarray_type import NdarrayType
 from .._final.final_constant_values import validate_value_for_final_field_and_get_key
 from .._final.final_dataclass_fields import final_field_names, subtree_has_final_fields
 from .._name_utils import create_flat_name
-from .._ndarray import ScalarNdarray
+from .._ndarray import Ndarray, ScalarNdarray
 from .._quadrants_callable import BoundQuadrantsCallable, QuadrantsCallable
 from ..field import ScalarField
 from ..kernel_arguments import ArgMetadata
@@ -309,16 +309,16 @@ def _is_template(arg_meta: ArgMetadata | None) -> bool:
     return annot is Template or isinstance(annot, Template)
 
 
-def _get_array_grad_tag(obj: object, arg_meta: ArgMetadata | None) -> str:
+def _get_array_grad_tag(py_array: "Ndarray | np.ndarray | torch.Tensor", arg_meta: ArgMetadata | None) -> str:
     """Encode the annotation's gradient requirement, inferring it from the object when unspecified."""
     needs_grad = None
     if arg_meta is not None and isinstance(arg_meta.annotation, NdarrayType):
         needs_grad = arg_meta.annotation.needs_grad
     if needs_grad is None:
-        if isinstance(obj, (ScalarNdarray, VectorNdarray, MatrixNdarray)):
-            needs_grad = obj.grad is not None
-        elif isinstance(obj, torch_type):
-            needs_grad = obj.requires_grad
+        if isinstance(py_array, Ndarray):
+            needs_grad = py_array.grad is not None
+        elif isinstance(py_array, torch_type):
+            needs_grad = py_array.requires_grad
         else:
             needs_grad = False
     return "-g" if needs_grad else ""
