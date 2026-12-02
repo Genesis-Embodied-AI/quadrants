@@ -96,16 +96,6 @@ Module Contents
 
 
 
-   .. py:attribute:: kernel_cpp
-      :type:  None | quadrants._lib.core.quadrants_python.KernelCxx
-      :value: None
-
-
-
-   .. py:attribute:: materialized_kernels
-      :type:  dict[quadrants.lang._kernel_types.CompiledKernelKeyType, quadrants._lib.core.quadrants_python.KernelCxx]
-
-
    .. py:attribute:: has_print
       :value: False
 
@@ -169,14 +159,6 @@ Module Contents
 
 
 
-   .. py:attribute:: compiled_kernel_data_by_key
-      :type:  dict[quadrants.lang._kernel_types.CompiledKernelKeyType, quadrants._lib.core.quadrants_python.CompiledKernelData]
-
-
-   .. py:attribute:: used_py_dataclass_parameters_by_key_enforcing
-      :type:  dict[quadrants.lang._kernel_types.CompiledKernelKeyType, set[str]]
-
-
    .. py:attribute:: src_ll_cache_observations
       :type:  quadrants.lang._kernel_types.SrcLlCacheObservations
 
@@ -185,10 +167,35 @@ Module Contents
       :type:  quadrants.lang._kernel_types.FeLlCacheObservations
 
 
-   .. py:attribute:: launch_context_buffer_cache
-
-
    .. py:method:: ast_builder() -> quadrants._lib.core.quadrants_python.ASTBuilder
+
+
+   .. py:property:: arg_metas
+      :type: list[quadrants.lang.kernel_arguments.ArgMetadata]
+
+
+      Return internal metadata for legacy Genesis integrations.
+
+
+   .. py:property:: template_slot_locations
+      :type: list[int]
+
+
+      Return internal metadata for legacy Genesis integrations.
+
+
+   .. py:property:: mapper
+      :type: quadrants.lang._kernel_specialization_mapper.KernelSpecializationMapper
+
+
+      Return internal metadata for legacy Genesis integrations.
+
+
+   .. py:property:: used_py_dataclass_parameters_by_key_enforcing
+      :type: dict[quadrants.lang._kernel_types.CompiledKernelKeyType, set[str]]
+
+
+      Return internal metadata for legacy Genesis integrations.
 
 
    .. py:method:: reset() -> None
