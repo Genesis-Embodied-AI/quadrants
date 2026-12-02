@@ -212,8 +212,6 @@ class JITSessionCPU : public JITSession {
 
   ~JITSessionCPU() override {
     std::lock_guard<std::mutex> _(mut_);
-    // The object layer owns the memory managers and deregisters their unwind information during endSession().
-    // A failed link can destroy its manager immediately, so retaining a raw pointer here would be unsafe.
     if (auto Err = execution_session_.endSession())
       execution_session_.reportError(std::move(Err));
   }
