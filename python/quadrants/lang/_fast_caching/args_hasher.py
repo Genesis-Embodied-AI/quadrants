@@ -372,7 +372,8 @@ def stringify_obj_type(
         _grad_tag = _get_array_grad_tag(obj.grad is not None, arg_meta)
         return f"[ndm-{obj.m}-{obj.n}-{obj.dtype}-{len(obj.shape)}{_layout_tag}{_grad_tag}]"  # type: ignore[arg-type]
     if isinstance(obj, torch_type):
-        _grad_tag = _get_array_grad_tag(obj.requires_grad, arg_meta)
+        # Tag both cases so neither can load an older artifact whose key omitted gradient state.
+        _grad_tag = _get_array_grad_tag(obj.requires_grad, arg_meta) or "-g0"
         return f"[pt-{obj.dtype}-{obj.ndim}{_grad_tag}]"  # type: ignore
     if isinstance(obj, np.ndarray):
         _grad_tag = _get_array_grad_tag(False, arg_meta)
