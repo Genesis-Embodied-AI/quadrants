@@ -9,10 +9,12 @@ from quadrants.lang._final.final_annotation import (  # pylint: disable=unused-i
     is_final_annotation as is_final_annotation,
 )
 from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
-from quadrants.lang._kernel_types import MEM_SPEC_SIG
+from quadrants.lang._kernel_types import SpecSigTarget
 from quadrants.lang._runtime_typing.deferred_errors import (
     create_deferred_member_type_for_invalid_dataclass_member,
 )
+
+MEM_SPEC_SIG = SpecSigTarget.MEMORY
 
 if TYPE_CHECKING:
     from typing import _SpecialForm

@@ -9,8 +9,10 @@ import types
 import uuid
 from typing import Any, NoReturn
 
-from quadrants.lang._kernel_types import MEM_SPEC_SIG, SpecSigTarget
+from quadrants.lang._kernel_types import SpecSigTarget
 from quadrants.lang._weak_identity_cache import WeakIdentityCache
+
+MEM_SPEC_SIG = SpecSigTarget.MEMORY
 
 _MISSING = object()  # Distinguish missing attributes from attributes whose value is None.
 

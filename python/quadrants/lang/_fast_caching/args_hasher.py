@@ -11,7 +11,7 @@ from quadrants import _logging, _tensor_wrapper
 from quadrants._tensor_wrapper import _TENSOR_WRAPPER_TYPES
 from quadrants._tensor_wrapper import Tensor as _TensorWrapper
 from quadrants.lang._container_aliases import get_container_alias_key
-from quadrants.lang._kernel_types import DISK_SPEC_SIG
+from quadrants.lang._kernel_types import SpecSigTarget
 from quadrants.types import primitive_types
 from quadrants.types.annotations import Template
 
@@ -26,6 +26,8 @@ from ..kernel_arguments import ArgMetadata
 from ..matrix import MatrixField, MatrixNdarray, VectorNdarray
 from ..util import is_data_oriented, is_dataclass_instance, uses_template_primitives
 from .hash_utils import hash_iterable_strings
+
+DISK_SPEC_SIG = SpecSigTarget.DISK
 
 _FIELD_TYPES = (ScalarField, MatrixField)
 

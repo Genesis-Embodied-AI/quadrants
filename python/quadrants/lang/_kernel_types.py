@@ -17,10 +17,6 @@ class SpecSigTarget(Enum):
     DISK = auto()
 
 
-MEM_SPEC_SIG = SpecSigTarget.MEMORY
-DISK_SPEC_SIG = SpecSigTarget.DISK
-
-
 class KernelBatchedArgType(IntEnum):
     FLOAT = 0
     INT = 1

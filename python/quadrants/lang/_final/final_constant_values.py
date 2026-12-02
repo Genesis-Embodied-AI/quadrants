@@ -10,7 +10,9 @@ from quadrants.lang._final.final_class_identity import (
     _unpack_u64,
 )
 from quadrants.lang._final.final_enum_validation import _reject_stateful_enum_member
-from quadrants.lang._kernel_types import MEM_SPEC_SIG, SpecSigTarget
+from quadrants.lang._kernel_types import SpecSigTarget
+
+MEM_SPEC_SIG = SpecSigTarget.MEMORY
 
 if TYPE_CHECKING:
     from quadrants.lang._runtime_typing.types import (

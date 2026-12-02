@@ -11,15 +11,13 @@ import numpy as np
 import pytest
 
 import quadrants as qd
-from quadrants.lang._kernel_types import (
-    DISK_SPEC_SIG,
-    MEM_SPEC_SIG,
-    KernelBatchedArgType,
-    SpecSigTarget,
-)
+from quadrants.lang._kernel_types import KernelBatchedArgType, SpecSigTarget
 from quadrants.lang.impl import Kernel
 
 from tests.helpers import test_utils
+
+DISK_SPEC_SIG = SpecSigTarget.DISK
+MEM_SPEC_SIG = SpecSigTarget.MEMORY
 
 
 @pytest.fixture

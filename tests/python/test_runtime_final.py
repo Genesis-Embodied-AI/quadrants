@@ -8,9 +8,12 @@ import numpy as np
 import pytest
 
 import quadrants as qd
-from quadrants.lang._kernel_types import DISK_SPEC_SIG, MEM_SPEC_SIG
+from quadrants.lang._kernel_types import SpecSigTarget
 
 from tests.helpers import test_utils
+
+DISK_SPEC_SIG = SpecSigTarget.DISK
+MEM_SPEC_SIG = SpecSigTarget.MEMORY
 
 
 class Mode(enum.IntEnum):
