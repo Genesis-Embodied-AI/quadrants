@@ -471,3 +471,25 @@ def test_args_hasher_frozen_dataclass_failure_does_not_poison_narrower_walk() ->
     # And unpruned walks are unaffected: no ``pruning_paths`` -> walk everything -> fail (same as A).
     h_none = args_hasher.hash_args(False, [state], [arg_meta])
     assert isinstance(h_none, FastcacheSkip), f"unpruned walk should fail fastcache; got {h_none!r}"
+
+
+@pytest.mark.parametrize("array_kind", ["torch", "scalar", "vector", "matrix"])
+@test_utils.test()
+def test_array_gradient_signatures(array_kind: str) -> None:
+    """Gradient storage and explicit parameter requirements distinguish disk signatures."""
+    if array_kind == "torch":
+        if not has_pytorch():
+            pytest.skip("PyTorch is unavailable")
+        plain = torch.zeros(2)
+        with_grad = torch.zeros(2, requires_grad=True)
+    else:
+        factory = {"scalar": qd.ndarray, "vector": qd.Vector.ndarray, "matrix": qd.Matrix.ndarray}[array_kind]
+        dimensions = {"scalar": (), "vector": (2,), "matrix": (2, 2)}[array_kind]
+        plain = factory(*dimensions, dtype=qd.f32, shape=2)
+        with_grad = factory(*dimensions, dtype=qd.f32, shape=2, needs_grad=True)
+    inferred = ArgMetadata(qd.types.ndarray(), "a")
+    disabled = ArgMetadata(qd.types.ndarray(needs_grad=False), "a")
+    plain_sig = args_hasher.stringify_obj_type(False, ("0",), plain, inferred)
+    grad_sig = args_hasher.stringify_obj_type(False, ("0",), with_grad, inferred)
+    disabled_sig = args_hasher.stringify_obj_type(False, ("0",), with_grad, disabled)
+    assert len({plain_sig, grad_sig, disabled_sig}) == 3

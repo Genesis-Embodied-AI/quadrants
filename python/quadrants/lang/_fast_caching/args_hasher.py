@@ -13,6 +13,7 @@ from quadrants._tensor_wrapper import Tensor as _TensorWrapper
 from quadrants.lang._container_aliases import get_container_alias_key
 from quadrants.types import primitive_types
 from quadrants.types.annotations import Template
+from quadrants.types.ndarray_type import NdarrayType
 
 from .._final.final_constant_values import validate_value_for_final_field_and_get_key
 from .._final.final_dataclass_fields import final_field_names, subtree_has_final_fields
@@ -308,6 +309,16 @@ def _is_template(arg_meta: ArgMetadata | None) -> bool:
     return annot is Template or isinstance(annot, Template)
 
 
+def _get_array_grad_tag(has_grad: bool, arg_meta: ArgMetadata | None) -> str:
+    """Encode allocated gradient storage and any explicit gradient parameter requirement."""
+    tag = "-g" if has_grad else ""
+    if arg_meta is not None and isinstance(arg_meta.annotation, NdarrayType):
+        needs_grad = arg_meta.annotation.needs_grad
+        if needs_grad is not None and needs_grad != has_grad:
+            tag += f"-needs-grad-{int(needs_grad)}"
+    return tag
+
+
 def stringify_obj_type(
     raise_on_templated_floats: bool,
     index_and_path: tuple[str, ...],
@@ -346,10 +357,10 @@ def stringify_obj_type(
     # layout, so two ndarrays alike but for ``needs_grad`` must hash distinctly or the artifact is launched against a
     # slot of the other shape (silent miscomputation or OOB).
     if isinstance(obj, ScalarNdarray):
-        _grad_tag = "-g" if obj.grad is not None else ""
+        _grad_tag = _get_array_grad_tag(obj.grad is not None, arg_meta)
         return f"[nd-{obj.dtype}-{len(obj.shape)}{_layout_tag}{_grad_tag}]"  # type: ignore[arg-type]
     if isinstance(obj, VectorNdarray):
-        _grad_tag = "-g" if obj.grad is not None else ""
+        _grad_tag = _get_array_grad_tag(obj.grad is not None, arg_meta)
         return f"[ndv-{obj.n}-{obj.dtype}-{len(obj.shape)}{_layout_tag}{_grad_tag}]"  # type: ignore[arg-type]
     if isinstance(obj, ScalarField):
         # disabled for now, because we need to think about how to handle field offset
@@ -358,12 +369,14 @@ def stringify_obj_type(
         _mark_warn_if_not_tensor_annotation(arg_meta)
         return _FAIL_FASTCACHE
     if isinstance(obj, MatrixNdarray):
-        _grad_tag = "-g" if obj.grad is not None else ""
+        _grad_tag = _get_array_grad_tag(obj.grad is not None, arg_meta)
         return f"[ndm-{obj.m}-{obj.n}-{obj.dtype}-{len(obj.shape)}{_layout_tag}{_grad_tag}]"  # type: ignore[arg-type]
     if isinstance(obj, torch_type):
-        return f"[pt-{obj.dtype}-{obj.ndim}]"  # type: ignore
+        _grad_tag = _get_array_grad_tag(obj.requires_grad, arg_meta)
+        return f"[pt-{obj.dtype}-{obj.ndim}{_grad_tag}]"  # type: ignore
     if isinstance(obj, np.ndarray):
-        return f"[np-{obj.dtype}-{obj.ndim}]"
+        _grad_tag = _get_array_grad_tag(False, arg_meta)
+        return f"[np-{obj.dtype}-{obj.ndim}{_grad_tag}]"
     if isinstance(obj, MatrixField):
         # disabled for now, because we need to think about how to handle field offset
         # etc

@@ -1075,3 +1075,23 @@ def test_src_ll_cache_dupe_kernels(tmp_path: pathlib.Path) -> None:
 # incorrectly pass, without doing anything.
 if __name__ == "__main__":
     globals()[sys.argv[1]](sys.argv[2:])
+
+
+@test_utils.test(arch=qd.cpu)
+def test_torch_gradient_disk_cache(tmp_path: pathlib.Path) -> None:
+    """Changing PyTorch gradient storage misses the disk cache; repeating it reuses the artifact."""
+    torch = pytest.importorskip("torch")
+
+    @qd.pure
+    @qd.kernel
+    def write(a: qd.types.ndarray()) -> None:
+        a[0] = 7.0
+
+    for needs_grad, expect_hit in ((False, False), (True, False), (True, True)):
+        qd.reset()
+        qd.init(arch=qd.cpu, offline_cache=True, offline_cache_file_path=str(tmp_path))
+        a = torch.zeros(1, requires_grad=needs_grad)
+        write(a)
+        assert a.item() == 7.0
+        assert write._primal.src_ll_cache_observations.cache_key_generated
+        assert write._primal.src_ll_cache_observations.cache_loaded == expect_hit
