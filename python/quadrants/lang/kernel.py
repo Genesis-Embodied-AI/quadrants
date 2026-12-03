@@ -403,8 +403,8 @@ class Kernel(FuncBase):
     @property
     def arg_metas(self) -> list[ArgMetadata]:
         """Return internal metadata for legacy Genesis integrations."""
-        warnings.warn("Kernel.arg_metas is deprecated; use _arg_metas.", DeprecationWarning, stacklevel=2)
-        return self._arg_metas
+        warnings.warn("Kernel.arg_metas is deprecated; use _declared_arg_metas.", DeprecationWarning, stacklevel=2)
+        return self._declared_arg_metas
 
     @property
     def template_slot_locations(self) -> list[int]:
@@ -463,7 +463,7 @@ class Kernel(FuncBase):
         """Release cached arguments and launch metadata when the runtime publishes a reset."""
         # Specialization identifiers restart with the mapper; discard their launch metadata together.
         self._mapper = KernelSpecializationMapper(
-            self._arg_metas, self._declared_template_slot_locations, is_kernel=self.is_kernel
+            self._declared_arg_metas, self._declared_template_slot_locations, is_kernel=self.is_kernel
         )
         self._kernel_cpp = None
         self._used_py_dataclass_parameters_by_key_enforcing.clear()
@@ -1078,7 +1078,7 @@ class Kernel(FuncBase):
         config = impl.current_cfg()
 
         self._current_launch = KernelLaunchContext(
-            runtime_arg_metas=self._arg_metas,
+            runtime_arg_metas=self._declared_arg_metas,
             runtime_template_slot_locations=self._declared_template_slot_locations,
             raise_on_templated_floats=config.raise_on_templated_floats,
         )
@@ -1100,7 +1100,7 @@ class Kernel(FuncBase):
             if _indices is None:
                 _indices = tuple(
                     i
-                    for i, (a, m) in enumerate(zip(py_args, self._arg_metas))
+                    for i, (a, m) in enumerate(zip(py_args, self._declared_arg_metas))
                     if type(a) in _TENSOR_WRAPPER_TYPES or m.annotation is _TensorClass
                 )
                 self._tensor_unwrap_indices = _indices
