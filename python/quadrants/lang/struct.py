@@ -76,6 +76,8 @@ _
     _instance_count = 0
 
     if TYPE_CHECKING:
+        # Python mangles __entries into _Struct__entries, but Pyright does not recognize explicit access to that name.
+        # Declare the mangled names so code outside Struct can access these attributes with known types.
         _Struct__entries: dict[str, Any]
         _Struct__methods: dict[str, Callable[..., Any]]
         _Struct__dtype: DataTypeCxx | None
