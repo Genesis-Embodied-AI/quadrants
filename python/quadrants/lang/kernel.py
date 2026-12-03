@@ -454,6 +454,7 @@ class Kernel(FuncBase):
         self.runtime = impl.get_runtime()
         self._materialized_kernels = {}
         self._compiled_kernel_data_by_key = {}
+        # Placeholder to avoid handling an optional None; __call__ replaces it with the actual launch state.
         self._current_launch = KernelLaunchContext(
             runtime_arg_metas=self._arg_metas, runtime_template_slot_locations=self._declared_template_slot_locations
         )
