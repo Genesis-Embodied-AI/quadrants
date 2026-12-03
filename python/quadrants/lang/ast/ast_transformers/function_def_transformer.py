@@ -272,7 +272,7 @@ class FunctionDefTransformer:
                 continue
             schema_entry = ctx.kernel_compile_context.current_pass.runtime_schema_by_id.get(id(dataclass_instance))
             if schema_entry is None:
-                # Attribute access rejects dataclasses added after the first kernel call if they are used.
+                # Discovery also visits unused dataclasses, so skip binding here and reject only if accessed.
                 continue
             schema, _ = schema_entry
             FunctionDefTransformer._bind_kernel_arg_or_nested_dataclass(
