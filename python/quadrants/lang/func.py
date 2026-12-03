@@ -107,7 +107,7 @@ class Func(FuncBase):
         return ret
 
     def _infer_dataclass_runtime_arg_metas(self, py_args: Sequence[Any], keywords: dict[str, Any]) -> list[ArgMetadata]:
-        """Return argument metadata with inferred schemas for this function call."""
+        """Return runtime arg metas, given declared arg metas and incoming py_args."""
         runtime_arg_metas = list(self._declared_arg_metas)
         py_arg_by_name = {meta.name: py_arg for meta, py_arg in zip(runtime_arg_metas, py_args)}
         py_arg_by_name.update(keywords)
