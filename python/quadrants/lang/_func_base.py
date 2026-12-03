@@ -672,6 +672,7 @@ class FuncBase:
             for field in needed_arg_fields.values():
                 if field._field_type is not _FIELD:
                     continue
+                # Final values are compiled into the kernel, so they need no runtime argument slot.
                 if field.name in final_field_names(needed_arg_type):
                     continue
                 field_name = field.name
