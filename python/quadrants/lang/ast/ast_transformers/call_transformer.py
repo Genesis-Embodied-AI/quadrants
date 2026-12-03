@@ -19,7 +19,9 @@ from quadrants.lang import (
     matrix,
 )
 from quadrants.lang import ops as qd_ops
-from quadrants.lang._runtime_typing.dataclass_schemas import dataclass_call_arguments
+from quadrants.lang._runtime_typing.dataclass_schemas import (
+    use_runtime_dataclass_schemas_for_inlined_call,
+)
 from quadrants.lang.ast.ast_transformer_utils import (
     FuncCompilePassContext,
     get_decorator,
@@ -268,7 +270,9 @@ class CallTransformer:
             try:
                 pruning = ctx.kernel_compile_context.pruning
                 with (
-                    dataclass_call_arguments(func, py_args, py_kwargs, isinstance(func, BoundQuadrantsCallable))
+                    use_runtime_dataclass_schemas_for_inlined_call(
+                        func, py_args, py_kwargs, isinstance(func, BoundQuadrantsCallable)
+                    )
                     if isinstance(func, (QuadrantsCallable, BoundQuadrantsCallable)) and func._is_quadrants_function
                     else nullcontext()
                 ):

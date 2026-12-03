@@ -451,7 +451,7 @@ def infer_kernel_dataclass_arg_types(
 
 
 @contextmanager
-def dataclass_call_arguments(
+def use_runtime_dataclass_schemas_for_inlined_call(
     func: "QuadrantsCallable | BoundQuadrantsCallable",
     args: Sequence[Any],
     keywords: dict[str, Any],
