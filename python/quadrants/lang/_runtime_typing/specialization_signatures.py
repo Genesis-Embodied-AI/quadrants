@@ -30,7 +30,7 @@ def update_kernel_dataclass_metadata(
     # Per-launch cache: id(value) -> (value, specialization signature); retain the value to verify its identity.
     final_value_mem_spec_sig_by_value_id: FinalValueMemorySpecializationSignatureCache = {}
     kernel._current_launch.runtime_arg_metas = infer_kernel_dataclass_arg_types(
-        kernel._orig_arguments, py_objs, final_value_mem_spec_sig_by_value_id
+        kernel._declared_arg_metas, py_objs, final_value_mem_spec_sig_by_value_id
     )
     has_deferred_error = False
     unstable = False

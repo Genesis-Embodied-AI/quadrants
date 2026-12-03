@@ -460,7 +460,7 @@ def use_runtime_dataclass_schemas_for_inlined_call(
     """Use the arriving dataclasses' schemas while compiling an inlined call."""
     wrapper = cast("FuncBase", func.wrapper)
     original_arg_metas = wrapper._arg_metas
-    declared_arg_metas = wrapper._orig_arguments
+    declared_arg_metas = wrapper._declared_arg_metas
     arg_metas = list(declared_arg_metas)
     offset = int(bound)
     py_objs = {meta.name: arg for meta, arg in zip(arg_metas[offset:], args)}
@@ -485,9 +485,9 @@ def use_runtime_dataclass_schemas_for_inlined_call(
             continue
         arg_metas[i] = ArgMetadata(schema, meta.name, meta.default, optional=meta.optional)
     wrapper._arg_metas = arg_metas
-    wrapper._orig_arguments = arg_metas
+    wrapper._declared_arg_metas = arg_metas
     try:
         yield
     finally:
         wrapper._arg_metas = original_arg_metas
-        wrapper._orig_arguments = declared_arg_metas
+        wrapper._declared_arg_metas = declared_arg_metas

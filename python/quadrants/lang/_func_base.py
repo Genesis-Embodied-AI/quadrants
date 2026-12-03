@@ -228,7 +228,7 @@ class FuncBase:
         self.is_classkernel = is_classkernel
         self.is_classfunc = is_classfunc
         self._arg_metas: list[ArgMetadata] = []
-        self._orig_arguments: list[ArgMetadata] = []
+        self._declared_arg_metas: list[ArgMetadata] = []
         self.return_type = None
         # Shared by every AST transform of this function; see
         # FuncCompilePassContext.memoized_get_formatted_location_with_source_context.
@@ -243,7 +243,7 @@ class FuncBase:
     def check_parameter_annotations(self) -> None:
         """
         Look at annotations of function parameters, and store into self._arg_metas
-        and self._orig_arguments (both are identical after this call)
+        and self._declared_arg_metas (both are identical after this call)
         - they just contain the original parameter annotations after this call, unexpanded
         - this function mostly just does checking
 
@@ -332,7 +332,7 @@ class FuncBase:
                         f"Invalid type annotation (argument {i}) of Quadrants kernel: {annotation}"
                     )
             self._arg_metas.append(ArgMetadata(annotation, param.name, param.default, optional=optional))
-            self._orig_arguments.append(ArgMetadata(annotation, param.name, param.default, optional=optional))
+            self._declared_arg_metas.append(ArgMetadata(annotation, param.name, param.default, optional=optional))
 
         self._declared_template_slot_locations: list[int] = []
         for i, arg in enumerate(self._arg_metas):

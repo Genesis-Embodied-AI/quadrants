@@ -588,7 +588,7 @@ class Kernel(FuncBase):
             return
 
         # Check original annotations only when materializing a specialization, not on cached launches.
-        for arg_meta, py_arg in zip(self._orig_arguments, py_args):
+        for arg_meta, py_arg in zip(self._declared_arg_metas, py_args):
             annotation = arg_meta.annotation
             if annotation is not template and type(annotation) is not template:
                 continue
