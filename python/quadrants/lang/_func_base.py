@@ -621,9 +621,7 @@ class FuncBase:
             launch_ctx_buffer[_FLOAT].append((index, float(v)))
             return 1, False
         if needed_arg_type_id in primitive_types.integer_type_ids:
-            if isinstance(v, np.bool_):
-                v = bool(v)
-            if not isinstance(v, (int, np.integer)):
+            if not isinstance(v, (int, np.integer, np.bool_)):
                 raise QuadrantsRuntimeTypeError.get((index,), needed_arg_type.to_string(), provided_arg_type)
             v = int(v)
             if is_signed(cook_dtype(needed_arg_type)):
