@@ -279,6 +279,7 @@ def _infer_dataclass_runtime_member_types(
     for name, is_final in field_names_and_final:
         member = getattr(dataclass_instance, name)
         if is_final:
+            # Final fields need validation on each inference call, so their schemas cannot be reused unconditionally.
             needs_member_check = True
             member_type = validate_final_field_and_cache_mem_spec_sig(
                 member, final_non_frozen_path, name, final_value_mem_spec_sig_by_value_id
@@ -364,6 +365,7 @@ def cached_infer_dataclass_schema(
         _schema_by_dataclass_instance_then_compiler_settings_and_ancestor_path.get(dataclass_instance)
     )
     # Numeric defaults affect member types, debug affects diagnostics, and ancestor paths affect Final validation.
+    # Including debug lets cached deferred errors retain the diagnostic detail appropriate to that setting.
     compiler_settings_and_ancestor_path = (
         id(runtime.default_ip),
         id(runtime.default_fp),
@@ -405,8 +407,6 @@ def cached_infer_dataclass_schema(
         }
         schema = create_dataclass_schema(dataclass_type, fields, needs_member_check, has_deferred_error)
         _schema_by_dataclass_type_and_member_types[dataclass_type_and_member_types] = schema
-    # Deferred descriptions are reusable because debug is part of the instance-cache key.
-    # Final-bearing paths still require validation.
     schema_to_cache = None
     if not needs_member_check:
         schema_to_cache = schema
