@@ -24,7 +24,7 @@ Functions
 Module Contents
 ---------------
 
-.. py:class:: Struct(*args, **kwargs)
+.. py:class:: Struct(*args: Any, **kwargs: Any)
 
    The Struct type class.
 
@@ -54,6 +54,8 @@ Module Contents
 
 
    .. py:property:: keys
+      :type: list[str]
+
 
       Returns the list of member names in string format.
 
@@ -66,12 +68,18 @@ Module Contents
 
 
    .. py:property:: entries
+      :type: dict[str, Any]
+
 
 
    .. py:property:: methods
+      :type: dict[str, collections.abc.Callable[..., Any]]
+
 
 
    .. py:property:: items
+      :type: collections.abc.ItemsView[str, Any]
+
 
       Returns the items in this struct.
 
@@ -83,7 +91,7 @@ Module Contents
           dict_items([('center', 2), ('radius', 1.0)])
 
 
-   .. py:method:: to_dict(include_methods=False, include_ndim=False)
+   .. py:method:: to_dict(include_methods: bool = False, include_ndim: bool = False) -> dict[str, Any]
 
       Converts the Struct to a dictionary.
 
@@ -96,7 +104,7 @@ Module Contents
 
 
 
-   .. py:method:: field(members, methods={}, shape=None, name='<Struct>', offset=None, needs_grad=False, needs_dual=False, layout=Layout.AOS)
+   .. py:method:: field(members: dict[str, Any], methods: dict[str, collections.abc.Callable[..., Any]] = {}, shape: int | collections.abc.Sequence[int] | None = None, name: str = '<Struct>', offset: int | collections.abc.Sequence[int] | None = None, needs_grad: bool = False, needs_dual: bool = False, layout: quadrants._lib.core.quadrants_python.Layout = Layout.AOS) -> StructField
       :classmethod:
 
 
@@ -143,7 +151,7 @@ Module Contents
 
 
 
-.. py:class:: StructField(field_dict, struct_methods, name=None, is_primal=True)
+.. py:class:: StructField(field_dict: dict[str, quadrants.lang.field.Field], struct_methods: dict[str, collections.abc.Callable[..., Any]], name: str | None = None, is_primal: bool = True)
 
    Bases: :py:obj:`quadrants.lang.field.Field`
 
@@ -184,6 +192,8 @@ Module Contents
 
 
    .. py:property:: keys
+      :type: list[str]
+
 
       Returns the list of names of the field members.
 
@@ -196,7 +206,7 @@ Module Contents
           ['center', 'radius']
 
 
-   .. py:method:: copy_from(other)
+   .. py:method:: copy_from(other: StructField) -> None
 
       Copies all elements from another field.
 
@@ -207,7 +217,7 @@ Module Contents
 
 
 
-   .. py:method:: fill(val)
+   .. py:method:: fill(val: int | float) -> None
 
       Fills this struct field with a specified value.
 
@@ -216,7 +226,7 @@ Module Contents
 
 
 
-   .. py:method:: get_member_field(key)
+   .. py:method:: get_member_field(key: str) -> quadrants.lang.field.Field
 
       Creates a ScalarField using a specific field member.
 
@@ -228,7 +238,7 @@ Module Contents
 
 
 
-   .. py:method:: from_numpy(array_dict)
+   .. py:method:: from_numpy(array_dict: collections.abc.Mapping[str, Any]) -> None
 
       Copies the data from a set of `numpy.array` into this field.
 
@@ -238,7 +248,7 @@ Module Contents
 
 
 
-   .. py:method:: from_torch(array_dict)
+   .. py:method:: from_torch(array_dict: collections.abc.Mapping[str, Any]) -> None
 
       Copies the data from a set of `torch.tensor` into this field.
 
@@ -248,7 +258,7 @@ Module Contents
 
 
 
-   .. py:method:: to_numpy(*, copy=True)
+   .. py:method:: to_numpy(*, copy: bool | None = True) -> dict[str, Any]
 
       Converts the Struct field instance to a dictionary of NumPy arrays.
 
@@ -262,7 +272,7 @@ Module Contents
 
 
 
-   .. py:method:: to_torch(device=None, *, copy=True)
+   .. py:method:: to_torch(device: torch.device | str | None = None, *, copy: bool | None = True) -> dict[str, Any]
 
       Converts the Struct field instance to a dictionary of PyTorch tensors.
 
@@ -281,7 +291,7 @@ Module Contents
 
 
 
-.. py:function:: dataclass(cls)
+.. py:function:: dataclass(cls: type) -> StructType
 
    Converts a class with field annotations and methods into a quadrants struct type.
 
