@@ -636,19 +636,8 @@ class FuncBase:
             needed_arg_fields = needed_arg_type.__dataclass_fields__
             expected_type = needed_arg_type._qd_underlying_dataclass
             assert provided_arg_type is expected_type
-            # Must agree with the compile-time gate (``_rebinding_is_prevented``): ``__hash__ is not None`` alone
-            # disagrees for a ``frozen=True`` class that also hand-sets ``__hash__ = None`` (compile bakes its ``Final``
-            # fields, so launch must take the frozen plan too). The ``or`` only runs when ``__hash__ is None``.
-            is_frozen = needed_arg_type.__hash__ is not None
-            if not is_frozen:
-                params = getattr(needed_arg_type, "__dataclass_params__", None)
-                is_frozen = params is not None and (params.frozen or params.unsafe_hash)
-            # Runtime schemas can contain mutable children even when the outer dataclass is frozen. Re-read their
-            # leaves on each launch; instance identity alone cannot validate a cached launch buffer.
-            if needed_arg_type._qd_needs_member_check:
-                is_frozen = False
             idx = 0
-            if is_frozen:
+            if not needed_arg_type._qd_needs_member_check:
                 # PERF: Frozen-dataclass fast path. Uses the pre-computed field plan (which fields are active for this
                 # kernel) and the per-instance unwrapped-value cache (which eliminates getattr + _unwrap per field).
                 # Together these reduce per-launch cost from O(all_fields) with getattr/unwrap to O(active_fields) with
