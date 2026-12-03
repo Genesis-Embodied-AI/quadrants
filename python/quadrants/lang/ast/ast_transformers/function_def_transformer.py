@@ -389,8 +389,8 @@ class FunctionDefTransformer:
             launch_info.append((arg_id_vec[0], arg_idx, attr_chain))
 
         assert ctx.py_args is not None
-        for i, arg_meta in enumerate(runtime_arg_metas):
-            anno = arg_meta.annotation
+        for i, runtime_arg_meta in enumerate(runtime_arg_metas):
+            anno = runtime_arg_meta.annotation
             is_template = anno is annotations.template or isinstance(anno, annotations.template)
             is_tensor_anno = anno is _TensorClass
             if hasattr(anno, "_qd_underlying_dataclass"):
