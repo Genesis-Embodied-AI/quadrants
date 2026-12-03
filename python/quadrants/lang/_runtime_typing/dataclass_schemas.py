@@ -448,7 +448,7 @@ def infer_func_dataclass_arg_metas(
 ) -> list[ArgMetadata]:
     """Return argument metadata with inferred schemas for this function call."""
     arg_metas = list(declared_arg_metas)
-    py_objs = {meta.name: arg for meta, arg in zip(arg_metas, py_args)}
+    py_objs = {meta.name: py_arg for meta, py_arg in zip(arg_metas, py_args)}
     py_objs.update(keywords)
     for i, meta in enumerate(arg_metas):
         if meta.name not in py_objs:
