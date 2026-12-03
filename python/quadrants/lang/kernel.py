@@ -402,6 +402,17 @@ class Kernel(FuncBase):
         return self._kernel_cpp.ast_builder()
 
     @property
+    def materialized_kernels(self) -> dict[CompiledKernelKeyType, KernelCxx]:
+        """Return compiled kernels for legacy Genesis integrations."""
+        # FIXME: Remove this shim once Genesis uses _materialized_kernels.
+        warnings.warn(
+            "Kernel.materialized_kernels is deprecated; use _materialized_kernels.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        return self._materialized_kernels
+
+    @property
     def arg_metas(self) -> list[ArgMetadata]:
         """Return internal metadata for legacy Genesis integrations."""
         warnings.warn("Kernel.arg_metas is deprecated; use _arg_metas.", DeprecationWarning, stacklevel=2)
