@@ -442,8 +442,7 @@ class FunctionDefTransformer:
             return None
 
         if is_runtime_dataclass_schema(argument_type):
-            if not isinstance(data, argument_type._qd_underlying_dataclass):
-                raise QuadrantsSyntaxError(f"Argument {argument_name!r} requires {argument_type.__name__}")
+            assert type(data) is argument_type._qd_underlying_dataclass
             register_runtime_dataclass_schema(
                 ctx.kernel_compile_context.current_pass, data, argument_type, argument_name
             )
