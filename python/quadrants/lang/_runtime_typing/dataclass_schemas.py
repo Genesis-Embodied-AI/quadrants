@@ -262,7 +262,7 @@ def _infer_dataclass_runtime_member_types(
     bool,
     list[tuple[str, InferredMemberType | DeferredMemberType]],
 ]:
-    """Read members and infer their types, returning (member_types, needs_member_check, has_deferred_error, member_guards).
+    """Infer member types and return (member_types, needs_member_check, has_deferred_error, member_guards).
 
     needs_member_check means inferred types may need checking before reuse. has_deferred_error marks errors raised only
     if a member is used during compilation. member_guards records names and inferred types needing checks.

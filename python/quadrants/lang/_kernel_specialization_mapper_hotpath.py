@@ -420,10 +420,10 @@ def _build_argument_mem_spec_sig(
         # truly frozen by specifying 'unsafe_hash=True'. If a user is doing this on purpose, it makes sense to honor it.
         is_runtime_schema = hasattr(annotation, "_qd_underlying_dataclass")
         is_frozen = annotation.__hash__ is not None and (not is_runtime_schema or not annotation._qd_needs_member_check)
-        # Serve the ``_qd_mem_spec_sig`` cache only in the default (non-strict) mode: the cached mem_spec_sig is setting-independent,
-        # but the ``Final[float]`` guard below is not, and an early return would also skip the recursion that runs it on
-        # nested frozen dataclasses. A Final-bearing subtree is never served either - the write below refuses to store
-        # one, so this read falls through and re-runs validation each launch.
+        # Serve the ``_qd_mem_spec_sig`` cache only in the default (non-strict) mode: the cached mem_spec_sig is
+        # setting-independent, but the ``Final[float]`` guard below is not, and an early return would also skip the
+        # recursion that runs it on nested frozen dataclasses. A Final-bearing subtree is never served either - the
+        # write below refuses to store one, so this read falls through and re-runs validation each launch.
         #
         # Keyed by ``id(annotation)`` so a subclass extracted against different ancestor annotations caches a separate
         # mem_spec_sig per view; the stored annotation is identity-checked on read, so a metaclass-equal ancestor or a

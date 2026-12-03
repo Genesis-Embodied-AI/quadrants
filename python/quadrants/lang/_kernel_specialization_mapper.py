@@ -88,7 +88,7 @@ class KernelSpecializationMapper:
         final_value_spec_sig_by_value_id: FinalValueSpecializationSignatureCache | None = None,
     ) -> MemSpecSig:
         """Build one specialization signature per direct argument, returning them as a tuple."""
-        # Optional ndarray + None has a distinct signature: the ndarray branch otherwise reads .shape and raises on None.
+        # Optional ndarray + None has a distinct signature; the ndarray branch otherwise reads .shape and raises.
         return tuple(
             [
                 (
