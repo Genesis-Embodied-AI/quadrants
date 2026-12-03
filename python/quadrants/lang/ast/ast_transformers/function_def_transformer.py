@@ -397,6 +397,7 @@ class FunctionDefTransformer:
             anno = runtime_arg_meta.annotation
             is_template = anno is annotations.template or isinstance(anno, annotations.template)
             is_tensor_anno = anno is _TensorClass
+            # _bind_kernel_arg_or_nested_dataclass already handles this schema's array members.
             if is_runtime_dataclass_schema(anno):
                 continue
             if not (is_template or is_tensor_anno):
