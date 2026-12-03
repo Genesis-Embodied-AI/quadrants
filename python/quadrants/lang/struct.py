@@ -103,8 +103,10 @@ _
                 v = Struct(v)
             self.__entries[k] = v if in_python_scope() else impl.expr_init(v)
         self._register_members()
+        # C++ DataTypeCxx representation of the struct type; None until a type is assigned.
         self.__dtype = None
-        # Declared StructType used for runtime type inference; None for structs created without a declared type.
+        # Python StructType instance (not a Python class) describing the declared struct type for runtime inference.
+        # None for structs created without a declared type.
         self._qd_struct_type: "StructType | None" = None
 
     @property
