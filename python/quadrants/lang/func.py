@@ -118,14 +118,14 @@ class Func(FuncBase):
                         f"Omitted dataclass defaults are not supported in @qd.func. Pass {meta.name!r} explicitly."
                     )
                 continue
-            py_obj = py_arg_by_name[meta.name]
-            if isinstance(py_obj, type) and hasattr(py_obj, "_qd_underlying_dataclass"):
-                schema = py_obj
-            elif hasattr(type(py_obj), "__dataclass_fields__"):
-                schema = cached_infer_dataclass_schema(cast(DataclassInstance, py_obj), meta.name)
+            py_arg = py_arg_by_name[meta.name]
+            if isinstance(py_arg, type) and hasattr(py_arg, "_qd_underlying_dataclass"):
+                schema = py_arg
+            elif hasattr(type(py_arg), "__dataclass_fields__"):
+                schema = cached_infer_dataclass_schema(cast(DataclassInstance, py_arg), meta.name)
             elif is_dataclass_annotation(meta.annotation):
                 raise QuadrantsRuntimeTypeError(
-                    f"Argument {meta.name!r} requires a Python dataclass instance, got {type(py_obj).__name__}"
+                    f"Argument {meta.name!r} requires a Python dataclass instance, got {type(py_arg).__name__}"
                 )
             else:
                 continue
