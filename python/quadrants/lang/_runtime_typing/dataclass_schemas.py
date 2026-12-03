@@ -485,9 +485,7 @@ def use_runtime_dataclass_schemas_for_inlined_call(
             continue
         arg_metas[i] = ArgMetadata(schema, meta.name, meta.default, optional=meta.optional)
     wrapper._arg_metas = arg_metas
-    wrapper._declared_arg_metas = arg_metas
     try:
         yield
     finally:
         wrapper._arg_metas = original_arg_metas
-        wrapper._declared_arg_metas = declared_arg_metas
