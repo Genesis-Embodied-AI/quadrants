@@ -207,7 +207,7 @@ class Pruning:
         caller_func_id = ctx.func.func_id
         callee_func_id = func.wrapper.func_id  # type: ignore
         # Match positional arguments to the callee's parameter names, skipping self for bound methods.
-        # Declared metadata suffices: runtime inference changes types, but preserves parameter names and order.
+        # We only need parameter names and order, which are independent of runtime parameter types.
         callee_func: Func = node.func.ptr.wrapper  # type: ignore
         has_self = type(func) is BoundQuadrantsCallable
         self_offset = 1 if has_self else 0
