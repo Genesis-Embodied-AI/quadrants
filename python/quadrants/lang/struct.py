@@ -104,6 +104,7 @@ _
             self.__entries[k] = v if in_python_scope() else impl.expr_init(v)
         self._register_members()
         self.__dtype = None
+        # Declared StructType used for runtime type inference; None for structs created without a declared type.
         self._qd_struct_type: "StructType | None" = None
 
     @property
