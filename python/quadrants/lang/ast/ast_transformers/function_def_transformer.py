@@ -393,11 +393,12 @@ class FunctionDefTransformer:
             launch_info.append((arg_id_vec[0], arg_idx, attr_chain))
 
         assert ctx.py_args is not None
+        # Discover array members beneath template and Tensor arguments and create their kernel parameters.
         for i, runtime_arg_meta in enumerate(runtime_arg_metas):
             anno = runtime_arg_meta.annotation
             is_template = anno is annotations.template or isinstance(anno, annotations.template)
             is_tensor_anno = anno is _TensorClass
-            # _bind_kernel_arg_or_nested_dataclass already handles this schema's array members.
+            # This loop is only for template and Tensor arguments; the dataclass binder handles inferred schemas.
             if is_runtime_dataclass_schema(anno):
                 continue
             if not (is_template or is_tensor_anno):
