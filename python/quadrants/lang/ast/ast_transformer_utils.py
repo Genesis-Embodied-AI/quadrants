@@ -211,6 +211,8 @@ class KernelCompilePassContext:
         self.struct_ndarray_launch_info: list[tuple[int, int, tuple[str, ...]]] = []
         # Shared identity-based lookup for dataclass members and data-oriented runtime scalars.
         self.runtime_dataclass_members: set[tuple[int, str]] = set()
+        # Map instance IDs to schemas and diagnostic paths for member errors, None comparisons, and binding
+        # dataclasses beneath data-oriented arguments.
         self.runtime_schema_by_id: dict[int, tuple[type, str]] = {}
         self.binding_by_member: dict[tuple[int, str], MemberBinding] = {}
         # IDs of dataclass instances registered in this pass.
