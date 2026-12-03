@@ -397,7 +397,7 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">quadrants.lang.impl</span><span class="w"> </span><span class="kn">import</span> <span class="n">Program</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">quadrants.lang.kernel_arguments</span><span class="w"> </span><span class="kn">import</span> <span class="n">ArgMetadata</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">quadrants.lang.shell</span><span class="w"> </span><span class="kn">import</span> <span class="n">_shell_pop_print</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">quadrants.lang.util</span><span class="w"> </span><span class="kn">import</span> <span class="n">cook_dtype</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">quadrants.lang.util</span><span class="w"> </span><span class="kn">import</span> <span class="n">cook_dtype</span><span class="p">,</span> <span class="n">is_dataclass_instance</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">quadrants.types</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">ndarray_type</span><span class="p">,</span>
     <span class="n">primitive_types</span><span class="p">,</span>
@@ -901,9 +901,8 @@
         <span class="bp">self</span><span class="o">.</span><span class="n">runtime</span> <span class="o">=</span> <span class="n">impl</span><span class="o">.</span><span class="n">get_runtime</span><span class="p">()</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_materialized_kernels</span> <span class="o">=</span> <span class="p">{}</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_compiled_kernel_data_by_key</span> <span class="o">=</span> <span class="p">{}</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_current_launch</span> <span class="o">=</span> <span class="n">KernelLaunchContext</span><span class="p">(</span>
-            <span class="n">runtime_arg_metas</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_arg_metas</span><span class="p">,</span> <span class="n">runtime_template_slot_locations</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_declared_template_slot_locations</span>
-        <span class="p">)</span>
+        <span class="c1"># Placeholder to avoid handling an optional None; __call__ replaces it with the actual launch state.</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_current_launch</span> <span class="o">=</span> <span class="n">KernelLaunchContext</span><span class="p">()</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">src_ll_cache_observations</span> <span class="o">=</span> <span class="n">SrcLlCacheObservations</span><span class="p">()</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">fe_ll_cache_observations</span> <span class="o">=</span> <span class="n">FeLlCacheObservations</span><span class="p">()</span></div>
 
@@ -935,8 +934,6 @@
 
 <span class="sd">        Stores lookup results in current_launch for fastcache storage after compilation.</span>
 <span class="sd">        """</span>
-        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_current_launch</span><span class="o">.</span><span class="n">has_deferred_errors</span><span class="p">:</span>
-            <span class="k">return</span> <span class="kc">None</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">runtime</span><span class="o">.</span><span class="n">src_ll_cache</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">quadrants_callable</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">quadrants_callable</span><span class="o">.</span><span class="n">is_pure</span><span class="p">:</span>
             <span class="n">kernel_source_info</span><span class="p">,</span> <span class="n">_src</span> <span class="o">=</span> <span class="n">get_source_info_and_src</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">func</span><span class="p">)</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_kernel_source_info_cached</span> <span class="o">=</span> <span class="n">kernel_source_info</span>  <span class="c1"># reused by materialize / launch_kernel</span>
@@ -1040,18 +1037,15 @@
         <span class="k">if</span> <span class="n">key</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_materialized_kernels</span><span class="p">:</span>
             <span class="k">return</span>
 
-        <span class="c1"># Check original annotations only when materializing a specialization, not on cached launches.</span>
-        <span class="k">for</span> <span class="n">arg_meta</span><span class="p">,</span> <span class="n">py_arg</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_orig_arguments</span><span class="p">,</span> <span class="n">py_args</span><span class="p">):</span>
+        <span class="k">for</span> <span class="n">arg_meta</span><span class="p">,</span> <span class="n">py_arg</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_declared_arg_metas</span><span class="p">,</span> <span class="n">py_args</span><span class="p">):</span>
             <span class="n">annotation</span> <span class="o">=</span> <span class="n">arg_meta</span><span class="o">.</span><span class="n">annotation</span>
             <span class="k">if</span> <span class="n">annotation</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">template</span> <span class="ow">and</span> <span class="nb">type</span><span class="p">(</span><span class="n">annotation</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">template</span><span class="p">:</span>
                 <span class="k">continue</span>
-            <span class="k">if</span> <span class="n">dataclasses</span><span class="o">.</span><span class="n">is_dataclass</span><span class="p">(</span><span class="n">py_arg</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">py_arg</span><span class="p">,</span> <span class="nb">type</span><span class="p">):</span>
-                <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span>
+            <span class="k">if</span> <span class="n">is_dataclass_instance</span><span class="p">(</span><span class="n">py_arg</span><span class="p">):</span>
+                <span class="k">raise</span> <span class="n">QuadrantsRuntimeTypeError</span><span class="p">(</span>
                     <span class="sa">f</span><span class="s2">"Kernel </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">func</span><span class="o">.</span><span class="vm">__qualname__</span><span class="si">!r}</span><span class="s2"> parameter </span><span class="si">{</span><span class="n">arg_meta</span><span class="o">.</span><span class="n">name</span><span class="si">!r}</span><span class="s2">: passing a dataclass to a "</span>
-                    <span class="s2">"qd.Template-annotated parameter is deprecated. Use qd.RuntimeTyped or the dataclass type "</span>
-                    <span class="s2">"as the annotation instead. Dataclass member types are inferred from the arriving values."</span><span class="p">,</span>
-                    <span class="ne">DeprecationWarning</span><span class="p">,</span>
-                    <span class="n">stacklevel</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span>
+                    <span class="s2">"qd.Template-annotated parameter is unsupported. Use qd.RuntimeTyped or the dataclass type "</span>
+                    <span class="s2">"as the annotation instead. Dataclass member types are inferred from the arriving values."</span>
                 <span class="p">)</span>
 
         <span class="k">if</span> <span class="n">_kernel_coverage_enabled</span><span class="p">():</span>
@@ -1119,11 +1113,6 @@
                         <span class="p">)</span>
                     <span class="n">runtime_scalar_launch_infos</span> <span class="o">=</span> <span class="n">kernel_ctx</span><span class="o">.</span><span class="n">current_pass</span><span class="o">.</span><span class="n">runtime_scalar_launch_infos</span>
                     <span class="k">if</span> <span class="n">runtime_scalar_launch_infos</span><span class="p">:</span>
-                        <span class="c1"># The source cache hashes dotted argument paths; scalar bindings have separate native names.</span>
-                        <span class="n">pruning</span><span class="o">.</span><span class="n">fold_struct_nd_paths</span><span class="p">(</span>
-                            <span class="p">[(</span><span class="n">slot</span><span class="p">,</span> <span class="n">index</span><span class="p">,</span> <span class="n">path</span><span class="p">)</span> <span class="k">for</span> <span class="n">slot</span><span class="p">,</span> <span class="n">index</span><span class="p">,</span> <span class="n">path</span><span class="p">,</span> <span class="n">_kind</span> <span class="ow">in</span> <span class="n">runtime_scalar_launch_infos</span><span class="p">],</span>
-                            <span class="bp">self</span><span class="o">.</span><span class="n">_current_launch</span><span class="o">.</span><span class="n">runtime_arg_metas</span><span class="p">,</span>
-                        <span class="p">)</span>
                         <span class="bp">self</span><span class="o">.</span><span class="n">_runtime_scalar_launch_infos_by_compiled_kernel_key</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">runtime_scalar_launch_infos</span>
                 <span class="k">else</span><span class="p">:</span>
                     <span class="c1"># Propagate used-sets across call edges to a fixpoint (order-independent) before</span>
@@ -1350,7 +1339,7 @@
                 <span class="n">compiled_kernel_data</span> <span class="o">=</span> <span class="n">compile_result</span><span class="o">.</span><span class="n">compiled_kernel_data</span>
                 <span class="k">if</span> <span class="n">compile_result</span><span class="o">.</span><span class="n">cache_hit</span><span class="p">:</span>
                     <span class="bp">self</span><span class="o">.</span><span class="n">fe_ll_cache_observations</span><span class="o">.</span><span class="n">cache_hit</span> <span class="o">=</span> <span class="kc">True</span>
-                <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_current_launch</span><span class="o">.</span><span class="n">fast_checksum</span> <span class="ow">and</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">_current_launch</span><span class="o">.</span><span class="n">has_deferred_errors</span><span class="p">:</span>
+                <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_current_launch</span><span class="o">.</span><span class="n">fast_checksum</span><span class="p">:</span>
                     <span class="n">src_hasher</span><span class="o">.</span><span class="n">store</span><span class="p">(</span>
                         <span class="n">compile_result</span><span class="o">.</span><span class="n">cache_key</span><span class="p">,</span>
                         <span class="bp">self</span><span class="o">.</span><span class="n">_current_launch</span><span class="o">.</span><span class="n">fast_checksum</span><span class="p">,</span>
@@ -1505,7 +1494,7 @@
     <span class="k">def</span><span class="w"> </span><span class="nf">ensure_compiled</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="n">py_args</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Any</span><span class="p">,</span> <span class="o">...</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Callable</span><span class="p">,</span> <span class="nb">int</span><span class="p">,</span> <span class="n">AutodiffMode</span><span class="p">]:</span>
         <span class="k">try</span><span class="p">:</span>
             <span class="n">instance_id</span><span class="p">,</span> <span class="n">arg_mem_spec_sigs</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_mapper</span><span class="o">.</span><span class="n">build_kernel_mem_spec_sig</span><span class="p">(</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">_current_launch</span><span class="o">.</span><span class="n">raise_on_templated_floats</span><span class="p">,</span> <span class="n">py_args</span><span class="p">,</span> <span class="n">runtime_kernel</span><span class="o">=</span><span class="bp">self</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_current_launch</span><span class="o">.</span><span class="n">raise_on_templated_floats</span><span class="p">,</span> <span class="n">py_args</span><span class="p">,</span> <span class="n">kernel</span><span class="o">=</span><span class="bp">self</span>
             <span class="p">)</span>
         <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
             <span class="k">raise</span> <span class="nb">type</span><span class="p">(</span><span class="n">e</span><span class="p">)(</span><span class="sa">f</span><span class="s2">"exception while trying to ensure compiled </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">func</span><span class="si">}</span><span class="s2">:</span><span class="se">\n</span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">e</span>

@@ -397,7 +397,7 @@
 <p>A matrix is a 2-D rectangular array with scalar entries, it’s row-majored, and is aligned continuously. We
 recommend only use matrix with no more than 32 elements for efficiency considerations.</p>
 <p>Note: in quadrants a matrix is strictly two-dimensional and only stores scalars.</p>
-<p>Runtime type inference assumes the shape and recorded <code class="docutils literal notranslate"><span class="pre">dtype</span></code> remain fixed when element values change.</p>
+<p>Subclasses must preserve the shape and recorded <code class="docutils literal notranslate"><span class="pre">dtype</span></code> when element values change.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -1078,7 +1078,7 @@ entry is equal to <cite>xi*yj</cite>.</p>
 <span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">quadrants.lang.matrix.</span></span><span class="sig-name descname"><span class="pre">Vector</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">arr</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dt</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/quadrants/lang/matrix.html#Vector"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.matrix.Vector" title="Link to this definition">#</a></dt>
 <dd><p>Bases: <a class="reference internal" href="#quadrants.lang.matrix.Matrix" title="quadrants.lang.matrix.Matrix"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Matrix</span></code></a></p>
 <p>A vector of scalar elements.</p>
-<p>Runtime type inference assumes the shape and recorded <code class="docutils literal notranslate"><span class="pre">dtype</span></code> remain fixed when element values change.</p>
+<p>Subclasses must preserve the shape and recorded <code class="docutils literal notranslate"><span class="pre">dtype</span></code> when element values change.</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="quadrants.lang.matrix.Vector.get_shape">
 <span class="sig-name descname"><span class="pre">get_shape</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/quadrants/lang/matrix.html#Vector.get_shape"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.matrix.Vector.get_shape" title="Link to this definition">#</a></dt>

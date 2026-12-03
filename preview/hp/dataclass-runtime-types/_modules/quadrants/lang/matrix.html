@@ -558,7 +558,7 @@
 
 <span class="sd">    Note: in quadrants a matrix is strictly two-dimensional and only stores scalars.</span>
 
-<span class="sd">    Runtime type inference assumes the shape and recorded ``dtype`` remain fixed when element values change.</span>
+<span class="sd">    Subclasses must preserve the shape and recorded ``dtype`` when element values change.</span>
 
 <span class="sd">    Args:</span>
 <span class="sd">        arr (Union[list, tuple, np.ndarray]): the initial values of a matrix.</span>
@@ -1653,7 +1653,7 @@
 <span class="k">class</span><span class="w"> </span><span class="nc">Vector</span><span class="p">(</span><span class="n">Matrix</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""A vector of scalar elements.</span>
 
-<span class="sd">    Runtime type inference assumes the shape and recorded ``dtype`` remain fixed when element values change.</span>
+<span class="sd">    Subclasses must preserve the shape and recorded ``dtype`` when element values change.</span>
 <span class="sd">    """</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">arr</span><span class="p">,</span> <span class="n">dt</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
