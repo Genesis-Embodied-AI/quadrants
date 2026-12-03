@@ -16,7 +16,7 @@ MEM_SPEC_SIG = SpecSigTarget.MEMORY
 
 if TYPE_CHECKING:
     from quadrants.lang._runtime_typing.types import (
-        FinalValueSpecializationSignatureCache,
+        FinalValueMemorySpecializationSignatureCache,
     )
 
 # Separate constants that Python considers equal, such as True, 1, and an IntEnum member.
@@ -72,14 +72,18 @@ def get_final_value_spec_sig(value: Any, spec_sig_target: SpecSigTarget) -> tupl
     return (_SCALAR_KEY_TAG, cls.__module__, cls.__qualname__, value)
 
 
-def cached_get_final_value_spec_sig(
-    value: object, final_value_spec_sig_by_value_id: "FinalValueSpecializationSignatureCache | None"
+def cached_get_final_value_mem_spec_sig(
+    value: object, final_value_mem_spec_sig_by_value_id: "FinalValueMemorySpecializationSignatureCache | None"
 ) -> tuple[Any, ...]:
     """Return a cached Final-value specialization signature, or validate, build, and cache it for this kernel call."""
-    cached = final_value_spec_sig_by_value_id.get(id(value)) if final_value_spec_sig_by_value_id is not None else None
+    cached = (
+        final_value_mem_spec_sig_by_value_id.get(id(value))
+        if final_value_mem_spec_sig_by_value_id is not None
+        else None
+    )
     if cached is not None and cached[0] is value:
         return cached[1]
     specialization_signature = get_final_value_spec_sig(value, spec_sig_target=MEM_SPEC_SIG)
-    if final_value_spec_sig_by_value_id is not None:
-        final_value_spec_sig_by_value_id[id(value)] = (value, specialization_signature)
+    if final_value_mem_spec_sig_by_value_id is not None:
+        final_value_mem_spec_sig_by_value_id[id(value)] = (value, specialization_signature)
     return specialization_signature

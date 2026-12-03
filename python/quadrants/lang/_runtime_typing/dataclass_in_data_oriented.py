@@ -7,7 +7,7 @@ from quadrants.lang._runtime_typing.dataclass_schemas import (
     cached_infer_dataclass_schema,
 )
 from quadrants.lang._runtime_typing.types import (
-    FinalValueSpecializationSignatureCache,
+    FinalValueMemorySpecializationSignatureCache,
     RuntimeDataclassSchema,
 )
 from quadrants.lang._weak_identity_cache import WeakIdentityCache
@@ -72,7 +72,7 @@ def collect_dataclass_schemas_in_data_oriented_args(
     args: tuple[Any, ...],
     arg_metas: list[ArgMetadata],
     template_slots: list[int],
-    final_value_spec_sig_by_value_id: FinalValueSpecializationSignatureCache | None = None,
+    final_value_mem_spec_sig_by_value_id: FinalValueMemorySpecializationSignatureCache | None = None,
 ) -> list[tuple[int, tuple[str, ...], type[RuntimeDataclassSchema]]]:
     """Collect inferred schemas for dataclasses reached through data-oriented arguments."""
     # Schemas for this launch, paired with argument indices and member paths.
@@ -90,7 +90,7 @@ def collect_dataclass_schemas_in_data_oriented_args(
             schema = cached_infer_dataclass_schema(
                 outermost_dataclass,
                 ".".join((arg_metas[index].name, *path)),
-                final_value_spec_sig_by_value_id=final_value_spec_sig_by_value_id,
+                final_value_mem_spec_sig_by_value_id=final_value_mem_spec_sig_by_value_id,
             )
             launch_arg_schemas.append((index, path, schema))
     return launch_arg_schemas

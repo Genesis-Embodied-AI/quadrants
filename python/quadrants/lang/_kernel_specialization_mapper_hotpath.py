@@ -41,7 +41,9 @@ from quadrants._tensor import (
 )
 from quadrants._tensor_wrapper import _TENSOR_WRAPPER_TYPES
 from quadrants._tensor_wrapper import Tensor as _TensorClass
-from quadrants.lang._final.final_constant_values import cached_get_final_value_spec_sig
+from quadrants.lang._final.final_constant_values import (
+    cached_get_final_value_mem_spec_sig,
+)
 from quadrants.lang._final.final_dataclass_fields import (
     final_field_names,
     subtree_has_final_fields,
@@ -50,9 +52,9 @@ from quadrants.lang._name_utils import create_flat_name
 from quadrants.lang._ndarray import Ndarray
 from quadrants.lang._runtime_typing.types import (
     DeferredMemberType,
-    FinalValueSpecializationSignatureCache,
+    FinalValueMemorySpecializationSignatureCache,
+    RuntimeDataclassMemorySpecializationSignature,
     RuntimeDataclassSchema,
-    RuntimeDataclassSpecializationSignature,
 )
 from quadrants.lang.any_array import AnyArray
 from quadrants.lang.buffer_view import BufferView as BufferViewInstance
@@ -236,7 +238,7 @@ def _build_argument_mem_spec_sig(
     arg: Any,
     annotation: AnnotationType,
     arg_name: str,
-    final_value_spec_sig_by_value_id: FinalValueSpecializationSignatureCache | None = None,
+    final_value_mem_spec_sig_by_value_id: FinalValueMemorySpecializationSignatureCache | None = None,
 ) -> Any:
     # ``qd.Tensor`` wrappers passed as struct fields. Top-level kernel-arg unwrap in ``Kernel.__call__`` covers direct
     # args, but the dataclass-field recursion at the bottom of this function walks struct attributes via raw
@@ -461,7 +463,7 @@ def _build_argument_mem_spec_sig(
                         )
                     # Memory signatures distinguish enum classes by object identity.
                     member_mem_spec_sigs.append(
-                        cached_get_final_value_spec_sig(field_value, final_value_spec_sig_by_value_id)
+                        cached_get_final_value_mem_spec_sig(field_value, final_value_mem_spec_sig_by_value_id)
                     )
                 else:
                     member_mem_spec_sigs.append(
@@ -470,7 +472,7 @@ def _build_argument_mem_spec_sig(
                             field_value,
                             field.type,
                             create_flat_name(arg_name, field.name),
-                            final_value_spec_sig_by_value_id,
+                            final_value_mem_spec_sig_by_value_id,
                         )
                     )
             mem_spec_sig = tuple(member_mem_spec_sigs)
@@ -482,14 +484,14 @@ def _build_argument_mem_spec_sig(
                         getattr(arg, field.name),
                         field.type,
                         create_flat_name(arg_name, field.name),
-                        final_value_spec_sig_by_value_id,
+                        final_value_mem_spec_sig_by_value_id,
                     )
                     for field in dataclass_fields.values()
                     if field._field_type is _FIELD
                 ]
             )
         if is_runtime_schema:
-            mem_spec_sig = RuntimeDataclassSpecializationSignature(
+            mem_spec_sig = RuntimeDataclassMemorySpecializationSignature(
                 mem_spec_sig, cast(type[RuntimeDataclassSchema], annotation)
             )
         # Store the cache only for a ``Final``-free subtree; a Final-bearing one must revalidate every launch, so we

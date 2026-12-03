@@ -21,7 +21,7 @@ if TYPE_CHECKING:
 
     from quadrants.lang._runtime_typing.types import (
         DeferredMemberType,
-        FinalValueSpecializationSignatureCache,
+        FinalValueMemorySpecializationSignatureCache,
     )
 
 # typing.Final is a marker object, not an ordinary Python class like int.
@@ -41,11 +41,11 @@ if TYPE_CHECKING:
 _FINAL_MARKER = typing.cast("_SpecialForm", typing.Final)
 
 
-def validate_final_field_and_cache_spec_sig(
+def validate_final_field_and_cache_mem_spec_sig(
     py_obj: object,
     non_frozen_ancestor_path: str | None,
     name: str,
-    final_value_spec_sig_by_value_id: "FinalValueSpecializationSignatureCache | None" = None,
+    final_value_mem_spec_sig_by_value_id: "FinalValueMemorySpecializationSignatureCache | None" = None,
 ) -> "_SpecialForm | DeferredMemberType":
     """Validate a Final field and cache its value's specialization signature when a cache is supplied.
 
@@ -56,7 +56,7 @@ def validate_final_field_and_cache_spec_sig(
         non_frozen_ancestor_path: Dotted path from a reassignable dataclass to the dataclass containing this field,
             such as "State.config". None means no reassignable dataclass was found on the path.
         name: The field's name as a string, such as "count", used in error messages.
-        final_value_spec_sig_by_value_id: Optional cache shared within the current kernel call,
+        final_value_mem_spec_sig_by_value_id: Optional cache shared within the current kernel call,
             mapping id(py_obj) to (py_obj, specialization_signature). Stores computed specialization signatures for
             reuse later in the call.
             Only successfully validated objects are cached. Passing the cache lets validation and compiled-kernel
@@ -73,8 +73,8 @@ def validate_final_field_and_cache_spec_sig(
         )
     try:
         spec_sig = get_final_value_spec_sig(py_obj, spec_sig_target=MEM_SPEC_SIG)
-        if final_value_spec_sig_by_value_id is not None:
-            final_value_spec_sig_by_value_id[id(py_obj)] = (py_obj, spec_sig)
+        if final_value_mem_spec_sig_by_value_id is not None:
+            final_value_mem_spec_sig_by_value_id[id(py_obj)] = (py_obj, spec_sig)
     except TypeError as error:
         return create_deferred_member_type_for_invalid_dataclass_member(TypeError, str(error), py_obj)
     # A schema needs only the marker; the specialization signature and compiler retain the actual value and its type.

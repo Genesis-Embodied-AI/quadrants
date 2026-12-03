@@ -96,7 +96,7 @@ def create_dataclass_schema(
 
 
 # Object identity maps to the retained object and its type-tagged Final specialization signature.
-FinalValueSpecializationSignatureCache: TypeAlias = dict[int, tuple[Any, tuple[Any, ...]]]
+FinalValueMemorySpecializationSignatureCache: TypeAlias = dict[int, tuple[Any, tuple[Any, ...]]]
 
 InferredMemberType: TypeAlias = (
     type | DataTypeCxx | ndarray_type.NdarrayType | buffer_view_type.BufferViewType | MatrixType | StructType
@@ -184,7 +184,7 @@ class SchemaNeedingMemberChecks:
         return True
 
 
-class RuntimeDataclassSpecializationSignature(tuple[Any, ...]):
+class RuntimeDataclassMemorySpecializationSignature(tuple[Any, ...]):
     """Represent one dataclass argument's specialization signature for in-memory kernel selection.
 
     The tuple's field signatures and the attached schema's inferred type signature jointly determine hashing and
@@ -195,7 +195,7 @@ class RuntimeDataclassSpecializationSignature(tuple[Any, ...]):
 
     def __new__(
         cls, field_specialization_signatures: tuple[Any, ...], schema: type[RuntimeDataclassSchema]
-    ) -> "RuntimeDataclassSpecializationSignature":
+    ) -> "RuntimeDataclassMemorySpecializationSignature":
         """Attach the inferred schema to the field specialization signatures."""
         result = super().__new__(cls, field_specialization_signatures)
         result.schema = schema

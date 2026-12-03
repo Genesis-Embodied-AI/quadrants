@@ -4,10 +4,12 @@ from weakref import ReferenceType, WeakKeyDictionary
 
 from quadrants.lang import impl
 from quadrants.lang._runtime_typing.specialization_signatures import (
-    build_nested_dataclass_specialization_signatures,
+    build_nested_dataclass_mem_spec_sigs,
     update_kernel_dataclass_metadata,
 )
-from quadrants.lang._runtime_typing.types import FinalValueSpecializationSignatureCache
+from quadrants.lang._runtime_typing.types import (
+    FinalValueMemorySpecializationSignatureCache,
+)
 from quadrants.lang.impl import Program
 from quadrants.lang.kernel_arguments import ArgMetadata
 from quadrants.lang.util import is_data_oriented
@@ -85,7 +87,7 @@ class KernelSpecializationMapper:
         self,
         raise_on_templated_floats: bool,
         py_args: tuple[Any, ...],
-        final_value_spec_sig_by_value_id: FinalValueSpecializationSignatureCache | None = None,
+        final_value_mem_spec_sig_by_value_id: FinalValueMemorySpecializationSignatureCache | None = None,
     ) -> MemSpecSig:
         """Build one specialization signature per direct argument, returning them as a tuple."""
         # Optional ndarray + None has a distinct signature; the ndarray branch otherwise reads .shape and raises.
@@ -101,7 +103,7 @@ class KernelSpecializationMapper:
                         py_arg,
                         kernel_arg.annotation,
                         kernel_arg.name,
-                        final_value_spec_sig_by_value_id,
+                        final_value_mem_spec_sig_by_value_id,
                     )
                 )
                 for py_arg, kernel_arg in zip(py_args, self.mapper_current_launch.runtime_arg_metas)
@@ -112,7 +114,7 @@ class KernelSpecializationMapper:
         self,
         raise_on_templated_floats: bool,
         args: tuple[Any, ...],
-        final_value_spec_sig_by_value_id: FinalValueSpecializationSignatureCache | None = None,
+        final_value_mem_spec_sig_by_value_id: FinalValueMemorySpecializationSignatureCache | None = None,
         runtime_kernel: "Kernel | None" = None,
     ) -> tuple[int, MemSpecSig]:
         """Find or assign a specialization for the whole kernel call.
@@ -181,7 +183,9 @@ class KernelSpecializationMapper:
         cache_disabled = self._args_have_final_fields
         if self.is_kernel:
             assert runtime_kernel is not None
-            final_value_spec_sig_by_value_id, cache_disabled = update_kernel_dataclass_metadata(runtime_kernel, args)
+            final_value_mem_spec_sig_by_value_id, cache_disabled = update_kernel_dataclass_metadata(
+                runtime_kernel, args
+            )
             arg_metas = runtime_kernel._current_launch.runtime_arg_metas
             runtime_template_slot_locations = runtime_kernel._current_launch.runtime_template_slot_locations
 
@@ -192,12 +196,12 @@ class KernelSpecializationMapper:
                 self._args_have_final_fields = args_have_final_fields
             cache_disabled = args_have_final_fields
 
-        nested_signatures, launch_arg_schemas, has_deferred_errors = build_nested_dataclass_specialization_signatures(
+        nested_signatures, launch_arg_schemas, has_deferred_errors = build_nested_dataclass_mem_spec_sigs(
             raise_on_templated_floats,
             args,
             arg_metas,
             runtime_template_slot_locations,
-            final_value_spec_sig_by_value_id,
+            final_value_mem_spec_sig_by_value_id,
         )
         # Reuse nested schemas only when their member types need no checks between launches.
         cache_disabled |= any(schema._qd_needs_member_check for _, _, schema in launch_arg_schemas)
@@ -210,7 +214,7 @@ class KernelSpecializationMapper:
             arg_metas, runtime_template_slot_locations, cache_disabled, has_deferred_errors, launch_arg_schemas
         )
         specialization_signature = (
-            self._build_argument_mem_spec_sigs(raise_on_templated_floats, args, final_value_spec_sig_by_value_id)
+            self._build_argument_mem_spec_sigs(raise_on_templated_floats, args, final_value_mem_spec_sig_by_value_id)
             + (cached_get_container_alias_key(args),)
             + nested_signatures
         )

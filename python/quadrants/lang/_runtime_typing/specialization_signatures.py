@@ -12,7 +12,7 @@ from quadrants.lang._runtime_typing.dataclass_schemas import (
     infer_kernel_dataclass_arg_types,
 )
 from quadrants.lang._runtime_typing.types import (
-    FinalValueSpecializationSignatureCache,
+    FinalValueMemorySpecializationSignatureCache,
     is_runtime_dataclass_schema,
 )
 from quadrants.lang.kernel_arguments import ArgMetadata
@@ -25,12 +25,12 @@ if TYPE_CHECKING:
 
 def update_kernel_dataclass_metadata(
     kernel: "Kernel", py_objs: tuple[Any, ...]
-) -> tuple[FinalValueSpecializationSignatureCache, bool | None]:
+) -> tuple[FinalValueMemorySpecializationSignatureCache, bool | None]:
     """Update kernel argument metadata and return the Final-value cache and initial mapping-cache policy."""
     # Per-launch cache: id(value) -> (value, specialization signature); retain the value to verify its identity.
-    final_value_spec_sig_by_value_id: FinalValueSpecializationSignatureCache = {}
+    final_value_mem_spec_sig_by_value_id: FinalValueMemorySpecializationSignatureCache = {}
     kernel._current_launch.runtime_arg_metas = infer_kernel_dataclass_arg_types(
-        kernel._orig_arguments, py_objs, final_value_spec_sig_by_value_id
+        kernel._orig_arguments, py_objs, final_value_mem_spec_sig_by_value_id
     )
     has_deferred_error = False
     unstable = False
@@ -46,19 +46,19 @@ def update_kernel_dataclass_metadata(
         if not is_runtime_dataclass_schema(kernel._current_launch.runtime_arg_metas[i].annotation)
     ]
     # A dataclass's member types can change without changing the identity of the outer object.
-    return final_value_spec_sig_by_value_id, unstable or None
+    return final_value_mem_spec_sig_by_value_id, unstable or None
 
 
-def build_nested_dataclass_specialization_signatures(
+def build_nested_dataclass_mem_spec_sigs(
     raise_on_templated_floats: bool,
     py_args: tuple[Any, ...],
     arg_metas: list[ArgMetadata],
     runtime_template_slot_locations: list[int],
-    final_value_spec_sig_by_value_id: FinalValueSpecializationSignatureCache | None,
+    final_value_mem_spec_sig_by_value_id: FinalValueMemorySpecializationSignatureCache | None,
 ) -> tuple[tuple[tuple[int, tuple[str, ...], Any], ...], "LaunchArgSchemas", bool]:
     """Return nested dataclass specialization signatures, their schemas, and whether any schema has deferred errors."""
     launch_arg_schemas = collect_dataclass_schemas_in_data_oriented_args(
-        py_args, arg_metas, runtime_template_slot_locations, final_value_spec_sig_by_value_id
+        py_args, arg_metas, runtime_template_slot_locations, final_value_mem_spec_sig_by_value_id
     )
     has_deferred_errors = any(schema._qd_has_deferred_errors for _, _, schema in launch_arg_schemas)
     nested_signatures = tuple(
@@ -70,7 +70,7 @@ def build_nested_dataclass_specialization_signatures(
                 get_member_at_path(py_args[index], path),
                 schema,
                 ".".join((arg_metas[index].name, *path)),
-                final_value_spec_sig_by_value_id,
+                final_value_mem_spec_sig_by_value_id,
             ),
         )
         for index, path, schema in launch_arg_schemas
