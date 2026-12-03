@@ -13,6 +13,7 @@ warnings.warn(
 )
 
 
+# FIXME: Remove this compatibility shim once Genesis has been updated to stop monkey patching TemplateMapper.
 class TemplateMapper(KernelSpecializationMapper):
     """Create a kernel mapper for Genesis's legacy reset hook."""
 
