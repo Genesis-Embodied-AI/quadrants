@@ -118,7 +118,7 @@ def test_alternating_dataclass_and_data_oriented_template_positions() -> None:
 
 @test_utils.test(arch=qd.cpu)
 def test_unused_deferred_members_reuse_mapper_metadata(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    """Reuse metadata with unused deferred errors while preserving diagnostics and offline-cache restrictions."""
+    """Reuse mapper metadata and fastcache with unused deferred errors while still rejecting used invalid members."""
     qd.init(arch=qd.cpu, offline_cache=True, offline_cache_file_path=str(tmp_path))
 
     @dataclass(frozen=True)
@@ -141,6 +141,7 @@ def test_unused_deferred_members_reuse_mapper_metadata(monkeypatch: pytest.Monke
     mapper = run._primal._mapper
     assert mapper._mapping_cache
     assert run._primal._current_launch.has_deferred_errors
+    assert run._primal.src_ll_cache_observations.cache_stored
 
     def reject_inference(*args: object, **kwargs: object) -> typing.NoReturn:
         raise AssertionError("mapper cache should skip inference")
@@ -151,13 +152,19 @@ def test_unused_deferred_members_reuse_mapper_metadata(monkeypatch: pytest.Monke
         run(state)
         assert output[0] == 2
         assert run._primal._current_launch.has_deferred_errors
-        assert not run._primal.src_ll_cache_observations.cache_stored
         assert not run._primal.src_ll_cache_observations.cache_loaded
 
     for _ in range(2):
         with pytest.raises(Exception, match="unused"):
             invalid(state)
     assert invalid._primal._mapper._mapping_cache
+
+    qd.init(arch=qd.cpu, offline_cache=True, offline_cache_file_path=str(tmp_path))
+    output = qd.ndarray(qd.i32, shape=1)
+    output[0] = 7
+    run(State(output, set()))
+    assert output[0] == 8
+    assert run._primal.src_ll_cache_observations.cache_loaded
 
 
 @pytest.mark.parametrize("frozen", [False, True])

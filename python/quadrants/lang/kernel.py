@@ -488,8 +488,6 @@ class Kernel(FuncBase):
 
         Stores lookup results in current_launch for fastcache storage after compilation.
         """
-        if self._current_launch.has_deferred_errors:
-            return None
         if self.runtime.src_ll_cache and self.quadrants_callable and self.quadrants_callable.is_pure:
             kernel_source_info, _src = get_source_info_and_src(self.func)
             self._kernel_source_info_cached = kernel_source_info  # reused by materialize / launch_kernel
@@ -898,7 +896,7 @@ class Kernel(FuncBase):
                 compiled_kernel_data = compile_result.compiled_kernel_data
                 if compile_result.cache_hit:
                     self.fe_ll_cache_observations.cache_hit = True
-                if self._current_launch.fast_checksum and not self._current_launch.has_deferred_errors:
+                if self._current_launch.fast_checksum:
                     src_hasher.store(
                         compile_result.cache_key,
                         self._current_launch.fast_checksum,
