@@ -238,11 +238,7 @@ class FunctionDefTransformer:
 
     @staticmethod
     def _transform_as_kernel(ctx: FuncCompilePassContext, node: ast.FunctionDef, args: ast.arguments) -> None:
-        arg_metas = (
-            ctx.kernel_compile_context.current_kernel._current_launch.runtime_arg_metas
-            if ctx.is_kernel
-            else ctx.func._arg_metas
-        )
+        arg_metas = ctx.runtime_arg_metas
         assert ctx.func is not None
         assert ctx.arg_mem_spec_sigs is not None
         if node.returns is not None:
@@ -305,11 +301,7 @@ class FunctionDefTransformer:
         from quadrants.lang._pruning import Pruning  # pylint: disable=C0415
         from quadrants.lang.util import cook_dtype  # pylint: disable=C0415
 
-        arg_metas = (
-            ctx.kernel_compile_context.current_kernel._current_launch.runtime_arg_metas
-            if ctx.is_kernel
-            else ctx.func._arg_metas
-        )
+        arg_metas = ctx.runtime_arg_metas
         cache = ctx.kernel_compile_context.current_pass.ndarray_to_any_array
         launch_info = ctx.kernel_compile_context.current_pass.struct_ndarray_launch_info
         pruning = ctx.kernel_compile_context.pruning
@@ -578,7 +570,7 @@ class FunctionDefTransformer:
         assert isinstance(ctx.func, Func)
         assert ctx.py_args is not None
         for py_arg_i, py_arg in enumerate(ctx.py_args):
-            argument = ctx.func._arg_metas[py_arg_i]
+            argument = ctx.runtime_arg_metas[py_arg_i]
             FunctionDefTransformer._transform_func_arg(ctx, argument.name, argument.annotation, py_arg)
 
     @staticmethod

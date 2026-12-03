@@ -215,7 +215,7 @@ class Pruning:
         for arg_id, arg in enumerate(node_args):
             if type(arg) in {Name}:
                 caller_arg_name = arg.id  # type: ignore
-                callee_param_name = callee_func._arg_metas[arg_id + self_offset].name  # type: ignore
+                callee_param_name = callee_func._declared_arg_metas[arg_id + self_offset].name  # type: ignore
                 edge.pairs.append((caller_arg_name, callee_param_name))
                 if caller_arg_name.startswith("__qd_"):
                     edge.positional_map.setdefault(caller_arg_name, []).append(callee_param_name)
@@ -227,7 +227,7 @@ class Pruning:
             if flat is not None:
                 caller_flat, root_id = flat
                 if not root_id.startswith("__qd_"):
-                    callee_param_name = callee_func._arg_metas[arg_id + self_offset].name  # type: ignore
+                    callee_param_name = callee_func._declared_arg_metas[arg_id + self_offset].name  # type: ignore
                     edge.chain_pairs.append((callee_param_name, caller_flat))
         # For keywords we don't need the callee metas (whose ordering need not match ours): the
         # callee's parameter name is available directly from our own keyword node.

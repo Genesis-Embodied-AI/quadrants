@@ -6,6 +6,9 @@ from quadrants._lib.core.quadrants_python import (
 )
 from quadrants._lib.core.quadrants_python import FunctionKey
 from quadrants.lang import impl, ops
+from quadrants.lang._runtime_typing.dataclass_schemas import (
+    infer_func_dataclass_arg_metas,
+)
 from quadrants.lang.any_array import AnyArray
 from quadrants.lang.ast import (
     transform_tree,
@@ -16,6 +19,7 @@ from quadrants.lang.exception import (
     QuadrantsTypeError,
 )
 from quadrants.lang.expr import Expr
+from quadrants.lang.kernel_arguments import ArgMetadata
 from quadrants.lang.matrix import MatrixType
 from quadrants.lang.struct import StructType
 from quadrants.types import (
@@ -56,6 +60,9 @@ class Func(FuncBase):
         runtime = impl.get_runtime()
         kernel_compile_context = runtime._current_kernel_compile_context
         current_kernel = kernel_compile_context.current_kernel if kernel_compile_context is not None else None
+        runtime_arg_metas = (
+            infer_func_dataclass_arg_metas(self._declared_arg_metas, py_args, kwargs) if impl.inside_kernel() else None
+        )
         py_args = self.fuse_args(
             is_func=True,
             is_pyfunc=self.pyfunc,
@@ -69,6 +76,7 @@ class Func(FuncBase):
                 raise QuadrantsSyntaxError("Quadrants functions cannot be called from Python-scope.")
             return self.func(*py_args)
 
+        assert runtime_arg_metas is not None
         assert current_kernel is not None
         assert kernel_compile_context is not None
         if self.is_real_function:
@@ -79,13 +87,14 @@ class Func(FuncBase):
             )
             key = FunctionKey(self.func.__name__, self.func_id, instance_id)
             if key.instance_id not in self.compiled:
-                self.do_compile(key=key, args=py_args, arg_mem_spec_sigs=arg_mem_spec_sigs)
-            return self.func_call_rvalue(key=key, args=py_args)
+                self.do_compile(key, py_args, arg_mem_spec_sigs, runtime_arg_metas)
+            return self.func_call_rvalue(key, py_args, runtime_arg_metas)
         tree, ctx = self.get_tree_and_ctx(
             is_kernel=False,
             py_args=py_args,
             ast_builder=current_kernel.ast_builder(),
             is_real_function=self.is_real_function,
+            runtime_arg_metas=runtime_arg_metas,
         )
 
         ret = transform_tree(tree, ctx)
@@ -95,12 +104,12 @@ class Func(FuncBase):
 
         return ret
 
-    def func_call_rvalue(self, key: FunctionKey, args: tuple[Any, ...]) -> Any:
+    def func_call_rvalue(self, key: FunctionKey, args: tuple[Any, ...], runtime_arg_metas: list[ArgMetadata]) -> Any:
         # Skip the template args, e.g., |self|
         assert self.is_real_function
         non_template_args = []
         dbg_info = _qd_core.DebugInfo(impl.get_runtime().get_current_src_info())
-        for i, kernel_arg in enumerate(self._arg_metas):
+        for i, kernel_arg in enumerate(runtime_arg_metas):
             anno = kernel_arg.annotation
             if anno is not Template and type(anno) is not template:
                 if id(anno) in primitive_types.type_ids:
@@ -137,7 +146,13 @@ class Func(FuncBase):
             return ret[0]
         return tuple(ret)
 
-    def do_compile(self, key: FunctionKey, args: tuple[Any, ...], arg_mem_spec_sigs: tuple[Any, ...]) -> None:
+    def do_compile(
+        self,
+        key: FunctionKey,
+        args: tuple[Any, ...],
+        arg_mem_spec_sigs: tuple[Any, ...],
+        runtime_arg_metas: list[ArgMetadata],
+    ) -> None:
         """
         only for real func
         """
@@ -146,6 +161,7 @@ class Func(FuncBase):
             py_args=args,
             arg_mem_spec_sigs=arg_mem_spec_sigs,
             is_real_function=self.is_real_function,
+            runtime_arg_metas=runtime_arg_metas,
         )
         fn = impl.get_runtime().prog.create_function(key)
 
