@@ -3,7 +3,7 @@ import os
 import traceback
 import types
 import warnings
-from typing import Any, ClassVar, Protocol, TypeGuard
+from typing import TYPE_CHECKING, Any, ClassVar, Protocol, TypeGuard
 
 import numpy as np
 from colorama import Fore, Style
@@ -27,6 +27,9 @@ from quadrants.types.primitive_types import (
     u32,
     u64,
 )
+
+if TYPE_CHECKING:
+    from quadrants.lang._runtime_typing.types import DataclassInstance
 
 MAP_TYPE_IDS = {id(dtype): dtype for dtype in all_types}
 
@@ -363,7 +366,7 @@ def uses_template_primitives(obj: Any) -> bool:
     return True
 
 
-def is_dataclass_instance(obj: Any) -> bool:
+def is_dataclass_instance(obj: Any) -> TypeGuard["DataclassInstance"]:
     """Recognize a dataclass instance, excluding class objects.
 
     Direct class-dictionary lookup avoids the metaclass recursion that dataclasses.is_dataclass can trigger.

@@ -4,7 +4,7 @@ import atexit
 import dataclasses
 from collections.abc import Sequence
 from functools import partial
-from typing import Any, TypeAlias, cast
+from typing import Any, TypeAlias
 from weakref import ReferenceType, ref
 
 from quadrants import _logging, _warnings
@@ -42,7 +42,7 @@ def _collect_container_ids_for_alias_detection(py_obj: Any) -> tuple[int, ...]:
 
         seen_ids.add(identity)
         if is_dataclass:
-            pending.extend(getattr(child, field.name) for field in dataclasses.fields(cast(Any, child)))
+            pending.extend(getattr(child, field.name) for field in dataclasses.fields(child))
         else:
             asdict = getattr(child, "_asdict", None)
             members = asdict() if asdict is not None else vars(child)
