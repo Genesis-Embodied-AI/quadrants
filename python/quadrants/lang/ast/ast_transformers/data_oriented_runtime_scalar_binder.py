@@ -7,6 +7,7 @@ from typing import Any, NamedTuple
 from quadrants._lib import core as _qd_core
 from quadrants._tensor_wrapper import Tensor as _TensorClass
 from quadrants.lang import expr, impl
+from quadrants.lang._runtime_typing.types import DataclassInstance
 from quadrants.lang.ast.ast_transformer_utils import (
     FuncCompilePassContext,
     KernelCompilePassContext,
@@ -158,14 +159,18 @@ def bind_data_oriented_runtime_scalars(func_ctx: FuncCompilePassContext, scalar_
         runtime_scalar_launch_infos.append((arg_id[0], arg_idx, attr_chain, kind))
 
 
-def register_runtime_dataclass_schema(pass_ctx: KernelCompilePassContext, obj: Any, schema: type, name: str) -> None:
+def register_runtime_dataclass_schema(
+    pass_ctx: KernelCompilePassContext, dataclass_instance: DataclassInstance, schema: type, name: str
+) -> None:
     """Index stored dataclasses and their inferred member types for this pass."""
-    if id(obj) in pass_ctx.runtime_schema_by_id:
+    if id(dataclass_instance) in pass_ctx.runtime_schema_by_id:
         return
-    pass_ctx.runtime_schema_by_id[id(obj)] = (schema, name)
+    pass_ctx.runtime_schema_by_id[id(dataclass_instance)] = (schema, name)
     for field in dataclasses.fields(schema):
         if dataclasses.is_dataclass(field.type):
-            register_runtime_dataclass_schema(pass_ctx, getattr(obj, field.name), field.type, f"{name}.{field.name}")
+            register_runtime_dataclass_schema(
+                pass_ctx, getattr(dataclass_instance, field.name), field.type, f"{name}.{field.name}"
+            )
 
 
 def register_runtime_dataclass_schemas(func_ctx: FuncCompilePassContext) -> None:
