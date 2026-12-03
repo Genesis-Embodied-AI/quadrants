@@ -471,3 +471,32 @@ def test_args_hasher_frozen_dataclass_failure_does_not_poison_narrower_walk() ->
     # And unpruned walks are unaffected: no ``pruning_paths`` -> walk everything -> fail (same as A).
     h_none = args_hasher.hash_args(False, [state], [arg_meta])
     assert isinstance(h_none, FastcacheSkip), f"unpruned walk should fail fastcache; got {h_none!r}"
+
+
+@pytest.mark.parametrize(
+    "array_kind,has_grad",
+    [(kind, has_grad) for kind in ("torch", "scalar", "vector", "matrix") for has_grad in (False, True)]
+    + [("numpy", False)],
+)
+@pytest.mark.parametrize("annotation_needs_grad", [None, False, True])
+@test_utils.test()
+def test_array_gradient_signatures(array_kind: str, has_grad: bool, annotation_needs_grad: bool | None) -> None:
+    """Check gradient signatures, including combinations that cannot be launched without gradient storage."""
+    if array_kind == "numpy":
+        py_array = np.zeros(2, dtype=np.float32)
+    elif array_kind == "torch":
+        if not has_pytorch():
+            pytest.skip("PyTorch is unavailable")
+        py_array = torch.zeros(2, requires_grad=has_grad)
+    else:
+        factory = {"scalar": qd.ndarray, "vector": qd.Vector.ndarray, "matrix": qd.Matrix.ndarray}[array_kind]
+        dimensions = {"scalar": (), "vector": (2,), "matrix": (2, 2)}[array_kind]
+        py_array = factory(*dimensions, dtype=qd.f32, shape=2, needs_grad=has_grad)
+    explicit_signatures = [
+        args_hasher.stringify_obj_type(False, ("0",), py_array, ArgMetadata(qd.types.ndarray(needs_grad=grad), "a"))
+        for grad in (False, True)
+    ]
+    assert explicit_signatures[0] != explicit_signatures[1]
+    arg_meta = ArgMetadata(qd.types.ndarray(needs_grad=annotation_needs_grad), "a")
+    expected_needs_grad = has_grad if annotation_needs_grad is None else annotation_needs_grad
+    assert args_hasher.stringify_obj_type(False, ("0",), py_array, arg_meta) == explicit_signatures[expected_needs_grad]
