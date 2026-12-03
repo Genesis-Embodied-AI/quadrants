@@ -11,7 +11,6 @@ from quadrants.lang._runtime_typing.dataclass_schemas import (
     cached_infer_dataclass_schema,
     is_dataclass_annotation,
 )
-from quadrants.lang._runtime_typing.types import is_runtime_dataclass_schema
 from quadrants.lang.any_array import AnyArray
 from quadrants.lang.ast import (
     transform_tree,
@@ -120,9 +119,7 @@ class Func(FuncBase):
                     )
                 continue
             py_arg = py_arg_by_name[meta.name]
-            if is_runtime_dataclass_schema(py_arg):
-                schema = py_arg
-            elif is_dataclass_instance(py_arg):
+            if is_dataclass_instance(py_arg):
                 schema = cached_infer_dataclass_schema(py_arg, meta.name)
             elif is_dataclass_annotation(meta.annotation):
                 raise QuadrantsRuntimeTypeError(
