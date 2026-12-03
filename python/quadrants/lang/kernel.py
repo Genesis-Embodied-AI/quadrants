@@ -1035,7 +1035,7 @@ class Kernel(FuncBase):
     def ensure_compiled(self, *py_args: tuple[Any, ...]) -> tuple[Callable, int, AutodiffMode]:
         try:
             instance_id, arg_mem_spec_sigs = self._mapper.build_kernel_mem_spec_sig(
-                self._current_launch.raise_on_templated_floats, py_args, runtime_kernel=self
+                self._current_launch.raise_on_templated_floats, py_args, kernel=self
             )
         except Exception as e:
             raise type(e)(f"exception while trying to ensure compiled {self.func}:\n{e}") from e
