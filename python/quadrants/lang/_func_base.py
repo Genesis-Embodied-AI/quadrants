@@ -635,11 +635,7 @@ class FuncBase:
         if is_runtime_dataclass_schema(needed_arg_type):
             needed_arg_fields = needed_arg_type.__dataclass_fields__
             expected_type = needed_arg_type._qd_underlying_dataclass
-            if provided_arg_type is not expected_type and not issubclass(provided_arg_type, cast(type, expected_type)):
-                # PERF: Check immediate case first (`is not needed_arg_type`), fallback to subclass
-                raise QuadrantsRuntimeTypeError(
-                    "needed", needed_arg_type, "cannot be assigned the provided", provided_arg_type
-                )
+            assert provided_arg_type is expected_type
             # Must agree with the compile-time gate (``_rebinding_is_prevented``): ``__hash__ is not None`` alone
             # disagrees for a ``frozen=True`` class that also hand-sets ``__hash__ = None`` (compile bakes its ``Final``
             # fields, so launch must take the frozen plan too). The ``or`` only runs when ``__hash__ is None``.
