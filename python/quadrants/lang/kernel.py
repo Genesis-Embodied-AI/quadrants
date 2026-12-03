@@ -498,15 +498,15 @@ class Kernel(FuncBase):
             self._current_launch.pruning_paths_from_l1 = pruning_paths
 
             # Phase 2: narrow args hash + L2 lookup.
-            narrow_args_hash = src_hasher.compute_narrow_args_hash(
+            pruned_args_disk_spec_sig = src_hasher.build_pruned_args_disk_spec_sig(
                 self._current_launch.raise_on_templated_floats, kernel_source_info, args, self._arg_metas, pruning_paths
             )
-            if narrow_args_hash is None:
+            if pruned_args_disk_spec_sig is None:
                 # Recognised-but-unsupported tensor-like (Field / MatrixField): leaving ``fast_checksum`` None keeps any
                 # L2 entry from being written for this call.
                 return None
             self._current_launch.fast_checksum = src_hasher.make_full_cache_key(
-                self._current_launch.l1_key, narrow_args_hash
+                self._current_launch.l1_key, pruned_args_disk_spec_sig
             )
             self.src_ll_cache_observations.cache_key_generated = True
 
@@ -574,7 +574,7 @@ class Kernel(FuncBase):
             print(f"[NOT_PURE] Debug information: not pure: {self.func.__name__}")
         return None
 
-    def materialize(self, key: "CompiledKernelKeyType | None", py_args: tuple[Any, ...], arg_spec_sigs=None):
+    def materialize(self, key: "CompiledKernelKeyType | None", py_args: tuple[Any, ...], arg_mem_spec_sigs=None):
         if key is None:
             key = (self.func, 0, self.autodiff_mode)
         if key in self._materialized_kernels:
@@ -631,7 +631,7 @@ class Kernel(FuncBase):
                     kernel_compile_context=kernel_ctx,
                     py_args=py_args,
                     template_slot_locations=self._declared_template_slot_locations,
-                    arg_spec_sigs=arg_spec_sigs,
+                    arg_mem_spec_sigs=arg_mem_spec_sigs,
                 )
                 runtime._current_kernel_compile_context = ctx.kernel_compile_context
 
@@ -725,7 +725,7 @@ class Kernel(FuncBase):
         callbacks: list[Callable[[], None]] = []
         launch_ctx = t_kernel.make_launch_context()
         # Special treatment for primitive types is unecessary and detrimental. See
-        # 'KernelSpecializationMapper.build_kernel_specialization_signature' for details.
+        # 'KernelSpecializationMapper.build_kernel_mem_spec_sig' for details.
         args_hash: "ArgsHash" = (id(t_kernel), *[id(arg) for arg in args])
         # Stale-cache guard for mutable structs containing ndarrays. Frozen dataclass fields cannot be reassigned, so
         # id(struct) in args_hash is already sufficient. For mutable structs, ndarray attributes can change between
@@ -1034,13 +1034,13 @@ class Kernel(FuncBase):
 
     def ensure_compiled(self, *py_args: tuple[Any, ...]) -> tuple[Callable, int, AutodiffMode]:
         try:
-            instance_id, arg_spec_sigs = self._mapper.build_kernel_specialization_signature(
+            instance_id, arg_mem_spec_sigs = self._mapper.build_kernel_mem_spec_sig(
                 self._current_launch.raise_on_templated_floats, py_args
             )
         except Exception as e:
             raise type(e)(f"exception while trying to ensure compiled {self.func}:\n{e}") from e
         key = (self.func, instance_id, self.autodiff_mode)
-        self.materialize(key=key, py_args=py_args, arg_spec_sigs=arg_spec_sigs)
+        self.materialize(key=key, py_args=py_args, arg_mem_spec_sigs=arg_mem_spec_sigs)
         return key
 
     # For small kernels (< 3us), the performance can be pretty sensitive to overhead in __call__

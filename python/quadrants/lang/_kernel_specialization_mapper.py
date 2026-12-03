@@ -11,7 +11,7 @@ from quadrants.types import ndarray_type
 from .. import _warnings
 from ._container_aliases import cached_get_container_alias_key
 from ._kernel_specialization_mapper_hotpath import (
-    _build_argument_specialization_signature,
+    _build_argument_mem_spec_sig,
     _primitive_types,
     _struct_nd_paths_for,
     annotation_has_final_subtree,
@@ -20,10 +20,10 @@ from ._kernel_types import ArgsHash
 from ._optional_annotation import OPTIONAL_ABSENT
 
 # Whether an arg of this class contributes to the args_hash ndarray-id walk in
-# ``KernelSpecializationMapper.build_kernel_specialization_signature``. Only the decision is per class; the paths
-# themselves must stay per instance, since a @qd.data_oriented class can have a different attribute structure per
-# instance (Genesis ``DataManager``). Weak keys avoid retaining user classes and their kernels, which can keep the
-# runtime alive during shutdown.
+# ``KernelSpecializationMapper.build_kernel_mem_spec_sig``. Only the decision is per class; the paths themselves must
+# stay per instance, since a @qd.data_oriented class can have a different attribute structure per instance (Genesis
+# ``DataManager``). Weak keys avoid retaining user classes and their kernels, which can keep the runtime alive during
+# shutdown.
 _class_needs_ndarray_member_walk: WeakKeyDictionary[type, object] = WeakKeyDictionary()
 _SKIP = object()
 _PER_INSTANCE = object()
@@ -41,7 +41,7 @@ def _classify_disposition(arg: Any) -> object:
     return _PER_INSTANCE
 
 
-SpecializationSignature: TypeAlias = tuple[Any, ...]
+MemSpecSig: TypeAlias = tuple[Any, ...]
 
 
 def _destroy_callback(specialization_mapper_ref: ReferenceType["KernelSpecializationMapper"], ref: ReferenceType):
@@ -58,18 +58,16 @@ class KernelSpecializationMapper:
         self.arguments: list[ArgMetadata] = arguments
         self.num_args: int = len(arguments)
         self.template_slot_locations: list[int] = template_slot_locations
-        self.mapping: dict[SpecializationSignature, int] = {}
-        self._mapping_cache: dict[ArgsHash, tuple[tuple[int, SpecializationSignature], list[ReferenceType]]] = {}
+        self.mapping: dict[MemSpecSig, int] = {}
+        self._mapping_cache: dict[ArgsHash, tuple[tuple[int, MemSpecSig], list[ReferenceType]]] = {}
         self._prog_weakref: ReferenceType[Program] | None = None
         # Whether a Final-bearing argument disables the instance-keyed ``_mapping_cache`` (see
-        # ``annotation_has_final_subtree``). Computed lazily on first ``build_kernel_specialization_signature`` so its
-        # ``Final`` validation runs then.
+        # ``annotation_has_final_subtree``). Computed lazily on first ``build_kernel_mem_spec_sig`` so its ``Final``
+        # validation runs then.
         self._args_have_final_fields: bool | None = None
 
-    def _build_argument_specialization_signatures(
-        self, raise_on_templated_floats: bool, py_args: tuple[Any, ...]
-    ) -> SpecializationSignature:
-        # Optional ndarray + None gets its own key: _build_argument_specialization_signature's NdarrayType branch reads
+    def _build_argument_mem_spec_sigs(self, raise_on_templated_floats: bool, py_args: tuple[Any, ...]) -> MemSpecSig:
+        # Optional ndarray + None gets its own mem_spec_sig: _build_argument_mem_spec_sig's NdarrayType branch reads
         # .shape and raises on None.
         return tuple(
             [
@@ -78,7 +76,7 @@ class KernelSpecializationMapper:
                     if py_arg is None
                     and kernel_arg.optional
                     and type(kernel_arg.annotation) is ndarray_type.NdarrayType
-                    else _build_argument_specialization_signature(
+                    else _build_argument_mem_spec_sig(
                         raise_on_templated_floats, py_arg, kernel_arg.annotation, kernel_arg.name
                     )
                 )
@@ -86,9 +84,9 @@ class KernelSpecializationMapper:
             ]
         )
 
-    def build_kernel_specialization_signature(
+    def build_kernel_mem_spec_sig(
         self, raise_on_templated_floats: bool, args: tuple[Any, ...]
-    ) -> tuple[int, SpecializationSignature]:
+    ) -> tuple[int, MemSpecSig]:
         if len(args) != self.num_args:
             raise TypeError(f"{self.num_args} argument(s) needed but {len(args)} provided.")
 
@@ -140,9 +138,9 @@ class KernelSpecializationMapper:
                 nd_ids.append(id(v))
         if nd_ids:
             args_hash = args_hash + tuple(nd_ids)
-        # A Final-bearing argument disables this cache: serving a prior ``(count, key)`` would skip
-        # ``_build_argument_specialization_signatures()`` and
-        # its per-launch ``validate_value_for_final_field_and_get_key`` revalidation. Final-free mappers are unaffected.
+        # A Final-bearing argument disables this cache: serving a prior ``(count, mem_spec_sig)`` would skip
+        # ``_build_argument_mem_spec_sigs()`` and its per-launch ``get_final_value_spec_sig`` revalidation. Final-free
+        # mappers are unaffected.
         cache_disabled = self._args_have_final_fields
         if cache_disabled is None:
             cache_disabled = self._args_have_final_fields = any(
@@ -156,11 +154,11 @@ class KernelSpecializationMapper:
                 return result
 
         alias_key = cached_get_container_alias_key(args)
-        key = self._build_argument_specialization_signatures(raise_on_templated_floats, args) + (alias_key,)
+        mem_spec_sig = self._build_argument_mem_spec_sigs(raise_on_templated_floats, args) + (alias_key,)
         try:
-            count = self.mapping[key]
+            count = self.mapping[mem_spec_sig]
         except KeyError:
-            count = self.mapping[key] = len(self.mapping)
+            count = self.mapping[mem_spec_sig] = len(self.mapping)
 
         # Skip the store too when disabled, so the read above always misses and every launch revalidates.
         if not cache_disabled:
@@ -176,8 +174,8 @@ class KernelSpecializationMapper:
                 argument_weak_refs = [
                     ReferenceType(arg, _evict_callback) for arg in args if type(arg) not in _primitive_types
                 ]
-                self._mapping_cache[args_hash] = ((count, key), argument_weak_refs)
+                self._mapping_cache[args_hash] = ((count, mem_spec_sig), argument_weak_refs)
             except TypeError as e:
                 _warnings.warn_uncacheable_weakref(e)
 
-        return (count, key)
+        return (count, mem_spec_sig)

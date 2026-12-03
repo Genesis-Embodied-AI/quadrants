@@ -25,13 +25,14 @@ def _enum_member_map_key(cls: type, live: bool) -> tuple:
     member_map = getattr(cls, "_member_map_", None)
     if not isinstance(member_map, dict):
         return ()
-    return tuple(
-        (name, validate_value_for_final_field_and_get_key(member.value, live)) for name, member in member_map.items()
-    )
+    return tuple((name, get_final_value_spec_sig(member.value, live)) for name, member in member_map.items())
 
 
-def validate_value_for_final_field_and_get_key(value: Any, live: bool = False) -> tuple[Any, ...]:
+def get_final_value_spec_sig(value: Any, live: bool = False) -> tuple[Any, ...]:
     """Validate a Final value and build its specialization signature.
+
+    live=True produces a mem_spec_sig using class identity; live=False produces a disk_spec_sig using class names where
+    possible, with process-specific identities for dynamically created classes.
 
     Keep distinct constants separate even when Python considers them equal, such as True and 1 or an IntEnum member and
     its integer value. Float keys preserve exact bits, including signed zero and NaN payloads.
@@ -48,7 +49,7 @@ def validate_value_for_final_field_and_get_key(value: Any, live: bool = False) -
             _ENUM_KEY_TAG,
             *_subclass_identity(cls, live),
             value.name,
-            validate_value_for_final_field_and_get_key(value.value, live),
+            get_final_value_spec_sig(value.value, live),
             _enum_member_map_key(cls, live),
         )
     cls = type(value)
