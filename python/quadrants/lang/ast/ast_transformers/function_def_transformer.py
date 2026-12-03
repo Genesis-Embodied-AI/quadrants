@@ -398,7 +398,7 @@ class FunctionDefTransformer:
             anno = runtime_arg_meta.annotation
             is_template = anno is annotations.template or isinstance(anno, annotations.template)
             is_tensor_anno = anno is _TensorClass
-            # This loop is only for template and Tensor arguments; the dataclass binder handles inferred schemas.
+            # This loop is only for template and Tensor arguments.
             if is_runtime_dataclass_schema(anno):
                 continue
             if not (is_template or is_tensor_anno):
