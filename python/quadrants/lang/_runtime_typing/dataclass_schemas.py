@@ -447,10 +447,10 @@ def infer_func_dataclass_arg_metas(
     declared_arg_metas: list[ArgMetadata], py_args: Sequence[Any], keywords: dict[str, Any]
 ) -> list[ArgMetadata]:
     """Return argument metadata with inferred schemas for this function call."""
-    arg_metas = list(declared_arg_metas)
-    py_arg_by_name = {meta.name: py_arg for meta, py_arg in zip(arg_metas, py_args)}
+    runtime_arg_metas = list(declared_arg_metas)
+    py_arg_by_name = {meta.name: py_arg for meta, py_arg in zip(runtime_arg_metas, py_args)}
     py_arg_by_name.update(keywords)
-    for i, meta in enumerate(arg_metas):
+    for i, meta in enumerate(runtime_arg_metas):
         if meta.name not in py_arg_by_name:
             if hasattr(type(meta.default), "__dataclass_fields__"):
                 raise QuadrantsRuntimeTypeError(
@@ -468,5 +468,5 @@ def infer_func_dataclass_arg_metas(
             )
         else:
             continue
-        arg_metas[i] = ArgMetadata(schema, meta.name, meta.default, optional=meta.optional)
-    return arg_metas
+        runtime_arg_metas[i] = ArgMetadata(schema, meta.name, meta.default, optional=meta.optional)
+    return runtime_arg_metas
