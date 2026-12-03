@@ -1,5 +1,5 @@
 from collections.abc import Sequence
-from typing import Any, Callable, cast
+from typing import Any, Callable
 
 from quadrants._lib import core as _qd_core
 from quadrants._lib.core.quadrants_python import (
@@ -11,7 +11,7 @@ from quadrants.lang._runtime_typing.dataclass_schemas import (
     cached_infer_dataclass_schema,
     is_dataclass_annotation,
 )
-from quadrants.lang._runtime_typing.types import DataclassInstance
+from quadrants.lang._runtime_typing.types import is_runtime_dataclass_schema
 from quadrants.lang.any_array import AnyArray
 from quadrants.lang.ast import (
     transform_tree,
@@ -26,6 +26,7 @@ from quadrants.lang.expr import Expr
 from quadrants.lang.kernel_arguments import ArgMetadata
 from quadrants.lang.matrix import MatrixType
 from quadrants.lang.struct import StructType
+from quadrants.lang.util import is_dataclass_instance
 from quadrants.types import (
     Template,
     ndarray_type,
@@ -119,10 +120,10 @@ class Func(FuncBase):
                     )
                 continue
             py_arg = py_arg_by_name[meta.name]
-            if isinstance(py_arg, type) and hasattr(py_arg, "_qd_underlying_dataclass"):
+            if is_runtime_dataclass_schema(py_arg):
                 schema = py_arg
-            elif hasattr(type(py_arg), "__dataclass_fields__"):
-                schema = cached_infer_dataclass_schema(cast(DataclassInstance, py_arg), meta.name)
+            elif is_dataclass_instance(py_arg):
+                schema = cached_infer_dataclass_schema(py_arg, meta.name)
             elif is_dataclass_annotation(meta.annotation):
                 raise QuadrantsRuntimeTypeError(
                     f"Argument {meta.name!r} requires a Python dataclass instance, got {type(py_arg).__name__}"
