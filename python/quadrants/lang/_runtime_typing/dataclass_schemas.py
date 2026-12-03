@@ -326,9 +326,7 @@ def _store_schema_in_instance_cache(
         dict[InferenceContextKey, type[RuntimeDataclassSchema] | SchemaNeedingMemberChecks] | None
     ),
     compiler_settings_and_ancestor_path: InferenceContextKey,
-    schema: type[RuntimeDataclassSchema],
-    needs_member_check: bool,
-    member_guards: list[tuple[str, InferredMemberType | DeferredMemberType]],
+    schema_entry: type[RuntimeDataclassSchema] | SchemaNeedingMemberChecks,
 ) -> None:
     """Cache a schema or its member-check wrapper when the instance supports weak references."""
     if schema_by_compiler_settings_and_ancestor_path is None:
@@ -342,9 +340,7 @@ def _store_schema_in_instance_cache(
             _warnings.warn_uncacheable_weakref(error)
             return
 
-    schema_by_compiler_settings_and_ancestor_path[compiler_settings_and_ancestor_path] = (
-        schema if not needs_member_check else SchemaNeedingMemberChecks(schema, member_guards)
-    )
+    schema_by_compiler_settings_and_ancestor_path[compiler_settings_and_ancestor_path] = schema_entry
 
 
 def cached_infer_dataclass_schema(
@@ -411,16 +407,18 @@ def cached_infer_dataclass_schema(
         _schema_by_dataclass_type_and_member_types[dataclass_type_and_member_types] = schema
     # Deferred descriptions are reusable because debug is part of the instance-cache key.
     # Final-bearing paths still require validation.
-    if not needs_member_check or (
-        is_frozen_dataclass(dataclass_type) and not has_final_fields and non_frozen_ancestor_path is None
-    ):
+    schema_to_cache = None
+    if not needs_member_check:
+        schema_to_cache = schema
+    elif is_frozen_dataclass(dataclass_type) and not has_final_fields and non_frozen_ancestor_path is None:
+        schema_to_cache = SchemaNeedingMemberChecks(schema, member_guards)
+
+    if schema_to_cache is not None:
         _store_schema_in_instance_cache(
             dataclass_instance,
             schema_by_compiler_settings_and_ancestor_path,
             compiler_settings_and_ancestor_path,
-            schema,
-            needs_member_check,
-            member_guards,
+            schema_to_cache,
         )
     return schema
 
