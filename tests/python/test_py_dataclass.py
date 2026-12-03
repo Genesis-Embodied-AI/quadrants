@@ -3188,8 +3188,8 @@ def test_pruning_iterate_function_no_iterate() -> None:
 
 
 @test_utils.test()
-def test_dataclass_with_template_warns_and_uses_runtime_types() -> None:
-    """Passing a dataclass through qd.Template warns but still infers its runtime member types."""
+def test_dataclass_with_template_is_rejected() -> None:
+    """Reject a dataclass passed through a qd.Template kernel parameter."""
 
     @dataclass(frozen=True)
     class Foo:
@@ -3203,9 +3203,8 @@ def test_dataclass_with_template_warns_and_uses_runtime_types() -> None:
         for i in range(4):
             foo.x[i] = float(i)
 
-    with pytest.warns(DeprecationWarning, match=r"qd\.Template-annotated parameter is deprecated"):
+    with pytest.raises(qd.QuadrantsRuntimeTypeError, match=r"qd\.Template-annotated parameter is unsupported"):
         run(f)
-    assert x[3] == 3
 
 
 @test_utils.test()

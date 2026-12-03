@@ -476,8 +476,10 @@ def test_python_call_returning_container_is_rejected(container_kind: str, alread
         """Return the container independently of the kernel argument."""
         return result
 
+    annotation = qd.i32 if container_kind == "dataclass" else qd.Template
+
     @qd.kernel
-    def read(arg: qd.Template) -> qd.i32:
+    def read(arg: annotation) -> qd.i32:
         get_container()
         return 0
 

@@ -593,12 +593,10 @@ class Kernel(FuncBase):
             if annotation is not template and type(annotation) is not template:
                 continue
             if is_dataclass_instance(py_arg):
-                warnings.warn(
+                raise QuadrantsRuntimeTypeError(
                     f"Kernel {self.func.__qualname__!r} parameter {arg_meta.name!r}: passing a dataclass to a "
-                    "qd.Template-annotated parameter is deprecated. Use qd.RuntimeTyped or the dataclass type "
-                    "as the annotation instead. Dataclass member types are inferred from the arriving values.",
-                    DeprecationWarning,
-                    stacklevel=4,
+                    "qd.Template-annotated parameter is unsupported. Use qd.RuntimeTyped or the dataclass type "
+                    "as the annotation instead. Dataclass member types are inferred from the arriving values."
                 )
 
         if _kernel_coverage_enabled():

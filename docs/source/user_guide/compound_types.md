@@ -48,9 +48,9 @@ def advance(state: qd.RuntimeTyped):
     state.positions[0] += state.increment
 ```
 
-Quadrants infers ordinary member types from the arriving values, including nested dataclasses. Member annotations do not constrain array dtypes or dimensionality and do not cast scalar values. An arriving dataclass instance always takes precedence over its parameter annotation, including a concrete dataclass class, `qd.Template`, or a scalar/array annotation. Quadrants uses the actual instance's class and fields, including subclass fields, without checking compatibility with the annotated class. `qd.RuntimeTyped` makes that intent explicit.
+Quadrants infers ordinary member types from the arriving values, including nested dataclasses. Member annotations do not constrain array dtypes or dimensionality and do not cast scalar values. Except for `qd.Template`, an arriving dataclass instance takes precedence over its parameter annotation, including a concrete dataclass class or a scalar/array annotation. Quadrants uses the actual instance's class and fields, including subclass fields, without checking compatibility with the annotated class. `qd.RuntimeTyped` makes that intent explicit.
 
-Passing a dataclass to a `qd.Template`-annotated kernel parameter is deprecated. Use `qd.RuntimeTyped` or the dataclass type instead; member types are still inferred from the arriving values.
+Passing a dataclass to a `qd.Template`-annotated kernel parameter raises an error. Use `qd.RuntimeTyped` or the dataclass type instead; member types are still inferred from the arriving values.
 
 `typing.Final` and `typing.Final[T]` mark compile-time constants; any inner annotation is ignored. The actual value determines the constant type, as described below.
 

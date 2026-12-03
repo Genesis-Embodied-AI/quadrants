@@ -1,4 +1,3 @@
-import warnings
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Final
@@ -51,7 +50,7 @@ def test_runtime_dataclass_default_requires_explicit_argument(annotation_kind: s
     assert explicit(State(5)) == 12
 
 
-@pytest.mark.parametrize("annotation_kind", ["marker", "concrete", "unrelated", "scalar", "template", "ndarray"])
+@pytest.mark.parametrize("annotation_kind", ["marker", "concrete", "unrelated", "scalar", "ndarray"])
 @test_utils.test()
 def test_runtime_members_ignore_annotations(annotation_kind: str) -> None:
     @dataclass
@@ -68,7 +67,6 @@ def test_runtime_members_ignore_annotations(annotation_kind: str) -> None:
         "concrete": State,
         "unrelated": Unrelated,
         "scalar": qd.f32,
-        "template": qd.Template,
         "ndarray": qd.types.ndarray(),
     }[annotation_kind]
 
@@ -397,7 +395,7 @@ def test_runtime_dataclass_then_scalar_restores_annotation() -> None:
         value: int
 
     @qd.kernel
-    def run(value: qd.Template, is_container: qd.Template) -> qd.f32:
+    def run(value: qd.f32, is_container: qd.Template) -> qd.f32:
         if qd.static(is_container):
             return value.value
         else:
@@ -509,25 +507,3 @@ def test_runtime_frozen_guards_keep_final_value_validation() -> None:
     object.__setattr__(state, "bias", 5)
     assert read(state) == 7
     assert len(read._primal._materialized_kernels) == compiled + 1
-
-
-@test_utils.test(arch=qd.cpu)
-def test_dataclass_template_deprecation_skips_cached_launches() -> None:
-    """Warn for a dataclass in a Template parameter only when materializing its specialization."""
-
-    @dataclass(frozen=True)
-    class State:
-        value: int
-
-    @qd.kernel
-    def read(state: qd.Template) -> qd.i32:
-        return state.value
-
-    state = State(3)
-    with pytest.warns(DeprecationWarning, match="passing a dataclass to a qd.Template-annotated parameter"):
-        assert read(state) == 3
-
-    with warnings.catch_warnings(record=True) as caught:
-        warnings.simplefilter("always", DeprecationWarning)
-        assert read(state) == 3
-    assert not caught

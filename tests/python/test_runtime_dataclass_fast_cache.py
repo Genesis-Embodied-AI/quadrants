@@ -87,8 +87,8 @@ def test_alternating_frozen_dataclasses_reuse_metadata(monkeypatch: pytest.Monke
 
 
 @test_utils.test(arch=qd.cpu)
-def test_alternating_dataclass_and_data_oriented_template_positions() -> None:
-    """Alternating containers restore the template positions needed by each launch."""
+def test_template_rejects_dataclass_after_data_oriented_launch() -> None:
+    """Reject dataclasses repeatedly while preserving cached launches for a data-oriented argument."""
 
     @dataclass(frozen=True)
     class State:
@@ -113,7 +113,11 @@ def test_alternating_dataclass_and_data_oriented_template_positions() -> None:
         (data_oriented_obj, 3),
         (dataclass_instance, 7),
     ):
-        assert read(py_obj) == expected
+        if isinstance(py_obj, State):
+            with pytest.raises(qd.QuadrantsRuntimeTypeError, match="qd.Template-annotated parameter is unsupported"):
+                read(py_obj)
+        else:
+            assert read(py_obj) == expected
 
 
 @test_utils.test(arch=qd.cpu)
