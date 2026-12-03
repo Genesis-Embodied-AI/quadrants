@@ -236,7 +236,6 @@ class FuncBase:
         self._pos_info_cache: dict[tuple, str] = {}
 
         self.check_parameter_annotations()
-        self._arg_metas = self._declared_arg_metas
 
         self._mapper = KernelSpecializationMapper(
             self._declared_arg_metas, self._declared_template_slot_locations, is_kernel=self.is_kernel
@@ -366,6 +365,7 @@ class FuncBase:
         ast_builder: "ASTBuilder | None" = None,
         is_real_function: bool = False,
         kernel_compile_context: KernelCompileContext | None = None,
+        runtime_arg_metas: list[ArgMetadata] | None = None,
     ) -> tuple[ast.Module, FuncCompilePassContext]:
         function_source_info, src = get_source_info_and_src(self.func)
         src = [textwrap.fill(line, tabsize=4, width=9999) for line in src]
@@ -402,6 +402,10 @@ class FuncBase:
             if cov_field is not None:
                 global_vars[_kcov.FIELD_VAR_NAME] = cov_field
 
+        if runtime_arg_metas is None:
+            runtime_arg_metas = (
+                current_kernel._current_launch.runtime_arg_metas if is_kernel else self._declared_arg_metas
+            )
         template_vars = {}
         if is_kernel or is_real_function:
             self._populate_global_vars_for_templates(
@@ -410,7 +414,7 @@ class FuncBase:
                     if is_kernel
                     else self._declared_template_slot_locations
                 ),
-                argument_metas=current_kernel._current_launch.runtime_arg_metas if is_kernel else self._arg_metas,
+                argument_metas=runtime_arg_metas,
                 global_vars=template_vars,
                 py_args=py_args,
             )
@@ -423,6 +427,7 @@ class FuncBase:
             is_kernel=is_kernel,
             is_pure=is_pure,
             func=self,  # type: ignore[arg-type]
+            runtime_arg_metas=runtime_arg_metas,
             arg_mem_spec_sigs=arg_mem_spec_sigs,
             global_vars=global_vars,
             template_vars=template_vars,

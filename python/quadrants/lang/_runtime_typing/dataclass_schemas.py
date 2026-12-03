@@ -6,8 +6,7 @@ without modifying the user's class or its annotations.
 """
 
 import dataclasses
-from collections.abc import Iterator, Sequence
-from contextlib import contextmanager
+from collections.abc import Sequence
 from dataclasses import _FIELD  # type: ignore[reportAttributeAccessIssue]
 from typing import TYPE_CHECKING, Any, cast
 
@@ -51,12 +50,6 @@ from quadrants.types.annotations import RuntimeTyped
 
 if TYPE_CHECKING:
     from typing import _SpecialForm
-
-    from quadrants.lang._func_base import FuncBase
-    from quadrants.lang._quadrants_callable import (
-        BoundQuadrantsCallable,
-        QuadrantsCallable,
-    )
 
 
 # Schema lookup uses three cache layers:
@@ -450,20 +443,12 @@ def infer_kernel_dataclass_arg_types(
     return resolved_arg_metas
 
 
-@contextmanager
-def use_runtime_dataclass_schemas_for_inlined_call(
-    func: "QuadrantsCallable | BoundQuadrantsCallable",
-    args: Sequence[Any],
-    keywords: dict[str, Any],
-    bound: bool = False,
-) -> Iterator[None]:
-    """Use the arriving dataclasses' schemas while compiling an inlined call."""
-    wrapper = cast("FuncBase", func.wrapper)
-    original_arg_metas = wrapper._arg_metas
-    declared_arg_metas = wrapper._declared_arg_metas
+def infer_func_dataclass_arg_metas(
+    declared_arg_metas: list[ArgMetadata], args: Sequence[Any], keywords: dict[str, Any]
+) -> list[ArgMetadata]:
+    """Return argument metadata with inferred schemas for this function call."""
     arg_metas = list(declared_arg_metas)
-    offset = int(bound)
-    py_objs = {meta.name: arg for meta, arg in zip(arg_metas[offset:], args)}
+    py_objs = {meta.name: arg for meta, arg in zip(arg_metas, args)}
     py_objs.update(keywords)
     for i, meta in enumerate(arg_metas):
         if meta.name not in py_objs:
@@ -484,8 +469,4 @@ def use_runtime_dataclass_schemas_for_inlined_call(
         else:
             continue
         arg_metas[i] = ArgMetadata(schema, meta.name, meta.default, optional=meta.optional)
-    wrapper._arg_metas = arg_metas
-    try:
-        yield
-    finally:
-        wrapper._arg_metas = original_arg_metas
+    return arg_metas

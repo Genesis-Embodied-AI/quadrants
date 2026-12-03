@@ -24,6 +24,7 @@ if TYPE_CHECKING:
     from .._func_base import FuncBase
     from .._pruning import Pruning
     from ..kernel import Kernel
+    from ..kernel_arguments import ArgMetadata
 
 AutodiffMode = _qd_core.AutodiffMode
 
@@ -239,6 +240,7 @@ class FuncCompilePassContext:
         end_lineno: int,
         is_kernel: bool,
         func: "FuncBase",
+        runtime_arg_metas: list["ArgMetadata"],
         arg_mem_spec_sigs: list[tuple[Any, ...]] | None,
         global_vars: dict[str, Any],
         template_vars: dict[str, Any],
@@ -256,6 +258,7 @@ class FuncCompilePassContext:
 
         self.kernel_compile_context: KernelCompileContext = kernel_compile_context
         self.func: "FuncBase" = func
+        self.runtime_arg_metas = runtime_arg_metas
         self.local_scopes: list[dict[str, Any]] = []
         self.loop_scopes: List[LoopScopeAttribute] = []
         self.runtime_template_slot_locations = runtime_template_slot_locations
