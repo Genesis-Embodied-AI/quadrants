@@ -3188,8 +3188,8 @@ def test_pruning_iterate_function_no_iterate() -> None:
 
 
 @test_utils.test()
-def test_dataclass_with_template_uses_runtime_types() -> None:
-    """An arriving dataclass overrides the template annotation without a deprecation warning."""
+def test_dataclass_with_template_warns_and_uses_runtime_types() -> None:
+    """Passing a dataclass through qd.Template warns but still infers its runtime member types."""
 
     @dataclass(frozen=True)
     class Foo:
@@ -3203,10 +3203,8 @@ def test_dataclass_with_template_uses_runtime_types() -> None:
         for i in range(4):
             foo.x[i] = float(i)
 
-    with warnings.catch_warnings(record=True) as caught:
-        warnings.simplefilter("always")
+    with pytest.warns(DeprecationWarning, match=r"qd\.Template-annotated parameter is deprecated"):
         run(f)
-    assert not any(issubclass(w.category, DeprecationWarning) for w in caught)
     assert x[3] == 3
 
 
