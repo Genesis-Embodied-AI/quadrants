@@ -12,7 +12,6 @@ import typing
 import warnings
 from dataclasses import (
     _FIELD,  # type: ignore[reportAttributeAccessIssue]
-    _FIELDS,  # type: ignore[reportAttributeAccessIssue]
 )
 
 # Must import 'partial' directly instead of the entire module to avoid attribute lookup overhead.
@@ -43,7 +42,10 @@ from quadrants.lang._name_utils import (
 )
 from quadrants.lang._ndarray import Ndarray
 from quadrants.lang._runtime_typing.dataclass_schemas import is_dataclass_annotation
-from quadrants.lang._runtime_typing.types import DeferredMemberType
+from quadrants.lang._runtime_typing.types import (
+    DeferredMemberType,
+    is_runtime_dataclass_schema,
+)
 from quadrants.lang._signature import get_func_signature
 from quadrants.lang._wrap_inspect import get_source_info_and_src
 from quadrants.lang.ast import FuncCompilePassContext
@@ -630,11 +632,10 @@ class FuncBase:
                 launch_ctx_buffer[_UINT].append((index, v))
             # See for reference: https://docs.python.org/3/c-api/long.html#c.PyLong_FromLong
             return 1, _is_cpython and -5 <= v <= 256
-        needed_arg_fields = getattr(needed_arg_type, _FIELDS, None)
-        # We get the fields from the needed arg type, thus subclasses are allowed
-        if needed_arg_fields is not None:
-            expected_type = getattr(needed_arg_type, "_qd_underlying_dataclass", needed_arg_type)
-            if provided_arg_type is not expected_type and not issubclass(provided_arg_type, expected_type):
+        if is_runtime_dataclass_schema(needed_arg_type):
+            needed_arg_fields = needed_arg_type.__dataclass_fields__
+            expected_type = needed_arg_type._qd_underlying_dataclass
+            if provided_arg_type is not expected_type and not issubclass(provided_arg_type, cast(type, expected_type)):
                 # PERF: Check immediate case first (`is not needed_arg_type`), fallback to subclass
                 raise QuadrantsRuntimeTypeError(
                     "needed", needed_arg_type, "cannot be assigned the provided", provided_arg_type
@@ -648,7 +649,7 @@ class FuncBase:
                 is_frozen = params is not None and (params.frozen or params.unsafe_hash)
             # Runtime schemas can contain mutable children even when the outer dataclass is frozen. Re-read their
             # leaves on each launch; instance identity alone cannot validate a cached launch buffer.
-            if hasattr(needed_arg_type, "_qd_underlying_dataclass") and needed_arg_type._qd_needs_member_check:
+            if needed_arg_type._qd_needs_member_check:
                 is_frozen = False
             idx = 0
             if is_frozen:
