@@ -303,7 +303,7 @@ class FunctionDefTransformer:
         from quadrants.lang._pruning import Pruning  # pylint: disable=C0415
         from quadrants.lang.util import cook_dtype  # pylint: disable=C0415
 
-        arg_metas = ctx.runtime_arg_metas
+        runtime_arg_metas = ctx.runtime_arg_metas
         cache = ctx.kernel_compile_context.current_pass.ndarray_to_any_array
         launch_info = ctx.kernel_compile_context.current_pass.struct_ndarray_launch_info
         pruning = ctx.kernel_compile_context.pruning
@@ -358,9 +358,9 @@ class FunctionDefTransformer:
             if prune and key not in used_ids:
                 return
             if prune_from_flat_names:
-                if arg_idx < 0 or arg_idx >= len(arg_metas):
+                if arg_idx < 0 or arg_idx >= len(runtime_arg_metas):
                     return
-                arg_name = arg_metas[arg_idx].name
+                arg_name = runtime_arg_metas[arg_idx].name
                 if not arg_name:
                     return
                 flat = arg_name
@@ -389,7 +389,7 @@ class FunctionDefTransformer:
             launch_info.append((arg_id_vec[0], arg_idx, attr_chain))
 
         assert ctx.py_args is not None
-        for i, arg_meta in enumerate(arg_metas):
+        for i, arg_meta in enumerate(runtime_arg_metas):
             anno = arg_meta.annotation
             is_template = anno is annotations.template or isinstance(anno, annotations.template)
             is_tensor_anno = anno is _TensorClass
