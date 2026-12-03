@@ -448,16 +448,16 @@ def infer_func_dataclass_arg_metas(
 ) -> list[ArgMetadata]:
     """Return argument metadata with inferred schemas for this function call."""
     arg_metas = list(declared_arg_metas)
-    py_objs = {meta.name: py_arg for meta, py_arg in zip(arg_metas, py_args)}
-    py_objs.update(keywords)
+    py_arg_by_name = {meta.name: py_arg for meta, py_arg in zip(arg_metas, py_args)}
+    py_arg_by_name.update(keywords)
     for i, meta in enumerate(arg_metas):
-        if meta.name not in py_objs:
+        if meta.name not in py_arg_by_name:
             if hasattr(type(meta.default), "__dataclass_fields__"):
                 raise QuadrantsRuntimeTypeError(
                     f"Omitted dataclass defaults are not supported in @qd.func. Pass {meta.name!r} explicitly."
                 )
             continue
-        py_obj = py_objs[meta.name]
+        py_obj = py_arg_by_name[meta.name]
         if isinstance(py_obj, type) and hasattr(py_obj, "_qd_underlying_dataclass"):
             schema = py_obj
         elif hasattr(type(py_obj), "__dataclass_fields__"):
