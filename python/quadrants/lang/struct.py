@@ -85,6 +85,7 @@ _
             self.__entries[k] = v if in_python_scope() else impl.expr_init(v)
         self._register_members()
         self.__dtype = None
+        self._qd_struct_type: "StructType | None" = None
 
     @property
     def keys(self):
@@ -164,7 +165,7 @@ _
         for k in self.keys:
             self[k] = value[k]
         self.__dtype = value.__dtype
-        self._qd_struct_type = getattr(value, "_qd_struct_type", None)
+        self._qd_struct_type = value._qd_struct_type
 
     @staticmethod
     def _make_getter(key):
@@ -193,7 +194,7 @@ _
         for k, v in self.items:
             v._assign(other.__entries[k])
         self.__dtype = other.__dtype
-        self._qd_struct_type = getattr(other, "_qd_struct_type", None)
+        self._qd_struct_type = other._qd_struct_type
         return self
 
     def __len__(self):

@@ -231,7 +231,7 @@ def infer_member_type(
         return _matrix_types[key], False
 
     if isinstance(py_obj, Struct):
-        declared = getattr(py_obj, "_qd_struct_type", None)
+        declared = py_obj._qd_struct_type
         if declared is not None:
             return declared, False
 
