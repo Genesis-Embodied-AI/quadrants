@@ -6,9 +6,8 @@ without modifying the user's class or its annotations.
 """
 
 import dataclasses
-from collections.abc import Sequence
 from dataclasses import _FIELD  # type: ignore[reportAttributeAccessIssue]
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
@@ -441,32 +440,3 @@ def infer_kernel_dataclass_arg_types(
             )
         resolved_arg_metas.append(arg_meta)
     return resolved_arg_metas
-
-
-def infer_func_dataclass_arg_metas(
-    declared_arg_metas: list[ArgMetadata], py_args: Sequence[Any], keywords: dict[str, Any]
-) -> list[ArgMetadata]:
-    """Return argument metadata with inferred schemas for this function call."""
-    runtime_arg_metas = list(declared_arg_metas)
-    py_arg_by_name = {meta.name: py_arg for meta, py_arg in zip(runtime_arg_metas, py_args)}
-    py_arg_by_name.update(keywords)
-    for i, meta in enumerate(runtime_arg_metas):
-        if meta.name not in py_arg_by_name:
-            if hasattr(type(meta.default), "__dataclass_fields__"):
-                raise QuadrantsRuntimeTypeError(
-                    f"Omitted dataclass defaults are not supported in @qd.func. Pass {meta.name!r} explicitly."
-                )
-            continue
-        py_obj = py_arg_by_name[meta.name]
-        if isinstance(py_obj, type) and hasattr(py_obj, "_qd_underlying_dataclass"):
-            schema = py_obj
-        elif hasattr(type(py_obj), "__dataclass_fields__"):
-            schema = cached_infer_dataclass_schema(cast(DataclassInstance, py_obj), meta.name)
-        elif is_dataclass_annotation(meta.annotation):
-            raise QuadrantsRuntimeTypeError(
-                f"Argument {meta.name!r} requires a Python dataclass instance, got {type(py_obj).__name__}"
-            )
-        else:
-            continue
-        runtime_arg_metas[i] = ArgMetadata(schema, meta.name, meta.default, optional=meta.optional)
-    return runtime_arg_metas

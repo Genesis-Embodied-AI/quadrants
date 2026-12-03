@@ -1,4 +1,5 @@
-from typing import Any, Callable
+from collections.abc import Sequence
+from typing import Any, Callable, cast
 
 from quadrants._lib import core as _qd_core
 from quadrants._lib.core.quadrants_python import (
@@ -7,14 +8,17 @@ from quadrants._lib.core.quadrants_python import (
 from quadrants._lib.core.quadrants_python import FunctionKey
 from quadrants.lang import impl, ops
 from quadrants.lang._runtime_typing.dataclass_schemas import (
-    infer_func_dataclass_arg_metas,
+    cached_infer_dataclass_schema,
+    is_dataclass_annotation,
 )
+from quadrants.lang._runtime_typing.types import DataclassInstance
 from quadrants.lang.any_array import AnyArray
 from quadrants.lang.ast import (
     transform_tree,
 )
 from quadrants.lang.ast.ast_transformer_utils import ReturnStatus
 from quadrants.lang.exception import (
+    QuadrantsRuntimeTypeError,
     QuadrantsSyntaxError,
     QuadrantsTypeError,
 )
@@ -60,9 +64,7 @@ class Func(FuncBase):
         runtime = impl.get_runtime()
         kernel_compile_context = runtime._current_kernel_compile_context
         current_kernel = kernel_compile_context.current_kernel if kernel_compile_context is not None else None
-        runtime_arg_metas = (
-            infer_func_dataclass_arg_metas(self._declared_arg_metas, py_args, kwargs) if impl.inside_kernel() else None
-        )
+        runtime_arg_metas = self._infer_dataclass_runtime_arg_metas(py_args, kwargs) if impl.inside_kernel() else None
         py_args = self.fuse_args(
             is_func=True,
             is_pyfunc=self.pyfunc,
@@ -103,6 +105,32 @@ class Func(FuncBase):
                 raise QuadrantsSyntaxError("Function has a return type but does not have a return statement")
 
         return ret
+
+    def _infer_dataclass_runtime_arg_metas(self, py_args: Sequence[Any], keywords: dict[str, Any]) -> list[ArgMetadata]:
+        """Return argument metadata with inferred schemas for this function call."""
+        runtime_arg_metas = list(self._declared_arg_metas)
+        py_arg_by_name = {meta.name: py_arg for meta, py_arg in zip(runtime_arg_metas, py_args)}
+        py_arg_by_name.update(keywords)
+        for i, meta in enumerate(runtime_arg_metas):
+            if meta.name not in py_arg_by_name:
+                if hasattr(type(meta.default), "__dataclass_fields__"):
+                    raise QuadrantsRuntimeTypeError(
+                        f"Omitted dataclass defaults are not supported in @qd.func. Pass {meta.name!r} explicitly."
+                    )
+                continue
+            py_obj = py_arg_by_name[meta.name]
+            if isinstance(py_obj, type) and hasattr(py_obj, "_qd_underlying_dataclass"):
+                schema = py_obj
+            elif hasattr(type(py_obj), "__dataclass_fields__"):
+                schema = cached_infer_dataclass_schema(cast(DataclassInstance, py_obj), meta.name)
+            elif is_dataclass_annotation(meta.annotation):
+                raise QuadrantsRuntimeTypeError(
+                    f"Argument {meta.name!r} requires a Python dataclass instance, got {type(py_obj).__name__}"
+                )
+            else:
+                continue
+            runtime_arg_metas[i] = ArgMetadata(schema, meta.name, meta.default, optional=meta.optional)
+        return runtime_arg_metas
 
     def func_call_rvalue(self, key: FunctionKey, args: tuple[Any, ...], runtime_arg_metas: list[ArgMetadata]) -> Any:
         # Skip the template args, e.g., |self|
