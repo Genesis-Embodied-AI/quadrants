@@ -238,7 +238,7 @@ class FunctionDefTransformer:
 
     @staticmethod
     def _transform_as_kernel(ctx: FuncCompilePassContext, node: ast.FunctionDef, args: ast.arguments) -> None:
-        arg_metas = ctx.runtime_arg_metas
+        runtime_arg_metas = ctx.runtime_arg_metas
         assert ctx.func is not None
         assert ctx.arg_mem_spec_sigs is not None
         if node.returns is not None:
@@ -251,7 +251,7 @@ class FunctionDefTransformer:
         compiling_callable.finalize_rets()
 
         for i in range(len(args.args)):
-            arg_meta = arg_metas[i]
+            arg_meta = runtime_arg_metas[i]
             FunctionDefTransformer._bind_kernel_arg_or_nested_dataclass(
                 ctx,
                 arg_meta.name,
@@ -261,9 +261,11 @@ class FunctionDefTransformer:
             )
 
         register_runtime_dataclass_schemas(ctx)
-        scalar_members, dataclass_members = collect_runtime_members_from_data_oriented_args(ctx.py_args, arg_metas)
+        scalar_members, dataclass_members = collect_runtime_members_from_data_oriented_args(
+            ctx.py_args, runtime_arg_metas
+        )
         for arg_idx, path, dataclass_instance in dataclass_members:
-            flat_name = create_flat_name_from_parts([arg_metas[arg_idx].name, *path])
+            flat_name = create_flat_name_from_parts([runtime_arg_metas[arg_idx].name, *path])
             if ctx.kernel_compile_context.pruning.enforcing and not ctx.kernel_compile_context.pruning.is_used(
                 ctx.func.func_id, flat_name
             ):
