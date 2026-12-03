@@ -835,6 +835,20 @@
 
 
     <span class="nd">@property</span>
+<div class="viewcode-block" id="Kernel.materialized_kernels">
+<a class="viewcode-back" href="../../../autoapi/quadrants/lang/kernel/index.html#quadrants.lang.kernel.Kernel.materialized_kernels">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">materialized_kernels</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="n">CompiledKernelKeyType</span><span class="p">,</span> <span class="n">KernelCxx</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""Return compiled kernels for legacy Genesis integrations."""</span>
+        <span class="c1"># FIXME: Remove this shim once Genesis uses _materialized_kernels.</span>
+        <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span>
+            <span class="s2">"Kernel.materialized_kernels is deprecated; use _materialized_kernels."</span><span class="p">,</span>
+            <span class="ne">DeprecationWarning</span><span class="p">,</span>
+            <span class="n">stacklevel</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_materialized_kernels</span></div>
+
+
+    <span class="nd">@property</span>
 <div class="viewcode-block" id="Kernel.arg_metas">
 <a class="viewcode-back" href="../../../autoapi/quadrants/lang/kernel/index.html#quadrants.lang.kernel.Kernel.arg_metas">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">arg_metas</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">ArgMetadata</span><span class="p">]:</span>
