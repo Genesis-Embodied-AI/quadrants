@@ -441,13 +441,12 @@ class FunctionDefTransformer:
             ctx.create_variable(argument_name, binding)
             return None
 
-        if dataclasses.is_dataclass(argument_type):
-            if not isinstance(data, getattr(argument_type, "_qd_underlying_dataclass", argument_type)):
+        if is_runtime_dataclass_schema(argument_type):
+            if not isinstance(data, argument_type._qd_underlying_dataclass):
                 raise QuadrantsSyntaxError(f"Argument {argument_name!r} requires {argument_type.__name__}")
-            if hasattr(argument_type, "_qd_underlying_dataclass"):
-                register_runtime_dataclass_schema(
-                    ctx.kernel_compile_context.current_pass, data, argument_type, argument_name
-                )
+            register_runtime_dataclass_schema(
+                ctx.kernel_compile_context.current_pass, data, argument_type, argument_name
+            )
             ctx.create_variable(argument_name, data)
             return None
 
@@ -468,38 +467,6 @@ class FunctionDefTransformer:
             data = FunctionDefTransformer._unwrap_tensor(data)
             promoted = ctx.kernel_compile_context.current_pass.ndarray_to_any_array.get(id(data))
             ctx.create_variable(argument_name, promoted if promoted is not None else data)
-            return None
-
-        if dataclasses.is_dataclass(argument_type):
-            for field in dataclasses.fields(argument_type):
-                flat_name = create_flat_name(argument_name, field.name)
-                data_child = FunctionDefTransformer._unwrap_tensor(getattr(data, field.name))
-                if isinstance(
-                    data_child,
-                    (
-                        _ndarray.ScalarNdarray,
-                        matrix.VectorNdarray,
-                        matrix.MatrixNdarray,
-                        any_array.AnyArray,
-                    ),
-                ):
-                    # qd.Tensor struct fields skip check_matched (the Tensor class has no such method — it is
-                    # polymorphic).
-                    if field.type is not _TensorClass and hasattr(field.type, "check_matched"):
-                        field.type.check_matched(data_child.get_type(), field.name)
-                    promoted = ctx.kernel_compile_context.current_pass.ndarray_to_any_array.get(id(data_child))
-                    ctx.create_variable(flat_name, promoted if promoted is not None else data_child)
-                elif dataclasses.is_dataclass(data_child):
-                    FunctionDefTransformer._transform_func_arg(
-                        ctx,
-                        flat_name,
-                        field.type,
-                        data_child,
-                    )
-                else:
-                    raise QuadrantsSyntaxError(
-                        f"Argument {field.name} of type {argument_type} {field.type} is not recognized."
-                    )
             return None
 
         # Ndarray arguments are passed by reference.

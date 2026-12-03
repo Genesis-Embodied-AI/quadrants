@@ -50,6 +50,29 @@ def test_runtime_dataclass_default_requires_explicit_argument(annotation_kind: s
     assert explicit(State(5)) == 12
 
 
+@pytest.mark.parametrize("annotation_kind", ["marker", "concrete"])
+@test_utils.test(arch=qd.cpu)
+def test_dataclass_annotation_rejects_none_default(annotation_kind: str) -> None:
+    """Reject an omitted None default when the function parameter requires a dataclass."""
+
+    @dataclass
+    class State:
+        value: int
+
+    annotation = qd.RuntimeTyped if annotation_kind == "marker" else State
+
+    @qd.func
+    def read(state: annotation = None):
+        return 1
+
+    @qd.kernel
+    def run() -> qd.i32:
+        return read()
+
+    with pytest.raises(qd.QuadrantsRuntimeTypeError, match="requires a Python dataclass instance, got NoneType"):
+        run()
+
+
 @pytest.mark.parametrize("annotation_kind", ["marker", "concrete", "unrelated", "scalar", "ndarray"])
 @test_utils.test()
 def test_runtime_members_ignore_annotations(annotation_kind: str) -> None:

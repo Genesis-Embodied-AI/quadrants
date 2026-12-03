@@ -1,4 +1,5 @@
 from collections.abc import Sequence
+from inspect import Parameter
 from typing import Any, Callable
 
 from quadrants._lib import core as _qd_core
@@ -116,6 +117,10 @@ class Func(FuncBase):
                 if hasattr(type(meta.default), "__dataclass_fields__"):
                     raise QuadrantsRuntimeTypeError(
                         f"Omitted dataclass defaults are not supported in @qd.func. Pass {meta.name!r} explicitly."
+                    )
+                if is_dataclass_annotation(meta.annotation) and meta.default is not Parameter.empty:
+                    raise QuadrantsRuntimeTypeError(
+                        f"Argument {meta.name!r} requires a Python dataclass instance, got {type(meta.default).__name__}"
                     )
                 continue
             py_arg = py_arg_by_name[meta.name]
