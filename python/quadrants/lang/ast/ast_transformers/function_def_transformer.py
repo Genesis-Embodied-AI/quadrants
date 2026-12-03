@@ -35,7 +35,11 @@ from quadrants.lang._name_utils import (
     dotted_argument_path_from_flat_name,
 )
 from quadrants.lang._optional_annotation import OPTIONAL_ABSENT
-from quadrants.lang._runtime_typing.types import DeferredMemberError, DeferredMemberType
+from quadrants.lang._runtime_typing.types import (
+    DeferredMemberError,
+    DeferredMemberType,
+    is_runtime_dataclass_schema,
+)
 from quadrants.lang.ast.ast_transformer_utils import (
     FuncCompilePassContext,
     MemberBinding,
@@ -393,7 +397,7 @@ class FunctionDefTransformer:
             anno = runtime_arg_meta.annotation
             is_template = anno is annotations.template or isinstance(anno, annotations.template)
             is_tensor_anno = anno is _TensorClass
-            if hasattr(anno, "_qd_underlying_dataclass"):
+            if is_runtime_dataclass_schema(anno):
                 continue
             if not (is_template or is_tensor_anno):
                 continue
