@@ -5,6 +5,7 @@ import quadrants as qd
 from quadrants.lang._runtime_typing.dataclass_schemas import (
     cached_infer_dataclass_schema,
 )
+from quadrants.lang.ast.ast_transformer_utils import KernelCompilePassContext
 from quadrants.lang.ast.ast_transformers.function_def_transformer import (
     FunctionDefTransformer,
 )
@@ -26,7 +27,7 @@ def test_process_func_arg_preserves_dataclass() -> None:
 
     state = State(Grid(4))
     ctx = Mock(fn_param_names=set())
-    ctx.kernel_compile_context.current_pass.runtime_schema_by_id = {}
+    ctx.kernel_compile_context.current_pass = KernelCompilePassContext(0)
     schema = cached_infer_dataclass_schema(state, "state")
     FunctionDefTransformer._transform_func_arg(ctx, "state", schema, state)
 

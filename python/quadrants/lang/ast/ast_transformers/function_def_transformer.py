@@ -51,7 +51,6 @@ from quadrants.lang.ast.ast_transformers.checkpoint_transformer import (
 from quadrants.lang.ast.ast_transformers.data_oriented_runtime_scalar_binder import (
     bind_data_oriented_runtime_scalars,
     collect_runtime_members_from_data_oriented_args,
-    register_runtime_dataclass_schema,
     register_runtime_dataclass_schemas,
 )
 from quadrants.lang.ast.symbol_resolver import ASTResolver
@@ -443,8 +442,8 @@ class FunctionDefTransformer:
 
         if is_runtime_dataclass_schema(argument_type):
             assert type(data) is argument_type._qd_underlying_dataclass
-            register_runtime_dataclass_schema(
-                ctx.kernel_compile_context.current_pass, data, argument_type, argument_name
+            ctx.kernel_compile_context.current_pass.register_runtime_dataclass_schema_tree(
+                data, argument_type, argument_name
             )
             ctx.create_variable(argument_name, data)
             return None

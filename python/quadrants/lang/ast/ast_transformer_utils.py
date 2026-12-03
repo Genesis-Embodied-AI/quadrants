@@ -23,6 +23,7 @@ from quadrants.lang.exception import (
 if TYPE_CHECKING:
     from .._func_base import FuncBase
     from .._pruning import Pruning
+    from .._runtime_typing.types import DataclassInstance
     from ..kernel import Kernel
     from ..kernel_arguments import ArgMetadata
 
@@ -228,6 +229,20 @@ class KernelCompilePassContext:
         # Saved and restored around each call. Separate from the callee's local control-flow flag so ordinary helper
         # returns remain valid.
         self.caller_in_non_static_control_flow: bool = False
+
+    def register_runtime_dataclass_schema_tree(
+        self, dataclass_instance: "DataclassInstance", schema: type, name: str
+    ) -> None:
+        """Register this dataclass's schema and all nested dataclass schemas for this pass."""
+        if id(dataclass_instance) in self.runtime_schema_by_id:
+            return
+
+        self.runtime_schema_by_id[id(dataclass_instance)] = (schema, name)
+        for field in dataclasses.fields(schema):
+            if dataclasses.is_dataclass(field.type):
+                self.register_runtime_dataclass_schema_tree(
+                    getattr(dataclass_instance, field.name), field.type, f"{name}.{field.name}"
+                )
 
 
 class FuncCompilePassContext:
