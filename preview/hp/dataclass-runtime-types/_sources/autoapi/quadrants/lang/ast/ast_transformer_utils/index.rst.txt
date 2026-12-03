@@ -343,7 +343,13 @@ Module Contents
 
 
 
-.. py:class:: FuncCompilePassContext(kernel_compile_context: KernelCompileContext, runtime_template_slot_locations, end_lineno: int, is_kernel: bool, func: quadrants.lang._func_base.FuncBase, arg_mem_spec_sigs: list[tuple[Any, ...]] | None, global_vars: dict[str, Any], template_vars: dict[str, Any], is_pure: bool, py_args: tuple[Any, ...], file: str, src: list[str], start_lineno: int, ast_builder: quadrants._lib.core.quadrants_python.ASTBuilder | None, is_real_function: bool, autodiff_mode: AutodiffMode, raise_on_templated_floats: bool)
+   .. py:method:: register_runtime_dataclass_schema_tree(dataclass_instance: quadrants.lang._runtime_typing.types.DataclassInstance, schema: type, name: str) -> None
+
+      Register this dataclass's schema and all nested dataclass schemas for this pass.
+
+
+
+.. py:class:: FuncCompilePassContext(kernel_compile_context: KernelCompileContext, runtime_template_slot_locations, end_lineno: int, is_kernel: bool, func: quadrants.lang._func_base.FuncBase, runtime_arg_metas: list[quadrants.lang.kernel_arguments.ArgMetadata], arg_mem_spec_sigs: list[tuple[Any, ...]] | None, global_vars: dict[str, Any], template_vars: dict[str, Any], is_pure: bool, py_args: tuple[Any, ...], file: str, src: list[str], start_lineno: int, ast_builder: quadrants._lib.core.quadrants_python.ASTBuilder | None, is_real_function: bool, autodiff_mode: AutodiffMode, raise_on_templated_floats: bool)
 
    State for compiling one kernel or qd.func invocation during one compiler pass.
 
@@ -354,6 +360,9 @@ Module Contents
 
    .. py:attribute:: func
       :type:  quadrants.lang._func_base.FuncBase
+
+
+   .. py:attribute:: runtime_arg_metas
 
 
    .. py:attribute:: local_scopes

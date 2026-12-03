@@ -367,7 +367,11 @@
     <span class="n">dotted_argument_path_from_flat_name</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">quadrants.lang._optional_annotation</span><span class="w"> </span><span class="kn">import</span> <span class="n">OPTIONAL_ABSENT</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">quadrants.lang._runtime_typing.types</span><span class="w"> </span><span class="kn">import</span> <span class="n">DeferredMemberError</span><span class="p">,</span> <span class="n">DeferredMemberType</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">quadrants.lang._runtime_typing.types</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">DeferredMemberError</span><span class="p">,</span>
+    <span class="n">DeferredMemberType</span><span class="p">,</span>
+    <span class="n">is_runtime_dataclass_schema</span><span class="p">,</span>
+<span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">quadrants.lang.ast.ast_transformer_utils</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">FuncCompilePassContext</span><span class="p">,</span>
     <span class="n">MemberBinding</span><span class="p">,</span>
@@ -379,7 +383,6 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">quadrants.lang.ast.ast_transformers.data_oriented_runtime_scalar_binder</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">bind_data_oriented_runtime_scalars</span><span class="p">,</span>
     <span class="n">collect_runtime_members_from_data_oriented_args</span><span class="p">,</span>
-    <span class="n">register_runtime_dataclass_schema</span><span class="p">,</span>
     <span class="n">register_runtime_dataclass_schemas</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">quadrants.lang.ast.symbol_resolver</span><span class="w"> </span><span class="kn">import</span> <span class="n">ASTResolver</span>
@@ -572,11 +575,7 @@
 
     <span class="nd">@staticmethod</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">_transform_as_kernel</span><span class="p">(</span><span class="n">ctx</span><span class="p">:</span> <span class="n">FuncCompilePassContext</span><span class="p">,</span> <span class="n">node</span><span class="p">:</span> <span class="n">ast</span><span class="o">.</span><span class="n">FunctionDef</span><span class="p">,</span> <span class="n">args</span><span class="p">:</span> <span class="n">ast</span><span class="o">.</span><span class="n">arguments</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="n">arg_metas</span> <span class="o">=</span> <span class="p">(</span>
-            <span class="n">ctx</span><span class="o">.</span><span class="n">kernel_compile_context</span><span class="o">.</span><span class="n">current_kernel</span><span class="o">.</span><span class="n">_current_launch</span><span class="o">.</span><span class="n">runtime_arg_metas</span>
-            <span class="k">if</span> <span class="n">ctx</span><span class="o">.</span><span class="n">is_kernel</span>
-            <span class="k">else</span> <span class="n">ctx</span><span class="o">.</span><span class="n">func</span><span class="o">.</span><span class="n">_arg_metas</span>
-        <span class="p">)</span>
+        <span class="n">runtime_arg_metas</span> <span class="o">=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">runtime_arg_metas</span>
         <span class="k">assert</span> <span class="n">ctx</span><span class="o">.</span><span class="n">func</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
         <span class="k">assert</span> <span class="n">ctx</span><span class="o">.</span><span class="n">arg_mem_spec_sigs</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
         <span class="k">if</span> <span class="n">node</span><span class="o">.</span><span class="n">returns</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
@@ -589,26 +588,28 @@
         <span class="n">compiling_callable</span><span class="o">.</span><span class="n">finalize_rets</span><span class="p">()</span>
 
         <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">args</span><span class="o">.</span><span class="n">args</span><span class="p">)):</span>
-            <span class="n">arg_meta</span> <span class="o">=</span> <span class="n">arg_metas</span><span class="p">[</span><span class="n">i</span><span class="p">]</span>
+            <span class="n">runtime_arg_meta</span> <span class="o">=</span> <span class="n">runtime_arg_metas</span><span class="p">[</span><span class="n">i</span><span class="p">]</span>
             <span class="n">FunctionDefTransformer</span><span class="o">.</span><span class="n">_bind_kernel_arg_or_nested_dataclass</span><span class="p">(</span>
                 <span class="n">ctx</span><span class="p">,</span>
-                <span class="n">arg_meta</span><span class="o">.</span><span class="n">name</span><span class="p">,</span>
-                <span class="n">arg_meta</span><span class="o">.</span><span class="n">annotation</span><span class="p">,</span>
+                <span class="n">runtime_arg_meta</span><span class="o">.</span><span class="n">name</span><span class="p">,</span>
+                <span class="n">runtime_arg_meta</span><span class="o">.</span><span class="n">annotation</span><span class="p">,</span>
                 <span class="n">ctx</span><span class="o">.</span><span class="n">arg_mem_spec_sigs</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="k">if</span> <span class="n">ctx</span><span class="o">.</span><span class="n">arg_mem_spec_sigs</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="p">(),</span>
                 <span class="n">ctx</span><span class="o">.</span><span class="n">py_args</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="k">if</span> <span class="n">ctx</span><span class="o">.</span><span class="n">py_args</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
             <span class="p">)</span>
 
         <span class="n">register_runtime_dataclass_schemas</span><span class="p">(</span><span class="n">ctx</span><span class="p">)</span>
-        <span class="n">scalar_members</span><span class="p">,</span> <span class="n">dataclass_members</span> <span class="o">=</span> <span class="n">collect_runtime_members_from_data_oriented_args</span><span class="p">(</span><span class="n">ctx</span><span class="o">.</span><span class="n">py_args</span><span class="p">,</span> <span class="n">arg_metas</span><span class="p">)</span>
+        <span class="n">scalar_members</span><span class="p">,</span> <span class="n">dataclass_members</span> <span class="o">=</span> <span class="n">collect_runtime_members_from_data_oriented_args</span><span class="p">(</span>
+            <span class="n">ctx</span><span class="o">.</span><span class="n">py_args</span><span class="p">,</span> <span class="n">runtime_arg_metas</span>
+        <span class="p">)</span>
         <span class="k">for</span> <span class="n">arg_idx</span><span class="p">,</span> <span class="n">path</span><span class="p">,</span> <span class="n">dataclass_instance</span> <span class="ow">in</span> <span class="n">dataclass_members</span><span class="p">:</span>
-            <span class="n">flat_name</span> <span class="o">=</span> <span class="n">create_flat_name_from_parts</span><span class="p">([</span><span class="n">arg_metas</span><span class="p">[</span><span class="n">arg_idx</span><span class="p">]</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="o">*</span><span class="n">path</span><span class="p">])</span>
+            <span class="n">flat_name</span> <span class="o">=</span> <span class="n">create_flat_name_from_parts</span><span class="p">([</span><span class="n">runtime_arg_metas</span><span class="p">[</span><span class="n">arg_idx</span><span class="p">]</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="o">*</span><span class="n">path</span><span class="p">])</span>
             <span class="k">if</span> <span class="n">ctx</span><span class="o">.</span><span class="n">kernel_compile_context</span><span class="o">.</span><span class="n">pruning</span><span class="o">.</span><span class="n">enforcing</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">ctx</span><span class="o">.</span><span class="n">kernel_compile_context</span><span class="o">.</span><span class="n">pruning</span><span class="o">.</span><span class="n">is_used</span><span class="p">(</span>
                 <span class="n">ctx</span><span class="o">.</span><span class="n">func</span><span class="o">.</span><span class="n">func_id</span><span class="p">,</span> <span class="n">flat_name</span>
             <span class="p">):</span>
                 <span class="k">continue</span>
             <span class="n">schema_entry</span> <span class="o">=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">kernel_compile_context</span><span class="o">.</span><span class="n">current_pass</span><span class="o">.</span><span class="n">runtime_schema_by_id</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="nb">id</span><span class="p">(</span><span class="n">dataclass_instance</span><span class="p">))</span>
             <span class="k">if</span> <span class="n">schema_entry</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-                <span class="c1"># Attribute access rejects dataclasses added after the first kernel call if they are used.</span>
+                <span class="c1"># Discovery also visits unused dataclasses, so skip binding here and reject only if accessed.</span>
                 <span class="k">continue</span>
             <span class="n">schema</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">schema_entry</span>
             <span class="n">FunctionDefTransformer</span><span class="o">.</span><span class="n">_bind_kernel_arg_or_nested_dataclass</span><span class="p">(</span>
@@ -639,11 +640,7 @@
         <span class="kn">from</span><span class="w"> </span><span class="nn">quadrants.lang._pruning</span><span class="w"> </span><span class="kn">import</span> <span class="n">Pruning</span>  <span class="c1"># pylint: disable=C0415</span>
         <span class="kn">from</span><span class="w"> </span><span class="nn">quadrants.lang.util</span><span class="w"> </span><span class="kn">import</span> <span class="n">cook_dtype</span>  <span class="c1"># pylint: disable=C0415</span>
 
-        <span class="n">arg_metas</span> <span class="o">=</span> <span class="p">(</span>
-            <span class="n">ctx</span><span class="o">.</span><span class="n">kernel_compile_context</span><span class="o">.</span><span class="n">current_kernel</span><span class="o">.</span><span class="n">_current_launch</span><span class="o">.</span><span class="n">runtime_arg_metas</span>
-            <span class="k">if</span> <span class="n">ctx</span><span class="o">.</span><span class="n">is_kernel</span>
-            <span class="k">else</span> <span class="n">ctx</span><span class="o">.</span><span class="n">func</span><span class="o">.</span><span class="n">_arg_metas</span>
-        <span class="p">)</span>
+        <span class="n">runtime_arg_metas</span> <span class="o">=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">runtime_arg_metas</span>
         <span class="n">cache</span> <span class="o">=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">kernel_compile_context</span><span class="o">.</span><span class="n">current_pass</span><span class="o">.</span><span class="n">ndarray_to_any_array</span>
         <span class="n">launch_info</span> <span class="o">=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">kernel_compile_context</span><span class="o">.</span><span class="n">current_pass</span><span class="o">.</span><span class="n">struct_ndarray_launch_info</span>
         <span class="n">pruning</span> <span class="o">=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">kernel_compile_context</span><span class="o">.</span><span class="n">pruning</span>
@@ -698,9 +695,9 @@
             <span class="k">if</span> <span class="n">prune</span> <span class="ow">and</span> <span class="n">key</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">used_ids</span><span class="p">:</span>
                 <span class="k">return</span>
             <span class="k">if</span> <span class="n">prune_from_flat_names</span><span class="p">:</span>
-                <span class="k">if</span> <span class="n">arg_idx</span> <span class="o">&lt;</span> <span class="mi">0</span> <span class="ow">or</span> <span class="n">arg_idx</span> <span class="o">&gt;=</span> <span class="nb">len</span><span class="p">(</span><span class="n">arg_metas</span><span class="p">):</span>
+                <span class="k">if</span> <span class="n">arg_idx</span> <span class="o">&lt;</span> <span class="mi">0</span> <span class="ow">or</span> <span class="n">arg_idx</span> <span class="o">&gt;=</span> <span class="nb">len</span><span class="p">(</span><span class="n">runtime_arg_metas</span><span class="p">):</span>
                     <span class="k">return</span>
-                <span class="n">arg_name</span> <span class="o">=</span> <span class="n">arg_metas</span><span class="p">[</span><span class="n">arg_idx</span><span class="p">]</span><span class="o">.</span><span class="n">name</span>
+                <span class="n">arg_name</span> <span class="o">=</span> <span class="n">runtime_arg_metas</span><span class="p">[</span><span class="n">arg_idx</span><span class="p">]</span><span class="o">.</span><span class="n">name</span>
                 <span class="k">if</span> <span class="ow">not</span> <span class="n">arg_name</span><span class="p">:</span>
                     <span class="k">return</span>
                 <span class="n">flat</span> <span class="o">=</span> <span class="n">arg_name</span>
@@ -729,11 +726,13 @@
             <span class="n">launch_info</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">arg_id_vec</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">arg_idx</span><span class="p">,</span> <span class="n">attr_chain</span><span class="p">))</span>
 
         <span class="k">assert</span> <span class="n">ctx</span><span class="o">.</span><span class="n">py_args</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
-        <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">arg_meta</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">arg_metas</span><span class="p">):</span>
-            <span class="n">anno</span> <span class="o">=</span> <span class="n">arg_meta</span><span class="o">.</span><span class="n">annotation</span>
+        <span class="c1"># Discover array members beneath template and Tensor arguments and create their kernel parameters.</span>
+        <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">runtime_arg_meta</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">runtime_arg_metas</span><span class="p">):</span>
+            <span class="n">anno</span> <span class="o">=</span> <span class="n">runtime_arg_meta</span><span class="o">.</span><span class="n">annotation</span>
             <span class="n">is_template</span> <span class="o">=</span> <span class="n">anno</span> <span class="ow">is</span> <span class="n">annotations</span><span class="o">.</span><span class="n">template</span> <span class="ow">or</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">anno</span><span class="p">,</span> <span class="n">annotations</span><span class="o">.</span><span class="n">template</span><span class="p">)</span>
             <span class="n">is_tensor_anno</span> <span class="o">=</span> <span class="n">anno</span> <span class="ow">is</span> <span class="n">_TensorClass</span>
-            <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">anno</span><span class="p">,</span> <span class="s2">"_qd_underlying_dataclass"</span><span class="p">):</span>
+            <span class="c1"># This loop is only for template and Tensor arguments.</span>
+            <span class="k">if</span> <span class="n">is_runtime_dataclass_schema</span><span class="p">(</span><span class="n">anno</span><span class="p">):</span>
                 <span class="k">continue</span>
             <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span><span class="n">is_template</span> <span class="ow">or</span> <span class="n">is_tensor_anno</span><span class="p">):</span>
                 <span class="k">continue</span>
@@ -775,13 +774,11 @@
             <span class="n">ctx</span><span class="o">.</span><span class="n">create_variable</span><span class="p">(</span><span class="n">argument_name</span><span class="p">,</span> <span class="n">binding</span><span class="p">)</span>
             <span class="k">return</span> <span class="kc">None</span>
 
-        <span class="k">if</span> <span class="n">dataclasses</span><span class="o">.</span><span class="n">is_dataclass</span><span class="p">(</span><span class="n">argument_type</span><span class="p">):</span>
-            <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">argument_type</span><span class="p">,</span> <span class="s2">"_qd_underlying_dataclass"</span><span class="p">,</span> <span class="n">argument_type</span><span class="p">)):</span>
-                <span class="k">raise</span> <span class="n">QuadrantsSyntaxError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Argument </span><span class="si">{</span><span class="n">argument_name</span><span class="si">!r}</span><span class="s2"> requires </span><span class="si">{</span><span class="n">argument_type</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-            <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">argument_type</span><span class="p">,</span> <span class="s2">"_qd_underlying_dataclass"</span><span class="p">):</span>
-                <span class="n">register_runtime_dataclass_schema</span><span class="p">(</span>
-                    <span class="n">ctx</span><span class="o">.</span><span class="n">kernel_compile_context</span><span class="o">.</span><span class="n">current_pass</span><span class="p">,</span> <span class="n">data</span><span class="p">,</span> <span class="n">argument_type</span><span class="p">,</span> <span class="n">argument_name</span>
-                <span class="p">)</span>
+        <span class="k">if</span> <span class="n">is_runtime_dataclass_schema</span><span class="p">(</span><span class="n">argument_type</span><span class="p">):</span>
+            <span class="k">assert</span> <span class="nb">type</span><span class="p">(</span><span class="n">data</span><span class="p">)</span> <span class="ow">is</span> <span class="n">argument_type</span><span class="o">.</span><span class="n">_qd_underlying_dataclass</span>
+            <span class="n">ctx</span><span class="o">.</span><span class="n">kernel_compile_context</span><span class="o">.</span><span class="n">current_pass</span><span class="o">.</span><span class="n">register_runtime_dataclass_schema_tree</span><span class="p">(</span>
+                <span class="n">data</span><span class="p">,</span> <span class="n">argument_type</span><span class="p">,</span> <span class="n">argument_name</span>
+            <span class="p">)</span>
             <span class="n">ctx</span><span class="o">.</span><span class="n">create_variable</span><span class="p">(</span><span class="n">argument_name</span><span class="p">,</span> <span class="n">data</span><span class="p">)</span>
             <span class="k">return</span> <span class="kc">None</span>
 
@@ -802,38 +799,6 @@
             <span class="n">data</span> <span class="o">=</span> <span class="n">FunctionDefTransformer</span><span class="o">.</span><span class="n">_unwrap_tensor</span><span class="p">(</span><span class="n">data</span><span class="p">)</span>
             <span class="n">promoted</span> <span class="o">=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">kernel_compile_context</span><span class="o">.</span><span class="n">current_pass</span><span class="o">.</span><span class="n">ndarray_to_any_array</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="nb">id</span><span class="p">(</span><span class="n">data</span><span class="p">))</span>
             <span class="n">ctx</span><span class="o">.</span><span class="n">create_variable</span><span class="p">(</span><span class="n">argument_name</span><span class="p">,</span> <span class="n">promoted</span> <span class="k">if</span> <span class="n">promoted</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">data</span><span class="p">)</span>
-            <span class="k">return</span> <span class="kc">None</span>
-
-        <span class="k">if</span> <span class="n">dataclasses</span><span class="o">.</span><span class="n">is_dataclass</span><span class="p">(</span><span class="n">argument_type</span><span class="p">):</span>
-            <span class="k">for</span> <span class="n">field</span> <span class="ow">in</span> <span class="n">dataclasses</span><span class="o">.</span><span class="n">fields</span><span class="p">(</span><span class="n">argument_type</span><span class="p">):</span>
-                <span class="n">flat_name</span> <span class="o">=</span> <span class="n">create_flat_name</span><span class="p">(</span><span class="n">argument_name</span><span class="p">,</span> <span class="n">field</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
-                <span class="n">data_child</span> <span class="o">=</span> <span class="n">FunctionDefTransformer</span><span class="o">.</span><span class="n">_unwrap_tensor</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">field</span><span class="o">.</span><span class="n">name</span><span class="p">))</span>
-                <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span>
-                    <span class="n">data_child</span><span class="p">,</span>
-                    <span class="p">(</span>
-                        <span class="n">_ndarray</span><span class="o">.</span><span class="n">ScalarNdarray</span><span class="p">,</span>
-                        <span class="n">matrix</span><span class="o">.</span><span class="n">VectorNdarray</span><span class="p">,</span>
-                        <span class="n">matrix</span><span class="o">.</span><span class="n">MatrixNdarray</span><span class="p">,</span>
-                        <span class="n">any_array</span><span class="o">.</span><span class="n">AnyArray</span><span class="p">,</span>
-                    <span class="p">),</span>
-                <span class="p">):</span>
-                    <span class="c1"># qd.Tensor struct fields skip check_matched (the Tensor class has no such method — it is</span>
-                    <span class="c1"># polymorphic).</span>
-                    <span class="k">if</span> <span class="n">field</span><span class="o">.</span><span class="n">type</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">_TensorClass</span> <span class="ow">and</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">field</span><span class="o">.</span><span class="n">type</span><span class="p">,</span> <span class="s2">"check_matched"</span><span class="p">):</span>
-                        <span class="n">field</span><span class="o">.</span><span class="n">type</span><span class="o">.</span><span class="n">check_matched</span><span class="p">(</span><span class="n">data_child</span><span class="o">.</span><span class="n">get_type</span><span class="p">(),</span> <span class="n">field</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
-                    <span class="n">promoted</span> <span class="o">=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">kernel_compile_context</span><span class="o">.</span><span class="n">current_pass</span><span class="o">.</span><span class="n">ndarray_to_any_array</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="nb">id</span><span class="p">(</span><span class="n">data_child</span><span class="p">))</span>
-                    <span class="n">ctx</span><span class="o">.</span><span class="n">create_variable</span><span class="p">(</span><span class="n">flat_name</span><span class="p">,</span> <span class="n">promoted</span> <span class="k">if</span> <span class="n">promoted</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">data_child</span><span class="p">)</span>
-                <span class="k">elif</span> <span class="n">dataclasses</span><span class="o">.</span><span class="n">is_dataclass</span><span class="p">(</span><span class="n">data_child</span><span class="p">):</span>
-                    <span class="n">FunctionDefTransformer</span><span class="o">.</span><span class="n">_transform_func_arg</span><span class="p">(</span>
-                        <span class="n">ctx</span><span class="p">,</span>
-                        <span class="n">flat_name</span><span class="p">,</span>
-                        <span class="n">field</span><span class="o">.</span><span class="n">type</span><span class="p">,</span>
-                        <span class="n">data_child</span><span class="p">,</span>
-                    <span class="p">)</span>
-                <span class="k">else</span><span class="p">:</span>
-                    <span class="k">raise</span> <span class="n">QuadrantsSyntaxError</span><span class="p">(</span>
-                        <span class="sa">f</span><span class="s2">"Argument </span><span class="si">{</span><span class="n">field</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2"> of type </span><span class="si">{</span><span class="n">argument_type</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">field</span><span class="o">.</span><span class="n">type</span><span class="si">}</span><span class="s2"> is not recognized."</span>
-                    <span class="p">)</span>
             <span class="k">return</span> <span class="kc">None</span>
 
         <span class="c1"># Ndarray arguments are passed by reference.</span>
@@ -912,8 +877,8 @@
         <span class="k">assert</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">ctx</span><span class="o">.</span><span class="n">func</span><span class="p">,</span> <span class="n">Func</span><span class="p">)</span>
         <span class="k">assert</span> <span class="n">ctx</span><span class="o">.</span><span class="n">py_args</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
         <span class="k">for</span> <span class="n">py_arg_i</span><span class="p">,</span> <span class="n">py_arg</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">ctx</span><span class="o">.</span><span class="n">py_args</span><span class="p">):</span>
-            <span class="n">argument</span> <span class="o">=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">func</span><span class="o">.</span><span class="n">_arg_metas</span><span class="p">[</span><span class="n">py_arg_i</span><span class="p">]</span>
-            <span class="n">FunctionDefTransformer</span><span class="o">.</span><span class="n">_transform_func_arg</span><span class="p">(</span><span class="n">ctx</span><span class="p">,</span> <span class="n">argument</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="n">argument</span><span class="o">.</span><span class="n">annotation</span><span class="p">,</span> <span class="n">py_arg</span><span class="p">)</span>
+            <span class="n">runtime_arg_meta</span> <span class="o">=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">runtime_arg_metas</span><span class="p">[</span><span class="n">py_arg_i</span><span class="p">]</span>
+            <span class="n">FunctionDefTransformer</span><span class="o">.</span><span class="n">_transform_func_arg</span><span class="p">(</span><span class="n">ctx</span><span class="p">,</span> <span class="n">runtime_arg_meta</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="n">runtime_arg_meta</span><span class="o">.</span><span class="n">annotation</span><span class="p">,</span> <span class="n">py_arg</span><span class="p">)</span>
 
     <span class="nd">@staticmethod</span>
 <div class="viewcode-block" id="FunctionDefTransformer.build_FunctionDef">

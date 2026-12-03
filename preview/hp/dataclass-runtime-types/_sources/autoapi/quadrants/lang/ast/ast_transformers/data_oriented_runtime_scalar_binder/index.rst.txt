@@ -16,7 +16,6 @@ Functions
 
    quadrants.lang.ast.ast_transformers.data_oriented_runtime_scalar_binder.collect_runtime_members_from_data_oriented_args
    quadrants.lang.ast.ast_transformers.data_oriented_runtime_scalar_binder.bind_data_oriented_runtime_scalars
-   quadrants.lang.ast.ast_transformers.data_oriented_runtime_scalar_binder.register_runtime_dataclass_schema
    quadrants.lang.ast.ast_transformers.data_oriented_runtime_scalar_binder.register_runtime_dataclass_schemas
 
 
@@ -39,11 +38,6 @@ Module Contents
    - Append a scalar parameter to the callable's parameter list and get its index.
    - Record launch info describing how to populate that parameter from the Python object at each launch.
    - Create an expression that reads the parameter inside the compiled kernel.
-
-
-.. py:function:: register_runtime_dataclass_schema(pass_ctx: quadrants.lang.ast.ast_transformer_utils.KernelCompilePassContext, obj: Any, schema: type, name: str) -> None
-
-   Index stored dataclasses and their inferred member types for this pass.
 
 
 .. py:function:: register_runtime_dataclass_schemas(func_ctx: quadrants.lang.ast.ast_transformer_utils.FuncCompilePassContext) -> None

@@ -351,9 +351,6 @@
     <span class="n">matrix</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">quadrants.lang</span><span class="w"> </span><span class="kn">import</span> <span class="n">ops</span> <span class="k">as</span> <span class="n">qd_ops</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">quadrants.lang._runtime_typing.dataclass_schemas</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
-    <span class="n">use_runtime_dataclass_schemas_for_inlined_call</span><span class="p">,</span>
-<span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">quadrants.lang.ast.ast_transformer_utils</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">FuncCompilePassContext</span><span class="p">,</span>
     <span class="n">get_decorator</span><span class="p">,</span>
@@ -367,8 +364,6 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">quadrants.lang.matrix</span><span class="w"> </span><span class="kn">import</span> <span class="n">Matrix</span><span class="p">,</span> <span class="n">Vector</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">quadrants.lang.util</span><span class="w"> </span><span class="kn">import</span> <span class="n">is_quadrants_class</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">quadrants.types</span><span class="w"> </span><span class="kn">import</span> <span class="n">primitive_types</span>
-
-<span class="kn">from</span><span class="w"> </span><span class="nn">..._quadrants_callable</span><span class="w"> </span><span class="kn">import</span> <span class="n">BoundQuadrantsCallable</span><span class="p">,</span> <span class="n">QuadrantsCallable</span>
 
 
 <div class="viewcode-block" id="CallTransformer">
@@ -605,14 +600,7 @@
         <span class="k">try</span><span class="p">:</span>
             <span class="k">try</span><span class="p">:</span>
                 <span class="n">pruning</span> <span class="o">=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">kernel_compile_context</span><span class="o">.</span><span class="n">pruning</span>
-                <span class="k">with</span> <span class="p">(</span>
-                    <span class="n">use_runtime_dataclass_schemas_for_inlined_call</span><span class="p">(</span>
-                        <span class="n">func</span><span class="p">,</span> <span class="n">py_args</span><span class="p">,</span> <span class="n">py_kwargs</span><span class="p">,</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">func</span><span class="p">,</span> <span class="n">BoundQuadrantsCallable</span><span class="p">)</span>
-                    <span class="p">)</span>
-                    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">func</span><span class="p">,</span> <span class="p">(</span><span class="n">QuadrantsCallable</span><span class="p">,</span> <span class="n">BoundQuadrantsCallable</span><span class="p">))</span> <span class="ow">and</span> <span class="n">func</span><span class="o">.</span><span class="n">_is_quadrants_function</span>
-                    <span class="k">else</span> <span class="n">nullcontext</span><span class="p">()</span>
-                <span class="p">):</span>
-                    <span class="n">node</span><span class="o">.</span><span class="n">ptr</span> <span class="o">=</span> <span class="n">func</span><span class="p">(</span><span class="o">*</span><span class="n">py_args</span><span class="p">,</span> <span class="o">**</span><span class="n">py_kwargs</span><span class="p">)</span>
+                <span class="n">node</span><span class="o">.</span><span class="n">ptr</span> <span class="o">=</span> <span class="n">func</span><span class="p">(</span><span class="o">*</span><span class="n">py_args</span><span class="p">,</span> <span class="o">**</span><span class="n">py_kwargs</span><span class="p">)</span>
 
                 <span class="k">if</span> <span class="ow">not</span> <span class="n">pruning</span><span class="o">.</span><span class="n">enforcing</span><span class="p">:</span>
                     <span class="n">pruning</span><span class="o">.</span><span class="n">record_after_call</span><span class="p">(</span><span class="n">ctx</span><span class="p">,</span> <span class="n">func</span><span class="p">,</span> <span class="n">node</span><span class="p">,</span> <span class="n">node_args</span><span class="p">,</span> <span class="n">node_keywords</span><span class="p">)</span>
