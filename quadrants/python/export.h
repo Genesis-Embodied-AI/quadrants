@@ -48,6 +48,8 @@ void export_misc(nb::module_ &m);
 
 void export_stream(nb::module_ &m, nb::class_<lang::Program> &program_class);
 
+void export_ndarray_upload(nb::module_ &m, nb::class_<lang::Program> &program_class);
+
 // Registers the C++ (std::string) -> Python exception translator. Must be called from NB_MODULE rather than a
 // static initializer: nanobind's API cannot be used before module init has set up its internals.
 void register_py_exception_translator();

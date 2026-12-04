@@ -53,6 +53,24 @@ RhiResult AmdgpuDevice::allocate_memory(const AllocParams &params, DeviceAllocat
   return RhiResult::success;
 }
 
+RhiResult AmdgpuDevice::upload_data(DevicePtr *device_ptr, const void **data, size_t *size, int num_alloc) noexcept {
+  if (!device_ptr || !data || !size) {
+    return RhiResult::invalid_usage;
+  }
+  for (int i = 0; i < num_alloc; ++i) {
+    if (device_ptr[i].device != this || !data[i] || device_ptr[i].alloc_id >= allocations_.size()) {
+      return RhiResult::invalid_usage;
+    }
+    const auto &info = allocations_[device_ptr[i].alloc_id];
+    if (!info.ptr || device_ptr[i].offset > info.size || size[i] > info.size - device_ptr[i].offset) {
+      return RhiResult::invalid_usage;
+    }
+    AMDGPUDriver::get_instance().memcpy_host_to_device(static_cast<uint8_t *>(info.ptr) + device_ptr[i].offset,
+                                                     const_cast<void *>(data[i]), size[i]);
+  }
+  return RhiResult::success;
+}
+
 DeviceAllocation AmdgpuDevice::allocate_memory_runtime(const LlvmRuntimeAllocParams &params) {
   AllocInfo info;
   info.size = quadrants::iroundup(params.size, quadrants_page_size);

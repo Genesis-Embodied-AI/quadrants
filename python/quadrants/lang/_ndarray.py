@@ -269,19 +269,9 @@ class Ndarray:
         canonical_shape = self._total_canonical_shape()
         if canonical_shape != tuple(arr.shape):
             raise ValueError(f"Mismatch shape: {canonical_shape} expected, but {tuple(arr.shape)} provided")
-        if not arr.flags.c_contiguous:
-            arr = np.ascontiguousarray(arr)
+        from quadrants.lang._ndarray_upload import upload_numpy  # pylint: disable=C0415
 
-        from quadrants._kernels import (  # pylint: disable=C0415
-            ext_arr_to_ndarray,
-            ext_arr_to_ndarray_matrix,
-        )
-
-        if self.element_shape:
-            ext_arr_to_ndarray_matrix(arr, self, layout_is_aos=1, as_vector=len(self.element_shape) == 1)
-        else:
-            ext_arr_to_ndarray(arr, self)
-        impl.get_runtime().sync()
+        upload_numpy(self, arr)
 
     @python_scope
     def _copy_to_new_torch(self, as_vector, device=None):
@@ -310,6 +300,10 @@ class Ndarray:
     def _copy_from_torch(self, arr, as_vector):
         """Mirror of ``_copy_from_numpy`` that ingests a torch tensor. ``.contiguous()`` is forced so the bridge kernel
         sees a tightly-packed external array."""
+        from quadrants.lang._ndarray_upload import try_upload_torch_cpu  # pylint: disable=C0415
+
+        if try_upload_torch_cpu(self, arr):
+            return
         contig = arr.contiguous()
         canonical_shape = self._total_canonical_shape()
         if canonical_shape != tuple(contig.shape):
@@ -539,6 +533,10 @@ class ScalarNdarray(Ndarray):
         The torch tensor must have the same canonical shape as ``self``; a non-contiguous source is materialised via
         ``.contiguous()`` so the bridge kernel sees a tightly packed external array.
         """
+        from quadrants.lang._ndarray_upload import try_upload_torch_cpu  # pylint: disable=C0415
+
+        if try_upload_torch_cpu(self, arr):
+            return
         contig = arr.contiguous()
         canonical_shape = tuple(self.shape)
         if canonical_shape != tuple(contig.shape):

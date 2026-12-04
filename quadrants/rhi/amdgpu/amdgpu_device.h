@@ -68,6 +68,8 @@ class AmdgpuDevice : public LlvmDevice {
 
   uint64_t *allocate_llvm_runtime_memory_jit(const LlvmRuntimeAllocParams &params) override;
 
+  RhiResult upload_data(DevicePtr *device_ptr, const void **data, size_t *size, int num_alloc = 1) noexcept override;
+
   ShaderResourceSet *create_resource_set() final { QD_NOT_IMPLEMENTED };
 
   RhiResult create_pipeline(Pipeline **out_pipeline,

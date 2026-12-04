@@ -560,6 +560,7 @@ void export_lang(nb::module_ &m) {
       .def("_reset_max_reducer_dispatch_count",
            [](Program *program) { program->adstack_cache().reset_max_reducer_dispatch_count(); });
   export_stream(m, program_class);
+  export_ndarray_upload(m, program_class);
 
   nb::class_<CompileResult>(m, "CompileResult")
       .def_prop_ro("compiled_kernel_data",
