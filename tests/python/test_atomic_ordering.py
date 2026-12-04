@@ -207,6 +207,7 @@ def test_amdgpu_packed_atomic_add_is_monotonic(monkeypatch, tmp_path):
 
 @test_utils.test(arch=qd.cuda, print_kernel_llvm_ir=True, offline_cache=False)
 def test_cuda_non_accumulating_atomics_are_monotonic(monkeypatch, tmp_path):
+    # Check relaxed CUDA bitwise, exchange, and CAS paths while verifying returned values.
     monkeypatch.chdir(tmp_path)
     values = qd.ndarray(qd.i32, shape=6)
     old = qd.ndarray(qd.i32, shape=6)
@@ -220,6 +221,7 @@ def test_cuda_non_accumulating_atomics_are_monotonic(monkeypatch, tmp_path):
         old: qd.types.ndarray(dtype=qd.i32, ndim=1),
         floats: qd.types.ndarray(dtype=qd.f64, ndim=1),
     ):
+        # Retain atomic results so these operations exercise direct codegen instead of reduction helpers.
         old[0] = qd.atomic_and(values[0], 1)
         old[1] = qd.atomic_or(values[1], 4)
         old[2] = qd.atomic_xor(values[2], 1)
