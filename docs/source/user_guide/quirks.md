@@ -1,6 +1,4 @@
-# Quirks
-
-Things you may find surprising.
+# Things surprising to Taichi users
 
 ## Augmented assignments are non-atomic
 
