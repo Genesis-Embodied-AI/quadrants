@@ -3,6 +3,9 @@
 A native `qd.linalg.SparseMatrix` can multiply a dense tensor at the top level of a Quadrants kernel:
 
 ```python
+import quadrants as qd
+
+qd.init()
 A = qd.linalg.SparseMatrix(3, 3)
 A[0, 0] = 2.0
 A[1, 2] = -1.0
@@ -55,6 +58,8 @@ On backends other than CPU and CUDA, `SparseMatrix` owns a host Eigen matrix. Po
 or `build_from_ndarray`; the latter downloads triplets before constructing the native matrix. For example:
 
 ```python
+import numpy as np
+
 triplets = qd.ndarray(qd.f32, shape=(2, 3))
 triplets.from_numpy(np.array([[0, 0, 2], [1, 2, -1]], dtype=np.float32))
 A = qd.linalg.SparseMatrix(3, 3)

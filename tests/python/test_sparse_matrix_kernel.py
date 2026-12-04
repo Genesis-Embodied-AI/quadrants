@@ -2,14 +2,16 @@ import numpy as np
 import pytest
 
 import quadrants as qd
+
 from tests.helpers import test_utils
 
 
 def make_matrix(dense, dtype=qd.f32, storage_format="col_major"):
     rows, columns = np.nonzero(dense)
     if qd.lang.impl.current_cfg().arch in (qd.cpu, qd.cuda):
-        builder = qd.linalg.SparseMatrixBuilder(*dense.shape, max_num_triplets=max(1, len(rows)),
-                                               dtype=dtype, storage_format=storage_format)
+        builder = qd.linalg.SparseMatrixBuilder(
+            *dense.shape, max_num_triplets=max(1, len(rows)), dtype=dtype, storage_format=storage_format
+        )
         triplets = qd.ndarray(dtype, shape=(max(1, len(rows)), 3))
         data = np.zeros(triplets.shape, dtype=np.float64 if dtype == qd.f64 else np.float32)
         for i, (row, column) in enumerate(zip(rows, columns)):

@@ -33,8 +33,11 @@ def make_kernel_matrix(native):
     dtype = native.get_data_type()
     numpy_dtype = np.float64 if dtype == f64 else np.float32
     buffers = []
-    for data, element_type, np_type in ((offsets, i32, np.int32), (indices, i32, np.int32),
-                                        (values, dtype, numpy_dtype)):
+    for data, element_type, np_type in (
+        (offsets, i32, np.int32),
+        (indices, i32, np.int32),
+        (values, dtype, numpy_dtype),
+    ):
         # Empty native matrices still need valid ndarray allocations. Offsets determine which entries are used.
         array = np.asarray(data, dtype=np_type)
         if array.size == 0:

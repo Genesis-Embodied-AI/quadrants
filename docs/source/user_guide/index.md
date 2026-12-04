@@ -19,6 +19,7 @@ scalar_tensors
 matrix_vector
 matrix_vector_per_thread
 linalg_per_thread
+sparse_matrix_kernels
 tensor
 compound_types
 buffer_view

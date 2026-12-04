@@ -132,7 +132,9 @@ class EigenSparseMatrix : public SparseMatrix {
   EigenSparseMatrix(EigenSparseMatrix &&sm)
       : SparseMatrix(sm.num_rows(), sm.num_cols(), sm.dtype_), matrix_(sm.matrix_) {
   }
-  explicit EigenSparseMatrix(const EigenMatrix &em) : SparseMatrix(em.rows(), em.cols()), matrix_(em) {
+  explicit EigenSparseMatrix(const EigenMatrix &em)
+      : SparseMatrix(em.rows(), em.cols(), quadrants::lang::get_data_type<typename EigenMatrix::Scalar>()),
+        matrix_(em) {
   }
 
   ~EigenSparseMatrix() override = default;
@@ -150,7 +152,8 @@ class EigenSparseMatrix : public SparseMatrix {
     return {std::move(offsets), std::move(indices), std::move(values)};
   }
 
-  void build_from_coo(const std::vector<int> &rows, const std::vector<int> &columns,
+  void build_from_coo(const std::vector<int> &rows,
+                      const std::vector<int> &columns,
                       const std::vector<double> &values) override {
     QD_ASSERT(rows.size() == columns.size() && rows.size() == values.size());
     std::vector<Eigen::Triplet<typename EigenMatrix::Scalar>> triplets;

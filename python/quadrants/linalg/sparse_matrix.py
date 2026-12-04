@@ -6,14 +6,18 @@ from functools import reduce
 import numpy as np
 
 from quadrants._lib import core as _qd_core
+from quadrants._tensor_wrapper import Tensor
 from quadrants.lang._ndarray import Ndarray, ScalarNdarray
 from quadrants.lang.exception import QuadrantsRuntimeError
 from quadrants.lang.field import Field
 from quadrants.lang.impl import get_runtime
-from quadrants.types import f32
-from quadrants._tensor_wrapper import Tensor
 from quadrants.lang.kernel_impl import func
-from quadrants.linalg._sparse_matrix_kernel import _KernelSparseMatrix, make_kernel_matrix, sparse_matmul
+from quadrants.linalg._sparse_matrix_kernel import (
+    _KernelSparseMatrix,
+    make_kernel_matrix,
+    sparse_matmul,
+)
+from quadrants.types import f32
 
 
 @dataclass(init=False, repr=False, eq=False)
@@ -237,12 +241,19 @@ class SparseMatrix:
             else:
                 triplets = ndarray.to_numpy().reshape(-1, 3)
                 rows, columns = triplets[:, 0], triplets[:, 1]
-                if (not np.all(np.isfinite(triplets)) or np.any(rows != np.floor(rows))
-                        or np.any(columns != np.floor(columns)) or np.any(rows < 0) or np.any(rows >= self.n)
-                        or np.any(columns < 0) or np.any(columns >= self.m)):
+                if (
+                    not np.all(np.isfinite(triplets))
+                    or np.any(rows != np.floor(rows))
+                    or np.any(columns != np.floor(columns))
+                    or np.any(rows < 0)
+                    or np.any(rows >= self.n)
+                    or np.any(columns < 0)
+                    or np.any(columns >= self.m)
+                ):
                     raise ValueError("SparseMatrix.build_from_ndarray: invalid triplet indices or values")
-                self.matrix.build_from_coo(rows.astype(np.int32).tolist(), columns.astype(np.int32).tolist(),
-                                           triplets[:, 2].tolist())
+                self.matrix.build_from_coo(
+                    rows.astype(np.int32).tolist(), columns.astype(np.int32).tolist(), triplets[:, 2].tolist()
+                )
             self._kernel_cache = None
         else:
             raise QuadrantsRuntimeError(
