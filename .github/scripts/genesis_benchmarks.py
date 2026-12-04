@@ -106,6 +106,19 @@ def validate_wheel(run, directory):
         raise ValueError("Wheel tree differs from its source commit.")
     base_commit = None
     if metadata["commit"] != run["head_sha"]:
+        # pr_head is the PR branch tip. GitHub can build its wheel from a temporary merge into the target branch:
+        #
+        #     target branch commit -- first parent --+--> temporary merge commit (wheel source)
+        #     pr_head -------------- second parent --+
+        #
+        # This tests the combined source without changing either branch. It differs from a developer updating
+        # their PR branch by merging the target branch into it, which reverses the parent order:
+        #
+        #     pr_head --------------- first parent --+--> updated PR branch tip
+        #     target branch commit - second parent --+
+        #
+        # The target may itself be a feature branch for a stacked PR. Save its exact commit as base_commit,
+        # so baseline selection uses the target history included in this wheel, not a target branch that moved later.
         parents = [parent["sha"] for parent in commit["parents"]]
         if run["event"] != "pull_request" or len(parents) != 2 or parents[1] != run["head_sha"]:
             raise ValueError("Wheel source does not match the triggering commit or its PR merge checkout.")
