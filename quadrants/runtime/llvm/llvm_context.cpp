@@ -330,16 +330,14 @@ std::unique_ptr<llvm::Module> QuadrantsLLVMContext::module_from_file(const std::
     patch_atomic_rmw("atomic_max_f64", llvm::AtomicRMWInst::FMax);
 
     // Packed-field helpers implement user stores/adds, not internal runtime synchronization.
-    if (arch_ == Arch::amdgpu) {
-      for (int bits : {8, 16, 32, 64}) {
-        for (const char *prefix : {"atomic_add_partial_bits_b", "atomic_set_partial_bits_b", "atomic_set_mask_b"}) {
-          if (auto *func = module->getFunction(fmt::format("{}{}", prefix, bits))) {
-            for (auto &block : *func) {
-              for (auto &inst : block) {
-                if (auto *cas = llvm::dyn_cast<llvm::AtomicCmpXchgInst>(&inst)) {
-                  cas->setSuccessOrdering(kernel_atomic_ordering(arch_));
-                  cas->setFailureOrdering(kernel_atomic_ordering(arch_));
-                }
+    for (int bits : {8, 16, 32, 64}) {
+      for (const char *prefix : {"atomic_add_partial_bits_b", "atomic_set_partial_bits_b", "atomic_set_mask_b"}) {
+        if (auto *func = module->getFunction(fmt::format("{}{}", prefix, bits))) {
+          for (auto &block : *func) {
+            for (auto &inst : block) {
+              if (auto *cas = llvm::dyn_cast<llvm::AtomicCmpXchgInst>(&inst)) {
+                cas->setSuccessOrdering(kernel_atomic_ordering(arch_));
+                cas->setFailureOrdering(kernel_atomic_ordering(arch_));
               }
             }
           }

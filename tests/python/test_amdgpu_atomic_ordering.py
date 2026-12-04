@@ -1,4 +1,4 @@
-"""Check relaxed ordering in AMDGPU user-kernel atomics, including CAS-based operations."""
+"""Check relaxed ordering in LLVM GPU user-kernel atomics, including CAS-based operations."""
 
 import glob
 import re
@@ -15,8 +15,11 @@ _DEFINE = re.compile(r"^define .*@([\w.$]+)\(")
 
 def _kernel_ir_lines(tmp_path, kernel_name):
     # Lines of the functions generated for `kernel_name` (its task functions and their `function_body*` loop bodies),
-    # taken from the AMDGPU IR dumps. Runtime helpers linked into the same module are skipped.
-    files = sorted(glob.glob(str(tmp_path / "quadrants_kernel_amdgpu_llvm_ir_*.ll")))
+    # taken from the GPU IR dumps. Runtime helpers linked into the same module are skipped.
+    files = sorted(
+        glob.glob(str(tmp_path / "quadrants_kernel_amdgpu_llvm_ir_*.ll"))
+        + glob.glob(str(tmp_path / "quadrants_kernel_cuda_llvm_ir_*.ll"))
+    )
     assert files, "expected print_kernel_llvm_ir to emit a .ll dump, but none was found"
     lines, current = [], None
     for f in files:
@@ -208,5 +211,40 @@ def test_amdgpu_packed_atomic_add_is_monotonic(monkeypatch, tmp_path):
     assert value[None] == 64
     assert neighbor[None] == 17
     lines = _kernel_ir_lines(tmp_path, "ordering_packed_add")
+    cas = [line for line in lines if re.search(r"\bcmpxchg ", line)]
+    assert cas and all("monotonic monotonic" in line for line in cas), "".join(cas)
+
+
+@test_utils.test(arch=qd.cuda, print_kernel_llvm_ir=True, offline_cache=False)
+def test_cuda_non_accumulating_atomics_are_monotonic(monkeypatch, tmp_path):
+    monkeypatch.chdir(tmp_path)
+    values = qd.ndarray(qd.i32, shape=6)
+    old = qd.ndarray(qd.i32, shape=6)
+    floats = qd.ndarray(qd.f64, shape=2)
+    values.fill(3)
+    floats.fill(3)
+
+    @qd.kernel
+    def ordering_cuda_ops(
+        values: qd.types.ndarray(dtype=qd.i32, ndim=1),
+        old: qd.types.ndarray(dtype=qd.i32, ndim=1),
+        floats: qd.types.ndarray(dtype=qd.f64, ndim=1),
+    ):
+        old[0] = qd.atomic_and(values[0], 1)
+        old[1] = qd.atomic_or(values[1], 4)
+        old[2] = qd.atomic_xor(values[2], 1)
+        old[3] = qd.atomic_exchange(values[3], 5)
+        old[4] = qd.atomic_cas(values[4], 3, 7)
+        old[5] = qd.atomic_mul(values[5], 2)
+        floats[1] = qd.atomic_exchange(floats[0], 5)
+
+    ordering_cuda_ops(values, old, floats)
+    np.testing.assert_array_equal(values.to_numpy(), [1, 7, 2, 5, 7, 6])
+    np.testing.assert_array_equal(old.to_numpy(), [3] * 6)
+    np.testing.assert_array_equal(floats.to_numpy(), [5, 3])
+    lines = _kernel_ir_lines(tmp_path, "ordering_cuda_ops")
+    for op in ("and", "or", "xor", "xchg"):
+        for line in _rmw(lines, op):
+            assert " monotonic" in line, line
     cas = [line for line in lines if re.search(r"\bcmpxchg ", line)]
     assert cas and all("monotonic monotonic" in line for line in cas), "".join(cas)
