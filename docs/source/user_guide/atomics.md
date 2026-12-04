@@ -198,7 +198,7 @@ Neither makes threads wait for one another; that requires a *thread barrier*.
 
 ### Guaranteed ordering
 
-The API guarantees **SC on CPU and relaxed ordering on all GPUs**, including [augmented assignments such as `+=` that become atomics](quirks.md#augmented-assigns-are-atomic). GPU code must use explicit synchronization when publishing other data through an atomic flag or counter.
+Explicit atomic calls guarantee **SC on CPU and relaxed ordering on all GPUs**. [Augmented assignments such as `+=` are non-atomic](migrating_From_quadrants.md#augmented-assignments-are-non-atomic) and provide no atomic ordering guarantees. GPU code must use explicit synchronization when publishing other data through an atomic flag or counter.
 
 ### Publishing other data
 
