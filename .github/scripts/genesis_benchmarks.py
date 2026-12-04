@@ -106,8 +106,6 @@ def validate_wheel(run, directory):
         raise ValueError("Wheel tree differs from its source commit.")
     base_commit = None
     if metadata["commit"] != run["head_sha"]:
-        # GitHub's temporary test merge has the target-branch commit as its first parent and the PR head as its second.
-        # Save the target commit included in the wheel; the target branch may have moved since the build.
         parents = [parent["sha"] for parent in commit["parents"]]
         if run["event"] != "pull_request" or len(parents) != 2 or parents[1] != run["head_sha"]:
             raise ValueError("Wheel source does not match the triggering commit or its PR merge checkout.")
