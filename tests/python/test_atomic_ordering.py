@@ -92,17 +92,29 @@ def test_atomic_ordering(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, op: st
         values: qd.types.ndarray(dtype=dtype, ndim=1),
         old: qd.types.ndarray(dtype=dtype, ndim=1),
     ) -> None:
-        # Retain results to avoid reduction helpers; exercise both successful and failed explicit CAS.
-        if qd.static(op == "cas"):
-            old[0] = qd.atomic_cas(values[0], qd.cast(3, dtype), qd.cast(2, dtype))
-            old[1] = qd.atomic_cas(values[1], qd.cast(0, dtype), qd.cast(2, dtype))
-        else:
-            old[0] = atomic_op(values[0], qd.cast(2, dtype))
+        # Parallel updates prevent serial atomic demotion; retain old values to avoid reduction helpers.
+        for i in range(2):
+            if qd.static(op == "cas"):
+                old[i] = qd.atomic_cas(values[i], qd.cast(3 * (1 - i), dtype), qd.cast(2, dtype))
+            else:
+                old[i] = atomic_op(values[0], qd.cast(1 if qd.static(op == "sub") else 2, dtype))
 
     apply_atomic_operation(values, old)
-    expected = {"add": 5, "sub": 1, "min": 2, "max": 3, "mul": 6, "and": 2, "or": 3, "xor": 1, "exchange": 2, "cas": 2}
+    expected = {"add": 7, "sub": 1, "min": 2, "max": 3, "mul": 12, "and": 2, "or": 3, "xor": 3, "exchange": 2, "cas": 2}
+    intermediate = {
+        "add": 5,
+        "sub": 2,
+        "min": 2,
+        "max": 3,
+        "mul": 6,
+        "and": 2,
+        "or": 3,
+        "xor": 1,
+        "exchange": 2,
+        "cas": 3,
+    }
     np.testing.assert_array_equal(values.to_numpy(), [expected[op], 3])
-    np.testing.assert_array_equal(old.to_numpy(), [3, 3 if op == "cas" else 0])
+    np.testing.assert_array_equal(np.sort(old.to_numpy()), sorted([3, intermediate[op]]))
     lines = _read_kernel_ir_lines(tmp_path, "apply_atomic_operation")
     uses_cas = op in ("cas", "mul") or (dtype == qd.f16 and op in ("add", "sub", "min", "max"))
     if uses_cas:
