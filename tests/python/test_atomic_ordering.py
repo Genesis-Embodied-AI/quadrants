@@ -153,6 +153,7 @@ def test_cas_loop_ordering(monkeypatch, tmp_path, dtype):
 @test_utils.test(arch=[qd.cpu, qd.cuda, qd.amdgpu], print_kernel_llvm_ir=True, offline_cache=False)
 def test_float_exchange_ordering(monkeypatch, tmp_path, dtype):
     # Check floating-point exchange values and ordering on its separate codegen path.
+    # FIXME: Extend to non-LLVM backends with ordering checks appropriate to their generated code.
     monkeypatch.chdir(tmp_path)
     values = qd.ndarray(dtype, shape=1)
     old = qd.ndarray(dtype, shape=1)
