@@ -80,7 +80,9 @@ def test_native_upload_scalar_and_empty(shape):
     np.testing.assert_array_equal(dst.to_numpy(), source)
 
 
-@pytest.mark.parametrize("dtype", [qd.i8, qd.u8, qd.i16, qd.u16, qd.i32, qd.u32, qd.i64, qd.u64, qd.f16, qd.f32, qd.f64])
+@pytest.mark.parametrize(
+    "dtype", [qd.i8, qd.u8, qd.i16, qd.u16, qd.i32, qd.u32, qd.i64, qd.u64, qd.f16, qd.f32, qd.f64]
+)
 @test_utils.test(arch=[qd.cpu, qd.cuda, qd.amdgpu])
 def test_native_upload_dtypes(dtype):
     from quadrants.lang.util import to_numpy_type

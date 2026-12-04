@@ -6,7 +6,6 @@ from quadrants._lib import core as _qd_core
 from quadrants.lang import impl
 from quadrants.lang.util import to_numpy_type, to_quadrants_type
 
-
 _UPLOAD_CHUNK_BYTES = _qd_core.NDARRAY_UPLOAD_CHUNK_BYTES
 
 

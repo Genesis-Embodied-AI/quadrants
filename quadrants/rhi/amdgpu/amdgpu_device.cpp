@@ -66,7 +66,7 @@ RhiResult AmdgpuDevice::upload_data(DevicePtr *device_ptr, const void **data, si
       return RhiResult::invalid_usage;
     }
     AMDGPUDriver::get_instance().memcpy_host_to_device(static_cast<uint8_t *>(info.ptr) + device_ptr[i].offset,
-                                                     const_cast<void *>(data[i]), size[i]);
+                                                       const_cast<void *>(data[i]), size[i]);
   }
   return RhiResult::success;
 }
