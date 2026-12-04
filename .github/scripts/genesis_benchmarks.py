@@ -409,7 +409,33 @@ def select_baseline(manifest, records, history, landed=None):
 # Select the baseline within the tested cutoff, write its provenance, and export the W&B project and filter.
 def prepare_comparison(manifest):
     subprocess.run(["git", "fetch", "origin", "main", manifest["main_cutoff"]], check=True)
-    # A stacked PR's base may contain main through a second parent. Keep main order, but include all base ancestors.
+    # A baseline is a saved benchmark result from main. Select one from main's history included in the tested base:
+    # the target-branch commit merged with the PR's own changes when its wheel was built (manifest["main_cutoff"]).
+    # Arrows below point from parent to child; pr_head is the PR branch tip, and wheel_commit is GitHub's test merge.
+    #
+    # Ordinary PR (targets main):
+    #
+    #     old_main -----> baseline -----------------> later_main (main now)
+    #        |           (tested_base)
+    #        |               |
+    #        v               v
+    #     pr_head ------> wheel_commit (source commit for the PR wheel)
+    #
+    # Stacked PR (targets another feature branch):
+    #
+    #     old_main -----> baseline -----------------> later_main (main now)
+    #        |               |
+    #        v               v
+    #     feature ------> stack (tested_base, feature branch after merging main)
+    #        |               |
+    #        v               v
+    #     pr_head ------> wheel_commit (source commit for the PR wheel)
+    #
+    # stack has parents (feature, baseline); wheel_commit has parents (tested_base, pr_head).
+    # Following only stack's first parent would visit feature and old_main, missing baseline through its second parent.
+    # Instead, ancestors walks ALL parents of tested_base. We intersect that set with main's first-parent history
+    # to keep main's ordering and exclude feature-branch commits. In both examples, history becomes [baseline, old_main].
+    # later_main is excluded because it is not an ancestor of tested_base; feature and pr_head are not main commits.
     ancestors = set(subprocess.check_output(["git", "rev-list", manifest["main_cutoff"]], text=True).splitlines())
     history = [
         sha
