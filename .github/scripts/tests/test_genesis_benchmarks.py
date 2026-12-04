@@ -395,6 +395,8 @@ def test_bootstrap_requires_a_successful_main_wheel(tmp_path):
             benchmarks.prepare(tmp_path, dict(inputs=dict(genesis_ref="release")), 100, 1)
 
 
+# A stacked base receives main through its second parent; both base types must select the latest included main
+# baseline, excluding feature-only commits and main commits added after the wheel was built.
 @pytest.mark.parametrize("stacked", [False, True])
 def test_comparison_uses_main_ancestors_of_tested_base(manifest, tmp_path, monkeypatch, stacked):
     origin = tmp_path / "origin"
