@@ -62,7 +62,7 @@ def lowest_set_bit_index(mask: qd.u32) -> qd.i32:
 
 ## Advanced: backend implementation
 
-Single-thread integer-register operations. They do not access memory and do not synchronize threads — each thread independently transforms a value in its own register.
+Single-thread integer-register operations. They do not access memory or synchronize threads; each thread independently transforms a value in its own register.
 
 | Op                                       | CUDA                | AMDGPU                | SPIR-V (Vulkan / Metal)        | x64 (CPU)           |
 |------------------------------------------|---------------------|-----------------------|--------------------------------|---------------------|
