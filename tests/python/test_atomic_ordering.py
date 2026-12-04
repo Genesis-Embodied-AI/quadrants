@@ -48,7 +48,7 @@ def _find_atomic_rmw_lines(lines: list[str], op: str) -> list[str]:
 
 def _check_cas_ordering_in_llvm_ir(lines: list[str]) -> None:
     # Check both success and failure ordering, requiring at least one CAS instruction.
-    ordering = "monotonic" if qd.lang.impl.current_cfg().arch == qd.amdgpu else "seq_cst"
+    ordering = "seq_cst" if qd.lang.impl.current_cfg().arch == qd.cpu else "monotonic"
     cas = [line for line in lines if re.search(r"\bcmpxchg ", line)]
     assert cas and all(f"{ordering} {ordering}" in line for line in cas), "".join(cas)
 
@@ -126,7 +126,7 @@ def test_atomic_ordering(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, op: st
         elif dtype in (qd.u32, qd.u64) and op in ("min", "max"):
             ir_op = "u" + ir_op
         for line in _find_atomic_rmw_lines(lines, ir_op):
-            assert f" {'monotonic' if qd.lang.impl.current_cfg().arch == qd.amdgpu else 'seq_cst'}" in line, line
+            assert f" {'seq_cst' if qd.lang.impl.current_cfg().arch == qd.cpu else 'monotonic'}" in line, line
             if qd.lang.impl.current_cfg().arch == qd.amdgpu and not (is_float and op == "exchange"):
                 assert 'syncscope("agent")' in line, line
 

@@ -2124,7 +2124,7 @@ extern "C" {
 
 #include "internal_functions.h"
 
-#if ARCH_amdgpu
+#if ARCH_amdgpu || ARCH_cuda
 constexpr auto packed_atomic_ordering = std::memory_order_relaxed;
 #else
 constexpr auto packed_atomic_ordering = std::memory_order_seq_cst;
