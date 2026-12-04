@@ -27,7 +27,7 @@ def test_general():
 
     @qd.kernel
     def compute_y2():
-        y2[()] += x2[0, 0][0] + x2[1, 0][1] + x2[1, 1][2]
+        qd.atomic_add(y2[()], x2[0, 0][0] + x2[1, 0][1] + x2[1, 1][2])
 
     with qd.ad.Tape(y1, grad_check=[x1]):
         compute_y1()

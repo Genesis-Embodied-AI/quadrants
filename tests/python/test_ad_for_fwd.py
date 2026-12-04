@@ -160,7 +160,7 @@ def test_ad_fibonacci_index_fwd():
                 qd.atomic_add(b[q], a[q])
 
         for i in range(M):
-            f[i] += b[i]
+            qd.atomic_add(f[i], b[i])
 
     a.fill(1)
 
@@ -639,14 +639,14 @@ def test_multiple_ib_deeper_non_scalar():
     def compute_y():
         for j in range(N):
             for i in range(j):
-                y[j] += x[j]
+                qd.atomic_add(y[j], x[j])
             for i in range(3):
                 for ii in range(j):
-                    y[j] += x[j]
+                    qd.atomic_add(y[j], x[j])
             for i in range(3):
                 for ii in range(2):
                     for iii in range(j):
-                        y[j] += x[j]
+                        qd.atomic_add(y[j], x[j])
 
     x.fill(1.0)
     with qd.ad.FwdMode(loss=y, param=x, seed=[1.0 for _ in range(N)]):

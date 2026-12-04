@@ -17,4 +17,6 @@ def sum_values(values: qd.types.ndarray(), total: qd.types.ndarray()):
 
 **Update your code:** replace `+=`, `-=`, `&=`, `|=`, and `^=` with `qd.atomic_add`, `qd.atomic_sub`, `qd.atomic_and`, `qd.atomic_or`, and `qd.atomic_xor` wherever concurrent updates must be preserved. This also applies to scalar accumulators declared outside a parallel loop. Multiplication, division, remainder, shifts, and exponentiation assignments already used ordinary updates.
 
+Autodiff accumulation into fields and ndarrays also needs explicit `qd.atomic_add` or `qd.atomic_sub`, even when each parallel iteration owns a separate element. Ordinary augmented assignment introduces a read followed by a write instead of the accumulation operation expected by autodiff.
+
 Specialized augmented-assignment APIs, such as sparse-matrix triplet insertion and tile outer-product subtraction, retain their own semantics. See [atomic operations](atomics.md) for the explicit atomic API.

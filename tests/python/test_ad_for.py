@@ -194,7 +194,7 @@ def test_ad_global_ptr():
         for i in range(N):
             p = 0
             for j in range(N):
-                b[i] += a[p] ** 2
+                qd.atomic_add(b[i], a[p] ** 2)
                 p += 1
 
         for i in range(N):
@@ -915,14 +915,14 @@ def test_multiple_ib_deeper_non_scalar():
     def compute_y():
         for j in range(N):
             for i in range(j):
-                y[j] += x[j]
+                qd.atomic_add(y[j], x[j])
             for i in range(3):
                 for ii in range(j):
-                    y[j] += x[j]
+                    qd.atomic_add(y[j], x[j])
             for i in range(3):
                 for ii in range(2):
                     for iii in range(j):
-                        y[j] += x[j]
+                        qd.atomic_add(y[j], x[j])
 
     x.fill(1.0)
     for i in range(N):
@@ -976,7 +976,7 @@ def test_ib_global_load():
         for i in range(N):
             val = a[i]
             for j in range(b[i]):
-                p[i] += i
+                qd.atomic_add(p[i], i)
             p[i] = val * i
 
     for i in range(N):

@@ -298,7 +298,7 @@ def test_select():
     @qd.kernel
     def func():
         for i in range(N):
-            loss[i] += qd.select(i % 2, x[i], y[i])
+            qd.atomic_add(loss[i], qd.select(i % 2, x[i], y[i]))
 
     func()
     func.grad()
@@ -363,8 +363,8 @@ def test_obey_kernel_simplicity():
             # OK: nested for loop
             for j in qd.static(range(3)):
                 # OK: a series of non-for-loop statements
-                y[i] += x[i] * 42
-                y[i] -= x[i] * 5
+                qd.atomic_add(y[i], x[i] * 42)
+                qd.atomic_sub(y[i], x[i] * 5)
 
     y.grad[0] = 1.0
     x[0] = 0.1
@@ -387,7 +387,7 @@ def test_violate_kernel_simplicity1():
         for i in x:
             y[i] = x[i] * 42
             for j in qd.static(range(3)):
-                y[i] += x[i]
+                qd.atomic_add(y[i], x[i])
 
     func()
     func.grad()
@@ -405,8 +405,8 @@ def test_violate_kernel_simplicity2():
     def func():
         for i in x:
             for j in qd.static(range(3)):
-                y[i] += x[i]
-            y[i] += x[i] * 42
+                qd.atomic_add(y[i], x[i])
+            qd.atomic_add(y[i], x[i] * 42)
 
     func()
     func.grad()

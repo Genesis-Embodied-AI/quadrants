@@ -789,14 +789,14 @@ def test_multiple_ib_deeper_non_scalar():
     def compute_y(x: qd.types.ndarray(), y: qd.types.ndarray()):
         for j in range(N):
             for i in range(j):
-                y[j] += x[j]
+                qd.atomic_add(y[j], x[j])
             for i in range(3):
                 for ii in range(j):
-                    y[j] += x[j]
+                    qd.atomic_add(y[j], x[j])
             for i in range(3):
                 for ii in range(2):
                     for iii in range(j):
-                        y[j] += x[j]
+                        qd.atomic_add(y[j], x[j])
 
     x.fill(1.0)
     for i in range(N):
@@ -850,7 +850,7 @@ def test_ib_global_load():
         for i in range(N):
             val = a[i]
             for j in range(b[i]):
-                p[i] += i
+                qd.atomic_add(p[i], i)
             p[i] = val * i
 
     for i in range(N):
