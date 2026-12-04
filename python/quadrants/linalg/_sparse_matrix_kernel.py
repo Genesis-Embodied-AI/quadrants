@@ -103,7 +103,7 @@ def sparse_matmul(matrix: _KernelSparseMatrix, x: Tensor, out: Tensor):
         valid = valid and out.shape[1] == width
     # A release build must not access an incompatible array even when runtime assertions are disabled.
     extent = 0
-    if valid and width > 0 and matrix.rows <= 2147483647 // width:
+    if valid and width > 0 and matrix.rows <= 2147483647 // max(width, 1):
         extent = matrix.rows * width
     for element in range(extent):
         row = element // width

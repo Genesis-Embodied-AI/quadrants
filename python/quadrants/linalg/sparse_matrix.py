@@ -30,6 +30,8 @@ class SparseMatrix:
         sm (SparseMatrix): another sparse matrix that will be built from.
     """
 
+    # Quadrants treats hashable dataclasses as immutable kernel arguments. Native matrix edits can replace buffers.
+    __hash__ = None
     _kernel_data: _KernelSparseMatrix
 
     def __init__(self, n=None, m=None, sm=None, dtype=f32, storage_format="col_major"):
