@@ -353,7 +353,7 @@
 <ul class="nav bd-sidenav">
 <li class="toctree-l1"><a class="reference internal" href="unsupported_python.html">Python features in kernel scope</a></li>
 <li class="toctree-l1"><a class="reference internal" href="debug.html">Debug mode</a></li>
-<li class="toctree-l1"><a class="reference internal" href="quirks.html">Quirks</a></li>
+<li class="toctree-l1"><a class="reference internal" href="migrating_From_quadrants.html">Migrating from earlier Quadrants releases</a></li>
 <li class="toctree-l1"><a class="reference internal" href="troubleshooting.html">Troubleshooting</a></li>
 </ul>
 <p aria-level="2" class="caption" role="heading"><span class="caption-text">Advanced</span></p>
@@ -430,6 +430,7 @@
   <section class="tex2jax_ignore mathjax_ignore" id="atomics">
 <h1>Atomics<a class="headerlink" href="#atomics" title="Link to this heading">#</a></h1>
 <p>Atomic read-modify-write operations on a single memory location. Atomics guarantee <strong>sequentially consistent (SC) ordering on CPU</strong> and <strong>relaxed ordering on GPU</strong>; see <a class="reference internal" href="#memory-ordering">memory ordering</a>. For cooperative operations across threads see the <code class="docutils literal notranslate"><span class="pre">qd.simt.block.*</span></code>, <code class="docutils literal notranslate"><span class="pre">qd.simt.subgroup.*</span></code>, and <code class="docutils literal notranslate"><span class="pre">qd.simt.grid.*</span></code> namespaces. Bit-counting helpers on integer registers (<code class="docutils literal notranslate"><span class="pre">qd.math.popcnt</span></code>, <code class="docutils literal notranslate"><span class="pre">qd.math.clz</span></code>) are documented in <a class="reference internal" href="math.html"><span class="std std-doc">math</span></a>.</p>
+<p>Augmented assignments (<code class="docutils literal notranslate"><span class="pre">+=</span></code>, <code class="docutils literal notranslate"><span class="pre">-=</span></code>, <code class="docutils literal notranslate"><span class="pre">&amp;=</span></code>, <code class="docutils literal notranslate"><span class="pre">|=</span></code>, <code class="docutils literal notranslate"><span class="pre">^=</span></code>) are non-atomic. Use the explicit functions below for concurrent updates, including reductions across parallel loop iterations. See the <a class="reference internal" href="migrating_From_quadrants.html#augmented-assignments-are-non-atomic"><span class="std std-ref">migration guide</span></a>.</p>
 <p>The companion read-side primitive <code class="docutils literal notranslate"><span class="pre">qd.volatile_load(target)</span></code> is documented at the end of this page (<code class="docutils literal notranslate"><span class="pre">###</span> <span class="pre">qd.volatile_load(target)</span></code>); it pairs with atomic stores in producer / consumer patterns where the reader must observe every update from another thread or block, and is the recommended approach for spin-wait loops.</p>
 <section id="what-s-available">
 <span id="whats-available"></span><h2>What’s available<a class="headerlink" href="#what-s-available" title="Link to this heading">#</a></h2>
@@ -660,7 +661,7 @@
 <p>Neither makes threads wait for one another; that requires a <em>thread barrier</em>.</p>
 <section id="guaranteed-ordering">
 <h3>Guaranteed ordering<a class="headerlink" href="#guaranteed-ordering" title="Link to this heading">#</a></h3>
-<p>The API guarantees <strong>SC on CPU and relaxed ordering on all GPUs</strong>, including <a class="reference internal" href="quirks.html#augmented-assigns-are-atomic"><span class="std std-ref">augmented assignments such as <code class="docutils literal notranslate"><span class="pre">+=</span></code> that become atomics</span></a>. GPU code must use explicit synchronization when publishing other data through an atomic flag or counter.</p>
+<p>Explicit atomic calls guarantee <strong>SC on CPU and relaxed ordering on all GPUs</strong>. <a class="reference internal" href="migrating_From_quadrants.html#augmented-assignments-are-non-atomic"><span class="std std-ref">Augmented assignments such as <code class="docutils literal notranslate"><span class="pre">+=</span></code> are non-atomic</span></a> and provide no atomic ordering guarantees. GPU code must use explicit synchronization when publishing other data through an atomic flag or counter.</p>
 </section>
 <section id="publishing-other-data">
 <h3>Publishing other data<a class="headerlink" href="#publishing-other-data" title="Link to this heading">#</a></h3>

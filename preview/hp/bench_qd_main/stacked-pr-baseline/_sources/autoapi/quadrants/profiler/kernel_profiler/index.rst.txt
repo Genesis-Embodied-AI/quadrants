@@ -165,7 +165,7 @@ Module Contents
        >>> @qd.kernel
        >>> def reduction():
        >>>     for i in x:
-       >>>         y[()] += x[i]
+       >>>         qd.atomic_add(y[()], x[i])
 
        >>> # In the case of not parameter, Quadrants will print its pre-defined metrics list
        >>> qd.profiler.get_predefined_cupti_metrics()
@@ -210,7 +210,7 @@ Module Contents
        >>> @qd.kernel
        >>> def reduction():
        >>>     for i in x:
-       >>>         y[()] += x[i]
+       >>>         qd.atomic_add(y[()], x[i])
 
        >>> # In the case of not parameter, Quadrants will print its pre-defined metrics list
        >>> qd.profiler.get_predefined_cupti_metrics()

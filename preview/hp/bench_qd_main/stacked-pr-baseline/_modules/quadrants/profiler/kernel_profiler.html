@@ -848,7 +848,7 @@
 <span class="sd">        &gt;&gt;&gt; @qd.kernel</span>
 <span class="sd">        &gt;&gt;&gt; def reduction():</span>
 <span class="sd">        &gt;&gt;&gt;     for i in x:</span>
-<span class="sd">        &gt;&gt;&gt;         y[()] += x[i]</span>
+<span class="sd">        &gt;&gt;&gt;         qd.atomic_add(y[()], x[i])</span>
 
 <span class="sd">        &gt;&gt;&gt; # In the case of not parameter, Quadrants will print its pre-defined metrics list</span>
 <span class="sd">        &gt;&gt;&gt; qd.profiler.get_predefined_cupti_metrics()</span>
@@ -899,7 +899,7 @@
 <span class="sd">        &gt;&gt;&gt; @qd.kernel</span>
 <span class="sd">        &gt;&gt;&gt; def reduction():</span>
 <span class="sd">        &gt;&gt;&gt;     for i in x:</span>
-<span class="sd">        &gt;&gt;&gt;         y[()] += x[i]</span>
+<span class="sd">        &gt;&gt;&gt;         qd.atomic_add(y[()], x[i])</span>
 
 <span class="sd">        &gt;&gt;&gt; # In the case of not parameter, Quadrants will print its pre-defined metrics list</span>
 <span class="sd">        &gt;&gt;&gt; qd.profiler.get_predefined_cupti_metrics()</span>
