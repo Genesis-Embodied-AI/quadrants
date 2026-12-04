@@ -417,6 +417,12 @@ def prepare_comparison(manifest):
     # Instead, ancestors walks ALL parents of tested_base. We intersect that set with main's first-parent history
     # to keep main's ordering and exclude feature-branch commits. In both examples, history becomes [baseline, old_main].
     # later_main is excluded because it is not an ancestor of tested_base; feature and pr_head are not main commits.
+    #
+    # Below, git rev-list main_cutoff lists tested_base itself and every commit reachable through any of its parents.
+    # ancestors stores those hashes as a set: {baseline, old_main} for the ordinary PR, or
+    # {stack, feature, baseline, old_main} for the stacked PR.
+    # The history comprehension walks origin/main with --first-parent, yielding later_main, baseline, old_main in
+    # newest-to-oldest order. Its "if sha in ancestors" retains only hashes in that set, giving [baseline, old_main].
     ancestors = set(subprocess.check_output(["git", "rev-list", manifest["main_cutoff"]], text=True).splitlines())
     history = [
         sha
