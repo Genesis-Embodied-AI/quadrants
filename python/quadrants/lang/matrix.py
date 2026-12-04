@@ -2,7 +2,7 @@ import functools
 import numbers
 from collections.abc import Iterable
 from itertools import product
-from typing import NoReturn, cast
+from typing import NoReturn, Sequence, cast
 
 import numpy as np
 
@@ -1037,7 +1037,17 @@ class Matrix(QuadrantsOperations):
 
     @classmethod
     @python_scope
-    def ndarray(cls, n, m, dtype, shape, needs_grad=False, *, fill: _FillValue | None = None):
+    def ndarray(
+        cls,
+        n,
+        m,
+        dtype,
+        shape,
+        needs_grad=False,
+        *,
+        layout: Sequence[int] | None = None,
+        fill: _FillValue | None = None,
+    ):
         """Defines a Quadrants ndarray with matrix elements.
         This function must be called in Python scope, and after `qd.init` is called.
 
@@ -1048,6 +1058,9 @@ class Matrix(QuadrantsOperations):
             shape (Union[int, tuple[int]]): Shape of the ndarray.
             needs_grad (bool, optional): If True, allocate a companion grad ndarray of the same shape and dtype,
                 accessible via ``arr.grad``. Requires ``dtype`` to be a real (floating-point) type. Defaults to False.
+            layout (tuple of int, optional): Permutation of the shape axes giving their physical memory nesting order,
+                outermost first, as in ``qd.tensor(..., layout=...)``. Matrix rows and columns stay innermost.
+                Defaults to the natural axis order.
             fill (optional): Initial scalar or per-component values, submitted during allocation. Defaults to None.
 
         Example::
@@ -1055,7 +1068,16 @@ class Matrix(QuadrantsOperations):
             The code below shows how a Quadrants ndarray with matrix elements can be declared and defined::
 
                 >>> x = qd.Matrix.ndarray(4, 5, qd.f32, shape=(16, 8))
+                >>> y = qd.Matrix.ndarray(4, 5, qd.f32, shape=(16, 8), layout=(1, 0))
         """
+        if layout is not None:
+            from quadrants._tensor import (  # pylint: disable=C0415  # late import: circular dependency
+                _create_ndarray_with_layout,
+            )
+
+            return _create_ndarray_with_layout(
+                lambda physical_shape: cls.ndarray(n, m, dtype, physical_shape, needs_grad, fill=fill), shape, layout
+            )
         if isinstance(shape, numbers.Number):
             shape = (shape,)
         arr = MatrixNdarray(n, m, dtype, shape)
@@ -1249,7 +1271,14 @@ class Vector(Matrix):
     @python_scope
     # Vector factories omit the matrix column-count parameter.
     def ndarray(  # pyright: ignore[reportIncompatibleMethodOverride]
-        cls, n, dtype, shape, needs_grad=False, *, fill: _FillValue | None = None
+        cls,
+        n,
+        dtype,
+        shape,
+        needs_grad=False,
+        *,
+        layout: Sequence[int] | None = None,
+        fill: _FillValue | None = None,
     ):
         """Defines a Quadrants ndarray with vector elements.
 
@@ -1259,13 +1288,25 @@ class Vector(Matrix):
             shape (Union[int, tuple[int]]): Shape of the ndarray.
             needs_grad (bool, optional): If True, allocate a companion grad ndarray of the same shape and dtype,
                 accessible via ``arr.grad``. Requires ``dtype`` to be a real (floating-point) type. Defaults to False.
+            layout (tuple of int, optional): Permutation of the shape axes giving their physical memory nesting order,
+                outermost first, as in ``qd.tensor(..., layout=...)``. Vector components stay innermost. Defaults to
+                the natural axis order.
             fill (optional): Initial scalar or per-component values, submitted during allocation. Defaults to None.
 
         Example:
             The code below shows how a Quadrants ndarray with vector elements can be declared and defined::
 
                 >>> x = qd.Vector.ndarray(3, qd.f32, shape=(16, 8))
+                >>> y = qd.Vector.ndarray(3, qd.f32, shape=(16, 8), layout=(1, 0))
         """
+        if layout is not None:
+            from quadrants._tensor import (  # pylint: disable=C0415  # late import: circular dependency
+                _create_ndarray_with_layout,
+            )
+
+            return _create_ndarray_with_layout(
+                lambda physical_shape: cls.ndarray(n, dtype, physical_shape, needs_grad, fill=fill), shape, layout
+            )
         if isinstance(shape, numbers.Number):
             shape = (shape,)
         arr = VectorNdarray(n, dtype, shape)

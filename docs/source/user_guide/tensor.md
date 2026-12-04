@@ -145,6 +145,17 @@ v = qd.Vector.tensor(3, qd.f32, shape=(4, 5), layout=(1, 0))
 m = qd.Matrix.tensor(2, 3, qd.f32, shape=(4, 5), layout=(1, 0), backend=qd.Backend.FIELD)
 ```
 
+The ndarray constructors `qd.ndarray`, `qd.Vector.ndarray` and `qd.Matrix.ndarray` take the same `layout=` keyword, for code that allocates ndarrays directly rather than through `qd.tensor`. They return the bare ndarray (not a `qd.Tensor` wrapper), with the same canonical shape, indexing and interop behavior:
+
+```python
+x = qd.ndarray(qd.f32, shape=(N, B), layout=(1, 0))
+v = qd.Vector.ndarray(3, qd.f32, shape=(N, B), layout=(1, 0))
+m = qd.Matrix.ndarray(2, 3, qd.f32, shape=(N, B), layout=(1, 0))
+assert x.shape == (N, B) and x.layout == (1, 0)
+```
+
+Pickling a bare ndarray keeps its values but not its layout: the restored ndarray uses the default layout. Pickle a `qd.Tensor` to keep both.
+
 For best performance, pair `qd.tensor(..., layout=...)` with a matching iteration order via `qd.ndrange(..., axes=...)` (see [`parallelization`](parallelization.md#controlling-iteration-order-with-axes)): the permutation has the same meaning in both APIs (canonical axis index at each successive nesting level, outermost first), and using the same value on both lines adjacent flat threads up with adjacent physical memory slots.
 
 Quadrants rejects mismatched / invalid layouts up front:

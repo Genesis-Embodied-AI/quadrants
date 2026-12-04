@@ -1024,12 +1024,15 @@ def field(dtype, shape=None, *args, fill: _FillValue | None = None, **kwargs):
 
 
 @python_scope
-def ndarray(dtype, shape, needs_grad=False, *, fill: _FillValue | None = None):
+def ndarray(dtype, shape, needs_grad=False, *, layout: Sequence[int] | None = None, fill: _FillValue | None = None):
     """Defines a Quadrants ndarray with scalar elements.
 
     Args:
         dtype (Union[DataType, MatrixType]): Data type of each element. This can be either a scalar type like qd.f32 or a compound type like qd.types.vector(3, qd.i32).
         shape (Union[int, tuple[int]]): Shape of the ndarray.
+        layout (tuple of int, optional): Permutation of the shape axes giving their physical memory nesting order,
+            outermost first, as in ``qd.tensor(..., layout=...)``. ``shape`` stays the canonical shape indexed in
+            kernels and from Python. None (default) and the identity permutation keep the natural order.
         fill (optional): Initial scalar or per-component values, applied before returning the ndarray. None (default)
             preserves the allocator's default values. Gradient buffers are not filled.
 
@@ -1041,7 +1044,16 @@ def ndarray(dtype, shape, needs_grad=False, *, fill: _FillValue | None = None):
             >>> y = qd.ndarray(vec3, shape=(10, 2))  # ndarray of shape (10, 2), each element is a vector of 3 qd.i32 scalars.
             >>> matrix_ty = qd.types.matrix(3, 4, float)
             >>> z = qd.ndarray(matrix_ty, shape=(4, 5))  # ndarray of shape (4, 5), each element is a matrix of (3, 4) qd.float scalars.
+            >>> w = qd.ndarray(qd.f32, shape=(16, 8), layout=(1, 0))  # shape (16, 8), axis 1 outermost in memory.
     """
+    if layout is not None:
+        from quadrants._tensor import (  # pylint: disable=C0415  # late import: circular dependency
+            _create_ndarray_with_layout,
+        )
+
+        return _create_ndarray_with_layout(
+            lambda physical_shape: ndarray(dtype, physical_shape, needs_grad, fill=fill), shape, layout
+        )
     # primal
     if isinstance(shape, numbers.Number):
         shape = (shape,)
