@@ -1,5 +1,7 @@
 """Bounded host uploads into ndarray storage, without a Torch or JIT bridge dependency."""
 
+from typing import Any, cast
+
 import numpy as np
 
 from quadrants._lib import core as _qd_core
@@ -35,7 +37,8 @@ def upload_numpy(dst, source):
     with np.nditer(
         physical,
         flags=["external_loop", "buffered", "zerosize_ok"],
-        op_flags=["readonly", "contig"],
+        # NumPy's stubs misspell the supported "contig" flag as "config".
+        op_flags=cast(Any, ["readonly", "contig"]),
         op_dtypes=[dtype],
         casting="unsafe",
         order="C",
@@ -43,7 +46,8 @@ def upload_numpy(dst, source):
     ) as chunks:
         for chunk in chunks:
             # Without grow_inner, nditer also bounds zero-copy contiguous chunks by buffersize.
-            data = chunk.view(np.uint8)
+            # A single operand yields an ndarray, although NumPy's stubs declare a tuple of operands.
+            data = cast(np.ndarray, chunk).view(np.uint8)
             runtime.prog.upload_ndarray_chunk(dst.arr, data, offset)
             offset += data.nbytes
 
