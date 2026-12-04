@@ -1,10 +1,9 @@
 # Atomics
 
-Atomic read-modify-write operations on a single memory location. Their common cross-backend guarantee is atomicity at
-that location. Ordering of accesses to other locations currently depends on the backend and operation; see
-[memory ordering](#memory-ordering). For cooperative operations across threads see the `qd.simt.block.*`,
-`qd.simt.subgroup.*`, and `qd.simt.grid.*` namespaces. Bit-counting helpers on integer registers (`qd.math.popcnt`,
-`qd.math.clz`) are documented in [math](math.md).
+Atomic read-modify-write operations on a single memory location. Atomics guarantee **sequentially consistent (SC)
+ordering on CPU** and **relaxed ordering on GPU**; see [memory ordering](#memory-ordering). For cooperative operations
+across threads see the `qd.simt.block.*`, `qd.simt.subgroup.*`, and `qd.simt.grid.*` namespaces. Bit-counting helpers on
+integer registers (`qd.math.popcnt`, `qd.math.clz`) are documented in [math](math.md).
 
 The companion read-side primitive `qd.volatile_load(target)` is documented at the end of this page (`### qd.volatile_load(target)`); it pairs with atomic stores in producer / consumer patterns where the reader must observe every update from another thread or block, and is the recommended approach for spin-wait loops.
 
@@ -200,15 +199,15 @@ The decoupled-look-back scan in [grid](grid.md) shows the full pattern.
 **Sequentially consistent (SC)** atomics also provide acquire/release ordering and a total order among SC operations.
 Neither is a thread barrier.
 
-### Proposed direction
+### Guaranteed ordering
 
-The proposed policy is **SC on CPU, relaxed on all GPUs**, including augmented assignments that become atomics.
-GPU implementations have not all adopted this policy yet. Portable code should use explicit synchronization when
-publishing other data through an atomic flag or counter.
+The API guarantees **SC on CPU and relaxed ordering on all GPUs**, including augmented assignments that become atomics.
+GPU code must use explicit synchronization when publishing other data through an atomic flag or counter.
 
-### Current behavior
+### Current implementation
 
-The table covers supported 32-/64-bit types. CAS means compare-and-swap (`atomic_cas`).
+Some GPU operations currently provide stronger ordering than the API guarantees. This is an implementation detail
+that callers must not rely on. The table covers supported 32-/64-bit types; CAS means compare-and-swap (`atomic_cas`).
 
 | Backend | Int add/sub/min/max | Float add/sub | Float min/max | Int bitwise/exchange | CAS | Multiply |
 |---------|---------------------|---------------|---------------|----------------------|-----|----------|
@@ -221,8 +220,7 @@ The table covers supported 32-/64-bit types. CAS means compare-and-swap (`atomic
 **F + R** is a fence before a relaxed atomic. It does not provide acquire ordering after observing the atomic's value.
 On Metal, device-scope fences order atomic accesses only. See [grid portability](grid.md).
 
-\* CUDA float addition uses SC when native support is unavailable; scalar f16 arithmetic also uses SC. Stronger GPU
-ordering in this table may become relaxed under the proposed policy, so portable code should not depend on it.
+\* CUDA float addition uses SC when native support is unavailable; scalar f16 arithmetic also uses SC.
 
 ### Publishing other data
 
@@ -233,7 +231,7 @@ On CUDA, AMDGPU, and native Vulkan:
 
 Use `qd.simt.block.mem_fence()` within a block or `qd.simt.grid.mem_fence()` across blocks. On Metal / Vulkan on macOS,
 cross-block publication also requires atomic payload accesses; separate kernel launches are the simpler alternative.
-CPU atomics currently provide SC ordering; the SIMT fence functions are GPU-only.
+CPU atomics guarantee SC ordering; the SIMT fence functions are GPU-only.
 
 ## Under the hood (advanced)
 
