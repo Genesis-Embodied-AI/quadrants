@@ -53,123 +53,50 @@ def _check_cas_ordering_in_llvm_ir(lines: list[str]) -> None:
     assert cas and all(f"{ordering} {ordering}" in line for line in cas), "".join(cas)
 
 
+@pytest.mark.parametrize("op", ["add", "sub", "min", "max", "mul", "and", "or", "xor", "exchange", "cas"])
+@pytest.mark.parametrize("dtype", [qd.i32, qd.u32, qd.i64, qd.u64, qd.f16, qd.f32, qd.f64])
 @test_utils.test(arch=[qd.cpu, qd.cuda, qd.amdgpu], print_kernel_llvm_ir=True, offline_cache=False)
-def test_accumulating_atomic_ordering(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    # Check native accumulation paths on every LLVM backend, including CPU's SC guarantee.
+def test_atomic_ordering(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, op: str, dtype: DataType) -> None:
+    # Check every atomic operation's old value, updated value, and LLVM ordering across supported scalar types.
+    is_float = dtype in (qd.f16, qd.f32, qd.f64)
+    if is_float and op in ("and", "or", "xor", "cas"):
+        pytest.skip("Bitwise atomics and compare-and-swap require integer types")
     monkeypatch.chdir(tmp_path)
-    ints = qd.ndarray(qd.i32, shape=4)
-    floats = qd.ndarray(qd.f32, shape=3)
-    old_i = qd.ndarray(qd.i32, shape=4)
-    old_f = qd.ndarray(qd.f32, shape=3)
-    ints.fill(3)
-    floats.fill(3)
-
-    @qd.kernel
-    def ordering_accumulate(
-        ints: qd.types.ndarray(dtype=qd.i32, ndim=1),
-        floats: qd.types.ndarray(dtype=qd.f32, ndim=1),
-        old_i: qd.types.ndarray(dtype=qd.i32, ndim=1),
-        old_f: qd.types.ndarray(dtype=qd.f32, ndim=1),
-    ) -> None:
-        # Retain old values to exercise direct atomics instead of optimized reduction helpers.
-        old_i[0] = qd.atomic_add(ints[0], 2)
-        old_i[1] = qd.atomic_sub(ints[1], 2)
-        old_i[2] = qd.atomic_min(ints[2], 1)
-        old_i[3] = qd.atomic_max(ints[3], 7)
-        old_f[0] = qd.atomic_add(floats[0], 2)
-        old_f[1] = qd.atomic_min(floats[1], 1)
-        old_f[2] = qd.atomic_max(floats[2], 7)
-
-    ordering_accumulate(ints, floats, old_i, old_f)
-    np.testing.assert_array_equal(ints.to_numpy(), [5, 1, 1, 7])
-    np.testing.assert_array_equal(floats.to_numpy(), [5, 1, 7])
-    np.testing.assert_array_equal(old_i.to_numpy(), [3] * 4)
-    np.testing.assert_array_equal(old_f.to_numpy(), [3] * 3)
-    lines = _read_kernel_ir_lines(tmp_path, "ordering_accumulate")
-    for op in ("add", "min", "max", "fadd", "fmin", "fmax"):
-        for line in _find_atomic_rmw_lines(lines, op):
-            assert f" {'seq_cst' if qd.lang.impl.current_cfg().arch == qd.cpu else 'monotonic'}" in line, line
-            if qd.lang.impl.current_cfg().arch == qd.amdgpu:
-                assert 'syncscope("agent")' in line, line
-
-
-@test_utils.test(arch=[qd.cpu, qd.cuda, qd.amdgpu], print_kernel_llvm_ir=True, offline_cache=False)
-def test_non_accumulating_atomic_ordering(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    # Check bitwise, exchange, and CAS ordering on each backend while verifying returned values.
-    monkeypatch.chdir(tmp_path)
-    values = qd.ndarray(qd.i32, shape=6)
-    old = qd.ndarray(qd.i32, shape=6)
-    floats = qd.ndarray(qd.f64, shape=2)
+    values = qd.ndarray(dtype, shape=2)
+    old = qd.ndarray(dtype, shape=2)
     values.fill(3)
-    floats.fill(3)
+    atomic_op = getattr(qd, f"atomic_{op}")
 
     @qd.kernel
-    def ordering_bitwise_and_cas(
-        values: qd.types.ndarray(dtype=qd.i32, ndim=1),
-        old: qd.types.ndarray(dtype=qd.i32, ndim=1),
-        floats: qd.types.ndarray(dtype=qd.f64, ndim=1),
-    ) -> None:
-        # Retain atomic results so these operations exercise direct codegen instead of reduction helpers.
-        old[0] = qd.atomic_and(values[0], 1)
-        old[1] = qd.atomic_or(values[1], 4)
-        old[2] = qd.atomic_xor(values[2], 1)
-        old[3] = qd.atomic_exchange(values[3], 5)
-        old[4] = qd.atomic_cas(values[4], 3, 7)
-        old[5] = qd.atomic_mul(values[5], 2)
-        floats[1] = qd.atomic_exchange(floats[0], 5)
-
-    ordering_bitwise_and_cas(values, old, floats)
-    np.testing.assert_array_equal(values.to_numpy(), [1, 7, 2, 5, 7, 6])
-    np.testing.assert_array_equal(old.to_numpy(), [3] * 6)
-    np.testing.assert_array_equal(floats.to_numpy(), [5, 3])
-    lines = _read_kernel_ir_lines(tmp_path, "ordering_bitwise_and_cas")
-    for op in ("and", "or", "xor", "xchg"):
-        for line in _find_atomic_rmw_lines(lines, op):
-            assert f" {'seq_cst' if qd.lang.impl.current_cfg().arch == qd.cpu else 'monotonic'}" in line, line
-    _check_cas_ordering_in_llvm_ir(lines)
-
-
-@pytest.mark.parametrize("dtype", [qd.i32, qd.f16, qd.f32, qd.f64])
-@test_utils.test(arch=[qd.cpu, qd.cuda, qd.amdgpu], print_kernel_llvm_ir=True, offline_cache=False)
-def test_cas_loop_ordering(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, dtype: DataType) -> None:
-    # Check multiply CAS ordering for integer and floating-point types, including f16.
-    monkeypatch.chdir(tmp_path)
-    values = qd.ndarray(dtype, shape=1)
-    values.fill(1)
-
-    @qd.kernel
-    def ordering_multiply(values: qd.types.ndarray(dtype=dtype, ndim=1)) -> None:
-        # Multiply one shared value under contention to exercise CAS retries.
-        for i in range(8):
-            qd.atomic_mul(values[0], 2)
-
-    ordering_multiply(values)
-    assert values.to_numpy()[0] == 256
-    lines = _read_kernel_ir_lines(tmp_path, "ordering_multiply")
-    _check_cas_ordering_in_llvm_ir(lines)
-
-
-@pytest.mark.parametrize("dtype", [qd.f32, qd.f64])
-@test_utils.test(arch=[qd.cpu, qd.cuda, qd.amdgpu], print_kernel_llvm_ir=True, offline_cache=False)
-def test_float_exchange_ordering(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, dtype: DataType) -> None:
-    # Check floating-point exchange values and ordering on its separate codegen path.
-    monkeypatch.chdir(tmp_path)
-    values = qd.ndarray(dtype, shape=1)
-    old = qd.ndarray(dtype, shape=1)
-
-    @qd.kernel
-    def ordering_float_exchange(
+    def apply_atomic_operation(
         values: qd.types.ndarray(dtype=dtype, ndim=1),
         old: qd.types.ndarray(dtype=dtype, ndim=1),
     ) -> None:
-        # Exchange a floating-point value and retain the previous value for verification.
-        old[0] = qd.atomic_exchange(values[0], 5)
+        # Retain results to avoid reduction helpers; exercise both successful and failed explicit CAS.
+        if qd.static(op == "cas"):
+            old[0] = qd.atomic_cas(values[0], qd.cast(3, dtype), qd.cast(2, dtype))
+            old[1] = qd.atomic_cas(values[1], qd.cast(0, dtype), qd.cast(2, dtype))
+        else:
+            old[0] = atomic_op(values[0], qd.cast(2, dtype))
 
-    ordering_float_exchange(values, old)
-    assert values.to_numpy()[0] == 5
-    assert old.to_numpy()[0] == 0
-    for line in _find_atomic_rmw_lines(_read_kernel_ir_lines(tmp_path, "ordering_float_exchange"), "xchg"):
-        assert f" {'seq_cst' if qd.lang.impl.current_cfg().arch == qd.cpu else 'monotonic'}" in line, line
+    apply_atomic_operation(values, old)
+    expected = {"add": 5, "sub": 1, "min": 2, "max": 3, "mul": 6, "and": 2, "or": 3, "xor": 1, "exchange": 2, "cas": 2}
+    np.testing.assert_array_equal(values.to_numpy(), [expected[op], 3])
+    np.testing.assert_array_equal(old.to_numpy(), [3, 3 if op == "cas" else 0])
+    lines = _read_kernel_ir_lines(tmp_path, "apply_atomic_operation")
+    uses_cas = op in ("cas", "mul") or (dtype == qd.f16 and op in ("add", "sub", "min", "max"))
+    if uses_cas:
+        _check_cas_ordering_in_llvm_ir(lines)
+    else:
+        ir_op = {"sub": "add", "exchange": "xchg"}.get(op, op)
+        if is_float and op != "exchange":
+            ir_op = "f" + ir_op
+        elif dtype in (qd.u32, qd.u64) and op in ("min", "max"):
+            ir_op = "u" + ir_op
+        for line in _find_atomic_rmw_lines(lines, ir_op):
+            assert f" {'seq_cst' if qd.lang.impl.current_cfg().arch == qd.cpu else 'monotonic'}" in line, line
+            if qd.lang.impl.current_cfg().arch == qd.amdgpu and not (is_float and op == "exchange"):
+                assert 'syncscope("agent")' in line, line
 
 
 @test_utils.test(
