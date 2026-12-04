@@ -1,6 +1,7 @@
 #pragma once
 
 #include "llvm/IR/LLVMContext.h"
+#include "llvm/Support/AtomicOrdering.h"
 
 #include "quadrants/rhi/arch.h"
 
@@ -31,6 +32,11 @@ inline llvm::SyncScope::ID kernel_atomic_syncscope(llvm::LLVMContext *ctx, Arch 
     return ctx->getOrInsertSyncScopeID("agent");
   }
   return llvm::SyncScope::System;
+}
+
+// AMDGPU user-kernel atomics need only relaxed ordering. Other backends retain their existing ordering.
+inline llvm::AtomicOrdering kernel_atomic_ordering(Arch arch) {
+  return arch == Arch::amdgpu ? llvm::AtomicOrdering::Monotonic : llvm::AtomicOrdering::SequentiallyConsistent;
 }
 
 }  // namespace quadrants::lang

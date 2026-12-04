@@ -2124,50 +2124,56 @@ extern "C" {
 
 #include "internal_functions.h"
 
+#if ARCH_amdgpu
+constexpr auto packed_atomic_ordering = std::memory_order_relaxed;
+#else
+constexpr auto packed_atomic_ordering = std::memory_order_seq_cst;
+#endif
+
 // TODO: make here less repetitious.
 // Original implementation is
 // u##N mask = ((((u##N)1 << bits) - 1) << offset);
 // When N equals bits equals 32, 32 times of left shifting will be carried on
 // which is an undefined behavior.
 // see #2096 for more details
-#define DEFINE_SET_PARTIAL_BITS(N)                                                                                  \
-  void set_mask_b##N(u##N *ptr, u64 mask, u##N value) {                                                             \
-    u##N mask_N = (u##N)mask;                                                                                       \
-    *ptr = (*ptr & (~mask_N)) | (value & mask);                                                                     \
-  }                                                                                                                 \
-                                                                                                                    \
-  void atomic_set_mask_b##N(u##N *ptr, u64 mask, u##N value) {                                                      \
-    u##N mask_N = (u##N)mask;                                                                                       \
-    u##N new_value = 0;                                                                                             \
-    u##N old_value = *ptr;                                                                                          \
-    do {                                                                                                            \
-      old_value = *ptr;                                                                                             \
-      new_value = (old_value & (~mask_N)) | (value & mask);                                                         \
-    } while (!__atomic_compare_exchange(ptr, &old_value, &new_value, true, std::memory_order::memory_order_seq_cst, \
-                                        std::memory_order::memory_order_seq_cst));                                  \
-  }                                                                                                                 \
-                                                                                                                    \
-  void set_partial_bits_b##N(u##N *ptr, u32 offset, u32 bits, u##N value) {                                         \
-    u##N mask = ((~(u##N)0) << (N - bits)) >> (N - offset - bits);                                                  \
-    set_mask_b##N(ptr, mask, value << offset);                                                                      \
-  }                                                                                                                 \
-                                                                                                                    \
-  void atomic_set_partial_bits_b##N(u##N *ptr, u32 offset, u32 bits, u##N value) {                                  \
-    u##N mask = ((~(u##N)0) << (N - bits)) >> (N - offset - bits);                                                  \
-    atomic_set_mask_b##N(ptr, mask, value << offset);                                                               \
-  }                                                                                                                 \
-                                                                                                                    \
-  u##N atomic_add_partial_bits_b##N(u##N *ptr, u32 offset, u32 bits, u##N value) {                                  \
-    u##N mask = ((~(u##N)0) << (N - bits)) >> (N - offset - bits);                                                  \
-    u##N new_value = 0;                                                                                             \
-    u##N old_value = *ptr;                                                                                          \
-    do {                                                                                                            \
-      old_value = *ptr;                                                                                             \
-      new_value = old_value + (value << offset);                                                                    \
-      new_value = (old_value & (~mask)) | (new_value & mask);                                                       \
-    } while (!__atomic_compare_exchange(ptr, &old_value, &new_value, true, std::memory_order::memory_order_seq_cst, \
-                                        std::memory_order::memory_order_seq_cst));                                  \
-    return old_value;                                                                                               \
+#define DEFINE_SET_PARTIAL_BITS(N)                                                                 \
+  void set_mask_b##N(u##N *ptr, u64 mask, u##N value) {                                            \
+    u##N mask_N = (u##N)mask;                                                                      \
+    *ptr = (*ptr & (~mask_N)) | (value & mask);                                                    \
+  }                                                                                                \
+                                                                                                   \
+  void atomic_set_mask_b##N(u##N *ptr, u64 mask, u##N value) {                                     \
+    u##N mask_N = (u##N)mask;                                                                      \
+    u##N new_value = 0;                                                                            \
+    u##N old_value = *ptr;                                                                         \
+    do {                                                                                           \
+      old_value = *ptr;                                                                            \
+      new_value = (old_value & (~mask_N)) | (value & mask);                                        \
+    } while (!__atomic_compare_exchange(ptr, &old_value, &new_value, true, packed_atomic_ordering, \
+                                        packed_atomic_ordering));                                  \
+  }                                                                                                \
+                                                                                                   \
+  void set_partial_bits_b##N(u##N *ptr, u32 offset, u32 bits, u##N value) {                        \
+    u##N mask = ((~(u##N)0) << (N - bits)) >> (N - offset - bits);                                 \
+    set_mask_b##N(ptr, mask, value << offset);                                                     \
+  }                                                                                                \
+                                                                                                   \
+  void atomic_set_partial_bits_b##N(u##N *ptr, u32 offset, u32 bits, u##N value) {                 \
+    u##N mask = ((~(u##N)0) << (N - bits)) >> (N - offset - bits);                                 \
+    atomic_set_mask_b##N(ptr, mask, value << offset);                                              \
+  }                                                                                                \
+                                                                                                   \
+  u##N atomic_add_partial_bits_b##N(u##N *ptr, u32 offset, u32 bits, u##N value) {                 \
+    u##N mask = ((~(u##N)0) << (N - bits)) >> (N - offset - bits);                                 \
+    u##N new_value = 0;                                                                            \
+    u##N old_value = *ptr;                                                                         \
+    do {                                                                                           \
+      old_value = *ptr;                                                                            \
+      new_value = old_value + (value << offset);                                                   \
+      new_value = (old_value & (~mask)) | (new_value & mask);                                      \
+    } while (!__atomic_compare_exchange(ptr, &old_value, &new_value, true, packed_atomic_ordering, \
+                                        packed_atomic_ordering));                                  \
+    return old_value;                                                                              \
   }
 
 DEFINE_SET_PARTIAL_BITS(8);
