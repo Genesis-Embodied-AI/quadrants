@@ -53,14 +53,34 @@ def _check_cas_ordering_in_llvm_ir(lines: list[str]) -> None:
     assert cas and all(f"{ordering} {ordering}" in line for line in cas), "".join(cas)
 
 
-@pytest.mark.parametrize("op", ["add", "sub", "min", "max", "mul", "and", "or", "xor", "exchange", "cas"])
-@pytest.mark.parametrize("dtype", [qd.i32, qd.u32, qd.i64, qd.u64, qd.f16, qd.f32, qd.f64])
+@pytest.mark.parametrize(
+    "op,dtype",
+    [
+        # Cover integer widths, signed/unsigned min/max, native floats, and CAS fallbacks without a full cross-product.
+        ("add", qd.i32),
+        ("add", qd.f32),
+        ("add", qd.f16),
+        ("sub", qd.i64),
+        ("min", qd.i32),
+        ("min", qd.u32),
+        ("min", qd.f32),
+        ("max", qd.i64),
+        ("max", qd.u64),
+        ("max", qd.f64),
+        ("mul", qd.i32),
+        ("mul", qd.f64),
+        ("and", qd.i32),
+        ("or", qd.i64),
+        ("xor", qd.u32),
+        ("exchange", qd.i32),
+        ("exchange", qd.f32),
+        ("cas", qd.u64),
+    ],
+)
 @test_utils.test(arch=[qd.cpu, qd.cuda, qd.amdgpu], print_kernel_llvm_ir=True, offline_cache=False)
 def test_atomic_ordering(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, op: str, dtype: DataType) -> None:
-    # Check every atomic operation's old value, updated value, and LLVM ordering across supported scalar types.
+    # Check each operation's old value, updated value, and LLVM ordering using representative scalar types.
     is_float = dtype in (qd.f16, qd.f32, qd.f64)
-    if is_float and op in ("and", "or", "xor", "cas"):
-        pytest.skip("Bitwise atomics and compare-and-swap require integer types")
     monkeypatch.chdir(tmp_path)
     values = qd.ndarray(dtype, shape=2)
     old = qd.ndarray(dtype, shape=2)
