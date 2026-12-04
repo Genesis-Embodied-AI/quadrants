@@ -189,8 +189,10 @@ The decoupled-look-back scan in [grid](grid.md) shows the full pattern.
 ## Performance and portability notes
 
 - **Atomic contention is the silent killer of throughput.** The cost of `qd.atomic_add(counter, 1)` from every thread is dominated by serialization at the location, not by the per-thread arithmetic. If many threads hit the same slot, prefer a two-stage scheme: per-warp / per-block reduction first (`qd.simt.block.reduce` if available, or `qd.simt.subgroup.reduce_add`), then a single atomic per warp / block.
-- **Pair atomics with the right synchronization.** Follow [publishing other data](#publishing-other-data), with a scope
-  that includes both the producer and consumer.
+- **Pair GPU atomics with the right fence scope.** A GPU atomic alone does not guarantee visibility of other data.
+  Fence before the producer publishes through the atomic and after the consumer observes it, before reading the data.
+  Use `qd.simt.block.mem_fence()` within a block or `qd.simt.grid.mem_fence()` across blocks. See
+  [publishing other data](#publishing-other-data) for Metal restrictions.
 - **`f64` atomics fall off the fast path** on most backends; if you only need monotonic accumulation, consider Kahan summation in registers and a single atomic-add at the end of the block.
 - **`atomic_mul` is generally a CAS loop** under the hood; don't put it on the hot path.
 
