@@ -2440,8 +2440,8 @@ def test_adstack_inner_range_bounded_by_ndarray_read_at_outer_index(ndarray_kind
 
 @pytest.mark.parametrize(
     "trip_count_source",
-    ["qd_ndarray", "field"],
-    ids=["qd_ndarray", "field"],
+    ["qd_ndarray", "qd_ndarray_upload", "field"],
+    ids=["qd_ndarray", "qd_ndarray_upload", "field"],
 )
 @test_utils.test(require=qd.extension.adstack)
 def test_adstack_metadata_cache_invalidates_on_host_mutation(trip_count_source):
@@ -2466,7 +2466,7 @@ def test_adstack_metadata_cache_invalidates_on_host_mutation(trip_count_source):
     x = qd.field(qd.f32, shape=(N_X,), needs_grad=True)
     loss = qd.field(qd.f32, shape=(), needs_grad=True)
 
-    if trip_count_source == "qd_ndarray":
+    if trip_count_source in ("qd_ndarray", "qd_ndarray_upload"):
         n_obj = qd.ndarray(qd.i32, shape=(N,))
 
         @qd.kernel
@@ -2478,8 +2478,11 @@ def test_adstack_metadata_cache_invalidates_on_host_mutation(trip_count_source):
                 loss[()] += accum
 
         def set_n(val):
-            for i in range(N):
-                n_obj[i] = val
+            if trip_count_source == "qd_ndarray_upload":
+                n_obj.from_numpy(np.full(N, val, dtype=np.int32))
+            else:
+                for i in range(N):
+                    n_obj[i] = val
 
         def call_compute():
             compute(n_obj)

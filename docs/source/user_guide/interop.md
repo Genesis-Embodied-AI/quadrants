@@ -59,6 +59,11 @@ a.from_numpy(arr)
 result = a.to_numpy()
 ```
 
+Ndarray `from_numpy()` uploads do not require PyTorch. They copy into the existing allocation using bounded temporary
+buffers, including when converting dtypes or handling non-contiguous inputs and permuted layouts. CPU inputs that overlap
+the destination are snapshotted before writing to preserve their original values. `from_torch()` uses the same upload path
+for CPU tensors with NumPy-compatible dtypes.
+
 ### Shape requirements
 
 The shape of the numpy array or torch tensor must match the shape of the field or ndarray exactly. For matrix and vector fields, the element dimensions are appended to the shape:
