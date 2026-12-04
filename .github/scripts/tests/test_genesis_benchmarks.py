@@ -398,15 +398,29 @@ def test_bootstrap_requires_a_successful_main_wheel(tmp_path):
 # A baseline is a saved benchmark result from main, used to compare a PR's performance against main.
 # A PR's target branch is the branch it asks to merge into; a stacked PR targets another feature branch, not main.
 #
-# This test models commit ancestry only: it creates Git commits, but does not compile a wheel.
-# 1. Main advances from old_main to baseline.
-# 2. A feature branch starts at old_main, adds feature, then merges baseline from main to create stack.
-#    The merge's first parent is feature (the branch being updated); its second parent is baseline (merged from main).
-# 3. pr_head represents the PR's own changes, branching from old_main for an ordinary PR or feature for a stacked PR.
-# 4. tested_base is the target-branch commit at build time: baseline for an ordinary PR, stack for a stacked PR.
-#    wheel_commit models GitHub's test merge: first parent tested_base, second parent pr_head. The wheel would be
-#    compiled from wheel_commit, which combines the target branch's changes with the PR's own changes.
-# 5. Main advances to later_main after this test merge. That commit is not an ancestor of wheel_commit.
+# This test creates Git commits, not a compiled wheel. Relevant history for each case (arrows: parent -> child):
+#
+# Ordinary PR (targets main):
+#
+#     old_main -----> baseline -----------------> later_main (main now)
+#        |           (tested_base)
+#        |               |
+#        v               v
+#     pr_head ------> wheel_commit (source commit for the PR wheel)
+#
+# Stacked PR (targets the feature branch):
+#
+#     old_main -----> baseline -----------------> later_main (main now)
+#        |               |
+#        v               v
+#     feature ------> stack (tested_base, feature branch after merging main)
+#        |               |
+#        v               v
+#     pr_head ------> wheel_commit (source commit for the PR wheel)
+#
+# pr_head contains the PR's own changes. wheel_commit combines them with the target branch at tested_base.
+# Parent order: stack has (feature, baseline); wheel_commit has (tested_base, pr_head).
+# later_main is created after wheel_commit and is not included in the wheel's ancestry.
 #
 # Both PRs should compare against the result for baseline. old_main is older; feature and pr_head are not main
 # commits; later_main is newer than the main changes included in the wheel. Following only stack's first parent
