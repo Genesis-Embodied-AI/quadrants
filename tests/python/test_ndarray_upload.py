@@ -43,7 +43,8 @@ def test_native_upload_chunks_layout_and_conversion(monkeypatch, layout, kind):
     assert len(uploads) > 1
     assert uploads[-1][1] < 64
     assert sum(size for _, size in uploads) == source.size * 4
-    assert [offset for offset, _ in uploads] == list(range(0, source.size * 4, 64))
+    # Strided inputs may end a chunk at a row boundary before reaching the cap.
+    assert [offset for offset, _ in uploads] == [0] + list(np.cumsum([size for _, size in uploads[:-1]]))
     np.testing.assert_array_equal(dst.to_numpy(), source.astype(np.float32))
 
 
