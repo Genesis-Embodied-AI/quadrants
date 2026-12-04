@@ -157,7 +157,7 @@ def test_ad_fibonacci_index_fwd():
             q = 1
             for j in range(5):
                 p, q = q, p + q
-                b[q] += a[q]
+                qd.atomic_add(b[q], a[q])
 
         for i in range(M):
             f[i] += b[i]
@@ -360,9 +360,9 @@ def test_mixed_inner_loops():
     @qd.kernel
     def mixed_inner_loops():
         for i in arr:
-            loss[()] += qd.sin(x[()])
+            qd.atomic_add(loss[()], qd.sin(x[()]))
             for j in range(2):
-                loss[()] += qd.sin(x[()]) + 1.0
+                qd.atomic_add(loss[()], qd.sin(x[()]) + 1.0)
 
     x[()] = 0.0
     with qd.ad.FwdMode(loss=loss, param=x):
@@ -387,7 +387,7 @@ def test_inner_loops_local_variable():
                 for k in range(3):
                     s += qd.sin(x[()]) + 1.0
                     t += qd.sin(x[()])
-                loss[()] += s + t
+                qd.atomic_add(loss[()], s + t)
 
     x[()] = 0.0
     with qd.ad.FwdMode(loss=loss, param=x):
@@ -413,8 +413,8 @@ def test_more_inner_loops_local_variable():
                     s += qd.sin(x[()]) + 1.0
                     for l in range(2):
                         u += qd.sin(x[()])
-                    loss[()] += u
-                loss[()] += s
+                    qd.atomic_add(loss[()], u)
+                qd.atomic_add(loss[()], s)
 
     x[()] = 0.0
     with qd.ad.FwdMode(loss=loss, param=x):
@@ -433,17 +433,17 @@ def test_stacked_inner_loops_local_variable():
     @qd.kernel
     def stacked_inner_loops_local_variable():
         for i in arr:
-            loss[()] += qd.sin(x[()])
+            qd.atomic_add(loss[()], qd.sin(x[()]))
             for j in range(3):
                 s = 0.0
                 for k in range(3):
                     s += qd.sin(x[()]) + 1.0
-                loss[()] += s
+                qd.atomic_add(loss[()], s)
             for j in range(3):
                 s = 0.0
                 for k in range(3):
                     s += qd.sin(x[()]) + 1.0
-                loss[()] += s
+                qd.atomic_add(loss[()], s)
 
     x[()] = 0.0
     with qd.ad.FwdMode(loss=loss, param=x):
@@ -462,18 +462,18 @@ def test_stacked_mixed_ib_and_non_ib_inner_loops_local_variable():
     @qd.kernel
     def stacked_mixed_ib_and_non_ib_inner_loops_local_variable():
         for i in arr:
-            loss[()] += qd.sin(x[()])
+            qd.atomic_add(loss[()], qd.sin(x[()]))
             for j in range(3):
                 for k in range(3):
-                    loss[()] += qd.sin(x[()]) + 1.0
+                    qd.atomic_add(loss[()], qd.sin(x[()]) + 1.0)
             for j in range(3):
                 s = 0.0
                 for k in range(3):
                     s += qd.sin(x[()]) + 1.0
-                loss[()] += s
+                qd.atomic_add(loss[()], s)
             for j in range(3):
                 for k in range(3):
-                    loss[()] += qd.sin(x[()]) + 1.0
+                    qd.atomic_add(loss[()], qd.sin(x[()]) + 1.0)
 
     x[()] = 0.0
     with qd.ad.FwdMode(loss=loss, param=x):
@@ -494,7 +494,7 @@ def test_large_for_loops():
         for i in range(2000):
             for j in range(100):
                 for k in range(5):
-                    loss[()] += qd.sin(x[()]) + 1.0
+                    qd.atomic_add(loss[()], qd.sin(x[()]) + 1.0)
 
     with qd.ad.FwdMode(loss=loss, param=x):
         large_for_loop()
@@ -512,9 +512,9 @@ def test_multiple_ib():
     def compute_y():
         for j in range(2):
             for i in range(3):
-                y[()] += x[()]
+                qd.atomic_add(y[()], x[()])
             for i in range(3):
-                y[()] += x[()]
+                qd.atomic_add(y[()], x[()])
 
     x[()] = 1.0
     with qd.ad.FwdMode(loss=y, param=x):
@@ -533,14 +533,14 @@ def test_multiple_ib_multiple_outermost():
     def compute_y():
         for j in range(2):
             for i in range(3):
-                y[()] += x[()]
+                qd.atomic_add(y[()], x[()])
             for i in range(3):
-                y[()] += x[()]
+                qd.atomic_add(y[()], x[()])
         for j in range(2):
             for i in range(3):
-                y[()] += x[()]
+                qd.atomic_add(y[()], x[()])
             for i in range(3):
-                y[()] += x[()]
+                qd.atomic_add(y[()], x[()])
 
     x[()] = 1.0
     with qd.ad.FwdMode(loss=y, param=x):
@@ -559,16 +559,16 @@ def test_multiple_ib_multiple_outermost_mixed():
     def compute_y():
         for j in range(2):
             for i in range(3):
-                y[()] += x[()]
+                qd.atomic_add(y[()], x[()])
             for i in range(3):
-                y[()] += x[()]
+                qd.atomic_add(y[()], x[()])
         for j in range(2):
             for i in range(3):
-                y[()] += x[()]
+                qd.atomic_add(y[()], x[()])
             for i in range(3):
-                y[()] += x[()]
+                qd.atomic_add(y[()], x[()])
                 for ii in range(3):
-                    y[()] += x[()]
+                    qd.atomic_add(y[()], x[()])
 
     x[()] = 1.0
     with qd.ad.FwdMode(loss=y, param=x):
@@ -587,13 +587,13 @@ def test_multiple_ib_mixed():
     def compute_y():
         for j in range(2):
             for i in range(3):
-                y[()] += x[()]
+                qd.atomic_add(y[()], x[()])
             for i in range(3):
-                y[()] += x[()]
+                qd.atomic_add(y[()], x[()])
                 for k in range(2):
-                    y[()] += x[()]
+                    qd.atomic_add(y[()], x[()])
             for i in range(3):
-                y[()] += x[()]
+                qd.atomic_add(y[()], x[()])
 
     x[()] = 1.0
     with qd.ad.FwdMode(loss=y, param=x):
@@ -612,14 +612,14 @@ def test_multiple_ib_deeper():
     def compute_y():
         for j in range(2):
             for i in range(3):
-                y[()] += x[()]
+                qd.atomic_add(y[()], x[()])
             for i in range(3):
                 for ii in range(2):
-                    y[()] += x[()]
+                    qd.atomic_add(y[()], x[()])
             for i in range(3):
                 for ii in range(2):
                     for iii in range(2):
-                        y[()] += x[()]
+                        qd.atomic_add(y[()], x[()])
 
     x[()] = 1.0
     with qd.ad.FwdMode(loss=y, param=x):
@@ -665,18 +665,18 @@ def test_multiple_ib_inner_mixed():
     def compute_y():
         for j in range(2):
             for i in range(3):
-                y[()] += x[()]
+                qd.atomic_add(y[()], x[()])
             for i in range(3):
                 for ii in range(2):
-                    y[()] += x[()]
+                    qd.atomic_add(y[()], x[()])
                 for iii in range(2):
-                    y[()] += x[()]
+                    qd.atomic_add(y[()], x[()])
                     for iiii in range(2):
-                        y[()] += x[()]
+                        qd.atomic_add(y[()], x[()])
             for i in range(3):
                 for ii in range(2):
                     for iii in range(2):
-                        y[()] += x[()]
+                        qd.atomic_add(y[()], x[()])
 
     x[()] = 1.0
     with qd.ad.FwdMode(loss=y, param=x):

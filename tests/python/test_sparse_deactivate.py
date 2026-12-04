@@ -18,7 +18,7 @@ def test_pointer():
     @qd.kernel
     def func():
         for i in x:
-            s[()] += 1
+            qd.atomic_add(s[()], 1)
 
     x[0] = 1
     x[19] = 1
@@ -51,7 +51,7 @@ def test_pointer1():
     @qd.kernel
     def func():
         for i in x:
-            s[()] += 1
+            qd.atomic_add(s[()], 1)
 
     x[0] = 1
     x[19] = 1

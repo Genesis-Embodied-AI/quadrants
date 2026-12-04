@@ -10,7 +10,7 @@ def test_cse():
     @qd.kernel
     def func():
         a = 0
-        a += 10
+        qd.atomic_add(a, 10)
         a = a + 123
         A[()] = a
 
@@ -26,7 +26,7 @@ def test_store_forward():
     def func():
         a = 0
         a = 123
-        a += 10
+        qd.atomic_add(a, 10)
         A[()] = a
 
     func()

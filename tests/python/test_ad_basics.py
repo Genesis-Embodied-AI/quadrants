@@ -486,7 +486,7 @@ def test_ad_frac():
     @qd.kernel
     def calc_loss(input_field: qd.Template, loss: qd.Template):
         for i in input_field:
-            loss[()] += input_field[i]
+            qd.atomic_add(loss[()], input_field[i])
 
     n = 10
     field0 = qd.field(dtype=qd.f32, shape=(n,), needs_grad=True)

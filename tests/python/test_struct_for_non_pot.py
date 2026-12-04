@@ -68,7 +68,7 @@ def test_2d_pointer():
     def test() -> qd.i32:
         res = 0
         for I in qd.grouped(x):
-            res += I[0] + I[1] * 2
+            qd.atomic_add(res, I[0] + I[1] * 2)
         return res
 
     ans = 0

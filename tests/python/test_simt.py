@@ -586,7 +586,7 @@ def test_grid_mem_fence():
             actual_order_of_block = qd.atomic_add(block_counter, 1)
             if actual_order_of_block == N - 1:
                 for j in range(1, N):
-                    a[j] += a[j - 1]
+                    qd.atomic_add(a[j], a[j - 1])
 
     foo()
 

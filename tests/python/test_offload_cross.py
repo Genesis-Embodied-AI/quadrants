@@ -13,7 +13,7 @@ def test_offload_with_cross_block_locals():
     def ker():
         s = 0
         for i in range(10):
-            s += i
+            qd.atomic_add(s, i)
         ret[()] = s
 
     ker()
@@ -31,7 +31,7 @@ def test_offload_with_cross_block_locals2():
     def ker():
         s = 0
         for i in range(10):
-            s += i
+            qd.atomic_add(s, i)
         ret[()] = s
         s = ret[()] * 2
         for i in range(10):
@@ -51,7 +51,7 @@ def test_offload_with_cross_block_locals3():
         s = 1
         t = s
         for i in range(10):
-            s += i
+            qd.atomic_add(s, i)
         ret[()] = t
 
     ker()
@@ -68,7 +68,7 @@ def test_offload_with_cross_block_locals4():
         a = 1
         b = 0
         for i in range(10):
-            b += a
+            qd.atomic_add(b, a)
         ret[()] = b
 
     ker()
@@ -85,7 +85,7 @@ def test_offload_with_flexible_bounds():
     @qd.kernel
     def ker():
         for i in range(lower[()], upper[()]):
-            s[()] += i
+            qd.atomic_add(s[()], i)
 
     lower[()] = 10
     upper[()] = 20
@@ -104,7 +104,7 @@ def test_offload_with_cross_block_globals():
     def ker():
         ret[()] = 0
         for i in range(10):
-            ret[()] += i
+            qd.atomic_add(ret[()], i)
         ret[()] += 1
 
     ker()

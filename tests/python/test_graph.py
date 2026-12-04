@@ -433,7 +433,7 @@ def test_graph_ndarray_with_grad():
         for i in range(n):
             y[i] = x[i] * x[i]
         for i in range(n):
-            loss[None] += y[i]
+            qd.atomic_add(loss[None], y[i])
 
     x = qd.ndarray(qd.f32, shape=(n,), needs_grad=True)
     y = qd.ndarray(qd.f32, shape=(n,), needs_grad=True)
@@ -464,7 +464,7 @@ def test_graph_ndarray_with_tape():
         for i in range(n):
             y[i] = x[i] * x[i]
         for i in range(n):
-            loss[None] += y[i]
+            qd.atomic_add(loss[None], y[i])
 
     with qd.ad.Tape(loss=loss):
         square_then_sum(x, y, loss)
@@ -488,7 +488,7 @@ def test_graph_grad_replaced_with_validation_tape():
         for i in range(n):
             y[i] = x[i] * x[i]
         for i in range(n):
-            loss[None] += y[i]
+            qd.atomic_add(loss[None], y[i])
 
     @qd.kernel
     def custom_backward():

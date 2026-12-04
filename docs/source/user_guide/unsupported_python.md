@@ -10,7 +10,7 @@ The following Python features work inside kernels:
 - **Comparison operators**: `<`, `<=`, `>`, `>=`, `==`, `!=`
 - **Logical operators**: `and`, `or`, `not`
 - **Bitwise operators**: `&`, `|`, `^`, `~`, `<<`, `>>`
-- **Augmented assignment**: `+=`, `-=`, `*=`, etc. (note: these are [atomic](./quirks.md))
+- **Augmented assignment**: `+=`, `-=`, `*=`, etc. (ordinary, [non-atomic updates](./quirks.md))
 - **`if` / `elif` / `else`**
 - **`for` loops** over `range()`, `qd.ndrange()`, `qd.grouped()`, or `qd.static()`
 - **`while` loops**

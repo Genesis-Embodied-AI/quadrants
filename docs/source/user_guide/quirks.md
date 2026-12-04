@@ -2,19 +2,19 @@
 
 Things you may find surprising.
 
-## Augmented assigns are atomic
+## Augmented assignments are non-atomic
 
-The following are atomic:
-- `+=`
-- `-=`
-- `*=`
-- etc ...
+In kernel and function scope, augmented assignments such as `+=`, `-=`, `&=`, `|=`, and `^=` perform ordinary read/modify/write updates. For example, `a[i] += value` has the same update semantics as `a[i] = a[i] + value`, while evaluating the target once.
 
-Since writing these to mean atomic doesn't clearly express intent (did you write them intentionally meaning atomic? Or did you not realize they are atomic?), we recommend writing them out as atomics explicitly:
+Use augmented assignments for thread-local values and array elements owned by one thread. When parallel iterations update the same location, use an explicit atomic operation:
 
-- `qd.atomic_add`
-- `qd.atomic_sub`
-- `qd.atomic_mul`
-- etc ...
+```python
+@qd.kernel
+def sum_values(values: qd.types.ndarray(), total: qd.types.ndarray()):
+    for i in range(values.shape[0]):
+        qd.atomic_add(total[0], values[i])
+```
 
-In the future, we may explicitly deprecate augmented assigns.
+**Migration:** earlier releases implicitly made `+=`, `-=`, `&=`, `|=`, and `^=` atomic. Replace these with `qd.atomic_add`, `qd.atomic_sub`, `qd.atomic_and`, `qd.atomic_or`, and `qd.atomic_xor` wherever concurrent updates must be preserved. This also applies to scalar accumulators declared outside a parallel loop. Multiplication, division, remainder, shifts, and exponentiation assignments already used ordinary updates.
+
+Specialized augmented-assignment APIs, such as sparse-matrix triplet insertion and tile outer-product subtraction, retain their own semantics. See [atomic operations](atomics.md) for the explicit atomic API.
