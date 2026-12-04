@@ -207,24 +207,6 @@ Neither is a thread barrier.
 The API guarantees **SC on CPU and relaxed ordering on all GPUs**, including augmented assignments that become atomics.
 GPU code must use explicit synchronization when publishing other data through an atomic flag or counter.
 
-### Current implementation
-
-Some GPU operations currently provide stronger ordering than the API guarantees. This is an implementation detail
-that callers must not rely on. The table covers supported 32-/64-bit types; CAS means compare-and-swap (`atomic_cas`).
-
-| Backend | Int add/sub/min/max | Float add/sub | Float min/max | Int bitwise/exchange | CAS | Multiply |
-|---------|---------------------|---------------|---------------|----------------------|-----|----------|
-| CPU (x64 / ARM64) | SC | SC | SC | SC | SC | SC |
-| CUDA | Relaxed | Relaxed* | SC | Relaxed | SC | SC |
-| AMDGPU | SC | SC | SC | SC | SC | SC |
-| Native Vulkan | F + R | Relaxed | Relaxed | F + R | Relaxed | Relaxed |
-| Metal / Vulkan on macOS | F + R | Relaxed | Relaxed | F + R | Relaxed | Relaxed |
-
-**F + R** is a fence before a relaxed atomic. It does not provide acquire ordering after observing the atomic's value.
-On Metal, device-scope fences order atomic accesses only. See [grid portability](grid.md).
-
-\* CUDA float addition uses SC when native support is unavailable; scalar f16 arithmetic also uses SC.
-
 ### Publishing other data
 
 On CUDA, AMDGPU, and native Vulkan:
