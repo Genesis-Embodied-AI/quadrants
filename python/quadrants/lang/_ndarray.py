@@ -300,8 +300,8 @@ class Ndarray:
     def _copy_from_torch(self, arr, as_vector):
         """Mirror of ``_copy_from_numpy`` that ingests a torch tensor. ``.contiguous()`` is forced so the bridge kernel
         sees a tightly-packed external array."""
-        from quadrants.lang._ndarray_upload import (
-            try_upload_torch_cpu,  # pylint: disable=C0415
+        from quadrants.lang._ndarray_upload import (  # pylint: disable=C0415
+            try_upload_torch_cpu,
         )
 
         if try_upload_torch_cpu(self, arr):
@@ -535,8 +535,8 @@ class ScalarNdarray(Ndarray):
         The torch tensor must have the same canonical shape as ``self``; a non-contiguous source is materialised via
         ``.contiguous()`` so the bridge kernel sees a tightly packed external array.
         """
-        from quadrants.lang._ndarray_upload import (
-            try_upload_torch_cpu,  # pylint: disable=C0415
+        from quadrants.lang._ndarray_upload import (  # pylint: disable=C0415
+            try_upload_torch_cpu,
         )
 
         if try_upload_torch_cpu(self, arr):
