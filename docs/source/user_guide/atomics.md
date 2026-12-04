@@ -2,7 +2,7 @@
 
 Atomic read-modify-write operations on a single memory location. They do not synchronize threads; the only ordering they provide is the per-location atomicity of the read-modify-write itself. For cooperative ops across threads see the `qd.simt.block.*`, `qd.simt.subgroup.*`, and `qd.simt.grid.*` namespaces. Bit-counting helpers on integer registers (`qd.math.popcnt`, `qd.math.clz`) are documented in [math](math.md).
 
-Augmented assignments (`+=`, `-=`, `&=`, `|=`, `^=`) are non-atomic. Use the explicit functions below for concurrent updates, including reductions across parallel loop iterations. See the [migration guide](quirks.md#augmented-assignments-are-non-atomic).
+Augmented assignments (`+=`, `-=`, `&=`, `|=`, `^=`) are non-atomic. Use the explicit functions below for concurrent updates, including reductions across parallel loop iterations. See the [migration guide](migrating_From_quadrants.md#augmented-assignments-are-non-atomic).
 
 The companion read-side primitive `qd.volatile_load(target)` is documented at the end of this page (`### qd.volatile_load(target)`); it pairs with atomic stores in producer / consumer patterns where the reader must observe every update from another thread or block, and is the recommended approach for spin-wait loops.
 
