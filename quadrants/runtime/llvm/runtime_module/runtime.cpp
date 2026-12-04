@@ -2124,6 +2124,12 @@ extern "C" {
 
 #include "internal_functions.h"
 
+#if ARCH_amdgpu || ARCH_cuda
+constexpr auto packed_atomic_ordering = std::memory_order_relaxed;
+#else
+constexpr auto packed_atomic_ordering = std::memory_order_seq_cst;
+#endif
+
 // TODO: make here less repetitious.
 // Original implementation is
 // u##N mask = ((((u##N)1 << bits) - 1) << offset);
@@ -2143,8 +2149,8 @@ extern "C" {
     do {                                                                                                            \
       old_value = *ptr;                                                                                             \
       new_value = (old_value & (~mask_N)) | (value & mask);                                                         \
-    } while (!__atomic_compare_exchange(ptr, &old_value, &new_value, true, std::memory_order::memory_order_seq_cst, \
-                                        std::memory_order::memory_order_seq_cst));                                  \
+    } while (!__atomic_compare_exchange(ptr, &old_value, &new_value, true, packed_atomic_ordering, \
+                                        packed_atomic_ordering));                                  \
   }                                                                                                                 \
                                                                                                                     \
   void set_partial_bits_b##N(u##N *ptr, u32 offset, u32 bits, u##N value) {                                         \
@@ -2165,8 +2171,8 @@ extern "C" {
       old_value = *ptr;                                                                                             \
       new_value = old_value + (value << offset);                                                                    \
       new_value = (old_value & (~mask)) | (new_value & mask);                                                       \
-    } while (!__atomic_compare_exchange(ptr, &old_value, &new_value, true, std::memory_order::memory_order_seq_cst, \
-                                        std::memory_order::memory_order_seq_cst));                                  \
+    } while (!__atomic_compare_exchange(ptr, &old_value, &new_value, true, packed_atomic_ordering, \
+                                        packed_atomic_ordering));                                  \
     return old_value;                                                                                               \
   }
 
