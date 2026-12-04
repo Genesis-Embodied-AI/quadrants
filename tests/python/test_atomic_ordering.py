@@ -46,7 +46,7 @@ def _find_atomic_rmw_lines(lines: list[str], op: str) -> list[str]:
     return found
 
 
-def _assert_cas_ordering(lines: list[str]) -> None:
+def _check_cas_ordering_in_llvm_ir(lines: list[str]) -> None:
     # Check both success and failure ordering, requiring at least one CAS instruction.
     ordering = "monotonic" if qd.lang.impl.current_cfg().arch == qd.amdgpu else "seq_cst"
     cas = [line for line in lines if re.search(r"\bcmpxchg ", line)]
@@ -126,7 +126,7 @@ def test_non_accumulating_atomic_ordering(monkeypatch: pytest.MonkeyPatch, tmp_p
     for op in ("and", "or", "xor", "xchg"):
         for line in _find_atomic_rmw_lines(lines, op):
             assert f" {'monotonic' if qd.lang.impl.current_cfg().arch == qd.amdgpu else 'seq_cst'}" in line, line
-    _assert_cas_ordering(lines)
+    _check_cas_ordering_in_llvm_ir(lines)
 
 
 @pytest.mark.parametrize("dtype", [qd.i32, qd.f16, qd.f32, qd.f64])
@@ -146,7 +146,7 @@ def test_cas_loop_ordering(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, dtyp
     ordering_multiply(values)
     assert values.to_numpy()[0] == 256
     lines = _read_kernel_ir_lines(tmp_path, "ordering_multiply")
-    _assert_cas_ordering(lines)
+    _check_cas_ordering_in_llvm_ir(lines)
 
 
 @pytest.mark.parametrize("dtype", [qd.f32, qd.f64])
@@ -199,4 +199,4 @@ def test_packed_atomic_add_ordering(monkeypatch: pytest.MonkeyPatch, tmp_path: P
     assert value[None] == 64
     assert neighbor[None] == 17
     lines = _read_kernel_ir_lines(tmp_path, "ordering_packed_add")
-    _assert_cas_ordering(lines)
+    _check_cas_ordering_in_llvm_ir(lines)
