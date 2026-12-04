@@ -6,6 +6,7 @@
 import base64
 import json
 import os
+import subprocess
 import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -392,3 +393,97 @@ def test_bootstrap_requires_a_successful_main_wheel(tmp_path):
     ):
         with pytest.raises(ValueError, match="Build a successful Manylinux wheel"):
             benchmarks.prepare(tmp_path, dict(inputs=dict(genesis_ref="release")), 100, 1)
+
+
+# A baseline is a saved benchmark result from main, used to compare a PR's performance against main.
+# A PR's target branch is the branch it asks to merge into; a stacked PR targets another feature branch, not main.
+#
+# This test creates Git commits, not a compiled wheel. Relevant history for each case (arrows: parent -> child):
+#
+# Ordinary PR (targets main):
+#
+#     old_main -----> baseline -----------------> later_main (main now)
+#        |           (tested_base)
+#        |               |
+#        v               v
+#     pr_head ------> wheel_commit (source commit for the PR wheel)
+#
+# Stacked PR (targets the feature branch):
+#
+#     old_main -----> baseline -----------------> later_main (main now)
+#        |               |
+#        v               v
+#     feature ------> stack (tested_base, feature branch after merging main)
+#        |               |
+#        v               v
+#     pr_head ------> wheel_commit (source commit for the PR wheel)
+#
+# pr_head is the latest commit on the PR's own branch. It may lack changes added to the target branch since
+# the PR branched off. GitHub creates a temporary merge commit combining pr_head with tested_base; this is
+# wheel_commit. The wheel is compiled from that combined source, not directly from pr_head, so CI tests the
+# result of merging the PR into its target branch. This test models that temporary merge explicitly.
+# Parent order: stack has (feature, baseline); wheel_commit has (tested_base, pr_head).
+# later_main is created after wheel_commit and is not included in the wheel's ancestry.
+#
+# Both PRs should compare against the result for baseline. old_main is older; feature and pr_head are not main
+# commits; later_main is newer than the main changes included in the wheel. Following only stack's first parent
+# visits feature and old_main, missing the eligible result for baseline through its second parent.
+@pytest.mark.parametrize("stacked", [False, True])
+def test_comparison_uses_main_ancestors_of_tested_base(manifest, tmp_path, monkeypatch, stacked):
+    origin = tmp_path / "origin"
+    origin.mkdir()
+
+    def run_git(*args, input=None):
+        return subprocess.check_output(
+            ["git", "-C", str(origin), "-c", "user.name=Test", "-c", "user.email=test@example.com", *args],
+            input=input,
+            text=True,
+        ).strip()
+
+    run_git("init", "-b", "main")
+    tree = run_git("mktree", input="")
+    old_main = run_git("commit-tree", tree, "-m", "old main")
+    feature = run_git("commit-tree", tree, "-p", old_main, "-m", "feature")
+    baseline = run_git("commit-tree", tree, "-p", old_main, "-m", "main baseline")
+    stack = run_git("commit-tree", tree, "-p", feature, "-p", baseline, "-m", "merge main into feature")
+    pr_head = run_git("commit-tree", tree, "-p", feature if stacked else old_main, "-m", "PR changes")
+    tested_base = stack if stacked else baseline
+    wheel_commit = run_git("commit-tree", tree, "-p", tested_base, "-p", pr_head, "-m", "test merge for PR wheel")
+    later_main = run_git("commit-tree", tree, "-p", baseline, "-m", "main advanced after wheel build")
+    run_git("update-ref", "refs/heads/main", later_main)
+    run_git("update-ref", "refs/heads/stack", stack)
+    run_git("update-ref", "refs/pull/1/merge", wheel_commit)
+    checkout = tmp_path / "checkout"
+    subprocess.run(["git", "clone", str(origin), str(checkout)], check=True)
+    monkeypatch.chdir(checkout)
+    records = [
+        dict(manifest, record_id=str(i), baseline_sha=sha, publication=publication)
+        for i, (sha, publication) in enumerate(
+            [
+                (later_main, "too-new"),
+                (feature, "not-main"),
+                (pr_head, "pr-only"),
+                (baseline, "chosen"),
+                (old_main, "older"),
+            ]
+        )
+    ]
+    with (
+        patch.object(benchmarks, "github", return_value=dict(merged=False)),
+        patch.object(benchmarks.wandb, "Api") as api,
+        patch.dict(os.environ, GITHUB_OUTPUT=str(tmp_path / "outputs"), GITHUB_STEP_SUMMARY=str(tmp_path / "summary")),
+    ):
+        api.return_value.runs.return_value = [MagicMock(config=record) for record in records]
+        benchmarks.prepare_comparison(
+            dict(
+                manifest,
+                genesis_ref="release",
+                main_cutoff=tested_base,
+                head_sha=pr_head,
+                wheel=dict(manifest["wheel"], commit=wheel_commit, base_commit=tested_base),
+            )
+        )
+    assert '"config.publication": "chosen"' in (tmp_path / "outputs").read_text()
+    summary = (tmp_path / "summary").read_text()
+    assert f"Quadrants baseline: `{baseline}`" in summary
+    assert f"Quadrants candidate: `{wheel_commit}`" in summary
