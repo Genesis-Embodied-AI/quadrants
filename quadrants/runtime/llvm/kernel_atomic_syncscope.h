@@ -40,7 +40,7 @@ inline llvm::AtomicOrdering kernel_atomic_ordering(Arch arch) {
 }
 
 // Use relaxed ordering for AMDGPU kernel add/sub/min/max atomics to avoid per-atomic cache maintenance.
-// Other operations and backends retain their existing ordering. See docs/source/user_guide/atomics.md for the API contract.
+// See docs/source/user_guide/atomics.md for the API contract.
 inline llvm::AtomicOrdering kernel_accumulate_atomic_ordering(Arch arch) {
   if (arch == Arch::amdgpu) {
     return llvm::AtomicOrdering::Monotonic;
