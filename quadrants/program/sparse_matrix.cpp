@@ -341,6 +341,25 @@ void make_sparse_matrix_from_ndarray(Program *prog, SparseMatrix &sm, const Ndar
   }
 }
 
+SparseMatrix::HostCSR CuSparseMatrix::to_csr() const {
+  std::vector<int> offsets(rows_ + 1, 0), indices(nnz_);
+  std::vector<double> values;
+#if defined(QD_WITH_CUDA)
+  auto &driver = CUDADriver::get_instance();
+  if (csr_row_ptr_)
+    driver.memcpy_device_to_host(offsets.data(), csr_row_ptr_, offsets.size() * sizeof(int));
+  if (nnz_) {
+    std::vector<float> device_values(nnz_);
+    driver.memcpy_device_to_host(indices.data(), csr_col_ind_, indices.size() * sizeof(int));
+    driver.memcpy_device_to_host(device_values.data(), csr_val_, device_values.size() * sizeof(float));
+    values.assign(device_values.begin(), device_values.end());
+  }
+#else
+  QD_NOT_IMPLEMENTED;
+#endif
+  return {std::move(offsets), std::move(indices), std::move(values)};
+}
+
 void CuSparseMatrix::build_csr_from_coo(void *coo_row_ptr, void *coo_col_ptr, void *coo_values_ptr, int nnz) {
 #if defined(QD_WITH_CUDA)
   // Step 1: Sort coo first

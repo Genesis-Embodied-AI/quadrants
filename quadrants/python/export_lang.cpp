@@ -506,12 +506,9 @@ void export_lang(nb::module_ &m) {
       .def("create_function", &Program::create_function, nb::arg("func_key"), nb::rv_policy::reference)
       .def("create_sparse_matrix",
            [](Program *program, int n, int m, DataType dtype, std::string storage_format) {
-             QD_ERROR_IF(!arch_is_cpu(program->compile_config().arch) && !arch_is_cuda(program->compile_config().arch),
-                         "SparseMatrix only supports CPU and CUDA for now.");
-             if (arch_is_cpu(program->compile_config().arch))
-               return make_sparse_matrix(n, m, dtype, storage_format);
-             else
+             if (arch_is_cuda(program->compile_config().arch))
                return make_cu_sparse_matrix(n, m, dtype);
+             return make_sparse_matrix(n, m, dtype, storage_format);
            })
       .def("make_sparse_matrix_from_ndarray",
            [](Program *program, SparseMatrix &sm, const Ndarray &ndarray) {
@@ -1169,6 +1166,8 @@ void export_lang(nb::module_ &m) {
       .def(nb::init<>())
       .def(nb::init<int, int, DataType>(), nb::arg("rows"), nb::arg("cols"), nb::arg("dt") = PrimitiveType::f32)
       .def(nb::init<SparseMatrix &>())
+      .def("to_csr", &SparseMatrix::to_csr)
+      .def("build_from_coo", &SparseMatrix::build_from_coo)
       .def("to_string", &SparseMatrix::to_string)
       .def("get_element", &SparseMatrix::get_element<float32>)
       .def("set_element", &SparseMatrix::set_element<float32>)

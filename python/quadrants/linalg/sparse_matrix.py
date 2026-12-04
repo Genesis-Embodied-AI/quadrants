@@ -1,5 +1,6 @@
 # type: ignore
 
+from dataclasses import dataclass
 from functools import reduce
 
 import numpy as np
@@ -10,8 +11,12 @@ from quadrants.lang.exception import QuadrantsRuntimeError
 from quadrants.lang.field import Field
 from quadrants.lang.impl import get_runtime
 from quadrants.types import f32
+from quadrants._tensor_wrapper import Tensor
+from quadrants.lang.kernel_impl import func
+from quadrants.linalg._sparse_matrix_kernel import _KernelSparseMatrix, make_kernel_matrix, sparse_matmul
 
 
+@dataclass(init=False, repr=False, eq=False)
 class SparseMatrix:
     """Quadrants's Sparse Matrix class
 
@@ -23,16 +28,31 @@ class SparseMatrix:
         sm (SparseMatrix): another sparse matrix that will be built from.
     """
 
+    _kernel_data: _KernelSparseMatrix
+
     def __init__(self, n=None, m=None, sm=None, dtype=f32, storage_format="col_major"):
+        self._kernel_cache = None
         self.dtype = dtype
         if sm is None:
             self.n = n
             self.m = m if m else n
             self.matrix = get_runtime().prog.create_sparse_matrix(n, m, dtype, storage_format)
         else:
+            self.dtype = sm.get_data_type()
             self.n = sm.num_rows()
             self.m = sm.num_cols()
             self.matrix = sm
+
+    @property
+    def _kernel_data(self):
+        if self._kernel_cache is None:
+            self._kernel_cache = make_kernel_matrix(self.matrix)
+        return self._kernel_cache
+
+    @func(requires_top_level=True)
+    def matmul(self, x: Tensor, out: Tensor):
+        """Multiply into an existing tensor at kernel top level. Input and output must not overlap."""
+        sparse_matmul(self._kernel_data, x, out)
 
     def __iadd__(self, other):
         """Addition operation for sparse matrix.
@@ -44,6 +64,7 @@ class SparseMatrix:
             self.n == other.n and self.m == other.m
         ), f"Dimension mismatch between sparse matrices ({self.n}, {self.m}) and ({other.n}, {other.m})"
         self.matrix += other.matrix
+        self._kernel_cache = None
         return self
 
     def __add__(self, other):
@@ -68,6 +89,7 @@ class SparseMatrix:
             self.n == other.n and self.m == other.m
         ), f"Dimension mismatch between sparse matrices ({self.n}, {self.m}) and ({other.n}, {other.m})"
         self.matrix -= other.matrix
+        self._kernel_cache = None
         return self
 
     def __sub__(self, other):
@@ -166,6 +188,7 @@ class SparseMatrix:
 
     def __setitem__(self, indices, value):
         self.matrix.set_element(indices[0], indices[1], value)
+        self._kernel_cache = None
 
     def __str__(self):
         """Python scope matrix print support."""
@@ -209,7 +232,18 @@ class SparseMatrix:
             num_scalars = reduce(lambda x, y: x * y, ndarray.shape + ndarray.element_shape)
             if num_scalars % 3 != 0:
                 raise QuadrantsRuntimeError("The number of ndarray elements must have a length that is divisible by 3.")
-            get_runtime().prog.make_sparse_matrix_from_ndarray(self.matrix, ndarray.arr)
+            if get_runtime().prog.config().arch in (_qd_core.Arch.x64, _qd_core.Arch.arm64, _qd_core.Arch.cuda):
+                get_runtime().prog.make_sparse_matrix_from_ndarray(self.matrix, ndarray.arr)
+            else:
+                triplets = ndarray.to_numpy().reshape(-1, 3)
+                rows, columns = triplets[:, 0], triplets[:, 1]
+                if (not np.all(np.isfinite(triplets)) or np.any(rows != np.floor(rows))
+                        or np.any(columns != np.floor(columns)) or np.any(rows < 0) or np.any(rows >= self.n)
+                        or np.any(columns < 0) or np.any(columns >= self.m)):
+                    raise ValueError("SparseMatrix.build_from_ndarray: invalid triplet indices or values")
+                self.matrix.build_from_coo(rows.astype(np.int32).tolist(), columns.astype(np.int32).tolist(),
+                                           triplets[:, 2].tolist())
+            self._kernel_cache = None
         else:
             raise QuadrantsRuntimeError(
                 "Sparse matrix only supports building from [qd.ndarray, qd.Vector.ndarray, qd.Matrix.ndarray]"

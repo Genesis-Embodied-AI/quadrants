@@ -8,6 +8,7 @@
 #include "quadrants/rhi/cuda/cuda_driver.h"
 
 #include "Eigen/Sparse"
+#include <tuple>
 
 namespace quadrants::lang {
 
@@ -69,6 +70,17 @@ class SparseMatrix {
   virtual void build_csr_from_coo(void *coo_row_ptr, void *coo_col_ptr, void *coo_values_ptr, int nnz) {
     QD_NOT_IMPLEMENTED;
   }
+  using HostCSR = std::tuple<std::vector<int>, std::vector<int>, std::vector<double>>;
+  virtual HostCSR to_csr() const {
+    QD_NOT_IMPLEMENTED;
+  }
+
+  virtual void build_from_coo(const std::vector<int> &rows,
+                              const std::vector<int> &columns,
+                              const std::vector<double> &values) {
+    QD_NOT_IMPLEMENTED;
+  }
+
   inline const int num_rows() const {
     return rows_;
   }
@@ -124,6 +136,31 @@ class EigenSparseMatrix : public SparseMatrix {
   }
 
   ~EigenSparseMatrix() override = default;
+
+  HostCSR to_csr() const override {
+    Eigen::SparseMatrix<typename EigenMatrix::Scalar, Eigen::RowMajor> csr = matrix_;
+    csr.makeCompressed();
+    std::vector<int> offsets(csr.outerIndexPtr(), csr.outerIndexPtr() + rows_ + 1);
+    std::vector<int> indices;
+    std::vector<double> values;
+    if (csr.nonZeros()) {
+      indices.assign(csr.innerIndexPtr(), csr.innerIndexPtr() + csr.nonZeros());
+      values.assign(csr.valuePtr(), csr.valuePtr() + csr.nonZeros());
+    }
+    return {std::move(offsets), std::move(indices), std::move(values)};
+  }
+
+  void build_from_coo(const std::vector<int> &rows, const std::vector<int> &columns,
+                      const std::vector<double> &values) override {
+    QD_ASSERT(rows.size() == columns.size() && rows.size() == values.size());
+    std::vector<Eigen::Triplet<typename EigenMatrix::Scalar>> triplets;
+    triplets.reserve(values.size());
+    for (std::size_t i = 0; i < values.size(); ++i) {
+      QD_ASSERT(rows[i] >= 0 && rows[i] < rows_ && columns[i] >= 0 && columns[i] < cols_);
+      triplets.emplace_back(rows[i], columns[i], values[i]);
+    }
+    matrix_.setFromTriplets(triplets.begin(), triplets.end());
+  }
 
   void build_triplets(void *triplets_adr) override;
   const std::string to_string() const override;
@@ -270,6 +307,8 @@ class CuSparseMatrix : public SparseMatrix {
   const void *get_matrix() const override {
     return &matrix_;
   };
+
+  HostCSR to_csr() const override;
 
   float get_element(int row, int col) const;
 
