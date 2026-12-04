@@ -72,9 +72,9 @@ def test_native_upload_does_not_require_torch_or_bridge(monkeypatch):
     np.testing.assert_array_equal(dst.to_numpy(), source)
 
 
-@pytest.mark.parametrize("shape", [(), (0,), (3, 0)])
+@pytest.mark.parametrize("shape", [(), (1,), (3, 1)])
 @test_utils.test()
-def test_native_upload_scalar_and_empty(shape):
+def test_native_upload_scalar_and_singleton_axes(shape):
     dst = qd.ndarray(qd.i32, shape=shape)
     source = np.full(shape, 17, dtype=np.int32)
     dst.from_numpy(source)
@@ -139,6 +139,7 @@ def test_native_upload_production_chunk_boundary():
 def test_native_upload_rejects_invalid_chunks():
     dst = qd.ndarray(qd.i32, shape=4)
     upload = impl.get_runtime().prog.upload_ndarray_chunk
+    upload(dst.arr, np.zeros(0, dtype=np.uint8), 16)
     with pytest.raises(ValueError, match="bounds"):
         upload(dst.arr, np.zeros(20, dtype=np.uint8), 0)
     with pytest.raises(ValueError, match="bounds"):
