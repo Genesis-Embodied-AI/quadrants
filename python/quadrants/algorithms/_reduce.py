@@ -363,7 +363,7 @@ def reduce_scratch_slots(n, log256_max_n: int = None) -> int:
     cur = n
     for _ in range(log256_max_n - 1):
         cur = (cur + (BLOCK_DIM - 1)) // BLOCK_DIM
-        cursor = cursor + cur
+        cursor = cursor + cur  # Rebind the expression: ``+=`` requires a writable target in kernel scope.
     return _at_least_one(cursor)
 
 

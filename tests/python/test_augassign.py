@@ -38,7 +38,7 @@ def test_augassign_uses_plain_updates(backend, element, op, expected, capfd):
     values.fill(12)
 
     @qd.kernel
-    def update(a: qd.template()):
+    def update(a: qd.Tensor):
         for i in range(8):
             if qd.static(op == "add"):
                 a[i] += 3
@@ -100,7 +100,7 @@ def test_explicit_atomic_reduction(backend, capfd):
     values.fill(0)
 
     @qd.kernel
-    def reduce(a: qd.template()):
+    def reduce(a: qd.Tensor):
         for i in range(4096):
             qd.atomic_add(a[i % 4], 1)
 
