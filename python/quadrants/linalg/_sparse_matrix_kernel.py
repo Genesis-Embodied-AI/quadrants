@@ -91,12 +91,11 @@ def _validate(values, x, out):
     context = get_runtime()._current_kernel_compile_context
     if context.current_kernel.autodiff_mode != _qd_core.AutodiffMode.NONE:
         raise QuadrantsSyntaxError("qd.matmul supports forward execution only")
-    return dtype
 
 
 @func(requires_top_level=True)
 def sparse_matmul(matrix: _KernelSparseMatrix, x: Tensor, out: Tensor):
-    dtype = static(_validate(matrix.values, x, out))
+    _validate(matrix.values, x, out)
     width = 1
     valid = x.shape[0] == matrix.columns and out.shape[0] == matrix.rows
     if static(len(x.shape) == 2):
@@ -109,7 +108,7 @@ def sparse_matmul(matrix: _KernelSparseMatrix, x: Tensor, out: Tensor):
     for element in range(extent):
         row = element // width
         column = element % width
-        total = cast(0.0, dtype)
+        total = cast(0.0, _dtype(matrix.values))
         for entry in range(matrix.row_offsets[row], matrix.row_offsets[row + 1]):
             if static(len(x.shape) == 1):
                 total += matrix.values[entry] * x[matrix.column_indices[entry]]
