@@ -58,8 +58,9 @@ old = qd.atomic_add(x, y)
 Properties common to every `qd.atomic_*`:
 
 - **Returns the old value**, not the new one. This matches CUDA's `atomicAdd` and is what enables building reservation patterns: `slot = qd.atomic_add(counter, 1)` gives every thread a unique index.
-- **Per-location atomicity.** Observing an atomic update alone does not portably establish visibility of other data.
-  Follow the [publication guidance](#publishing-other-data) when using an atomic as a flag or completion counter.
+- **GPU atomics guarantee per-location atomicity only.** Writes issued before an atomic on `x` are not guaranteed to
+  be visible to another thread after it observes the new `x`. Use explicit synchronization when publishing other data;
+  see [publication guidance](#publishing-other-data).
 - **Vector / matrix arguments fan out element-wise.** `qd.atomic_add(field_of_vec3, qd.Vector([1.0, 2.0, 3.0]))` issues three independent scalar atomic-adds, one per component. There is no all-or-nothing guarantee across the components.
 
 ### `qd.atomic_min(x, y)` / `qd.atomic_max(x, y)`
