@@ -39,13 +39,4 @@ inline llvm::AtomicOrdering kernel_atomic_ordering(Arch arch) {
   return arch == Arch::amdgpu ? llvm::AtomicOrdering::Monotonic : llvm::AtomicOrdering::SequentiallyConsistent;
 }
 
-// Use relaxed ordering for AMDGPU kernel add/sub/min/max atomics to avoid per-atomic cache maintenance.
-// See docs/source/user_guide/atomics.md for the API contract.
-inline llvm::AtomicOrdering kernel_accumulate_atomic_ordering(Arch arch) {
-  if (arch == Arch::amdgpu) {
-    return llvm::AtomicOrdering::Monotonic;
-  }
-  return llvm::AtomicOrdering::SequentiallyConsistent;
-}
-
 }  // namespace quadrants::lang
