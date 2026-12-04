@@ -38,7 +38,7 @@ def _read_kernel_ir_lines(tmp_path: Path, kernel_name: str) -> list[str]:
     return lines
 
 
-def _rmw(lines: list[str], op: str) -> list[str]:
+def _find_atomic_rmw_lines(lines: list[str], op: str) -> list[str]:
     # Find the requested atomic instruction and fail if code generation omitted it.
     pattern = re.compile(r"\batomicrmw (volatile )?" + op + r" ")
     found = [line for line in lines if pattern.search(line)]
@@ -87,7 +87,7 @@ def test_accumulating_atomic_ordering(monkeypatch: pytest.MonkeyPatch, tmp_path:
     np.testing.assert_array_equal(old_f.to_numpy(), [3] * 3)
     lines = _read_kernel_ir_lines(tmp_path, "ordering_accumulate")
     for op in ("add", "min", "max", "fadd", "fmin", "fmax"):
-        for line in _rmw(lines, op):
+        for line in _find_atomic_rmw_lines(lines, op):
             assert f" {'monotonic' if qd.lang.impl.current_cfg().arch == qd.amdgpu else 'seq_cst'}" in line, line
             if qd.lang.impl.current_cfg().arch == qd.amdgpu:
                 assert 'syncscope("agent")' in line, line
@@ -124,7 +124,7 @@ def test_non_accumulating_atomic_ordering(monkeypatch: pytest.MonkeyPatch, tmp_p
     np.testing.assert_array_equal(floats.to_numpy(), [5, 3])
     lines = _read_kernel_ir_lines(tmp_path, "ordering_bitwise_and_cas")
     for op in ("and", "or", "xor", "xchg"):
-        for line in _rmw(lines, op):
+        for line in _find_atomic_rmw_lines(lines, op):
             assert f" {'monotonic' if qd.lang.impl.current_cfg().arch == qd.amdgpu else 'seq_cst'}" in line, line
     _assert_cas_ordering(lines)
 
@@ -168,7 +168,7 @@ def test_float_exchange_ordering(monkeypatch: pytest.MonkeyPatch, tmp_path: Path
     ordering_float_exchange(values, old)
     assert values.to_numpy()[0] == 5
     assert old.to_numpy()[0] == 0
-    for line in _rmw(_read_kernel_ir_lines(tmp_path, "ordering_float_exchange"), "xchg"):
+    for line in _find_atomic_rmw_lines(_read_kernel_ir_lines(tmp_path, "ordering_float_exchange"), "xchg"):
         assert f" {'monotonic' if qd.lang.impl.current_cfg().arch == qd.amdgpu else 'seq_cst'}" in line, line
 
 
