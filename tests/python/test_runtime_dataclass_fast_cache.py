@@ -1,0 +1,213 @@
+import typing
+from dataclasses import dataclass
+from pathlib import Path
+
+import pytest
+
+import quadrants as qd
+from quadrants.lang._runtime_typing import specialization_signatures
+
+from tests.helpers import test_utils
+
+
+@test_utils.test()
+def test_frozen_tensor_reuses_metadata_in_both_kernels(monkeypatch: pytest.MonkeyPatch) -> None:
+    @dataclass(frozen=True)
+    class State:
+        tensor: object
+
+    @qd.kernel
+    def read(state: State) -> qd.i32:
+        return state.tensor[0]
+
+    @qd.kernel
+    def twice(state: State) -> qd.i32:
+        return state.tensor[0] * 2
+
+    first = qd.ndarray(qd.i32, shape=1)
+    first[0] = 3
+    wrapped = qd.Tensor(first)
+    state = State(wrapped)
+    assert read(state) == 3
+    assert twice(state) == 6
+
+    def reject_inference(*args: object, **kwargs: object) -> typing.NoReturn:
+        raise AssertionError("unchanged arguments should reuse inferred metadata")
+
+    monkeypatch.setattr(specialization_signatures, "infer_kernel_dataclass_arg_types", reject_inference)
+    first[0] = 9
+    assert read(state) == 9
+    assert twice(state) == 18
+
+
+@test_utils.test(arch=qd.cpu, require=qd.extension.data64)
+def test_cached_inference_uses_reinitialized_numeric_defaults() -> None:
+    @dataclass(frozen=True)
+    class State:
+        value: object
+
+    @qd.kernel
+    def read(state: State) -> qd.f64:
+        return state.value
+
+    state = State(1.0 + 2**-30)
+    assert read(state) == 1.0
+    qd.init(arch=qd.cpu, default_fp=qd.f64)
+    assert read(state) == state.value
+    assert len(read._primal._materialized_kernels) == 1
+
+
+@test_utils.test(arch=qd.cpu)
+def test_alternating_frozen_dataclasses_reuse_metadata(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Alternating argument instances reuse their metadata and preserve their different inferred scalar types."""
+
+    @dataclass(frozen=True)
+    class State:
+        value: object
+
+    @qd.kernel
+    def read(state: qd.RuntimeTyped) -> qd.f32:
+        return state.value
+
+    integer_state = State(3)
+    float_state = State(7.5)
+    assert read(integer_state) == 3.0
+    integer_launch = read._primal._mapper.mapper_current_launch
+    assert read(float_state) == 7.5
+    float_launch = read._primal._mapper.mapper_current_launch
+
+    def reject_inference(*args: object, **kwargs: object) -> typing.NoReturn:
+        raise AssertionError("cached argument combinations should reuse their metadata")
+
+    monkeypatch.setattr(specialization_signatures, "infer_kernel_dataclass_arg_types", reject_inference)
+    assert read(integer_state) == 3.0
+    assert read._primal._mapper.mapper_current_launch is integer_launch
+    assert read(float_state) == 7.5
+    assert read._primal._mapper.mapper_current_launch is float_launch
+
+
+@test_utils.test(arch=qd.cpu)
+def test_template_rejects_dataclass_after_data_oriented_launch() -> None:
+    """Reject dataclasses repeatedly while preserving cached launches for a data-oriented argument."""
+
+    @dataclass(frozen=True)
+    class State:
+        value: int
+
+    @qd.data_oriented
+    class Container:
+        def __init__(self, value: int) -> None:
+            self.value = value
+
+    @qd.kernel
+    def read(state: qd.Template) -> qd.i32:
+        return state.value
+
+    dataclass_instance = State(7)
+    data_oriented_obj = Container(3)
+    for py_obj, expected in (
+        (data_oriented_obj, 3),
+        (data_oriented_obj, 3),
+        (dataclass_instance, 7),
+        (dataclass_instance, 7),
+        (data_oriented_obj, 3),
+        (dataclass_instance, 7),
+    ):
+        if isinstance(py_obj, State):
+            with pytest.raises(qd.QuadrantsRuntimeTypeError, match="qd.Template-annotated parameter is unsupported"):
+                read(py_obj)
+        else:
+            assert read(py_obj) == expected
+
+
+@test_utils.test(arch=qd.cpu)
+def test_unused_deferred_members_reuse_mapper_metadata(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """Reuse mapper metadata and fastcache with unused deferred errors while still rejecting used invalid members."""
+    qd.init(arch=qd.cpu, offline_cache=True, offline_cache_file_path=str(tmp_path))
+
+    @dataclass(frozen=True)
+    class State:
+        output: object
+        unused: object
+
+    @qd.kernel(fastcache=True)
+    def run(state: qd.RuntimeTyped) -> None:
+        state.output[0] += 1
+
+    @qd.kernel
+    def invalid(state: qd.RuntimeTyped) -> None:
+        print(state.unused)
+
+    output = qd.ndarray(qd.i32, shape=1)
+    output[0] = 0
+    state = State(output, set())
+    run(state)
+    mapper = run._primal._mapper
+    assert mapper._mapping_cache
+    assert run._primal._current_launch.has_deferred_errors
+    assert run._primal.src_ll_cache_observations.cache_stored
+
+    def reject_inference(*args: object, **kwargs: object) -> typing.NoReturn:
+        raise AssertionError("mapper cache should skip inference")
+
+    with monkeypatch.context() as patched:
+        patched.setattr(specialization_signatures, "infer_kernel_dataclass_arg_types", reject_inference)
+        state.unused.add(4)
+        run(state)
+        assert output[0] == 2
+        assert run._primal._current_launch.has_deferred_errors
+        assert not run._primal.src_ll_cache_observations.cache_loaded
+
+    for _ in range(2):
+        with pytest.raises(Exception, match="unused"):
+            invalid(state)
+    assert invalid._primal._mapper._mapping_cache
+
+    qd.init(arch=qd.cpu, offline_cache=True, offline_cache_file_path=str(tmp_path))
+    output = qd.ndarray(qd.i32, shape=1)
+    output[0] = 7
+    run(State(output, set()))
+    assert output[0] == 8
+    assert run._primal.src_ll_cache_observations.cache_loaded
+
+
+@pytest.mark.parametrize("frozen", [False, True])
+@test_utils.test(arch=qd.cpu)
+def test_dataclass_in_data_oriented_mapper_cache(frozen: bool, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Reuse nested schemas when frozen; re-infer mutable dataclass members on later launches."""
+
+    @dataclass(frozen=frozen)
+    class State:
+        value: object
+        unused: object
+
+    @qd.data_oriented
+    class Container:
+        def __init__(self, state: State) -> None:
+            self.state = state
+
+    @qd.kernel
+    def read(container: qd.Template) -> qd.f32:
+        return container.state.value
+
+    state = State(3, set())
+    container = Container(state)
+    assert read(container) == 3
+    schemas = read._primal._current_launch.launch_arg_schemas
+    assert schemas
+
+    if frozen:
+
+        def reject_collection(*args: object, **kwargs: object) -> typing.NoReturn:
+            raise AssertionError("cached arguments should reuse nested schemas")
+
+        monkeypatch.setattr(
+            specialization_signatures, "collect_dataclass_schemas_in_data_oriented_args", reject_collection
+        )
+        assert read(container) == 3
+        assert read._primal._current_launch.launch_arg_schemas is schemas
+    else:
+        state.value = 4.5
+        assert read(container) == 4.5
+        assert not read._primal._mapper._mapping_cache
+    assert read._primal._current_launch.has_deferred_errors

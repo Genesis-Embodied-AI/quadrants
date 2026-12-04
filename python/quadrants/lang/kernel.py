@@ -65,7 +65,7 @@ from quadrants.lang.exception import (
 from quadrants.lang.impl import Program
 from quadrants.lang.kernel_arguments import ArgMetadata
 from quadrants.lang.shell import _shell_pop_print
-from quadrants.lang.util import cook_dtype, is_data_oriented
+from quadrants.lang.util import cook_dtype, is_dataclass_instance
 from quadrants.types import (
     ndarray_type,
     primitive_types,
@@ -230,7 +230,6 @@ class ASTGenerator:
             )
         self.current_kernel._kernel_cpp = kernel_cxx
         ctx = self.ctx
-        pruning = ctx.kernel_compile_context.pruning
         self.runtime.inside_kernel = True
         assert self.runtime._compiling_callable is None
         self.runtime._compiling_callable = kernel_cxx
@@ -415,8 +414,8 @@ class Kernel(FuncBase):
     @property
     def arg_metas(self) -> list[ArgMetadata]:
         """Return internal metadata for legacy Genesis integrations."""
-        warnings.warn("Kernel.arg_metas is deprecated; use _arg_metas.", DeprecationWarning, stacklevel=2)
-        return self._arg_metas
+        warnings.warn("Kernel.arg_metas is deprecated; use _declared_arg_metas.", DeprecationWarning, stacklevel=2)
+        return self._declared_arg_metas
 
     @property
     def template_slot_locations(self) -> list[int]:
@@ -466,6 +465,7 @@ class Kernel(FuncBase):
         self.runtime = impl.get_runtime()
         self._materialized_kernels = {}
         self._compiled_kernel_data_by_key = {}
+        # Placeholder to avoid handling an optional None; __call__ replaces it with the actual launch state.
         self._current_launch = KernelLaunchContext()
         self.src_ll_cache_observations = SrcLlCacheObservations()
         self.fe_ll_cache_observations = FeLlCacheObservations()
@@ -473,7 +473,9 @@ class Kernel(FuncBase):
     def _on_reset(self) -> None:
         """Release cached arguments and launch metadata when the runtime publishes a reset."""
         # Specialization identifiers restart with the mapper; discard their launch metadata together.
-        self._mapper = KernelSpecializationMapper(self._arg_metas, self._declared_template_slot_locations)
+        self._mapper = KernelSpecializationMapper(
+            self._declared_arg_metas, self._declared_template_slot_locations, is_kernel=self.is_kernel
+        )
         self._kernel_cpp = None
         self._used_py_dataclass_parameters_by_key_enforcing.clear()
         self._struct_ndarray_launch_info_by_key.clear()
@@ -510,7 +512,12 @@ class Kernel(FuncBase):
 
             # Phase 2: narrow args hash + L2 lookup.
             pruned_args_disk_spec_sig = src_hasher.build_pruned_args_disk_spec_sig(
-                self._current_launch.raise_on_templated_floats, kernel_source_info, args, self._arg_metas, pruning_paths
+                self._current_launch.raise_on_templated_floats,
+                kernel_source_info,
+                args,
+                self._current_launch.runtime_arg_metas,
+                pruning_paths,
+                launch_arg_schemas=self._current_launch.launch_arg_schemas,
             )
             if pruned_args_disk_spec_sig is None:
                 # Recognised-but-unsupported tensor-like (Field / MatrixField): leaving ``fast_checksum`` None keeps any
@@ -591,27 +598,15 @@ class Kernel(FuncBase):
         if key in self._materialized_kernels:
             return
 
-        # Deprecation warning: passing a ``@dataclasses.dataclass`` instance through a ``qd.Template``-annotated kernel
-        # parameter was never an intentional Quadrants pattern. It works inadvertently because the template walker
-        # happens to handle dataclass-shaped objects, but the supported annotation for a ``@dataclasses.dataclass`` is
-        # the dataclass type itself (flat-by-fields path). We fire the warning here, after the ``materialized_kernels``
-        # cache-hit early return above, so it only runs on the first compile for each unique specialization signature -
-        # zero cost on the steady-state launch hot path. Doubly-decorated objects (``@qd.data_oriented`` over
-        # ``@dataclasses.dataclass``) are excluded because that combination is a legitimate pattern routed through the
-        # data-oriented path.
-        for arg_meta, val in zip(self._arg_metas, py_args):
-            ann = arg_meta.annotation
-            if ann is not template and type(ann) is not template:
+        for arg_meta, py_arg in zip(self._declared_arg_metas, py_args):
+            annotation = arg_meta.annotation
+            if annotation is not template and type(annotation) is not template:
                 continue
-            if dataclasses.is_dataclass(val) and not isinstance(val, type) and not is_data_oriented(val):
-                warnings.warn(
-                    f"Kernel {self.func.__qualname__!r} parameter {arg_meta.name!r}: passing a "
-                    "@dataclasses.dataclass instance into a qd.Template-annotated kernel parameter was "
-                    "never intended to be supported, and only works inadvertently. Use the dataclass type "
-                    f"itself as the annotation instead (e.g. `def {self.func.__name__}({arg_meta.name}: "
-                    f"{type(val).__name__}, ...)`). In a future release this will become an error.",
-                    DeprecationWarning,
-                    stacklevel=4,
+            if is_dataclass_instance(py_arg):
+                raise QuadrantsRuntimeTypeError(
+                    f"Kernel {self.func.__qualname__!r} parameter {arg_meta.name!r}: passing a dataclass to a "
+                    "qd.Template-annotated parameter is unsupported. Use qd.RuntimeTyped or the dataclass type "
+                    "as the annotation instead. Dataclass member types are inferred from the arriving values."
                 )
 
         if _kernel_coverage_enabled():
@@ -641,7 +636,7 @@ class Kernel(FuncBase):
                 tree, ctx = self.get_tree_and_ctx(
                     kernel_compile_context=kernel_ctx,
                     py_args=py_args,
-                    template_slot_locations=self._declared_template_slot_locations,
+                    runtime_template_slot_locations=self._current_launch.runtime_template_slot_locations,
                     arg_mem_spec_sigs=arg_mem_spec_sigs,
                 )
                 runtime._current_kernel_compile_context = ctx.kernel_compile_context
@@ -668,7 +663,9 @@ class Kernel(FuncBase):
                     # dataclass-arg expansion is the only other contributor to. Without them the narrow args hash walks
                     # nothing for a data_oriented arg, and a change of member dtype or value cannot invalidate the cache
                     # entry.
-                    pruning.fold_struct_nd_paths(self._struct_ndarray_launch_info_by_key.get(key, []), self._arg_metas)
+                    pruning.fold_struct_nd_paths(
+                        self._struct_ndarray_launch_info_by_key.get(key, []), self._current_launch.runtime_arg_metas
+                    )
                     pruning.fold_kernel_arg_chain_paths()
                     # Keep these maps empty for kernels without member inputs, avoiding per-key lookups at launch.
                     if kernel_ctx.current_pass.launch_infos_for_root_dataclasses_in_data_oriented:
@@ -715,7 +712,8 @@ class Kernel(FuncBase):
             fast_checksum=self._current_launch.fast_checksum,
             raise_on_templated_floats=self._current_launch.raise_on_templated_floats,
             py_args=py_args,
-            arg_metas=self._arg_metas,
+            arg_metas=self._current_launch.runtime_arg_metas,
+            launch_arg_schemas=self._current_launch.launch_arg_schemas,
         )
         # Assigned even when ``generated`` is False: that is also how a re-keyed L2 entry comes back.
         self._current_launch.fast_checksum = new_fast_checksum
@@ -731,7 +729,9 @@ class Kernel(FuncBase):
         qd_stream=None,
         _resume_from_checkpoint: int | None = None,
     ) -> Any:
-        assert len(args) == len(self._arg_metas), f"{len(self._arg_metas)} arguments needed but {len(args)} provided"
+        assert len(args) == len(
+            self._current_launch.runtime_arg_metas
+        ), f"{len(self._current_launch.runtime_arg_metas)} arguments needed but {len(args)} provided"
 
         callbacks: list[Callable[[], None]] = []
         launch_ctx = t_kernel.make_launch_context()
@@ -787,15 +787,15 @@ class Kernel(FuncBase):
             # `CheckpointTransformer.build_checkpoint_with`); no per-arg name match is needed here. The launch path
             # below forwards the table to the launch context with a single `forward_yield_on_table_to_ctx` call.
             for i_in, val in enumerate(args):
-                needed_ = self._arg_metas[i_in].annotation
+                needed_ = self._current_launch.runtime_arg_metas[i_in].annotation
                 if needed_ is template or type(needed_) is template:
                     template_num += 1
                     i_out += 1
                     continue
                 if (
                     val is None
-                    and self._arg_metas[i_in].optional
-                    and type(self._arg_metas[i_in].annotation) is ndarray_type.NdarrayType
+                    and self._current_launch.runtime_arg_metas[i_in].optional
+                    and type(self._current_launch.runtime_arg_metas[i_in].annotation) is ndarray_type.NdarrayType
                 ):
                     # Optional ndarray + None is specialized away at compile time, so it consumes no runtime arg.
                     continue
@@ -814,7 +814,7 @@ class Kernel(FuncBase):
                 # (`qd.graph_do_while(self.counter)`).
                 num_args_, is_launch_ctx_cacheable_ = self._recursive_set_args(
                     self._used_py_dataclass_parameters_by_key_enforcing[key],
-                    self._arg_metas[i_in].name,
+                    self._current_launch.runtime_arg_metas[i_in].name,
                     launch_ctx,
                     launch_ctx_buffer,
                     needed_,
@@ -1046,7 +1046,7 @@ class Kernel(FuncBase):
     def ensure_compiled(self, *py_args: tuple[Any, ...]) -> tuple[Callable, int, AutodiffMode]:
         try:
             instance_id, arg_mem_spec_sigs = self._mapper.build_kernel_mem_spec_sig(
-                self._current_launch.raise_on_templated_floats, py_args
+                self._current_launch.raise_on_templated_floats, py_args, kernel=self
             )
         except Exception as e:
             raise type(e)(f"exception while trying to ensure compiled {self.func}:\n{e}") from e
@@ -1088,7 +1088,11 @@ class Kernel(FuncBase):
             )
         config = impl.current_cfg()
 
-        self._current_launch = KernelLaunchContext(raise_on_templated_floats=config.raise_on_templated_floats)
+        self._current_launch = KernelLaunchContext(
+            runtime_arg_metas=self._declared_arg_metas,
+            runtime_template_slot_locations=self._declared_template_slot_locations,
+            raise_on_templated_floats=config.raise_on_templated_floats,
+        )
         py_args = self.fuse_args(
             is_func=False, is_pyfunc=False, py_args=py_args, kwargs=kwargs, kernel_compile_context=None
         )
@@ -1107,7 +1111,7 @@ class Kernel(FuncBase):
             if _indices is None:
                 _indices = tuple(
                     i
-                    for i, (a, m) in enumerate(zip(py_args, self._arg_metas))
+                    for i, (a, m) in enumerate(zip(py_args, self._declared_arg_metas))
                     if type(a) in _TENSOR_WRAPPER_TYPES or m.annotation is _TensorClass
                 )
                 self._tensor_unwrap_indices = _indices

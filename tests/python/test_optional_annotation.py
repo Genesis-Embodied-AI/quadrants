@@ -15,7 +15,7 @@ from tests.helpers import test_utils
 
 
 def _arg0(kernel):
-    return kernel._primal._arg_metas[0]
+    return kernel._primal._declared_arg_metas[0]
 
 
 def test_tensor_union_parses_and_marks_optional():

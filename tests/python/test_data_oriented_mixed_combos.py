@@ -48,8 +48,8 @@ def test_data_oriented_with_ndarray_field_and_nested_data_oriented():
 
 
 @test_utils.test(arch=qd.cpu)
-def test_dataclass_data_oriented_member_rejected_via_template():
-    """Reject a data-oriented member even when the dataclass arrives through qd.Template."""
+def test_dataclass_data_oriented_member_rejected_via_runtime_typed():
+    """Reject a data-oriented member in a dataclass passed through qd.RuntimeTyped."""
     N = 4
 
     @qd.data_oriented
@@ -64,11 +64,11 @@ def test_dataclass_data_oriented_member_rejected_via_template():
     outer = Outer(inner=Inner())
 
     @qd.kernel
-    def run(s: qd.Template):
+    def run(s: qd.RuntimeTyped):
         for i in range(N):
             s.inner.y[i] = i + 11
 
-    with pytest.raises(Exception, match="Data-oriented objects inside Python dataclass"):
+    with pytest.raises(Exception, match=r"s\.inner.*Data-oriented objects inside Python dataclass"):
         run(outer)
 
 

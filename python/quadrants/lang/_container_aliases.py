@@ -24,7 +24,7 @@ _cleanup_hooks_registered = False
 _graph_ids_by_instance: WeakIdentityCache[tuple[int, ...]] = WeakIdentityCache()
 
 
-def _collect_container_ids(py_obj: Any) -> tuple[int, ...]:
+def _collect_container_ids_for_alias_detection(py_obj: Any) -> tuple[int, ...]:
     """Walk stored dataclass and data-oriented attributes, recording shared references and stopping at cycles."""
     identities: list[int] = []
     seen_ids: set[int] = set()
@@ -44,7 +44,8 @@ def _collect_container_ids(py_obj: Any) -> tuple[int, ...]:
         if is_dataclass:
             pending.extend(getattr(child, field.name) for field in dataclasses.fields(child))
         else:
-            members = child._asdict() if hasattr(child, "_asdict") else vars(child)
+            asdict = getattr(child, "_asdict", None)
+            members = asdict() if asdict is not None else vars(child)
             pending.extend(value for name, value in members.items() if not name.startswith("_qd_"))
     return tuple(identities)
 
@@ -71,7 +72,7 @@ def get_container_alias_key(py_args: Sequence[Any]) -> AliasKey:
 
         identities = _graph_ids_by_instance.get(py_arg)
         if identities is None:
-            identities = _collect_container_ids(py_arg)
+            identities = _collect_container_ids_for_alias_detection(py_arg)
             try:
                 _graph_ids_by_instance[py_arg] = identities
             except TypeError as error:

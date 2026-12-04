@@ -83,7 +83,7 @@ def collect_runtime_members_from_data_oriented_args(
     py_args: tuple[Any, ...], arg_metas: list[ArgMetadata]
 ) -> tuple[list[_ScalarMember], list[tuple[int, tuple[str, ...], Any]]]:
     """Return runtime scalars and dataclass roots found beneath data-oriented arguments."""
-    owners: list[tuple[int, Any]] = []
+    data_oriented_args: list[tuple[int, Any]] = []
     for i, arg_meta in enumerate(arg_metas):
         anno = arg_meta.annotation
         is_template = anno is annotations.template or isinstance(anno, annotations.template)
@@ -94,11 +94,11 @@ def collect_runtime_members_from_data_oriented_args(
         if isinstance(val, _TensorClass):
             val = val._unwrap()
         if is_data_oriented(val):
-            owners.append((i, val))
+            data_oriented_args.append((i, val))
 
     scalar_members: list[_ScalarMember] = []
     dataclass_members: list[tuple[int, tuple[str, ...], Any]] = []
-    for arg_idx, val in owners:
+    for arg_idx, val in data_oriented_args:
         _collect_runtime_members_in_data_oriented(
             val, arg_idx, (), set(), scalar_members, uses_template_primitives(val), dataclass_members
         )
@@ -154,3 +154,17 @@ def bind_data_oriented_runtime_scalars(func_ctx: FuncCompilePassContext, scalar_
         )
         bindings[key] = MemberBinding(flat_name, dtype, value_expr, reject_in_static_scope=True)
         runtime_scalar_launch_infos.append((arg_id[0], arg_idx, attr_chain, kind))
+
+
+def register_runtime_dataclass_schemas(func_ctx: FuncCompilePassContext) -> None:
+    """Register inferred schemas and stored attribute paths for this compilation pass."""
+    assert func_ctx.py_args is not None
+    pass_ctx = func_ctx.kernel_compile_context.current_pass
+    for index, path, schema in func_ctx.kernel_compile_context.current_kernel._current_launch.launch_arg_schemas:
+        obj = func_ctx.py_args[index]
+        name = func_ctx.func._declared_arg_metas[index].name
+        for attr in path:
+            pass_ctx.runtime_dataclass_members.add((id(obj), attr))
+            obj = getattr(obj, attr)
+            name += "." + attr
+        pass_ctx.register_runtime_dataclass_schema_tree(obj, schema, name)

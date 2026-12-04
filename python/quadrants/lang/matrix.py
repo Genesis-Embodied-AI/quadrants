@@ -224,6 +224,8 @@ class Matrix(QuadrantsOperations):
 
     Note: in quadrants a matrix is strictly two-dimensional and only stores scalars.
 
+    Subclasses must preserve the shape and recorded ``dtype`` when element values change.
+
     Args:
         arr (Union[list, tuple, np.ndarray]): the initial values of a matrix.
         dt (:mod:`~quadrants.types.primitive_types`): the element data type.
@@ -1213,6 +1215,11 @@ class Matrix(QuadrantsOperations):
 
 
 class Vector(Matrix):
+    """A vector of scalar elements.
+
+    Subclasses must preserve the shape and recorded ``dtype`` when element values change.
+    """
+
     def __init__(self, arr, dt=None, **kwargs):
         """Constructs a vector from given array.
 
