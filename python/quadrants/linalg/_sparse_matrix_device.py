@@ -13,6 +13,8 @@ from quadrants.types.ndarray_type import NDArray
 
 @func
 def _triplet(t: NDArray, i, component):
+    # Keep mutually exclusive static branches: each array layout needs different indexing in Quadrants.
+    # pylint: disable=no-else-return
     if static(len(t.element_shape()) == 1):
         return t[i][component]
     elif static(len(t.shape) == 2):
