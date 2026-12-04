@@ -1338,8 +1338,8 @@ llvm::Value *TaskCodeGenLLVM::integral_type_atomic(AtomicOpStmt *stmt) {
   if (stmt->op_type == AtomicOpType::cas) {
     QD_ASSERT(stmt->expected != nullptr);
     auto cmpxchg = builder->CreateAtomicCmpXchg(llvm_val[stmt->dest], llvm_val[stmt->expected], llvm_val[stmt->val],
-                                                llvm::MaybeAlign(0), llvm::AtomicOrdering::SequentiallyConsistent,
-                                                llvm::AtomicOrdering::SequentiallyConsistent);
+                                                llvm::MaybeAlign(0), kernel_atomic_ordering(current_arch()),
+                                                kernel_atomic_ordering(current_arch()));
     return builder->CreateExtractValue(cmpxchg, 0);
   }
   // Atomic operators supported by LLVM
@@ -1360,7 +1360,7 @@ llvm::Value *TaskCodeGenLLVM::integral_type_atomic(AtomicOpStmt *stmt) {
   const bool accumulate =
       stmt->op_type == AtomicOpType::add || stmt->op_type == AtomicOpType::min || stmt->op_type == AtomicOpType::max;
   const auto ordering =
-      accumulate ? kernel_accumulate_atomic_ordering(current_arch()) : llvm::AtomicOrdering::SequentiallyConsistent;
+      accumulate ? kernel_accumulate_atomic_ordering(current_arch()) : kernel_atomic_ordering(current_arch());
   return builder->CreateAtomicRMW(bin_op.at(stmt->op_type), llvm_val[stmt->dest], llvm_val[stmt->val],
                                   llvm::MaybeAlign(0), ordering, kernel_atomic_syncscope(llvm_context, current_arch()));
 }
@@ -1391,7 +1391,7 @@ llvm::Value *TaskCodeGenLLVM::atomic_op_using_cas(llvm::Value *dest,
     dest = builder->CreateBitCast(dest, typeIntPtr);
     auto atomicCmpXchg = builder->CreateAtomicCmpXchg(
         dest, builder->CreateBitCast(old_val, typeIntTy), builder->CreateBitCast(new_val, typeIntTy),
-        llvm::MaybeAlign(0), AtomicOrdering::SequentiallyConsistent, AtomicOrdering::SequentiallyConsistent,
+        llvm::MaybeAlign(0), kernel_atomic_ordering(current_arch()), kernel_atomic_ordering(current_arch()),
         kernel_atomic_syncscope(llvm_context, current_arch()));
     // Check whether CAS was succussful
     auto ok = builder->CreateExtractValue(atomicCmpXchg, 1);
@@ -1451,7 +1451,7 @@ llvm::Value *TaskCodeGenLLVM::real_type_atomic(AtomicOpStmt *stmt) {
       // (CUDA atomicExch / AMDGPU buffer_atomic_swap / x86 xchg). f16 falls through to the f16 CAS-emulation block
       // above.
       return builder->CreateAtomicRMW(llvm::AtomicRMWInst::Xchg, llvm_val[stmt->dest], llvm_val[stmt->val],
-                                      llvm::MaybeAlign(0), llvm::AtomicOrdering::SequentiallyConsistent);
+                                      llvm::MaybeAlign(0), kernel_atomic_ordering(current_arch()));
     default:
       break;
   }
