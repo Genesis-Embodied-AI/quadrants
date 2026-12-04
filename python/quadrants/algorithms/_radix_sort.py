@@ -393,7 +393,7 @@ def sort_scratch_slots(n, log256_max_n: int = None):
     nn = hist_len
     for _ in range(log256_max_n - 1):
         B = (nn + (BLOCK_DIM - 1)) // BLOCK_DIM
-        cursor = cursor + B  # Rebind the expression: ``+=`` requires a writable target in kernel scope.
+        cursor = cursor + B
         nn = B
     return _at_least_one(cursor)
 
