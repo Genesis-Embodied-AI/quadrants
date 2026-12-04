@@ -176,6 +176,8 @@ class SparseMatrix:
             ), f"Dimension mismatch between sparse matrix ({self.n}, {self.m}) and vector ({other.shape})"
             return self.matrix.mat_vec_mul(other)
         if isinstance(other, Ndarray):
+            if get_runtime().prog.config().arch not in (_qd_core.Arch.x64, _qd_core.Arch.arm64, _qd_core.Arch.cuda):
+                raise QuadrantsRuntimeError("Use SparseMatrix.matmul inside a kernel on this backend")
             if self.m != other.shape[0]:
                 raise QuadrantsRuntimeError(
                     f"Dimension mismatch between sparse matrix ({self.n}, {self.m}) and vector ({other.shape})"

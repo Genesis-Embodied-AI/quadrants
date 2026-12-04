@@ -159,3 +159,11 @@ def test_native_matrix_kernel_bad_shape():
 
     with pytest.raises(qd.QuadrantsAssertionError, match="incompatible input or output shape"):
         run(a, x, y)
+
+
+@test_utils.test(exclude=[qd.cpu, qd.cuda])
+def test_portable_native_matrix_rejects_host_device_spmv():
+    a = make_matrix(np.eye(2, dtype=np.float32))
+    x = qd.ndarray(qd.f32, shape=2)
+    with pytest.raises(qd.QuadrantsRuntimeError, match="inside a kernel"):
+        a @ x
