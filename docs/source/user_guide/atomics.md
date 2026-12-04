@@ -194,90 +194,50 @@ The decoupled-look-back scan in [grid](grid.md) shows the full pattern.
 - **`f64` atomics fall off the fast path** on most backends; if you only need monotonic accumulation, consider Kahan summation in registers and a single atomic-add at the end of the block.
 - **`atomic_mul` is generally a CAS loop** under the hood; don't put it on the hot path.
 
+## Memory ordering
+
+**Relaxed** atomics guarantee atomic updates and a modification order per location, without ordering other memory.
+**Sequentially consistent (SC)** atomics also provide acquire/release ordering and a total order among SC operations.
+Neither is a thread barrier.
+
+### Proposed direction
+
+The proposed policy is **SC on CPU, relaxed on all GPUs**, including augmented assignments that become atomics.
+GPU implementations have not all adopted this policy yet. Portable code should use explicit synchronization when
+publishing other data through an atomic flag or counter.
+
+### Current behavior
+
+The table covers supported 32-/64-bit types. CAS means compare-and-swap (`atomic_cas`).
+
+| Backend | Int add/sub/min/max | Float add/sub | Float min/max | Int bitwise/exchange | CAS | Multiply |
+|---------|---------------------|---------------|---------------|----------------------|-----|----------|
+| CPU (x64 / ARM64) | SC | SC | SC | SC | SC | SC |
+| CUDA | Relaxed | Relaxed* | SC | Relaxed | SC | SC |
+| AMDGPU | SC | SC | SC | SC | SC | SC |
+| Native Vulkan | F + R | Relaxed | Relaxed | F + R | Relaxed | Relaxed |
+| Metal / Vulkan on macOS | F + R | Relaxed | Relaxed | F + R | Relaxed | Relaxed |
+
+**F + R** is a fence before a relaxed atomic. It does not provide acquire ordering after observing the atomic's value.
+On Metal, device-scope fences order atomic accesses only. See [grid portability](grid.md).
+
+\* CUDA float addition uses SC when native support is unavailable; scalar f16 arithmetic also uses SC. Stronger GPU
+ordering in this table may become relaxed under the proposed policy, so portable code should not depend on it.
+
+### Publishing other data
+
+On CUDA, AMDGPU, and native Vulkan:
+
+- **Producer:** write the payload, fence, then update the atomic flag.
+- **Consumer:** observe the flag atomically, fence, then read the payload.
+
+Use `qd.simt.block.mem_fence()` within a block or `qd.simt.grid.mem_fence()` across blocks. On Metal / Vulkan on macOS,
+cross-block publication also requires atomic payload accesses; separate kernel launches are the simpler alternative.
+CPU atomics currently provide SC ordering; the SIMT fence functions are GPU-only.
+
 ## Under the hood (advanced)
 
-The rest of this page describes backend and compiler internals. You do not need any of it to use the atomic ops above; it is here for readers debugging performance or backend-specific behavior.
-
-### Memory ordering
-
-#### Proposed direction
-
-The proposed default policy for user-facing `qd.atomic_*` operations is:
-
-| Backend | Proposed ordering |
-|---------|-------------------|
-| CPU (x64 / ARM64) | Sequentially consistent (SC) |
-| GPU (CUDA / AMDGPU / Vulkan / Metal) | Relaxed |
-
-This is a direction for implementation, not a claim that all GPU paths already behave this way. It covers arithmetic,
-bitwise, exchange, compare-and-swap (CAS), and their fallback implementations. Augmented assignments such as `+=` and
-`-=` follow the same policy when they lower to atomic operations. Internal runtime synchronization must retain the
-ordering its own protocols require.
-
-Relaxed operations provide atomicity and a modification order per location, without ordering accesses to other
-locations. SC operations additionally provide acquire/release ordering and a total order among SC operations within
-the relevant scope. Neither ordering makes an atomic a thread-converging barrier. Portable CPU/GPU code should rely
-on the relaxed guarantee and synchronize publication explicitly.
-
-#### Current implementation
-
-The matrix describes the current source and LLVM 22.1.0 lowering for supported types. It separates native
-read-modify-write (RMW) instructions from operations implemented through CAS. It is a source-level description, not a
-cross-device validation or a promise that incidental stronger GPU ordering will remain.
-
-| Backend | Int add/sub/min/max | Float add/sub | Float min/max | Int bitwise/exchange | CAS | CAS fallback |
-|---------|---------------------|---------------|---------------|----------------------|-----|--------------|
-| CPU (x64 / ARM64) | SC | SC | SC | SC | SC | SC |
-| CUDA | Relaxed (N) | Relaxed (N, F) | SC via CAS (C) | Relaxed (N) | SC (C) | SC (C) |
-| AMDGPU | SC | SC | SC | SC | SC | SC |
-| Native Vulkan | F + R | Relaxed | Relaxed via CAS | F + R | Relaxed | Relaxed |
-| Metal / Vulkan on macOS | F + R (M) | Relaxed | Relaxed via CAS | F + R (M) | Relaxed | Relaxed |
-
-**F + R** means an acquire/release fence followed by a relaxed atomic. The SPIR-V native integer path emits this
-sequence. Its fence precedes the atomic, so it does not acquire other data after observing the atomic's result.
-Float and CAS paths emit relaxed atomics without that preceding fence.
-
-**CUDA native (N).** Quadrants requests LLVM `seq_cst`, but LLVM 22.1.0's native NVPTX RMW patterns emit PTX `atom`
-instructions without an ordering qualifier. PTX defaults those instructions to relaxed ordering. The LLVM IR label alone
-therefore does not establish hardware SC behavior on CUDA. See the [LLVM 22.1.0 native patterns][nvptx-rmw] and [PTX
-atomic semantics][ptx-atom].
-
-**Float add (F).** This entry covers supported native float adds. CUDA's scalar f16 path uses the CAS fallback. The
-optional CUDA half2 helper uses native, per-component atomic addition.
-
-**CUDA CAS (C).** CUDA's CAS lowering handles SC through explicit fences and ordered CAS, unlike the native RMW path.
-The precise sequence and target support depend on the GPU and PTX version; see [LLVM's CAS lowering][nvptx-cas]. This
-entry also covers float min/max and other operations expanded to CAS.
-
-**Metal (M).** Metal translation uses relaxed atomic operations. The preceding SPIR-V fence has Metal-specific lowering
-and scope restrictions; device-scope ordering is restricted to atomic accesses. See the [grid portability
-notes](grid.md).
-
-The relevant Quadrants implementations are `TaskCodeGenLLVM::integral_type_atomic`, `real_type_atomic`, and
-`atomic_op_using_cas` in `quadrants/codegen/llvm/codegen_llvm.cpp`, and `TaskCodegen::visit(AtomicOpStmt *)` in
-`quadrants/codegen/spirv/spirv_codegen.cpp`. The operation/type support table above still applies: an ordering entry
-does not add support for an otherwise unsupported type.
-
-Ordering and scope are separate. Global-memory GPU atomics must cover participating threads across blocks; shared
-memory is accessible within its block. The LLVM helper uses agent scope on AMDGPU and the default system scope on
-CPU/CUDA, although native CUDA RMW lowering uses PTX's default GPU scope. Explicit AMDGPU CAS and float exchange
-currently use LLVM's default system scope. SPIR-V native integer atomics select device scope for global buffers and
-workgroup scope for shared memory. These scope choices do not promise CPU/GPU concurrent access to arbitrary memory.
-
-#### Publishing other data
-
-For CUDA, AMDGPU, and native Vulkan, a producer can write its payload, issue a fence, then update an atomic flag.
-The consumer observes the flag through an atomic operation, issues a matching fence, then reads the payload.
-Use `qd.simt.block.mem_fence()` within a block or `qd.simt.grid.mem_fence()` across blocks. Both sides must use a scope
-that covers the communicating threads. A fence after publishing the flag alone is insufficient.
-
-On Metal / Vulkan on macOS, the device-scope fence's restriction to atomic accesses also applies to the payload.
-Use an appropriate atomic-payload protocol or separate producer and consumer kernel launches. CPU atomics currently
-supply SC ordering, and the SIMT fence functions currently reject CPU backends.
-
-[nvptx-rmw]: https://github.com/llvm/llvm-project/blob/llvmorg-22.1.0/llvm/lib/Target/NVPTX/NVPTXIntrinsics.td#L2419
-[nvptx-cas]: https://github.com/llvm/llvm-project/blob/llvmorg-22.1.0/llvm/lib/Target/NVPTX/NVPTXISelLowering.cpp#L7066
-[ptx-atom]: https://docs.nvidia.com/cuda/parallel-thread-execution/#data-movement-and-conversion-instructions-atom
+The following sections describe implementation details relevant to performance.
 
 ### Native instruction vs CAS fallback
 
