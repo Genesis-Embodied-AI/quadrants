@@ -6,6 +6,7 @@
 import base64
 import json
 import os
+import subprocess
 import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -392,3 +393,44 @@ def test_bootstrap_requires_a_successful_main_wheel(tmp_path):
     ):
         with pytest.raises(ValueError, match="Build a successful Manylinux wheel"):
             benchmarks.prepare(tmp_path, dict(inputs=dict(genesis_ref="release")), 100, 1)
+
+
+@pytest.mark.parametrize("stacked", [False, True])
+def test_comparison_uses_main_ancestors_of_tested_base(manifest, tmp_path, monkeypatch, stacked):
+    origin = tmp_path / "origin"
+    origin.mkdir()
+
+    def run_git(*args, input=None):
+        return subprocess.check_output(
+            ["git", "-C", str(origin), "-c", "user.name=Test", "-c", "user.email=test@example.com", *args],
+            input=input,
+            text=True,
+        ).strip()
+
+    run_git("init", "-b", "main")
+    tree = run_git("mktree", input="")
+    old_main = run_git("commit-tree", tree, "-m", "old main")
+    feature = run_git("commit-tree", tree, "-p", old_main, "-m", "feature")
+    baseline = run_git("commit-tree", tree, "-p", old_main, "-m", "main baseline")
+    stack = run_git("commit-tree", tree, "-p", feature, "-p", baseline, "-m", "merge main into feature")
+    later_main = run_git("commit-tree", tree, "-p", baseline, "-m", "main advanced after wheel build")
+    run_git("update-ref", "refs/heads/main", later_main)
+    run_git("update-ref", "refs/heads/stack", stack)
+    checkout = tmp_path / "checkout"
+    subprocess.run(["git", "clone", str(origin), str(checkout)], check=True)
+    monkeypatch.chdir(checkout)
+    records = [
+        dict(manifest, record_id=str(i), baseline_sha=sha, publication=publication)
+        for i, (sha, publication) in enumerate(
+            [(later_main, "too-new"), (feature, "not-main"), (baseline, "chosen"), (old_main, "older")]
+        )
+    ]
+    with (
+        patch.object(benchmarks, "github", return_value=dict(merged=False)),
+        patch.object(benchmarks.wandb, "Api") as api,
+        patch.dict(os.environ, GITHUB_OUTPUT=str(tmp_path / "outputs"), GITHUB_STEP_SUMMARY=str(tmp_path / "summary")),
+    ):
+        api.return_value.runs.return_value = [MagicMock(config=record) for record in records]
+        benchmarks.prepare_comparison(dict(manifest, genesis_ref="release", main_cutoff=stack if stacked else baseline))
+    assert '"config.publication": "chosen"' in (tmp_path / "outputs").read_text()
+    assert f"Quadrants baseline: `{baseline}`" in (tmp_path / "summary").read_text()

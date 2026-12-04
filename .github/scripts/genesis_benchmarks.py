@@ -387,10 +387,14 @@ def select_baseline(manifest, records, history, landed=None):
 
 # Select the baseline within the tested cutoff, write its provenance, and export the W&B project and filter.
 def prepare_comparison(manifest):
-    subprocess.run(["git", "fetch", "origin", manifest["main_cutoff"]], check=True)
-    history = subprocess.check_output(
-        ["git", "rev-list", "--first-parent", manifest["main_cutoff"]], text=True
-    ).splitlines()
+    subprocess.run(["git", "fetch", "origin", "main", manifest["main_cutoff"]], check=True)
+    # A stacked PR's base may contain main through a second parent. Keep main order, but include all base ancestors.
+    ancestors = set(subprocess.check_output(["git", "rev-list", manifest["main_cutoff"]], text=True).splitlines())
+    history = [
+        sha
+        for sha in subprocess.check_output(["git", "rev-list", "--first-parent", "origin/main"], text=True).splitlines()
+        if sha in ancestors
+    ]
     pull = github(f"repos/{REPOSITORY}/pulls/{manifest['pr']}")
     landed = pull["merge_commit_sha"] if pull["merged"] else None
     records = [
