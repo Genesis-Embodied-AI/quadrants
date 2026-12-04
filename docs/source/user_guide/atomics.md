@@ -1,9 +1,6 @@
 # Atomics
 
-Atomic read-modify-write operations on a single memory location. Atomics guarantee **sequentially consistent (SC)
-ordering on CPU** and **relaxed ordering on GPU**; see [memory ordering](#memory-ordering). For cooperative operations
-across threads see the `qd.simt.block.*`, `qd.simt.subgroup.*`, and `qd.simt.grid.*` namespaces. Bit-counting helpers on
-integer registers (`qd.math.popcnt`, `qd.math.clz`) are documented in [math](math.md).
+Atomic read-modify-write operations on a single memory location. Atomics guarantee **sequentially consistent (SC) ordering on CPU** and **relaxed ordering on GPU**; see [memory ordering](#memory-ordering). For cooperative operations across threads see the `qd.simt.block.*`, `qd.simt.subgroup.*`, and `qd.simt.grid.*` namespaces. Bit-counting helpers on integer registers (`qd.math.popcnt`, `qd.math.clz`) are documented in [math](math.md).
 
 The companion read-side primitive `qd.volatile_load(target)` is documented at the end of this page (`### qd.volatile_load(target)`); it pairs with atomic stores in producer / consumer patterns where the reader must observe every update from another thread or block, and is the recommended approach for spin-wait loops.
 
@@ -38,11 +35,7 @@ A few cross-cutting notes that the cells above abbreviate:
 
 [3] `atomic_cas` on `f32` / `f64` is rejected at compile time (raises `QuadrantsTypeError`). Integer CAS (`i32` / `u32` / `i64` / `u64`) is supported on every backend listed in the table above, with the same Metal caveat for `i64` / `u64` ([1]) as the rest of the 64-bit integer atomic family.
 
-Atomic operations support global memory (fields, ndarrays) and, where the backend/type combination supports it,
-block-shared memory (`qd.simt.block.SharedArray`). Each scalar read-modify-write is indivisible relative to competing
-atomics to the same location from other CPU threads, or on GPU from threads in the same device
-(same block for shared memory).
-See [memory ordering](#memory-ordering) before using an atomic to publish other data.
+Atomic operations support global memory (fields, ndarrays) and, where the backend/type combination supports it, block-shared memory (`qd.simt.block.SharedArray`). Each scalar read-modify-write is indivisible relative to competing atomics to the same location from other CPU threads, or on GPU from threads in the same device (same block for shared memory). See [memory ordering](#memory-ordering) before using an atomic to publish other data.
 
 ## Semantics
 
@@ -60,9 +53,7 @@ old = qd.atomic_add(x, y)
 Properties common to every `qd.atomic_*`:
 
 - **Returns the old value**, not the new one. This matches CUDA's `atomicAdd` and is what enables building reservation patterns: `slot = qd.atomic_add(counter, 1)` gives every thread a unique index.
-- **GPU atomics guarantee per-location atomicity only.** Writes issued before an atomic on `x` are not guaranteed to
-  be visible to another thread after it observes the new `x`. Use explicit synchronization when publishing other data;
-  see [publication guidance](#publishing-other-data).
+- **GPU atomics guarantee per-location atomicity only.** Writes issued before an atomic on `x` are not guaranteed to be visible to another thread after it observes the new `x`. Use explicit synchronization when publishing other data; see [publication guidance](#publishing-other-data).
 - **Vector / matrix arguments fan out element-wise.** `qd.atomic_add(field_of_vec3, qd.Vector([1.0, 2.0, 3.0]))` issues three independent scalar atomic-adds, one per component. There is no all-or-nothing guarantee across the components.
 
 ### `qd.atomic_min(x, y)` / `qd.atomic_max(x, y)`
@@ -182,31 +173,21 @@ The two older workarounds remain correct but pay a perf tax over the volatile lo
 
 #### Pairing with the producer
 
-A volatile load prevents the compiler from hoisting or merging that load. It supplies neither atomic synchronization
-nor [acquire ordering](https://en.cppreference.com/w/cpp/atomic/memory_order.html#Release-Acquire_ordering) for other data.
-Follow the [publication guidance](#publishing-other-data); volatile polling alone is insufficient to publish a payload.
+A volatile load prevents the compiler from hoisting or merging that load. It supplies neither atomic synchronization nor [acquire ordering](https://en.cppreference.com/w/cpp/atomic/memory_order.html#Release-Acquire_ordering) for other data. Follow the [publication guidance](#publishing-other-data); volatile polling alone is insufficient to publish a payload.
 
 The decoupled-look-back scan in [grid](grid.md) shows the full pattern.
 
 ## Performance and portability notes
 
 - **Atomic contention is the silent killer of throughput.** The cost of `qd.atomic_add(counter, 1)` from every thread is dominated by serialization at the location, not by the per-thread arithmetic. If many threads hit the same slot, prefer a two-stage scheme: per-warp / per-block reduction first (`qd.simt.block.reduce` if available, or `qd.simt.subgroup.reduce_add`), then a single atomic per warp / block.
-- **Pair GPU atomics with the right fence scope.** A GPU atomic alone does not guarantee visibility of other data.
-  Fence before the producer publishes through the atomic and after the consumer observes it, before reading the data.
-  Use `qd.simt.block.mem_fence()` within a block or `qd.simt.grid.mem_fence()` across blocks. See
-  [publishing other data](#publishing-other-data) for Metal restrictions.
-- **`f64` atomics fall off the fast path** on most backends; if you only need monotonic accumulation, consider Kahan summation in registers and a single atomic-add at the end of the block.
+- **Pair GPU atomics with the right fence scope.** A GPU atomic alone does not guarantee visibility of other data. Fence before the producer publishes through the atomic and after the consumer observes it, before reading the data. Use `qd.simt.block.mem_fence()` within a block or `qd.simt.grid.mem_fence()` across blocks. See [publishing other data](#publishing-other-data) for Metal restrictions.
+- **`f64` atomics fall off the fast path** on most backends; if you only need monotonic accumulation, consider Kahan summation (tracking a correction for floating-point rounding error) in registers and a single atomic-add at the end of the block.
 - **`atomic_mul` is generally a CAS loop** under the hood; don't put it on the hot path.
 
 ## Memory ordering
 
-- **[Relaxed](https://en.cppreference.com/w/cpp/atomic/memory_order.html#Relaxed_ordering):** updates to each individual
-  location have one agreed order (its *modification order*), but the atomic does not order accesses to other locations.
-- **[Sequentially consistent (SC)][sc-ordering]:**
-  all SC operations share one agreed order, even across different locations, consistent with each thread's program order.
-  SC also provides [acquire/release ordering][acq-rel-ordering]:
-  if a producer writes data then updates a flag with an SC atomic, a consumer that observes that update with an SC atomic
-  will see those earlier writes when it reads the data afterward, provided the data is not subsequently overwritten.
+- **[Relaxed](https://en.cppreference.com/w/cpp/atomic/memory_order.html#Relaxed_ordering):** updates to each individual location have one agreed order (its *modification order*), but the atomic does not order accesses to other locations.
+- **[Sequentially consistent (SC)][sc-ordering]:** all SC operations share one agreed order, even across different locations, consistent with each thread's program order. SC also provides [acquire/release ordering][acq-rel-ordering]: if a producer writes data then updates a flag with an SC atomic, a consumer that observes that update with an SC atomic will see those earlier writes when it reads the data afterward, provided the data is not subsequently overwritten.
 
 Neither makes threads wait for one another; that requires a *thread barrier*.
 
@@ -215,8 +196,7 @@ Neither makes threads wait for one another; that requires a *thread barrier*.
 
 ### Guaranteed ordering
 
-The API guarantees **SC on CPU and relaxed ordering on all GPUs**, including augmented assignments that become atomics.
-GPU code must use explicit synchronization when publishing other data through an atomic flag or counter.
+The API guarantees **SC on CPU and relaxed ordering on all GPUs**, including [augmented assignments such as `+=` that become atomics](quirks.md#augmented-assigns-are-atomic). GPU code must use explicit synchronization when publishing other data through an atomic flag or counter.
 
 ### Publishing other data
 
@@ -225,9 +205,7 @@ On CUDA, AMDGPU, and native Vulkan:
 - **Producer:** write the payload, fence, then update the atomic flag.
 - **Consumer:** observe the flag atomically, fence, then read the payload.
 
-Use `qd.simt.block.mem_fence()` within a block or `qd.simt.grid.mem_fence()` across blocks. On Metal / Vulkan on macOS,
-cross-block publication also requires atomic payload accesses; separate kernel launches are the simpler alternative.
-CPU atomics guarantee SC ordering; the SIMT fence functions are GPU-only.
+Use `qd.simt.block.mem_fence()` within a block or `qd.simt.grid.mem_fence()` across blocks. On Metal / Vulkan on macOS, cross-block publication also requires atomic payload accesses; separate kernel launches are the simpler alternative. CPU atomics guarantee SC ordering; the SIMT fence functions are GPU-only.
 
 ## Under the hood (advanced)
 
