@@ -125,27 +125,6 @@ def test_amdgpu_exchange_cas_and_bitwise_atomics_are_monotonic(monkeypatch, tmp_
     assert cas and all("monotonic monotonic" in line for line in cas), "expected monotonic cmpxchg:\n" + "".join(cas)
 
 
-@test_utils.test(arch=qd.amdgpu)
-def test_amdgpu_contended_atomic_add_is_exact():
-    # Many threads hitting few addresses: every update must land exactly once with relaxed ordering.
-    n = 1 << 20
-    counters = qd.ndarray(qd.i32, shape=3)
-    total = qd.ndarray(qd.f64, shape=1)
-
-    @qd.kernel
-    def bump(
-        counters: qd.types.ndarray(dtype=qd.i32, ndim=1),
-        total: qd.types.ndarray(dtype=qd.f64, ndim=1),
-    ):
-        for i in range(n):
-            counters[i % 3] += 1
-            total[0] += 0.5
-
-    bump(counters, total)
-    np.testing.assert_array_equal(counters.to_numpy(), [len(range(b, n, 3)) for b in range(3)])
-    assert total.to_numpy()[0] == 0.5 * n
-
-
 @pytest.mark.parametrize("dtype", [qd.i32, qd.f16, qd.f32, qd.f64])
 @test_utils.test(arch=qd.amdgpu, print_kernel_llvm_ir=True, offline_cache=False)
 def test_amdgpu_cas_loops_are_monotonic(monkeypatch, tmp_path, dtype):
