@@ -84,17 +84,18 @@ def test_native_upload_scalar_and_singleton_axes(shape):
 @pytest.mark.parametrize(
     "dtype", [qd.i8, qd.u8, qd.i16, qd.u16, qd.i32, qd.u32, qd.i64, qd.u64, qd.f16, qd.f32, qd.f64]
 )
-@test_utils.test(arch=[qd.cpu, qd.cuda, qd.amdgpu])
+@test_utils.test(arch=[qd.cpu, qd.cuda, qd.vulkan, qd.amdgpu])
 def test_native_upload_dtypes(dtype):
     from quadrants.lang.util import to_numpy_type
 
+    test_utils.skip_if_f64_unsupported(dtype)
     source = np.arange(29, dtype=np.int32)
     dst = qd.ndarray(dtype, shape=source.shape)
     dst.from_numpy(source)
     np.testing.assert_array_equal(dst.to_numpy(), source.astype(to_numpy_type(dtype)))
 
 
-@test_utils.test(arch=[qd.cpu, qd.cuda, qd.amdgpu])
+@test_utils.test(arch=[qd.cpu, qd.cuda, qd.vulkan, qd.amdgpu])
 def test_native_upload_boolean_conversion():
     source = np.array([0, 1, 2, -1, 0], dtype=np.int32)
     dst = qd.ndarray(qd.u1, shape=source.shape)
