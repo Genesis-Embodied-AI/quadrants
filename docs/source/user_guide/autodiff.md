@@ -124,7 +124,7 @@ with qd.ad.FwdMode(loss=loss, param=x, seed=[0, 0, 0, 1, 1]):
 
 Rules:
 
-- `param` must be a single `ScalarField`. Differentiating with respect to multiple fields requires one `FwdMode` pass per field.
+- `param` must be a single `ScalarField`: a field whose elements are scalars, rather than vectors or matrices. Differentiating with respect to multiple fields requires one `FwdMode` pass per field.
 - `seed` is a flat list matching the flattened shape of `param`. For a 0-D `param`, `seed` defaults to `[1.0]`.
 - `loss` is a scalar field or a list of scalar fields; the result lands in `loss.dual`. Duals are cleared on entry and kernel autodiff modes are restored on exit.
 - Forward mode does not use the adstack pipeline: no compile-time flag is required.
@@ -388,7 +388,7 @@ The compiler recognizes the following bound shapes for adstack-aware loops:
 | Ndarray argument shape along any axis | `for i in range(arr.shape[1]):` |
 | Scalar ndarray read at a constant or loop index, including multi-axis reads | `for i in range(arr[j]):`<br>`for i in range(arr[j, k]):` |
 | Two-argument `range(start, stop)` whose `start` and `stop` are any of the bound shapes above | `for k in range(start[j], stop[j]):` |
-| An enclosing `for i in range(...)`, struct-for, or ndrange index (also multi-index ndrange over ndarray shapes) | `for i in range(N): ... for j in range(i):`<br>`for i, j in qd.ndrange(arr.shape[0], arr.shape[1]):` |
+| An enclosing `for i in range(...)`, field-iteration loop (`for i in field`, also called a struct-for), or ndrange index (also multi-index ndrange over ndarray shapes) | `for i in range(N): ... for j in range(i):`<br>`for i, j in qd.ndrange(arr.shape[0], arr.shape[1]):` |
 | A cast of a loop index stashed earlier in the same body, used to index a field or ndarray | `i_l = qd.cast(outer_i, qd.i32)` then later `arr[i_l]` or `field[i_l]` |
 
 Examples of constructs that are *not* currently handled:
@@ -419,7 +419,9 @@ def k_inner_struct_for(a, field):
             ...
 ```
 
-## Appendix B: gate-index shapes that capture vs fall back to the worst-case heap
+## Advanced implementation details
+
+### Appendix B: gate-index shapes that capture vs fall back to the worst-case heap
 
 The compiler accepts the gate index shapes below as bijective and falls back to the worst-case heap `num_threads * stack_size` for the rest. Only the float adstack heap shrinks; integer / boolean adstacks stay at `num_threads * stack_size` because their pushes fire unconditionally for control-flow replay. The float heap grows on demand if a later launch's gate matches more iterations.
 
@@ -438,7 +440,7 @@ Patterns that fall back to the worst-case heap:
   - **Kernel-argument index, no iterating axis**: `field[arg]` where every axis is launch-constant.
   - **Indirect index via runtime load**: `field[other_field[i]]`; the compiler cannot prove `other_field` is injective.
 
-## Appendix C: evaluation of the enclosed loop's bound expression
+### Appendix C: evaluation of the enclosed loop's bound expression
 
 This appendix details how the runtime computes the worst-case trip count of an enclosed reverse-mode loop and which expression shapes each evaluation path accepts. It backs the *Inner reverse-mode loop with a complex bound at very large extent* entry under [What can go wrong](#what-can-go-wrong).
 
@@ -463,7 +465,7 @@ The enclosed loop's iteration count `arr[i // 2]` is what we call the enclosed l
 
 Quadrants computes that worst case at launch time - in this example, the max of the column above, 5 - and sizes the adstack accordingly: each outer iteration accommodates up to 5 pushes and the adstack never overflows. With deeper loop nests each enclosed loop's bound expression is reduced separately and the adstack is sized as the product of those maxes.
 
-### Evaluation paths
+#### Evaluation paths
 
 The compiler picks one of two evaluation paths to compute the maximum based on the backend and the bound expression's structure:
 
@@ -476,11 +478,11 @@ The compiler picks one of two evaluation paths to compute the maximum based on t
   - **Arithmetic-indexed read**: `arr[i // 2]`, `arr[i % 4]`.
   - **Indirect / nested read**: `arr1[arr2[i]]`, `my_field[arr[i]]`.
 
-### Nested loops
+#### Nested loops
 
 Quadrants supports arbitrarily nested loops. When the bound expression itself contains another enclosed loop whose own bound expression must be reduced first, the enclosing bound expression takes the parallel path only if every nested bound expression is also supported by the parallel path; otherwise it falls back to the sequential walk. This keeps the runtime from mixing parallel and sequential evaluators inside a single bound expression, which would otherwise force per-iteration kernel launches.
 
-### Sequential walk cap
+#### Sequential walk cap
 
 The sequential walk's outer loop is artificially capped at 2^24 = 16 777 216 iterations on GPU backends to keep the walk time bounded; past that the kernel raises `RuntimeError: ... iteration count ... exceeds the 16777216 guard`. In the example above, the iteration count of the enclosed loop takes the sequential path because of the `i // 2` index, so it would raise at launch on GPU backends if `arr.shape[0] > (1 << 24)`.
 
