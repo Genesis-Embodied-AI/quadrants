@@ -46,14 +46,9 @@ def _rmw(lines: list[str], op: str) -> list[str]:
     return found
 
 
-def _expected_ordering() -> str:
-    # AMDGPU uses relaxed ordering; CPU and CUDA retain SC ordering.
-    return "monotonic" if qd.lang.impl.current_cfg().arch == qd.amdgpu else "seq_cst"
-
-
 def _assert_cas_ordering(lines: list[str]) -> None:
     # Check both success and failure ordering, requiring at least one CAS instruction.
-    ordering = _expected_ordering()
+    ordering = "monotonic" if qd.lang.impl.current_cfg().arch == qd.amdgpu else "seq_cst"
     cas = [line for line in lines if re.search(r"\bcmpxchg ", line)]
     assert cas and all(f"{ordering} {ordering}" in line for line in cas), "".join(cas)
 
@@ -93,7 +88,7 @@ def test_accumulating_atomic_ordering(monkeypatch: pytest.MonkeyPatch, tmp_path:
     lines = _read_kernel_ir_lines(tmp_path, "ordering_accumulate")
     for op in ("add", "min", "max", "fadd", "fmin", "fmax"):
         for line in _rmw(lines, op):
-            assert f" {_expected_ordering()}" in line, line
+            assert f" {'monotonic' if qd.lang.impl.current_cfg().arch == qd.amdgpu else 'seq_cst'}" in line, line
             if qd.lang.impl.current_cfg().arch == qd.amdgpu:
                 assert 'syncscope("agent")' in line, line
 
@@ -130,7 +125,7 @@ def test_non_accumulating_atomic_ordering(monkeypatch: pytest.MonkeyPatch, tmp_p
     lines = _read_kernel_ir_lines(tmp_path, "ordering_bitwise_and_cas")
     for op in ("and", "or", "xor", "xchg"):
         for line in _rmw(lines, op):
-            assert f" {_expected_ordering()}" in line, line
+            assert f" {'monotonic' if qd.lang.impl.current_cfg().arch == qd.amdgpu else 'seq_cst'}" in line, line
     _assert_cas_ordering(lines)
 
 
@@ -174,7 +169,7 @@ def test_float_exchange_ordering(monkeypatch: pytest.MonkeyPatch, tmp_path: Path
     assert values.to_numpy()[0] == 5
     assert old.to_numpy()[0] == 0
     for line in _rmw(_read_kernel_ir_lines(tmp_path, "ordering_float_exchange"), "xchg"):
-        assert f" {_expected_ordering()}" in line, line
+        assert f" {'monotonic' if qd.lang.impl.current_cfg().arch == qd.amdgpu else 'seq_cst'}" in line, line
 
 
 @test_utils.test(
