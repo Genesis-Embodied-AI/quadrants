@@ -38,6 +38,7 @@ indices, and nonzero values.
 Changing the dense input requires no sparse-data preparation. Public native matrix edits invalidate the CPU copy or
 CUDA views. A new kernel invocation sees the new matrix state. Direct modification of the internal `.matrix` object
 is not tracked. Do not mutate a matrix concurrently with a kernel using it.
+`SparseMatrix` is mutable and unhashable, so it cannot be used as a dictionary key or set member.
 
 This does not change the construction algorithms used by the existing CPU/CUDA `SparseMatrixBuilder`. In particular,
 this feature does not promise that the existing CUDA builder performs all of its setup on the device.
