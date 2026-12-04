@@ -34,13 +34,13 @@ inline llvm::SyncScope::ID kernel_atomic_syncscope(llvm::LLVMContext *ctx, Arch 
   return llvm::SyncScope::System;
 }
 
-// Use relaxed ordering for AMDGPU kernel add/sub/min/max atomics to avoid per-atomic cache maintenance.
-// Other operations and backends retain their existing ordering. See docs/source/user_guide/atomics.md for the API contract.
+// Kernel add/sub/min/max atomics use SC on CPU and relaxed ordering on GPU.
+// See docs/source/user_guide/atomics.md for the API contract.
 inline llvm::AtomicOrdering kernel_accumulate_atomic_ordering(Arch arch) {
-  if (arch == Arch::amdgpu) {
-    return llvm::AtomicOrdering::Monotonic;
+  if (arch_is_cpu(arch)) {
+    return llvm::AtomicOrdering::SequentiallyConsistent;
   }
-  return llvm::AtomicOrdering::SequentiallyConsistent;
+  return llvm::AtomicOrdering::Monotonic;
 }
 
 }  // namespace quadrants::lang
