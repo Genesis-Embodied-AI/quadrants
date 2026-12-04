@@ -19,7 +19,7 @@ def make_matrix(dense, dtype=qd.f32, storage_format="col_major"):
         triplets.from_numpy(data)
 
         @qd.kernel
-        def fill(b: qd.types.sparse_matrix_builder(), t: qd.types.NDArray, count: qd.i32):
+        def fill(b: qd.types.sparse_matrix_builder(dtype), t: qd.types.NDArray, count: qd.i32):
             for i in range(count):
                 b[qd.cast(t[i, 0], qd.i32), qd.cast(t[i, 1], qd.i32)] += t[i, 2]
 
