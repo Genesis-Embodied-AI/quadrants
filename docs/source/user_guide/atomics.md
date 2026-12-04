@@ -40,7 +40,9 @@ A few cross-cutting notes that the cells above abbreviate:
 
 Atomic operations support global memory (fields, ndarrays) and, where the backend/type combination supports it,
 block-shared memory (`qd.simt.block.SharedArray`). Each scalar read-modify-write is indivisible relative to competing
-atomics at the applicable scope. See [memory ordering](#memory-ordering) before using an atomic to publish other data.
+atomics to the same location from other CPU threads, or on GPU from threads in the same device
+(same block for shared memory).
+See [memory ordering](#memory-ordering) before using an atomic to publish other data.
 
 ## Semantics
 
@@ -181,8 +183,8 @@ The two older workarounds remain correct but pay a perf tax over the volatile lo
 #### Pairing with the producer
 
 A volatile load prevents the compiler from hoisting or merging that load. It supplies neither atomic synchronization
-nor acquire ordering for other data. Follow the [publication guidance](#publishing-other-data); volatile polling alone
-is insufficient to publish a payload.
+nor [acquire ordering](https://en.cppreference.com/w/cpp/atomic/memory_order.html#Release-Acquire_ordering) for other data.
+Follow the [publication guidance](#publishing-other-data); volatile polling alone is insufficient to publish a payload.
 
 The decoupled-look-back scan in [grid](grid.md) shows the full pattern.
 
@@ -198,9 +200,18 @@ The decoupled-look-back scan in [grid](grid.md) shows the full pattern.
 
 ## Memory ordering
 
-**Relaxed** atomics guarantee atomic updates and a modification order per location, without ordering other memory.
-**Sequentially consistent (SC)** atomics also provide acquire/release ordering and a total order among SC operations.
-Neither is a thread barrier.
+- **[Relaxed](https://en.cppreference.com/w/cpp/atomic/memory_order.html#Relaxed_ordering):** updates to each individual
+  location have one agreed order (its *modification order*), but the atomic does not order accesses to other locations.
+- **[Sequentially consistent (SC)][sc-ordering]:**
+  all SC operations share one agreed order, even across different locations, consistent with each thread's program order.
+  SC also provides [acquire/release ordering][acq-rel-ordering]:
+  if a producer writes data then updates a flag with an SC atomic, a consumer that observes that update with an SC atomic
+  will see those earlier writes when it reads the data afterward, provided the data is not subsequently overwritten.
+
+Neither makes threads wait for one another; that requires a *thread barrier*.
+
+[sc-ordering]: https://en.cppreference.com/w/cpp/atomic/memory_order.html#Sequentially-consistent_ordering
+[acq-rel-ordering]: https://en.cppreference.com/w/cpp/atomic/memory_order.html#Release-Acquire_ordering
 
 ### Guaranteed ordering
 
