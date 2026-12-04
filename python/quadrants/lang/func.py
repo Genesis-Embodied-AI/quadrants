@@ -5,7 +5,7 @@ from quadrants._lib.core.quadrants_python import (
     Function as FunctionCxx,
 )
 from quadrants._lib.core.quadrants_python import FunctionKey
-from quadrants.lang import _kernel_impl_dataclass, impl, ops
+from quadrants.lang import impl, ops
 from quadrants.lang.any_array import AnyArray
 from quadrants.lang.ast import (
     transform_tree,
@@ -74,10 +74,12 @@ class Func(FuncBase):
         if self.is_real_function:
             if current_kernel.autodiff_mode != _NONE:
                 raise QuadrantsSyntaxError("Real function in gradient kernels unsupported.")
-            instance_id, arg_features = self.mapper.lookup(impl.current_cfg().raise_on_templated_floats, py_args)
+            instance_id, arg_mem_spec_sigs = self._mapper.build_kernel_mem_spec_sig(
+                impl.current_cfg().raise_on_templated_floats, py_args
+            )
             key = FunctionKey(self.func.__name__, self.func_id, instance_id)
             if key.instance_id not in self.compiled:
-                self.do_compile(key=key, args=py_args, arg_features=arg_features)
+                self.do_compile(key=key, args=py_args, arg_mem_spec_sigs=arg_mem_spec_sigs)
             return self.func_call_rvalue(key=key, args=py_args)
         tree, ctx = self.get_tree_and_ctx(
             is_kernel=False,
@@ -86,10 +88,6 @@ class Func(FuncBase):
             is_real_function=self.is_real_function,
         )
 
-        struct_locals = _kernel_impl_dataclass.extract_struct_locals_from_context(ctx)
-
-        ctx.struct_locals = struct_locals
-        tree = _kernel_impl_dataclass.unpack_ast_struct_expressions(tree, struct_locals=struct_locals)
         ret = transform_tree(tree, ctx)
         if not self.is_real_function:
             if self.return_type and ctx.returned != ReturnStatus.ReturnedValue:
@@ -102,7 +100,7 @@ class Func(FuncBase):
         assert self.is_real_function
         non_template_args = []
         dbg_info = _qd_core.DebugInfo(impl.get_runtime().get_current_src_info())
-        for i, kernel_arg in enumerate(self.arg_metas):
+        for i, kernel_arg in enumerate(self._arg_metas):
             anno = kernel_arg.annotation
             if anno is not Template and type(anno) is not template:
                 if id(anno) in primitive_types.type_ids:
@@ -139,14 +137,14 @@ class Func(FuncBase):
             return ret[0]
         return tuple(ret)
 
-    def do_compile(self, key: FunctionKey, args: tuple[Any, ...], arg_features: tuple[Any, ...]) -> None:
+    def do_compile(self, key: FunctionKey, args: tuple[Any, ...], arg_mem_spec_sigs: tuple[Any, ...]) -> None:
         """
         only for real func
         """
         tree, ctx = self.get_tree_and_ctx(
             is_kernel=False,
             py_args=args,
-            arg_features=arg_features,
+            arg_mem_spec_sigs=arg_mem_spec_sigs,
             is_real_function=self.is_real_function,
         )
         fn = impl.get_runtime().prog.create_function(key)

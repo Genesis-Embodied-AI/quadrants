@@ -15,7 +15,7 @@ import quadrants as qd
 _KERNEL_COVERAGE = os.environ.get("QD_KERNEL_COVERAGE") == "1"
 import quadrants.lang
 from quadrants.lang._fast_caching import args_hasher
-from quadrants.lang._kernel_types import SrcLlCacheObservations
+from quadrants.lang._kernel_types import KernelBatchedArgType, SrcLlCacheObservations
 
 from tests.helpers import test_utils
 from tests.helpers.runtime import qd_init_same_arch
@@ -48,14 +48,14 @@ def test_src_ll_cache1(tmp_path: pathlib.Path) -> None:
     assert not has_pure._primal.src_ll_cache_observations.cache_validated
     assert not has_pure._primal.src_ll_cache_observations.cache_loaded
     assert has_pure._primal.src_ll_cache_observations.cache_stored
-    assert has_pure._primal._last_compiled_kernel_data is not None
+    assert has_pure._primal._current_launch.compiled_kernel_data is not None
 
     last_compiled_kernel_data_str = None
     if quadrants.lang.impl.current_cfg().arch in [qd.cpu, qd.cuda]:
-        # we only support _last_compiled_kernel_data on cpu and cuda
+        # we only support compiled-kernel data inspection on cpu and cuda
         # and it only changes anything on cuda anyway, because it affects the PTX
         # cache
-        last_compiled_kernel_data_str = has_pure._primal._last_compiled_kernel_data._debug_dump_to_string()
+        last_compiled_kernel_data_str = has_pure._primal._current_launch.compiled_kernel_data._debug_dump_to_string()
         assert last_compiled_kernel_data_str is not None and last_compiled_kernel_data_str != ""
 
     qd_init_same_arch(offline_cache_file_path=str(tmp_path), offline_cache=True)
@@ -65,7 +65,10 @@ def test_src_ll_cache1(tmp_path: pathlib.Path) -> None:
     assert has_pure._primal.src_ll_cache_observations.cache_validated
     assert has_pure._primal.src_ll_cache_observations.cache_loaded
     if quadrants.lang.impl.current_cfg().arch in [qd.cpu, qd.cuda]:
-        assert has_pure._primal._last_compiled_kernel_data._debug_dump_to_string() == last_compiled_kernel_data_str
+        assert (
+            has_pure._primal._current_launch.compiled_kernel_data._debug_dump_to_string()
+            == last_compiled_kernel_data_str
+        )
 
 
 @pytest.mark.skipif(
@@ -87,7 +90,7 @@ def test_src_ll_cache_with_corruption(tmp_path: pathlib.Path) -> None:
     assert not has_pure._primal.src_ll_cache_observations.cache_validated
     assert not has_pure._primal.src_ll_cache_observations.cache_loaded
     assert has_pure._primal.src_ll_cache_observations.cache_stored
-    assert has_pure._primal._last_compiled_kernel_data is not None
+    assert has_pure._primal._current_launch.compiled_kernel_data is not None
 
     # reset observations
     has_pure._primal.src_ll_cache_observations = SrcLlCacheObservations()
@@ -95,10 +98,10 @@ def test_src_ll_cache_with_corruption(tmp_path: pathlib.Path) -> None:
 
     last_compiled_kernel_data_str = None
     if quadrants.lang.impl.current_cfg().arch in [qd.cpu, qd.cuda]:
-        # we only support _last_compiled_kernel_data on cpu and cuda
+        # we only support compiled-kernel data inspection on cpu and cuda
         # and it only changes anything on cuda anyway, because it affects the PTX
         # cache
-        last_compiled_kernel_data_str = has_pure._primal._last_compiled_kernel_data._debug_dump_to_string()
+        last_compiled_kernel_data_str = has_pure._primal._current_launch.compiled_kernel_data._debug_dump_to_string()
         assert last_compiled_kernel_data_str is not None and last_compiled_kernel_data_str != ""
 
     qd_init_same_arch(offline_cache_file_path=str(tmp_path), offline_cache=True)
@@ -116,7 +119,10 @@ def test_src_ll_cache_with_corruption(tmp_path: pathlib.Path) -> None:
     assert not has_pure._primal.src_ll_cache_observations.cache_loaded
     has_pure._primal.src_ll_cache_observations = SrcLlCacheObservations()
     if quadrants.lang.impl.current_cfg().arch in [qd.cpu, qd.cuda]:
-        assert has_pure._primal._last_compiled_kernel_data._debug_dump_to_string() == last_compiled_kernel_data_str
+        assert (
+            has_pure._primal._current_launch.compiled_kernel_data._debug_dump_to_string()
+            == last_compiled_kernel_data_str
+        )
 
     # check cache works again
     qd_init_same_arch(offline_cache_file_path=str(tmp_path), offline_cache=True)
@@ -126,7 +132,10 @@ def test_src_ll_cache_with_corruption(tmp_path: pathlib.Path) -> None:
     assert has_pure._primal.src_ll_cache_observations.cache_loaded
     has_pure._primal.src_ll_cache_observations = SrcLlCacheObservations()
     if quadrants.lang.impl.current_cfg().arch in [qd.cpu, qd.cuda]:
-        assert has_pure._primal._last_compiled_kernel_data._debug_dump_to_string() == last_compiled_kernel_data_str
+        assert (
+            has_pure._primal._current_launch.compiled_kernel_data._debug_dump_to_string()
+            == last_compiled_kernel_data_str
+        )
 
 
 # Should be enough to run these on cpu I think, and anything involving
@@ -438,6 +447,179 @@ def test_src_ll_cache_self_arg_checked(tmp_path: pathlib.Path) -> None:
     assert tuple(my_do.k1()) == (7, 30)
     assert my_do.k1._primal.src_ll_cache_observations.cache_key_generated
     assert my_do.k1._primal.src_ll_cache_observations.cache_validated
+
+
+@test_utils.test()
+def test_prune_used_parameters_fastcache_forward_same_name_same_call_two_slots(tmp_path: pathlib.Path) -> None:
+    """Passing one dataclass twice to a function needs one ndarray slot on both a cold compile and a disk hit."""
+
+    @dataclasses.dataclass
+    class MyDataclass:
+        x: qd.types.NDArray[qd.i32, 1]
+
+    @qd.func
+    def inner(a: MyDataclass, b: MyDataclass) -> None:
+        a.x[0] = 42
+
+    @qd.func
+    def caller(md: MyDataclass) -> None:
+        inner(md, md)
+
+    @qd.kernel(fastcache=True)
+    def k1(p: MyDataclass) -> None:
+        caller(p)
+
+    for expect_hit in (False, True):
+        qd_init_same_arch(offline_cache_file_path=str(tmp_path), offline_cache=True)
+        p_x = qd.ndarray(qd.i32, (4,))
+        k1(MyDataclass(x=p_x))
+        assert p_x[0] == 42
+        kernel_args_count_by_type = k1._primal.launch_stats.kernel_args_count_by_type
+        assert kernel_args_count_by_type[KernelBatchedArgType.QD_ARRAY] == 1
+        assert k1._primal.src_ll_cache_observations.cache_loaded == expect_hit
+
+
+@test_utils.test(arch=qd.cpu)
+def test_nested_scalar_disk_cache(tmp_path: pathlib.Path) -> None:
+    """Disk reuse distinguishes alias layouts but accepts new scalar values in the same layout."""
+
+    @dataclasses.dataclass
+    class State:
+        value: int
+
+    @qd.data_oriented
+    class DataOriented:
+        def __init__(self, shared: bool, value: int) -> None:
+            self.first = State(value)
+            self.second = self.first if shared else State(value + 1)
+
+    @qd.kernel(fastcache=True)
+    def read(data_oriented_obj: qd.Template) -> qd.i32:
+        return data_oriented_obj.second.value
+
+    for shared, value, expect_hit in ((False, 2, False), (True, 2, False), (True, 8, True)):
+        qd_init_same_arch(offline_cache_file_path=str(tmp_path), offline_cache=True)
+        assert read(DataOriented(shared, value)) == (value if shared else value + 1)
+        assert read._primal.src_ll_cache_observations.cache_loaded == expect_hit
+
+
+@pytest.mark.parametrize("in_data_oriented", [False, True])
+@test_utils.test(arch=qd.cpu)
+def test_nested_scalar_cross_argument_alias(tmp_path: pathlib.Path, in_data_oriented: bool) -> None:
+    """Shared dataclasses survive disk reuse and live scalar updates through either argument route."""
+
+    @dataclasses.dataclass
+    class State:
+        value: int
+
+    @qd.data_oriented
+    class DataOriented:
+        def __init__(self, state: State) -> None:
+            self.state = state
+
+    if in_data_oriented:
+
+        @qd.kernel(fastcache=True)
+        def read(first: qd.Template, second: qd.Template) -> qd.i32:
+            return first.state.value + second.state.value
+
+    else:
+
+        @qd.kernel(fastcache=True)
+        def read(first: State, second: State) -> qd.i32:
+            return first.value + second.value
+
+    for shared, value, expect_hit in ((True, 3, False), (True, 9, True), (False, 2, False)):
+        qd_init_same_arch(offline_cache_file_path=str(tmp_path), offline_cache=True)
+        first = State(value)
+        second = first if shared else State(value + 1)
+        args = (DataOriented(first), DataOriented(second)) if in_data_oriented else (first, second)
+        assert read(*args) == (2 * value if shared else 2 * value + 1)
+        assert read._primal.src_ll_cache_observations.cache_loaded == expect_hit
+        first.value += 1
+        assert read(*args) == first.value + second.value
+
+
+@pytest.mark.parametrize("in_data_oriented", [False, True])
+@test_utils.test(arch=qd.cpu)
+def test_src_ll_cache_distinguishes_dataclass_template_values(tmp_path: pathlib.Path, in_data_oriented: bool) -> None:
+    """Changing a dataclass Template value must select a different disk-cache entry."""
+
+    @dataclasses.dataclass(frozen=True)
+    class Config:
+        count: qd.Template
+
+    @qd.data_oriented
+    class DataOriented:
+        def __init__(self, state: Config) -> None:
+            self.state = state
+
+    if in_data_oriented:
+
+        @qd.kernel(fastcache=True)
+        def read(arg: qd.Template) -> int:
+            return arg.state.count
+
+    else:
+
+        @qd.kernel(fastcache=True)
+        def read(arg: Config) -> int:
+            return arg.count
+
+    for count, expect_hit in ((3, False), (7, False), (7, True)):
+        qd_init_same_arch(offline_cache_file_path=str(tmp_path), offline_cache=True)
+        state = Config(count)
+        assert read(DataOriented(state) if in_data_oriented else state) == count
+        assert read._primal.src_ll_cache_observations.cache_loaded == expect_hit
+
+
+@pytest.mark.parametrize("in_data_oriented", [False, True])
+@test_utils.test(arch=qd.cpu)
+def test_src_ll_cache_distinguishes_dataclass_integer_types(tmp_path: pathlib.Path, in_data_oriented: bool) -> None:
+    """An i64 field must not load a kernel compiled for an i32 field."""
+
+    @qd.data_oriented
+    class DataOriented:
+        def __init__(self, state: object) -> None:
+            self.state = state
+
+    for dtype, value, expect_hit in ((qd.i32, 3, False), (qd.i64, 2**32 + 3, False), (qd.i64, 2**32 + 3, True)):
+        qd_init_same_arch(offline_cache_file_path=str(tmp_path), offline_cache=True)
+        State = dataclasses.make_dataclass("State", [("value", dtype)])
+        if in_data_oriented:
+
+            @qd.kernel(fastcache=True)
+            def read(arg: qd.Template) -> qd.i64:
+                return arg.state.value
+
+        else:
+
+            @qd.kernel(fastcache=True)
+            def read(arg: State) -> qd.i64:
+                return arg.value
+
+        state = State(value)
+        assert read(DataOriented(state) if in_data_oriented else state) == value
+        assert read._primal.src_ll_cache_observations.cache_loaded == expect_hit
+
+
+@test_utils.test(arch=qd.cpu)
+def test_src_ll_cache_distinguishes_dataclass_alias_layouts(tmp_path: pathlib.Path) -> None:
+    """A shared pair and a separate pair each need their own disk entry."""
+
+    @dataclasses.dataclass
+    class State:
+        value: int
+
+    @qd.kernel(fastcache=True)
+    def add(first: State, second: State) -> int:
+        return first.value + second.value
+
+    first, second = State(2), State(9)
+    for other, expected_sum, expect_hit in ((second, 11, False), (first, 4, False), (second, 11, True)):
+        qd_init_same_arch(offline_cache_file_path=str(tmp_path), offline_cache=True)
+        assert add(first, other) == expected_sum
+        assert add._primal.src_ll_cache_observations.cache_loaded == expect_hit
 
 
 @test_utils.test()
@@ -893,3 +1075,24 @@ def test_src_ll_cache_dupe_kernels(tmp_path: pathlib.Path) -> None:
 # incorrectly pass, without doing anything.
 if __name__ == "__main__":
     globals()[sys.argv[1]](sys.argv[2:])
+
+
+@pytest.mark.parametrize("annotation_needs_grad", [None, False])
+@test_utils.test(arch=qd.cpu)
+def test_torch_gradient_disk_cache(tmp_path: pathlib.Path, annotation_needs_grad: bool | None) -> None:
+    """Disk cache reuse follows effective gradient requirements, including explicit overrides."""
+    torch = pytest.importorskip("torch")
+
+    @qd.pure
+    @qd.kernel
+    def write(a: qd.types.ndarray(needs_grad=annotation_needs_grad)) -> None:
+        a[0] = 7.0
+
+    for needs_grad, expect_hit in ((False, False), (True, annotation_needs_grad is False), (True, True)):
+        qd.reset()
+        qd.init(arch=qd.cpu, offline_cache=True, offline_cache_file_path=str(tmp_path))
+        a = torch.zeros(1, requires_grad=needs_grad)
+        write(a)
+        assert a.item() == 7.0
+        assert write._primal.src_ll_cache_observations.cache_key_generated
+        assert write._primal.src_ll_cache_observations.cache_loaded == expect_hit

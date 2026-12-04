@@ -2,6 +2,10 @@
 
 `qd.init(...)` accepts a range of keyword options that tune how Quadrants compiles and runs your kernels; most are also settable as an environment variable of the form `QD_<UPPERCASE_NAME>` (e.g. `QD_OFFLINE_CACHE=0`). This page walks through the options most commonly tuned in practice; the [full list of options](#all-options) is at the bottom.
 
+## Numeric defaults
+
+Choose the default floating-point and integer types with `qd.init(default_fp=qd.f64, default_ip=qd.i64)`. Assigning runtime `default_fp` or `default_ip`, or calling their internal setters, after initialization raises an error. To change them, call `qd.init(...)` again; this resets the runtime and invalidates existing allocations and compiled kernels.
+
 ## Caching
 
 ### `offline_cache`
@@ -135,6 +139,7 @@ Most `qd.init` keywords set a compiler-configuration option. Each option below c
 `qd.init` also accepts a number of options that are handled on the Python side and so do not appear in the generated list above. Some can only be set in the `qd.init` call; others are also reachable through a `QD_` environment variable, as noted per option:
 
 - `enable_fallback` (`bool`, default `True`): fall back to the CPU backend when the requested `arch` is unavailable, instead of raising an error. No environment variable equivalent.
+- `container_alias_cache_size` (`int`, default `1024`): maximum entries in the shared container alias cache. See [Container alias cache in the Compound types guide](compound_types.md#container-alias-cache) for guidance on container reuse and capacity warnings.
 - `src_ll_cache` (`bool`, default `True`): use an additional source-level on-disk cache that speeds up loading previously compiled kernels. It only applies to kernels declared `@qd.kernel(fastcache=True)` (or the deprecated `@qd.kernel(pure=True)`; see [fastcache](./fastcache.md)). Reusing a kernel's compiled code across processes also needs the offline cache, so with `offline_cache=False` it no longer speeds up loading, but it still does source-cache bookkeeping on disk; set `src_ll_cache=False` to turn it off entirely. No environment variable equivalent.
 - `require_version` (`str`): raise an error unless the installed Quadrants version is compatible with the given `major.minor.patch` string (same major version, and at least the given minor and patch). No environment variable equivalent.
 - `print_non_pure` (`bool`, default `False`): print the name of each executed kernel that is not *declared* pure, i.e. not marked `@qd.kernel(fastcache=True)` (or the deprecated `@qd.kernel(pure=True)`). This is a declaration check, not an analysis of what the kernel actually touches: a plain `@qd.kernel` is reported even if it only uses its explicit parameters. Only kernels declared pure can use [fastcache](./fastcache.md) to speed up load, so use this to find kernels that could opt in. No environment variable equivalent.

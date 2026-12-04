@@ -1378,10 +1378,10 @@ def test_matrix_to_numpy_with_offset(dtype, shape, offset, m, n):
 @test_utils.test()
 def test_matrix_dtype():
     a = qd.types.vector(3, dtype=qd.f32)([0, 1, 2])
-    assert a.entries.dtype == np.float32
+    assert a._entries.dtype == np.float32
 
     b = qd.types.matrix(2, 2, dtype=qd.i32)([[0, 1], [2, 3]])
-    assert b.entries.dtype == np.int32
+    assert b._entries.dtype == np.int32
 
 
 @test_utils.test()
@@ -1413,3 +1413,28 @@ def test_matrix_loop_unique():
 
     for u in range(10):
         assert F_x[u][1] == 1.0
+
+
+@test_utils.test(arch=qd.cpu)
+def test_matrix_element_dtype() -> None:
+    """Check element dtypes for Python values, field elements, and ndarray elements."""
+    assert qd.Matrix([[1, 2]], dt=qd.f32).dtype == qd.f32
+    assert qd.Vector(np.array([1, 2], dtype=np.int16)).dtype == qd.i16
+    assert qd.Matrix.field(1, 2, dtype=qd.i32, shape=1)[0].dtype == qd.i32
+    assert qd.Vector.ndarray(2, dtype=qd.f32, shape=1)[0].dtype == qd.f32
+
+
+@test_utils.test(arch=qd.cpu, require=qd.extension.quant)
+def test_quantized_matrix_dtype() -> None:
+    """Check that a quantized field element reports its compute dtype."""
+    field = qd.Vector.field(1, dtype=qd.types.quant.fixed(16, compute=qd.f32))
+    bitpack = qd.BitpackedFields(max_num_bits=32)
+    bitpack.place(field.get_scalar_field(0, 0))
+    qd.root.place(bitpack)
+    assert field[None].dtype == qd.f32
+
+
+def test_empty_matrix_dtype() -> None:
+    """Check explicit and inferred dtypes for empty inputs."""
+    assert qd.Matrix([], dt=qd.i32).dtype == qd.i32
+    assert qd.Vector(np.array([], dtype=np.int16)).dtype == qd.i16

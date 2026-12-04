@@ -246,7 +246,7 @@ def test_factory_layout_distinguishes_cache_entries():
     a_swap = qd.tensor(qd.i32, shape=(M, N), backend=qd.Backend.NDARRAY, layout=(1, 0))
 
     k(a_id)
-    assert len(k._primal.mapper.mapping) == 1
+    assert len(k._primal._mapper.mapping) == 1
 
     k(a_swap)
-    assert len(k._primal.mapper.mapping) == 2
+    assert len(k._primal._mapper.mapping) == 2
