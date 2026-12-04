@@ -34,6 +34,11 @@ inline llvm::SyncScope::ID kernel_atomic_syncscope(llvm::LLVMContext *ctx, Arch 
   return llvm::SyncScope::System;
 }
 
+// AMDGPU user-kernel atomics need only relaxed ordering. Other backends retain their existing ordering.
+inline llvm::AtomicOrdering kernel_atomic_ordering(Arch arch) {
+  return arch == Arch::amdgpu ? llvm::AtomicOrdering::Monotonic : llvm::AtomicOrdering::SequentiallyConsistent;
+}
+
 // Use relaxed ordering for AMDGPU kernel add/sub/min/max atomics to avoid per-atomic cache maintenance.
 // Other operations and backends retain their existing ordering. See docs/source/user_guide/atomics.md for the API contract.
 inline llvm::AtomicOrdering kernel_accumulate_atomic_ordering(Arch arch) {
