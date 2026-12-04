@@ -537,7 +537,7 @@
 </div>
 <p>Rules:</p>
 <ul class="simple">
-<li><p><code class="docutils literal notranslate"><span class="pre">param</span></code> must be a single <code class="docutils literal notranslate"><span class="pre">ScalarField</span></code>. Differentiating with respect to multiple fields requires one <code class="docutils literal notranslate"><span class="pre">FwdMode</span></code> pass per field.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">param</span></code> must be a single <code class="docutils literal notranslate"><span class="pre">ScalarField</span></code>: a field whose elements are scalars, rather than vectors or matrices. Differentiating with respect to multiple fields requires one <code class="docutils literal notranslate"><span class="pre">FwdMode</span></code> pass per field.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">seed</span></code> is a flat list matching the flattened shape of <code class="docutils literal notranslate"><span class="pre">param</span></code>. For a 0-D <code class="docutils literal notranslate"><span class="pre">param</span></code>, <code class="docutils literal notranslate"><span class="pre">seed</span></code> defaults to <code class="docutils literal notranslate"><span class="pre">[1.0]</span></code>.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">loss</span></code> is a scalar field or a list of scalar fields; the result lands in <code class="docutils literal notranslate"><span class="pre">loss.dual</span></code>. Duals are cleared on entry and kernel autodiff modes are restored on exit.</p></li>
 <li><p>Forward mode does not use the adstack pipeline: no compile-time flag is required.</p></li>
@@ -850,7 +850,7 @@
 <tr class="row-even"><td><p>Two-argument <code class="docutils literal notranslate"><span class="pre">range(start,</span> <span class="pre">stop)</span></code> whose <code class="docutils literal notranslate"><span class="pre">start</span></code> and <code class="docutils literal notranslate"><span class="pre">stop</span></code> are any of the bound shapes above</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">for</span> <span class="pre">k</span> <span class="pre">in</span> <span class="pre">range(start[j],</span> <span class="pre">stop[j]):</span></code></p></td>
 </tr>
-<tr class="row-odd"><td><p>An enclosing <code class="docutils literal notranslate"><span class="pre">for</span> <span class="pre">i</span> <span class="pre">in</span> <span class="pre">range(...)</span></code>, struct-for, or ndrange index (also multi-index ndrange over ndarray shapes)</p></td>
+<tr class="row-odd"><td><p>An enclosing <code class="docutils literal notranslate"><span class="pre">for</span> <span class="pre">i</span> <span class="pre">in</span> <span class="pre">range(...)</span></code>, field-iteration loop (<code class="docutils literal notranslate"><span class="pre">for</span> <span class="pre">i</span> <span class="pre">in</span> <span class="pre">field</span></code>, also called a struct-for), or ndrange index (also multi-index ndrange over ndarray shapes)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">for</span> <span class="pre">i</span> <span class="pre">in</span> <span class="pre">range(N):</span> <span class="pre">...</span> <span class="pre">for</span> <span class="pre">j</span> <span class="pre">in</span> <span class="pre">range(i):</span></code><br><code class="docutils literal notranslate"><span class="pre">for</span> <span class="pre">i,</span> <span class="pre">j</span> <span class="pre">in</span> <span class="pre">qd.ndrange(arr.shape[0],</span> <span class="pre">arr.shape[1]):</span></code></p></td>
 </tr>
 <tr class="row-even"><td><p>A cast of a loop index stashed earlier in the same body, used to index a field or ndarray</p></td>
@@ -886,8 +886,10 @@
 </pre></div>
 </div>
 </section>
+<section id="advanced-implementation-details">
+<h2>Advanced implementation details<a class="headerlink" href="#advanced-implementation-details" title="Link to this heading">#</a></h2>
 <section id="appendix-b-gate-index-shapes-that-capture-vs-fall-back-to-the-worst-case-heap">
-<h2>Appendix B: gate-index shapes that capture vs fall back to the worst-case heap<a class="headerlink" href="#appendix-b-gate-index-shapes-that-capture-vs-fall-back-to-the-worst-case-heap" title="Link to this heading">#</a></h2>
+<h3>Appendix B: gate-index shapes that capture vs fall back to the worst-case heap<a class="headerlink" href="#appendix-b-gate-index-shapes-that-capture-vs-fall-back-to-the-worst-case-heap" title="Link to this heading">#</a></h3>
 <p>The compiler accepts the gate index shapes below as bijective and falls back to the worst-case heap <code class="docutils literal notranslate"><span class="pre">num_threads</span> <span class="pre">*</span> <span class="pre">stack_size</span></code> for the rest. Only the float adstack heap shrinks; integer / boolean adstacks stay at <code class="docutils literal notranslate"><span class="pre">num_threads</span> <span class="pre">*</span> <span class="pre">stack_size</span></code> because their pushes fire unconditionally for control-flow replay. The float heap grows on demand if a later launch’s gate matches more iterations.</p>
 <p>Patterns that capture:</p>
 <ul class="simple">
@@ -908,7 +910,7 @@
 </ul>
 </section>
 <section id="appendix-c-evaluation-of-the-enclosed-loop-s-bound-expression">
-<span id="appendix-c-evaluation-of-the-enclosed-loops-bound-expression"></span><h2>Appendix C: evaluation of the enclosed loop’s bound expression<a class="headerlink" href="#appendix-c-evaluation-of-the-enclosed-loop-s-bound-expression" title="Link to this heading">#</a></h2>
+<span id="appendix-c-evaluation-of-the-enclosed-loops-bound-expression"></span><h3>Appendix C: evaluation of the enclosed loop’s bound expression<a class="headerlink" href="#appendix-c-evaluation-of-the-enclosed-loop-s-bound-expression" title="Link to this heading">#</a></h3>
 <p>This appendix details how the runtime computes the worst-case trip count of an enclosed reverse-mode loop and which expression shapes each evaluation path accepts. It backs the <em>Inner reverse-mode loop with a complex bound at very large extent</em> entry under <a class="reference internal" href="#what-can-go-wrong">What can go wrong</a>.</p>
 <p>Consider a reverse-mode kernel with two nested loops where the enclosed loop’s iteration count depends on the outer loop variable through an arithmetic expression on an ndarray index:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">arr</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]):</span>       <span class="c1"># outer loop</span>
@@ -954,7 +956,7 @@
 </div>
 <p>Quadrants computes that worst case at launch time - in this example, the max of the column above, 5 - and sizes the adstack accordingly: each outer iteration accommodates up to 5 pushes and the adstack never overflows. With deeper loop nests each enclosed loop’s bound expression is reduced separately and the adstack is sized as the product of those maxes.</p>
 <section id="evaluation-paths">
-<h3>Evaluation paths<a class="headerlink" href="#evaluation-paths" title="Link to this heading">#</a></h3>
+<h4>Evaluation paths<a class="headerlink" href="#evaluation-paths" title="Link to this heading">#</a></h4>
 <p>The compiler picks one of two evaluation paths to compute the maximum based on the backend and the bound expression’s structure:</p>
 <ul class="simple">
 <li><p><strong>Parallel (GPU only):</strong> the maximum is computed with a tiny parallel reduction kernel for efficiency. The reducer accepts a common subset of bound expressions:</p>
@@ -974,13 +976,14 @@
 </ul>
 </section>
 <section id="nested-loops">
-<h3>Nested loops<a class="headerlink" href="#nested-loops" title="Link to this heading">#</a></h3>
+<h4>Nested loops<a class="headerlink" href="#nested-loops" title="Link to this heading">#</a></h4>
 <p>Quadrants supports arbitrarily nested loops. When the bound expression itself contains another enclosed loop whose own bound expression must be reduced first, the enclosing bound expression takes the parallel path only if every nested bound expression is also supported by the parallel path; otherwise it falls back to the sequential walk. This keeps the runtime from mixing parallel and sequential evaluators inside a single bound expression, which would otherwise force per-iteration kernel launches.</p>
 </section>
 <section id="sequential-walk-cap">
-<h3>Sequential walk cap<a class="headerlink" href="#sequential-walk-cap" title="Link to this heading">#</a></h3>
+<h4>Sequential walk cap<a class="headerlink" href="#sequential-walk-cap" title="Link to this heading">#</a></h4>
 <p>The sequential walk’s outer loop is artificially capped at 2^24 = 16 777 216 iterations on GPU backends to keep the walk time bounded; past that the kernel raises <code class="docutils literal notranslate"><span class="pre">RuntimeError:</span> <span class="pre">...</span> <span class="pre">iteration</span> <span class="pre">count</span> <span class="pre">...</span> <span class="pre">exceeds</span> <span class="pre">the</span> <span class="pre">16777216</span> <span class="pre">guard</span></code>. In the example above, the iteration count of the enclosed loop takes the sequential path because of the <code class="docutils literal notranslate"><span class="pre">i</span> <span class="pre">//</span> <span class="pre">2</span></code> index, so it would raise at launch on GPU backends if <code class="docutils literal notranslate"><span class="pre">arr.shape[0]</span> <span class="pre">&gt;</span> <span class="pre">(1</span> <span class="pre">&lt;&lt;</span> <span class="pre">24)</span></code>.</p>
 <p>To circumvent this limitation, rewrite the bound expression to unlock the parallel path (e.g. precompute <code class="docutils literal notranslate"><span class="pre">bounds[i]</span> <span class="pre">=</span> <span class="pre">arr[i</span> <span class="pre">//</span> <span class="pre">2]</span></code> into a persistent separate buffer, pass <code class="docutils literal notranslate"><span class="pre">bounds</span></code> in as an input, and use <code class="docutils literal notranslate"><span class="pre">for</span> <span class="pre">j</span> <span class="pre">in</span> <span class="pre">range(bounds[i]):</span></code>), or keep the outer loop count below 2^24.</p>
+</section>
 </section>
 </section>
 </section>
@@ -1063,11 +1066,14 @@
 </li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#performance-characteristics">Performance characteristics</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#appendix-a-types-of-dynamic-loops-supported-by-reverse-mode-ad">Appendix A: types of dynamic loops supported by reverse-mode AD</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#appendix-b-gate-index-shapes-that-capture-vs-fall-back-to-the-worst-case-heap">Appendix B: gate-index shapes that capture vs fall back to the worst-case heap</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#appendix-c-evaluation-of-the-enclosed-loop-s-bound-expression">Appendix C: evaluation of the enclosed loop’s bound expression</a><ul class="nav section-nav flex-column">
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#evaluation-paths">Evaluation paths</a></li>
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#nested-loops">Nested loops</a></li>
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#sequential-walk-cap">Sequential walk cap</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#advanced-implementation-details">Advanced implementation details</a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#appendix-b-gate-index-shapes-that-capture-vs-fall-back-to-the-worst-case-heap">Appendix B: gate-index shapes that capture vs fall back to the worst-case heap</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#appendix-c-evaluation-of-the-enclosed-loop-s-bound-expression">Appendix C: evaluation of the enclosed loop’s bound expression</a><ul class="nav section-nav flex-column">
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#evaluation-paths">Evaluation paths</a></li>
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#nested-loops">Nested loops</a></li>
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#sequential-walk-cap">Sequential walk cap</a></li>
+</ul>
+</li>
 </ul>
 </li>
 </ul>
