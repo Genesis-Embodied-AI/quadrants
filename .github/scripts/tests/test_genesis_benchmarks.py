@@ -395,8 +395,19 @@ def test_bootstrap_requires_a_successful_main_wheel(tmp_path):
             benchmarks.prepare(tmp_path, dict(inputs=dict(genesis_ref="release")), 100, 1)
 
 
-# A stacked base receives main through its second parent; both base types must select the latest included main
-# baseline, excluding feature-only commits and main commits added after the wheel was built.
+# A baseline is a saved benchmark result from main, used to compare a PR's performance against main.
+# A PR's base is the branch it targets. A stacked PR targets another feature branch instead of main.
+#
+# This test creates the following history, using the variable names below:
+# 1. Main advances from old_main to baseline.
+# 2. A feature branch starts at old_main, adds feature, then merges baseline from main to create stack.
+#    That merge has two parents: feature (the branch being updated) and baseline (the commit merged into it).
+# 3. The PR wheel (the compiled Quadrants package being benchmarked) is built against baseline for an ordinary PR,
+#    or against stack for a stacked PR. Main then advances to later_main, which is absent from that wheel.
+#
+# Both PRs should compare against the result for baseline. The result for old_main is unnecessarily old;
+# feature is not a main commit; later_main contains changes the wheel was not built against.
+# Following only stack's first parent visits feature and old_main, missing the eligible result for baseline.
 @pytest.mark.parametrize("stacked", [False, True])
 def test_comparison_uses_main_ancestors_of_tested_base(manifest, tmp_path, monkeypatch, stacked):
     origin = tmp_path / "origin"
