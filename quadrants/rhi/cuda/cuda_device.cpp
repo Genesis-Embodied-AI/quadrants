@@ -130,7 +130,12 @@ void CudaDevice::dealloc_memory(DeviceAllocation handle) {
   if (info.ptr == nullptr) {
     QD_ERROR("the DeviceAllocation is already deallocated");
   }
-  QD_ASSERT(!info.is_imported);
+  if (info.is_imported) {
+    // Release the imported descriptor, never the memory owned by its external producer.
+    info.ptr = nullptr;
+    info.size = 0;
+    return;
+  }
   if (info.use_memory_pool) {
     CUDADriver::get_instance().mem_free_async(info.ptr, nullptr);
   } else if (info.use_cached) {

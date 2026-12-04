@@ -12,6 +12,7 @@ from quadrants.lang.exception import QuadrantsRuntimeError
 from quadrants.lang.field import Field
 from quadrants.lang.impl import get_runtime
 from quadrants.lang.kernel_impl import func
+from quadrants.linalg._sparse_matrix_device import _DeviceSparseMatrix
 from quadrants.linalg._sparse_matrix_kernel import (
     _KernelSparseMatrix,
     make_kernel_matrix,
@@ -40,7 +41,10 @@ class SparseMatrix:
         if sm is None:
             self.n = n
             self.m = m if m else n
-            self.matrix = get_runtime().prog.create_sparse_matrix(n, m, dtype, storage_format)
+            if get_runtime().prog.config().arch in (_qd_core.Arch.x64, _qd_core.Arch.arm64, _qd_core.Arch.cuda):
+                self.matrix = get_runtime().prog.create_sparse_matrix(n, self.m, dtype, storage_format)
+            else:
+                self.matrix = _DeviceSparseMatrix(n, self.m, dtype)
         else:
             self.dtype = sm.get_data_type()
             self.n = sm.num_rows()
@@ -238,24 +242,10 @@ class SparseMatrix:
             num_scalars = reduce(lambda x, y: x * y, ndarray.shape + ndarray.element_shape)
             if num_scalars % 3 != 0:
                 raise QuadrantsRuntimeError("The number of ndarray elements must have a length that is divisible by 3.")
-            if get_runtime().prog.config().arch in (_qd_core.Arch.x64, _qd_core.Arch.arm64, _qd_core.Arch.cuda):
-                get_runtime().prog.make_sparse_matrix_from_ndarray(self.matrix, ndarray.arr)
+            if isinstance(self.matrix, _DeviceSparseMatrix):
+                self.matrix.build_from_ndarray(ndarray)
             else:
-                triplets = ndarray.to_numpy().reshape(-1, 3)
-                rows, columns = triplets[:, 0], triplets[:, 1]
-                if (
-                    not np.all(np.isfinite(triplets))
-                    or np.any(rows != np.floor(rows))
-                    or np.any(columns != np.floor(columns))
-                    or np.any(rows < 0)
-                    or np.any(rows >= self.n)
-                    or np.any(columns < 0)
-                    or np.any(columns >= self.m)
-                ):
-                    raise ValueError("SparseMatrix.build_from_ndarray: invalid triplet indices or values")
-                self.matrix.build_from_coo(
-                    rows.astype(np.int32).tolist(), columns.astype(np.int32).tolist(), triplets[:, 2].tolist()
-                )
+                get_runtime().prog.make_sparse_matrix_from_ndarray(self.matrix, ndarray.arr)
             self._kernel_cache = None
         else:
             raise QuadrantsRuntimeError(

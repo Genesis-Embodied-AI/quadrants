@@ -6,7 +6,7 @@ import numpy as np
 
 from quadrants._lib import core as _qd_core
 from quadrants._tensor_wrapper import Tensor
-from quadrants.lang._ndarray import ScalarNdarray
+from quadrants.lang._ndarray import Ndarray, ScalarNdarray
 from quadrants.lang.any_array import AnyArray
 from quadrants.lang.exception import QuadrantsSyntaxError, QuadrantsTypeError
 from quadrants.lang.field import ScalarField
@@ -26,11 +26,38 @@ class _KernelSparseMatrix:
     columns: i32
 
 
+class _NativeSparseArray(ScalarNdarray):
+    """An ndarray descriptor over cuSPARSE-owned storage, retaining the native owner."""
+
+    def __init__(self, owner, component, dtype):
+        Ndarray.__init__(self)
+        self._native_owner = owner
+        self.dtype = self.element_type = dtype
+        self.arr = owner.kernel_array(get_runtime().prog, component)
+        self._physical_shape = tuple(self.arr.shape)
+
+
 def make_kernel_matrix(native):
-    # The native object stays authoritative. Materialize only on first use or after a host-side edit.
+    if not isinstance(native, _qd_core.SparseMatrix):
+        return native.kernel_data
+    dtype = native.get_data_type()
+    if isinstance(native, _qd_core.CuSparseMatrix):
+        if native.get_nnz() == 0:
+            # An empty cuSPARSE object has no allocated CSR pointers to view.
+            buffers = [
+                ScalarNdarray(i32, (native.num_rows() + 1,)),
+                ScalarNdarray(i32, (1,)),
+                ScalarNdarray(dtype, (1,)),
+            ]
+        else:
+            buffers = [
+                _NativeSparseArray(native, component, element_type)
+                for component, element_type in enumerate((i32, i32, dtype))
+            ]
+        return _KernelSparseMatrix(*buffers, native.num_rows(), native.num_cols())
+    # Eigen storage is on the active CPU. Normalize row/column-major storage to a CPU CSR execution copy.
     get_runtime().sync()
     offsets, indices, values = native.to_csr()
-    dtype = native.get_data_type()
     numpy_dtype = np.float64 if dtype == f64 else np.float32
     buffers = []
     for data, element_type, np_type in (
@@ -38,7 +65,6 @@ def make_kernel_matrix(native):
         (indices, i32, np.int32),
         (values, dtype, numpy_dtype),
     ):
-        # Empty native matrices still need valid ndarray allocations. Offsets determine which entries are used.
         array = np.asarray(data, dtype=np_type)
         if array.size == 0:
             array = np.zeros(1, dtype=np_type)

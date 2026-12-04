@@ -25,6 +25,9 @@ class QD_DLL_EXPORT Ndarray {
                    ExternalArrayLayout layout = ExternalArrayLayout::kNull,
                    const DebugInfo &dbg_info = DebugInfo());
 
+  // Program-managed descriptor for imported CUDA storage. The caller keeps the memory owner alive.
+  Ndarray(Program *prog, void *device_ptr, DataType type, const std::vector<int> &shape);
+
   /* Constructs a Ndarray from an existing DeviceAllocation.
    * It doesn't handle the allocation and deallocation.
    * You can see a Ndarray as a view or interpretation of DeviceAllocation

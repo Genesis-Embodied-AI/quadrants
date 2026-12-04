@@ -459,6 +459,13 @@ Ndarray *Program::create_ndarray(const DataType type,
   return arr_ptr;
 }
 
+Ndarray *Program::create_ndarray_view(void *device_ptr, DataType type, const std::vector<int> &shape) {
+  auto array = std::make_unique<Ndarray>(this, device_ptr, type, shape);
+  auto *ptr = array.get();
+  ndarrays_.insert({ptr, std::move(array)});
+  return ptr;
+}
+
 void Program::delete_ndarray(Ndarray *ndarray) {
   // [Note] Ndarray memory deallocation Ndarray's memory allocation is managed by Quadrants and Python can control this
   // via Quadrants indirectly. For example, when an ndarray is GC-ed in Python, it signals Quadrants to free its memory
