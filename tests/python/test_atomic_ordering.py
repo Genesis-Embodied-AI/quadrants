@@ -33,6 +33,7 @@ def _kernel_ir_lines(tmp_path, kernel_name):
 
 
 def _rmw(lines, op):
+    # Find the requested atomic instruction and fail if code generation omitted it.
     pattern = re.compile(r"\batomicrmw (volatile )?" + op + r" ")
     found = [line for line in lines if pattern.search(line)]
     assert found, f"expected an `atomicrmw {op}` in the kernel IR"
@@ -42,6 +43,7 @@ def _rmw(lines, op):
 @test_utils.test(arch=qd.amdgpu, print_kernel_llvm_ir=True, offline_cache=False)
 def test_amdgpu_accumulating_atomics_are_monotonic(monkeypatch, tmp_path):
     # print_kernel_llvm_ir writes .ll dumps to the process CWD; isolate them.
+    # Check accumulation results and require relaxed, device-wide ordering in the generated IR.
     monkeypatch.chdir(tmp_path)
 
     n = 4096
@@ -62,6 +64,7 @@ def test_amdgpu_accumulating_atomics_are_monotonic(monkeypatch, tmp_path):
         lo_f: qd.types.ndarray(dtype=qd.f32, ndim=1),
         hi_f: qd.types.ndarray(dtype=qd.f32, ndim=1),
     ):
+        # Exercise augmented add/sub assignments and explicit integer and floating-point min/max.
         for i in range(n):
             hist_f[i % bins] += 1.0
             hist_i[i % bins] -= 2
@@ -92,6 +95,7 @@ def test_amdgpu_accumulating_atomics_are_monotonic(monkeypatch, tmp_path):
 
 @test_utils.test(arch=qd.amdgpu, print_kernel_llvm_ir=True, offline_cache=False)
 def test_amdgpu_exchange_cas_and_bitwise_atomics_are_monotonic(monkeypatch, tmp_path):
+    # Guard relaxed ordering for bitwise updates, exchange, and both success and failure of CAS.
     monkeypatch.chdir(tmp_path)
 
     flags = qd.ndarray(qd.i32, shape=5)
@@ -102,6 +106,7 @@ def test_amdgpu_exchange_cas_and_bitwise_atomics_are_monotonic(monkeypatch, tmp_
         flags: qd.types.ndarray(dtype=qd.i32, ndim=1),
         old: qd.types.ndarray(dtype=qd.i32, ndim=1),
     ):
+        # Exercise bitwise updates and capture the old values returned by exchange and CAS.
         for i in range(64):
             qd.atomic_or(flags[0], 1 << (i % 31))
             qd.atomic_and(flags[3], 7)
@@ -125,12 +130,14 @@ def test_amdgpu_exchange_cas_and_bitwise_atomics_are_monotonic(monkeypatch, tmp_
 @pytest.mark.parametrize("dtype", [qd.i32, qd.f16, qd.f32, qd.f64])
 @test_utils.test(arch=qd.amdgpu, print_kernel_llvm_ir=True, offline_cache=False)
 def test_amdgpu_cas_loops_are_monotonic(monkeypatch, tmp_path, dtype):
+    # Check that multiply uses relaxed CAS loops for integer and floating-point types, including f16.
     monkeypatch.chdir(tmp_path)
     values = qd.ndarray(dtype, shape=1)
     values.fill(1)
 
     @qd.kernel
     def ordering_multiply(values: qd.types.ndarray(dtype=dtype, ndim=1)):
+        # Multiply one shared value under contention to exercise CAS retries.
         for i in range(8):
             qd.atomic_mul(values[0], 2)
 
@@ -144,6 +151,7 @@ def test_amdgpu_cas_loops_are_monotonic(monkeypatch, tmp_path, dtype):
 @pytest.mark.parametrize("dtype", [qd.f32, qd.f64])
 @test_utils.test(arch=qd.amdgpu, print_kernel_llvm_ir=True, offline_cache=False)
 def test_amdgpu_float_exchange_is_monotonic(monkeypatch, tmp_path, dtype):
+    # Check floating-point exchange values and require relaxed ordering on its separate codegen path.
     monkeypatch.chdir(tmp_path)
     values = qd.ndarray(dtype, shape=1)
     old = qd.ndarray(dtype, shape=1)
@@ -153,6 +161,7 @@ def test_amdgpu_float_exchange_is_monotonic(monkeypatch, tmp_path, dtype):
         values: qd.types.ndarray(dtype=dtype, ndim=1),
         old: qd.types.ndarray(dtype=dtype, ndim=1),
     ):
+        # Exchange a floating-point value and retain the previous value for verification.
         old[0] = qd.atomic_exchange(values[0], 5)
 
     ordering_float_exchange(values, old)
@@ -169,6 +178,7 @@ def test_amdgpu_float_exchange_is_monotonic(monkeypatch, tmp_path, dtype):
     offline_cache=False,
 )
 def test_amdgpu_packed_atomic_add_is_monotonic(monkeypatch, tmp_path):
+    # Check relaxed CAS in packed-field helpers and verify that neighboring bits remain unchanged.
     monkeypatch.chdir(tmp_path)
     value = qd.field(qd.types.quant.int(16, False))
     neighbor = qd.field(qd.types.quant.int(16, False))
@@ -180,6 +190,7 @@ def test_amdgpu_packed_atomic_add_is_monotonic(monkeypatch, tmp_path):
 
     @qd.kernel
     def ordering_packed_add():
+        # Contend on one packed value while leaving the adjacent value untouched.
         for i in range(64):
             qd.atomic_add(value[None], 1)
 
