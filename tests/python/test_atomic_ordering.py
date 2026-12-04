@@ -95,7 +95,7 @@ def test_atomic_ordering(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, op: st
         # Parallel updates prevent serial atomic demotion; retain old values to avoid reduction helpers.
         for i in range(2):
             if qd.static(op == "cas"):
-                old[i] = qd.atomic_cas(values[i], qd.cast(3 * (1 - i), dtype), qd.cast(2, dtype))
+                old[i] = qd.atomic_cas(values[0], qd.cast(3, dtype), qd.cast(2, dtype))
             else:
                 old[i] = atomic_op(values[0], qd.cast(1 if qd.static(op == "sub") else 2, dtype))
 
@@ -111,7 +111,7 @@ def test_atomic_ordering(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, op: st
         "or": 3,
         "xor": 1,
         "exchange": 2,
-        "cas": 3,
+        "cas": 2,
     }
     np.testing.assert_array_equal(values.to_numpy(), [expected[op], 3])
     np.testing.assert_array_equal(np.sort(old.to_numpy()), sorted([3, intermediate[op]]))
@@ -157,5 +157,6 @@ def test_packed_atomic_add_ordering(monkeypatch: pytest.MonkeyPatch, tmp_path: P
     ordering_packed_add()
     assert value[None] == 64
     assert neighbor[None] == 17
-    lines = _read_kernel_ir_lines(tmp_path, "ordering_packed_add")
+    # The unoptimized dump keeps the packed-field CAS in its runtime helper.
+    lines = _read_kernel_ir_lines(tmp_path, "atomic_add_partial_bits_b32")
     _check_cas_ordering_in_llvm_ir(lines)
