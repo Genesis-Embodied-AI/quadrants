@@ -150,12 +150,30 @@ def test_native_upload_rejects_invalid_chunks():
         upload(dst.arr, np.zeros(4, dtype=np.float32), 0)
 
 
+@pytest.mark.parametrize("kind", ["scalar", "vector", "matrix"])
 @test_utils.test()
-def test_native_upload_from_strided_cpu_torch(monkeypatch):
+def test_native_upload_from_strided_cpu_torch(monkeypatch, kind):
+    from quadrants import _kernels
+
     torch = pytest.importorskip("torch")
-    source = torch.arange(63, dtype=torch.float32).reshape(7, 9).t().requires_grad_()
-    dst = qd.ndarray(qd.f32, shape=source.shape)
+    if kind == "scalar":
+        dst = qd.ndarray(qd.i32, shape=(9, 7))
+        components = ()
+    elif kind == "vector":
+        dst = qd.Vector.ndarray(3, qd.i32, shape=(9, 7))
+        components = (3,)
+    else:
+        dst = qd.Matrix.ndarray(2, 3, qd.i32, shape=(9, 7))
+        components = (2, 3)
+    shape = (7, 9) + components
+    source = torch.arange(int(np.prod(shape)), dtype=torch.float32).reshape(shape).transpose(0, 1).requires_grad_()
     monkeypatch.setattr(_ndarray_upload, "_UPLOAD_CHUNK_BYTES", 64)
+
+    def reject_bridge(*args, **kwargs):
+        raise AssertionError("CPU Torch upload must use the native host path")
+
+    monkeypatch.setattr(_kernels, "ext_arr_to_ndarray", reject_bridge)
+    monkeypatch.setattr(_kernels, "ext_arr_to_ndarray_matrix", reject_bridge)
     dst.from_torch(source)
     np.testing.assert_array_equal(dst.to_numpy(), source.detach().numpy())
 
