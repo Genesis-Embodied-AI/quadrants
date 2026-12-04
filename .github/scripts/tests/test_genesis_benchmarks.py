@@ -418,7 +418,10 @@ def test_bootstrap_requires_a_successful_main_wheel(tmp_path):
 #        v               v
 #     pr_head ------> wheel_commit (source commit for the PR wheel)
 #
-# pr_head contains the PR's own changes. wheel_commit combines them with the target branch at tested_base.
+# pr_head is the latest commit on the PR's own branch. It may lack changes added to the target branch since
+# the PR branched off. GitHub creates a temporary merge commit combining pr_head with tested_base; this is
+# wheel_commit. The wheel is compiled from that combined source, not directly from pr_head, so CI tests the
+# result of merging the PR into its target branch. This test models that temporary merge explicitly.
 # Parent order: stack has (feature, baseline); wheel_commit has (tested_base, pr_head).
 # later_main is created after wheel_commit and is not included in the wheel's ancestry.
 #
