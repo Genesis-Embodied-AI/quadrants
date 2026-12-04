@@ -277,7 +277,7 @@ def test_size_in_kernel():
     def count_iters(v: BufferView[qd.f32], c: qd.types.ndarray(qd.i32)):
         s = 0
         for i in range(v.size):
-            s += 1
+            qd.atomic_add(s, 1)
         c[0] = s
 
     count_iters(data[4:20], counter)

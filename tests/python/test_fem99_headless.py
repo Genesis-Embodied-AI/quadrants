@@ -13,7 +13,7 @@ visual explosion?) was never written down. Upstream taichi still carries the ide
 
 The critical atomic pattern in FEM99 is the scalar energy reduction under autodiff::
 
-    U[()] += V[i] * phi_i          # parallel over faces; becomes qd.atomic_add(f32)
+    qd.atomic_add(U[()], V[i] * phi_i)  # parallel over faces
     with qd.ad.Tape(loss=U): ...     # reverse scatter also uses float atomics into pos.grad
 
 This file ports that pattern headlessly and checks for the symptoms we can assert without a GUI: finite energy /
@@ -71,7 +71,7 @@ def _run_fem99(n_grid: int, n_frames: int, substeps: int, seed: int = 0):
             phi_i += lam / 2 * log_J_i**2
             phi[i] = phi_i
             # THE atomic float reduction that motivated the Metal native-float-atomic disable.
-            U[()] += V[i] * phi_i
+            qd.atomic_add(U[()], V[i] * phi_i)
 
     @qd.kernel
     def advance():
@@ -151,7 +151,7 @@ def test_fem99_headless_stays_finite():
 
 @test_utils.test(arch=[qd.cpu, qd.metal])
 def test_ad_scalar_atomic_reduce_matches_closed_form():
-    """Smaller, sharper check: the exact `loss[()] += x[i]**2` pattern (test_ad_atomic) on Metal.
+    """Smaller, sharper check: the exact `qd.atomic_add(loss[()], x[i]**2)` pattern (test_ad_atomic) on Metal.
 
     If native float atomics corrupt either the forward reduction or the reverse scatter, this fails.
     """
@@ -162,7 +162,7 @@ def test_ad_scalar_atomic_reduce_matches_closed_form():
     @qd.kernel
     def func():
         for i in x:
-            loss[()] += x[i] ** 2
+            qd.atomic_add(loss[()], x[i] ** 2)
 
     for i in range(N):
         x[i] = float(i) * 0.1

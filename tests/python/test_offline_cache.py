@@ -138,7 +138,7 @@ def func_mul(lo: qd.i32, hi: qd.i32) -> qd.i32:
 def kernel4(lo: qd.i32, hi: qd.i32, n: qd.i32) -> qd.i32:
     res = 0
     for i in range(n):
-        res += func_sum(lo, hi)
+        qd.atomic_add(res, func_sum(lo, hi))
     return res
 
 
@@ -303,7 +303,7 @@ def test_max_reducer_registry_seeded_on_offline_cache_reload(curr_arch):
                 n = a[i]
                 for _ in range(n):
                     v = v * 0.95 + 0.01
-                y[()] += v
+                qd.atomic_add(y[()], v)
 
         a = qd.ndarray(qd.i32, shape=(N,))
         a.from_numpy(np.array([2, 3, 1, 2], dtype=np.int32))
@@ -361,9 +361,9 @@ def test_multiple_ib_with_offline_cache(curr_arch):
         def compute_y():
             for j in range(2):
                 for i in range(3):
-                    y[()] += x[()]
+                    qd.atomic_add(y[()], x[()])
                 for i in range(3):
-                    y[()] += x[()]
+                    qd.atomic_add(y[()], x[()])
 
         x[()] = 1.0
         with qd.ad.Tape(y):
@@ -562,7 +562,7 @@ def test_offline_cache_with_changing_compile_config(curr_arch):
         b = 200
         c = 0
         for i in range(b):
-            c += i
+            qd.atomic_add(c, i)
 
     assert added_files() == expected_num_cache_files()
     qd.init(

@@ -730,7 +730,7 @@ def test_local_matrix_indexing_ops():
         for i in range(3):
             for j in range(3):
                 mat[i, j] = 10
-                s += mat[i, j]
+                qd.atomic_add(s, mat[i, j])
         return s
 
     f = qd.field(qd.i32, shape=(3, 3))
@@ -1407,7 +1407,7 @@ def test_matrix_loop_unique():
     @qd.kernel
     def init():
         for u in F_x:
-            F_x[u][1] += 1.0
+            qd.atomic_add(F_x[u][1], 1.0)
 
     init()
 

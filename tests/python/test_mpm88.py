@@ -52,7 +52,7 @@ def test_mpm88():
                 bound = 3
                 inv_m = 1 / grid_m[i, j]
                 grid_v[i, j] = inv_m * grid_v[i, j]
-                grid_v[i, j][1] -= dt * 9.8
+                qd.atomic_sub(grid_v[i, j][1], dt * 9.8)
                 if i < bound and grid_v[i, j][0] < 0:
                     grid_v[i, j][0] = 0
                 if i > n_grid - bound and grid_v[i, j][0] > 0:
@@ -156,7 +156,7 @@ def test_mpm88_numpy_and_ndarray():
                 bound = 3
                 inv_m = 1 / grid_m[i, j]
                 grid_v[i, j] = inv_m * grid_v[i, j]
-                grid_v[i, j][1] -= dt * 9.8
+                qd.atomic_sub(grid_v[i, j][1], dt * 9.8)
                 if i < bound and grid_v[i, j][0] < 0:
                     grid_v[i, j][0] = 0
                 if i > n_grid - bound and grid_v[i, j][0] > 0:

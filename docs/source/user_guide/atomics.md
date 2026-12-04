@@ -2,6 +2,8 @@
 
 Atomic read-modify-write operations on a single memory location. Atomics guarantee **sequentially consistent (SC) ordering on CPU** and **relaxed ordering on GPU**; see [memory ordering](#memory-ordering). For cooperative operations across threads see the `qd.simt.block.*`, `qd.simt.subgroup.*`, and `qd.simt.grid.*` namespaces. Bit-counting helpers on integer registers (`qd.math.popcnt`, `qd.math.clz`) are documented in [math](math.md).
 
+Augmented assignments (`+=`, `-=`, `&=`, `|=`, `^=`) are non-atomic. Use the explicit functions below for concurrent updates, including reductions across parallel loop iterations. See the [migration guide](migrating_From_quadrants.md#augmented-assignments-are-non-atomic).
+
 The companion read-side primitive `qd.volatile_load(target)` is documented at the end of this page (`### qd.volatile_load(target)`); it pairs with atomic stores in producer / consumer patterns where the reader must observe every update from another thread or block, and is the recommended approach for spin-wait loops.
 
 ## What's available
@@ -196,7 +198,7 @@ Neither makes threads wait for one another; that requires a *thread barrier*.
 
 ### Guaranteed ordering
 
-The API guarantees **SC on CPU and relaxed ordering on all GPUs**, including [augmented assignments such as `+=` that become atomics](quirks.md#augmented-assigns-are-atomic). GPU code must use explicit synchronization when publishing other data through an atomic flag or counter.
+Explicit atomic calls guarantee **SC on CPU and relaxed ordering on all GPUs**. [Augmented assignments such as `+=` are non-atomic](migrating_From_quadrants.md#augmented-assignments-are-non-atomic) and provide no atomic ordering guarantees. GPU code must use explicit synchronization when publishing other data through an atomic flag or counter.
 
 ### Publishing other data
 

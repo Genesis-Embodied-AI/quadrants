@@ -84,15 +84,15 @@ def test_implicit_fem():
         H = -F_W[c] * P @ F_B[c].transpose()
         for i in qd.static(range(3)):
             force = qd.Vector([H[j, i] for j in range(3)])
-            F_f[verts[i]] += force
-            F_f[verts[3]] -= force
+            qd.atomic_add(F_f[verts[i]], force)
+            qd.atomic_sub(F_f[verts[3]], force)
 
     @qd.kernel
     def get_force():
         for c in F_vertices:
             get_force_func(c, F_vertices[c])
         for u in F_f:
-            F_f[u].y -= 9.8 * F_m[u]
+            qd.atomic_sub(F_f[u].y, 9.8 * F_m[u])
 
     @qd.kernel
     def matmul_cell(ret: qd.Template, vel: qd.Template):
@@ -116,7 +116,7 @@ def test_implicit_fem():
                     for i in range(3):
                         for j in range(3):
                             tmp = vel[verts[i]][j] - vel[verts[3]][j]
-                            ret[verts[u]][d] += -(dt**2) * dH[j, i] * tmp
+                            qd.atomic_add(ret[verts[u]][d], -(dt**2) * dH[j, i] * tmp)
 
     @qd.kernel
     def add(ans: qd.Template, a: qd.Template, k: qd.f32, b: qd.Template):
@@ -127,7 +127,7 @@ def test_implicit_fem():
     def dot(a: qd.Template, b: qd.Template) -> qd.f32:
         ans = 0.0
         for i in a:
-            ans += a[i].dot(b[i])
+            qd.atomic_add(ans, a[i].dot(b[i]))
         return ans
 
     F_b = qd.Vector.field(3, dtype=qd.f32, shape=n_verts)
@@ -243,7 +243,7 @@ def test_implicit_fem():
             F_B[c] = F.inverse()
             F_W[c] = qd.abs(F.determinant()) / 6
             for i in range(4):
-                F_m[F_vertices[c][i]] += F_W[c] / 4 * density
+                qd.atomic_add(F_m[F_vertices[c][i]], F_W[c] / 4 * density)
         # for u in F_x:
         #    F_x[u].y += 1.0
 

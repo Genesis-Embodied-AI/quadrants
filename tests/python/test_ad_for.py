@@ -165,10 +165,10 @@ def test_ad_fibonacci_index():
             q = 1
             for j in range(5):
                 p, q = q, p + q
-                b[q] += a[q]
+                qd.atomic_add(b[q], a[q])
 
         for i in range(M):
-            f[()] += b[i]
+            qd.atomic_add(f[()], b[i])
 
     f.grad[()] = 1
     a.fill(1)
@@ -194,11 +194,11 @@ def test_ad_global_ptr():
         for i in range(N):
             p = 0
             for j in range(N):
-                b[i] += a[p] ** 2
+                qd.atomic_add(b[i], a[p] ** 2)
                 p += 1
 
         for i in range(N):
-            f[()] += b[i]
+            qd.atomic_add(f[()], b[i])
 
     f.grad[()] = 1
     for i in range(N):
@@ -427,9 +427,9 @@ def test_mixed_inner_loops():
     @qd.kernel
     def mixed_inner_loops():
         for i in arr:
-            loss[()] += qd.sin(x[()])
+            qd.atomic_add(loss[()], qd.sin(x[()]))
             for j in range(2):
-                loss[()] += qd.sin(x[()]) + 1.0
+                qd.atomic_add(loss[()], qd.sin(x[()]) + 1.0)
 
     loss.grad[()] = 1.0
     x[()] = 0.0
@@ -449,9 +449,9 @@ def test_mixed_inner_loops_tape():
     @qd.kernel
     def mixed_inner_loops_tape():
         for i in arr:
-            loss[()] += qd.sin(x[()])
+            qd.atomic_add(loss[()], qd.sin(x[()]))
             for j in range(2):
-                loss[()] += qd.sin(x[()]) + 1.0
+                qd.atomic_add(loss[()], qd.sin(x[()]) + 1.0)
 
     x[()] = 0.0
     with qd.ad.Tape(loss=loss):
@@ -476,7 +476,7 @@ def test_inner_loops_local_variable_fixed_stack_size_tape():
                 for k in range(3):
                     s += qd.sin(x[()]) + 1.0
                     t += qd.sin(x[()])
-                loss[()] += s + t
+                qd.atomic_add(loss[()], s + t)
 
     x[()] = 0.0
     with qd.ad.Tape(loss=loss):
@@ -501,7 +501,7 @@ def test_inner_loops_local_variable_fixed_stack_size_kernel_grad():
                 for k in range(3):
                     s += qd.sin(x[()]) + 1.0
                     t += qd.sin(x[()])
-                loss[()] += s + t
+                qd.atomic_add(loss[()], s + t)
 
     loss.grad[()] = 1.0
     x[()] = 0.0
@@ -527,7 +527,7 @@ def test_inner_loops_local_variable_adaptive_stack_size_tape():
                 for k in range(3):
                     s += qd.sin(x[()]) + 1.0
                     t += qd.sin(x[()])
-                loss[()] += s + t
+                qd.atomic_add(loss[()], s + t)
 
     x[()] = 0.0
     with qd.ad.Tape(loss=loss):
@@ -552,7 +552,7 @@ def test_inner_loops_local_variable_adaptive_stack_size_kernel_grad():
                 for k in range(3):
                     s += qd.sin(x[()]) + 1.0
                     t += qd.sin(x[()])
-                loss[()] += s + t
+                qd.atomic_add(loss[()], s + t)
 
     loss.grad[()] = 1.0
     x[()] = 0.0
@@ -579,8 +579,8 @@ def test_more_inner_loops_local_variable_adaptive_stack_size_tape():
                     s += qd.sin(x[()]) + 1.0
                     for l in range(2):
                         u += qd.sin(x[()])
-                    loss[()] += u
-                loss[()] += s
+                    qd.atomic_add(loss[()], u)
+                qd.atomic_add(loss[()], s)
 
     x[()] = 0.0
     with qd.ad.Tape(loss=loss):
@@ -606,8 +606,8 @@ def test_more_inner_loops_local_variable_fixed_stack_size_tape():
                     s += qd.sin(x[()]) + 1.0
                     for l in range(2):
                         u += qd.sin(x[()])
-                    loss[()] += u
-                loss[()] += s
+                    qd.atomic_add(loss[()], u)
+                qd.atomic_add(loss[()], s)
 
     x[()] = 0.0
     with qd.ad.Tape(loss=loss):
@@ -626,17 +626,17 @@ def test_stacked_inner_loops_local_variable_fixed_stack_size_kernel_grad():
     @qd.kernel
     def test_stacked_inner_loops_local_variable():
         for i in arr:
-            loss[()] += qd.sin(x[()])
+            qd.atomic_add(loss[()], qd.sin(x[()]))
             for j in range(3):
                 s = 0.0
                 for k in range(3):
                     s += qd.sin(x[()]) + 1.0
-                loss[()] += s
+                qd.atomic_add(loss[()], s)
             for j in range(3):
                 s = 0.0
                 for k in range(3):
                     s += qd.sin(x[()]) + 1.0
-                loss[()] += s
+                qd.atomic_add(loss[()], s)
 
     loss.grad[()] = 1.0
     x[()] = 0.0
@@ -656,18 +656,18 @@ def test_stacked_mixed_ib_and_non_ib_inner_loops_local_variable_fixed_stack_size
     @qd.kernel
     def test_stacked_mixed_ib_and_non_ib_inner_loops_local_variable():
         for i in arr:
-            loss[()] += qd.sin(x[()])
+            qd.atomic_add(loss[()], qd.sin(x[()]))
             for j in range(3):
                 for k in range(3):
-                    loss[()] += qd.sin(x[()]) + 1.0
+                    qd.atomic_add(loss[()], qd.sin(x[()]) + 1.0)
             for j in range(3):
                 s = 0.0
                 for k in range(3):
                     s += qd.sin(x[()]) + 1.0
-                loss[()] += s
+                qd.atomic_add(loss[()], s)
             for j in range(3):
                 for k in range(3):
-                    loss[()] += qd.sin(x[()]) + 1.0
+                    qd.atomic_add(loss[()], qd.sin(x[()]) + 1.0)
 
     loss.grad[()] = 1.0
     x[()] = 0.0
@@ -687,17 +687,17 @@ def test_stacked_inner_loops_local_variable_adaptive_stack_size_kernel_grad():
     @qd.kernel
     def test_stacked_inner_loops_local_variable():
         for i in arr:
-            loss[()] += qd.sin(x[()])
+            qd.atomic_add(loss[()], qd.sin(x[()]))
             for j in range(3):
                 s = 0.0
                 for k in range(3):
                     s += qd.sin(x[()]) + 1.0
-                loss[()] += s
+                qd.atomic_add(loss[()], s)
             for j in range(3):
                 s = 0.0
                 for k in range(3):
                     s += qd.sin(x[()]) + 1.0
-                loss[()] += s
+                qd.atomic_add(loss[()], s)
 
     loss.grad[()] = 1.0
     x[()] = 0.0
@@ -717,18 +717,18 @@ def test_stacked_mixed_ib_and_non_ib_inner_loops_local_variable_adaptive_stack_s
     @qd.kernel
     def test_stacked_mixed_ib_and_non_ib_inner_loops_local_variable():
         for i in arr:
-            loss[()] += qd.sin(x[()])
+            qd.atomic_add(loss[()], qd.sin(x[()]))
             for j in range(3):
                 for k in range(3):
-                    loss[()] += qd.sin(x[()]) + 1.0
+                    qd.atomic_add(loss[()], qd.sin(x[()]) + 1.0)
             for j in range(3):
                 s = 0.0
                 for k in range(3):
                     s += qd.sin(x[()]) + 1.0
-                loss[()] += s
+                qd.atomic_add(loss[()], s)
             for j in range(3):
                 for k in range(3):
-                    loss[()] += qd.sin(x[()]) + 1.0
+                    qd.atomic_add(loss[()], qd.sin(x[()]) + 1.0)
 
     loss.grad[()] = 1.0
     x[()] = 0.0
@@ -750,7 +750,7 @@ def test_large_for_loops_adaptive_stack_size():
         for i in range(5):
             for j in range(2000):
                 for k in range(1000):
-                    loss[()] += qd.sin(x[()]) + 1.0
+                    qd.atomic_add(loss[()], qd.sin(x[()]) + 1.0)
 
     with qd.ad.Tape(loss=loss):
         test_large_loop()
@@ -770,7 +770,7 @@ def test_large_for_loops_fixed_stack_size():
         for i in range(5):
             for j in range(2000):
                 for k in range(1000):
-                    loss[()] += qd.sin(x[()]) + 1.0
+                    qd.atomic_add(loss[()], qd.sin(x[()]) + 1.0)
 
     with qd.ad.Tape(loss=loss):
         test_large_loop()
@@ -788,9 +788,9 @@ def test_multiple_ib():
     def compute_y():
         for j in range(2):
             for i in range(3):
-                y[()] += x[()]
+                qd.atomic_add(y[()], x[()])
             for i in range(3):
-                y[()] += x[()]
+                qd.atomic_add(y[()], x[()])
 
     x[()] = 1.0
     with qd.ad.Tape(y):
@@ -809,14 +809,14 @@ def test_multiple_ib_multiple_outermost():
     def compute_y():
         for j in range(2):
             for i in range(3):
-                y[()] += x[()]
+                qd.atomic_add(y[()], x[()])
             for i in range(3):
-                y[()] += x[()]
+                qd.atomic_add(y[()], x[()])
         for j in range(2):
             for i in range(3):
-                y[()] += x[()]
+                qd.atomic_add(y[()], x[()])
             for i in range(3):
-                y[()] += x[()]
+                qd.atomic_add(y[()], x[()])
 
     x[()] = 1.0
     with qd.ad.Tape(y):
@@ -835,16 +835,16 @@ def test_multiple_ib_multiple_outermost_mixed():
     def compute_y():
         for j in range(2):
             for i in range(3):
-                y[()] += x[()]
+                qd.atomic_add(y[()], x[()])
             for i in range(3):
-                y[()] += x[()]
+                qd.atomic_add(y[()], x[()])
         for j in range(2):
             for i in range(3):
-                y[()] += x[()]
+                qd.atomic_add(y[()], x[()])
             for i in range(3):
-                y[()] += x[()]
+                qd.atomic_add(y[()], x[()])
                 for ii in range(3):
-                    y[()] += x[()]
+                    qd.atomic_add(y[()], x[()])
 
     x[()] = 1.0
     with qd.ad.Tape(y):
@@ -863,13 +863,13 @@ def test_multiple_ib_mixed():
     def compute_y():
         for j in range(2):
             for i in range(3):
-                y[()] += x[()]
+                qd.atomic_add(y[()], x[()])
             for i in range(3):
-                y[()] += x[()]
+                qd.atomic_add(y[()], x[()])
                 for k in range(2):
-                    y[()] += x[()]
+                    qd.atomic_add(y[()], x[()])
             for i in range(3):
-                y[()] += x[()]
+                qd.atomic_add(y[()], x[()])
 
     x[()] = 1.0
     with qd.ad.Tape(y):
@@ -888,14 +888,14 @@ def test_multiple_ib_deeper():
     def compute_y():
         for j in range(2):
             for i in range(3):
-                y[()] += x[()]
+                qd.atomic_add(y[()], x[()])
             for i in range(3):
                 for ii in range(2):
-                    y[()] += x[()]
+                    qd.atomic_add(y[()], x[()])
             for i in range(3):
                 for ii in range(2):
                     for iii in range(2):
-                        y[()] += x[()]
+                        qd.atomic_add(y[()], x[()])
 
     x[()] = 1.0
     with qd.ad.Tape(y):
@@ -915,14 +915,14 @@ def test_multiple_ib_deeper_non_scalar():
     def compute_y():
         for j in range(N):
             for i in range(j):
-                y[j] += x[j]
+                qd.atomic_add(y[j], x[j])
             for i in range(3):
                 for ii in range(j):
-                    y[j] += x[j]
+                    qd.atomic_add(y[j], x[j])
             for i in range(3):
                 for ii in range(2):
                     for iii in range(j):
-                        y[j] += x[j]
+                        qd.atomic_add(y[j], x[j])
 
     x.fill(1.0)
     for i in range(N):
@@ -943,18 +943,18 @@ def test_multiple_ib_inner_mixed():
     def compute_y():
         for j in range(2):
             for i in range(3):
-                y[()] += x[()]
+                qd.atomic_add(y[()], x[()])
             for i in range(3):
                 for ii in range(2):
-                    y[()] += x[()]
+                    qd.atomic_add(y[()], x[()])
                 for iii in range(2):
-                    y[()] += x[()]
+                    qd.atomic_add(y[()], x[()])
                     for iiii in range(2):
-                        y[()] += x[()]
+                        qd.atomic_add(y[()], x[()])
             for i in range(3):
                 for ii in range(2):
                     for iii in range(2):
-                        y[()] += x[()]
+                        qd.atomic_add(y[()], x[()])
 
     x[()] = 1.0
     with qd.ad.Tape(y):
@@ -976,7 +976,7 @@ def test_ib_global_load():
         for i in range(N):
             val = a[i]
             for j in range(b[i]):
-                p[i] += i
+                qd.atomic_add(p[i], i)
             p[i] = val * i
 
     for i in range(N):
@@ -1012,7 +1012,7 @@ def test_for_loop_index():
             x_sum = 0.0
             for j in range(M):
                 x_sum += x[i, j]
-            loss[()] += qd.exp(x_sum)
+            qd.atomic_add(loss[()], qd.exp(x_sum))
 
     @qd.kernel
     def compute_grad():
@@ -1065,10 +1065,10 @@ def test_ad_sibling_for_loops_with_dynamic_trip_count_between_them():
     def compute():
         for i in y:
             for _ in range(2):
-                loss[()] += y[i]
+                qd.atomic_add(loss[()], y[i])
             t = trip[i]
             for _ in range(t):
-                loss[()] += y[i] * 0.1
+                qd.atomic_add(loss[()], y[i] * 0.1)
 
     for i in range(n):
         y[i] = 1.0
@@ -1109,10 +1109,10 @@ def test_ad_sibling_for_loops_with_body_use_of_between_stmt():
     def compute():
         for i in y:
             for _ in range(2):
-                loss[()] += y[i]
+                qd.atomic_add(loss[()], y[i])
             s = scale[i]
             for _ in range(3):
-                loss[()] += y[i] * s
+                qd.atomic_add(loss[()], y[i] * s)
 
     for i in range(n):
         y[i] = 1.0

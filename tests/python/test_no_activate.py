@@ -21,7 +21,7 @@ def test_no_activate():
     def func():
         qd.no_activate(d)
         for i in range(n // 2):
-            x[i * 2 + 1] += 1
+            qd.atomic_add(x[i * 2 + 1], 1)
 
     initialize()
 
