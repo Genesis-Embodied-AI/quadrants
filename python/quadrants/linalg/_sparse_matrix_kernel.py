@@ -79,18 +79,18 @@ def _dtype(array):
         return array.get_type().element_type
     if isinstance(array, ScalarField):
         return array.dtype
-    raise QuadrantsTypeError("SparseMatrix.matmul requires scalar tensors")
+    raise QuadrantsTypeError("qd.matmul requires scalar tensors")
 
 
 def _validate(values, x, out):
     dtype = _dtype(values)
     if dtype not in (f32, f64) or _dtype(x) != dtype or _dtype(out) != dtype:
-        raise QuadrantsTypeError("SparseMatrix.matmul: matrix, input, and output must have the same f32 or f64 dtype")
+        raise QuadrantsTypeError("qd.matmul: matrix, input, and output must have the same f32 or f64 dtype")
     if len(x.shape) not in (1, 2) or len(out.shape) != len(x.shape):
-        raise QuadrantsTypeError("SparseMatrix.matmul: input and output must both have rank 1 or both have rank 2")
+        raise QuadrantsTypeError("qd.matmul: input and output must both have rank 1 or both have rank 2")
     context = get_runtime()._current_kernel_compile_context
     if context.current_kernel.autodiff_mode != _qd_core.AutodiffMode.NONE:
-        raise QuadrantsSyntaxError("SparseMatrix.matmul supports forward execution only")
+        raise QuadrantsSyntaxError("qd.matmul supports forward execution only")
     return dtype
 
 
@@ -120,4 +120,4 @@ def sparse_matmul(matrix: _KernelSparseMatrix, x: Tensor, out: Tensor):
         else:
             out[row, column] = total
     if static(current_cfg().debug):
-        assert valid, "SparseMatrix.matmul: incompatible input or output shape"
+        assert valid, "qd.matmul: incompatible input or output shape"

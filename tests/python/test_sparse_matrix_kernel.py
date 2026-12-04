@@ -53,7 +53,7 @@ def test_native_matrix_kernel_sequence(width, storage_format, use_field):
 
     @qd.kernel(fastcache=True)
     def run(a: qd.linalg.SparseMatrix, b: qd.Tensor, out: qd.Tensor, result: qd.Tensor):
-        a.matmul(b, out=out)
+        qd.matmul(a, b, out=out)
         for I in qd.grouped(result):
             result[I] = out[I] + 1
 
@@ -77,7 +77,7 @@ def test_native_matrix_kernel_refresh_after_edits():
 
     @qd.kernel(fastcache=True)
     def run(matrix: qd.linalg.SparseMatrix, x: qd.Tensor, y: qd.Tensor):
-        matrix.matmul(x, out=y)
+        qd.matmul(matrix, x, out=y)
 
     run(a, x, y)
     np.testing.assert_allclose(y.to_numpy(), [1, 2, 3])
@@ -110,7 +110,7 @@ def test_native_matrix_kernel_f64_arithmetic_result():
 
     @qd.kernel
     def run(a: qd.linalg.SparseMatrix, x: qd.Tensor, y: qd.Tensor):
-        a.matmul(x, out=y)
+        qd.matmul(a, x, out=y)
 
     run(a, x, y)
     np.testing.assert_allclose(y.to_numpy(), [2.00000000002, -14], rtol=1e-13)
@@ -126,7 +126,7 @@ def test_native_empty_matrix_kernel():
 
     @qd.kernel
     def run(a: qd.linalg.SparseMatrix, x: qd.Tensor, y: qd.Tensor):
-        a.matmul(x, out=y)
+        qd.matmul(a, x, out=y)
 
     run(a, x, y)
     np.testing.assert_array_equal(y.to_numpy(), np.zeros(3))
@@ -141,7 +141,7 @@ def test_native_matrix_kernel_bad_type(bad_dtype):
 
     @qd.kernel
     def run(a: qd.linalg.SparseMatrix, x: qd.Tensor, y: qd.Tensor):
-        a.matmul(x, out=y)
+        qd.matmul(a, x, out=y)
 
     with pytest.raises(qd.QuadrantsTypeError, match="same f32 or f64 dtype|rank 1"):
         run(a, x, y)
@@ -155,7 +155,7 @@ def test_native_matrix_kernel_bad_shape():
 
     @qd.kernel
     def run(a: qd.linalg.SparseMatrix, x: qd.Tensor, y: qd.Tensor):
-        a.matmul(x, out=y)
+        qd.matmul(a, x, out=y)
 
     with pytest.raises(qd.QuadrantsAssertionError, match="incompatible input or output shape"):
         run(a, x, y)
@@ -178,7 +178,7 @@ def test_cuda_kernel_views_share_native_storage():
 
     @qd.kernel
     def run(a: qd.linalg.SparseMatrix, x: qd.Tensor, y: qd.Tensor):
-        a.matmul(x, out=y)
+        qd.matmul(a, x, out=y)
 
     run(a, x, y)
     np.testing.assert_array_equal(y.to_numpy(), [2, 3])
@@ -210,7 +210,7 @@ def test_device_assembly_without_host_staging(layout, monkeypatch):
 
     @qd.kernel(fastcache=True)
     def run(a: qd.linalg.SparseMatrix, x: qd.Tensor, y: qd.Tensor):
-        a.matmul(x, out=y)
+        qd.matmul(a, x, out=y)
 
     def reject_host_copy(*args, **kwargs):
         raise AssertionError("device sparse assembly/multiplication must not stage through numpy")

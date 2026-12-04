@@ -5,12 +5,12 @@
 ```python
 @qd.kernel
 def apply(A: qd.linalg.SparseMatrix, x: qd.Tensor, y: qd.Tensor):
-    A.matmul(x, out=y)
+    qd.matmul(A, x, out=y)
     for i, j in y:
         y[i, j] += 1.0
 ```
 
-`A.matmul(x, out=y)` writes directly into `y` on the selected device. It does not allocate an output or return a
+`qd.matmul(A, x, out=y)` writes directly into `y` on the selected device. It does not allocate an output or return a
 temporary. Call it at kernel top level, not inside a parallel loop. Existing Python-side `A @ x` retains its native
 CPU/CUDA behavior. The kernel implementation is written in Quadrants; it does not call cuSPARSE or execute the
 multiplication on the host.

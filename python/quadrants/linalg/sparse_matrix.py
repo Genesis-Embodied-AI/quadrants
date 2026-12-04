@@ -6,17 +6,14 @@ from functools import reduce
 import numpy as np
 
 from quadrants._lib import core as _qd_core
-from quadrants._tensor_wrapper import Tensor
 from quadrants.lang._ndarray import Ndarray, ScalarNdarray
 from quadrants.lang.exception import QuadrantsRuntimeError
 from quadrants.lang.field import Field
 from quadrants.lang.impl import get_runtime
-from quadrants.lang.kernel_impl import func
 from quadrants.linalg._sparse_matrix_device import _DeviceSparseMatrix
 from quadrants.linalg._sparse_matrix_kernel import (
     _KernelSparseMatrix,
     make_kernel_matrix,
-    sparse_matmul,
 )
 from quadrants.types import f32
 
@@ -56,11 +53,6 @@ class SparseMatrix:
         if self._kernel_cache is None:
             self._kernel_cache = make_kernel_matrix(self.matrix)
         return self._kernel_cache
-
-    @func(requires_top_level=True)
-    def matmul(self, x: Tensor, out: Tensor):
-        """Multiply into an existing tensor at kernel top level. Input and output must not overlap."""
-        sparse_matmul(self._kernel_data, x, out)
 
     def __iadd__(self, other):
         """Addition operation for sparse matrix.
@@ -181,7 +173,7 @@ class SparseMatrix:
             return self.matrix.mat_vec_mul(other)
         if isinstance(other, Ndarray):
             if get_runtime().prog.config().arch not in (_qd_core.Arch.x64, _qd_core.Arch.arm64, _qd_core.Arch.cuda):
-                raise QuadrantsRuntimeError("Use SparseMatrix.matmul inside a kernel on this backend")
+                raise QuadrantsRuntimeError("Use qd.matmul inside a kernel on this backend")
             if self.m != other.shape[0]:
                 raise QuadrantsRuntimeError(
                     f"Dimension mismatch between sparse matrix ({self.n}, {self.m}) and vector ({other.shape})"
