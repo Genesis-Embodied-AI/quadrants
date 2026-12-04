@@ -2,18 +2,20 @@
 
 import glob
 import re
+from pathlib import Path
 
 import numpy as np
 import pytest
 
 import quadrants as qd
+from quadrants._lib.core import DataType
 
 from tests.helpers import test_utils
 
 _DEFINE = re.compile(r"^define .*@([\w.$]+)\(")
 
 
-def _kernel_ir_lines(tmp_path, kernel_name):
+def _read_kernel_ir_lines(tmp_path: Path, kernel_name: str) -> list[str]:
     # Read kernel functions from backend IR dumps; CPU codegen emits only the generic dump.
     arch = qd.lang.impl.current_cfg().arch
     backend = "generic" if arch == qd.cpu else "cuda" if arch == qd.cuda else "amdgpu"
@@ -33,7 +35,7 @@ def _kernel_ir_lines(tmp_path, kernel_name):
     return lines
 
 
-def _rmw(lines, op):
+def _rmw(lines: list[str], op: str) -> list[str]:
     # Find the requested atomic instruction and fail if code generation omitted it.
     pattern = re.compile(r"\batomicrmw (volatile )?" + op + r" ")
     found = [line for line in lines if pattern.search(line)]
@@ -41,12 +43,12 @@ def _rmw(lines, op):
     return found
 
 
-def _expected_ordering():
+def _expected_ordering() -> str:
     # CPU retains SC ordering; both LLVM GPU backends use relaxed ordering.
     return "seq_cst" if qd.lang.impl.current_cfg().arch == qd.cpu else "monotonic"
 
 
-def _assert_cas_ordering(lines):
+def _assert_cas_ordering(lines: list[str]) -> None:
     # Check both success and failure ordering, requiring at least one CAS instruction.
     ordering = _expected_ordering()
     cas = [line for line in lines if re.search(r"\bcmpxchg ", line)]
@@ -54,7 +56,7 @@ def _assert_cas_ordering(lines):
 
 
 @test_utils.test(arch=[qd.cpu, qd.cuda, qd.amdgpu], print_kernel_llvm_ir=True, offline_cache=False)
-def test_accumulating_atomic_ordering(monkeypatch, tmp_path):
+def test_accumulating_atomic_ordering(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     # Check native accumulation paths on every LLVM backend, including CPU's SC guarantee.
     monkeypatch.chdir(tmp_path)
     ints = qd.ndarray(qd.i32, shape=4)
@@ -70,7 +72,7 @@ def test_accumulating_atomic_ordering(monkeypatch, tmp_path):
         floats: qd.types.ndarray(dtype=qd.f32, ndim=1),
         old_i: qd.types.ndarray(dtype=qd.i32, ndim=1),
         old_f: qd.types.ndarray(dtype=qd.f32, ndim=1),
-    ):
+    ) -> None:
         # Retain old values to exercise direct atomics instead of optimized reduction helpers.
         old_i[0] = qd.atomic_add(ints[0], 2)
         old_i[1] = qd.atomic_sub(ints[1], 2)
@@ -85,7 +87,7 @@ def test_accumulating_atomic_ordering(monkeypatch, tmp_path):
     np.testing.assert_array_equal(floats.to_numpy(), [5, 1, 7])
     np.testing.assert_array_equal(old_i.to_numpy(), [3] * 4)
     np.testing.assert_array_equal(old_f.to_numpy(), [3] * 3)
-    lines = _kernel_ir_lines(tmp_path, "ordering_accumulate")
+    lines = _read_kernel_ir_lines(tmp_path, "ordering_accumulate")
     for op in ("add", "min", "max", "fadd", "fmin", "fmax"):
         for line in _rmw(lines, op):
             assert f" {_expected_ordering()}" in line, line
@@ -94,7 +96,7 @@ def test_accumulating_atomic_ordering(monkeypatch, tmp_path):
 
 
 @test_utils.test(arch=[qd.cpu, qd.cuda, qd.amdgpu], print_kernel_llvm_ir=True, offline_cache=False)
-def test_non_accumulating_atomic_ordering(monkeypatch, tmp_path):
+def test_non_accumulating_atomic_ordering(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     # Check bitwise, exchange, and CAS ordering on each backend while verifying returned values.
     monkeypatch.chdir(tmp_path)
     values = qd.ndarray(qd.i32, shape=6)
@@ -108,7 +110,7 @@ def test_non_accumulating_atomic_ordering(monkeypatch, tmp_path):
         values: qd.types.ndarray(dtype=qd.i32, ndim=1),
         old: qd.types.ndarray(dtype=qd.i32, ndim=1),
         floats: qd.types.ndarray(dtype=qd.f64, ndim=1),
-    ):
+    ) -> None:
         # Retain atomic results so these operations exercise direct codegen instead of reduction helpers.
         old[0] = qd.atomic_and(values[0], 1)
         old[1] = qd.atomic_or(values[1], 4)
@@ -122,7 +124,7 @@ def test_non_accumulating_atomic_ordering(monkeypatch, tmp_path):
     np.testing.assert_array_equal(values.to_numpy(), [1, 7, 2, 5, 7, 6])
     np.testing.assert_array_equal(old.to_numpy(), [3] * 6)
     np.testing.assert_array_equal(floats.to_numpy(), [5, 3])
-    lines = _kernel_ir_lines(tmp_path, "ordering_bitwise_and_cas")
+    lines = _read_kernel_ir_lines(tmp_path, "ordering_bitwise_and_cas")
     for op in ("and", "or", "xor", "xchg"):
         for line in _rmw(lines, op):
             assert f" {_expected_ordering()}" in line, line
@@ -131,27 +133,27 @@ def test_non_accumulating_atomic_ordering(monkeypatch, tmp_path):
 
 @pytest.mark.parametrize("dtype", [qd.i32, qd.f16, qd.f32, qd.f64])
 @test_utils.test(arch=[qd.cpu, qd.cuda, qd.amdgpu], print_kernel_llvm_ir=True, offline_cache=False)
-def test_cas_loop_ordering(monkeypatch, tmp_path, dtype):
+def test_cas_loop_ordering(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, dtype: DataType) -> None:
     # Check multiply CAS ordering for integer and floating-point types, including f16.
     monkeypatch.chdir(tmp_path)
     values = qd.ndarray(dtype, shape=1)
     values.fill(1)
 
     @qd.kernel
-    def ordering_multiply(values: qd.types.ndarray(dtype=dtype, ndim=1)):
+    def ordering_multiply(values: qd.types.ndarray(dtype=dtype, ndim=1)) -> None:
         # Multiply one shared value under contention to exercise CAS retries.
         for i in range(8):
             qd.atomic_mul(values[0], 2)
 
     ordering_multiply(values)
     assert values.to_numpy()[0] == 256
-    lines = _kernel_ir_lines(tmp_path, "ordering_multiply")
+    lines = _read_kernel_ir_lines(tmp_path, "ordering_multiply")
     _assert_cas_ordering(lines)
 
 
 @pytest.mark.parametrize("dtype", [qd.f32, qd.f64])
 @test_utils.test(arch=[qd.cpu, qd.cuda, qd.amdgpu], print_kernel_llvm_ir=True, offline_cache=False)
-def test_float_exchange_ordering(monkeypatch, tmp_path, dtype):
+def test_float_exchange_ordering(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, dtype: DataType) -> None:
     # Check floating-point exchange values and ordering on its separate codegen path.
     # FIXME: Extend to non-LLVM backends with ordering checks appropriate to their generated code.
     monkeypatch.chdir(tmp_path)
@@ -162,14 +164,14 @@ def test_float_exchange_ordering(monkeypatch, tmp_path, dtype):
     def ordering_float_exchange(
         values: qd.types.ndarray(dtype=dtype, ndim=1),
         old: qd.types.ndarray(dtype=dtype, ndim=1),
-    ):
+    ) -> None:
         # Exchange a floating-point value and retain the previous value for verification.
         old[0] = qd.atomic_exchange(values[0], 5)
 
     ordering_float_exchange(values, old)
     assert values.to_numpy()[0] == 5
     assert old.to_numpy()[0] == 0
-    for line in _rmw(_kernel_ir_lines(tmp_path, "ordering_float_exchange"), "xchg"):
+    for line in _rmw(_read_kernel_ir_lines(tmp_path, "ordering_float_exchange"), "xchg"):
         assert f" {_expected_ordering()}" in line, line
 
 
@@ -179,7 +181,7 @@ def test_float_exchange_ordering(monkeypatch, tmp_path, dtype):
     print_kernel_llvm_ir=True,
     offline_cache=False,
 )
-def test_packed_atomic_add_ordering(monkeypatch, tmp_path):
+def test_packed_atomic_add_ordering(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     # Check GPU packed-field CAS ordering and verify that neighboring bits remain unchanged.
     monkeypatch.chdir(tmp_path)
     value = qd.field(qd.types.quant.int(16, False))
@@ -191,7 +193,7 @@ def test_packed_atomic_add_ordering(monkeypatch, tmp_path):
     neighbor[None] = 17
 
     @qd.kernel
-    def ordering_packed_add():
+    def ordering_packed_add() -> None:
         # Contend on one packed value while leaving the adjacent value untouched.
         for i in range(64):
             qd.atomic_add(value[None], 1)
@@ -199,5 +201,5 @@ def test_packed_atomic_add_ordering(monkeypatch, tmp_path):
     ordering_packed_add()
     assert value[None] == 64
     assert neighbor[None] == 17
-    lines = _kernel_ir_lines(tmp_path, "ordering_packed_add")
+    lines = _read_kernel_ir_lines(tmp_path, "ordering_packed_add")
     _assert_cas_ordering(lines)
