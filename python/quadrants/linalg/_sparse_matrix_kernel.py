@@ -21,7 +21,7 @@ from quadrants.types.ndarray_type import NDArray
 class _KernelSparseMatrix:
     row_offsets: NDArray[i32, 1]
     column_indices: NDArray[i32, 1]
-    values: NDArray
+    values: NDArray()
     rows: i32
     columns: i32
 
