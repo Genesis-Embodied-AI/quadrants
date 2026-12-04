@@ -52,7 +52,7 @@ The CUDA fast path is the typical use case for QIPC-style work-stealing patterns
 def count_bits(masks: qd.types.NDArray[qd.u32, 1], total: qd.types.NDArray[qd.i32, 1]) -> None:
     n = 0
     for i in range(masks.shape[0]):
-        n += qd.math.popcnt(masks[i])
+        qd.atomic_add(n, qd.math.popcnt(masks[i]))
     qd.atomic_add(total[0], n)
 ```
 

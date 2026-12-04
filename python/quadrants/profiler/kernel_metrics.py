@@ -30,7 +30,7 @@ class CuptiMetric:
         >>> @qd.kernel
         >>> def reduction():
         >>>     for i in x:
-        >>>         y[()] += x[i]
+        >>>         qd.atomic_add(y[()], x[i])
 
         >>> global_op_atom = qd.profiler.CuptiMetric(
         >>>     name='l1tex__t_set_accesses_pipe_lsu_mem_global_op_atom.sum',

@@ -46,7 +46,7 @@ qd.root.place(y, y.grad)
 @qd.kernel
 def compute():
     for i in x:
-        y[()] += x[i] * x[i]
+        qd.atomic_add(y[()], x[i] * x[i])
 
 # Step 2: run the forward kernel.
 for i in range(16):
@@ -113,7 +113,7 @@ for i in range(5):
 
 @qd.kernel
 def compute():
-    loss[1] += x[3] * x[4]
+    qd.atomic_add(loss[1], x[3] * x[4])
 
 # Directional derivative at (0, 0, 0, 1, 1): d loss[1] / d x[3] + d loss[1] / d x[4].
 with qd.ad.FwdMode(loss=loss, param=x, seed=[0, 0, 0, 1, 1]):
