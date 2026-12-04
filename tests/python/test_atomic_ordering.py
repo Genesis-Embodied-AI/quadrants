@@ -11,7 +11,7 @@ import numpy as np
 import pytest
 
 import quadrants as qd
-from quadrants._lib.core import DataType
+from quadrants._lib import core
 
 from tests.helpers import test_utils
 
@@ -78,7 +78,7 @@ def _check_cas_ordering_in_llvm_ir(lines: list[str]) -> None:
     ],
 )
 @test_utils.test(arch=[qd.cpu, qd.cuda, qd.amdgpu], print_kernel_llvm_ir=True, offline_cache=False)
-def test_atomic_ordering(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, op: str, dtype: DataType) -> None:
+def test_atomic_ordering(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, op: str, dtype: core.DataType) -> None:
     # Check each operation's old value, updated value, and LLVM ordering using representative scalar types.
     is_float = dtype in (qd.f16, qd.f32, qd.f64)
     monkeypatch.chdir(tmp_path)
