@@ -1089,7 +1089,8 @@ class ASTTransformer(Builder):
                         "`qd.types.Template | None`, or `qd.types.NDArray[...] | None`."
                     )
                 if is_dataclass_member:
-                    pass  # The inferred member's bound value already distinguishes None from present values.
+                    # The results in l and r are already ready to compare.
+                    pass
                 elif template_side == "left":
                     l = ctx.template_vars[template_node.id]
                 else:
