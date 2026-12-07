@@ -147,7 +147,7 @@ def test_fastcache_reuse_for_dataclass_in_data_oriented_argument(tmp_path: Path)
 
 @test_utils.test()
 def test_nested_dataclass_final_keeps_mutable_ancestor_constraint() -> None:
-    """A frozen child's Final field remains invalid beneath a mutable dataclass."""
+    """A frozen dataclass's Final member is invalid when accessed through a mutable dataclass ancestor."""
 
     @dataclass(frozen=True)
     class Child:
