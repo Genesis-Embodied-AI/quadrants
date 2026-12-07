@@ -73,7 +73,7 @@ These structs:
 - do not affect runtime performance compared to passing elements directly as parameters
 - can be nested (a dataclass can contain other dataclasses)
 
-Pass Python dataclass instances as kernel arguments, directly or indirectly. Capture is not supported.
+Pass Python dataclass instances as kernel arguments, directly or indirectly. Capturing dataclass instances or classes is not supported.
 
 The members are read-only. However, ndarrays and fields are stored as references (pointers), so the contents of the ndarrays and fields can be freely mutated by the kernels and `@qd.func`s.
 

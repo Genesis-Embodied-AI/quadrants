@@ -537,7 +537,7 @@
 <li><p>do not affect runtime performance compared to passing elements directly as parameters</p></li>
 <li><p>can be nested (a dataclass can contain other dataclasses)</p></li>
 </ul>
-<p>Pass Python dataclass instances as kernel arguments, directly or indirectly. Capture is not supported.</p>
+<p>Pass Python dataclass instances as kernel arguments, directly or indirectly. Capturing dataclass instances or classes is not supported.</p>
 <p>The members are read-only. However, ndarrays and fields are stored as references (pointers), so the contents of the ndarrays and fields can be freely mutated by the kernels and <code class="docutils literal notranslate"><span class="pre">&#64;qd.func</span></code>s.</p>
 </section>
 <section id="example">

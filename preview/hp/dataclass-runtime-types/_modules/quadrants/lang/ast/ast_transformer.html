@@ -351,7 +351,7 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">quadrants.lang._name_utils</span><span class="w"> </span><span class="kn">import</span> <span class="n">create_flat_name</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">quadrants.lang._ndrange</span><span class="w"> </span><span class="kn">import</span> <span class="n">_Ndrange</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">quadrants.lang._runtime_typing.dataclass_in_data_oriented</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
-    <span class="n">reject_undiscovered_dataclass_member</span><span class="p">,</span>
+    <span class="n">reject_dataclass_member_if_not_discovered</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">quadrants.lang._runtime_typing.types</span><span class="w"> </span><span class="kn">import</span> <span class="n">DeferredMemberType</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">quadrants.lang._unpacked</span><span class="w"> </span><span class="kn">import</span> <span class="n">_UnpackedVectorRef</span>
@@ -1252,11 +1252,12 @@
                 <span class="nb">setattr</span><span class="p">(</span><span class="n">node</span><span class="p">,</span> <span class="s2">"caller"</span><span class="p">,</span> <span class="n">node</span><span class="o">.</span><span class="n">value</span><span class="o">.</span><span class="n">ptr</span><span class="p">)</span>
         <span class="k">elif</span> <span class="n">dataclasses</span><span class="o">.</span><span class="n">is_dataclass</span><span class="p">(</span><span class="n">node</span><span class="o">.</span><span class="n">value</span><span class="o">.</span><span class="n">ptr</span><span class="p">):</span>
             <span class="n">schema_entry</span> <span class="o">=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">kernel_compile_context</span><span class="o">.</span><span class="n">current_pass</span><span class="o">.</span><span class="n">runtime_schema_by_id</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="nb">id</span><span class="p">(</span><span class="n">node</span><span class="o">.</span><span class="n">value</span><span class="o">.</span><span class="n">ptr</span><span class="p">))</span>
-            <span class="k">if</span> <span class="n">schema_entry</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-                <span class="n">schema</span><span class="p">,</span> <span class="n">path</span> <span class="o">=</span> <span class="n">schema_entry</span>
-                <span class="n">field</span> <span class="o">=</span> <span class="n">schema</span><span class="o">.</span><span class="n">__dataclass_fields__</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">node</span><span class="o">.</span><span class="n">attr</span><span class="p">)</span>
-                <span class="k">if</span> <span class="n">field</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">field</span><span class="o">.</span><span class="n">type</span><span class="p">,</span> <span class="n">DeferredMemberType</span><span class="p">):</span>
-                    <span class="n">field</span><span class="o">.</span><span class="n">type</span><span class="o">.</span><span class="n">bind</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">path</span><span class="si">}</span><span class="s2">.</span><span class="si">{</span><span class="n">node</span><span class="o">.</span><span class="n">attr</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span><span class="o">.</span><span class="n">reject</span><span class="p">()</span>
+            <span class="k">assert</span> <span class="n">schema_entry</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+            <span class="n">schema</span><span class="p">,</span> <span class="n">path</span> <span class="o">=</span> <span class="n">schema_entry</span>
+            <span class="n">field</span> <span class="o">=</span> <span class="n">schema</span><span class="o">.</span><span class="n">__dataclass_fields__</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">node</span><span class="o">.</span><span class="n">attr</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">field</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">field</span><span class="o">.</span><span class="n">type</span><span class="p">,</span> <span class="n">DeferredMemberType</span><span class="p">):</span>
+                <span class="n">field</span><span class="o">.</span><span class="n">type</span><span class="o">.</span><span class="n">bind</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">path</span><span class="si">}</span><span class="s2">.</span><span class="si">{</span><span class="n">node</span><span class="o">.</span><span class="n">attr</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span><span class="o">.</span><span class="n">raise_invalid_member_exception</span><span class="p">()</span>
+
             <span class="k">if</span> <span class="n">is_data_oriented</span><span class="p">(</span><span class="n">node</span><span class="o">.</span><span class="n">value</span><span class="o">.</span><span class="n">ptr</span><span class="p">):</span>
                 <span class="k">raise</span> <span class="n">exception</span><span class="o">.</span><span class="n">QuadrantsRuntimeTypeError</span><span class="p">(</span>
                     <span class="s2">"A class cannot be both a Python dataclass and data-oriented."</span>
@@ -1271,7 +1272,7 @@
             <span class="k">if</span> <span class="n">lifted</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
                 <span class="k">return</span> <span class="n">node</span><span class="o">.</span><span class="n">ptr</span>
 
-            <span class="n">reject_undiscovered_dataclass_member</span><span class="p">(</span>
+            <span class="n">reject_dataclass_member_if_not_discovered</span><span class="p">(</span>
                 <span class="n">node</span><span class="o">.</span><span class="n">value</span><span class="o">.</span><span class="n">ptr</span><span class="p">,</span>
                 <span class="n">node</span><span class="o">.</span><span class="n">attr</span><span class="p">,</span>
                 <span class="n">node</span><span class="o">.</span><span class="n">ptr</span><span class="p">,</span>
@@ -1300,7 +1301,7 @@
                 <span class="n">node</span><span class="o">.</span><span class="n">ptr</span> <span class="o">=</span> <span class="n">lifted</span>
                 <span class="k">return</span> <span class="n">node</span><span class="o">.</span><span class="n">ptr</span>
             <span class="n">node</span><span class="o">.</span><span class="n">ptr</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">node</span><span class="o">.</span><span class="n">value</span><span class="o">.</span><span class="n">ptr</span><span class="p">,</span> <span class="n">node</span><span class="o">.</span><span class="n">attr</span><span class="p">)</span>
-            <span class="n">reject_undiscovered_dataclass_member</span><span class="p">(</span>
+            <span class="n">reject_dataclass_member_if_not_discovered</span><span class="p">(</span>
                 <span class="n">node</span><span class="o">.</span><span class="n">value</span><span class="o">.</span><span class="n">ptr</span><span class="p">,</span>
                 <span class="n">node</span><span class="o">.</span><span class="n">attr</span><span class="p">,</span>
                 <span class="n">node</span><span class="o">.</span><span class="n">ptr</span><span class="p">,</span>

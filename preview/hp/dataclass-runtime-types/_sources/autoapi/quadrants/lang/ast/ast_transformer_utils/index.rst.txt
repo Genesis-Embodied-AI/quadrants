@@ -359,7 +359,7 @@ Module Contents
 
    .. py:method:: validate_dataclass_is_kernel_argument(py_obj: Any) -> None
 
-      Reject dataclasses that are neither kernel arguments nor their stored descendants.
+      Reject captured dataclass classes and instances.
 
 
 

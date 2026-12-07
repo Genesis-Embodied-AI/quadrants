@@ -779,11 +779,12 @@
 <div class="viewcode-block" id="FuncCompilePassContext.validate_dataclass_is_kernel_argument">
 <a class="viewcode-back" href="../../../../autoapi/quadrants/lang/ast/ast_transformer_utils/index.html#quadrants.lang.ast.ast_transformer_utils.FuncCompilePassContext.validate_dataclass_is_kernel_argument">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">validate_dataclass_is_kernel_argument</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">py_obj</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">"""Reject dataclasses that are neither kernel arguments nor their stored descendants."""</span>
-        <span class="k">if</span> <span class="p">(</span>
-            <span class="n">is_dataclass_instance</span><span class="p">(</span><span class="n">py_obj</span><span class="p">)</span>
-            <span class="ow">and</span> <span class="nb">id</span><span class="p">(</span><span class="n">py_obj</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">kernel_compile_context</span><span class="o">.</span><span class="n">current_pass</span><span class="o">.</span><span class="n">runtime_schema_by_id</span>
-        <span class="p">):</span>
+<span class="w">        </span><span class="sd">"""Reject captured dataclass classes and instances."""</span>
+        <span class="n">is_dataclass_class</span> <span class="o">=</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">py_obj</span><span class="p">,</span> <span class="nb">type</span><span class="p">)</span> <span class="ow">and</span> <span class="n">dataclasses</span><span class="o">.</span><span class="n">is_dataclass</span><span class="p">(</span><span class="n">py_obj</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">is_dataclass_instance</span><span class="p">(</span><span class="n">py_obj</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">is_dataclass_class</span><span class="p">:</span>
+            <span class="k">return</span>
+
+        <span class="k">if</span> <span class="nb">id</span><span class="p">(</span><span class="n">py_obj</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">kernel_compile_context</span><span class="o">.</span><span class="n">current_pass</span><span class="o">.</span><span class="n">runtime_schema_by_id</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">QuadrantsSyntaxError</span><span class="p">(</span>
                 <span class="s2">"Captured Python dataclasses are unsupported. "</span>
                 <span class="s2">"Pass the dataclass as a kernel argument, directly or indirectly."</span>
