@@ -239,11 +239,12 @@ def _canonical_attr_value(val: Any, live: bool) -> Any:
         if type(val) is not complex:  # a ``complex`` subclass may add state/identity the bare bits drop
             _reject_structural_subclass(val)
         return (type(val).__qualname__, _unpack_u64(_pack_f64(val.real))[0], _unpack_u64(_pack_f64(val.imag))[0])
-    if isinstance(val, (bool, int, str, bytes)):  # exact only: bool/int/str subclasses routed above, so a subclass here
-        # A bytes subclass is unkeyable by get_final_value_spec_sig.
+    if isinstance(val, (bool, int, str, bytes)):
+        # Reject subclasses; only exact built-in types are accepted here.
         if type(val) not in (bool, int, str, bytes):
             _reject_structural_subclass(val)
-        return (type(val).__qualname__, val)  # tag the exact type: ``True``/``1`` compare equal but differ
+        # Include the type name because implicit type coercion makes values such as True and 1 compare equal.
+        return (type(val).__qualname__, val)
     if isinstance(val, (tuple, list)):
         if type(val) not in (tuple, list):  # a container subclass may add per-instance state / a distinct identity
             _reject_structural_subclass(val)

@@ -61,9 +61,6 @@ class KernelSpecializationMapper:
         self.mapping: dict[MemSpecSig, int] = {}
         self._mapping_cache: dict[ArgsHash, tuple[tuple[int, MemSpecSig], list[ReferenceType]]] = {}
         self._prog_weakref: ReferenceType[Program] | None = None
-        # Whether a Final-bearing argument disables the instance-keyed ``_mapping_cache`` (see
-        # ``annotation_has_final_subtree``). Computed lazily on first ``build_kernel_mem_spec_sig`` so its ``Final``
-        # validation runs then.
         self._args_have_final_fields: bool | None = None
 
     def _build_argument_mem_spec_sigs(self, raise_on_templated_floats: bool, py_args: tuple[Any, ...]) -> MemSpecSig:
@@ -101,20 +98,10 @@ class KernelSpecializationMapper:
             prog = self._prog_weakref()
         assert prog is not None
 
-        # Note that it is not necessary to handle primitive types separately here because primitive types are
-        # immutable and therefore identical primitive values usually reuse the same addresses for efficiency unless
-        # extra effort is made to do otherwise (this behavior is referring to as "interning"). Avoiding special
-        # branching for primitive types dramatically improve performance of hash computation.
+        # Use argument identities for the shortcut cache; misses fall back to the full specialization signature.
         args_hash: ArgsHash = tuple([id(arg) for arg in args])
-        # A ``@qd.data_oriented`` container's member ndarrays can be reassigned between calls on the same instance
-        # (``state.x = other_ndarray``), which ``id(arg)`` cannot see, so the specialization signature cache would serve
-        # an entry compiled for the old dtype/ndim. Fold the reachable ndarray ids in as well.
-        #
-        # Only ``template_slot_locations`` is iterated: a data_oriented container can only appear at a ``qd.template()``
-        # position (a typed-dataclass arg carries a dataclass type, and data_oriented classes are never dataclasses).
-        #
-        # PERF: the ``arg.__dict__["_qd_nd_paths"]`` lookup is inlined rather than left to ``_struct_nd_paths_for``,
-        # which costs ~60ns/call at 4 template args - ~15% of this loop. The call remains for the cold-miss cases.
+        # Include array-member identities so replacing an array cannot reuse a mapping for its previous dtype or rank.
+        # Search template arguments, which include data-oriented objects.
         nd_ids: list = []
         for i in self.template_slot_locations:
             arg = args[i]
@@ -125,6 +112,7 @@ class KernelSpecializationMapper:
                 _class_needs_ndarray_member_walk[cls] = disposition
             if disposition is _SKIP:
                 continue
+            # PERF: Inline the cached-path lookup to avoid a helper call on each launch.
             try:
                 paths = arg.__dict__["_qd_nd_paths"]
             except (AttributeError, KeyError):
@@ -138,9 +126,7 @@ class KernelSpecializationMapper:
                 nd_ids.append(id(v))
         if nd_ids:
             args_hash = args_hash + tuple(nd_ids)
-        # A Final-bearing argument disables this cache: serving a prior ``(count, mem_spec_sig)`` would skip
-        # ``_build_argument_mem_spec_sigs()`` and its per-launch ``get_final_value_spec_sig`` revalidation. Final-free
-        # mappers are unaffected.
+        # Final values need validation on every launch; a cache hit would skip it.
         cache_disabled = self._args_have_final_fields
         if cache_disabled is None:
             cache_disabled = self._args_have_final_fields = any(
