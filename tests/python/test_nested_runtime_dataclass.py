@@ -254,7 +254,7 @@ def test_nested_dataclass_rejects_data_oriented_child() -> None:
 
 @pytest.mark.parametrize("dataclass_root", [True, False])
 @test_utils.test()
-def test_alternating_dataclass_and_data_oriented_nesting(dataclass_root: bool) -> None:
+def test_dataclass_rejects_data_oriented_member_containing_dataclass(dataclass_root: bool) -> None:
     """Reject the first data-oriented member inside an alternating dataclass chain."""
 
     @dataclass
