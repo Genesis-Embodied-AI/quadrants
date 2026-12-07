@@ -1038,6 +1038,7 @@ class ASTTransformer(Builder):
         operands = [node.left.ptr] + [comparator.ptr for comparator in node.comparators]
         operand_nodes = (node.left, *node.comparators)
         val = True
+        # node.ops contains one operator for x < 10, two for 0 < x <= 10, and more for longer comparison chains.
         for i, node_op in enumerate(node.ops):
             if not ctx.is_in_static_scope() and isinstance(node_op, (ast.Is, ast.IsNot)):
                 name = "is" if isinstance(node_op, ast.Is) else "is not"
