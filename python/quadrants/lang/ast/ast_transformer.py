@@ -834,7 +834,10 @@ class ASTTransformer(Builder):
                 return node.ptr
 
             reject_undiscovered_dataclass_member(
-                node.value.ptr, node.attr, node.ptr, ctx.kernel_compile_context.current_pass.runtime_dataclass_members
+                node.value.ptr,
+                node.attr,
+                node.ptr,
+                ctx.kernel_compile_context.current_pass.discovered_dataclass_attribute_pairs_set,
             )
             from quadrants._tensor_wrapper import (  # pylint: disable=C0415
                 Tensor as _TensorClass,
@@ -860,7 +863,10 @@ class ASTTransformer(Builder):
                 return node.ptr
             node.ptr = getattr(node.value.ptr, node.attr)
             reject_undiscovered_dataclass_member(
-                node.value.ptr, node.attr, node.ptr, ctx.kernel_compile_context.current_pass.runtime_dataclass_members
+                node.value.ptr,
+                node.attr,
+                node.ptr,
+                ctx.kernel_compile_context.current_pass.discovered_dataclass_attribute_pairs_set,
             )
             # ``qd.Tensor`` wrappers reached via attribute access on a ``@qd.data_oriented`` struct field at AST-build
             # time. The IR layer downstream (``build_Subscript`` -> ``impl.subscript``) only knows about ``Ndarray`` /

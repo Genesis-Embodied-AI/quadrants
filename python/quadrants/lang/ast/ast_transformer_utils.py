@@ -212,7 +212,7 @@ class KernelCompilePassContext:
         self.ndarray_to_any_array: dict[int, Any] = {}
         self.struct_ndarray_launch_info: list[tuple[int, int, tuple[str, ...]]] = []
         # Shared identity-based lookup for dataclass members and data-oriented runtime scalars.
-        self.runtime_dataclass_members: set[tuple[int, str]] = set()
+        self.discovered_dataclass_attribute_pairs_set: set[tuple[int, str]] = set()
         # Map all argument dataclass IDs to schemas and diagnostic paths, including unused nested members.
         # Used for member errors, None comparisons, binding, and rejecting captured dataclasses.
         self.runtime_schema_by_id: dict[int, tuple[type, str]] = {}
@@ -242,7 +242,7 @@ class KernelCompilePassContext:
             py_obj = py_args[index]
             name = arg_metas[index].name
             for attr in path:
-                self.runtime_dataclass_members.add((id(py_obj), attr))
+                self.discovered_dataclass_attribute_pairs_set.add((id(py_obj), attr))
                 py_obj = getattr(py_obj, attr)
                 name += "." + attr
             self.register_runtime_dataclass_schema_tree(py_obj, schema, name)
