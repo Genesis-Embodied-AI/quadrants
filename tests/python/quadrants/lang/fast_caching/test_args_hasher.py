@@ -10,6 +10,7 @@ from quadrants.lang._fast_caching.args_hasher import FastcacheSkip
 from quadrants.lang._runtime_typing.dataclass_schemas import (
     cached_infer_dataclass_schema,
 )
+from quadrants.lang._runtime_typing.types import DataclassInstance
 from quadrants.lang.kernel_arguments import ArgMetadata
 from quadrants.lang.util import has_pytorch
 
@@ -19,10 +20,10 @@ if has_pytorch():
     import torch
 
 
-def _build_dataclass_argument_disk_spec_sig(value: object) -> str | FastcacheSkip:
+def _build_dataclass_argument_disk_spec_sig(dataclass_instance: DataclassInstance) -> str | FastcacheSkip:
     """Supply inferred argument metadata, as kernel dispatch does before hashing."""
-    meta = ArgMetadata(cached_infer_dataclass_schema(value, "state"), "state")
-    return args_hasher.build_arguments_disk_spec_sig(False, [value], [meta])
+    meta = ArgMetadata(cached_infer_dataclass_schema(dataclass_instance, "state"), "state")
+    return args_hasher.build_arguments_disk_spec_sig(False, [dataclass_instance], [meta])
 
 
 @test_utils.test()
