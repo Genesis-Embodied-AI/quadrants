@@ -1041,7 +1041,7 @@ class ASTTransformer(Builder):
         for i, node_op in enumerate(node.ops):
             if not ctx.is_in_static_scope() and isinstance(node_op, (ast.Is, ast.IsNot)):
                 name = "is" if isinstance(node_op, ast.Is) else "is not"
-                raise QuadrantsSyntaxError(f'Operator "{name}" in Quadrants scope is not supported.')
+                raise QuadrantsSyntaxError(f'Operator "{name}" in non-static scope is not supported.')
             l = operands[i]
             r = operands[i + 1]
             op = ops.get(type(node_op))
