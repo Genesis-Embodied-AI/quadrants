@@ -51,8 +51,7 @@ def test_tensor_annotated_func_param(backend):
 @pytest.mark.parametrize("backend", BACKENDS, ids=BACKEND_IDS)
 @test_utils.test(arch=qd.cpu)
 def test_tensor_struct_field_kernel_data_oriented(backend):
-    """A struct with a qd.Tensor field passed to a kernel via qd.Template. FIELD uses @qd.data_oriented; NDARRAY uses
-    @dataclasses.dataclass(frozen=True)."""
+    """Pass Tensor members through a templated data-oriented argument or a runtime-typed dataclass."""
     N = 6
     t = qd.tensor(qd.i32, shape=(N,), backend=backend)
 
@@ -72,8 +71,10 @@ def test_tensor_struct_field_kernel_data_oriented(backend):
 
         s = S(vals=t)
 
+    annotation = qd.Template if backend == qd.Backend.FIELD else qd.RuntimeTyped
+
     @qd.kernel
-    def fill(st: qd.Template):
+    def fill(st: annotation):
         for i in range(N):
             st.vals[i] = i * 3
 
@@ -245,8 +246,10 @@ def test_tensor_struct_vector_field_roundtrip(backend):
 
         s = S(vals=t)
 
+    annotation = qd.Template if backend == qd.Backend.FIELD else qd.RuntimeTyped
+
     @qd.kernel
-    def fill(st: qd.Template):
+    def fill(st: annotation):
         for i in range(N):
             for j in qd.static(range(3)):
                 st.vals[i][j] = i * 10.0 + j

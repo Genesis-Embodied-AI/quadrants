@@ -247,7 +247,7 @@ def test_unused_final_on_mutable_carrier() -> None:
 
 
 @test_utils.test()
-def test_runtime_deferred_members_disable_offline_cache(tmp_path: Path) -> None:
+def test_unused_runtime_deferred_members_allow_offline_cache(tmp_path: Path) -> None:
     from typing import Final
 
     @dataclass(frozen=True)
@@ -269,7 +269,7 @@ def test_runtime_deferred_members_disable_offline_cache(tmp_path: Path) -> None:
         run(State(bias, output, 1))
         assert output[0] == bias
         assert run._primal.src_ll_cache_observations.cache_key_generated
-        for unused in (object(), object(), 2, object()):
+        for unused_index, unused in enumerate((object(), object(), 2, object())):
             # Observations accumulate across launches; clear them to inspect this particular call.
             observed = run._primal.src_ll_cache_observations
             observed.cache_loaded = False
@@ -278,10 +278,9 @@ def test_runtime_deferred_members_disable_offline_cache(tmp_path: Path) -> None:
             run(State(bias, output, unused))
             assert output[0] == bias
             observed = run._primal.src_ll_cache_observations
-            if type(unused) is object:
-                assert not observed.cache_loaded
-                assert not observed.cache_stored
-                assert not observed.cache_key_generated
+            if unused_index == 0:
+                assert observed.cache_key_generated
+                assert observed.cache_loaded
         assert run._primal._current_launch.has_deferred_errors
 
 

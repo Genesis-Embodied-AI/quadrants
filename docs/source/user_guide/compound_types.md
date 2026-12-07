@@ -56,7 +56,7 @@ Passing a dataclass to a `qd.Template`-annotated kernel parameter raises an erro
 
 Python `int` and `float` members use `qd.init`'s default integer precision (`default_ip`) and floating-point precision (`default_fp`); NumPy scalars retain their dtype. Arrays retain their runtime dtype and dimensions. External NumPy and PyTorch arrays are interpreted as arrays of scalars, since their values do not distinguish vector/matrix element axes from array axes. Changing a member's runtime type selects a new kernel specialization; changing an ordinary scalar's value supplies a fresh runtime argument.
 
-When migrating existing containers, array annotation options such as `boundary="clamp"` and explicit `needs_grad` overrides no longer apply: inferred arrays use the default unsafe boundary mode and the arriving array's gradient metadata. A primitive member previously annotated `qd.Template` becomes a runtime scalar; use `Final[T]` when it must remain compile-time.
+When migrating existing containers, array annotation options such as `boundary="clamp"` and explicit `needs_grad` overrides no longer apply: inferred arrays do not clamp out-of-bounds indices and use the arriving array's gradient metadata. A primitive member previously annotated `qd.Template` becomes a runtime scalar; use `Final[T]` when it must remain compile-time.
 
 A member may be `None`. You can test whether the member is present with [`qd.static(state.member is not None)`](static.md). Dataclasses may contain unsupported Python values, provided kernel code does not access those members.
 
@@ -174,7 +174,7 @@ A `dataclasses.dataclass` may be either non-frozen (the default) or frozen (`@da
 
 When these objects are used as dataclass members, Quadrants assumes:
 
-- **Tensor subclasses:** the backing object and its type remain fixed; element values may change.
+- **Subclasses of `qd.Tensor`:** the backing object and its type remain fixed; element values may change.
 - **Matrix/Vector:** shape and dtype remain fixed; element values may change.
 - **Declared Structs:** the declared type remains fixed; member values may change.
 - **`unsafe_hash=True`:** the caller preserves frozen-style bindings: do not reassign fields after first use in a kernel.
