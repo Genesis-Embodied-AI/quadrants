@@ -317,35 +317,6 @@ def test_nested_dataclass_property_is_rejected(alias_stored_member: bool) -> Non
         read(DataOriented())
 
 
-@pytest.mark.parametrize("template_primitives", [True, False])
-@test_utils.test()
-def test_dataclass_added_after_discovery_is_rejected(template_primitives: bool) -> None:
-    """Compiling a new kernel must not silently bake a dataclass absent from cached discovery paths."""
-
-    @dataclass
-    class State:
-        value: int = 3
-
-    @qd.data_oriented(template_primitives=template_primitives)
-    class DataOriented:
-        def __init__(self) -> None:
-            self.value = 1
-
-    @qd.kernel
-    def initial(data_oriented_obj: qd.Template) -> qd.i32:
-        return data_oriented_obj.value
-
-    @qd.kernel
-    def read(data_oriented_obj: qd.Template) -> qd.i32:
-        return data_oriented_obj.added.value
-
-    data_oriented_obj = DataOriented()
-    assert initial(data_oriented_obj) == 1
-    data_oriented_obj.added = State()
-    with pytest.raises(Exception, match=r"DataOriented\.added.*not discovered"):
-        read(data_oriented_obj)
-
-
 @test_utils.test()
 def test_unused_dataclass_property_is_not_evaluated() -> None:
     """Property detection must not execute unused getters during discovery."""

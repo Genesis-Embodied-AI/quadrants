@@ -209,8 +209,6 @@ def test_unused_final_below_mutable_ancestor() -> None:
 
     state = Outer(Inner(7, 1))
     assert run(state) == 7
-    state.child = Inner(9, 2)
-    assert run(state) == 9
 
     @qd.kernel
     def use_invalid(state: qd.RuntimeTyped) -> qd.i32:

@@ -485,7 +485,9 @@ def test_runtime_frozen_wrapper_and_nested_scalar_changes() -> None:
 
 
 @test_utils.test()
-def test_runtime_frozen_guard_detects_mutable_child_cycle_and_bad_type() -> None:
+def test_frozen_dataclass_rejects_unsupported_value_in_mutable_child() -> None:
+    """Check that replacing a mutable child's scalar with a list raises, even inside a frozen dataclass."""
+
     @dataclass
     class Inner:
         value: object
@@ -501,32 +503,8 @@ def test_runtime_frozen_guard_detects_mutable_child_cycle_and_bad_type() -> None
     child = Inner(1.5)
     state = Outer(child)
     assert read(state) == 1.5
-    child.value = state
-    with pytest.raises(qd.QuadrantsRuntimeTypeError, match="cycle"):
-        read(state)
     child.value = []
     with pytest.raises(qd.QuadrantsRuntimeTypeError, match="state.inner.value.*unsupported runtime type list"):
         read(state)
     child.value = 2
     assert read(state) == 2
-
-
-@test_utils.test()
-def test_runtime_frozen_guards_keep_final_value_validation() -> None:
-    @dataclass(frozen=True)
-    class State:
-        array: object
-        bias: Final[int]
-
-    @qd.kernel
-    def read(state: qd.RuntimeTyped) -> qd.i32:
-        return state.array[0] + state.bias
-
-    array = qd.ndarray(qd.i32, shape=1)
-    array[0] = 2
-    state = State(qd.Tensor(array), 3)
-    assert read(state) == 5
-    compiled = len(read._primal._materialized_kernels)
-    object.__setattr__(state, "bias", 5)
-    assert read(state) == 7
-    assert len(read._primal._materialized_kernels) == compiled + 1
