@@ -1061,15 +1061,17 @@ class ASTTransformer(Builder):
                     template_node = r_node
                     template_side = "right"
                 else:
-                    template_node = None
-                    template_side = None
+                    raise QuadrantsSyntaxError(
+                        f'Operator "{name}" inside `qd.static` requires comparison against literal `None`.'
+                    )
+
                 template_arg_names = {
                     ctx.func._declared_arg_metas[index].name for index in ctx.runtime_template_slot_locations
                 }
-                runtime_member = isinstance(template_node, ast.Attribute) and id(template_node.value.ptr) in (
+                is_dataclass_member = isinstance(template_node, ast.Attribute) and id(template_node.value.ptr) in (
                     ctx.kernel_compile_context.current_pass.runtime_schema_by_id
                 )
-                if not runtime_member and (
+                if not is_dataclass_member and (
                     not ctx.is_kernel
                     or not isinstance(template_node, ast.Name)
                     or template_node.id.startswith("__qd_")
@@ -1082,7 +1084,7 @@ class ASTTransformer(Builder):
                         "The argument must be annotated `qd.Tensor | None`, `qd.types.Template | None`, "
                         "or `qd.types.NDArray[...] | None`."
                     )
-                if runtime_member:
+                if is_dataclass_member:
                     pass  # The inferred member's bound value already distinguishes None from present values.
                 elif template_side == "left":
                     l = ctx.template_vars[template_node.id]

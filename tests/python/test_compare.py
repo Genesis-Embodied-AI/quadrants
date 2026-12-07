@@ -256,7 +256,7 @@ def test_static_is_rejects_non_none_identity():
 
     with pytest.raises(
         qd.QuadrantsSyntaxError,
-        match=r'Operator "is" inside `qd.static` compares a direct kernel argument against `None`',
+        match=r'Operator "is" inside `qd.static` requires comparison against literal `None`',
     ):
         same(qd.i32)
 
