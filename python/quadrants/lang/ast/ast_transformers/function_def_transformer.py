@@ -51,7 +51,6 @@ from quadrants.lang.ast.ast_transformers.checkpoint_transformer import (
 from quadrants.lang.ast.ast_transformers.data_oriented_runtime_scalar_binder import (
     bind_data_oriented_runtime_scalars,
     collect_runtime_members_from_data_oriented_args,
-    register_runtime_dataclass_schemas,
 )
 from quadrants.lang.ast.symbol_resolver import ASTResolver
 from quadrants.lang.buffer_view import BufferView
@@ -276,7 +275,11 @@ class FunctionDefTransformer:
                 ctx.py_args[i] if ctx.py_args is not None else None,
             )
 
-        register_runtime_dataclass_schemas(ctx)
+        ctx.kernel_compile_context.current_pass.register_runtime_dataclass_schemas(
+            ctx.py_args,
+            runtime_arg_metas,
+            ctx.kernel_compile_context.current_kernel._current_launch.launch_arg_schemas,
+        )
         scalar_members, dataclass_members = collect_runtime_members_from_data_oriented_args(
             ctx.py_args, runtime_arg_metas
         )

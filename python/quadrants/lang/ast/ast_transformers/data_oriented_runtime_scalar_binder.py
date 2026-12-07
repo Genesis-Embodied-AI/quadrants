@@ -154,17 +154,3 @@ def bind_data_oriented_runtime_scalars(func_ctx: FuncCompilePassContext, scalar_
         )
         bindings[key] = MemberBinding(flat_name, dtype, value_expr, reject_in_static_scope=True)
         runtime_scalar_launch_infos.append((arg_id[0], arg_idx, attr_chain, kind))
-
-
-def register_runtime_dataclass_schemas(func_ctx: FuncCompilePassContext) -> None:
-    """Register inferred schemas and stored attribute paths for this compilation pass."""
-    assert func_ctx.py_args is not None
-    pass_ctx = func_ctx.kernel_compile_context.current_pass
-    for index, path, schema in func_ctx.kernel_compile_context.current_kernel._current_launch.launch_arg_schemas:
-        obj = func_ctx.py_args[index]
-        name = func_ctx.func._declared_arg_metas[index].name
-        for attr in path:
-            pass_ctx.runtime_dataclass_members.add((id(obj), attr))
-            obj = getattr(obj, attr)
-            name += "." + attr
-        pass_ctx.register_runtime_dataclass_schema_tree(obj, schema, name)

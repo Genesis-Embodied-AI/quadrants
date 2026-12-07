@@ -22,6 +22,7 @@ from quadrants.lang.exception import (
 from quadrants.lang.util import is_dataclass_instance
 
 if TYPE_CHECKING:
+    from .._fast_caching.args_hasher import LaunchArgSchemas
     from .._func_base import FuncBase
     from .._pruning import Pruning
     from .._runtime_typing.types import DataclassInstance
@@ -232,6 +233,19 @@ class KernelCompilePassContext:
         # Saved and restored around each call. Separate from the callee's local control-flow flag so ordinary helper
         # returns remain valid.
         self.caller_in_non_static_control_flow: bool = False
+
+    def register_runtime_dataclass_schemas(
+        self, py_args: tuple[Any, ...], arg_metas: list["ArgMetadata"], launch_arg_schemas: "LaunchArgSchemas"
+    ) -> None:
+        """Register inferred schemas and stored attribute paths for this compilation pass."""
+        for index, path, schema in launch_arg_schemas:
+            py_obj = py_args[index]
+            name = arg_metas[index].name
+            for attr in path:
+                self.runtime_dataclass_members.add((id(py_obj), attr))
+                py_obj = getattr(py_obj, attr)
+                name += "." + attr
+            self.register_runtime_dataclass_schema_tree(py_obj, schema, name)
 
     def register_runtime_dataclass_schema_tree(
         self, dataclass_instance: "DataclassInstance", schema: type, name: str
