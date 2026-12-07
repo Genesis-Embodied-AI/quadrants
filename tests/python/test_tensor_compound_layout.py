@@ -542,7 +542,7 @@ def test_compound_layout_grad(backend: qd.Backend, dtype: MatrixType, request: p
     @qd.kernel
     def sum_components(y: qd.Tensor, loss: qd.Tensor) -> None:
         for I in qd.grouped(y):
-            loss[()] += y[I].sum()
+            qd.atomic_add(loss[()], y[I].sum())
 
     x.fill(3)
     loss.fill(0)

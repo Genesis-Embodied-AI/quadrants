@@ -499,7 +499,7 @@ def set_kernel_profiler_metrics(metric_list=default_cupti_metrics):
         >>> @qd.kernel
         >>> def reduction():
         >>>     for i in x:
-        >>>         y[()] += x[i]
+        >>>         qd.atomic_add(y[()], x[i])
 
         >>> # In the case of not parameter, Quadrants will print its pre-defined metrics list
         >>> qd.profiler.get_predefined_cupti_metrics()
@@ -547,7 +547,7 @@ def collect_kernel_profiler_metrics(metric_list=default_cupti_metrics):
         >>> @qd.kernel
         >>> def reduction():
         >>>     for i in x:
-        >>>         y[()] += x[i]
+        >>>         qd.atomic_add(y[()], x[i])
 
         >>> # In the case of not parameter, Quadrants will print its pre-defined metrics list
         >>> qd.profiler.get_predefined_cupti_metrics()

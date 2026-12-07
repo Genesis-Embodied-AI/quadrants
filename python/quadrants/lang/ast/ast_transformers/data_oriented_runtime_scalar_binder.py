@@ -1,23 +1,15 @@
 # type: ignore
-"""Lift primitive members of ``@qd.data_oriented(template_primitives=False)`` template args into runtime scalar kernel
-args at AST-build time.
+"""Discover dataclass roots and bind opted-in data-oriented runtime scalars."""
 
-Lives alongside ``ndarray_arg_resolver.py`` / ``checkpoint_transformer.py`` so the central
-``function_def_transformer.py`` file doesn't have to grow per-feature (the same rationale the ndarray resolver
-documents). ``FunctionDefTransformer.transform`` delegates here right after ``_predeclare_struct_ndarrays``; this is the
-only entry point.
-
-See ``docs/source/user_guide/compound_types.md`` (section "Runtime primitives: ``template_primitives=False``") for the
-user-facing surface.
-"""
-
-import dataclasses
 from typing import Any, NamedTuple
 
 from quadrants._lib import core as _qd_core
 from quadrants._tensor_wrapper import Tensor as _TensorClass
 from quadrants.lang import expr, impl
-from quadrants.lang.ast.ast_transformer_utils import FuncCompileContext
+from quadrants.lang.ast.ast_transformer_utils import (
+    FuncCompilePassContext,
+    MemberBinding,
+)
 from quadrants.lang.kernel_arguments import ArgMetadata
 from quadrants.lang.util import (
     cook_dtype,
@@ -39,49 +31,59 @@ class _ScalarMember(NamedTuple):
     attr_chain: tuple[str, ...]
 
 
-def _collect_scalars_in_single_data_oriented(
+def _collect_runtime_members_in_data_oriented(
     py_obj: Any,
     arg_idx: int,
     path: tuple[str, ...],
     seen_ids: set[int],
     scalar_members: list[_ScalarMember],
+    data_oriented_template_primitives: bool,
+    dataclass_members: list[tuple[int, tuple[str, ...], Any]],
 ) -> None:
-    """Walk stored attributes of data-oriented objects and dataclasses, collecting exact Python bool, int, and float
-    values.
-
-    Append each scalar and its attribute route to scalar_members, including scalars the kernel does not use. Pruning
-    later selects the kernel parameters. Stop at previously visited objects and do not descend into lists, tuples, or
-    dicts.
-    """
+    """Walk stored data-oriented attributes, collecting runtime scalars and stopping at dataclass roots."""
     obj_id = id(py_obj)
     if obj_id in seen_ids:
         return
 
     seen_ids.add(obj_id)
-    if is_dataclass_instance(py_obj):
-        items = [(field.name, getattr(py_obj, field.name)) for field in dataclasses.fields(py_obj)]
+    if hasattr(py_obj, "_asdict"):
+        items = py_obj._asdict().items()
     elif hasattr(py_obj, "__dict__"):
-        items = list(vars(py_obj).items())
+        items = vars(py_obj).items()
     else:
         return
 
     for attr_name, attr_val in items:
+        if attr_name.startswith("_qd_"):
+            continue
         if isinstance(attr_val, _TensorClass):
             attr_val = attr_val._unwrap()
         attr_type = type(attr_val)
-        # Only exact Python primitives become runtime parameters; NumPy scalars and subclasses retain their
+        # Only exact plain Python primitives become runtime parameters; NumPy scalars and subclasses retain their
         # compile-time behavior.
-        if attr_type is bool or attr_type is int or attr_type is float:
+        if not data_oriented_template_primitives and attr_type in (bool, int, float):
             scalar_members.append(_ScalarMember(py_obj, attr_name, attr_val, arg_idx, (*path, attr_name)))
-        elif is_dataclass_instance(attr_val) or is_data_oriented(attr_val):
-            _collect_scalars_in_single_data_oriented(attr_val, arg_idx, (*path, attr_name), seen_ids, scalar_members)
+        elif is_dataclass_instance(attr_val):
+            if id(attr_val) not in seen_ids:
+                seen_ids.add(id(attr_val))
+                dataclass_members.append((arg_idx, (*path, attr_name), attr_val))
+        elif is_data_oriented(attr_val):
+            _collect_runtime_members_in_data_oriented(
+                attr_val,
+                arg_idx,
+                (*path, attr_name),
+                seen_ids,
+                scalar_members,
+                data_oriented_template_primitives,
+                dataclass_members,
+            )
 
 
-def _collect_runtime_scalars_from_data_oriented_args(
+def collect_runtime_members_from_data_oriented_args(
     py_args: tuple[Any, ...], arg_metas: list[ArgMetadata]
-) -> list[_ScalarMember]:
-    """Collect scalars beneath data-oriented kernel arguments with template_primitives=False."""
-    flagged: list[tuple[int, Any]] = []
+) -> tuple[list[_ScalarMember], list[tuple[int, tuple[str, ...], Any]]]:
+    """Return runtime scalars and dataclass roots found beneath data-oriented arguments."""
+    owners: list[tuple[int, Any]] = []
     for i, arg_meta in enumerate(arg_metas):
         anno = arg_meta.annotation
         is_template = anno is annotations.template or isinstance(anno, annotations.template)
@@ -91,16 +93,19 @@ def _collect_runtime_scalars_from_data_oriented_args(
         val = py_args[i]
         if isinstance(val, _TensorClass):
             val = val._unwrap()
-        if not uses_template_primitives(val):
-            flagged.append((i, val))
+        if is_data_oriented(val):
+            owners.append((i, val))
 
     scalar_members: list[_ScalarMember] = []
-    for arg_idx, val in flagged:
-        _collect_scalars_in_single_data_oriented(val, arg_idx, (), set(), scalar_members)
-    return scalar_members
+    dataclass_members: list[tuple[int, tuple[str, ...], Any]] = []
+    for arg_idx, val in owners:
+        _collect_runtime_members_in_data_oriented(
+            val, arg_idx, (), set(), scalar_members, uses_template_primitives(val), dataclass_members
+        )
+    return scalar_members, dataclass_members
 
 
-def _create_runtime_scalar_bindings(func_ctx: FuncCompileContext, scalar_members: list[_ScalarMember]) -> None:
+def bind_data_oriented_runtime_scalars(func_ctx: FuncCompilePassContext, scalar_members: list[_ScalarMember]) -> None:
     """Record scalar members and create kernel parameters for those used by the compiled kernel.
 
     During discovery, record each member's location and scalar kind so accesses can be marked as used.
@@ -112,9 +117,8 @@ def _create_runtime_scalar_bindings(func_ctx: FuncCompileContext, scalar_members
     - Create an expression that reads the parameter inside the compiled kernel.
     """
     runtime = impl.get_runtime()
-    runtime_scalar_arg_info_by_member = func_ctx.kernel_compile_context.runtime_scalar_arg_info_by_member
-    runtime_scalar_arg_expr_by_member = func_ctx.kernel_compile_context.runtime_scalar_arg_expr_by_member
-    runtime_scalar_launch_infos = func_ctx.kernel_compile_context.runtime_scalar_launch_infos
+    bindings = func_ctx.kernel_compile_context.current_pass.binding_by_member
+    runtime_scalar_launch_infos = func_ctx.kernel_compile_context.current_pass.runtime_scalar_launch_infos
     pruning = func_ctx.kernel_compile_context.pruning
     # The kernel ID preserves uses inside inlined qd.func calls and includes them in fastcache pruning metadata.
     # Globally unique flat names avoid collisions with dataclass fields.
@@ -123,7 +127,7 @@ def _create_runtime_scalar_bindings(func_ctx: FuncCompileContext, scalar_members
     for parent, attr_name, value, arg_idx, attr_chain in scalar_members:
         # Interned scalar values can be shared by unrelated members.
         key = (id(parent), attr_name)
-        if key in runtime_scalar_arg_info_by_member:
+        if key in bindings:
             continue
         value_type = type(value)
         if value_type is bool or value_type is int:
@@ -133,23 +137,20 @@ def _create_runtime_scalar_bindings(func_ctx: FuncCompileContext, scalar_members
         else:
             continue
         flat_name = f"__qd_doprim_{arg_idx}__{'__'.join(attr_chain)}"
-        runtime_scalar_arg_info_by_member[key] = (flat_name, arg_idx, attr_chain, kind)
         # Add only members marked used during discovery, avoiding MAX_ARG_NUM for large containers.
         if not pruning.enforcing or not pruning.is_used(func_id, flat_name):
+            # Discovery reads the Python scalar, while enforcement reads an Expr. Reject static reads so the two passes
+            # cannot choose different branches.
+            # FIXME: Represent the scalar as an Expr during discovery too, so qd.static((s.n,)) can build a tuple
+            # whose element still reads the runtime value.
+            bindings[key] = MemberBinding(flat_name, dtype, None, reject_in_static_scope=True)
             continue
         cooked = cook_dtype(dtype)
         # Argument loads use the full ID vector; launches use its first integer slot.
         arg_id = impl.get_runtime().compiling_callable.insert_scalar_param(cooked, flat_name)
         argload_di = _qd_core.DebugInfo(impl.get_runtime().get_current_src_info())
-        runtime_scalar_arg_expr_by_member[key] = expr.Expr(
+        value_expr = expr.Expr(
             _qd_core.make_arg_load_expr(arg_id, cooked, False, create_load=True, dbg_info=argload_di)
         )
+        bindings[key] = MemberBinding(flat_name, dtype, value_expr, reject_in_static_scope=True)
         runtime_scalar_launch_infos.append((arg_id[0], arg_idx, attr_chain, kind))
-
-
-def bind_data_oriented_runtime_scalars(func_ctx: FuncCompileContext) -> None:
-    """Find opted-in scalar members, then create their compiler bindings."""
-    assert func_ctx.py_args is not None
-    scalar_members = _collect_runtime_scalars_from_data_oriented_args(func_ctx.py_args, func_ctx.func.arg_metas)
-    if scalar_members:
-        _create_runtime_scalar_bindings(func_ctx, scalar_members)

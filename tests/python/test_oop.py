@@ -98,7 +98,7 @@ def test_oop():
         @qd.kernel
         def reduce(self):
             for i, j in self.val:
-                self.total[()] += self.val[i, j] * 4
+                qd.atomic_add(self.total[()], self.val[i, j] * 4)
 
     arr = Array2D(128, 128, 3)
 
@@ -155,7 +155,7 @@ def test_oop_two_items():
         @qd.kernel
         def reduce(self):
             for i, j in self.val:
-                self.total[()] += self.val[i, j] * self.multiplier
+                qd.atomic_add(self.total[()], self.val[i, j] * self.multiplier)
 
     arr1_inc, arr1_mult = 3, 4
     arr2_inc, arr2_mult = 6, 8
@@ -200,7 +200,7 @@ def test_oop_inherit_ok():
         @qd.kernel
         def reduce(self):
             for i, j in self.val:
-                self.total[()] += self.val[i, j] * self.mul
+                qd.atomic_add(self.total[()], self.val[i, j] * self.mul)
 
     arr = Array1D(128, 42)
 
@@ -227,7 +227,7 @@ def test_oop_class_must_be_data_oriented():
         @qd.kernel
         def reduce(self):
             for i, j in self.val:
-                self.total[()] += self.val[i, j] * self.mul
+                qd.atomic_add(self.total[()], self.val[i, j] * self.mul)
 
     arr = Array1D(128, 42)
 

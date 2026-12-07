@@ -10,7 +10,7 @@ def test_global_buffer_misalignment():
         a = x
         b = qd.cast(0.12, qd.f64)
         for i in range(8):
-            b += a
+            qd.atomic_add(b, a)
 
     for i in range(8):
         test(0.1)

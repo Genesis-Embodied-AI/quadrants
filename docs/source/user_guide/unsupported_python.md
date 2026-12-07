@@ -10,7 +10,7 @@ The following Python features work inside kernels:
 - **Comparison operators**: `<`, `<=`, `>`, `>=`, `==`, `!=`
 - **Logical operators**: `and`, `or`, `not`
 - **Bitwise operators**: `&`, `|`, `^`, `~`, `<<`, `>>`
-- **Augmented assignment**: `+=`, `-=`, `*=`, etc. (note: these are [atomic](./quirks.md))
+- **Augmented assignment**: `+=`, `-=`, `*=`, etc. (ordinary, [non-atomic updates](./migrating_From_quadrants.md))
 - **`if` / `elif` / `else`**
 - **`for` loops** over `range()`, `qd.ndrange()`, `qd.grouped()`, or `qd.static()`
 - **`while` loops**
@@ -63,7 +63,7 @@ The following Python features will raise errors or produce unexpected behavior i
 
 ### Control flow restrictions
 
-- **`return` inside non-static `if`/`for`**: not allowed in `@qd.func` (allowed in `@qd.real_func`)
+- **`return` inside non-static `if`/`for`**: not allowed in `@qd.func` (allowed in `@qd.real_func`, which compiles a function as a separate call rather than inlining its body)
 - **`break` in the outermost (parallelized) for loop**: not allowed — the outermost loop is mapped to GPU threads
 - **`break`/`continue` in a static `for` inside a non-static `if`**: not allowed
 - **Reassigning kernel arguments**: kernel parameters are immutable; create a local copy instead
@@ -96,5 +96,5 @@ def compute(n: int, a: qd.Template) -> None:
 ## Argument unpacking
 
 Syntax like `some_function(*args)` is supported in a narrow case:
-- `*args` must be the last argument in the function call
+- Positional or keyword arguments may follow `*args`
 - `*args` must not contain `dataclasses.dataclass` objects

@@ -105,7 +105,7 @@ def test_serial_for_with_break_and_continue():
         for i in range(10):
             if i % 2 == 0:
                 continue
-            sum += i
+            qd.atomic_add(sum, i)
             if stop:
                 break
         return sum

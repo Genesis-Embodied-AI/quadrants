@@ -291,7 +291,7 @@ def test_shared_array_atomics():
             sharr = qd.simt.block.SharedArray((block_dim,), qd.i32)
             sharr[tid] = val
             qd.simt.block.sync()
-            sharr[0] += val
+            qd.atomic_add(sharr[0], val)
             qd.simt.block.sync()
             out[i] = sharr[tid]
 
@@ -450,7 +450,7 @@ def test_shared_array_tensor_type():
             shared_mem[tid] = val
             qd.simt.block.sync()
 
-            y[tid] += shared_mem[tid]
+            qd.atomic_add(y[tid], shared_mem[tid])
 
     test()
     # Check all tids, not just tid=0. The shared array is flattened from

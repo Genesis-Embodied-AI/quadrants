@@ -24,7 +24,7 @@ def test_pointer():
     @qd.kernel
     def func():
         for i in x:
-            s[()] += 1
+            qd.atomic_add(s[()], 1)
 
     activate()
     func()

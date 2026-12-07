@@ -151,7 +151,9 @@ def test_src_hasher_store_validate(monkeypatch: pytest.MonkeyPatch, tmp_path: pa
     fileinfos = get_fileinfos([mod.f1.fn, mod.f2.fn])
     # L2 key: source+config (L1) + narrow-args-hash. Use an empty narrow-args-hash since the test isn't exercising args
     # at all - it tests the helper-source-change invalidation logic, which lives in L2.
-    fast_cache_key = src_hasher.make_full_cache_key(src_hasher.make_source_config_key(kernel_info), narrow_args_hash="")
+    fast_cache_key = src_hasher.make_full_cache_key(
+        src_hasher.make_source_config_key(kernel_info), pruned_args_disk_spec_sig=""
+    )
 
     assert fast_cache_key is not None
 
@@ -219,9 +221,9 @@ def test_src_hasher_store_validate_round_trips_schema_v3_metadata(
     fileinfos = [info]
     # L2 key (source+config, then the args-narrow tail) - the layer ``store`` / ``load`` operate on.
     l1_key = src_hasher.make_source_config_key(info)
-    narrow_args_hash = src_hasher.compute_narrow_args_hash(False, info, [], [], None)
-    assert narrow_args_hash is not None
-    fast_cache_key = src_hasher.make_full_cache_key(l1_key, narrow_args_hash)
+    pruned_args_disk_spec_sig = src_hasher.build_pruned_args_disk_spec_sig(False, info, [], [], None)
+    assert pruned_args_disk_spec_sig is not None
+    fast_cache_key = src_hasher.make_full_cache_key(l1_key, pruned_args_disk_spec_sig)
     assert fast_cache_key is not None
 
     gdw_levels = [("self.outer", -1, 4), ("self.inner", 0, 5)]
@@ -272,9 +274,9 @@ def test_src_hasher_intenum_qualname_round_trip(
     info, _src = _wrap_inspect.get_source_info_and_src(mod.f1.fn)
     # L2 key (source+config, then the args-narrow tail) - the layer ``store`` / ``load`` operate on.
     l1_key = src_hasher.make_source_config_key(info)
-    narrow_args_hash = src_hasher.compute_narrow_args_hash(False, info, [], [], None)
-    assert narrow_args_hash is not None
-    fast_cache_key = src_hasher.make_full_cache_key(l1_key, narrow_args_hash)
+    pruned_args_disk_spec_sig = src_hasher.build_pruned_args_disk_spec_sig(False, info, [], [], None)
+    assert pruned_args_disk_spec_sig is not None
+    fast_cache_key = src_hasher.make_full_cache_key(l1_key, pruned_args_disk_spec_sig)
     assert fast_cache_key is not None
 
     # Reference the module-level enum below so it has a real importable qualname.

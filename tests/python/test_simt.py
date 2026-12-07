@@ -588,7 +588,7 @@ def test_grid_mem_fence():
                 # The atomic is not a fence: the last block needs its own fence before it reads the other blocks' stores
                 qd.simt.grid.mem_fence()
                 for j in range(1, N):
-                    a[j] += a[j - 1]
+                    qd.atomic_add(a[j], a[j - 1])
 
     foo()
 
