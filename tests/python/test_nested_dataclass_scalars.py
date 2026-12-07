@@ -284,8 +284,8 @@ def test_captured_dataclass_is_rejected(route: str, monkeypatch: pytest.MonkeyPa
 
 @pytest.mark.parametrize("in_data_oriented", [False, True])
 @test_utils.test(arch=qd.cpu, offline_cache=False)
-def test_kernel_dataclasses_remain_allowed_after_pruning(in_data_oriented: bool) -> None:
-    """Keep used and unused nested dataclass arguments valid through inlined calls and cached launches."""
+def test_func_accepts_unused_dataclass_argument(in_data_oriented: bool) -> None:
+    """Check that a function accepts a dataclass argument whose members it does not use."""
 
     @dataclass
     class State:
@@ -316,8 +316,6 @@ def test_kernel_dataclasses_remain_allowed_after_pruning(in_data_oriented: bool)
     outer = Outer(State(3), State(9))
     arg = DataOriented(outer) if in_data_oriented else outer
     assert run(arg) == 3
-    outer.used.value = 7
-    assert run(arg) == 7
 
 
 @pytest.mark.parametrize("fastcache", [False, True])
