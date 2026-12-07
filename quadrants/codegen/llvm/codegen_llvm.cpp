@@ -1338,8 +1338,8 @@ llvm::Value *TaskCodeGenLLVM::integral_type_atomic(AtomicOpStmt *stmt) {
   if (stmt->op_type == AtomicOpType::cas) {
     QD_ASSERT(stmt->expected != nullptr);
     auto cmpxchg = builder->CreateAtomicCmpXchg(llvm_val[stmt->dest], llvm_val[stmt->expected], llvm_val[stmt->val],
-                                                llvm::MaybeAlign(0), llvm::AtomicOrdering::SequentiallyConsistent,
-                                                llvm::AtomicOrdering::SequentiallyConsistent);
+                                                llvm::MaybeAlign(0), kernel_atomic_ordering(current_arch()),
+                                                kernel_atomic_ordering(current_arch()));
     return builder->CreateExtractValue(cmpxchg, 0);
   }
   // Atomic operators supported by LLVM
@@ -1358,7 +1358,7 @@ llvm::Value *TaskCodeGenLLVM::integral_type_atomic(AtomicOpStmt *stmt) {
   bin_op[AtomicOpType::xchg] = llvm::AtomicRMWInst::BinOp::Xchg;
   QD_ASSERT(bin_op.find(stmt->op_type) != bin_op.end());
   return builder->CreateAtomicRMW(bin_op.at(stmt->op_type), llvm_val[stmt->dest], llvm_val[stmt->val],
-                                  llvm::MaybeAlign(0), llvm::AtomicOrdering::SequentiallyConsistent,
+                                  llvm::MaybeAlign(0), kernel_atomic_ordering(current_arch()),
                                   kernel_atomic_syncscope(llvm_context, current_arch()));
 }
 
@@ -1388,7 +1388,7 @@ llvm::Value *TaskCodeGenLLVM::atomic_op_using_cas(llvm::Value *dest,
     dest = builder->CreateBitCast(dest, typeIntPtr);
     auto atomicCmpXchg = builder->CreateAtomicCmpXchg(
         dest, builder->CreateBitCast(old_val, typeIntTy), builder->CreateBitCast(new_val, typeIntTy),
-        llvm::MaybeAlign(0), AtomicOrdering::SequentiallyConsistent, AtomicOrdering::SequentiallyConsistent,
+        llvm::MaybeAlign(0), kernel_atomic_ordering(current_arch()), kernel_atomic_ordering(current_arch()),
         kernel_atomic_syncscope(llvm_context, current_arch()));
     // Check whether CAS was succussful
     auto ok = builder->CreateExtractValue(atomicCmpXchg, 1);
@@ -1429,15 +1429,15 @@ llvm::Value *TaskCodeGenLLVM::real_type_atomic(AtomicOpStmt *stmt) {
   switch (op) {
     case AtomicOpType::add:
       return builder->CreateAtomicRMW(llvm::AtomicRMWInst::FAdd, llvm_val[stmt->dest], llvm_val[stmt->val],
-                                      llvm::MaybeAlign(0), llvm::AtomicOrdering::SequentiallyConsistent,
+                                      llvm::MaybeAlign(0), kernel_atomic_ordering(current_arch()),
                                       kernel_atomic_syncscope(llvm_context, current_arch()));
     case AtomicOpType::min:
       return builder->CreateAtomicRMW(llvm::AtomicRMWInst::FMin, llvm_val[stmt->dest], llvm_val[stmt->val],
-                                      llvm::MaybeAlign(0), llvm::AtomicOrdering::SequentiallyConsistent,
+                                      llvm::MaybeAlign(0), kernel_atomic_ordering(current_arch()),
                                       kernel_atomic_syncscope(llvm_context, current_arch()));
     case AtomicOpType::max:
       return builder->CreateAtomicRMW(llvm::AtomicRMWInst::FMax, llvm_val[stmt->dest], llvm_val[stmt->val],
-                                      llvm::MaybeAlign(0), llvm::AtomicOrdering::SequentiallyConsistent,
+                                      llvm::MaybeAlign(0), kernel_atomic_ordering(current_arch()),
                                       kernel_atomic_syncscope(llvm_context, current_arch()));
     case AtomicOpType::mul:
       return atomic_op_using_cas(
@@ -1448,7 +1448,7 @@ llvm::Value *TaskCodeGenLLVM::real_type_atomic(AtomicOpStmt *stmt) {
       // (CUDA atomicExch / AMDGPU buffer_atomic_swap / x86 xchg). f16 falls through to the f16 CAS-emulation block
       // above.
       return builder->CreateAtomicRMW(llvm::AtomicRMWInst::Xchg, llvm_val[stmt->dest], llvm_val[stmt->val],
-                                      llvm::MaybeAlign(0), llvm::AtomicOrdering::SequentiallyConsistent);
+                                      llvm::MaybeAlign(0), kernel_atomic_ordering(current_arch()));
     default:
       break;
   }

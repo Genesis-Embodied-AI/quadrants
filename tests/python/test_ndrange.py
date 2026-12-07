@@ -226,7 +226,7 @@ def test_grouped_ndrange_star():
     def foo() -> qd.i32:
         ret = 0
         for I in qd.grouped(qd.ndrange(*[[1, 3]] * 3)):
-            ret += I[0] + I[1] + I[2]
+            qd.atomic_add(ret, I[0] + I[1] + I[2])
         return ret
 
     assert foo() == 36
@@ -252,7 +252,7 @@ def test_ndrange_start_greater_than_end():
     def ndrange_test(i1: qd.i32, i2: qd.i32, j1: qd.i32, j2: qd.i32) -> qd.i32:
         n: qd.i32 = 0
         for i, j in qd.ndrange((i1, i2), (j1, j2)):
-            n += 1
+            qd.atomic_add(n, 1)
         return n
 
     assert ndrange_test(0, 10, 0, 20) == 200

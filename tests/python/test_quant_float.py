@@ -139,7 +139,7 @@ def test_quant_float_atomic_demotion():
     @qd.kernel
     def foo():
         for i in range(1):
-            x[()] += 1
+            qd.atomic_add(x[()], 1)
 
     foo()
     foo()

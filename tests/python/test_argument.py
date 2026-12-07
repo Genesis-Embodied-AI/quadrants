@@ -254,7 +254,7 @@ def test_struct_arg_with_matrix():
         ret = a.a + a.b.b
         for i in range(3):
             for j in range(2):
-                ret += a.b.a[i, j] * (i + 1) * (j + 2)
+                qd.atomic_add(ret, a.b.a[i, j] * (i + 1) * (j + 2))
         return ret
 
     arg = s1(a=1, b=s0(a=mat(1, 2, 3, 4, 5, 6), b=123))
@@ -318,7 +318,7 @@ def test_arg_4k():
     def bar(a: vec1024) -> qd.i32:
         ret = 0
         for i in range(1024):
-            ret += a[i]
+            qd.atomic_add(ret, a[i])
 
         return ret
 

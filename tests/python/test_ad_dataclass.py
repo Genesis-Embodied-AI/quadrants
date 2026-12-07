@@ -127,7 +127,7 @@ def test_ad_dataclass_field_runtime_typed_tape():
     @qd.kernel
     def compute(s: qd.RuntimeTyped):
         for i in range(N):
-            s.loss[()] += s.a[i] * s.b[i]
+            qd.atomic_add(s.loss[()], s.a[i] * s.b[i])
 
     with qd.ad.Tape(loss):
         compute(state)
@@ -206,7 +206,7 @@ def test_ad_dataclass_tensor_field_backend_tape():
     @qd.kernel
     def compute(s: qd.RuntimeTyped):
         for i in range(N):
-            s.loss[()] += s.a[i] * s.b[i]
+            qd.atomic_add(s.loss[()], s.a[i] * s.b[i])
 
     with qd.ad.Tape(loss._unwrap()):
         compute(state)

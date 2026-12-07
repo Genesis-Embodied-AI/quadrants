@@ -58,7 +58,7 @@ def bls_test_template(dim, N, bs, stencil, block_dim=None, scatter=False, benchm
         for I in qd.grouped(x):
             if qd.static(scatter):
                 for offset in qd.static(stencil):
-                    y[I + qd.Vector(offset)] += x[I]
+                    qd.atomic_add(y[I + qd.Vector(offset)], x[I])
             else:
                 # gather
                 s = 0
@@ -196,7 +196,7 @@ def bls_particle_grid(
             u = qd.Vector([u0, u1])
 
             for offset in qd.static(qd.grouped(qd.ndrange(extend, extend))):
-                m[u + offset] += scatter_weight
+                qd.atomic_add(m[u + offset], scatter_weight)
 
     @qd.kernel
     def p2g_naive():
@@ -205,7 +205,7 @@ def bls_particle_grid(
             u = qd.floor(x[p] * N).cast(qd.i32)
 
             for offset in qd.static(qd.grouped(qd.ndrange(extend, extend))):
-                m3[u + offset] += scatter_weight
+                qd.atomic_add(m3[u + offset], scatter_weight)
 
     @qd.kernel
     def fill_m1():

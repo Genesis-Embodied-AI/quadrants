@@ -501,7 +501,7 @@ def test_grouped_on_struct_ndarray_after_field_to_ndarray_switch():
     @qd.kernel
     def sum_via_grouped(info: qd.RuntimeTyped, out: qd.types.ndarray()):
         for I in qd.grouped(info.weights):
-            out[0] += info.weights[I]
+            qd.atomic_add(out[0], info.weights[I])
 
     # Cycle 1: field backend
     w1 = qd.field(qd.f32, shape=(4,))
