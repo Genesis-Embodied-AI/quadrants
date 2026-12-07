@@ -1031,7 +1031,7 @@ class ASTTransformer(Builder):
                 else:
                     template_node = None
                     template_side = None
-                template_arg_names = {ctx.func.arg_metas[index].name for index in ctx.template_slot_locations}
+                template_arg_names = {ctx.func._arg_metas[index].name for index in ctx.template_slot_locations}
                 if (
                     not ctx.is_kernel
                     or not isinstance(template_node, ast.Name)

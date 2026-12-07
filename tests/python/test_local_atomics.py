@@ -19,12 +19,13 @@ def test_explicit_local_atomic_add():
 
 
 @test_utils.test()
-def test_implicit_local_atomic_add():
+def test_serial_augassign_add():
     A = qd.field(qd.f32, shape=())
 
     @qd.kernel
     def func():
         a = 0
+        qd.loop_config(serialize=True)
         for i in range(10):
             a += i
         A[()] = a
@@ -49,12 +50,13 @@ def test_explicit_local_atomic_sub():
 
 
 @test_utils.test()
-def test_implicit_local_atomic_sub():
+def test_serial_augassign_sub():
     A = qd.field(qd.f32, shape=())
 
     @qd.kernel
     def func():
         a = 0
+        qd.loop_config(serialize=True)
         for i in range(10):
             a -= i
         A[()] = a
@@ -110,13 +112,14 @@ def test_explicit_local_atomic_and():
 
 
 @test_utils.test()
-def test_implicit_local_atomic_and():
+def test_serial_augassign_and():
     A = qd.field(qd.i32, shape=())
     max_int = 2147483647
 
     @qd.kernel
     def func():
         a = 1023
+        qd.loop_config(serialize=True)
         for i in range(10):
             a &= max_int - 2**i
         A[()] = a
@@ -141,12 +144,13 @@ def test_explicit_local_atomic_or():
 
 
 @test_utils.test()
-def test_implicit_local_atomic_or():
+def test_serial_augassign_or():
     A = qd.field(qd.i32, shape=())
 
     @qd.kernel
     def func():
         a = 0
+        qd.loop_config(serialize=True)
         for i in range(10):
             a |= 2**i
         A[()] = a
@@ -171,12 +175,13 @@ def test_explicit_local_atomic_xor():
 
 
 @test_utils.test()
-def test_implicit_local_atomic_xor():
+def test_serial_augassign_xor():
     A = qd.field(qd.i32, shape=())
 
     @qd.kernel
     def func():
         a = 1023
+        qd.loop_config(serialize=True)
         for i in range(10):
             a ^= 2**i
         A[()] = a

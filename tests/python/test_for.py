@@ -148,7 +148,7 @@ def test_for_static_if_no_ad2():
             for i_3 in qd.static(range(3)) if qd.static(use_static) else range(3):
                 z += x[i_3, i_b] * y[i_3, i_b]
 
-            loss[()] += z.x + z.y + z.z
+            qd.atomic_add(loss[()], z.x + z.y + z.z)
 
     use_static = False
 

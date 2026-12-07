@@ -21,7 +21,7 @@ def test_args_hasher_numeric() -> None:
     seen = set()
     for arg in (3, 5.3, np.int32(3), np.int64(5), np.float32(2), np.float64(2)):
         for it in (0, 1):
-            hash = args_hasher.hash_args(False, [arg], [None])
+            hash = args_hasher.build_arguments_disk_spec_sig(False, [arg], [None])
             assert hash is not None
             if it == 0:
                 assert hash not in seen
@@ -43,13 +43,13 @@ def test_args_hasher_numeric_maybe_template(annotation: object, cache_value: boo
     for arg in (3, 5.3, np.int32(3), np.int64(5), np.float32(2), np.float64(2)):
         orig_type = type(arg)
         arg_meta = ArgMetadata(name="", annotation=annotation)
-        hash1 = args_hasher.hash_args(False, [arg], [arg_meta])
+        hash1 = args_hasher.build_arguments_disk_spec_sig(False, [arg], [arg_meta])
         assert hash1 is not None
 
         arg += 1
         assert type(arg) == orig_type
         arg_meta = ArgMetadata(name="", annotation=annotation)
-        hash2 = args_hasher.hash_args(False, [arg], [arg_meta])
+        hash2 = args_hasher.build_arguments_disk_spec_sig(False, [arg], [arg_meta])
         assert hash2 is not None
         if cache_value:
             assert hash1 != hash2
@@ -61,20 +61,21 @@ def test_args_hasher_numeric_maybe_template(annotation: object, cache_value: boo
 def test_args_hasher_none_is_cacheable() -> None:
     """A ``None`` argument must hash to a stable key rather than disabling fast cache.
 
-    Reaching the catch-all in ``stringify_obj_type`` makes ``hash_args`` return ``FastcacheSkip.WARN``, which disables
-    fast cache for the whole call. ``None`` is a singleton, so it is tagged with a constant instead: it hashes, the
-    hash is stable across calls, and it does not poison the other arguments in the same call.
+    Reaching the catch-all in ``build_argument_disk_spec_sig`` makes ``build_arguments_disk_spec_sig`` return
+    ``FastcacheSkip.WARN``, which disables fast cache for the whole call. ``None`` is a singleton, so it is tagged with
+    a constant instead: it hashes, the hash is stable across calls, and it does not poison the other arguments in the
+    same call.
     """
     for annotation in (None, qd.Tensor, qd.Template):
         arg_meta = ArgMetadata(name="", annotation=annotation)
-        hash1 = args_hasher.hash_args(False, [None], [arg_meta])
+        hash1 = args_hasher.build_arguments_disk_spec_sig(False, [None], [arg_meta])
         assert not isinstance(hash1, FastcacheSkip)
         assert hash1
-        hash2 = args_hasher.hash_args(False, [None], [arg_meta])
+        hash2 = args_hasher.build_arguments_disk_spec_sig(False, [None], [arg_meta])
         assert hash1 == hash2
 
     # A None argument does not disable fast cache for the other (valid) arguments in the same call.
-    mixed = args_hasher.hash_args(False, [None, 3], [None, None])
+    mixed = args_hasher.build_arguments_disk_spec_sig(False, [None, 3], [None, None])
     assert not isinstance(mixed, FastcacheSkip)
     assert mixed
 
@@ -85,7 +86,7 @@ def test_args_hasher_bool() -> None:
     for arg in (False, np.bool(False)):
         print("arg", arg, type(arg))
         for it in (0, 1):
-            hash = args_hasher.hash_args(False, [arg], [None])
+            hash = args_hasher.build_arguments_disk_spec_sig(False, [arg], [None])
             assert hash is not None
             if it == 0:
                 assert hash not in seen
@@ -106,11 +107,11 @@ def test_args_hasher_bool() -> None:
 def test_args_hasher_bool_maybe_template(annotation: object, cache_value: bool) -> None:
     for arg1, arg2 in [(False, True), (np.bool_(False), np.bool_(True))]:
         arg_meta = ArgMetadata(name="", annotation=annotation)
-        hash1 = args_hasher.hash_args(False, [arg1], [arg_meta])
+        hash1 = args_hasher.build_arguments_disk_spec_sig(False, [arg1], [arg_meta])
         assert hash1 is not None
 
         arg_meta = ArgMetadata(name="", annotation=annotation)
-        hash2 = args_hasher.hash_args(False, [arg2], [arg_meta])
+        hash2 = args_hasher.build_arguments_disk_spec_sig(False, [arg2], [arg_meta])
         assert hash2 is not None
         if cache_value:
             assert hash1 != hash2
@@ -124,7 +125,7 @@ def test_args_hasher_data_oriented() -> None:
     class Foo: ...
 
     foo = Foo()
-    assert args_hasher.hash_args(False, [foo], [None]) is not None
+    assert args_hasher.build_arguments_disk_spec_sig(False, [foo], [None]) is not None
 
 
 @test_utils.test()
@@ -143,7 +144,7 @@ def test_args_hasher_data_oriented_template_primitives_value_not_keyed() -> None
         def __init__(self, k):
             self.k = k
 
-    h = args_hasher.hash_args
+    h = args_hasher.build_arguments_disk_spec_sig
 
     # Lifted (runtime) primitive: value change -> same key.
     h_rt = h(False, [Runtime(3)], [None])
@@ -173,7 +174,7 @@ def test_args_hasher_data_oriented_template_primitives_nested_value_not_keyed() 
             self.cap = 1000
             self.inner = Inner(n_rt)
 
-    h = args_hasher.hash_args
+    h = args_hasher.build_arguments_disk_spec_sig
     h4 = h(False, [Outer(4)], [None])
     assert h4 is not None and not isinstance(h4, FastcacheSkip)
     assert h4 == h(False, [Outer(6)], [None])
@@ -186,7 +187,7 @@ def test_args_hasher_ndarray() -> None:
         for ndim in [0, 1, 2]:
             arg = qd.ndarray(dtype, [1] * ndim)
             for it in [0, 1]:
-                hash = args_hasher.hash_args(False, [arg], [None])
+                hash = args_hasher.build_arguments_disk_spec_sig(False, [arg], [None])
                 assert hash is not None
                 if it == 0:
                     assert hash not in seen
@@ -203,7 +204,7 @@ def test_args_hasher_ndarray_vector() -> None:
             for ndim in [0, 1, 2]:
                 arg = qd.Vector.ndarray(vector_size, dtype, [1] * ndim)
                 for it in [0, 1]:
-                    hash = args_hasher.hash_args(False, [arg], [None])
+                    hash = args_hasher.build_arguments_disk_spec_sig(False, [arg], [None])
                     assert hash is not None
                     if it == 0:
                         assert hash not in seen
@@ -221,7 +222,7 @@ def test_args_hasher_ndarray_matrix() -> None:
                 for ndim in [0, 1, 2]:
                     arg = qd.Matrix.ndarray(m, n, dtype, [1] * ndim)
                     for it in [0, 1]:
-                        hash = args_hasher.hash_args(False, [arg], [None])
+                        hash = args_hasher.build_arguments_disk_spec_sig(False, [arg], [None])
                         assert hash is not None
                         if it == 0:
                             assert hash not in seen
@@ -244,7 +245,7 @@ def test_args_hasher_field() -> None:
         for shape in [(2,), (5,), (2, 5)]:
             _qd_init_same_arch()
             arg = qd.field(dtype, shape)
-            hash = args_hasher.hash_args(False, [arg], [None])
+            hash = args_hasher.build_arguments_disk_spec_sig(False, [arg], [None])
             assert isinstance(hash, FastcacheSkip)
 
 
@@ -256,7 +257,7 @@ def test_args_hasher_field_vector() -> None:
             for shape in [(2,), (5,), (2, 5)]:
                 _qd_init_same_arch()
                 arg = qd.Vector.field(n, dtype, shape)
-                hash = args_hasher.hash_args(False, [arg], [None])
+                hash = args_hasher.build_arguments_disk_spec_sig(False, [arg], [None])
                 assert isinstance(hash, FastcacheSkip)
 
 
@@ -269,7 +270,7 @@ def test_args_hasher_field_matrix() -> None:
                 for shape in [(2,), (5,), (2, 5)]:
                     _qd_init_same_arch()
                     arg = qd.Matrix.field(m, n, dtype, shape)
-                    hash = args_hasher.hash_args(False, [arg], [None])
+                    hash = args_hasher.build_arguments_disk_spec_sig(False, [arg], [None])
                     assert isinstance(hash, FastcacheSkip)
 
 
@@ -277,8 +278,8 @@ def test_args_hasher_field_matrix() -> None:
 def test_args_hasher_field_vs_ndarray() -> None:
     a_ndarray = qd.ndarray(qd.i32, 1)
     a_field = qd.field(qd.i32, 1)
-    ndarray_hash = args_hasher.hash_args(False, [a_ndarray], [None])
-    field_hash = args_hasher.hash_args(False, [a_field], [None])
+    ndarray_hash = args_hasher.build_arguments_disk_spec_sig(False, [a_ndarray], [None])
+    field_hash = args_hasher.build_arguments_disk_spec_sig(False, [a_field], [None])
     assert ndarray_hash is not None
     assert isinstance(field_hash, FastcacheSkip)
     assert ndarray_hash != field_hash
@@ -307,7 +308,7 @@ def test_cache_values_unchecked() -> None:
     same = MyConfigNoCheckedSame(some_int_unchecked=6)
     diff = MyConfigNoCheckedDiff(some_int_new=3)
 
-    h = args_hasher.hash_args
+    h = args_hasher.build_arguments_disk_spec_sig
     h_base = h(False, [base], [None])
     assert h_base is not None
     assert h_base == h(False, [same], [None])
@@ -321,7 +322,7 @@ def test_args_hasher_torch_tensor() -> None:
     seen = set()
     arg = torch.zeros((2, 3), dtype=float)
     for it in range(2):
-        hash = args_hasher.hash_args(False, [arg], [None])
+        hash = args_hasher.build_arguments_disk_spec_sig(False, [arg], [None])
         assert hash is not None
         if it == 0:
             assert hash not in seen
@@ -339,7 +340,7 @@ def test_args_hasher_custom_torch_tensor() -> None:
     seen = set()
     arg = CustomTensor((2, 3))
     for it in range(2):
-        hash = args_hasher.hash_args(False, [arg], [None])
+        hash = args_hasher.build_arguments_disk_spec_sig(False, [arg], [None])
         assert hash is not None
         if it == 0:
             assert hash not in seen
@@ -352,8 +353,8 @@ def test_args_hasher_custom_torch_tensor() -> None:
 def test_args_hasher_dataclass_with_field_child_returns_none() -> None:
     """A frozen dataclass whose fields contain ScalarField (non-cacheable) must produce hash=None.
 
-    Before the fix, dataclass_to_repr embedded the literal string "(None)" for non-cacheable child fields instead
-    of propagating None upward. This caused all instances of such dataclasses to share the same fastcache key,
+    Before the fix, build_dataclass_disk_spec_sig embedded the literal string "(None)" for non-cacheable child fields
+    instead of propagating None upward. This caused all instances of such dataclasses to share the same fastcache key,
     leading to stale compiled kernels being reused across tests with different SNode trees.
     """
 
@@ -363,7 +364,7 @@ def test_args_hasher_dataclass_with_field_child_returns_none() -> None:
 
     f = qd.field(qd.i32, shape=(4,))
     state = State(a=f)
-    h = args_hasher.hash_args(False, [state], [None])
+    h = args_hasher.build_arguments_disk_spec_sig(False, [state], [None])
     assert isinstance(h, FastcacheSkip), f"Dataclass with ScalarField child must disable fastcache, got {h!r}"
 
 
@@ -378,7 +379,7 @@ def test_args_hasher_dataclass_with_tensor_field_child_returns_none() -> None:
     f = qd.field(qd.i32, shape=(4,))
     t = qd.Tensor(f)
     state = State(a=t)
-    h = args_hasher.hash_args(False, [state], [None])
+    h = args_hasher.build_arguments_disk_spec_sig(False, [state], [None])
     assert isinstance(h, FastcacheSkip), f"Dataclass with Tensor-wrapped ScalarField must disable fastcache, got {h!r}"
 
 
@@ -394,7 +395,7 @@ def test_args_hasher_dataclass_with_ndarray_child_returns_hash() -> None:
     a = qd.ndarray(qd.i32, (4,))
     b = qd.ndarray(qd.f32, (4,))
     state = State(a=a, b=b)
-    h = args_hasher.hash_args(False, [state], [None])
+    h = args_hasher.build_arguments_disk_spec_sig(False, [state], [None])
     assert h is not None, "Dataclass with ndarray children should be fast-cacheable"
 
 
@@ -413,8 +414,8 @@ def test_args_hasher_dataclass_field_none_not_collide_with_ndarray() -> None:
     nd = qd.ndarray(qd.i32, (4,))
     f = qd.field(qd.i32, shape=(4,))
 
-    h_nd = args_hasher.hash_args(False, [State(a=nd)], [None])
-    h_f = args_hasher.hash_args(False, [State(a=f)], [None])
+    h_nd = args_hasher.build_arguments_disk_spec_sig(False, [State(a=nd)], [None])
+    h_f = args_hasher.build_arguments_disk_spec_sig(False, [State(a=f)], [None])
 
     assert h_nd is not None
     assert isinstance(h_f, FastcacheSkip)
@@ -457,17 +458,51 @@ def test_args_hasher_frozen_dataclass_failure_does_not_poison_narrower_walk() ->
 
     # Kernel A: pruning set includes both fields; walking hits the qd.field and fails.
     paths_a = {"__qd_state__qd_x", "__qd_state__qd_y"}
-    h_a = args_hasher.hash_args(False, [state], [arg_meta], pruning_paths=paths_a)
+    h_a = args_hasher.build_arguments_disk_spec_sig(False, [state], [arg_meta], pruning_paths=paths_a)
     assert isinstance(h_a, FastcacheSkip), f"kernel A should fail fastcache; got {h_a!r}"
 
     # Kernel B: narrower pruning set excludes the failing field. Same instance - must NOT inherit A's failure.
     paths_b = {"__qd_state__qd_y"}
-    h_b = args_hasher.hash_args(False, [state], [arg_meta], pruning_paths=paths_b)
+    h_b = args_hasher.build_arguments_disk_spec_sig(False, [state], [arg_meta], pruning_paths=paths_b)
     assert not isinstance(
         h_b, FastcacheSkip
     ), f"kernel B should be fast-cacheable (its pruning set skips the unsupported field); got {h_b!r}"
     assert isinstance(h_b, str) and len(h_b) > 0
 
     # And unpruned walks are unaffected: no ``pruning_paths`` -> walk everything -> fail (same as A).
-    h_none = args_hasher.hash_args(False, [state], [arg_meta])
+    h_none = args_hasher.build_arguments_disk_spec_sig(False, [state], [arg_meta])
     assert isinstance(h_none, FastcacheSkip), f"unpruned walk should fail fastcache; got {h_none!r}"
+
+
+@pytest.mark.parametrize(
+    "array_kind,has_grad",
+    [(kind, has_grad) for kind in ("torch", "scalar", "vector", "matrix") for has_grad in (False, True)]
+    + [("numpy", False)],
+)
+@pytest.mark.parametrize("annotation_needs_grad", [None, False, True])
+@test_utils.test()
+def test_array_gradient_signatures(array_kind: str, has_grad: bool, annotation_needs_grad: bool | None) -> None:
+    """Check gradient signatures, including combinations that cannot be launched without gradient storage."""
+    if array_kind == "numpy":
+        py_array = np.zeros(2, dtype=np.float32)
+    elif array_kind == "torch":
+        if not has_pytorch():
+            pytest.skip("PyTorch is unavailable")
+        py_array = torch.zeros(2, requires_grad=has_grad)
+    else:
+        factory = {"scalar": qd.ndarray, "vector": qd.Vector.ndarray, "matrix": qd.Matrix.ndarray}[array_kind]
+        dimensions = {"scalar": (), "vector": (2,), "matrix": (2, 2)}[array_kind]
+        py_array = factory(*dimensions, dtype=qd.f32, shape=2, needs_grad=has_grad)
+    explicit_signatures = [
+        args_hasher.build_argument_disk_spec_sig(
+            False, ("0",), py_array, ArgMetadata(qd.types.ndarray(needs_grad=grad), "a")
+        )
+        for grad in (False, True)
+    ]
+    assert explicit_signatures[0] != explicit_signatures[1]
+    arg_meta = ArgMetadata(qd.types.ndarray(needs_grad=annotation_needs_grad), "a")
+    expected_needs_grad = has_grad if annotation_needs_grad is None else annotation_needs_grad
+    assert (
+        args_hasher.build_argument_disk_spec_sig(False, ("0",), py_array, arg_meta)
+        == explicit_signatures[expected_needs_grad]
+    )

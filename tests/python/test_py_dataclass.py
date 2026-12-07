@@ -1236,20 +1236,18 @@ def test_substruct_deep_nesting() -> None:
 @pytest.mark.parametrize("use_slots", [False, True])
 @test_utils.test()
 def test_kernel_specialization_mapper_cache(use_slots, monkeypatch):
-    # Mock '_build_argument_specialization_signature' to track the number of (recursive) calls
+    # Mock '_build_argument_mem_spec_sig' to track the number of (recursive) calls
     counter = 0
-    _build_argument_specialization_signature_orig = (
-        qd.lang._kernel_specialization_mapper_hotpath._build_argument_specialization_signature
-    )
+    _build_argument_mem_spec_sig_orig = qd.lang._kernel_specialization_mapper_hotpath._build_argument_mem_spec_sig
 
-    def _build_argument_specialization_signature(*args, **kwargs):
+    def _build_argument_mem_spec_sig(*args, **kwargs):
         nonlocal counter
         counter += 1
-        return _build_argument_specialization_signature_orig(*args, **kwargs)
+        return _build_argument_mem_spec_sig_orig(*args, **kwargs)
 
     monkeypatch.setattr(
-        "quadrants.lang._kernel_specialization_mapper_hotpath._build_argument_specialization_signature",
-        _build_argument_specialization_signature,
+        "quadrants.lang._kernel_specialization_mapper_hotpath._build_argument_mem_spec_sig",
+        _build_argument_mem_spec_sig,
     )
 
     @dataclass(frozen=True, slots=use_slots)
@@ -1485,7 +1483,9 @@ def test_prune_used_parameters2():
     kernel_args_count_by_type = k1_primal.launch_stats.kernel_args_count_by_type
     print(
         sorted(
-            list(k1_primal.used_py_dataclass_parameters_by_key_enforcing[k1_primal.current_launch.compiled_kernel_key])
+            list(
+                k1_primal._used_py_dataclass_parameters_by_key_enforcing[k1_primal._current_launch.compiled_kernel_key]
+            )
         )
     )
     assert kernel_args_count_by_type[KernelBatchedArgType.QD_ARRAY] == 7  # +1 for envs_idx
@@ -2581,13 +2581,13 @@ def test_pruning_reuse_func_same_kernel_diff_call() -> None:
     k1(False, my_struct)
     k1_primal: Kernel = k1._primal
     kernel_args_count_by_type = k1_primal.launch_stats.kernel_args_count_by_type
-    assert not k1_primal.current_launch.launch_observations.found_kernel_in_materialize_cache
+    assert not k1_primal._current_launch.launch_observations.found_kernel_in_materialize_cache
     assert my_struct._k1[0, 0] == 100
     assert my_struct._f1_no_flag[0, 0] == 102
     assert my_struct._f1_with_flag[0, 0] == 0
     assert kernel_args_count_by_type[KernelBatchedArgType.QD_ARRAY] == 2
     assert sorted(
-        list(k1_primal.used_py_dataclass_parameters_by_key_enforcing[k1_primal.current_launch.compiled_kernel_key])
+        list(k1_primal._used_py_dataclass_parameters_by_key_enforcing[k1_primal._current_launch.compiled_kernel_key])
     ) == [
         "__qd_struct_k1",
         "__qd_struct_k1__qd__f1_no_flag",
@@ -2597,13 +2597,13 @@ def test_pruning_reuse_func_same_kernel_diff_call() -> None:
     my_struct = make_struct()
     k1(False, my_struct)
     kernel_args_count_by_type = k1_primal.launch_stats.kernel_args_count_by_type
-    assert k1_primal.current_launch.launch_observations.found_kernel_in_materialize_cache
+    assert k1_primal._current_launch.launch_observations.found_kernel_in_materialize_cache
     assert my_struct._k1[0, 0] == 100
     assert my_struct._f1_no_flag[0, 0] == 102
     assert my_struct._f1_with_flag[0, 0] == 0
     assert kernel_args_count_by_type[KernelBatchedArgType.QD_ARRAY] == 2
     assert sorted(
-        list(k1_primal.used_py_dataclass_parameters_by_key_enforcing[k1_primal.current_launch.compiled_kernel_key])
+        list(k1_primal._used_py_dataclass_parameters_by_key_enforcing[k1_primal._current_launch.compiled_kernel_key])
     ) == [
         "__qd_struct_k1",
         "__qd_struct_k1__qd__f1_no_flag",
@@ -2613,13 +2613,13 @@ def test_pruning_reuse_func_same_kernel_diff_call() -> None:
     my_struct = make_struct()
     k1(True, my_struct)
     kernel_args_count_by_type = k1_primal.launch_stats.kernel_args_count_by_type
-    assert not k1_primal.current_launch.launch_observations.found_kernel_in_materialize_cache
+    assert not k1_primal._current_launch.launch_observations.found_kernel_in_materialize_cache
     assert my_struct._k1[0, 0] == 100
     assert my_struct._f1_no_flag[0, 0] == 0
     assert my_struct._f1_with_flag[0, 0] == 101
     assert kernel_args_count_by_type[KernelBatchedArgType.QD_ARRAY] == 2
     assert sorted(
-        list(k1_primal.used_py_dataclass_parameters_by_key_enforcing[k1_primal.current_launch.compiled_kernel_key])
+        list(k1_primal._used_py_dataclass_parameters_by_key_enforcing[k1_primal._current_launch.compiled_kernel_key])
     ) == [
         "__qd_struct_k1",
         "__qd_struct_k1__qd__f1_with_flag",
@@ -2629,13 +2629,13 @@ def test_pruning_reuse_func_same_kernel_diff_call() -> None:
     my_struct = make_struct()
     k1(False, my_struct)
     kernel_args_count_by_type = k1_primal.launch_stats.kernel_args_count_by_type
-    assert k1_primal.current_launch.launch_observations.found_kernel_in_materialize_cache
+    assert k1_primal._current_launch.launch_observations.found_kernel_in_materialize_cache
     assert my_struct._k1[0, 0] == 100
     assert my_struct._f1_no_flag[0, 0] == 102
     assert my_struct._f1_with_flag[0, 0] == 0
     assert kernel_args_count_by_type[KernelBatchedArgType.QD_ARRAY] == 2
     assert sorted(
-        list(k1_primal.used_py_dataclass_parameters_by_key_enforcing[k1_primal.current_launch.compiled_kernel_key])
+        list(k1_primal._used_py_dataclass_parameters_by_key_enforcing[k1_primal._current_launch.compiled_kernel_key])
     ) == [
         "__qd_struct_k1",
         "__qd_struct_k1__qd__f1_no_flag",
@@ -2645,13 +2645,13 @@ def test_pruning_reuse_func_same_kernel_diff_call() -> None:
     my_struct = make_struct()
     k1(True, my_struct)
     kernel_args_count_by_type = k1_primal.launch_stats.kernel_args_count_by_type
-    assert k1_primal.current_launch.launch_observations.found_kernel_in_materialize_cache
+    assert k1_primal._current_launch.launch_observations.found_kernel_in_materialize_cache
     assert my_struct._k1[0, 0] == 100
     assert my_struct._f1_no_flag[0, 0] == 0
     assert my_struct._f1_with_flag[0, 0] == 101
     assert kernel_args_count_by_type[KernelBatchedArgType.QD_ARRAY] == 2
     assert sorted(
-        list(k1_primal.used_py_dataclass_parameters_by_key_enforcing[k1_primal.current_launch.compiled_kernel_key])
+        list(k1_primal._used_py_dataclass_parameters_by_key_enforcing[k1_primal._current_launch.compiled_kernel_key])
     ) == [
         "__qd_struct_k1",
         "__qd_struct_k1__qd__f1_with_flag",
@@ -2708,7 +2708,7 @@ def test_pruning_kwargs_same_param_names_diff_names() -> None:
     k1(my_struct)
     k1_primal: Kernel = k1._primal
     kernel_args_count_by_type = k1_primal.launch_stats.kernel_args_count_by_type
-    assert not k1_primal.current_launch.launch_observations.found_kernel_in_materialize_cache
+    assert not k1_primal._current_launch.launch_observations.found_kernel_in_materialize_cache
     assert my_struct._k1[0, 0] == 100
     assert my_struct._f1[0, 0] == 101
     assert my_struct._f2a[0, 0] == 6
@@ -2846,7 +2846,7 @@ def test_pruning_pass_element_of_tensor_of_dataclass() -> None:
     k1(my_struct)
     k1_primal: Kernel = k1._primal
     kernel_args_count_by_type = k1_primal.launch_stats.kernel_args_count_by_type
-    assert not k1_primal.current_launch.launch_observations.found_kernel_in_materialize_cache
+    assert not k1_primal._current_launch.launch_observations.found_kernel_in_materialize_cache
     assert my_struct._k1[0, 0][0] == 100
     assert my_struct._f1[0, 0][0] == 101
     assert my_struct._out[0, 0][0] == 5
@@ -2903,7 +2903,7 @@ def test_pruning_kwargs_swap_order() -> None:
     k1(my_struct1, my_struct2)
     k1_primal: Kernel = k1._primal
     kernel_args_count_by_type = k1_primal.launch_stats.kernel_args_count_by_type
-    assert not k1_primal.current_launch.launch_observations.found_kernel_in_materialize_cache
+    assert not k1_primal._current_launch.launch_observations.found_kernel_in_materialize_cache
     assert my_struct1._k1[0, 0] == 100
     assert my_struct2._k1[0, 0] == 101
     assert my_struct1._f1[0, 0] == 102
@@ -2969,7 +2969,7 @@ def test_pruning_kwargs_swap_order_bound_callable() -> None:
     k1(my_data_oriented, my_struct1, my_struct2)
     k1_primal: Kernel = k1._primal
     kernel_args_count_by_type = k1_primal.launch_stats.kernel_args_count_by_type
-    assert not k1_primal.current_launch.launch_observations.found_kernel_in_materialize_cache
+    assert not k1_primal._current_launch.launch_observations.found_kernel_in_materialize_cache
     assert my_struct1._k1[0, 0] == 100
     assert my_struct2._k1[0, 0] == 101
     assert my_struct1._f1[0, 0] == 102
@@ -3026,7 +3026,7 @@ def test_pruning_bound_callable_args() -> None:
     k1(my_data_oriented, my_struct1, my_struct2)
     k1_primal: Kernel = k1._primal
     kernel_args_count_by_type = k1_primal.launch_stats.kernel_args_count_by_type
-    assert not k1_primal.current_launch.launch_observations.found_kernel_in_materialize_cache
+    assert not k1_primal._current_launch.launch_observations.found_kernel_in_materialize_cache
     assert my_struct1._k1[0] == 100
     assert my_struct2._k1[0] == 101
     assert my_struct1._f1[0, 0] == 102
@@ -3083,7 +3083,7 @@ def test_pruning_bound_callable_kwargs() -> None:
     k1(my_data_oriented=my_data_oriented, struct1_k1=my_struct1, struct2_k1=my_struct2)
     k1_primal: Kernel = k1._primal
     kernel_args_count_by_type = k1_primal.launch_stats.kernel_args_count_by_type
-    assert not k1_primal.current_launch.launch_observations.found_kernel_in_materialize_cache
+    assert not k1_primal._current_launch.launch_observations.found_kernel_in_materialize_cache
     assert my_struct1._k1[0] == 100
     assert my_struct2._k1[0] == 101
     assert my_struct1._f1[0, 0] == 102
@@ -3177,7 +3177,7 @@ def test_pruning_iterate_function() -> None:
     k1(struct_k1=my_struct)
     k1_primal: Kernel = k1._primal
     kernel_args_count_by_type = k1_primal.launch_stats.kernel_args_count_by_type
-    assert not k1_primal.current_launch.launch_observations.found_kernel_in_materialize_cache
+    assert not k1_primal._current_launch.launch_observations.found_kernel_in_materialize_cache
     assert my_struct._k1[0, 0] == 100
     assert my_struct._f1[0, 0] == 101
     assert my_struct._f2[0, 0] == 102
@@ -3220,7 +3220,7 @@ def test_pruning_iterate_function_no_iterate() -> None:
     k1(struct_k1=my_struct)
     k1_primal: Kernel = k1._primal
     kernel_args_count_by_type = k1_primal.launch_stats.kernel_args_count_by_type
-    assert not k1_primal.current_launch.launch_observations.found_kernel_in_materialize_cache
+    assert not k1_primal._current_launch.launch_observations.found_kernel_in_materialize_cache
     assert my_struct._k1[0, 0] == 100
     assert my_struct._f1[0, 0] == 101
     assert my_struct._f2[0, 0] == 102
@@ -3474,11 +3474,11 @@ def test_frozen_dataclass_passed_to_multiple_ancestor_annotations():
 # ---------------------------------------------------------------------------
 # POC: ``typing.Final[T]`` fields on frozen dataclasses => compile-time templates.
 #
-# Design goal: let users mark selected fields of a plain frozen
-# ``@dataclasses.dataclass`` config as ``typing.Final[T]`` to signal that the field's value must be baked as a
-# compile-time constant. Unlike ``@qd.data_oriented`` + ``qd.Template`` for static configs, this does not require
-# opting the whole class into the data_oriented machinery or paying the associated per-launch overhead in
-# ``_class_needs_ndarray_member_walk`` in ``KernelSpecializationMapper.lookup``.
+# Design goal: let users mark selected fields of a plain frozen ``@dataclasses.dataclass`` config as ``typing.Final[T]``
+# to signal that the field's value must be baked as a compile-time constant. Unlike ``@qd.data_oriented`` +
+# ``qd.Template`` for static configs, this does not require opting the whole class into the data_oriented machinery or
+# paying the associated per-launch overhead in ``_class_needs_ndarray_member_walk`` in
+# ``KernelSpecializationMapper.build_kernel_mem_spec_sig``.
 #
 # Semantics:
 # - ``config.field`` accessed inside a kernel body resolves at AST-build time to the actual Python value baked into
@@ -3597,11 +3597,11 @@ def test_final_field_identical_values_share_compiled_kernel():
 
     x = qd.ndarray(qd.i32, shape=(3,))
     bump(SimConfig(offset=5), x)
-    assert len(bump._primal.mapper.mapping) == 1
+    assert len(bump._primal._mapper.mapping) == 1
     bump(SimConfig(offset=5), x)  # same value, different instance
-    assert len(bump._primal.mapper.mapping) == 1, "identical Final values must share a compiled kernel"
+    assert len(bump._primal._mapper.mapping) == 1, "identical Final values must share a compiled kernel"
     bump(SimConfig(offset=100), x)  # different value
-    assert len(bump._primal.mapper.mapping) == 2, "distinct Final values must recompile"
+    assert len(bump._primal._mapper.mapping) == 2, "distinct Final values must recompile"
 
 
 @test_utils.test()
@@ -3760,13 +3760,14 @@ def test_final_field_on_non_frozen_dataclass_is_rejected():
 
 @test_utils.test()
 def test_mutable_ancestor_of_nested_final_field_is_rejected():
-    """Every dataclass on the path down to a ``Final`` leaf must be non-reassignable, not just its direct carrier.
+    """
+    Every dataclass on the path down to a ``Final`` leaf must be non-reassignable, not just its direct carrier.
 
     A frozen ``Inner`` holding ``n: Final[int]`` protects ``inner.n``, but a mutable ``Outer`` holding ``child: Inner``
-    still allows ``outer.child = Inner(n=9)``. ``KernelSpecializationMapper.lookup`` memoises the specialisation on the
-    top-level
-    ``id(arg)``, so re-launching with that same ``outer`` would silently reuse the kernel compiled with the previous
-    child's baked constant and produce results for the old value. Reject the mutable ancestor instead."""
+    still allows ``outer.child = Inner(n=9)``. ``KernelSpecializationMapper.build_kernel_mem_spec_sig`` memoises the
+    specialisation on the top-level ``id(arg)``, so re-launching with that same ``outer`` would silently reuse the
+    kernel compiled with the previous child's baked constant and produce results for the old value. Reject the mutable
+    ancestor instead."""
     from typing import Final
 
     from quadrants.lang._final.final_dataclass_fields import final_field_names
@@ -4022,11 +4023,10 @@ def test_final_float_field_honors_raise_on_templated_floats():
     distinct value compiles another kernel. A ``Final[float]`` field does exactly that, so it must honour the setting
     the same way a ``qd.Template`` float does.
 
-    Note this is deliberately *stricter* than the ``@qd.data_oriented`` pattern ``Final`` replaces: a float member of
-    a data_oriented template arg currently bypasses the guard, because ``_build_argument_specialization_signature``'s
-    data_oriented branch returns
-    ``weakref.ref(arg)`` before reaching the float check. That gap is pre-existing and out of scope here; the point of
-    this test is that the new annotation does not inherit it."""
+    Note this is deliberately *stricter* than the ``@qd.data_oriented`` pattern ``Final`` replaces: a float member of a
+    data_oriented template arg currently bypasses the guard, because ``_build_argument_mem_spec_sig``'s data_oriented
+    branch returns ``weakref.ref(arg)`` before reaching the float check. That gap is pre-existing and out of scope here;
+    the point of this test is that the new annotation does not inherit it."""
     from typing import Final
 
     arch_name = qd.lang.impl.current_cfg().arch.name
@@ -4074,11 +4074,11 @@ def test_final_float_cached_specialization_signature_revalidated_after_reinit():
     cfg = Cfg(dt=0.5, n=3)
 
     # First launch with the option OFF: compiles fine. A Final-bearing config is deliberately never cached, so the
-    # instance carries no ``_qd_spec_sig`` to short-circuit (and thus bypass a guard) on later launches.
+    # instance carries no ``_qd_mem_spec_sig`` to short-circuit (and thus bypass a guard) on later launches.
     qd.init(arch=getattr(qd, arch_name))
     run(cfg)
     # Final-bearing config is never cached; every launch recomputes+revalidates
-    assert not hasattr(cfg, "_qd_spec_sig")
+    assert not hasattr(cfg, "_qd_mem_spec_sig")
 
     # Re-initialise with the option ON and reuse the SAME instance: the recompute must re-run the guard.
     qd.init(arch=getattr(qd, arch_name), raise_on_templated_floats=True)
@@ -4195,29 +4195,33 @@ def test_final_aliased_string_detected_despite_unresolvable_sibling():
 
 
 @test_utils.test()
-def test_final_scalar_key_distinguishes_signed_zero_and_nan_payloads():
+def test_get_final_value_spec_sig_distinguishes_signed_zero_and_nan_payloads():
     """Float keys preserve signed zero and NaN payloads in both live and offline caches."""
     import math
     import struct
 
-    from quadrants.lang._final.final_constant_values import final_scalar_key
+    from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
 
     # Signed zero: Python conflates these; the bit encoding must not.
     assert 0.0 == -0.0 and hash(0.0) == hash(-0.0)
-    assert final_scalar_key(0.0) != final_scalar_key(-0.0)
+    assert get_final_value_spec_sig(0.0) != get_final_value_spec_sig(-0.0)
 
     # NaN sign/payload: ``str`` renders them all ``"nan"``; the bit encoding keeps them distinct.
     payload_nan = struct.unpack("<d", struct.pack("<Q", 0x7FF8000000000ABC))[0]
-    nan_keys = {final_scalar_key(math.nan), final_scalar_key(-math.nan), final_scalar_key(payload_nan)}
+    nan_keys = {
+        get_final_value_spec_sig(math.nan),
+        get_final_value_spec_sig(-math.nan),
+        get_final_value_spec_sig(payload_nan),
+    }
     assert len(nan_keys) == 3, "distinct NaN bit patterns must produce distinct keys"
 
     # Equal floats produce equal keys, so kernel reuse stays correct.
-    assert final_scalar_key(1.5) == final_scalar_key(1.5)
+    assert get_final_value_spec_sig(1.5) == get_final_value_spec_sig(1.5)
 
     # A ``Final[float]`` field may legally receive an ``int`` at runtime, so the encoded float is tagged: its bits
     # must not collide with a bare int equal to those bits (both bake different constants).
     one_as_bits = struct.unpack("<Q", struct.pack("<d", 1.0))[0]  # == 4607182418800017408
-    assert final_scalar_key(1.0) != final_scalar_key(one_as_bits)
+    assert get_final_value_spec_sig(1.0) != get_final_value_spec_sig(one_as_bits)
 
     # ``IntEnum`` / ``StrEnum`` members are ``==`` (with equal hashes) to their bare scalar value and to same-valued
     # members of other enum classes; keying on class + member identity must keep all of these distinct.
@@ -4229,9 +4233,9 @@ def test_final_scalar_key_distinguishes_signed_zero_and_nan_payloads():
     class ModeB(enum.IntEnum):
         Y = 0
 
-    assert final_scalar_key(ModeA.X) != final_scalar_key(0)  # enum vs bare int
-    assert final_scalar_key(ModeA.X) != final_scalar_key(ModeB.Y)  # same value, different enum class
-    assert final_scalar_key(ModeA.X) == final_scalar_key(ModeA.X)  # same member is stable
+    assert get_final_value_spec_sig(ModeA.X) != get_final_value_spec_sig(0)  # enum vs bare int
+    assert get_final_value_spec_sig(ModeA.X) != get_final_value_spec_sig(ModeB.Y)  # same value, different enum class
+    assert get_final_value_spec_sig(ModeA.X) == get_final_value_spec_sig(ModeA.X)  # same member is stable
 
     # Unnamed ``IntFlag`` composites have ``name is None``, so distinct bitmasks must be kept apart by their value.
     class Perm(enum.IntFlag):
@@ -4239,15 +4243,17 @@ def test_final_scalar_key_distinguishes_signed_zero_and_nan_payloads():
         W = 2
         X = 4
 
-    assert final_scalar_key(Perm.R | Perm.W) != final_scalar_key(Perm.R | Perm.X)  # values 3 vs 5 (name may be None)
-    assert final_scalar_key(Perm.R | Perm.W) == final_scalar_key(Perm.R | Perm.W)  # stable
+    assert get_final_value_spec_sig(Perm.R | Perm.W) != get_final_value_spec_sig(
+        Perm.R | Perm.X
+    )  # values 3 vs 5 (name may be None)
+    assert get_final_value_spec_sig(Perm.R | Perm.W) == get_final_value_spec_sig(Perm.R | Perm.W)  # stable
 
     # Inverting a flag member caches the value-derived ``_inverted_`` on the member (CPython >=3.11). That is enum
     # bookkeeping, not user state, so a member that has been inverted anywhere must still be accepted and key the
     # same as before the inversion.
-    key_before = final_scalar_key(Perm.R)
+    key_before = get_final_value_spec_sig(Perm.R)
     _ = ~Perm.R  # populates ``Perm.R._inverted_`` on 3.11+
-    assert final_scalar_key(Perm.R) == key_before  # not rejected, and the cache does not perturb the key
+    assert get_final_value_spec_sig(Perm.R) == key_before  # not rejected, and the cache does not perturb the key
 
     # Enum members follow the same rule: user-defined per-member state (attributes set in ``__init__``) is rejected,
     # while plain members and unnamed ``IntFlag`` composites (name/value bookkeeping only) are accepted above.
@@ -4259,7 +4265,7 @@ def test_final_scalar_key_distinguishes_signed_zero_and_nan_payloads():
             self.unit = unit
 
     with pytest.raises(TypeError, match="user-defined per-member state"):
-        final_scalar_key(StatefulMode.A)
+        get_final_value_spec_sig(StatefulMode.A)
 
     # Per-member state stored in a ``__slots__`` slot never appears in ``__dict__``, so the rejection must inspect
     # populated slots too (otherwise the slot stays observable by kernel code while the Final key ignores it).
@@ -4277,7 +4283,7 @@ def test_final_scalar_key_distinguishes_signed_zero_and_nan_payloads():
     }  # __dict__ carries only enum bookkeeping; the state lives in the ``unit`` slot
     assert SlottedMode.A.unit == "m"
     with pytest.raises(TypeError, match="user-defined per-member state"):
-        final_scalar_key(SlottedMode.A)
+        get_final_value_spec_sig(SlottedMode.A)
 
     # State stashed under a *dunder-looking* name is still observable (``cfg.mode.__unit__``), so the allowlist is
     # exact rather than "skip every dunder" - only the known enum bookkeeping dunders (e.g. ``__objclass__``) pass.
@@ -4289,7 +4295,7 @@ def test_final_scalar_key_distinguishes_signed_zero_and_nan_payloads():
 
     assert DunderStateMode.A.__unit__ == "m"  # a genuine dunder-named per-member attribute
     with pytest.raises(TypeError, match="user-defined per-member state"):
-        final_scalar_key(DunderStateMode.A)
+        get_final_value_spec_sig(DunderStateMode.A)
 
     # Class-level behavior on the enum class is unkeyable, like for primitive subclasses: a factory can build
     # same-named enum classes whose ``label`` property closes over different strings, colliding while
@@ -4308,7 +4314,7 @@ def test_final_scalar_key_distinguishes_signed_zero_and_nan_payloads():
     lab_x, lab_y = _labeled_enum("x"), _labeled_enum("y")
     assert type(lab_x.A).__qualname__ == type(lab_y.A).__qualname__  # same qualname, distinct classes/behavior
     with pytest.raises(TypeError, match="observable class-level behavior"):
-        final_scalar_key(lab_x.A)
+        get_final_value_spec_sig(lab_x.A)
 
     # An overridden operator dunder on the enum class is observable behavior too (``qd.static(cfg.mode == 1)``),
     # and the enum machinery never injects e.g. ``__eq__`` into a user enum's own class dict, so it is rejected -
@@ -4323,7 +4329,7 @@ def test_final_scalar_key_distinguishes_signed_zero_and_nan_payloads():
             return 0
 
     with pytest.raises(TypeError, match="observable class-level behavior"):
-        final_scalar_key(EqEnum.A)
+        get_final_value_spec_sig(EqEnum.A)
 
     # An enum can also inherit observable behavior/state from a *non-enum* mixin (``class Mode(Labels, enum.Enum)``).
     # ``cfg.mode.label`` is then observable at compile time but absent from the key (which records only
@@ -4340,7 +4346,7 @@ def test_final_scalar_key_distinguishes_signed_zero_and_nan_payloads():
 
     assert MixinMode.A.label == "x"  # observable via cfg.mode.label, not captured by the key
     with pytest.raises(TypeError, match="observable class-level behavior"):
-        final_scalar_key(MixinMode.A)
+        get_final_value_spec_sig(MixinMode.A)
 
     # A user-defined enum *sunder hook* (``_missing_`` on any version; ``_repr_html_`` on 3.13+) is observable
     # behavior on the baked member, but a blanket "skip every ``_x_`` name" would mistake it for enum bookkeeping.
@@ -4356,7 +4362,7 @@ def test_final_scalar_key_distinguishes_signed_zero_and_nan_payloads():
 
     assert "_missing_" in vars(MissingHook)  # the user hook lands in the class's own dict, not merely inherited
     with pytest.raises(TypeError, match="observable class-level behavior"):
-        final_scalar_key(MissingHook.A)
+        get_final_value_spec_sig(MissingHook.A)
 
     # Enum classes rebuilt by a local factory share module+qualname and can have same-named members with different
     # values; the key includes the value so those stay distinct.
@@ -4368,10 +4374,10 @@ def test_final_scalar_key_distinguishes_signed_zero_and_nan_payloads():
 
     e1, e2 = _make_int_enum(1), _make_int_enum(2)
     assert type(e1.A).__qualname__ == type(e2.A).__qualname__  # identical qualname across the two factory enums
-    assert final_scalar_key(e1.A) != final_scalar_key(e2.A)  # but different values -> distinct keys
+    assert get_final_value_spec_sig(e1.A) != get_final_value_spec_sig(e2.A)  # but different values -> distinct keys
 
-    # The member value is itself routed through ``final_scalar_key``, so two factory members named ``A`` whose raw
-    # values are ``True`` vs ``1`` (``==`` with equal hashes) stay distinct rather than collapsing to one key.
+    # The member value is itself routed through ``get_final_value_spec_sig``, so two factory members named ``A`` whose
+    # raw values are ``True`` vs ``1`` (``==`` with equal hashes) stay distinct rather than collapsing to one key.
     def _make_enum(v):
         class Local(enum.Enum):
             A = v
@@ -4381,7 +4387,7 @@ def test_final_scalar_key_distinguishes_signed_zero_and_nan_payloads():
     et, eo = _make_enum(True), _make_enum(1)
     assert type(et.A).__qualname__ == type(eo.A).__qualname__
     assert et.A.value == eo.A.value and hash(et.A.value) == hash(eo.A.value)  # True == 1, equal hashes
-    assert final_scalar_key(et.A) != final_scalar_key(eo.A)
+    assert get_final_value_spec_sig(et.A) != get_final_value_spec_sig(eo.A)
 
     # Even with identical name AND value, two dynamically recreated (behavior-free) classes have genuinely distinct
     # members - for a plain ``Enum``, ``First.A != Second.A`` - so a kernel branching on ``cfg.mode == First.A`` needs
@@ -4391,16 +4397,18 @@ def test_final_scalar_key_distinguishes_signed_zero_and_nan_payloads():
     first, second = _make_enum(1), _make_enum(1)
     assert type(first.A).__qualname__ == type(second.A).__qualname__ and first.A.value == second.A.value
     assert first.A != second.A  # plain Enum uses identity equality: distinct class objects -> distinct members
-    assert final_scalar_key(first.A) != final_scalar_key(second.A)  # ...kept distinct via the per-class identity token
-    assert final_scalar_key(first.A) == final_scalar_key(first.A)  # stable for the same class
+    assert get_final_value_spec_sig(first.A) != get_final_value_spec_sig(
+        second.A
+    )  # ...kept distinct via the per-class identity token
+    assert get_final_value_spec_sig(first.A) == get_final_value_spec_sig(first.A)  # stable for the same class
 
     # Equal constants with different Python types must select distinct specializations.
-    assert final_scalar_key(True) != final_scalar_key(1)
-    assert final_scalar_key(7) != final_scalar_key("7")
+    assert get_final_value_spec_sig(True) != get_final_value_spec_sig(1)
+    assert get_final_value_spec_sig(7) != get_final_value_spec_sig("7")
     # ...but equal values of the same type stay equal, so legitimate kernel reuse is preserved.
-    assert final_scalar_key(7) == final_scalar_key(7)
-    assert final_scalar_key("abc") == final_scalar_key("abc")
-    assert final_scalar_key(True) == final_scalar_key(True)
+    assert get_final_value_spec_sig(7) == get_final_value_spec_sig(7)
+    assert get_final_value_spec_sig("abc") == get_final_value_spec_sig("abc")
+    assert get_final_value_spec_sig(True) == get_final_value_spec_sig(True)
 
     # Annotations are not enforced at runtime: an arbitrary object (whose ``__eq__``/``__hash__`` we cannot trust to
     # capture all observable state) is rejected rather than keyed by identity/value.
@@ -4415,19 +4423,20 @@ def test_final_scalar_key_distinguishes_signed_zero_and_nan_payloads():
             return 0
 
     with pytest.raises(TypeError, match="not a supported compile-time constant"):
-        final_scalar_key(Arbitrary("a"))
+        get_final_value_spec_sig(Arbitrary("a"))
 
     # An enum whose member value is mutable/unsupported (e.g. a ``list``) is rejected too, since the value is routed
-    # through ``final_scalar_key`` and a mutable value could silently change under the cached specialization signature.
+    # through ``get_final_value_spec_sig`` and a mutable value could silently change under the cached specialization
+    # signature.
     class ListValued(enum.Enum):
         A = [1, 2, 3]
 
     with pytest.raises(TypeError, match="not a supported compile-time constant"):
-        final_scalar_key(ListValued.A)
+        get_final_value_spec_sig(ListValued.A)
 
 
 @test_utils.test()
-def test_final_scalar_key_live_preserves_class_identity_across_module_rebind():
+def test_get_final_value_spec_sig_live_preserves_class_identity_across_module_rebind():
     """Live keys distinguish redefined enum classes; offline keys stay equal for equivalent importable definitions.
 
     Class identity matters because compiled code can compare the enum class with a saved class object.
@@ -4435,7 +4444,7 @@ def test_final_scalar_key_live_preserves_class_identity_across_module_rebind():
     import sys
     import types
 
-    from quadrants.lang._final.final_constant_values import final_scalar_key
+    from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
 
     mod_name = "qd_reload_identity_probe"
     mod = types.ModuleType(mod_name)
@@ -4444,14 +4453,14 @@ def test_final_scalar_key_live_preserves_class_identity_across_module_rebind():
         # Bind a class so it is uniquely resolvable via ``module``/``qualname`` (offline id component is None).
         old = enum.IntEnum("Foo", {"VALUE": 1}, module=mod_name, qualname="Foo")
         mod.Foo = old
-        old_offline = final_scalar_key(old(1))
-        old_live = final_scalar_key(old(1), live=True)
+        old_offline = get_final_value_spec_sig(old(1))
+        old_live = get_final_value_spec_sig(old(1), live=True)
 
         # "Reload": rebind the same name to a fresh, equally resolvable class object.
         new = enum.IntEnum("Foo", {"VALUE": 1}, module=mod_name, qualname="Foo")
         mod.Foo = new
-        new_offline = final_scalar_key(new(1))
-        new_live = final_scalar_key(new(1), live=True)
+        new_offline = get_final_value_spec_sig(new(1))
+        new_live = get_final_value_spec_sig(new(1), live=True)
 
         assert old is not new
         # Offline: both resolvable while bound, so both carry a None id component and collide. That is the safe,
@@ -4460,19 +4469,19 @@ def test_final_scalar_key_live_preserves_class_identity_across_module_rebind():
         # In-process: ``id(cls)`` keeps the two distinct classes apart.
         assert old_live != new_live
         # Same class -> stable in-process key across launches, so legitimate kernel reuse is preserved.
-        assert final_scalar_key(old(1), live=True) == old_live
+        assert get_final_value_spec_sig(old(1), live=True) == old_live
     finally:
         del sys.modules[mod_name]
 
 
 @test_utils.test()
-def test_final_scalar_key_live_uses_object_identity_not_class_equality():
+def test_get_final_value_spec_sig_live_uses_object_identity_not_class_equality():
     """Class keys use identity despite custom equality, and retain the class to prevent ID reuse.
 
     This tests the identity helper directly; the value validator rejects these custom scalar subclasses.
     """
     from quadrants.lang._final import final_class_identity as _fdf
-    from quadrants.lang._final.final_constant_values import final_scalar_key
+    from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
 
     class EqMeta(type):
         # Distinct classes with the same qualname compare equal with equal hashes (a pathological metaclass).
@@ -4512,11 +4521,11 @@ def test_final_scalar_key_live_uses_object_identity_not_class_equality():
     # But a metaclass ``__eq__``/``__hash__`` is observable (``qd.static(cfg.x.__class__ == Expected)``) and the key
     # cannot capture a later mutation of the state it consults, so the value itself is rejected.
     with pytest.raises(TypeError, match="Custom scalar subclasses"):
-        final_scalar_key(first(1))
+        get_final_value_spec_sig(first(1))
 
 
 @test_utils.test()
-def test_final_scalar_key_offline_dynamic_class_is_process_unique():
+def test_get_final_value_spec_sig_offline_dynamic_class_is_process_unique():
     """The per-class serial that distinguishes dynamic classes offline (``_dynamic_class_serial``) is only
     process-local and restarts from zero in every process. So the *offline* (cross-process) key for a non-resolvable
     (locally/dynamically created) class also embeds a per-process nonce: its serialized string is unique to this
@@ -4524,7 +4533,7 @@ def test_final_scalar_key_offline_dynamic_class_is_process_unique():
     distinct class in another worker). The *in-process* (``live=True``) key is process-local anyway, so it stays
     nonce-free."""
     from quadrants.lang._final import final_class_identity as fdf
-    from quadrants.lang._final.final_constant_values import final_scalar_key
+    from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
 
     def _make_local_enum():
         class Local(enum.IntEnum):
@@ -4533,12 +4542,14 @@ def test_final_scalar_key_offline_dynamic_class_is_process_unique():
         return Local
 
     loc = _make_local_enum()
-    assert fdf._PROCESS_NONCE in str(final_scalar_key(loc(1)))  # dynamic-class offline key -> process-unique
-    assert fdf._PROCESS_NONCE not in str(final_scalar_key(loc(1), live=True))  # live key never carries the nonce
+    assert fdf._PROCESS_NONCE in str(get_final_value_spec_sig(loc(1)))  # dynamic-class offline key -> process-unique
+    assert fdf._PROCESS_NONCE not in str(
+        get_final_value_spec_sig(loc(1), live=True)
+    )  # live key never carries the nonce
     # Distinct dynamic classes still separate within this process (same nonce, different serial); the class is stable.
     other = _make_local_enum()
-    assert final_scalar_key(loc(1)) != final_scalar_key(other(1))
-    assert final_scalar_key(loc(1)) == final_scalar_key(loc(1))
+    assert get_final_value_spec_sig(loc(1)) != get_final_value_spec_sig(other(1))
+    assert get_final_value_spec_sig(loc(1)) == get_final_value_spec_sig(loc(1))
 
 
 @test_utils.test()
@@ -4578,13 +4589,13 @@ def test_final_offline_dynamic_class_serial_is_monotonic_not_recyclable():
 
 
 @test_utils.test()
-def test_final_scalar_key_live_hashable_under_unhashable_metaclass():
+def test_get_final_value_spec_sig_live_hashable_under_unhashable_metaclass():
     """Class identity keys stay hashable even when the class itself is unhashable.
 
     This tests the identity helper directly; the value validator rejects these custom scalar subclasses.
     """
     from quadrants.lang._final import final_class_identity as _fdf
-    from quadrants.lang._final.final_constant_values import final_scalar_key
+    from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
 
     class Unhashable(type):
         __hash__ = None  # the classes this metaclass produces are themselves unhashable
@@ -4611,7 +4622,7 @@ def test_final_scalar_key_live_hashable_under_unhashable_metaclass():
 
     # But the value itself is rejected: the metaclass carries observable ``__hash__``/``__eq__`` behavior.
     with pytest.raises(TypeError, match="Custom scalar subclasses"):
-        final_scalar_key(a(1))
+        get_final_value_spec_sig(a(1))
 
 
 @test_utils.test()
@@ -4679,7 +4690,7 @@ def test_final_enum_rejects_observable_metaclass_state():
     """Reject custom enum metaclass state that compiled code can observe but the constant key cannot capture."""
     import enum as en
 
-    from quadrants.lang._final.final_constant_values import final_scalar_key
+    from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
 
     class LabeledMeta(en.EnumMeta):
         label = "x"  # observable via ``Mode.label`` / ``cfg.mode.__class__.label``, absent from the key
@@ -4689,24 +4700,24 @@ def test_final_enum_rejects_observable_metaclass_state():
         B = 2
 
     with pytest.raises(TypeError, match="observable class-level behavior"):
-        final_scalar_key(Mode.A)
+        get_final_value_spec_sig(Mode.A)
 
     class Plain(en.Enum):  # metaclass is the framework ``EnumMeta`` -> not inspected -> accepted
         A = 1
         B = 2
 
-    final_scalar_key(Plain.A)  # does not raise
+    get_final_value_spec_sig(Plain.A)  # does not raise
 
     class Weekday(en.IntEnum):  # IntEnum still uses the framework metaclass -> accepted
         MON = 0
 
-    final_scalar_key(Weekday.MON)  # does not raise
+    get_final_value_spec_sig(Weekday.MON)  # does not raise
 
 
 @test_utils.test()
 def test_final_rejects_scalar_subclasses_with_spoofed_module():
     """Spoofing the NumPy module name does not make a custom scalar subclass supported."""
-    from quadrants.lang._final.final_constant_values import final_scalar_key
+    from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
 
     class BehaviorSubclass(int):
         def __eq__(self, other):  # observable class-level behavior a kernel could read (``cfg.x == 1``)
@@ -4716,14 +4727,14 @@ def test_final_rejects_scalar_subclasses_with_spoofed_module():
 
     BehaviorSubclass.__module__ = "numpy"  # spoof - must not buy trusted-base treatment
     with pytest.raises(TypeError, match="Custom scalar subclasses"):
-        final_scalar_key(BehaviorSubclass(1))
+        get_final_value_spec_sig(BehaviorSubclass(1))
 
     class FreeSubclass(int):  # behavior-free, also spoofing the module
         pass
 
     FreeSubclass.__module__ = "numpy"
     with pytest.raises(TypeError, match="Custom scalar subclasses"):
-        final_scalar_key(FreeSubclass(1))
+        get_final_value_spec_sig(FreeSubclass(1))
 
 
 @test_utils.test()
@@ -4743,9 +4754,9 @@ def test_final_float_signed_zero_keys_distinct_kernels():
 
     out = qd.ndarray(qd.f32, shape=(1,))
     write_z(Cfg(z=0.0), out)
-    assert len(write_z._primal.mapper.mapping) == 1
+    assert len(write_z._primal._mapper.mapping) == 1
     write_z(Cfg(z=-0.0), out)  # equal to 0.0 under ==/hash, but a distinct baked constant
-    assert len(write_z._primal.mapper.mapping) == 2, "-0.0 and 0.0 must not share a compiled kernel"
+    assert len(write_z._primal._mapper.mapping) == 2, "-0.0 and 0.0 must not share a compiled kernel"
 
 
 @test_utils.test()
@@ -4770,10 +4781,10 @@ def test_final_key_field_name_does_not_shadow_internal_specialization_signature_
     out = qd.ndarray(qd.i32, shape=(1,))
     bump(Config(_key=0, value=1), out)
     assert out[0] == 1
-    assert len(bump._primal.mapper.mapping) == 1
+    assert len(bump._primal._mapper.mapping) == 1
     bump(Config(_key=0, value=2), out)  # same user _key, different Final value
     assert out[0] == 2, "distinct Final values must not share a compiled kernel despite equal user ``_key`` fields"
-    assert len(bump._primal.mapper.mapping) == 2
+    assert len(bump._primal._mapper.mapping) == 2
 
 
 @test_utils.test()
@@ -4818,13 +4829,14 @@ def test_final_subtree_has_final_fields_predicate():
 
 @test_utils.test()
 def test_final_offline_repr_not_cached_on_final_bearing_config():
-    """The offline fastcache repr is cached on a frozen instance as ``_qd_dc_repr`` - but never on a Final-bearing one.
-    A cached repr could not notice a ``Final`` value's class turning behaviorful between launches (e.g. an enum whose
-    ``__eq__`` is monkey-patched), so such a config recomputes each launch to re-run ``final_scalar_key`` validation.
-    A Final-free frozen dataclass still caches, keeping the offline hot path intact."""
+    """The offline fastcache repr is cached on a frozen instance as ``_qd_dc_disk_spec_sig`` - but never on a
+    Final-bearing one. A cached repr could not notice a ``Final`` value's class turning behaviorful between launches
+    (e.g. an enum whose ``__eq__`` is monkey-patched), so such a config recomputes each launch to re-run
+    ``get_final_value_spec_sig`` validation. A Final-free frozen dataclass still caches, keeping the offline hot path
+    intact."""
     from typing import Final
 
-    from quadrants.lang._fast_caching.args_hasher import dataclass_to_repr
+    from quadrants.lang._fast_caching.args_hasher import build_dataclass_disk_spec_sig
 
     @dataclass(frozen=True)
     class PlainCfg:
@@ -4835,33 +4847,38 @@ def test_final_offline_repr_not_cached_on_final_bearing_config():
         x: Final[int]
 
     plain = PlainCfg(a=1)
-    dataclass_to_repr(False, (), plain)
-    assert hasattr(plain, "_qd_dc_repr")  # Final-free frozen dataclass caches its repr (result or the NONE sentinel)
+    build_dataclass_disk_spec_sig(False, (), plain)
+    assert hasattr(
+        plain, "_qd_dc_disk_spec_sig"
+    )  # Final-free frozen dataclass caches its repr (result or the NONE sentinel)
 
     fcfg = FinalCfg(x=1)
-    dataclass_to_repr(False, (), fcfg)
-    assert not hasattr(fcfg, "_qd_dc_repr")  # Final-bearing config is never repr-cached; it recomputes+revalidates
+    build_dataclass_disk_spec_sig(False, (), fcfg)
+    assert not hasattr(
+        fcfg, "_qd_dc_disk_spec_sig"
+    )  # Final-bearing config is never repr-cached; it recomputes+revalidates
 
 
 @test_utils.test()
 def test_final_str_field_does_not_disable_offline_fastcache():
-    """A ``Final[str]`` field must not disable the *offline* fastcache. ``stringify_obj_type`` has no case for a bare
-    ``str`` (it fails and logs an UNKNOWN_TYPE warning), so routing the Final field's value through it would make
-    ``dataclass_to_repr`` fail and force a recompile in every process for an explicitly supported field type. Final
-    fields are serialized directly via ``final_scalar_key``, which yields a non-None, value-distinguishing repr; the
-    neighbouring non-Final field confirms the ordinary type-only path still works alongside it."""
+    """A ``Final[str]`` field must not disable the *offline* fastcache. ``build_argument_disk_spec_sig`` has no case for
+    a bare ``str`` (it fails and logs an UNKNOWN_TYPE warning), so routing the Final field's value through it would make
+    ``build_dataclass_disk_spec_sig`` fail and force a recompile in every process for an explicitly supported field
+    type. Final fields are serialized directly via ``get_final_value_spec_sig``, which yields a non-None,
+    value-distinguishing repr; the neighbouring non-Final field confirms the ordinary type-only path still works
+    alongside it."""
     from typing import Final
 
-    from quadrants.lang._fast_caching.args_hasher import dataclass_to_repr
+    from quadrants.lang._fast_caching.args_hasher import build_dataclass_disk_spec_sig
 
     @dataclass(frozen=True)
     class Cfg:
         name: Final[str]
         scale: int
 
-    r_a = dataclass_to_repr(False, (), Cfg(name="a", scale=1))
-    r_a2 = dataclass_to_repr(False, (), Cfg(name="a", scale=1))
-    r_b = dataclass_to_repr(False, (), Cfg(name="b", scale=1))
+    r_a = build_dataclass_disk_spec_sig(False, (), Cfg(name="a", scale=1))
+    r_a2 = build_dataclass_disk_spec_sig(False, (), Cfg(name="a", scale=1))
+    r_b = build_dataclass_disk_spec_sig(False, (), Cfg(name="b", scale=1))
     assert r_a is not None, "a Final[str] field must not disable the offline fastcache"
     assert r_a == r_a2, "equal Final[str] values must produce equal offline keys"
     assert r_a != r_b, "distinct Final[str] values must produce distinct offline keys"
@@ -4870,14 +4887,14 @@ def test_final_str_field_does_not_disable_offline_fastcache():
 @test_utils.test()
 def test_subclass_extra_field_offline_fastcache_uses_annotated_field_set():
     """A subclass passed where a *base* dataclass is annotated must fast-cache against the base's field set. Without an
-    ``annotated_type``, ``dataclass_to_repr`` hashes the runtime type, so a subclass adding a non-fastcacheable field
-    (``list``) fails and disables the offline cache. Passing the base restricts hashing to its fields: the subclass
-    then hashes identically to a plain base instance, and the extra field cannot affect the key."""
+    ``annotated_type``, ``build_dataclass_disk_spec_sig`` hashes the runtime type, so a subclass adding a
+    non-fastcacheable field (``list``) fails and disables the offline cache. Passing the base restricts hashing to its
+    fields: the subclass then hashes identically to a plain base instance, and the extra field cannot affect the key."""
     from typing import Final
 
     from quadrants.lang._fast_caching.args_hasher import (
         _FAIL_FASTCACHE,
-        dataclass_to_repr,
+        build_dataclass_disk_spec_sig,
     )
 
     @dataclass(frozen=True)
@@ -4888,20 +4905,20 @@ def test_subclass_extra_field_offline_fastcache_uses_annotated_field_set():
     class Sub(Base):
         name: list  # extra application-only field; not fastcacheable on its own and never seen by the kernel
 
-    base_repr = dataclass_to_repr(False, (), Base(scale=1))
+    base_repr = build_dataclass_disk_spec_sig(False, (), Base(scale=1))
     assert base_repr is not None and "scale" in base_repr
 
     # Runtime-type hashing (no annotation) trips on the ``list`` field and disables the offline cache.
-    assert dataclass_to_repr(False, (), Sub(scale=1, name=["a"])) is _FAIL_FASTCACHE
+    assert build_dataclass_disk_spec_sig(False, (), Sub(scale=1, name=["a"])) is _FAIL_FASTCACHE
 
     # Hashing against the annotated base drops the extra field, so the subclass hashes identically to its base.
-    assert dataclass_to_repr(False, (), Sub(scale=1, name=["a"]), Base) == base_repr
+    assert build_dataclass_disk_spec_sig(False, (), Sub(scale=1, name=["a"]), Base) == base_repr
     assert (
-        dataclass_to_repr(False, (), Sub(scale=1, name=["b"]), Base) == base_repr
+        build_dataclass_disk_spec_sig(False, (), Sub(scale=1, name=["b"]), Base) == base_repr
     ), "the extra (non-annotated) field must not affect the offline key"
     # The base's own field still drives the key: a different ``Final`` value splits it.
     assert (
-        dataclass_to_repr(False, (), Sub(scale=2, name=["a"]), Base) != base_repr
+        build_dataclass_disk_spec_sig(False, (), Sub(scale=2, name=["a"]), Base) != base_repr
     ), "a baked base field must still split the offline key by value"
 
 
@@ -4911,7 +4928,7 @@ def test_final_exact_baked_type_membership_is_identity_not_equality():
     from quadrants.lang._final.final_class_identity import (
         _is_supported_builtin_scalar_type,
     )
-    from quadrants.lang._final.final_constant_values import final_scalar_key
+    from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
 
     class EqIntMeta(type):
         # Make the class compare (and hash) as the builtin ``int`` - a hostile spoof of exact-builtin-ness.
@@ -4931,7 +4948,7 @@ def test_final_exact_baked_type_membership_is_identity_not_equality():
     )  # exact builtins still recognised
     # A metaclass ``__eq__``/``__hash__`` is observable, so the value is rejected rather than keyed as an exact int.
     with pytest.raises(TypeError, match="Custom scalar subclasses"):
-        final_scalar_key(Spoof(1))
+        get_final_value_spec_sig(Spoof(1))
 
 
 @test_utils.test()
@@ -4944,7 +4961,7 @@ def test_final_enum_rejects_user_override_of_generated_hook():
     the unwrapped function identity rather than the wrapper's."""
     import enum
 
-    from quadrants.lang._final.final_constant_values import final_scalar_key
+    from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
 
     class Clean(enum.Enum):
         A = 1
@@ -4956,9 +4973,9 @@ def test_final_enum_rejects_user_override_of_generated_hook():
     class CleanFlag(enum.IntFlag):
         A = 1
 
-    final_scalar_key(Clean.A)  # inherited ``_generate_next_value_`` default -> accepted (plain Enum)
-    final_scalar_key(CleanInt.A)  # ... IntEnum
-    final_scalar_key(CleanFlag.A)  # ... IntFlag (all three would fail on 3.12+ under a wrapper-identity check)
+    get_final_value_spec_sig(Clean.A)  # inherited ``_generate_next_value_`` default -> accepted (plain Enum)
+    get_final_value_spec_sig(CleanInt.A)  # ... IntEnum
+    get_final_value_spec_sig(CleanFlag.A)  # ... IntFlag (all three would fail on 3.12+ under a wrapper-identity check)
 
     class Overridden(enum.Enum):
         def _generate_next_value_(name, start, count, last_values):  # observable custom auto-value policy
@@ -4968,16 +4985,16 @@ def test_final_enum_rejects_user_override_of_generated_hook():
         B = enum.auto()
 
     with pytest.raises(TypeError, match="observable class-level behavior"):
-        final_scalar_key(Overridden.A)
+        get_final_value_spec_sig(Overridden.A)
 
     # Monkey-patching the hook onto a previously-clean enum must flip it from accepted to rejected on the next key.
     class Patched(enum.Enum):
         A = 1
 
-    final_scalar_key(Patched.A)  # accepted while it holds the inherited default
+    get_final_value_spec_sig(Patched.A)  # accepted while it holds the inherited default
     Patched._generate_next_value_ = staticmethod(lambda name, start, count, last_values: name)
     with pytest.raises(TypeError, match="observable class-level behavior"):
-        final_scalar_key(Patched.A)
+        get_final_value_spec_sig(Patched.A)
 
 
 @test_utils.test()
@@ -4988,22 +5005,22 @@ def test_final_enum_rejects_user_override_of_mixin_dependent_hook():
     """
     import enum
 
-    from quadrants.lang._final.final_constant_values import final_scalar_key
+    from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
 
     class DirectIntMixin(int, enum.Enum):  # a hand-written IntEnum: its _value_repr_/_new_member_ are int's, not Enum's
         A = 1
         B = 2
 
-    final_scalar_key(DirectIntMixin.A)  # a legitimate mix-in default must not be flagged as a user override
+    get_final_value_spec_sig(DirectIntMixin.A)  # a legitimate mix-in default must not be flagged as a user override
 
     class Patched(enum.Enum):
         A = 1
         B = 2
 
-    final_scalar_key(Patched.A)  # accepted while it holds the machinery default
+    get_final_value_spec_sig(Patched.A)  # accepted while it holds the machinery default
     Patched._value_repr_ = staticmethod(lambda value: "custom")  # observable as cfg.mode._value_repr_
     with pytest.raises(TypeError, match="observable class-level behavior"):
-        final_scalar_key(Patched.A)
+        get_final_value_spec_sig(Patched.A)
 
 
 @test_utils.test()
@@ -5014,30 +5031,30 @@ def test_final_enum_rejects_user_added_enum_valued_class_attribute():
     """
     import enum
 
-    from quadrants.lang._final.final_constant_values import final_scalar_key
+    from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
 
     class WithAlias(enum.Enum):
         A = 1
         B = 2
         ALIAS = 1  # a machinery-defined alias for A - keyed by member identity, must stay accepted
 
-    final_scalar_key(WithAlias.A)  # a plain enum carrying a canonical alias is accepted
-    final_scalar_key(WithAlias.ALIAS)  # the alias resolves to A and is likewise accepted
+    get_final_value_spec_sig(WithAlias.A)  # a plain enum carrying a canonical alias is accepted
+    get_final_value_spec_sig(WithAlias.ALIAS)  # the alias resolves to A and is likewise accepted
 
     class Flags(enum.IntFlag):  # carries the enum-valued machinery sunder ``_boundary_`` (a FlagBoundary member)
         A = 1
         B = 2
 
-    final_scalar_key(Flags.A)  # a plain IntFlag must not be rejected for its ``_boundary_`` bookkeeping
+    get_final_value_spec_sig(Flags.A)  # a plain IntFlag must not be rejected for its ``_boundary_`` bookkeeping
 
     class Mode(enum.Enum):
         A = 1
         B = 2
 
-    final_scalar_key(Mode.A)  # clean, accepted
+    get_final_value_spec_sig(Mode.A)  # clean, accepted
     Mode.X = Mode.A  # a user-added enum-valued class attribute (not an official member), observable and unkeyed
     with pytest.raises(TypeError, match="observable class-level behavior"):
-        final_scalar_key(Mode.A)
+        get_final_value_spec_sig(Mode.A)
 
 
 @test_utils.test()
@@ -5049,16 +5066,16 @@ def test_final_enum_rejects_cross_kind_machinery_sunder():
     """
     import enum
 
-    from quadrants.lang._final.final_constant_values import final_scalar_key
+    from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
 
     class Mode(enum.Enum):
         A = 1
         B = 2
 
-    final_scalar_key(Mode.A)  # clean, accepted
+    get_final_value_spec_sig(Mode.A)  # clean, accepted
     Mode._boundary_ = 1  # a name generated only for Flag/IntFlag, added by a user to a plain Enum (not this shape)
     with pytest.raises(TypeError, match="observable class-level behavior"):
-        final_scalar_key(Mode.A)
+        get_final_value_spec_sig(Mode.A)
 
     if hasattr(enum, "IntFlag") and hasattr(enum, "FlagBoundary"):
 
@@ -5066,12 +5083,12 @@ def test_final_enum_rejects_cross_kind_machinery_sunder():
             A = 1
             B = 2
 
-        final_scalar_key(Flags.A)  # ``_boundary_`` here is genuine machinery for this kind -> accepted
+        get_final_value_spec_sig(Flags.A)  # ``_boundary_`` here is genuine machinery for this kind -> accepted
         default_boundary = Flags._boundary_
         other = next(b for b in enum.FlagBoundary if b is not default_boundary)
         Flags._boundary_ = other  # override the machinery value -> observable as cfg.mode.__class__._boundary_
         with pytest.raises(TypeError, match="observable class-level behavior"):
-            final_scalar_key(Flags.A)
+            get_final_value_spec_sig(Flags.A)
 
 
 @test_utils.test()
@@ -5082,17 +5099,17 @@ def test_final_enum_rejects_state_on_unselected_member():
     be rejected."""
     import enum
 
-    from quadrants.lang._final.final_constant_values import final_scalar_key
+    from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
 
     class Mode(enum.Enum):
         A = 1
         B = 2
 
-    final_scalar_key(Mode.A)  # clean, accepted
+    get_final_value_spec_sig(Mode.A)  # clean, accepted
     Mode.B.unit = "m"  # state on a *sibling* of the selected member
     assert not Mode.A.__dict__.get("unit")  # the selected member itself stays state-free
     with pytest.raises(TypeError, match="per-member state"):
-        final_scalar_key(Mode.A)
+        get_final_value_spec_sig(Mode.A)
 
 
 @test_utils.test()
@@ -5101,14 +5118,14 @@ def test_final_enum_kind_in_offline_key():
     import sys
     import types
 
-    from quadrants.lang._final.final_constant_values import final_scalar_key
+    from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
 
     def offline_key(base_name):
         mod = types.ModuleType("qd_enum_kind_probe")
         sys.modules[mod.__name__] = mod
         try:
             exec(f"import enum\nclass Mode(enum.{base_name}):\n    A = 1\n    B = 2\n", mod.__dict__)
-            return str(final_scalar_key(mod.Mode.A, live=False))
+            return str(get_final_value_spec_sig(mod.Mode.A, live=False))
         finally:
             sys.modules.pop(mod.__name__, None)
 
@@ -5124,7 +5141,7 @@ def test_final_subclass_structural_identified_object_rejected():
     """
     import enum
 
-    from quadrants.lang._final.final_constant_values import final_scalar_key
+    from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
 
     class Unit(enum.IntEnum):
         VALUE = 1
@@ -5134,21 +5151,21 @@ def test_final_subclass_structural_identified_object_rejected():
 
     Unit.__doc__ = helper
     with pytest.raises(TypeError, match="mutable behavior"):
-        final_scalar_key(Unit(1), live=True)
+        get_final_value_spec_sig(Unit(1), live=True)
     with pytest.raises(TypeError, match="mutable behavior"):
-        final_scalar_key(Unit(1), live=False)
+        get_final_value_spec_sig(Unit(1), live=False)
 
     class Payload:  # a class bound as a structural value
         pass
 
     Unit.__doc__ = Payload
     with pytest.raises(TypeError, match="mutable behavior"):
-        final_scalar_key(Unit(1), live=False)
+        get_final_value_spec_sig(Unit(1), live=False)
 
     Unit.__doc__ = "plain"  # reset so the next rejection is attributable to the nested value, not this attr
     Unit.__slots__ = (helper,)  # nested inside a container value -> rejected recursively
     with pytest.raises(TypeError, match="mutable behavior"):
-        final_scalar_key(Unit(1), live=True)
+        get_final_value_spec_sig(Unit(1), live=True)
 
 
 @test_utils.test()
@@ -5156,17 +5173,17 @@ def test_final_subclass_structural_float_bits_in_key():
     """Float-valued enum metadata preserves signed zero in both live and offline keys."""
     import enum
 
-    from quadrants.lang._final.final_constant_values import final_scalar_key
+    from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
 
     class Unit(enum.IntEnum):
         VALUE = 1
 
     Unit.__doc__ = 0.0
-    live_before = final_scalar_key(Unit(1), live=True)
-    offline_before = str(final_scalar_key(Unit(1), live=False))
+    live_before = get_final_value_spec_sig(Unit(1), live=True)
+    offline_before = str(get_final_value_spec_sig(Unit(1), live=False))
     Unit.__doc__ = -0.0  # == 0.0 with an equal hash, but a distinct bit pattern
-    assert final_scalar_key(Unit(1), live=True) != live_before
-    assert str(final_scalar_key(Unit(1), live=False)) != offline_before
+    assert get_final_value_spec_sig(Unit(1), live=True) != live_before
+    assert str(get_final_value_spec_sig(Unit(1), live=False)) != offline_before
 
 
 @test_utils.test()
@@ -5174,24 +5191,24 @@ def test_final_subclass_docstring_in_key():
     """Changing an enum docstring changes both live and offline keys because compiled code can read it."""
     import enum
 
-    from quadrants.lang._final.final_constant_values import final_scalar_key
+    from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
 
     class Unit(enum.IntEnum):
         VALUE = 1
 
-    live_before = final_scalar_key(Unit(1), live=True)
-    offline_before = str(final_scalar_key(Unit(1), live=False))
+    live_before = get_final_value_spec_sig(Unit(1), live=True)
+    offline_before = str(get_final_value_spec_sig(Unit(1), live=False))
     Unit.__doc__ = "mutated between launches"
-    assert final_scalar_key(Unit(1), live=True) != live_before  # in-process key flips (same class object)
-    assert str(final_scalar_key(Unit(1), live=False)) != offline_before  # offline string flips too
+    assert get_final_value_spec_sig(Unit(1), live=True) != live_before  # in-process key flips (same class object)
+    assert str(get_final_value_spec_sig(Unit(1), live=False)) != offline_before  # offline string flips too
 
     class Mode(enum.Enum):
         A = 1
         B = 2
 
-    enum_before = final_scalar_key(Mode.A, live=True)
+    enum_before = get_final_value_spec_sig(Mode.A, live=True)
     Mode.__doc__ = "changed"
-    assert final_scalar_key(Mode.A, live=True) != enum_before
+    assert get_final_value_spec_sig(Mode.A, live=True) != enum_before
 
 
 @test_utils.test()
@@ -5202,42 +5219,42 @@ def test_final_subclass_slots_in_key():
     reused."""
     import enum
 
-    from quadrants.lang._final.final_constant_values import final_scalar_key
+    from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
 
     class Unit(enum.IntEnum):
         VALUE = 1
         __slots__ = ()
 
-    live_before = final_scalar_key(Unit(1), live=True)
-    offline_before = str(final_scalar_key(Unit(1), live=False))
+    live_before = get_final_value_spec_sig(Unit(1), live=True)
+    offline_before = str(get_final_value_spec_sig(Unit(1), live=False))
     Unit.__slots__ = ("relabeled",)  # rebinds the observable value without adding a real slot descriptor
-    assert final_scalar_key(Unit(1), live=True) != live_before
-    assert str(final_scalar_key(Unit(1), live=False)) != offline_before
+    assert get_final_value_spec_sig(Unit(1), live=True) != live_before
+    assert str(get_final_value_spec_sig(Unit(1), live=False)) != offline_before
 
     # Container type is retained: () and [] compare unequal, so they must not collapse to the same key.
     class Empty(enum.IntEnum):
         VALUE = 1
         __slots__ = ()
 
-    empty_tuple = final_scalar_key(Empty(1), live=True)
+    empty_tuple = get_final_value_spec_sig(Empty(1), live=True)
     Empty.__slots__ = []
-    assert final_scalar_key(Empty(1), live=True) != empty_tuple
+    assert get_final_value_spec_sig(Empty(1), live=True) != empty_tuple
 
     # Absent __slots__ must stay distinct from an explicit ``__slots__ = None`` ('__slots__' in cls.__dict__ differs).
     class Absent(enum.IntEnum):
         VALUE = 1
 
-    absent_key = final_scalar_key(Absent(1), live=True)
+    absent_key = get_final_value_spec_sig(Absent(1), live=True)
     Absent.__slots__ = None
-    assert final_scalar_key(Absent(1), live=True) != absent_key
+    assert get_final_value_spec_sig(Absent(1), live=True) != absent_key
 
     class Mode(enum.Enum):
         A = 1
         B = 2
 
-    enum_before = final_scalar_key(Mode.A, live=True)
+    enum_before = get_final_value_spec_sig(Mode.A, live=True)
     Mode.__slots__ = ("relabeled",)
-    assert final_scalar_key(Mode.A, live=True) != enum_before
+    assert get_final_value_spec_sig(Mode.A, live=True) != enum_before
 
 
 @test_utils.test()
@@ -5248,24 +5265,24 @@ def test_final_subclass_weakref_in_key():
     a user value like ``None`` is kept), not rejected."""
     import enum
 
-    from quadrants.lang._final.final_constant_values import final_scalar_key
+    from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
 
     class Unit(enum.IntEnum):
         VALUE = 1
 
-    live_before = final_scalar_key(Unit(1), live=True)
-    offline_before = str(final_scalar_key(Unit(1), live=False))
+    live_before = get_final_value_spec_sig(Unit(1), live=True)
+    offline_before = str(get_final_value_spec_sig(Unit(1), live=False))
     Unit.__weakref__ = None  # rebinding an exempt machinery attr to an observable value
-    assert final_scalar_key(Unit(1), live=True) != live_before
-    assert str(final_scalar_key(Unit(1), live=False)) != offline_before
+    assert get_final_value_spec_sig(Unit(1), live=True) != live_before
+    assert str(get_final_value_spec_sig(Unit(1), live=False)) != offline_before
 
     class Mode(enum.Enum):
         A = 1
         B = 2
 
-    enum_before = final_scalar_key(Mode.A, live=True)
+    enum_before = get_final_value_spec_sig(Mode.A, live=True)
     Mode.__weakref__ = None
-    assert final_scalar_key(Mode.A, live=True) != enum_before
+    assert get_final_value_spec_sig(Mode.A, live=True) != enum_before
 
 
 @test_utils.test()
@@ -5275,16 +5292,16 @@ def test_final_subclass_name_in_key():
     class between launches must change the key."""
     import enum
 
-    from quadrants.lang._final.final_constant_values import final_scalar_key
+    from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
 
     class Unit(enum.IntEnum):
         VALUE = 1
 
-    live_before = final_scalar_key(Unit(1), live=True)
-    offline_before = str(final_scalar_key(Unit(1), live=False))
+    live_before = get_final_value_spec_sig(Unit(1), live=True)
+    offline_before = str(get_final_value_spec_sig(Unit(1), live=False))
     Unit.__name__ = "Renamed"  # __qualname__ still ends in ".Unit", so only a __name__-aware key separates them
-    assert final_scalar_key(Unit(1), live=True) != live_before
-    assert str(final_scalar_key(Unit(1), live=False)) != offline_before
+    assert get_final_value_spec_sig(Unit(1), live=True) != live_before
+    assert str(get_final_value_spec_sig(Unit(1), live=False)) != offline_before
 
 
 @test_utils.test()
@@ -5294,22 +5311,22 @@ def test_final_subclass_structural_dict_value_is_lossless():
     silently collapsed."""
     import enum
 
-    from quadrants.lang._final.final_constant_values import final_scalar_key
+    from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
 
     class Unit(enum.IntEnum):
         VALUE = 1
 
     Unit.__slots__ = {"a": 1}
-    key_a = final_scalar_key(Unit(1), live=True)
+    key_a = get_final_value_spec_sig(Unit(1), live=True)
     Unit.__slots__ = {"b": 2}
-    assert final_scalar_key(Unit(1), live=True) != key_a  # distinct dicts -> distinct keys, no lossy collapse
+    assert get_final_value_spec_sig(Unit(1), live=True) != key_a  # distinct dicts -> distinct keys, no lossy collapse
 
     class Opaque(enum.IntEnum):
         VALUE = 1
 
     Opaque.__slots__ = object()  # not plain data and not a descriptor/callable -> unrepresentable
     with pytest.raises(TypeError, match="cannot be keyed faithfully"):
-        final_scalar_key(Opaque(1), live=True)
+        get_final_value_spec_sig(Opaque(1), live=True)
 
 
 @test_utils.test()
@@ -5322,23 +5339,23 @@ def test_final_subclass_313_metadata_in_key():
 
     import enum
 
-    from quadrants.lang._final.final_constant_values import final_scalar_key
+    from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
 
     class Unit(enum.IntEnum):
         VALUE = 1
 
-    live_before = final_scalar_key(Unit(1), live=True)
-    offline_before = str(final_scalar_key(Unit(1), live=False))
+    live_before = get_final_value_spec_sig(Unit(1), live=True)
+    offline_before = str(get_final_value_spec_sig(Unit(1), live=False))
     Unit.__firstlineno__ = 424242
-    assert final_scalar_key(Unit(1), live=True) != live_before
-    assert str(final_scalar_key(Unit(1), live=False)) != offline_before
+    assert get_final_value_spec_sig(Unit(1), live=True) != live_before
+    assert str(get_final_value_spec_sig(Unit(1), live=False)) != offline_before
 
     class Other(enum.IntEnum):
         VALUE = 1
 
-    static_before = final_scalar_key(Other(1), live=True)
+    static_before = get_final_value_spec_sig(Other(1), live=True)
     Other.__static_attributes__ = ("zzz",)
-    assert final_scalar_key(Other(1), live=True) != static_before
+    assert get_final_value_spec_sig(Other(1), live=True) != static_before
 
 
 @test_utils.test()
@@ -5346,7 +5363,7 @@ def test_final_subclass_structural_container_subclass_rejected():
     """Reject container subclasses in enum metadata: their elements alone cannot capture extra state or identity."""
     import enum
 
-    from quadrants.lang._final.final_constant_values import final_scalar_key
+    from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
 
     class MyList(list):
         pass
@@ -5356,7 +5373,7 @@ def test_final_subclass_structural_container_subclass_rejected():
 
     Unit.__slots__ = MyList()
     with pytest.raises(TypeError, match="builtin subclass"):
-        final_scalar_key(Unit(1), live=True)
+        get_final_value_spec_sig(Unit(1), live=True)
 
 
 @test_utils.test()
@@ -5367,7 +5384,7 @@ def test_final_subclass_structural_foreign_descriptor_identity():
     would reuse the wrong specialization."""
     import enum
 
-    from quadrants.lang._final.final_constant_values import final_scalar_key
+    from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
 
     class OwnerA:
         pass
@@ -5379,11 +5396,11 @@ def test_final_subclass_structural_foreign_descriptor_identity():
         VALUE = 1
 
     Unit.__weakref__ = OwnerA.__dict__["__weakref__"]
-    live_a = final_scalar_key(Unit(1), live=True)
-    offline_a = str(final_scalar_key(Unit(1), live=False))
+    live_a = get_final_value_spec_sig(Unit(1), live=True)
+    offline_a = str(get_final_value_spec_sig(Unit(1), live=False))
     Unit.__weakref__ = OwnerB.__dict__["__weakref__"]  # distinct owner -> distinct qualname
-    assert final_scalar_key(Unit(1), live=True) != live_a
-    assert str(final_scalar_key(Unit(1), live=False)) != offline_a
+    assert get_final_value_spec_sig(Unit(1), live=True) != live_a
+    assert str(get_final_value_spec_sig(Unit(1), live=False)) != offline_a
 
     def make_owner():  # two owners sharing a qualname but distinct identity
         class Owner:
@@ -5392,9 +5409,9 @@ def test_final_subclass_structural_foreign_descriptor_identity():
         return Owner
 
     Unit.__weakref__ = make_owner().__dict__["__weakref__"]
-    live_c = final_scalar_key(Unit(1), live=True)
+    live_c = get_final_value_spec_sig(Unit(1), live=True)
     Unit.__weakref__ = make_owner().__dict__["__weakref__"]
-    assert final_scalar_key(Unit(1), live=True) != live_c  # separated by the owner's identity component
+    assert get_final_value_spec_sig(Unit(1), live=True) != live_c  # separated by the owner's identity component
 
 
 @test_utils.test()
@@ -5439,7 +5456,7 @@ def test_final_enum_key_incorporates_full_member_map():
     import sys
     import types
 
-    from quadrants.lang._final.final_constant_values import final_scalar_key
+    from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
 
     mod_name = "qd_member_map_probe"
     mod = types.ModuleType(mod_name)
@@ -5456,31 +5473,32 @@ def test_final_enum_key_incorporates_full_member_map():
             mod.Mode = Mode  # resolvable via module+qualname -> None class-identity component (member map is the guard)
             return Mode
 
-        key_b2 = final_scalar_key(define(2).A)
-        assert final_scalar_key(define(2).A) == key_b2  # identical resolvable definition -> identical key (reuse kept)
+        key_b2 = get_final_value_spec_sig(define(2).A)
+        assert (
+            get_final_value_spec_sig(define(2).A) == key_b2
+        )  # identical resolvable definition -> identical key (reuse kept)
         changed = define(3)  # a changed *sibling* value, selected member A and class name unchanged
-        assert final_scalar_key(changed.A) != key_b2  # in-process key flips
-        assert str(final_scalar_key(changed.A)) != str(key_b2)  # and the offline (fastcache) string flips too
+        assert get_final_value_spec_sig(changed.A) != key_b2  # in-process key flips
+        assert str(get_final_value_spec_sig(changed.A)) != str(key_b2)  # and the offline (fastcache) string flips too
 
         class Bad(enum.Enum):
             A = 1
             B = [1, 2]  # a mutable, unkeyable sibling - observable as cfg.mode.__class__.B.value
 
         with pytest.raises(TypeError, match="not a supported"):
-            final_scalar_key(Bad.A)
+            get_final_value_spec_sig(Bad.A)
     finally:
         del sys.modules[mod_name]
 
 
 @test_utils.test()
 def test_final_outer_mapping_cache_disabled_for_final_bearing_arg():
-    """``KernelSpecializationMapper.lookup`` keeps an instance-keyed ``(count, key)`` cache that returns the prior
-    result for the
-    same live argument *before* calling ``extract()``. For a Final-bearing argument that would bypass
-    ``final_scalar_key``'s per-launch revalidation - so a launch could reuse the specialization compiled before a
-    ``Final`` value's class was monkey-patched behaviorful. This cache is therefore disabled for any mapper carrying a
-    Final-bearing argument: it stores nothing and revalidates every launch. A Final-free mapper still caches, so the
-    common hot path is untouched."""
+    """``KernelSpecializationMapper.build_kernel_mem_spec_sig`` keeps an instance-keyed ``(count, key)`` cache that
+    returns the prior result for the same live argument *before* calling ``extract()``. For a Final-bearing argument
+    that would bypass ``get_final_value_spec_sig``'s per-launch revalidation - so a launch could reuse the
+    specialization compiled before a ``Final`` value's class was monkey-patched behaviorful. This cache is therefore
+    disabled for any mapper carrying a Final-bearing argument: it stores nothing and revalidates every launch. A
+    Final-free mapper still caches, so the common hot path is untouched."""
     import enum
     from typing import Final
 
@@ -5493,8 +5511,8 @@ def test_final_outer_mapping_cache_disabled_for_final_bearing_arg():
 
     plain_mapper = KernelSpecializationMapper([ArgMetadata(Plain, "p")], [])
     p = Plain(a=1)
-    plain_mapper.lookup(False, (p,))
-    plain_mapper.lookup(False, (p,))
+    plain_mapper.build_kernel_mem_spec_sig(False, (p,))
+    plain_mapper.build_kernel_mem_spec_sig(False, (p,))
     assert plain_mapper._mapping_cache, "a Final-free mapper must keep its instance-keyed (count, key) cache"
 
     class Mode(enum.Enum):
@@ -5507,14 +5525,14 @@ def test_final_outer_mapping_cache_disabled_for_final_bearing_arg():
 
     final_mapper = KernelSpecializationMapper([ArgMetadata(Cfg, "cfg")], [])
     cfg = Cfg(mode=Mode.A)
-    final_mapper.lookup(False, (cfg,))  # clean enum accepted on the first launch
+    final_mapper.build_kernel_mem_spec_sig(False, (cfg,))  # clean enum accepted on the first launch
     assert not final_mapper._mapping_cache, "a Final-bearing mapper must not populate the instance-keyed cache"
 
     # Monkey-patch the enum class behaviorful; the SAME live instance must now be re-rejected, proving the second
     # lookup re-ran extract()+validation rather than returning a cached key.
     Mode._generate_next_value_ = staticmethod(lambda name, start, count, last_values: name)
     with pytest.raises(TypeError, match="observable class-level behavior"):
-        final_mapper.lookup(False, (cfg,))
+        final_mapper.build_kernel_mem_spec_sig(False, (cfg,))
 
 
 @pytest.mark.parametrize("base", [int, float, str, np.int64, np.float64, np.str_])
@@ -5524,20 +5542,20 @@ def test_final_rejects_custom_scalar_subclasses(base: type, live: bool) -> None:
     """Reject even empty scalar subclasses, including enum underlying values."""
     import enum
 
-    from quadrants.lang._final.final_constant_values import final_scalar_key
+    from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
 
     class Custom(base):
         pass
 
     value = Custom(1)
     with pytest.raises(TypeError, match="Custom scalar subclasses"):
-        final_scalar_key(value, live=live)
+        get_final_value_spec_sig(value, live=live)
 
     class Mode(enum.Enum):
         VALUE = value
 
     with pytest.raises(TypeError, match="Custom scalar subclasses"):
-        final_scalar_key(Mode.VALUE, live=live)
+        get_final_value_spec_sig(Mode.VALUE, live=live)
 
 
 @test_utils.test()
@@ -5568,7 +5586,7 @@ def test_final_rejects_numpy_scalars(value: object) -> None:
     """Reject NumPy scalars directly, in enum values, and as dataclass Final arguments."""
     from typing import Final
 
-    from quadrants.lang._final.final_constant_values import final_scalar_key
+    from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
 
     class Mode(enum.Enum):
         VALUE = value
@@ -5576,7 +5594,7 @@ def test_final_rejects_numpy_scalars(value: object) -> None:
     for live in (False, True):
         for invalid in (value, Mode.VALUE):
             with pytest.raises(TypeError, match="NumPy scalars are not supported"):
-                final_scalar_key(invalid, live=live)
+                get_final_value_spec_sig(invalid, live=live)
 
     @dataclass(frozen=True)
     class Config:

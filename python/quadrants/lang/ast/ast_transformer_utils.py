@@ -236,7 +236,7 @@ class FuncCompilePassContext:
         end_lineno: int,
         is_kernel: bool,
         func: "FuncBase",
-        arg_spec_sigs: list[tuple[Any, ...]] | None,
+        arg_mem_spec_sigs: list[tuple[Any, ...]] | None,
         global_vars: dict[str, Any],
         template_vars: dict[str, Any],
         is_pure: bool,
@@ -257,7 +257,7 @@ class FuncCompilePassContext:
         self.loop_scopes: List[LoopScopeAttribute] = []
         self.template_slot_locations = template_slot_locations
         self.is_kernel: bool = is_kernel
-        self.arg_spec_sigs: list[tuple[Any, ...]] = arg_spec_sigs
+        self.arg_mem_spec_sigs: list[tuple[Any, ...]] = arg_mem_spec_sigs
         self.returns = None
         self.global_vars: dict[str, Any] = global_vars
         self.template_vars: dict[str, Any] = template_vars
@@ -421,11 +421,11 @@ class FuncCompilePassContext:
         """Return the location, source lines, and caret markers, caching the result for each source span and node type."""
         key = (node.lineno, node.col_offset, node.end_lineno, node.end_col_offset, node.__class__.__name__)
         # self.func is persistent, whereas context is ephemeral
-        cached = self.func.pos_info_cache.get(key)
+        cached = self.func._pos_info_cache.get(key)
         if cached is not None:
             return cached
         msg = self._get_formatted_location_with_source_context(node)
-        self.func.pos_info_cache[key] = msg
+        self.func._pos_info_cache[key] = msg
         return msg
 
     def _get_formatted_location_with_source_context(self, node: ast.AST) -> str:

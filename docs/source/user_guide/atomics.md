@@ -1,6 +1,8 @@
 # Atomics
 
-Atomic read-modify-write operations on a single memory location. They do not synchronize threads; the only ordering they provide is the per-location atomicity of the read-modify-write itself. For cooperative ops across threads see the `qd.simt.block.*`, `qd.simt.subgroup.*`, and `qd.simt.grid.*` namespaces. Bit-counting helpers on integer registers (`qd.math.popcnt`, `qd.math.clz`) are documented in [math](math.md).
+Atomic read-modify-write operations on a single memory location. Atomics guarantee **sequentially consistent (SC) ordering on CPU** and **relaxed ordering on GPU**; see [memory ordering](#memory-ordering). For cooperative operations across threads see the `qd.simt.block.*`, `qd.simt.subgroup.*`, and `qd.simt.grid.*` namespaces. Bit-counting helpers on integer registers (`qd.math.popcnt`, `qd.math.clz`) are documented in [math](math.md).
+
+Augmented assignments (`+=`, `-=`, `&=`, `|=`, `^=`) are non-atomic. Use the explicit functions below for concurrent updates, including reductions across parallel loop iterations. See the [migration guide](migrating_From_quadrants.md#augmented-assignments-are-non-atomic).
 
 The companion read-side primitive `qd.volatile_load(target)` is documented at the end of this page (`### qd.volatile_load(target)`); it pairs with atomic stores in producer / consumer patterns where the reader must observe every update from another thread or block, and is the recommended approach for spin-wait loops.
 
@@ -35,7 +37,7 @@ A few cross-cutting notes that the cells above abbreviate:
 
 [3] `atomic_cas` on `f32` / `f64` is rejected at compile time (raises `QuadrantsTypeError`). Integer CAS (`i32` / `u32` / `i64` / `u64`) is supported on every backend listed in the table above, with the same Metal caveat for `i64` / `u64` ([1]) as the rest of the 64-bit integer atomic family.
 
-All atomic ops can be called on either global memory (fields, ndarrays) or block-shared memory (`qd.simt.block.SharedArray`). They are sequentially consistent on the location they touch; they are **not** memory fences for the rest of the address space - to publish other writes alongside an atomic, pair the atomic with `qd.simt.block.mem_fence()` (block scope) or `qd.simt.grid.mem_fence()` (device scope).
+Atomic operations support global memory (fields, ndarrays) and, where the backend/type combination supports it, block-shared memory (`qd.simt.block.SharedArray`). Each scalar read-modify-write is indivisible relative to competing atomics to the same location from other CPU threads, or on GPU from threads in the same device (same block for shared memory). See [memory ordering](#memory-ordering) before using an atomic to publish other data.
 
 ## Semantics
 
@@ -53,7 +55,7 @@ old = qd.atomic_add(x, y)
 Properties common to every `qd.atomic_*`:
 
 - **Returns the old value**, not the new one. This matches CUDA's `atomicAdd` and is what enables building reservation patterns: `slot = qd.atomic_add(counter, 1)` gives every thread a unique index.
-- **Per-location atomicity, no fence on the rest of memory.** Writes you issued before an atomic on `x` are not necessarily visible to other threads after they observe the new `x`. Pair the atomic with `qd.simt.block.mem_fence()` or `qd.simt.grid.mem_fence()` if you need that ordering.
+- **GPU atomics guarantee per-location atomicity only.** Writes issued before an atomic on `x` are not guaranteed to be visible to another thread after it observes the new `x`. Use explicit synchronization when publishing other data; see [publication guidance](#publishing-other-data).
 - **Vector / matrix arguments fan out element-wise.** `qd.atomic_add(field_of_vec3, qd.Vector([1.0, 2.0, 3.0]))` issues three independent scalar atomic-adds, one per component. There is no all-or-nothing guarantee across the components.
 
 ### `qd.atomic_min(x, y)` / `qd.atomic_max(x, y)`
@@ -173,35 +175,43 @@ The two older workarounds remain correct but pay a perf tax over the volatile lo
 
 #### Pairing with the producer
 
-A volatile load only orders the location it reads. To make other writes from the producer visible to the reader after the volatile load observes the new value, the producer must publish through an ordering primitive — either an atomic store (the Metal-portable choice; see the per-store atomic ops above), or a plain store followed by `qd.simt.grid.mem_fence()` (CUDA / AMDGPU / native Vulkan only).
+A volatile load prevents the compiler from hoisting or merging that load. It supplies neither atomic synchronization nor [acquire ordering](https://en.cppreference.com/w/cpp/atomic/memory_order.html#Release-Acquire_ordering) for other data. Follow the [publication guidance](#publishing-other-data); volatile polling alone is insufficient to publish a payload.
 
 The decoupled-look-back scan in [grid](grid.md) shows the full pattern.
 
 ## Performance and portability notes
 
 - **Atomic contention is the silent killer of throughput.** The cost of `qd.atomic_add(counter, 1)` from every thread is dominated by serialization at the location, not by the per-thread arithmetic. If many threads hit the same slot, prefer a two-stage scheme: per-warp / per-block reduction first (`qd.simt.block.reduce` if available, or `qd.simt.subgroup.reduce_add`), then a single atomic per warp / block.
-- **Pair atomics with the right fence scope.** A bare atomic only orders the location it touches. To make other writes visible to readers that observe the new atomic value, follow the atomic with a fence: block-scope (`qd.simt.block.mem_fence()`) for shared-memory publishing, or grid-scope (`qd.simt.grid.mem_fence()`) for cross-block coordination.
-- **`f64` atomics fall off the fast path** on most backends; if you only need monotonic accumulation, consider Kahan summation in registers and a single atomic-add at the end of the block.
+- **Pair GPU atomics with the right fence scope.** A GPU atomic alone does not guarantee visibility of other data. Fence before the producer publishes through the atomic and after the consumer observes it, before reading the data. Use `qd.simt.block.mem_fence()` within a block or `qd.simt.grid.mem_fence()` across blocks. See [publishing other data](#publishing-other-data) for Metal restrictions.
+- **`f64` atomics fall off the fast path** on most backends; if you only need monotonic accumulation, consider Kahan summation (tracking a correction for floating-point rounding error) in registers and a single atomic-add at the end of the block.
 - **`atomic_mul` is generally a CAS loop** under the hood; don't put it on the hot path.
+
+## Memory ordering
+
+- **[Relaxed](https://en.cppreference.com/w/cpp/atomic/memory_order.html#Relaxed_ordering):** updates to each individual location have one agreed order (its *modification order*), but the atomic does not order accesses to other locations.
+- **[Sequentially consistent (SC)][sc-ordering]:** all SC operations share one agreed order, even across different locations, consistent with each thread's program order. SC also provides [acquire/release ordering][acq-rel-ordering]: if a producer writes data then updates a flag with an SC atomic, a consumer that observes that update with an SC atomic will see those earlier writes when it reads the data afterward, provided the data is not subsequently overwritten.
+
+Neither makes threads wait for one another; that requires a *thread barrier*.
+
+[sc-ordering]: https://en.cppreference.com/w/cpp/atomic/memory_order.html#Sequentially-consistent_ordering
+[acq-rel-ordering]: https://en.cppreference.com/w/cpp/atomic/memory_order.html#Release-Acquire_ordering
+
+### Guaranteed ordering
+
+Explicit atomic calls guarantee **SC on CPU and relaxed ordering on all GPUs**. [Augmented assignments such as `+=` are non-atomic](migrating_From_quadrants.md#augmented-assignments-are-non-atomic) and provide no atomic ordering guarantees. GPU code must use explicit synchronization when publishing other data through an atomic flag or counter.
+
+### Publishing other data
+
+On CUDA, AMDGPU, and native Vulkan:
+
+- **Producer:** write the payload, fence, then update the atomic flag.
+- **Consumer:** observe the flag atomically, fence, then read the payload.
+
+Use `qd.simt.block.mem_fence()` within a block or `qd.simt.grid.mem_fence()` across blocks. On Metal / Vulkan on macOS, cross-block publication also requires atomic payload accesses; separate kernel launches are the simpler alternative. CPU atomics guarantee SC ordering; the SIMT fence functions are GPU-only.
 
 ## Under the hood (advanced)
 
-The rest of this page describes backend and compiler internals. You do not need any of it to use the atomic ops above; it is here for readers debugging performance or backend-specific behavior.
-
-### Atomic visibility scope across backends
-
-Every `qd.atomic_*` is emitted at **device-wide scope**: visible to all threads on the GPU executing the kernel, but not required to be coherent with the host CPU mid-kernel. The host only observes results once the kernel completes, at which point the launcher's stream-sync flushes everything regardless. Choosing device scope (rather than the strongest "system" scope) lets every backend lower the op to a single hardware atomic instruction instead of a software CAS retry loop, which matters for correctness as much as for speed: under heavy contention, a CAS loop on a non-converging op like `atomic_xor` can livelock.
-
-You don't normally need to think about scope as a user. It's listed here so the per-backend behavior is explicit:
-
-| Backend                 | Scope spelling in the IR          |
-|-------------------------|-----------------------------------|
-| CPU (x86_64)            | LLVM `seq_cst` (System)           |
-| CUDA (NVPTX)            | LLVM `seq_cst` (System)           |
-| AMDGPU                  | LLVM `seq_cst syncscope("agent")` |
-| Vulkan / Metal (SPIR-V) | SPIR-V `Scope = Device`           |
-
-CPU and CUDA lower system-scope atomics directly to a single hardware instruction, so they leave the LLVM default alone. AMDGPU's LLVM backend, in contrast, refuses to use its native single-instruction atomics at system scope (it would have to add cache-flush instructions that don't exist for that op), and silently falls back to a CAS loop; setting `syncscope("agent")` is what unlocks the native `flat_atomic_xor` / `global_atomic_xor` / `flat_atomic_smin` / `flat_atomic_add_f32` / … SPIR-V backends spell the same idea with the `Device` scope token. The user-visible semantics are identical across all four.
+The following sections describe implementation details relevant to performance.
 
 ### Native instruction vs CAS fallback
 

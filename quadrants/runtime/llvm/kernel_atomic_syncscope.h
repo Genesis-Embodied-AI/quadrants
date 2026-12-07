@@ -1,6 +1,7 @@
 #pragma once
 
 #include "llvm/IR/LLVMContext.h"
+#include "llvm/Support/AtomicOrdering.h"
 
 #include "quadrants/rhi/arch.h"
 
@@ -31,6 +32,14 @@ inline llvm::SyncScope::ID kernel_atomic_syncscope(llvm::LLVMContext *ctx, Arch 
     return ctx->getOrInsertSyncScopeID("agent");
   }
   return llvm::SyncScope::System;
+}
+
+// User-kernel atomics use SC on CPU and relaxed ordering on GPUs using LLVM code generation.
+inline llvm::AtomicOrdering kernel_atomic_ordering(Arch arch) {
+  if (arch_is_cpu(arch)) {
+    return llvm::AtomicOrdering::SequentiallyConsistent;
+  }
+  return llvm::AtomicOrdering::Monotonic;
 }
 
 }  // namespace quadrants::lang

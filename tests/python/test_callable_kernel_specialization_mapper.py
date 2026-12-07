@@ -20,11 +20,11 @@ def test_callable_kernel_specialization_mapper():
         ),
         template_slot_locations=(0, 1, 2),
     )
-    assert mapper.lookup(False, (0, 0, 0))[0] == 0
-    assert mapper.lookup(False, (0, 1, 0))[0] == 1
-    assert mapper.lookup(False, (0, 0, 0))[0] == 0
-    assert mapper.lookup(False, (0, 0, 1))[0] == 2
-    assert mapper.lookup(False, (0, 1, 0))[0] == 1
+    assert mapper.build_kernel_mem_spec_sig(False, (0, 0, 0))[0] == 0
+    assert mapper.build_kernel_mem_spec_sig(False, (0, 1, 0))[0] == 1
+    assert mapper.build_kernel_mem_spec_sig(False, (0, 0, 0))[0] == 0
+    assert mapper.build_kernel_mem_spec_sig(False, (0, 0, 1))[0] == 2
+    assert mapper.build_kernel_mem_spec_sig(False, (0, 1, 0))[0] == 1
 
     mapper = KernelSpecializationMapper(
         (
@@ -34,11 +34,11 @@ def test_callable_kernel_specialization_mapper():
         ),
         (),
     )
-    assert mapper.lookup(False, (0, 0, 0))[0] == 0
-    assert mapper.lookup(False, (0, 1, 0))[0] == 0
-    assert mapper.lookup(False, (0, 0, 0))[0] == 0
-    assert mapper.lookup(False, (0, 0, 1))[0] == 0
-    assert mapper.lookup(False, (0, 1, 0))[0] == 0
+    assert mapper.build_kernel_mem_spec_sig(False, (0, 0, 0))[0] == 0
+    assert mapper.build_kernel_mem_spec_sig(False, (0, 1, 0))[0] == 0
+    assert mapper.build_kernel_mem_spec_sig(False, (0, 0, 0))[0] == 0
+    assert mapper.build_kernel_mem_spec_sig(False, (0, 0, 1))[0] == 0
+    assert mapper.build_kernel_mem_spec_sig(False, (0, 1, 0))[0] == 0
 
     mapper = KernelSpecializationMapper(
         (
@@ -48,9 +48,9 @@ def test_callable_kernel_specialization_mapper():
         ),
         (1,),
     )
-    assert mapper.lookup(False, (0, x, 0))[0] == 0
-    assert mapper.lookup(False, (0, y, 0))[0] == 1
-    assert mapper.lookup(False, (0, x, 1))[0] == 0
+    assert mapper.build_kernel_mem_spec_sig(False, (0, x, 0))[0] == 0
+    assert mapper.build_kernel_mem_spec_sig(False, (0, y, 0))[0] == 1
+    assert mapper.build_kernel_mem_spec_sig(False, (0, x, 1))[0] == 0
 
 
 @test_utils.test()
@@ -69,6 +69,15 @@ def test_callable_kernel_specialization_mapper_numpy():
     import numpy as np
 
     mapper = KernelSpecializationMapper(annotations, (0, 1, 2))
-    assert mapper.lookup(False, (0, 0, np.ones(shape=(1, 2, 3), dtype=np.float32)))[0] == 0
-    assert mapper.lookup(False, (0, 0, np.ones(shape=(1, 2, 4), dtype=np.float32)))[0] == 0
-    assert mapper.lookup(False, (0, 0, np.ones(shape=(1, 2, 1), dtype=np.int32)))[0] == 1
+    assert mapper.build_kernel_mem_spec_sig(False, (0, 0, np.ones(shape=(1, 2, 3), dtype=np.float32)))[0] == 0
+    assert mapper.build_kernel_mem_spec_sig(False, (0, 0, np.ones(shape=(1, 2, 4), dtype=np.float32)))[0] == 0
+    assert mapper.build_kernel_mem_spec_sig(False, (0, 0, np.ones(shape=(1, 2, 1), dtype=np.int32)))[0] == 1
+
+    # Retaining the weak references in the entry must still evict it when the array dies.
+    array = np.ones(shape=(1, 2, 3), dtype=np.float32)
+    args_hash = (id(0), id(0), id(array))
+    result = mapper.build_kernel_mem_spec_sig(False, (0, 0, array))
+    assert mapper.build_kernel_mem_spec_sig(False, (0, 0, array)) == result
+    assert args_hash in mapper._mapping_cache
+    del array
+    assert args_hash not in mapper._mapping_cache

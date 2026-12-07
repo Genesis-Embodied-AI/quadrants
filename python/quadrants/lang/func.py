@@ -74,10 +74,12 @@ class Func(FuncBase):
         if self.is_real_function:
             if current_kernel.autodiff_mode != _NONE:
                 raise QuadrantsSyntaxError("Real function in gradient kernels unsupported.")
-            instance_id, arg_spec_sigs = self.mapper.lookup(impl.current_cfg().raise_on_templated_floats, py_args)
+            instance_id, arg_mem_spec_sigs = self._mapper.build_kernel_mem_spec_sig(
+                impl.current_cfg().raise_on_templated_floats, py_args
+            )
             key = FunctionKey(self.func.__name__, self.func_id, instance_id)
             if key.instance_id not in self.compiled:
-                self.do_compile(key=key, args=py_args, arg_spec_sigs=arg_spec_sigs)
+                self.do_compile(key=key, args=py_args, arg_mem_spec_sigs=arg_mem_spec_sigs)
             return self.func_call_rvalue(key=key, args=py_args)
         tree, ctx = self.get_tree_and_ctx(
             is_kernel=False,
@@ -98,7 +100,7 @@ class Func(FuncBase):
         assert self.is_real_function
         non_template_args = []
         dbg_info = _qd_core.DebugInfo(impl.get_runtime().get_current_src_info())
-        for i, kernel_arg in enumerate(self.arg_metas):
+        for i, kernel_arg in enumerate(self._arg_metas):
             anno = kernel_arg.annotation
             if anno is not Template and type(anno) is not template:
                 if id(anno) in primitive_types.type_ids:
@@ -135,14 +137,14 @@ class Func(FuncBase):
             return ret[0]
         return tuple(ret)
 
-    def do_compile(self, key: FunctionKey, args: tuple[Any, ...], arg_spec_sigs: tuple[Any, ...]) -> None:
+    def do_compile(self, key: FunctionKey, args: tuple[Any, ...], arg_mem_spec_sigs: tuple[Any, ...]) -> None:
         """
         only for real func
         """
         tree, ctx = self.get_tree_and_ctx(
             is_kernel=False,
             py_args=args,
-            arg_spec_sigs=arg_spec_sigs,
+            arg_mem_spec_sigs=arg_mem_spec_sigs,
             is_real_function=self.is_real_function,
         )
         fn = impl.get_runtime().prog.create_function(key)

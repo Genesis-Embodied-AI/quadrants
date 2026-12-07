@@ -757,3 +757,20 @@ def test_parallel_sort_emits_deprecation_warning():
     keys = qd.field(qd.i32, shape=8)
     with pytest.warns(DeprecationWarning, match="sort"):
         qd.algorithms.parallel_sort(keys)
+
+
+@test_utils.test()
+def test_scratch_slots_accept_device_counts():
+    count = qd.field(qd.i32, shape=())
+    result = qd.field(qd.i32, shape=2)
+
+    @qd.kernel
+    def compute():
+        result[0] = qd.algorithms.reduce_scratch_slots(count[()], 4)
+        result[1] = qd.algorithms.sort_scratch_slots(count[()], 4)
+
+    for n in (0, 1, 257, 65537):
+        count[()] = n
+        compute()
+        assert result[0] == qd.algorithms.reduce_scratch_slots(n, 4)
+        assert result[1] == qd.algorithms.sort_scratch_slots(n, 4)

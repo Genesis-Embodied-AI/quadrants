@@ -43,12 +43,12 @@ def test_reduce_separate():
     @qd.kernel
     def reduce1():
         for i in range(16):
-            b[i // 4] += a[i]
+            qd.atomic_add(b[i // 4], a[i])
 
     @qd.kernel
     def reduce2():
         for i in range(4):
-            c[()] += b[i]
+            qd.atomic_add(c[()], b[i])
 
     c.grad[()] = 1
     reduce2.grad()
@@ -71,10 +71,10 @@ def test_reduce_merged():
     @qd.kernel
     def reduce():
         for i in range(16):
-            b[i // 4] += a[i]
+            qd.atomic_add(b[i // 4], a[i])
 
         for i in range(4):
-            c[()] += b[i]
+            qd.atomic_add(c[()], b[i])
 
     c.grad[()] = 1
     reduce.grad()

@@ -73,7 +73,7 @@ def _run_unary_loop_carried(qd_dtype, op_name, step, offset, x_val, n_iter, rel_
             for j in range(n_iter):
                 a = x[i] + qd.cast(j, qd_dtype) * step + offset
                 acc += qd_op(a)
-            y[()] += acc
+            qd.atomic_add(y[()], acc)
 
     for i in range(n):
         x[i] = x_val + i * 0.05
@@ -172,7 +172,7 @@ def test_unary_forward_mode_derivative(op_name):
     @qd.kernel
     def kern():
         for i in x:
-            loss[()] += qd_op(x[i])
+            qd.atomic_add(loss[()], qd_op(x[i]))
 
     for i in range(N):
         x[i] = 0.1 * (i + 1)
@@ -366,7 +366,7 @@ def _run_basic_gradient(qd_dtype, n_iter, rel_tol, approx=test_utils.approx, abs
             v = x[i]
             for _ in range(n_iter):
                 v = v * 0.95 + 0.01
-            y[()] += v
+            qd.atomic_add(y[()], v)
 
     x_vals = [0.1, 0.3, 0.5, 0.8]
     for i, v in enumerate(x_vals):
@@ -457,7 +457,7 @@ def test_eliminate_recomputable_pushes_preserves_zero_body_store():
             # visit(UnaryOpStmt) rule, which is what makes this an AdStack in the first place (the load+store rule
             # does not fire here because the offload-level for-loop is outside the IB and `dynamic_for_depth_` stays
             # 0).
-            loss[()] += qd.sin(tmp)
+            qd.atomic_add(loss[()], qd.sin(tmp))
 
     c[()] = 0.5
     reset[0] = 0
@@ -579,7 +579,7 @@ def test_eliminate_recomputable_pushes_rejects_mutated_snode_chain_leaf():
     def k(data: qd.Template, field: qd.Template):
         for _ in qd.ndrange(1):
             base = qd.floor(data[0]).cast(qd.i32)
-            field[base, 0] += data[0]
+            qd.atomic_add(field[base, 0], data[0])
         for ii, jj, kk, i_b in qd.ndrange(2, 2, 2, 1):
             I = (ii, jj, kk)
             if field[I, i_b][0] > 0.0:
@@ -630,7 +630,7 @@ def test_adstack_basic_gradient_negative(wrap_inner_in_func, n_iter):
         @qd.kernel
         def compute():
             for i in x:
-                y[()] += inner(x[i])
+                qd.atomic_add(y[()], inner(x[i]))
 
     else:
 
@@ -640,7 +640,7 @@ def test_adstack_basic_gradient_negative(wrap_inner_in_func, n_iter):
                 v = x[i]
                 for _ in range(n_iter):
                     v = v * 0.95 + 0.01
-                y[()] += v
+                qd.atomic_add(y[()], v)
 
     x_vals = [0.1, 0.3, 0.5, 0.8]
     for i, v in enumerate(x_vals):
@@ -946,7 +946,7 @@ def test_adstack_large_capacity_heap_backed():
         for i in x:
             v = x[i]
             for _ in range(128):
-                y[()] += qd.sin(v)
+                qd.atomic_add(y[()], qd.sin(v))
                 v = v + 1.0
 
     x[0] = 0.1
@@ -981,7 +981,7 @@ def test_adstack_mixed_f32_and_non_f32():
             v = x[i]
             j = 0
             for _ in range(5):
-                y[()] += v * qd.cast(j + 1, qd.f32)
+                qd.atomic_add(y[()], v * qd.cast(j + 1, qd.f32))
                 j = j + 1
                 v = v + 0.1
 
@@ -1053,7 +1053,7 @@ def test_adstack_many_non_f32_stacks_heap_backed():
                     v = v + 0.05
                 else:
                     v = v * 1.03
-            y[()] += v
+            qd.atomic_add(y[()], v)
 
     x_vals = [1.0, 2.0, 3.0]
     for i in range(n):
@@ -1130,7 +1130,7 @@ def test_adstack_rejects_unsupported_type():
             v = x[i]
             for _ in range(4):
                 v = v + qd.cast(1, qd.i8)
-            y[()] += qd.cast(v, qd.f32)
+            qd.atomic_add(y[()], qd.cast(v, qd.f32))
 
     x[0] = 0
     y[()] = 0.0
@@ -1161,7 +1161,7 @@ def _overflowing_compute(n_elements=1, n_iter=64):
         for i in x:
             v = x[i]
             for _ in range(n_iter):
-                y[()] += qd.sin(v)
+                qd.atomic_add(y[()], qd.sin(v))
                 v = v + 1.0
 
     for i in range(n_elements):
@@ -1271,7 +1271,7 @@ def test_adstack_heap_backed_exceeds_old_threadstack_budget():
                 a5 = a5 * 0.9 + x[i]
                 a6 = a6 * 0.9 + x[i]
                 a7 = a7 * 0.9 + x[i]
-            y[()] += a0 + a1 + a2 + a3 + a4 + a5 + a6 + a7
+            qd.atomic_add(y[()], a0 + a1 + a2 + a3 + a4 + a5 + a6 + a7)
 
     for i in range(n):
         x[i] = 0.1 * (i + 1)
@@ -1427,7 +1427,7 @@ def test_adstack_overflow_diagnostic_and_auto_recovery():
         for i in x:
             v = x[i]
             for _ in range(n_arr[0]):
-                y[()] += qd.sin(v)
+                qd.atomic_add(y[()], qd.sin(v))
                 v = v + 1.0
 
     # Step 1: small `n[0]`, kernel runs cleanly, cache populated with `max_size = 2`.
@@ -1562,7 +1562,7 @@ def test_adstack_near_capacity(n_iter):
         for i in x:
             v = x[i]
             for _ in range(n_iter_fld[()]):
-                y[()] += qd.sin(v)
+                qd.atomic_add(y[()], qd.sin(v))
                 v = v + 1.0
 
     x[0] = 0.1
@@ -1593,9 +1593,9 @@ def _run_sum_linear(
             v = x[i]
             for a in qd.static(range(n_iter)) if qd.static(use_static_loop) else range(n_iter):
                 if qd.static(use_varying_coeff):
-                    y[()] += v * qd.cast(a + 1, qd_dtype)
+                    qd.atomic_add(y[()], v * qd.cast(a + 1, qd_dtype))
                 else:
-                    y[()] += v
+                    qd.atomic_add(y[()], v)
 
     x_vals = [0.1, 0.3, 0.5, 0.8]
     for i, v in enumerate(x_vals):
@@ -1683,7 +1683,7 @@ def test_adstack_runtime_if_wrapping_loop_with_carried_var():
                 for _ in range(n_iter):
                     acc = acc + v
                     v = v * 0.95 + 0.01
-                y[()] += acc
+                qd.atomic_add(y[()], acc)
 
     for i in range(n_max):
         x[i] = 1.0 + 0.1 * i
@@ -1899,8 +1899,8 @@ def test_adstack_inner_for_bound_is_enclosing_loop_index(n):
                     s = 0.0
                     for k in range(j):
                         s = s + x[k] * x[k]
-                    w[()] += qd.cast(j, qd.f32) * x[i]
-                    y[()] += qd.sqrt(qd.math.clamp(x[i] + 1.0 - s, 0.01, 1e9))
+                    qd.atomic_add(w[()], qd.cast(j, qd.f32) * x[i])
+                    qd.atomic_add(y[()], qd.sqrt(qd.math.clamp(x[i] + 1.0 - s, 0.01, 1e9)))
 
     x_vals = [0.1 * (k + 1) for k in range(n)]
     for k in range(n):
@@ -2033,7 +2033,7 @@ def test_adstack_ndrange_over_ndarray_shape_does_not_oversize_heap():
                 v7 = v7 * 1.08 + 0.08
                 v8 = v8 * 1.09 + 0.09
                 v9 = v9 * 1.10 + 0.10
-            out[0] += v0 + v1 + v2 + v3 + v4 + v5 + v6 + v7 + v8 + v9
+            qd.atomic_add(out[0], v0 + v1 + v2 + v3 + v4 + v5 + v6 + v7 + v8 + v9)
 
     arr_np = np.array([[0.1, 0.2, 0.3], [0.4, 0.5, 0.6]], dtype=np.float32)
     arr = qd.ndarray(qd.f32, shape=(rows, cols), needs_grad=True)
@@ -2086,7 +2086,7 @@ def test_adstack_bounded_inner_loop_sized_by_structural_prepass():
             v = x[i]
             for _ in range(5):
                 v = qd.sin(v) + 0.1
-            y[()] += v
+            qd.atomic_add(y[()], v)
 
     n_iter = 5
 
@@ -2132,7 +2132,7 @@ def test_adstack_bounded_inner_loop_pre_pass_handles_i64_bounds():
             v = x[i]
             for _ in range(3):
                 v = qd.sin(v) + 0.1
-            y[()] += v
+            qd.atomic_add(y[()], v)
 
     x[0] = 0.2
     y[()] = 0.0
@@ -2179,7 +2179,7 @@ def test_adstack_nested_tripcount_gradient(trip_mode):
                 accum = 0.0
                 for j in range(n[i_l]) if qd.static(IS_ELEMENT) else range(n.shape[0]):
                     accum = accum + x[j] * x[j]
-                loss[()] += accum
+                qd.atomic_add(loss[()], accum)
 
     for i in range(N_X):
         x[i] = 0.1
@@ -2252,7 +2252,7 @@ def test_adstack_sizer_trip_count_ndarray_mutated_after_launch_read():
             accum = 0.0
             for j in range(n[i_e]):
                 accum = accum + x[j] * x[j]
-            loss[()] += accum
+            qd.atomic_add(loss[()], accum)
 
     for i in range(N_X):
         x[i] = 0.1
@@ -2314,7 +2314,7 @@ def test_adstack_sizer_trip_count_qd_ndarray_mutated_by_separate_kernel():
     def use_bound(a: qd.types.ndarray(dtype=qd.i32, ndim=1)):
         for i_e in range(a.shape[0]):
             for j in range(a[i_e]):
-                loss[()] += x[j] * x[j]
+                qd.atomic_add(loss[()], x[j] * x[j])
 
     for i in range(N_X):
         x[i] = 0.1
@@ -2363,7 +2363,7 @@ def test_adstack_field_load_bounded_loop_evaluated_per_launch():
             v = x[i]
             for _ in range(n_iter_fld[()]):
                 v = v * 0.95 + 0.01
-            y[()] += v
+            qd.atomic_add(y[()], v)
 
     for n_iter in (1, 20, 50):
         x[0] = 0.1
@@ -2415,7 +2415,7 @@ def test_adstack_inner_range_bounded_by_ndarray_read_at_outer_index(ndarray_kind
             n = a[i]
             for _ in range(n):
                 v = v * 0.95 + 0.01
-            y[()] += v
+            qd.atomic_add(y[()], v)
 
     for i in range(N):
         x[i] = 0.1
@@ -2475,7 +2475,7 @@ def test_adstack_metadata_cache_invalidates_on_host_mutation(trip_count_source):
                 accum = 0.0
                 for j in range(n[i_e]):
                     accum = accum + x[j] * x[j]
-                loss[()] += accum
+                qd.atomic_add(loss[()], accum)
 
         def set_n(val):
             for i in range(N):
@@ -2496,7 +2496,7 @@ def test_adstack_metadata_cache_invalidates_on_host_mutation(trip_count_source):
                 accum = 0.0
                 for j in range(n_obj[i_e]):
                     accum = accum + x[j] * x[j]
-                loss[()] += accum
+                qd.atomic_add(loss[()], accum)
 
         def set_n(val):
             for i in range(N):
@@ -2586,7 +2586,7 @@ def test_adstack_inner_range_bounded_by_multidim_ndarray_read():
                 v = x[0]
                 for _ in range(a[i, j]):
                     v = v * 0.95 + 0.01
-                y[()] += v
+                qd.atomic_add(y[()], v)
 
     for i in range(N_X):
         x[i] = 0.1
@@ -2655,7 +2655,7 @@ def test_adstack_ext_tensor_read_indexed_by_stashed_outer_loop_var(outer_bound):
                 for i_j_ in range(n_joints):
                     i_j = i_j_ + joint_start[i_l]
                     accum = accum + x[i_j] * x[i_j]
-                loss[()] += accum
+                qd.atomic_add(loss[()], accum)
 
     for i in range(N_X):
         x[i] = 0.1
@@ -2710,7 +2710,7 @@ def test_adstack_field_ptr_indexed_by_stashed_outer_loop_var():
                 v = x[i_inner] * 0.5
                 for _ in range(2):
                     v = v * 0.95 + 0.01
-                loss[()] += v
+                qd.atomic_add(loss[()], v)
 
     link_start[0] = 0
     link_start[1] = 1
@@ -2877,7 +2877,7 @@ def test_adstack_structural_pre_pass_fuses_sub_of_max_over_range_with_matching_s
             for i_j_ in range(s, e) if qd.static(IS_BEGIN_END) else range(e - s):
                 i_j = i_j_ if qd.static(IS_BEGIN_END) else (i_j_ + s)
                 accum = accum + x[i_j] * x[i_j] * qd.cast(e - s, qd.f32)
-            loss[()] += accum
+            qd.atomic_add(loss[()], accum)
 
     # `start = [0, 3]`, `end = [3, 4]`: per-slot trips are (3, 1). `e - s` per slot is (3, 1) so the inner
     # body adds `trip * x[i_j]^2` across 4 inner iterations.
@@ -2935,7 +2935,7 @@ def test_adstack_structural_pre_pass_fuses_sub_of_max_over_range_with_mismatched
                     if n > 0:
                         for k in range(n):
                             accum = accum + x[k] * x[k]
-            loss[()] += accum
+            qd.atomic_add(loss[()], accum)
 
     for i in range(N_X):
         x[i] = 0.1
@@ -2997,7 +2997,7 @@ def test_adstack_fuses_sub_of_max_over_range_with_mismatched_lengths_is_safe(arr
                     if n > 0:
                         for k in range(n):
                             accum = accum + x[k] * x[k]
-            loss[()] += accum
+            qd.atomic_add(loss[()], accum)
 
     for i in range(N_X):
         x[i] = 0.1
@@ -3073,7 +3073,7 @@ def test_adstack_sub_of_max_over_range_fusion_does_not_mix_fieldload_and_extread
                 if n > 0:
                     for k in range(n):
                         accum = accum + x[k] * x[k]
-            loss[()] += accum
+            qd.atomic_add(loss[()], accum)
 
     for i in range(N_X):
         x[i] = 0.1 if i < 8 else x_unused_val
@@ -3184,7 +3184,7 @@ def test_adstack_linear_only_accumulator_with_nonlinear_operand(n_iter):
             for j in qd.static(range(n_iter)):
                 a = x[i] + qd.cast(j, qd.f32) * step
                 acc = acc + qd.sin(a)
-            y[()] += acc
+            qd.atomic_add(y[()], acc)
 
     for i in range(n):
         x[i] = 0.18 + i * 0.05
@@ -3238,7 +3238,7 @@ def test_adstack_repeated_load_top_of_outer_value_in_unrolled_inner_loop(n_inner
             acc = 0.0
             for j in qd.static(range(n_inner)):
                 acc = acc + qd.cos(a) * (1.0 + qd.cast(j, qd.f32) * 0.01)
-            y[()] += acc
+            qd.atomic_add(y[()], acc)
 
     for i in range(n):
         x[i] = 0.21 + i * 0.05
@@ -3309,7 +3309,7 @@ def test_adstack_f16_unrolled_pushes_alignment(n_iter):
             for j in qd.static(range(n_iter)):
                 a = x[i] + qd.cast(j, qd.f16) * qd.f16(step)
                 acc = acc + qd.sin(a)
-            y[()] += acc
+            qd.atomic_add(y[()], acc)
 
     for i in range(n):
         x[i] = 0.21 + i * 0.05
@@ -3371,7 +3371,7 @@ def test_adstack_unrolled_many_pushes_across_multiple_stacks(n_iter, n_stacks):
                 for j in qd.static(range(n_iter)):
                     a = x[i] + qd.cast(j, qd.f32) * step + s_offset
                     acc += qd.sin(a)
-            y[()] += acc
+            qd.atomic_add(y[()], acc)
 
     for i in range(n):
         x[i] = 0.21 + i * 0.05
@@ -3428,7 +3428,7 @@ def test_adstack_min_loop_carried_serial_range_for(n_inner):
             acc = 1.0
             for j in range(n_inner):
                 acc = qd.min(acc * 0.5 + 0.05, x[i] + qd.cast(j, qd.f32) * 0.05)
-            y[()] += acc
+            qd.atomic_add(y[()], acc)
 
     for i in range(n):
         x[i] = 0.31 + i * 0.07
@@ -3492,7 +3492,7 @@ def test_adstack_static_bound_expr_ndarray_gate_grad_correct(gated_fraction):
                 v = x[i]
                 for _ in range(n_iter):
                     v = v * 1.05 + 0.05
-                out[0] += v
+                qd.atomic_add(out[0], v)
 
     np.random.seed(0)
     x_np = (0.1 + 0.001 * np.arange(n)).astype(np.float32)
@@ -3562,7 +3562,7 @@ def test_adstack_static_bound_expr_f64_gate_grad_correct():
                 v = x[i]
                 for _ in range(n_iter):
                     v = v * 1.05 + 0.05
-                out[0] += v
+                qd.atomic_add(out[0], v)
 
     np.random.seed(0)
     x_np = (0.1 + 0.001 * np.arange(n)).astype(np.float32)
@@ -3635,7 +3635,7 @@ def test_adstack_static_bound_expr_ndarray_gate_debug_build_grad_correct(alloca_
                     v = x[i]
                     for _ in range(n_iter):
                         v = v * 1.05 + 0.05
-                out[0] += v
+                qd.atomic_add(out[0], v)
 
     else:
 
@@ -3646,7 +3646,7 @@ def test_adstack_static_bound_expr_ndarray_gate_debug_build_grad_correct(alloca_
                     v = x[i]
                     for _ in range(n_iter):
                         v = v * 1.05 + 0.05
-                    out[0] += v
+                    qd.atomic_add(out[0], v)
 
     np.random.seed(2)
     x_np = (0.1 + 0.001 * np.arange(n)).astype(np.float32)
@@ -3702,7 +3702,7 @@ def test_adstack_static_bound_expr_snode_gate_grad_correct(gated_fraction):
                 v = x[i]
                 for _ in range(n_iter):
                     v = v * 1.05 + 0.05
-                out[()] += v
+                qd.atomic_add(out[()], v)
 
     np.random.seed(1)
     x_np = (0.1 + 0.001 * np.arange(n)).astype(np.float32)
@@ -3754,7 +3754,7 @@ def test_adstack_static_bound_expr_ndarray_gate_compound_index_grad_correct():
                 v = x[i]
                 for _ in range(n_iter):
                     v = v * 1.05 + 0.05
-                out[0] += v
+                qd.atomic_add(out[0], v)
 
     np.random.seed(3)
     x_np = (0.1 + 0.001 * np.arange(n)).astype(np.float32)
@@ -3860,7 +3860,7 @@ def test_adstack_static_bound_expr_snode_gate_non_bijective_index_grad_correct(g
                 v = x[i]
                 for _ in range(n_iter):
                     v = v * 1.05 + 0.05
-                out[()] += v
+                qd.atomic_add(out[()], v)
 
     np.random.seed(2)
     x_np = (0.1 + 0.001 * np.arange(n)).astype(np.float32)
@@ -3924,7 +3924,7 @@ def test_adstack_static_bound_expr_snode_gate_bijective_decomposed_index_grad_co
                 v = x[i]
                 for _ in range(n_iter):
                     v = v * 1.05 + 0.05
-                out[()] += v
+                qd.atomic_add(out[()], v)
 
     np.random.seed(11)
     x_np = (0.1 + 0.001 * np.arange(n)).astype(np.float32)
@@ -3964,7 +3964,7 @@ def test_adstack_static_bound_expr_snode_gate_bijective_linear_range_grad_correc
                 v = x[i]
                 for _ in range(n_iter):
                     v = v * 1.05 + 0.05
-                out[()] += v
+                qd.atomic_add(out[()], v)
 
     np.random.seed(7)
     x_np = (0.1 + 0.001 * np.arange(n)).astype(np.float32)
@@ -4001,7 +4001,7 @@ def test_adstack_static_bound_expr_snode_gate_bijective_multi_axis_structfor_gra
                 v = x[I, J, K]
                 for _ in range(n_iter):
                     v = v * 1.05 + 0.05
-                out[()] += v
+                qd.atomic_add(out[()], v)
 
     np.random.seed(7)
     x_np = (0.1 + 0.001 * np.arange(n**3).reshape(n, n, n)).astype(np.float32)
@@ -4041,7 +4041,7 @@ def test_adstack_static_bound_expr_snode_gate_bijective_multi_axis_ndrange_grad_
                 v = x[ii, jj, kk]
                 for _ in range(n_iter):
                     v = v * 1.05 + 0.05
-                out[()] += v
+                qd.atomic_add(out[()], v)
 
     np.random.seed(7)
     x_np = (0.1 + 0.001 * np.arange(n**3).reshape(n, n, n)).astype(np.float32)
@@ -4081,7 +4081,7 @@ def test_adstack_static_bound_expr_snode_gate_bijective_slice_with_iter_grad_cor
                 v = x[i, 0]
                 for _ in range(n_iter):
                     v = v * 1.05 + 0.05
-                out[()] += v
+                qd.atomic_add(out[()], v)
 
     np.random.seed(7)
     x_np = (0.1 + 0.001 * np.arange(n * cols).reshape(n, cols)).astype(np.float32)
@@ -4127,7 +4127,7 @@ def test_adstack_static_bound_expr_snode_gate_multi_axis_ndrange_with_arg_index_
                 v = x[f, ii, jj, kk, ib]
                 for _ in range(n_iter):
                     v = v * 1.05 + 0.05
-                out[()] += v
+                qd.atomic_add(out[()], v)
 
     np.random.seed(3)
     x_np = (0.1 + 0.001 * np.arange(F * n * n * n * B).reshape(F, n, n, n, B)).astype(np.float32)
@@ -4184,7 +4184,7 @@ def test_adstack_static_bound_expr_snode_gate_primal_dependent_grad_correct():
                 v = x[i]
                 for _ in range(n_iter):
                     v = v * v + 0.05
-                out[()] += v
+                qd.atomic_add(out[()], v)
 
     np.random.seed(1)
     x_np = (0.001 * np.ones(n)).astype(np.float32)
@@ -4263,7 +4263,7 @@ def test_adstack_static_bound_expr_snode_gate_multileaf_dense_grad_correct():
                 v = x[i]
                 for _ in range(n_iter):
                     v = v * v + 0.05
-                out[()] += v
+                qd.atomic_add(out[()], v)
 
     np.random.seed(1)
     # `x` varies with `i` so any cross-row aliasing under a mis-sized adstack heap surfaces as a gradient mismatch (the
@@ -4381,7 +4381,7 @@ def test_adstack_static_bound_expr_memory_savings_runs_clean(bound_shape):
                 v = x[i] * x[i]
                 for _ in range(n_iter):
                     v = v * 1.05 + 0.05
-                out[0] += v
+                qd.atomic_add(out[0], v)
 
     x.from_numpy(x_np)
     selector.from_numpy(selector_np)
@@ -4437,7 +4437,7 @@ def test_adstack_static_bound_expr_primal_dependent_inner_recurrence_grad_correc
                 v = x[i]
                 for _ in range(n_iter):
                     v = qd.sin(v) + 0.01
-                out[0] += v
+                qd.atomic_add(out[0], v)
 
     x.from_numpy(x_np)
     selector.from_numpy(selector_np)
@@ -4507,7 +4507,7 @@ def test_adstack_static_bound_expr_non_loop_var_index_falls_back_to_worst_case()
                 v = x[i]
                 for _ in range(n_iter):
                     v = qd.sin(v) + 0.01
-                out[0] += v
+                qd.atomic_add(out[0], v)
 
     x.from_numpy(x_np)
     selector.from_numpy(selector_np)
@@ -4576,7 +4576,7 @@ def test_adstack_gpu_dispatch_cap_uses_floor_division():
             v = x[i]
             for _ in range(n_inner):
                 v = qd.sin(v) + 0.01
-            out[0] += v
+            qd.atomic_add(out[0], v)
 
     x.from_numpy(x_np)
     out.from_numpy(np.zeros((1,), dtype=np.float64))
@@ -4637,7 +4637,7 @@ def test_adstack_static_bound_expr_device_sizer_per_kind_offsets_grad_correct():
                 v0 = v0 * 0.95 + 0.01
                 j = j + 1
                 v1 = v1 * 0.9 + 0.02
-            y[()] += v0 + v1 + qd.cast(j, qd.f32) * 0.0
+            qd.atomic_add(y[()], v0 + v1 + qd.cast(j, qd.f32) * 0.0)
 
     for i in range(n_outer):
         x[i] = 0.1 + 0.05 * i
@@ -4690,7 +4690,7 @@ def test_adstack_static_bound_expr_resolve_length_walks_full_ndarray():
                 v = x[i]
                 for _ in range(n_iter):
                     v = v * 1.05 + 0.05
-                out[0] += v
+                qd.atomic_add(out[0], v)
 
     x_np = (0.001 * np.arange(n) + 0.1).astype(np.float32)
     selector_np = np.zeros(n, dtype=np.float32)
@@ -4796,7 +4796,7 @@ def test_max_reducer_pins_stride_for_oversized_axis(shape, body_kind):
             accum = 0.0
             for j in range(n):
                 accum = accum + x[j] * x[j]
-            loss[()] += accum
+            qd.atomic_add(loss[()], accum)
 
     for i in range(N_X):
         x[i] = 0.1
@@ -4844,7 +4844,7 @@ def test_max_reducer_dispatch_counts_advance_on_input_mutation():
             n = a[i]
             for _ in range(n):
                 v = v * 0.95 + 0.01
-            y[()] += v
+            qd.atomic_add(y[()], v)
 
     a = qd.ndarray(qd.i32, shape=(N,))
     a.from_numpy(np.array([2, 3, 1, 2], dtype=np.int32))
@@ -4897,7 +4897,7 @@ def _sizer_overflow_child(args: list[str]) -> None:
             v = x[i]
             for _ in range(num_its[i]):
                 v = v * 0.95 + 0.01
-            y[()] += v
+            qd.atomic_add(y[()], v)
 
     N = 4
     num_its = qd.ndarray(qd.i32, shape=(N,))
@@ -4964,9 +4964,9 @@ def test_max_reducer_per_kernel_registry_id_isolation():
             for j in range(a[i]):
                 accum = accum + x[j] * x[j]
             if qd.static(flag):
-                loss_a[()] += accum
+                qd.atomic_add(loss_a[()], accum)
             else:
-                loss_b[()] += accum
+                qd.atomic_add(loss_b[()], accum)
 
     prog = impl.get_runtime().prog
     prog._reset_max_reducer_dispatch_count()
@@ -5003,7 +5003,7 @@ def test_max_reducer_grammar_fallback():
             v = x[i]
             for _ in range(K):
                 v = v * 0.95 + 0.01
-            y[()] += v
+            qd.atomic_add(y[()], v)
 
     for i in range(N):
         x[i] = 0.1
@@ -5115,7 +5115,7 @@ def test_max_reducer_field_load_bound_var_dispatch(body_kind):
             accum = 0.0
             for j in range(n):
                 accum = accum + x[j] * x[j]
-            loss[()] += accum
+            qd.atomic_add(loss[()], accum)
 
     for i in range(N_X):
         x[i] = 0.1
@@ -5175,7 +5175,7 @@ def test_max_reducer_field_load_bound_var_cache_invalidates_on_snode_mutation():
             accum = 0.0
             for j in range(n):
                 accum = accum + x[j] * x[j]
-            loss[()] += accum
+            qd.atomic_add(loss[()], accum)
 
     for i in range(N_X):
         x[i] = 0.1
@@ -5250,7 +5250,7 @@ def test_above_cap_out_of_grammar_kernel_raises():
                 accum = 0.0
                 for k in range(n):
                     accum = accum + x[k] * x[k]
-                loss[()] += accum
+                qd.atomic_add(loss[()], accum)
 
     for i in range(N_X):
         x[i] = 0.1
