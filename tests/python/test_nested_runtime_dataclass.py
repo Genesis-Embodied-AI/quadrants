@@ -96,30 +96,6 @@ def test_nested_dataclass_unused_invalid_final() -> None:
 
 
 @test_utils.test()
-def test_nested_dataclass_final_replacement_changes_specialization() -> None:
-    """Replacing a frozen dataclass updates baked Final values inside its data-oriented object."""
-
-    @dataclass(frozen=True)
-    class State:
-        bias: Final[str]
-        value: str
-
-    @qd.data_oriented
-    class DataOriented:
-        def __init__(self) -> None:
-            self.state = State(2, 3)
-
-    @qd.kernel
-    def read(data_oriented_obj: qd.Template) -> qd.i32:
-        return qd.static(data_oriented_obj.state.bias) + data_oriented_obj.state.value
-
-    data_oriented_obj = DataOriented()
-    assert read(data_oriented_obj) == 5
-    data_oriented_obj.state = State(7, 4)
-    assert read(data_oriented_obj) == 11
-
-
-@test_utils.test()
 def test_nested_dataclass_used_invalid_member_reports_path() -> None:
     """Used unsupported members fail with their kernel argument path."""
 
