@@ -349,7 +349,7 @@ def test_dataclass_live_scalars_through_stored_and_nested_tuple_aliases(fastcach
 
 
 @test_utils.test(arch=qd.cpu)
-def test_alias_key_tracks_whole_argument_combination() -> None:
+def test_kernel_handles_shared_and_independent_dataclasses_across_arguments() -> None:
     """Switch between combinations sharing a dataclass and combinations with independent dataclasses."""
 
     @dataclass
