@@ -241,7 +241,6 @@ class KernelCompilePassContext:
         arg_metas: list["ArgMetadata"],
         outer_dataclass_schemas_in_data_oriented_args: "OuterDataclassSchemasInDataOrientedArgs",
     ) -> None:
-        """Register inferred schemas and stored attribute paths for this compilation pass."""
         for index, path, schema in outer_dataclass_schemas_in_data_oriented_args:
             parent_data_oriented = py_args[index]
             name = arg_metas[index].name
