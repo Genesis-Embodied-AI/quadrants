@@ -211,9 +211,9 @@ class KernelCompilePassContext:
         self.pass_idx: int = pass_idx
         self.ndarray_to_any_array: dict[int, Any] = {}
         self.struct_ndarray_launch_info: list[tuple[int, int, tuple[str, ...]]] = []
-        # (parent ID, attribute name) pairs along discovered paths to dataclasses beneath data-oriented arguments.
+        # (parent ID, attribute name) pairs for outermost dataclasses stored on data-oriented instances.
         # Used to reject dataclass accesses through undiscovered attributes, such as properties.
-        self.discovered_dataclass_attribute_pairs_set: set[tuple[int, str]] = set()
+        self.discovered_outer_dataclass_parent_id_attribute_name_pair_set: set[tuple[int, str]] = set()
         # Map all argument dataclass IDs to schemas and diagnostic paths, including unused nested members.
         # Used for member errors, None comparisons, binding, and rejecting captured dataclasses.
         self.runtime_schema_by_id: dict[int, tuple[type, str]] = {}
@@ -242,11 +242,12 @@ class KernelCompilePassContext:
         for index, path, schema in launch_arg_schemas:
             py_obj = py_args[index]
             name = arg_metas[index].name
-            for attr in path:
-                self.discovered_dataclass_attribute_pairs_set.add((id(py_obj), attr))
+            for attr in path[:-1]:
                 py_obj = getattr(py_obj, attr)
                 name += "." + attr
-            self.register_runtime_dataclass_schema_tree(py_obj, schema, name)
+            attr = path[-1]
+            self.discovered_outer_dataclass_parent_id_attribute_name_pair_set.add((id(py_obj), attr))
+            self.register_runtime_dataclass_schema_tree(getattr(py_obj, attr), schema, f"{name}.{attr}")
 
     def register_runtime_dataclass_schema_tree(
         self, dataclass_instance: "DataclassInstance", schema: type, name: str
