@@ -339,7 +339,7 @@ def test_unused_data_oriented_property_is_not_evaluated() -> None:
 
 @test_utils.test()
 def test_dataclass_discovery_guard_allows_nested_dataclass_fields() -> None:
-    """Nested dataclasses expose their declared fields through a data-oriented object."""
+    """A kernel can read and observe scalar updates through nested dataclasses in a data-oriented argument."""
 
     @dataclass
     class Leaf:
