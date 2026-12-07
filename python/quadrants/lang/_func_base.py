@@ -599,7 +599,9 @@ class FuncBase:
         needed_arg_type_id = id(needed_arg_type)
         needed_arg_basetype = type(needed_arg_type)
         if needed_arg_basetype is DeferredMemberType:
-            needed_arg_type.bind(dotted_argument_path_from_flat_name(py_dataclass_basename)).reject()
+            needed_arg_type.bind(
+                dotted_argument_path_from_flat_name(py_dataclass_basename)
+            ).raise_invalid_member_exception()
 
         # qd.Tensor value-dispatch at launch time. Re-target the annotation to the concrete branch resolved from the
         # runtime value, then fall through to the existing dispatch logic. Wrapper instances are unwrapped earlier (in

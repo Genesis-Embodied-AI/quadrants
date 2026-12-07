@@ -818,7 +818,7 @@ class ASTTransformer(Builder):
             schema, path = schema_entry
             field = schema.__dataclass_fields__.get(node.attr)
             if field is not None and isinstance(field.type, DeferredMemberType):
-                field.type.bind(f"{path}.{node.attr}").reject()
+                field.type.bind(f"{path}.{node.attr}").raise_invalid_member_exception()
             if is_data_oriented(node.value.ptr):
                 raise exception.QuadrantsRuntimeTypeError(
                     "A class cannot be both a Python dataclass and data-oriented."

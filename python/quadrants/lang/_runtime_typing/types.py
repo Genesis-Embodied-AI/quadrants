@@ -139,13 +139,13 @@ class DeferredMemberError(NamedTuple):
 
     An example dotted argument path is "state.velocity".
 
-    Its reject() method raises the error if compilation actually uses that member.
+    Its raise_invalid_member_exception() method raises the error if compilation actually uses that member.
     """
 
     member_type: DeferredMemberType
     dotted_argument_path: str
 
-    def reject(self) -> NoReturn:
+    def raise_invalid_member_exception(self) -> NoReturn:
         """Raise the recorded error, formatting optional debug type names only when the member is used."""
         message = f"Dataclass member {self.dotted_argument_path!r}: {self.member_type.message}"
         if self.member_type.runtime_type_names is not None:

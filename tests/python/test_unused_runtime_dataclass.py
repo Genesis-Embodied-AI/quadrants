@@ -392,7 +392,7 @@ def test_deferred_debug_type_names_do_not_retain_application_class() -> None:
     assert value_ref() is None
     assert class_ref() is None
     with pytest.raises(Exception) as error:
-        description.bind("state.value").reject()
+        description.bind("state.value").raise_invalid_member_exception()
     assert f"(runtime type: {expected_name})" in str(error.value)
 
 
@@ -415,7 +415,7 @@ def test_deferred_error_dotted_argument_path(flat_name: str, dotted_argument_pat
     assert error.member_type is description
     assert error.dotted_argument_path == dotted_argument_path
     with pytest.raises(TypeError) as raised:
-        error.reject()
+        error.raise_invalid_member_exception()
     assert str(raised.value) == f"Dataclass member {dotted_argument_path!r}: unsupported member"
     # bind() stores its input unchanged; compiler-name conversion belongs to the caller.
     assert description.bind("state.literal__qd_name").dotted_argument_path == "state.literal__qd_name"
