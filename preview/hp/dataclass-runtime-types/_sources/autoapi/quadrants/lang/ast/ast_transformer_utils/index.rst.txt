@@ -303,7 +303,7 @@ Module Contents
 
 
 
-   .. py:attribute:: runtime_dataclass_members
+   .. py:attribute:: discovered_outer_dataclass_parent_id_attribute_name_pair_set
       :type:  set[tuple[int, str]]
 
 
@@ -343,10 +343,7 @@ Module Contents
 
 
 
-   .. py:method:: register_runtime_dataclass_schemas(py_args: tuple[Any, ...], arg_metas: list[quadrants.lang.kernel_arguments.ArgMetadata], launch_arg_schemas: quadrants.lang._fast_caching.args_hasher.LaunchArgSchemas) -> None
-
-      Register inferred schemas and stored attribute paths for this compilation pass.
-
+   .. py:method:: register_outer_dataclass_schemas_in_data_oriented_args(py_args: tuple[Any, ...], arg_metas: list[quadrants.lang.kernel_arguments.ArgMetadata], outer_dataclass_schemas_in_data_oriented_args: quadrants.lang._fast_caching.args_hasher.OuterDataclassSchemasInDataOrientedArgs) -> None
 
 
    .. py:method:: register_runtime_dataclass_schema_tree(dataclass_instance: quadrants.lang._runtime_typing.types.DataclassInstance, schema: type, name: str) -> None

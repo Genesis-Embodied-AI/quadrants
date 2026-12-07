@@ -354,7 +354,7 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">quadrants.lang.util</span><span class="w"> </span><span class="kn">import</span> <span class="n">is_dataclass_instance</span>
 
 <span class="k">if</span> <span class="n">TYPE_CHECKING</span><span class="p">:</span>
-    <span class="kn">from</span><span class="w"> </span><span class="nn">.._fast_caching.args_hasher</span><span class="w"> </span><span class="kn">import</span> <span class="n">LaunchArgSchemas</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">.._fast_caching.args_hasher</span><span class="w"> </span><span class="kn">import</span> <span class="n">OuterDataclassSchemasInDataOrientedArgs</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">.._func_base</span><span class="w"> </span><span class="kn">import</span> <span class="n">FuncBase</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">.._pruning</span><span class="w"> </span><span class="kn">import</span> <span class="n">Pruning</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">.._runtime_typing.types</span><span class="w"> </span><span class="kn">import</span> <span class="n">DataclassInstance</span>
@@ -683,10 +683,11 @@
 <a class="viewcode-back" href="../../../../autoapi/quadrants/lang/ast/ast_transformer_utils/index.html#quadrants.lang.ast.ast_transformer_utils.KernelCompilePassContext.struct_ndarray_launch_info">[docs]</a>
         <span class="bp">self</span><span class="o">.</span><span class="n">struct_ndarray_launch_info</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]]]</span> <span class="o">=</span> <span class="p">[]</span></div>
 
-        <span class="c1"># Shared identity-based lookup for dataclass members and data-oriented runtime scalars.</span>
-<div class="viewcode-block" id="KernelCompilePassContext.runtime_dataclass_members">
-<a class="viewcode-back" href="../../../../autoapi/quadrants/lang/ast/ast_transformer_utils/index.html#quadrants.lang.ast.ast_transformer_utils.KernelCompilePassContext.runtime_dataclass_members">[docs]</a>
-        <span class="bp">self</span><span class="o">.</span><span class="n">runtime_dataclass_members</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span></div>
+        <span class="c1"># (parent ID, attribute name) pairs for outermost dataclasses stored on data-oriented instances.</span>
+        <span class="c1"># Used to reject dataclass accesses through undiscovered attributes, such as properties.</span>
+<div class="viewcode-block" id="KernelCompilePassContext.discovered_outer_dataclass_parent_id_attribute_name_pair_set">
+<a class="viewcode-back" href="../../../../autoapi/quadrants/lang/ast/ast_transformer_utils/index.html#quadrants.lang.ast.ast_transformer_utils.KernelCompilePassContext.discovered_outer_dataclass_parent_id_attribute_name_pair_set">[docs]</a>
+        <span class="bp">self</span><span class="o">.</span><span class="n">discovered_outer_dataclass_parent_id_attribute_name_pair_set</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span></div>
 
         <span class="c1"># Map all argument dataclass IDs to schemas and diagnostic paths, including unused nested members.</span>
         <span class="c1"># Used for member errors, None comparisons, binding, and rejecting captured dataclasses.</span>
@@ -730,20 +731,25 @@
         <span class="bp">self</span><span class="o">.</span><span class="n">caller_in_non_static_control_flow</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span></div>
 
 
-<div class="viewcode-block" id="KernelCompilePassContext.register_runtime_dataclass_schemas">
-<a class="viewcode-back" href="../../../../autoapi/quadrants/lang/ast/ast_transformer_utils/index.html#quadrants.lang.ast.ast_transformer_utils.KernelCompilePassContext.register_runtime_dataclass_schemas">[docs]</a>
-    <span class="k">def</span><span class="w"> </span><span class="nf">register_runtime_dataclass_schemas</span><span class="p">(</span>
-        <span class="bp">self</span><span class="p">,</span> <span class="n">py_args</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Any</span><span class="p">,</span> <span class="o">...</span><span class="p">],</span> <span class="n">arg_metas</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="s2">"ArgMetadata"</span><span class="p">],</span> <span class="n">launch_arg_schemas</span><span class="p">:</span> <span class="s2">"LaunchArgSchemas"</span>
+<div class="viewcode-block" id="KernelCompilePassContext.register_outer_dataclass_schemas_in_data_oriented_args">
+<a class="viewcode-back" href="../../../../autoapi/quadrants/lang/ast/ast_transformer_utils/index.html#quadrants.lang.ast.ast_transformer_utils.KernelCompilePassContext.register_outer_dataclass_schemas_in_data_oriented_args">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">register_outer_dataclass_schemas_in_data_oriented_args</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">py_args</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Any</span><span class="p">,</span> <span class="o">...</span><span class="p">],</span>
+        <span class="n">arg_metas</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="s2">"ArgMetadata"</span><span class="p">],</span>
+        <span class="n">outer_dataclass_schemas_in_data_oriented_args</span><span class="p">:</span> <span class="s2">"OuterDataclassSchemasInDataOrientedArgs"</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">"""Register inferred schemas and stored attribute paths for this compilation pass."""</span>
-        <span class="k">for</span> <span class="n">index</span><span class="p">,</span> <span class="n">path</span><span class="p">,</span> <span class="n">schema</span> <span class="ow">in</span> <span class="n">launch_arg_schemas</span><span class="p">:</span>
-            <span class="n">py_obj</span> <span class="o">=</span> <span class="n">py_args</span><span class="p">[</span><span class="n">index</span><span class="p">]</span>
-            <span class="n">name</span> <span class="o">=</span> <span class="n">arg_metas</span><span class="p">[</span><span class="n">index</span><span class="p">]</span><span class="o">.</span><span class="n">name</span>
-            <span class="k">for</span> <span class="n">attr</span> <span class="ow">in</span> <span class="n">path</span><span class="p">:</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">runtime_dataclass_members</span><span class="o">.</span><span class="n">add</span><span class="p">((</span><span class="nb">id</span><span class="p">(</span><span class="n">py_obj</span><span class="p">),</span> <span class="n">attr</span><span class="p">))</span>
-                <span class="n">py_obj</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">py_obj</span><span class="p">,</span> <span class="n">attr</span><span class="p">)</span>
-                <span class="n">name</span> <span class="o">+=</span> <span class="s2">"."</span> <span class="o">+</span> <span class="n">attr</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">register_runtime_dataclass_schema_tree</span><span class="p">(</span><span class="n">py_obj</span><span class="p">,</span> <span class="n">schema</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span></div>
+        <span class="k">for</span> <span class="n">index</span><span class="p">,</span> <span class="n">path</span><span class="p">,</span> <span class="n">schema</span> <span class="ow">in</span> <span class="n">outer_dataclass_schemas_in_data_oriented_args</span><span class="p">:</span>
+            <span class="n">parent_data_oriented</span> <span class="o">=</span> <span class="n">py_args</span><span class="p">[</span><span class="n">index</span><span class="p">]</span>
+            <span class="n">dotted_argument_path</span> <span class="o">=</span> <span class="n">arg_metas</span><span class="p">[</span><span class="n">index</span><span class="p">]</span><span class="o">.</span><span class="n">name</span>
+            <span class="k">for</span> <span class="n">attr</span> <span class="ow">in</span> <span class="n">path</span><span class="p">[:</span><span class="o">-</span><span class="mi">1</span><span class="p">]:</span>
+                <span class="n">parent_data_oriented</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">parent_data_oriented</span><span class="p">,</span> <span class="n">attr</span><span class="p">)</span>
+                <span class="n">dotted_argument_path</span> <span class="o">+=</span> <span class="s2">"."</span> <span class="o">+</span> <span class="n">attr</span>
+            <span class="n">attr</span> <span class="o">=</span> <span class="n">path</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">discovered_outer_dataclass_parent_id_attribute_name_pair_set</span><span class="o">.</span><span class="n">add</span><span class="p">((</span><span class="nb">id</span><span class="p">(</span><span class="n">parent_data_oriented</span><span class="p">),</span> <span class="n">attr</span><span class="p">))</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">register_runtime_dataclass_schema_tree</span><span class="p">(</span>
+                <span class="nb">getattr</span><span class="p">(</span><span class="n">parent_data_oriented</span><span class="p">,</span> <span class="n">attr</span><span class="p">),</span> <span class="n">schema</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">dotted_argument_path</span><span class="si">}</span><span class="s2">.</span><span class="si">{</span><span class="n">attr</span><span class="si">}</span><span class="s2">"</span>
+            <span class="p">)</span></div>
 
 
 <div class="viewcode-block" id="KernelCompilePassContext.register_runtime_dataclass_schema_tree">

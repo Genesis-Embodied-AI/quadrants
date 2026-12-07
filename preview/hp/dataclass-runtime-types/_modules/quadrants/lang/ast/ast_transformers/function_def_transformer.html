@@ -609,10 +609,10 @@
                 <span class="n">ctx</span><span class="o">.</span><span class="n">py_args</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="k">if</span> <span class="n">ctx</span><span class="o">.</span><span class="n">py_args</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
             <span class="p">)</span>
 
-        <span class="n">ctx</span><span class="o">.</span><span class="n">kernel_compile_context</span><span class="o">.</span><span class="n">current_pass</span><span class="o">.</span><span class="n">register_runtime_dataclass_schemas</span><span class="p">(</span>
+        <span class="n">ctx</span><span class="o">.</span><span class="n">kernel_compile_context</span><span class="o">.</span><span class="n">current_pass</span><span class="o">.</span><span class="n">register_outer_dataclass_schemas_in_data_oriented_args</span><span class="p">(</span>
             <span class="n">ctx</span><span class="o">.</span><span class="n">py_args</span><span class="p">,</span>
             <span class="n">runtime_arg_metas</span><span class="p">,</span>
-            <span class="n">ctx</span><span class="o">.</span><span class="n">kernel_compile_context</span><span class="o">.</span><span class="n">current_kernel</span><span class="o">.</span><span class="n">_current_launch</span><span class="o">.</span><span class="n">launch_arg_schemas</span><span class="p">,</span>
+            <span class="n">ctx</span><span class="o">.</span><span class="n">kernel_compile_context</span><span class="o">.</span><span class="n">current_kernel</span><span class="o">.</span><span class="n">_current_launch</span><span class="o">.</span><span class="n">outer_dataclass_schemas_in_data_oriented_args</span><span class="p">,</span>
         <span class="p">)</span>
         <span class="n">scalar_members</span><span class="p">,</span> <span class="n">dataclass_members</span> <span class="o">=</span> <span class="n">collect_runtime_members_from_data_oriented_args</span><span class="p">(</span>
             <span class="n">ctx</span><span class="o">.</span><span class="n">py_args</span><span class="p">,</span> <span class="n">runtime_arg_metas</span>
