@@ -1068,9 +1068,12 @@ class ASTTransformer(Builder):
                 template_arg_names = {
                     ctx.func._declared_arg_metas[index].name for index in ctx.runtime_template_slot_locations
                 }
-                is_dataclass_member = isinstance(template_node, ast.Attribute) and id(template_node.value.ptr) in (
-                    ctx.kernel_compile_context.current_pass.runtime_schema_by_id
+                is_dataclass_member = isinstance(template_node, ast.Attribute) and is_dataclass_instance(
+                    template_node.value.ptr
                 )
+                if is_dataclass_member:
+                    assert id(template_node.value.ptr) in ctx.kernel_compile_context.current_pass.runtime_schema_by_id
+
                 if not is_dataclass_member and (
                     not ctx.is_kernel
                     or not isinstance(template_node, ast.Name)
