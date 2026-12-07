@@ -2,6 +2,12 @@
 
 Instructions for AI coding agents and AI code-review agents working in this repository.
 
+## Code style
+
+- Wrap lines at 120 columns. Do not wrap lines in `.md` files.
+- Add a blank line after a `return` statement or a statement that raises an exception.
+- Add parameter and return type annotations to all function and method declarations.
+
 ## Follow the pull request template
 
 Before creating or updating a pull request, read `.github/pull_request_template.md` and follow its instructions for the title and description. Before submitting, compare the final title and body against the template. Apply this even when using CLI commands or APIs.
