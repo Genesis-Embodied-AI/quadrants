@@ -243,13 +243,15 @@ class KernelCompilePassContext:
     ) -> None:
         for index, path, schema in outer_dataclass_schemas_in_data_oriented_args:
             parent_data_oriented = py_args[index]
-            name = arg_metas[index].name
+            dotted_argument_path = arg_metas[index].name
             for attr in path[:-1]:
                 parent_data_oriented = getattr(parent_data_oriented, attr)
-                name += "." + attr
+                dotted_argument_path += "." + attr
             attr = path[-1]
             self.discovered_outer_dataclass_parent_id_attribute_name_pair_set.add((id(parent_data_oriented), attr))
-            self.register_runtime_dataclass_schema_tree(getattr(parent_data_oriented, attr), schema, f"{name}.{attr}")
+            self.register_runtime_dataclass_schema_tree(
+                getattr(parent_data_oriented, attr), schema, f"{dotted_argument_path}.{attr}"
+            )
 
     def register_runtime_dataclass_schema_tree(
         self, dataclass_instance: "DataclassInstance", schema: type, name: str
