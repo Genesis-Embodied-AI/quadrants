@@ -320,7 +320,7 @@ def test_func_accepts_unused_dataclass_argument(in_data_oriented: bool) -> None:
 
 @pytest.mark.parametrize("fastcache", [False, True])
 @test_utils.test(arch=qd.cpu, offline_cache=True)
-def test_fixed_aliases(fastcache: bool) -> None:
+def test_dataclass_live_scalars_through_stored_and_nested_tuple_aliases(fastcache: bool) -> None:
     """Read live scalars through stored aliases and nested tuple aliases."""
 
     @dataclass
