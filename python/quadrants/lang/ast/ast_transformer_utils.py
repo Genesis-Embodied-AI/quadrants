@@ -189,8 +189,6 @@ class KernelCompileContext:
         self.pruning: "Pruning" = pruning
         self.currently_compiling_materialize_key = currently_compiling_materialize_key
         self.current_pass: KernelCompilePassContext
-        # Includes unused nested containers, which pruning may omit from member bindings.
-        self.kernel_arg_container_ids: set[int] | None = None
 
 
 class MemberBinding(NamedTuple):
@@ -214,8 +212,8 @@ class KernelCompilePassContext:
         self.struct_ndarray_launch_info: list[tuple[int, int, tuple[str, ...]]] = []
         # Shared identity-based lookup for dataclass members and data-oriented runtime scalars.
         self.runtime_dataclass_members: set[tuple[int, str]] = set()
-        # Map instance IDs to schemas and diagnostic paths for member errors, None comparisons, and binding
-        # dataclasses beneath data-oriented arguments.
+        # Map all argument dataclass IDs to schemas and diagnostic paths, including unused nested members.
+        # Used for member errors, None comparisons, binding, and rejecting captured dataclasses.
         self.runtime_schema_by_id: dict[int, tuple[type, str]] = {}
         self.binding_by_member: dict[tuple[int, str], MemberBinding] = {}
         # IDs of dataclass instances registered in this pass.
@@ -255,7 +253,10 @@ class FuncCompilePassContext:
 
     def validate_dataclass_is_kernel_argument(self, py_obj: Any) -> None:
         """Reject dataclasses that are neither kernel arguments nor their stored descendants."""
-        if is_dataclass_instance(py_obj) and id(py_obj) not in self.kernel_compile_context.kernel_arg_container_ids:
+        if (
+            is_dataclass_instance(py_obj)
+            and id(py_obj) not in self.kernel_compile_context.current_pass.runtime_schema_by_id
+        ):
             raise QuadrantsSyntaxError(
                 "Captured Python dataclasses are unsupported: their values can become stale compiled constants. "
                 "Pass the dataclass as a kernel argument, directly or through a stored dataclass or data-oriented member."

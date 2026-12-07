@@ -22,7 +22,6 @@ from quadrants.lang import (
     matrix,
 )
 from quadrants.lang import ops as qd_ops
-from quadrants.lang._container_aliases import _collect_container_ids_for_alias_detection
 from quadrants.lang._final.final_dataclass_fields import (
     final_field_names,
     is_final_annotation,
@@ -202,9 +201,9 @@ class FunctionDefTransformer:
         ctx.create_variable(argument_name, arg_value)
         pass_ctx = ctx.kernel_compile_context.current_pass
         pass_ctx.bound_dataclass_ids.add(id(arg_value))
-        pass_ctx.runtime_schema_by_id[id(arg_value)] = (
-            argument_type,
-            dotted_argument_path_from_flat_name(argument_name),
+        # Register the full tree before pruning can skip unused nested dataclasses.
+        pass_ctx.register_runtime_dataclass_schema_tree(
+            arg_value, argument_type, dotted_argument_path_from_flat_name(argument_name)
         )
         final_names = final_field_names(argument_type)
         bindings = ctx.kernel_compile_context.current_pass.binding_by_member
@@ -255,10 +254,6 @@ class FunctionDefTransformer:
 
     @staticmethod
     def _transform_as_kernel(ctx: FuncCompilePassContext, node: ast.FunctionDef, args: ast.arguments) -> None:
-        if ctx.kernel_compile_context.kernel_arg_container_ids is None:
-            ctx.kernel_compile_context.kernel_arg_container_ids = {
-                identity for py_arg in ctx.py_args for identity in _collect_container_ids_for_alias_detection(py_arg)
-            }
         runtime_arg_metas = ctx.runtime_arg_metas
         assert ctx.func is not None
         assert ctx.arg_mem_spec_sigs is not None
@@ -449,8 +444,7 @@ class FunctionDefTransformer:
         # args-hasher never sees the value and configurations that differ only there collide in the fastcache key.
         ctx.fn_param_names.add(argument_name)
         if isinstance(argument_type, DeferredMemberType):
-            # Reuse an existing deferred error to preserve its original member path; otherwise attach the parameter
-            # name. Dataclasses captured from Python scope can reach this point without kernel-argument bindings.
+            # Preserve an existing deferred error's member path; otherwise attach the function parameter's name.
             # Store the error under the function parameter's name; raise only if compilation accesses that parameter.
             binding = (
                 data
@@ -462,9 +456,6 @@ class FunctionDefTransformer:
 
         if is_runtime_dataclass_schema(argument_type):
             assert type(data) is argument_type._qd_underlying_dataclass
-            ctx.kernel_compile_context.current_pass.register_runtime_dataclass_schema_tree(
-                data, argument_type, argument_name
-            )
             ctx.create_variable(argument_name, data)
             return None
 
