@@ -6,7 +6,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Index &#8212; Quadrants 1.5.0 documentation</title>
+    <title>Index &#8212; Quadrants 1.5.1 documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="_static/documentation_options.js?v=e0a75244"></script>
+    <script src="_static/documentation_options.js?v=44dfd65d"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/clipboard.min.js?v=a7894cd8"></script>
@@ -59,7 +59,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.5.0" />
+  <meta name="docsearch:version" content="1.5.1" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -127,7 +127,7 @@
   
   
   
-    <p class="title logo__title">Quadrants 1.5.0 documentation</p>
+    <p class="title logo__title">Quadrants 1.5.1 documentation</p>
   
 </a></div>
     
@@ -441,7 +441,9 @@
 </li>
       <li><a href="autoapi/quadrants/lang/matrix_ops_utils/index.html#quadrants.lang.matrix_ops_utils.arg_foreach_check">arg_foreach_check() (in module quadrants.lang.matrix_ops_utils)</a>
 </li>
-      <li><a href="autoapi/quadrants/lang/ast/ast_transformer_utils/index.html#quadrants.lang.ast.ast_transformer_utils.FuncCompilePassContext.arg_spec_sigs">arg_spec_sigs (quadrants.lang.ast.ast_transformer_utils.FuncCompilePassContext attribute)</a>
+      <li><a href="autoapi/quadrants/lang/ast/ast_transformer_utils/index.html#quadrants.lang.ast.ast_transformer_utils.FuncCompilePassContext.arg_mem_spec_sigs">arg_mem_spec_sigs (quadrants.lang.ast.ast_transformer_utils.FuncCompilePassContext attribute)</a>
+</li>
+      <li><a href="autoapi/quadrants/lang/kernel/index.html#quadrants.lang.kernel.Kernel.arg_metas">arg_metas (quadrants.lang.kernel.Kernel property)</a>
 </li>
       <li><a href="autoapi/quadrants/lang/kernel_arguments/index.html#quadrants.lang.kernel_arguments.ArgMetadata">ArgMetadata (class in quadrants.lang.kernel_arguments)</a>
 </li>
@@ -785,13 +787,11 @@
       </ul></li>
       <li><a href="autoapi/quadrants/tools/np2ply/index.html#quadrants.tools.np2ply.PLYWriter.comment">comment (quadrants.tools.np2ply.PLYWriter attribute)</a>
 </li>
-      <li><a href="user_guide/init_options.html#quadrants._lib.core.quadrants_python.CompileConfig">CompileConfig (class in quadrants._lib.core.quadrants_python)</a>
-</li>
   </ul></td>
   <td style="width: 33%; vertical-align: top;"><ul>
-      <li><a href="autoapi/quadrants/lang/func/index.html#quadrants.lang.func.Func.compiled">compiled (quadrants.lang.func.Func attribute)</a>
+      <li><a href="user_guide/init_options.html#quadrants._lib.core.quadrants_python.CompileConfig">CompileConfig (class in quadrants._lib.core.quadrants_python)</a>
 </li>
-      <li><a href="autoapi/quadrants/lang/kernel/index.html#quadrants.lang.kernel.Kernel.compiled_kernel_data_by_key">compiled_kernel_data_by_key (quadrants.lang.kernel.Kernel attribute)</a>
+      <li><a href="autoapi/quadrants/lang/func/index.html#quadrants.lang.func.Func.compiled">compiled (quadrants.lang.func.Func attribute)</a>
 </li>
       <li><a href="autoapi/quadrants/linalg/sparse_solver/index.html#quadrants.linalg.sparse_solver.SparseSolver.compute">compute() (quadrants.linalg.sparse_solver.SparseSolver method)</a>
 </li>
@@ -1575,14 +1575,12 @@
 </li>
       <li><a href="autoapi/quadrants/lang/kernel/index.html#quadrants.lang.kernel.Kernel.kernel_counter">kernel_counter (quadrants.lang.kernel.Kernel attribute)</a>
 </li>
-      <li><a href="autoapi/quadrants/lang/kernel/index.html#quadrants.lang.kernel.Kernel.kernel_cpp">kernel_cpp (quadrants.lang.kernel.Kernel attribute)</a>
-</li>
       <li><a href="autoapi/quadrants/lang/kernel/index.html#quadrants.lang.kernel.Kernel.kernel_function_info">kernel_function_info (quadrants.lang.kernel.Kernel attribute)</a>
+</li>
+      <li><a href="autoapi/quadrants/lang/kernel/index.html#quadrants.lang.kernel.ASTGenerator.kernel_name">kernel_name (quadrants.lang.kernel.ASTGenerator attribute)</a>
 </li>
   </ul></td>
   <td style="width: 33%; vertical-align: top;"><ul>
-      <li><a href="autoapi/quadrants/lang/kernel/index.html#quadrants.lang.kernel.ASTGenerator.kernel_name">kernel_name (quadrants.lang.kernel.ASTGenerator attribute)</a>
-</li>
       <li><a href="user_guide/init_options.html#quadrants._lib.core.quadrants_python.CompileConfig.kernel_profiler">kernel_profiler (quadrants._lib.core.quadrants_python.CompileConfig property)</a>
 </li>
       <li><a href="autoapi/quadrants/lang/ast/ast_transformer_utils/index.html#quadrants.lang.ast.ast_transformer_utils.KernelCompileContext">KernelCompileContext (class in quadrants.lang.ast.ast_transformer_utils)</a>
@@ -1619,8 +1617,6 @@
 </li>
       <li><a href="autoapi/quadrants/lang/simt/subgroup/index.html#quadrants.lang.simt.subgroup.lanemask_lt">lanemask_lt() (in module quadrants.lang.simt.subgroup)</a>
 </li>
-      <li><a href="autoapi/quadrants/lang/kernel/index.html#quadrants.lang.kernel.Kernel.launch_context_buffer_cache">launch_context_buffer_cache (quadrants.lang.kernel.Kernel attribute)</a>
-</li>
       <li><a href="autoapi/quadrants/lang/ast/ast_transformer_utils/index.html#quadrants.lang.ast.ast_transformer_utils.KernelCompilePassContext.launch_infos_for_root_dataclasses_in_data_oriented">launch_infos_for_root_dataclasses_in_data_oriented (quadrants.lang.ast.ast_transformer_utils.KernelCompilePassContext attribute)</a>
 </li>
       <li><a href="autoapi/quadrants/lang/kernel/index.html#quadrants.lang.kernel.Kernel.launch_kernel">launch_kernel() (quadrants.lang.kernel.Kernel method)</a>
@@ -1643,14 +1639,14 @@
         <li><a href="autoapi/quadrants/examples/minimal/index.html#quadrants.examples.minimal.lcg_ti">(in module quadrants.examples.minimal)</a>
 </li>
       </ul></li>
-  </ul></td>
-  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="autoapi/quadrants/lang/snode/index.html#quadrants.lang.snode.length">length() (in module quadrants.lang.snode)</a>
 
       <ul>
         <li><a href="autoapi/quadrants/math/mathimpl/index.html#quadrants.math.mathimpl.length">(in module quadrants.math.mathimpl)</a>
 </li>
       </ul></li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="autoapi/quadrants/linalg/matrixfree_cg/index.html#quadrants.linalg.matrixfree_cg.LinearOperator">LinearOperator (class in quadrants.linalg.matrixfree_cg)</a>
 </li>
       <li><a href="autoapi/quadrants/lang/ast/ast_transformer_utils/index.html#quadrants.lang.ast.ast_transformer_utils.FuncCompilePassContext.lineno_offset">lineno_offset (quadrants.lang.ast.ast_transformer_utils.FuncCompilePassContext attribute)</a>
@@ -1709,6 +1705,8 @@
 </li>
       <li><a href="user_guide/init_options.html#quadrants._lib.core.quadrants_python.CompileConfig.make_thread_local">make_thread_local (quadrants._lib.core.quadrants_python.CompileConfig property)</a>
 </li>
+      <li><a href="autoapi/quadrants/lang/kernel/index.html#quadrants.lang.kernel.Kernel.mapper">mapper (quadrants.lang.kernel.Kernel property)</a>
+</li>
       <li><a href="autoapi/quadrants/lang/ast/checkers/index.html#quadrants.lang.ast.checkers.KernelSimplicityASTChecker.ScopeGuard.mark_no_more_for_loop">mark_no_more_for_loop() (quadrants.lang.ast.checkers.KernelSimplicityASTChecker.ScopeGuard method)</a>
 </li>
       <li><a href="autoapi/quadrants/lang/ast/checkers/index.html#quadrants.lang.ast.checkers.KernelSimplicityASTChecker.ScopeGuard.mark_no_more_stmt">mark_no_more_stmt() (quadrants.lang.ast.checkers.KernelSimplicityASTChecker.ScopeGuard method)</a>
@@ -1727,7 +1725,7 @@
 </li>
       <li><a href="autoapi/quadrants/lang/kernel/index.html#quadrants.lang.kernel.Kernel.materialize">materialize() (quadrants.lang.kernel.Kernel method)</a>
 </li>
-      <li><a href="autoapi/quadrants/lang/kernel/index.html#quadrants.lang.kernel.Kernel.materialized_kernels">materialized_kernels (quadrants.lang.kernel.Kernel attribute)</a>
+      <li><a href="autoapi/quadrants/lang/kernel/index.html#quadrants.lang.kernel.Kernel.materialized_kernels">materialized_kernels (quadrants.lang.kernel.Kernel property)</a>
 </li>
       <li><a href="autoapi/quadrants/lang/matrix_ops/index.html#quadrants.lang.matrix_ops.matmul">matmul() (in module quadrants.lang.matrix_ops)</a>
 </li>
@@ -3337,7 +3335,11 @@
       <li><a href="autoapi/quadrants/types/annotations/index.html#quadrants.types.annotations.template">template (in module quadrants.types.annotations)</a>
 </li>
       <li><a href="autoapi/quadrants/lang/ast/ast_transformer_utils/index.html#quadrants.lang.ast.ast_transformer_utils.FuncCompilePassContext.template_slot_locations">template_slot_locations (quadrants.lang.ast.ast_transformer_utils.FuncCompilePassContext attribute)</a>
+
+      <ul>
+        <li><a href="autoapi/quadrants/lang/kernel/index.html#quadrants.lang.kernel.Kernel.template_slot_locations">(quadrants.lang.kernel.Kernel property)</a>
 </li>
+      </ul></li>
       <li><a href="autoapi/quadrants/lang/ast/ast_transformer_utils/index.html#quadrants.lang.ast.ast_transformer_utils.FuncCompilePassContext.template_vars">template_vars (quadrants.lang.ast.ast_transformer_utils.FuncCompilePassContext attribute)</a>
 </li>
       <li><a href="autoapi/quadrants/lang/matrix/index.html#quadrants.lang.matrix.Matrix.tensor">tensor() (quadrants.lang.matrix.Matrix class method)</a>
@@ -3460,7 +3462,7 @@
 </li>
       <li><a href="autoapi/quadrants/lang/kernel/index.html#quadrants.lang.kernel.Kernel.use_graph">use_graph (quadrants.lang.kernel.Kernel attribute)</a>
 </li>
-      <li><a href="autoapi/quadrants/lang/kernel/index.html#quadrants.lang.kernel.Kernel.used_py_dataclass_parameters_by_key_enforcing">used_py_dataclass_parameters_by_key_enforcing (quadrants.lang.kernel.Kernel attribute)</a>
+      <li><a href="autoapi/quadrants/lang/kernel/index.html#quadrants.lang.kernel.Kernel.used_py_dataclass_parameters_by_key_enforcing">used_py_dataclass_parameters_by_key_enforcing (quadrants.lang.kernel.Kernel property)</a>
 </li>
       <li><a href="autoapi/quadrants/math/mathimpl/index.html#quadrants.math.mathimpl.uvec2">uvec2 (in module quadrants.math.mathimpl)</a>
 </li>

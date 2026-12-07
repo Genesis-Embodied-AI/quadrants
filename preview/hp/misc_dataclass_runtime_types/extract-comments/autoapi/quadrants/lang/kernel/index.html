@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>quadrants.lang.kernel &#8212; Quadrants 1.5.0 documentation</title>
+    <title>quadrants.lang.kernel &#8212; Quadrants 1.5.1 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../../../_static/documentation_options.js?v=e0a75244"></script>
+    <script src="../../../../_static/documentation_options.js?v=44dfd65d"></script>
     <script src="../../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -62,7 +62,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.5.0" />
+  <meta name="docsearch:version" content="1.5.1" />
   
     
     <script src="../../../../_static/searchtools.js"></script>
@@ -130,7 +130,7 @@
   
   
   
-    <p class="title logo__title">Quadrants 1.5.0 documentation</p>
+    <p class="title logo__title">Quadrants 1.5.1 documentation</p>
   
 </a></div>
     
@@ -487,16 +487,6 @@ outer-before-inner by the AST transformer). Mirrors the C++ <code class="docutil
 <dd></dd></dl>
 
 <dl class="py attribute">
-<dt class="sig sig-object py" id="quadrants.lang.kernel.Kernel.kernel_cpp">
-<span class="sig-name descname"><span class="pre">kernel_cpp</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">None</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">quadrants._lib.core.quadrants_python.KernelCxx</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="reference internal" href="../../../../_modules/quadrants/lang/kernel.html#Kernel.kernel_cpp"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.kernel.Kernel.kernel_cpp" title="Link to this definition">#</a></dt>
-<dd></dd></dl>
-
-<dl class="py attribute">
-<dt class="sig sig-object py" id="quadrants.lang.kernel.Kernel.materialized_kernels">
-<span class="sig-name descname"><span class="pre">materialized_kernels</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">dict</span><span class="p"><span class="pre">[</span></span><span class="pre">quadrants.lang._kernel_types.CompiledKernelKeyType</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">quadrants._lib.core.quadrants_python.KernelCxx</span><span class="p"><span class="pre">]</span></span></span><a class="reference internal" href="../../../../_modules/quadrants/lang/kernel.html#Kernel.materialized_kernels"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.kernel.Kernel.materialized_kernels" title="Link to this definition">#</a></dt>
-<dd></dd></dl>
-
-<dl class="py attribute">
 <dt class="sig sig-object py" id="quadrants.lang.kernel.Kernel.has_print">
 <span class="sig-name descname"><span class="pre">has_print</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">False</span></span><a class="reference internal" href="../../../../_modules/quadrants/lang/kernel.html#Kernel.has_print"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.kernel.Kernel.has_print" title="Link to this definition">#</a></dt>
 <dd></dd></dl>
@@ -552,16 +542,6 @@ outer-before-inner by the AST transformer). Mirrors the C++ <code class="docutil
 <dd></dd></dl>
 
 <dl class="py attribute">
-<dt class="sig sig-object py" id="quadrants.lang.kernel.Kernel.compiled_kernel_data_by_key">
-<span class="sig-name descname"><span class="pre">compiled_kernel_data_by_key</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">dict</span><span class="p"><span class="pre">[</span></span><span class="pre">quadrants.lang._kernel_types.CompiledKernelKeyType</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">quadrants._lib.core.quadrants_python.CompiledKernelData</span><span class="p"><span class="pre">]</span></span></span><a class="reference internal" href="../../../../_modules/quadrants/lang/kernel.html#Kernel.compiled_kernel_data_by_key"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.kernel.Kernel.compiled_kernel_data_by_key" title="Link to this definition">#</a></dt>
-<dd></dd></dl>
-
-<dl class="py attribute">
-<dt class="sig sig-object py" id="quadrants.lang.kernel.Kernel.used_py_dataclass_parameters_by_key_enforcing">
-<span class="sig-name descname"><span class="pre">used_py_dataclass_parameters_by_key_enforcing</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">dict</span><span class="p"><span class="pre">[</span></span><span class="pre">quadrants.lang._kernel_types.CompiledKernelKeyType</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">set</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span></span><a class="reference internal" href="../../../../_modules/quadrants/lang/kernel.html#Kernel.used_py_dataclass_parameters_by_key_enforcing"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.kernel.Kernel.used_py_dataclass_parameters_by_key_enforcing" title="Link to this definition">#</a></dt>
-<dd></dd></dl>
-
-<dl class="py attribute">
 <dt class="sig sig-object py" id="quadrants.lang.kernel.Kernel.src_ll_cache_observations">
 <span class="sig-name descname"><span class="pre">src_ll_cache_observations</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">quadrants.lang._kernel_types.SrcLlCacheObservations</span></span><a class="reference internal" href="../../../../_modules/quadrants/lang/kernel.html#Kernel.src_ll_cache_observations"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.kernel.Kernel.src_ll_cache_observations" title="Link to this definition">#</a></dt>
 <dd></dd></dl>
@@ -571,15 +551,40 @@ outer-before-inner by the AST transformer). Mirrors the C++ <code class="docutil
 <span class="sig-name descname"><span class="pre">fe_ll_cache_observations</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">quadrants.lang._kernel_types.FeLlCacheObservations</span></span><a class="reference internal" href="../../../../_modules/quadrants/lang/kernel.html#Kernel.fe_ll_cache_observations"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.kernel.Kernel.fe_ll_cache_observations" title="Link to this definition">#</a></dt>
 <dd></dd></dl>
 
-<dl class="py attribute">
-<dt class="sig sig-object py" id="quadrants.lang.kernel.Kernel.launch_context_buffer_cache">
-<span class="sig-name descname"><span class="pre">launch_context_buffer_cache</span></span><a class="reference internal" href="../../../../_modules/quadrants/lang/kernel.html#Kernel.launch_context_buffer_cache"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.kernel.Kernel.launch_context_buffer_cache" title="Link to this definition">#</a></dt>
-<dd></dd></dl>
-
 <dl class="py method">
 <dt class="sig sig-object py" id="quadrants.lang.kernel.Kernel.ast_builder">
 <span class="sig-name descname"><span class="pre">ast_builder</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">quadrants._lib.core.quadrants_python.ASTBuilder</span></span></span><a class="reference internal" href="../../../../_modules/quadrants/lang/kernel.html#Kernel.ast_builder"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.kernel.Kernel.ast_builder" title="Link to this definition">#</a></dt>
 <dd></dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="quadrants.lang.kernel.Kernel.materialized_kernels">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">materialized_kernels</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">dict</span><span class="p"><span class="pre">[</span></span><span class="pre">quadrants.lang._kernel_types.CompiledKernelKeyType</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">quadrants._lib.core.quadrants_python.KernelCxx</span><span class="p"><span class="pre">]</span></span></span><a class="reference internal" href="../../../../_modules/quadrants/lang/kernel.html#Kernel.materialized_kernels"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.kernel.Kernel.materialized_kernels" title="Link to this definition">#</a></dt>
+<dd><p>Return compiled kernels for legacy Genesis integrations.</p>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="quadrants.lang.kernel.Kernel.arg_metas">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">arg_metas</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">list</span><span class="p"><span class="pre">[</span></span><a class="reference internal" href="../kernel_arguments/index.html#quadrants.lang.kernel_arguments.ArgMetadata" title="quadrants.lang.kernel_arguments.ArgMetadata"><span class="pre">quadrants.lang.kernel_arguments.ArgMetadata</span></a><span class="p"><span class="pre">]</span></span></span><a class="reference internal" href="../../../../_modules/quadrants/lang/kernel.html#Kernel.arg_metas"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.kernel.Kernel.arg_metas" title="Link to this definition">#</a></dt>
+<dd><p>Return internal metadata for legacy Genesis integrations.</p>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="quadrants.lang.kernel.Kernel.template_slot_locations">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">template_slot_locations</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">list</span><span class="p"><span class="pre">[</span></span><span class="pre">int</span><span class="p"><span class="pre">]</span></span></span><a class="reference internal" href="../../../../_modules/quadrants/lang/kernel.html#Kernel.template_slot_locations"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.kernel.Kernel.template_slot_locations" title="Link to this definition">#</a></dt>
+<dd><p>Return internal metadata for legacy Genesis integrations.</p>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="quadrants.lang.kernel.Kernel.mapper">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">mapper</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">quadrants.lang._kernel_specialization_mapper.KernelSpecializationMapper</span></span><a class="reference internal" href="../../../../_modules/quadrants/lang/kernel.html#Kernel.mapper"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.kernel.Kernel.mapper" title="Link to this definition">#</a></dt>
+<dd><p>Return internal metadata for legacy Genesis integrations.</p>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="quadrants.lang.kernel.Kernel.used_py_dataclass_parameters_by_key_enforcing">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">used_py_dataclass_parameters_by_key_enforcing</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">dict</span><span class="p"><span class="pre">[</span></span><span class="pre">quadrants.lang._kernel_types.CompiledKernelKeyType</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">set</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span></span><a class="reference internal" href="../../../../_modules/quadrants/lang/kernel.html#Kernel.used_py_dataclass_parameters_by_key_enforcing"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.kernel.Kernel.used_py_dataclass_parameters_by_key_enforcing" title="Link to this definition">#</a></dt>
+<dd><p>Return internal metadata for legacy Genesis integrations.</p>
+</dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="quadrants.lang.kernel.Kernel.reset">
@@ -588,7 +593,7 @@ outer-before-inner by the AST transformer). Mirrors the C++ <code class="docutil
 
 <dl class="py method">
 <dt class="sig sig-object py" id="quadrants.lang.kernel.Kernel.materialize">
-<span class="sig-name descname"><span class="pre">materialize</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">key</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">CompiledKernelKeyType</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">py_args</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">Any</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="n"><span class="pre">arg_spec_sigs</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/quadrants/lang/kernel.html#Kernel.materialize"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.kernel.Kernel.materialize" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="pre">materialize</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">key</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">CompiledKernelKeyType</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">py_args</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">Any</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="n"><span class="pre">arg_mem_spec_sigs</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/quadrants/lang/kernel.html#Kernel.materialize"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.kernel.Kernel.materialize" title="Link to this definition">#</a></dt>
 <dd></dd></dl>
 
 <dl class="py method">
@@ -686,8 +691,6 @@ outer-before-inner by the AST transformer). Mirrors the C++ <code class="docutil
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#quadrants.lang.kernel.Kernel.kernel_counter"><code class="docutils literal notranslate"><span class="pre">Kernel.kernel_counter</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#quadrants.lang.kernel.Kernel.autodiff_mode"><code class="docutils literal notranslate"><span class="pre">Kernel.autodiff_mode</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#quadrants.lang.kernel.Kernel.grad"><code class="docutils literal notranslate"><span class="pre">Kernel.grad</span></code></a></li>
-<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#quadrants.lang.kernel.Kernel.kernel_cpp"><code class="docutils literal notranslate"><span class="pre">Kernel.kernel_cpp</span></code></a></li>
-<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#quadrants.lang.kernel.Kernel.materialized_kernels"><code class="docutils literal notranslate"><span class="pre">Kernel.materialized_kernels</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#quadrants.lang.kernel.Kernel.has_print"><code class="docutils literal notranslate"><span class="pre">Kernel.has_print</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#quadrants.lang.kernel.Kernel.use_graph"><code class="docutils literal notranslate"><span class="pre">Kernel.use_graph</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#quadrants.lang.kernel.Kernel.use_checkpoints"><code class="docutils literal notranslate"><span class="pre">Kernel.use_checkpoints</span></code></a></li>
@@ -699,12 +702,14 @@ outer-before-inner by the AST transformer). Mirrors the C++ <code class="docutil
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#quadrants.lang.kernel.Kernel.quadrants_callable"><code class="docutils literal notranslate"><span class="pre">Kernel.quadrants_callable</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#quadrants.lang.kernel.Kernel.visited_functions"><code class="docutils literal notranslate"><span class="pre">Kernel.visited_functions</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#quadrants.lang.kernel.Kernel.kernel_function_info"><code class="docutils literal notranslate"><span class="pre">Kernel.kernel_function_info</span></code></a></li>
-<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#quadrants.lang.kernel.Kernel.compiled_kernel_data_by_key"><code class="docutils literal notranslate"><span class="pre">Kernel.compiled_kernel_data_by_key</span></code></a></li>
-<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#quadrants.lang.kernel.Kernel.used_py_dataclass_parameters_by_key_enforcing"><code class="docutils literal notranslate"><span class="pre">Kernel.used_py_dataclass_parameters_by_key_enforcing</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#quadrants.lang.kernel.Kernel.src_ll_cache_observations"><code class="docutils literal notranslate"><span class="pre">Kernel.src_ll_cache_observations</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#quadrants.lang.kernel.Kernel.fe_ll_cache_observations"><code class="docutils literal notranslate"><span class="pre">Kernel.fe_ll_cache_observations</span></code></a></li>
-<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#quadrants.lang.kernel.Kernel.launch_context_buffer_cache"><code class="docutils literal notranslate"><span class="pre">Kernel.launch_context_buffer_cache</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#quadrants.lang.kernel.Kernel.ast_builder"><code class="docutils literal notranslate"><span class="pre">Kernel.ast_builder()</span></code></a></li>
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#quadrants.lang.kernel.Kernel.materialized_kernels"><code class="docutils literal notranslate"><span class="pre">Kernel.materialized_kernels</span></code></a></li>
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#quadrants.lang.kernel.Kernel.arg_metas"><code class="docutils literal notranslate"><span class="pre">Kernel.arg_metas</span></code></a></li>
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#quadrants.lang.kernel.Kernel.template_slot_locations"><code class="docutils literal notranslate"><span class="pre">Kernel.template_slot_locations</span></code></a></li>
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#quadrants.lang.kernel.Kernel.mapper"><code class="docutils literal notranslate"><span class="pre">Kernel.mapper</span></code></a></li>
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#quadrants.lang.kernel.Kernel.used_py_dataclass_parameters_by_key_enforcing"><code class="docutils literal notranslate"><span class="pre">Kernel.used_py_dataclass_parameters_by_key_enforcing</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#quadrants.lang.kernel.Kernel.reset"><code class="docutils literal notranslate"><span class="pre">Kernel.reset()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#quadrants.lang.kernel.Kernel.materialize"><code class="docutils literal notranslate"><span class="pre">Kernel.materialize()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#quadrants.lang.kernel.Kernel.launch_kernel"><code class="docutils literal notranslate"><span class="pre">Kernel.launch_kernel()</span></code></a></li>

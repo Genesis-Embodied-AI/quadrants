@@ -418,7 +418,7 @@ particles = Particle.field(shape=(N,))
 def total_ke() -> qd.f32:
     total = 0.0
     for i in range(N):
-        total += particles[i].kinetic_energy()
+        qd.atomic_add(total, particles[i].kinetic_energy())
     return total
 ```
 
