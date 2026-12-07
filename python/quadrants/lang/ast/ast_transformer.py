@@ -546,7 +546,6 @@ class ASTTransformer(Builder):
     @staticmethod
     def build_Call(ctx: FuncCompilePassContext, node: ast.Call) -> Any | None:
         return_value = CallTransformer.build_Call(ctx, node, build_stmt, build_stmts)
-        ctx.validate_dataclass_is_kernel_argument(return_value)
         if is_dataclass_instance(return_value) or is_data_oriented(return_value):
             raise exception.QuadrantsRuntimeTypeError(
                 "Calls returning Python dataclass or data-oriented instances are unsupported inside kernels. "

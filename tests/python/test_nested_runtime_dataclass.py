@@ -483,10 +483,5 @@ def test_python_call_returning_container_is_rejected(container_kind: str, alread
         get_container()
         return 0
 
-    error_type = qd.QuadrantsRuntimeTypeError
-    message = "Calls returning Python dataclass or data-oriented"
-    if container_kind == "dataclass" and not already_bound:
-        error_type = qd.QuadrantsSyntaxError
-        message = "Captured Python dataclasses are unsupported"
-    with pytest.raises(error_type, match=message):
+    with pytest.raises(qd.QuadrantsRuntimeTypeError, match="Calls returning Python dataclass or data-oriented"):
         read(result if already_bound else 0)

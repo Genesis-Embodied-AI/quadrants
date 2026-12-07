@@ -242,7 +242,7 @@ def test_dataclass_launch_cache(in_data_oriented: bool, frozen: bool, unsafe_has
     assert read(arg) == (10 if immutable else 16)
 
 
-@pytest.mark.parametrize("route", ["closure", "module", "attribute", "index", "call", "func"])
+@pytest.mark.parametrize("route", ["closure", "module", "attribute", "index", "func"])
 @test_utils.test(arch=qd.cpu, offline_cache=False)
 def test_captured_dataclass_is_rejected(route: str, monkeypatch: pytest.MonkeyPatch) -> None:
     """Reject captured dataclasses before their scalar values can become compiled constants."""
@@ -259,9 +259,6 @@ def test_captured_dataclass_is_rejected(route: str, monkeypatch: pytest.MonkeyPa
     holder = SimpleNamespace(state=state)
     states = (state,)
 
-    def get_state():
-        return state
-
     @qd.func
     def read(state: State):
         return state.value
@@ -276,8 +273,6 @@ def test_captured_dataclass_is_rejected(route: str, monkeypatch: pytest.MonkeyPa
             return holder.state.value
         elif qd.static(route == "index"):
             return states[0].value
-        elif qd.static(route == "call"):
-            return get_state().value
         else:
             return read(state)
 
