@@ -211,7 +211,8 @@ class KernelCompilePassContext:
         self.pass_idx: int = pass_idx
         self.ndarray_to_any_array: dict[int, Any] = {}
         self.struct_ndarray_launch_info: list[tuple[int, int, tuple[str, ...]]] = []
-        # Shared identity-based lookup for dataclass members and data-oriented runtime scalars.
+        # (parent ID, attribute name) pairs along discovered paths to dataclasses beneath data-oriented arguments.
+        # Used to reject dataclass accesses through undiscovered attributes, such as properties.
         self.discovered_dataclass_attribute_pairs_set: set[tuple[int, str]] = set()
         # Map all argument dataclass IDs to schemas and diagnostic paths, including unused nested members.
         # Used for member errors, None comparisons, binding, and rejecting captured dataclasses.
