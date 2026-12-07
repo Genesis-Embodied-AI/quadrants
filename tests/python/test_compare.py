@@ -182,7 +182,7 @@ def test_static_is_rejects_runtime_operands():
 
     with pytest.raises(
         qd.QuadrantsSyntaxError,
-        match=r'Operator "is" inside `qd.static` compares a direct kernel argument against `None`',
+        match=r'Operator "is" inside `qd.static` requires a dataclass member or a direct kernel argument',
     ):
         scalar(0)
 
@@ -194,7 +194,7 @@ def test_static_is_rejects_runtime_operands():
     value = qd.ndarray(qd.i32, shape=(1,))
     with pytest.raises(
         qd.QuadrantsSyntaxError,
-        match=r'Operator "is not" inside `qd.static` compares a direct kernel argument against `None`',
+        match=r'Operator "is not" inside `qd.static` requires a dataclass member or a direct kernel argument',
     ):
         array(value)
 
@@ -204,7 +204,7 @@ def test_static_is_rejects_runtime_operands():
 
     with pytest.raises(
         qd.QuadrantsSyntaxError,
-        match=r'Operator "is" inside `qd.static` compares a direct kernel argument against `None`',
+        match=r'Operator "is" inside `qd.static` requires a dataclass member or a direct kernel argument',
     ):
         reserved_name(None)
 
@@ -217,7 +217,7 @@ def test_static_is_rejects_runtime_operands():
 
     with pytest.raises(
         qd.QuadrantsSyntaxError,
-        match=r'Operator "is" inside `qd.static` compares a direct kernel argument against `None`',
+        match=r'Operator "is" inside `qd.static` requires a dataclass member or a direct kernel argument',
     ):
         shadowed_template(7)
 

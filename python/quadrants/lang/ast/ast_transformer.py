@@ -1083,9 +1083,9 @@ class ASTTransformer(Builder):
                     or template_node.id not in ctx.template_vars
                 ):
                     raise QuadrantsSyntaxError(
-                        f'Operator "{name}" inside `qd.static` compares a direct kernel argument against `None`. '
-                        "The argument must be annotated `qd.Tensor | None`, `qd.types.Template | None`, "
-                        "or `qd.types.NDArray[...] | None`."
+                        f'Operator "{name}" inside `qd.static` requires a dataclass member or a direct kernel argument '
+                        "compared against `None`. Direct arguments must be annotated `qd.Tensor | None`, "
+                        "`qd.types.Template | None`, or `qd.types.NDArray[...] | None`."
                     )
                 if is_dataclass_member:
                     pass  # The inferred member's bound value already distinguishes None from present values.
