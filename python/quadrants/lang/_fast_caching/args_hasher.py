@@ -385,6 +385,8 @@ def build_argument_disk_spec_sig(
             if isinstance(ann, type) and dataclasses.is_dataclass(ann):
                 # Argument metadata already carries an inferred schema at this boundary.
                 schema = cast(type[RuntimeDataclassSchema], ann)
+        if len(index_and_path) == 1:
+            assert schema is not None, "Direct dataclass arguments require an inferred schema"
         if schema is None:
             return _FAIL_FASTCACHE
         return build_dataclass_disk_spec_sig(

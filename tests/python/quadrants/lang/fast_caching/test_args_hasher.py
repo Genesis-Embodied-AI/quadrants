@@ -525,10 +525,8 @@ def test_discovered_schemas_follow_argument_indices_and_member_paths() -> None:
 
 
 @test_utils.test()
-def test_dataclass_without_schema_skips_fastcache() -> None:
-    """Skip fastcache when a direct dataclass's schema is deliberately omitted or a property returns an undiscovered
-    dataclass. Neither case should produce a disk specialization signature.
-    """
+def test_property_returning_dataclass_skips_fastcache() -> None:
+    """Skip fastcache for a property returning a dataclass; kernel compilation would also reject this access."""
 
     @dataclasses.dataclass
     class State:
@@ -540,7 +538,6 @@ def test_dataclass_without_schema_skips_fastcache() -> None:
         def state(self) -> State:
             return State(3)
 
-    assert isinstance(args_hasher.build_arguments_disk_spec_sig(False, [State(3)], [None]), FastcacheSkip)
     assert isinstance(
         args_hasher.build_arguments_disk_spec_sig(
             False, [DataOriented()], [ArgMetadata(qd.Template, "data_oriented_obj")]
