@@ -103,7 +103,7 @@ class QuadrantsLLVMContext {
   static void eliminate_unused_functions(llvm::Module *module,
                                          std::function<bool(const std::string &)> export_indicator);
 
-  void mark_function_as_cuda_kernel(llvm::Function *func, int block_dim = 0);
+  void mark_function_as_cuda_kernel(llvm::Function *func, int block_dim = 0, int max_registers = 0);
 
   void mark_function_as_amdgpu_kernel(llvm::Function *func);
 

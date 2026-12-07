@@ -864,7 +864,7 @@ void QuadrantsLLVMContext::insert_nvvm_annotation(llvm::Function *func, std::str
   func->getParent()->getOrInsertNamedMetadata("nvvm.annotations")->addOperand(md_node);
 }
 
-void QuadrantsLLVMContext::mark_function_as_cuda_kernel(llvm::Function *func, int block_dim) {
+void QuadrantsLLVMContext::mark_function_as_cuda_kernel(llvm::Function *func, int block_dim, int max_registers) {
   // Mark kernel function as a CUDA __global__ function.
   // Use the ptx_kernel calling convention so the kernel marker survives
   // optimization passes (nvvm.annotations metadata gets stripped by O3).
@@ -874,7 +874,14 @@ void QuadrantsLLVMContext::mark_function_as_cuda_kernel(llvm::Function *func, in
   if (block_dim != 0) {
     // CUDA launch bounds
     insert_nvvm_annotation(func, "maxntidx", block_dim);
-    insert_nvvm_annotation(func, "minctasm", 2);
+    if (max_registers > 0) {
+      // A register cap from `qd.loop_config(max_registers=...)` replaces the default minimum of 2 blocks per SM. That
+      // minimum bounds the registers too (to 32 per thread for blocks of 1024 threads on an SM of 65,536 registers),
+      // and ptxas applies the tighter of the two bounds, so keeping it could override the cap the loop asked for.
+      insert_nvvm_annotation(func, "maxnreg", max_registers);
+    } else {
+      insert_nvvm_annotation(func, "minctasm", 2);
+    }
   }
 }
 

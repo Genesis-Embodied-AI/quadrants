@@ -649,6 +649,7 @@ def loop_config(
     parallelize=None,
     bit_vectorize=False,
     name=None,
+    max_registers=None,
 ):
     """Sets directives for the next loop
 
@@ -658,6 +659,9 @@ def loop_config(
         parallelize (int): The number of threads to use on CPU
         bit_vectorize (bool): Whether to enable bit vectorization of struct fors on quant_arrays.
         name (str): Optional name for this loop, used in GPU kernel names for profiling and debugging.
+        max_registers (int): Optional cap on the registers per thread of the loop's GPU kernel, from 1 to 255. Fewer
+            registers per thread let more threads run at once on a streaming multiprocessor, at the cost of spilling
+            the values that no longer fit to local memory. Applied on CUDA only; other backends ignore it.
 
     Examples::
 
@@ -710,6 +714,11 @@ def loop_config(
 
     if name is not None:
         get_runtime().compiling_callable.ast_builder().set_loop_name(name)
+
+    if max_registers is not None:
+        if isinstance(max_registers, bool) or not isinstance(max_registers, int) or not 1 <= max_registers <= 255:
+            raise ValueError(f"max_registers must be an integer from 1 to 255, got {max_registers!r}")
+        get_runtime().compiling_callable.ast_builder().set_max_registers(max_registers)
 
 
 def graph_do_while(condition) -> bool:
