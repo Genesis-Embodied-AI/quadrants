@@ -54,10 +54,10 @@ def _destroy_callback(specialization_mapper_ref: ReferenceType["KernelSpecializa
 class KernelSpecializationMapper:
     """Map argument specialization signatures to kernel-specialization identifiers."""
 
-    def __init__(self, arguments: list[ArgMetadata], template_slot_locations: list[int]) -> None:
-        self.arguments: list[ArgMetadata] = arguments
-        self.num_args: int = len(arguments)
-        self.template_slot_locations: list[int] = template_slot_locations
+    def __init__(self, declared_arg_metas: list[ArgMetadata], declared_template_slot_locations: list[int]) -> None:
+        self._declared_arg_metas: list[ArgMetadata] = declared_arg_metas
+        self.num_args: int = len(declared_arg_metas)
+        self._declared_template_slot_locations: list[int] = declared_template_slot_locations
         self.mapping: dict[MemSpecSig, int] = {}
         self._mapping_cache: dict[ArgsHash, tuple[tuple[int, MemSpecSig], list[ReferenceType]]] = {}
         self._prog_weakref: ReferenceType[Program] | None = None
@@ -77,7 +77,7 @@ class KernelSpecializationMapper:
                         raise_on_templated_floats, py_arg, kernel_arg.annotation, kernel_arg.name
                     )
                 )
-                for py_arg, kernel_arg in zip(py_args, self.arguments)
+                for py_arg, kernel_arg in zip(py_args, self._declared_arg_metas)
             ]
         )
 
@@ -103,7 +103,7 @@ class KernelSpecializationMapper:
         # Include array-member identities so replacing an array cannot reuse a mapping for its previous dtype or rank.
         # Search template arguments, which include data-oriented objects.
         nd_ids: list = []
-        for i in self.template_slot_locations:
+        for i in self._declared_template_slot_locations:
             arg = args[i]
             cls = type(arg)
             disposition = _class_needs_ndarray_member_walk.get(cls)
@@ -130,7 +130,7 @@ class KernelSpecializationMapper:
         cache_disabled = self._args_have_final_fields
         if cache_disabled is None:
             cache_disabled = self._args_have_final_fields = any(
-                annotation_has_final_subtree(kernel_arg.annotation) for kernel_arg in self.arguments
+                annotation_has_final_subtree(kernel_arg.annotation) for kernel_arg in self._declared_arg_metas
             )
 
         if not cache_disabled:
@@ -140,11 +140,11 @@ class KernelSpecializationMapper:
                 return result
 
         alias_key = cached_get_container_alias_key(args)
-        mem_spec_sig = self._build_argument_mem_spec_sigs(raise_on_templated_floats, args) + (alias_key,)
+        specialization_signature = self._build_argument_mem_spec_sigs(raise_on_templated_floats, args) + (alias_key,)
         try:
-            count = self.mapping[mem_spec_sig]
+            specialization_id = self.mapping[specialization_signature]
         except KeyError:
-            count = self.mapping[mem_spec_sig] = len(self.mapping)
+            specialization_id = self.mapping[specialization_signature] = len(self.mapping)
 
         # Skip the store too when disabled, so the read above always misses and every launch revalidates.
         if not cache_disabled:
@@ -160,8 +160,8 @@ class KernelSpecializationMapper:
                 argument_weak_refs = [
                     ReferenceType(arg, _evict_callback) for arg in args if type(arg) not in _primitive_types
                 ]
-                self._mapping_cache[args_hash] = ((count, mem_spec_sig), argument_weak_refs)
+                self._mapping_cache[args_hash] = ((specialization_id, specialization_signature), argument_weak_refs)
             except TypeError as e:
                 _warnings.warn_uncacheable_weakref(e)
 
-        return (count, mem_spec_sig)
+        return (specialization_id, specialization_signature)
