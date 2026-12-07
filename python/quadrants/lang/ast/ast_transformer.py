@@ -814,11 +814,11 @@ class ASTTransformer(Builder):
                 setattr(node, "caller", node.value.ptr)
         elif dataclasses.is_dataclass(node.value.ptr):
             schema_entry = ctx.kernel_compile_context.current_pass.runtime_schema_by_id.get(id(node.value.ptr))
-            if schema_entry is not None:
-                schema, path = schema_entry
-                field = schema.__dataclass_fields__.get(node.attr)
-                if field is not None and isinstance(field.type, DeferredMemberType):
-                    field.type.bind(f"{path}.{node.attr}").reject()
+            assert schema_entry is not None
+            schema, path = schema_entry
+            field = schema.__dataclass_fields__.get(node.attr)
+            if field is not None and isinstance(field.type, DeferredMemberType):
+                field.type.bind(f"{path}.{node.attr}").reject()
             if is_data_oriented(node.value.ptr):
                 raise exception.QuadrantsRuntimeTypeError(
                     "A class cannot be both a Python dataclass and data-oriented."
