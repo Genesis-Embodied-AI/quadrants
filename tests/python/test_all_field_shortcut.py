@@ -331,35 +331,35 @@ def test_struct_with_int_field_not_skipped():
 
 
 # ---------------------------------------------------------------------------
-# All-Field struct passed to a parameter with wrong annotation — must error, not silently skip.
+# Dataclasses containing only Fields override kernel parameter annotations, including after caching.
 # ---------------------------------------------------------------------------
 
 
 @test_utils.test(arch=qd.cpu)
-def test_all_field_struct_overrides_scalar_annotation() -> None:
-    """Cached all-Field dataclasses still override an unrelated parameter annotation."""
+def test_cached_all_field_dataclass_overrides_scalar_parameter_annotation() -> None:
+    """Check that a cached dataclass containing only Fields overrides a scalar kernel parameter annotation."""
 
     @dataclasses.dataclass(frozen=True)
     class State:
         x: qd.Tensor
 
     @qd.kernel
-    def correct_kernel(state: State):
+    def dataclass_annotated_kernel(state: State):
         for i in range(4):
             state.x[i] = 1
 
     @qd.kernel
-    def wrong_kernel(val: qd.f32):
+    def scalar_annotated_kernel(val: qd.f32):
         val.x[0] = 9
 
     x = qd.field(qd.i32, shape=(4,))
     state = State(x=x)
 
     # First call caches _qd_all_field[State]=True
-    correct_kernel(state)
+    dataclass_annotated_kernel(state)
     assert _cached_all_field(state, State) is True
 
-    wrong_kernel(state)
+    scalar_annotated_kernel(state)
     assert x[0] == 9
 
 
