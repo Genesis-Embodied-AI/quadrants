@@ -196,7 +196,7 @@ def test_frozen_dc_unwrapped_cache_populated():
 
 
 @test_utils.test(arch=qd.cpu)
-def test_frozen_dc_template_key_cache_populated():
+def test_dataclass_subclass_shares_runtime_schema_across_base_annotations():
     """The arriving subclass shares a runtime schema regardless of the annotated base."""
 
     @dataclasses.dataclass(frozen=True)
