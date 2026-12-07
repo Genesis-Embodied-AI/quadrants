@@ -235,7 +235,7 @@ class KernelCompilePassContext:
         # returns remain valid.
         self.caller_in_non_static_control_flow: bool = False
 
-    def register_runtime_dataclass_schemas(
+    def register_outer_dataclass_schemas_in_data_oriented_args(
         self,
         py_args: tuple[Any, ...],
         arg_metas: list["ArgMetadata"],

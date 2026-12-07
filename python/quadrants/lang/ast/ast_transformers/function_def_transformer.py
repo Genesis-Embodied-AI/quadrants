@@ -275,7 +275,7 @@ class FunctionDefTransformer:
                 ctx.py_args[i] if ctx.py_args is not None else None,
             )
 
-        ctx.kernel_compile_context.current_pass.register_runtime_dataclass_schemas(
+        ctx.kernel_compile_context.current_pass.register_outer_dataclass_schemas_in_data_oriented_args(
             ctx.py_args,
             runtime_arg_metas,
             ctx.kernel_compile_context.current_kernel._current_launch.outer_dataclass_schemas_in_data_oriented_args,
