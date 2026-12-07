@@ -318,8 +318,8 @@ def test_nested_dataclass_property_is_rejected(alias_stored_member: bool) -> Non
 
 
 @test_utils.test()
-def test_unused_dataclass_property_is_not_evaluated() -> None:
-    """Property detection must not execute unused getters during discovery."""
+def test_unused_data_oriented_property_is_not_evaluated() -> None:
+    """Check that a kernel call does not evaluate an unused property on its data-oriented argument."""
 
     @qd.data_oriented
     class DataOriented:
