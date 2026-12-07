@@ -19,6 +19,7 @@ from quadrants.lang.exception import (
     QuadrantsSyntaxError,
     handle_exception_from_cpp,
 )
+from quadrants.lang.util import is_dataclass_instance
 
 if TYPE_CHECKING:
     from .._func_base import FuncBase
@@ -185,6 +186,8 @@ class KernelCompileContext:
         self.pruning: "Pruning" = pruning
         self.currently_compiling_materialize_key = currently_compiling_materialize_key
         self.current_pass: KernelCompilePassContext
+        # Includes unused nested containers, which pruning may omit from member bindings.
+        self.kernel_arg_container_ids: set[int] | None = None
 
 
 class MemberBinding(NamedTuple):
@@ -228,6 +231,14 @@ class KernelCompilePassContext:
 
 class FuncCompilePassContext:
     """State for compiling one kernel or qd.func invocation during one compiler pass."""
+
+    def validate_dataclass_is_kernel_argument(self, py_obj: Any) -> None:
+        """Reject dataclasses that are neither kernel arguments nor their stored descendants."""
+        if is_dataclass_instance(py_obj) and id(py_obj) not in self.kernel_compile_context.kernel_arg_container_ids:
+            raise QuadrantsSyntaxError(
+                "Captured Python dataclasses are unsupported: their values can become stale compiled constants. "
+                "Pass the dataclass as a kernel argument, directly or through a stored dataclass or data-oriented member."
+            )
 
     def __init__(
         self,

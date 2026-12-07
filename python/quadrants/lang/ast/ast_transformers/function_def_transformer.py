@@ -22,6 +22,7 @@ from quadrants.lang import (
     matrix,
 )
 from quadrants.lang import ops as qd_ops
+from quadrants.lang._container_aliases import _collect_container_ids
 from quadrants.lang._final.final_dataclass_fields import (
     final_field_names,
     is_final_annotation,
@@ -236,6 +237,10 @@ class FunctionDefTransformer:
 
     @staticmethod
     def _transform_as_kernel(ctx: FuncCompilePassContext, node: ast.FunctionDef, args: ast.arguments) -> None:
+        if ctx.kernel_compile_context.kernel_arg_container_ids is None:
+            ctx.kernel_compile_context.kernel_arg_container_ids = {
+                identity for py_arg in ctx.py_args for identity in _collect_container_ids(py_arg)
+            }
         assert ctx.func is not None
         assert ctx.arg_mem_spec_sigs is not None
         if node.returns is not None:

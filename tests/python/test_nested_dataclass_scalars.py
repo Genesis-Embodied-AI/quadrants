@@ -239,3 +239,84 @@ def test_dataclass_launch_cache(in_data_oriented: bool, frozen: bool, unsafe_has
     if not immutable:
         state.count = 9
     assert read(arg) == (10 if immutable else 16)
+
+
+@pytest.mark.parametrize("route", ["closure", "module", "attribute", "index", "call", "func"])
+@test_utils.test(arch=qd.cpu, offline_cache=False)
+def test_captured_dataclass_is_rejected(route: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Reject captured dataclasses before their scalar values can become compiled constants."""
+    import sys
+    from types import SimpleNamespace
+
+    @dataclass
+    class State:
+        value: int
+
+    state = State(3)
+    module = sys.modules[__name__]
+    monkeypatch.setattr(module, "captured_state", state, raising=False)
+    holder = SimpleNamespace(state=state)
+    states = (state,)
+
+    def get_state():
+        return state
+
+    @qd.func
+    def read(state: State):
+        return state.value
+
+    @qd.kernel
+    def run() -> int:
+        if qd.static(route == "closure"):
+            return state.value
+        elif qd.static(route == "module"):
+            return module.captured_state.value
+        elif qd.static(route == "attribute"):
+            return holder.state.value
+        elif qd.static(route == "index"):
+            return states[0].value
+        elif qd.static(route == "call"):
+            return get_state().value
+        else:
+            return read(state)
+
+    with pytest.raises(qd.QuadrantsSyntaxError, match="Captured Python dataclasses are unsupported"):
+        run()
+
+
+@pytest.mark.parametrize("in_data_oriented", [False, True])
+@test_utils.test(arch=qd.cpu, offline_cache=False)
+def test_kernel_dataclasses_remain_allowed_after_pruning(in_data_oriented: bool) -> None:
+    """Keep used and unused nested dataclass arguments valid through inlined calls and cached launches."""
+
+    @dataclass
+    class State:
+        value: int
+
+    @dataclass
+    class Outer:
+        used: State
+        unused: State
+
+    @qd.data_oriented
+    class DataOriented:
+        def __init__(self, outer: Outer) -> None:
+            self.outer = outer
+
+    @qd.func
+    def read(used: State, unused: State):
+        return used.value
+
+    argument_type = qd.Template if in_data_oriented else Outer
+
+    @qd.kernel
+    def run(arg: argument_type) -> int:
+        if qd.static(in_data_oriented):
+            return read(arg.outer.used, arg.outer.unused)
+        return read(arg.used, arg.unused)
+
+    outer = Outer(State(3), State(9))
+    arg = DataOriented(outer) if in_data_oriented else outer
+    assert run(arg) == 3
+    outer.used.value = 7
+    assert run(arg) == 7

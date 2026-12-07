@@ -108,6 +108,7 @@ class ASTTransformer(Builder):
         else:
             node._qd_arg_chain = None  # type: ignore[attr-defined]
         node.violates_pure, node.ptr, node.violates_pure_reason = ctx.get_var_by_name(node.id)
+        ctx.validate_dataclass_is_kernel_argument(node.ptr)
         # Dataclass fields can arrive as flattened names instead of attribute accesses.
         if (
             # Check after discovery has determined which members are used.
@@ -374,6 +375,7 @@ class ASTTransformer(Builder):
             if len(node.slice.ptr) == len(layout):
                 node.slice.ptr = [node.slice.ptr[axis] for axis in layout]
         node.ptr = impl.subscript(ctx.ast_builder, node.value.ptr, *node.slice.ptr)
+        ctx.validate_dataclass_is_kernel_argument(node.ptr)
         node.violates_pure = node.value.violates_pure
         if node.violates_pure:
             node.violates_pure_reason = node.value.violates_pure_reason
@@ -539,7 +541,9 @@ class ASTTransformer(Builder):
 
     @staticmethod
     def build_Call(ctx: FuncCompilePassContext, node: ast.Call) -> Any | None:
-        return CallTransformer.build_Call(ctx, node, build_stmt, build_stmts)
+        value = CallTransformer.build_Call(ctx, node, build_stmt, build_stmts)
+        ctx.validate_dataclass_is_kernel_argument(value)
+        return value
 
     @staticmethod
     def build_FunctionDef(ctx: FuncCompilePassContext, node: ast.FunctionDef) -> None:
@@ -884,6 +888,7 @@ class ASTTransformer(Builder):
                 pruning.mark_kernel_arg_chain_used(ctx.func.func_id, flat)
         else:
             node._qd_arg_chain = None  # type: ignore[attr-defined]
+        ctx.validate_dataclass_is_kernel_argument(node.ptr)
         return node.ptr
 
     @staticmethod
