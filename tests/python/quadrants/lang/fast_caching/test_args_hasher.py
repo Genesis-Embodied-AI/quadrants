@@ -19,7 +19,7 @@ if has_pytorch():
     import torch
 
 
-def _hash_dataclass(value: object) -> str | FastcacheSkip:
+def _build_dataclass_argument_disk_spec_sig(value: object) -> str | FastcacheSkip:
     """Supply inferred argument metadata, as kernel dispatch does before hashing."""
     meta = ArgMetadata(cached_infer_dataclass_schema(value, "state"), "state")
     return args_hasher.build_arguments_disk_spec_sig(False, [value], [meta])
@@ -317,10 +317,10 @@ def test_cache_values_unchecked() -> None:
     same = MyConfigNoCheckedSame(some_int_unchecked=6)
     diff = MyConfigNoCheckedDiff(some_int_new=3)
 
-    h_base = _hash_dataclass(base)
+    h_base = _build_dataclass_argument_disk_spec_sig(base)
     assert isinstance(h_base, str)
-    assert h_base == _hash_dataclass(same)
-    assert h_base != _hash_dataclass(diff)
+    assert h_base == _build_dataclass_argument_disk_spec_sig(same)
+    assert h_base != _build_dataclass_argument_disk_spec_sig(diff)
 
 
 @pytest.mark.needs_torch
@@ -372,7 +372,7 @@ def test_args_hasher_dataclass_with_field_child_returns_none() -> None:
 
     f = qd.field(qd.i32, shape=(4,))
     state = State(a=f)
-    h = _hash_dataclass(state)
+    h = _build_dataclass_argument_disk_spec_sig(state)
     assert isinstance(h, FastcacheSkip), f"Dataclass with ScalarField child must disable fastcache, got {h!r}"
 
 
@@ -387,7 +387,7 @@ def test_args_hasher_dataclass_with_tensor_field_child_returns_none() -> None:
     f = qd.field(qd.i32, shape=(4,))
     t = qd.Tensor(f)
     state = State(a=t)
-    h = _hash_dataclass(state)
+    h = _build_dataclass_argument_disk_spec_sig(state)
     assert isinstance(h, FastcacheSkip), f"Dataclass with Tensor-wrapped ScalarField must disable fastcache, got {h!r}"
 
 
@@ -403,7 +403,7 @@ def test_args_hasher_dataclass_with_ndarray_child_returns_hash() -> None:
     a = qd.ndarray(qd.i32, (4,))
     b = qd.ndarray(qd.f32, (4,))
     state = State(a=a, b=b)
-    h = _hash_dataclass(state)
+    h = _build_dataclass_argument_disk_spec_sig(state)
     assert isinstance(h, str), "Dataclass with ndarray children should be fast-cacheable"
 
 
@@ -422,8 +422,8 @@ def test_args_hasher_dataclass_field_none_not_collide_with_ndarray() -> None:
     nd = qd.ndarray(qd.i32, (4,))
     f = qd.field(qd.i32, shape=(4,))
 
-    h_nd = _hash_dataclass(State(a=nd))
-    h_f = _hash_dataclass(State(a=f))
+    h_nd = _build_dataclass_argument_disk_spec_sig(State(a=nd))
+    h_f = _build_dataclass_argument_disk_spec_sig(State(a=f))
 
     assert isinstance(h_nd, str)
     assert isinstance(h_f, FastcacheSkip)
