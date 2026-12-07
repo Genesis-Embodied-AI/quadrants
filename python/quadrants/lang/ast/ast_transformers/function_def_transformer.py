@@ -193,6 +193,7 @@ class FunctionDefTransformer:
                     continue
                 child = getattr(arg_value, field.name)
                 if isinstance(field.type, DeferredMemberType):
+                    # Attach the member path to the deferred error; raise only if compilation accesses this member.
                     value = field.type.bind(dotted_argument_path_from_flat_name(flat_name))
                 elif field.name in final_names:
                     # Keep the Python value so qd.static(config.field) can evaluate it at compile time.
