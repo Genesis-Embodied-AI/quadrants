@@ -1500,10 +1500,11 @@
         <span class="n">operands</span> <span class="o">=</span> <span class="p">[</span><span class="n">node</span><span class="o">.</span><span class="n">left</span><span class="o">.</span><span class="n">ptr</span><span class="p">]</span> <span class="o">+</span> <span class="p">[</span><span class="n">comparator</span><span class="o">.</span><span class="n">ptr</span> <span class="k">for</span> <span class="n">comparator</span> <span class="ow">in</span> <span class="n">node</span><span class="o">.</span><span class="n">comparators</span><span class="p">]</span>
         <span class="n">operand_nodes</span> <span class="o">=</span> <span class="p">(</span><span class="n">node</span><span class="o">.</span><span class="n">left</span><span class="p">,</span> <span class="o">*</span><span class="n">node</span><span class="o">.</span><span class="n">comparators</span><span class="p">)</span>
         <span class="n">val</span> <span class="o">=</span> <span class="kc">True</span>
+        <span class="c1"># node.ops contains one operator for x &lt; 10, two for 0 &lt; x &lt;= 10, and more for longer comparison chains.</span>
         <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">node_op</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">node</span><span class="o">.</span><span class="n">ops</span><span class="p">):</span>
             <span class="k">if</span> <span class="ow">not</span> <span class="n">ctx</span><span class="o">.</span><span class="n">is_in_static_scope</span><span class="p">()</span> <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">node_op</span><span class="p">,</span> <span class="p">(</span><span class="n">ast</span><span class="o">.</span><span class="n">Is</span><span class="p">,</span> <span class="n">ast</span><span class="o">.</span><span class="n">IsNot</span><span class="p">)):</span>
                 <span class="n">name</span> <span class="o">=</span> <span class="s2">"is"</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">node_op</span><span class="p">,</span> <span class="n">ast</span><span class="o">.</span><span class="n">Is</span><span class="p">)</span> <span class="k">else</span> <span class="s2">"is not"</span>
-                <span class="k">raise</span> <span class="n">QuadrantsSyntaxError</span><span class="p">(</span><span class="sa">f</span><span class="s1">'Operator "</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s1">" in Quadrants scope is not supported.'</span><span class="p">)</span>
+                <span class="k">raise</span> <span class="n">QuadrantsSyntaxError</span><span class="p">(</span><span class="sa">f</span><span class="s1">'Operator "</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s1">" in non-static scope is not supported.'</span><span class="p">)</span>
             <span class="n">l</span> <span class="o">=</span> <span class="n">operands</span><span class="p">[</span><span class="n">i</span><span class="p">]</span>
             <span class="n">r</span> <span class="o">=</span> <span class="n">operands</span><span class="p">[</span><span class="n">i</span> <span class="o">+</span> <span class="mi">1</span><span class="p">]</span>
             <span class="n">op</span> <span class="o">=</span> <span class="n">ops</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="nb">type</span><span class="p">(</span><span class="n">node_op</span><span class="p">))</span>
@@ -1523,15 +1524,20 @@
                     <span class="n">template_node</span> <span class="o">=</span> <span class="n">r_node</span>
                     <span class="n">template_side</span> <span class="o">=</span> <span class="s2">"right"</span>
                 <span class="k">else</span><span class="p">:</span>
-                    <span class="n">template_node</span> <span class="o">=</span> <span class="kc">None</span>
-                    <span class="n">template_side</span> <span class="o">=</span> <span class="kc">None</span>
+                    <span class="k">raise</span> <span class="n">QuadrantsSyntaxError</span><span class="p">(</span>
+                        <span class="sa">f</span><span class="s1">'Operator "</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s1">" inside `qd.static` requires comparison against literal `None`.'</span>
+                    <span class="p">)</span>
+
                 <span class="n">template_arg_names</span> <span class="o">=</span> <span class="p">{</span>
                     <span class="n">ctx</span><span class="o">.</span><span class="n">func</span><span class="o">.</span><span class="n">_declared_arg_metas</span><span class="p">[</span><span class="n">index</span><span class="p">]</span><span class="o">.</span><span class="n">name</span> <span class="k">for</span> <span class="n">index</span> <span class="ow">in</span> <span class="n">ctx</span><span class="o">.</span><span class="n">runtime_template_slot_locations</span>
                 <span class="p">}</span>
-                <span class="n">runtime_member</span> <span class="o">=</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">template_node</span><span class="p">,</span> <span class="n">ast</span><span class="o">.</span><span class="n">Attribute</span><span class="p">)</span> <span class="ow">and</span> <span class="nb">id</span><span class="p">(</span><span class="n">template_node</span><span class="o">.</span><span class="n">value</span><span class="o">.</span><span class="n">ptr</span><span class="p">)</span> <span class="ow">in</span> <span class="p">(</span>
-                    <span class="n">ctx</span><span class="o">.</span><span class="n">kernel_compile_context</span><span class="o">.</span><span class="n">current_pass</span><span class="o">.</span><span class="n">runtime_schema_by_id</span>
+                <span class="n">is_dataclass_member</span> <span class="o">=</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">template_node</span><span class="p">,</span> <span class="n">ast</span><span class="o">.</span><span class="n">Attribute</span><span class="p">)</span> <span class="ow">and</span> <span class="n">is_dataclass_instance</span><span class="p">(</span>
+                    <span class="n">template_node</span><span class="o">.</span><span class="n">value</span><span class="o">.</span><span class="n">ptr</span>
                 <span class="p">)</span>
-                <span class="k">if</span> <span class="ow">not</span> <span class="n">runtime_member</span> <span class="ow">and</span> <span class="p">(</span>
+                <span class="k">if</span> <span class="n">is_dataclass_member</span><span class="p">:</span>
+                    <span class="k">assert</span> <span class="nb">id</span><span class="p">(</span><span class="n">template_node</span><span class="o">.</span><span class="n">value</span><span class="o">.</span><span class="n">ptr</span><span class="p">)</span> <span class="ow">in</span> <span class="n">ctx</span><span class="o">.</span><span class="n">kernel_compile_context</span><span class="o">.</span><span class="n">current_pass</span><span class="o">.</span><span class="n">runtime_schema_by_id</span>
+
+                <span class="k">if</span> <span class="ow">not</span> <span class="n">is_dataclass_member</span> <span class="ow">and</span> <span class="p">(</span>
                     <span class="ow">not</span> <span class="n">ctx</span><span class="o">.</span><span class="n">is_kernel</span>
                     <span class="ow">or</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">template_node</span><span class="p">,</span> <span class="n">ast</span><span class="o">.</span><span class="n">Name</span><span class="p">)</span>
                     <span class="ow">or</span> <span class="n">template_node</span><span class="o">.</span><span class="n">id</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"__qd_"</span><span class="p">)</span>
@@ -1540,12 +1546,13 @@
                     <span class="ow">or</span> <span class="n">template_node</span><span class="o">.</span><span class="n">id</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">ctx</span><span class="o">.</span><span class="n">template_vars</span>
                 <span class="p">):</span>
                     <span class="k">raise</span> <span class="n">QuadrantsSyntaxError</span><span class="p">(</span>
-                        <span class="sa">f</span><span class="s1">'Operator "</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s1">" inside `qd.static` compares a direct kernel argument against `None`. '</span>
-                        <span class="s2">"The argument must be annotated `qd.Tensor | None`, `qd.types.Template | None`, "</span>
-                        <span class="s2">"or `qd.types.NDArray[...] | None`."</span>
+                        <span class="sa">f</span><span class="s1">'Operator "</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s1">" inside `qd.static` requires a dataclass member or a direct kernel argument '</span>
+                        <span class="s2">"compared against `None`. Direct arguments must be annotated `qd.Tensor | None`, "</span>
+                        <span class="s2">"`qd.types.Template | None`, or `qd.types.NDArray[...] | None`."</span>
                     <span class="p">)</span>
-                <span class="k">if</span> <span class="n">runtime_member</span><span class="p">:</span>
-                    <span class="k">pass</span>  <span class="c1"># The inferred member's bound value already distinguishes None from present values.</span>
+                <span class="k">if</span> <span class="n">is_dataclass_member</span><span class="p">:</span>
+                    <span class="c1"># The results in l and r are already ready to compare.</span>
+                    <span class="k">pass</span>
                 <span class="k">elif</span> <span class="n">template_side</span> <span class="o">==</span> <span class="s2">"left"</span><span class="p">:</span>
                     <span class="n">l</span> <span class="o">=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">template_vars</span><span class="p">[</span><span class="n">template_node</span><span class="o">.</span><span class="n">id</span><span class="p">]</span>
                 <span class="k">else</span><span class="p">:</span>
