@@ -259,7 +259,7 @@ class FuncCompilePassContext:
         ):
             raise QuadrantsSyntaxError(
                 "Captured Python dataclasses are unsupported. "
-                "Pass the dataclass as a kernel argument, directly or through a stored dataclass or data-oriented member."
+                "Pass the dataclass as a kernel argument, directly or indirectly."
             )
 
     def __init__(
