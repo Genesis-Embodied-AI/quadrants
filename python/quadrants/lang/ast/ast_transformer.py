@@ -19,7 +19,7 @@ from quadrants.lang import ops as qd_ops
 from quadrants.lang._name_utils import create_flat_name
 from quadrants.lang._ndrange import _Ndrange
 from quadrants.lang._runtime_typing.dataclass_in_data_oriented import (
-    reject_undiscovered_dataclass_member,
+    reject_dataclass_member_if_not_discovered,
 )
 from quadrants.lang._runtime_typing.types import DeferredMemberType
 from quadrants.lang._unpacked import _UnpackedVectorRef
@@ -834,7 +834,7 @@ class ASTTransformer(Builder):
             if lifted is not None:
                 return node.ptr
 
-            reject_undiscovered_dataclass_member(
+            reject_dataclass_member_if_not_discovered(
                 node.value.ptr,
                 node.attr,
                 node.ptr,
@@ -863,7 +863,7 @@ class ASTTransformer(Builder):
                 node.ptr = lifted
                 return node.ptr
             node.ptr = getattr(node.value.ptr, node.attr)
-            reject_undiscovered_dataclass_member(
+            reject_dataclass_member_if_not_discovered(
                 node.value.ptr,
                 node.attr,
                 node.ptr,
