@@ -19,7 +19,9 @@ from quadrants.lang.kernel_arguments import ArgMetadata
 from quadrants.lang.util import get_member_at_path
 
 if TYPE_CHECKING:
-    from quadrants.lang._fast_caching.args_hasher import LaunchArgSchemas
+    from quadrants.lang._fast_caching.args_hasher import (
+        OuterDataclassSchemasInDataOrientedArgs,
+    )
     from quadrants.lang.kernel import Kernel
 
 
@@ -55,12 +57,14 @@ def build_nested_dataclass_mem_spec_sigs(
     arg_metas: list[ArgMetadata],
     runtime_template_slot_locations: list[int],
     final_value_mem_spec_sig_by_value_id: FinalValueMemorySpecializationSignatureCache | None,
-) -> tuple[tuple[tuple[int, tuple[str, ...], Any], ...], "LaunchArgSchemas", bool]:
+) -> tuple[tuple[tuple[int, tuple[str, ...], Any], ...], "OuterDataclassSchemasInDataOrientedArgs", bool]:
     """Return nested dataclass specialization signatures, their schemas, and whether any schema has deferred errors."""
-    launch_arg_schemas = collect_dataclass_schemas_in_data_oriented_args(
+    outer_dataclass_schemas_in_data_oriented_args = collect_dataclass_schemas_in_data_oriented_args(
         py_args, arg_metas, runtime_template_slot_locations, final_value_mem_spec_sig_by_value_id
     )
-    has_deferred_errors = any(schema._qd_has_deferred_errors for _, _, schema in launch_arg_schemas)
+    has_deferred_errors = any(
+        schema._qd_has_deferred_errors for _, _, schema in outer_dataclass_schemas_in_data_oriented_args
+    )
     nested_signatures = tuple(
         (
             index,
@@ -73,6 +77,6 @@ def build_nested_dataclass_mem_spec_sigs(
                 final_value_mem_spec_sig_by_value_id,
             ),
         )
-        for index, path, schema in launch_arg_schemas
+        for index, path, schema in outer_dataclass_schemas_in_data_oriented_args
     )
-    return nested_signatures, launch_arg_schemas, has_deferred_errors
+    return nested_signatures, outer_dataclass_schemas_in_data_oriented_args, has_deferred_errors

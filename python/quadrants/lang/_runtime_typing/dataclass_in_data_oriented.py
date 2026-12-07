@@ -76,7 +76,7 @@ def collect_dataclass_schemas_in_data_oriented_args(
 ) -> list[tuple[int, tuple[str, ...], type[RuntimeDataclassSchema]]]:
     """Collect inferred schemas for dataclasses reached through data-oriented arguments."""
     # Schemas for this launch, paired with argument indices and member paths.
-    launch_arg_schemas: list[tuple[int, tuple[str, ...], type[RuntimeDataclassSchema]]] = []
+    outer_dataclass_schemas_in_data_oriented_args: list[tuple[int, tuple[str, ...], type[RuntimeDataclassSchema]]] = []
     for index in template_slots:
         py_arg = args[index]
         if not is_data_oriented(py_arg):
@@ -92,8 +92,8 @@ def collect_dataclass_schemas_in_data_oriented_args(
                 ".".join((arg_metas[index].name, *path)),
                 final_value_mem_spec_sig_by_value_id=final_value_mem_spec_sig_by_value_id,
             )
-            launch_arg_schemas.append((index, path, schema))
-    return launch_arg_schemas
+            outer_dataclass_schemas_in_data_oriented_args.append((index, path, schema))
+    return outer_dataclass_schemas_in_data_oriented_args
 
 
 def reject_undiscovered_dataclass_member(

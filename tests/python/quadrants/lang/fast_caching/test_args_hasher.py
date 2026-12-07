@@ -502,10 +502,14 @@ def test_discovered_schemas_follow_argument_indices_and_member_paths() -> None:
     metas = [ArgMetadata(qd.Template, "first"), ArgMetadata(qd.Template, "second")]
     schemas = collect_dataclass_schemas_in_data_oriented_args(data_oriented_args, metas, [0, 1])
     assert isinstance(args_hasher.build_arguments_disk_spec_sig(False, data_oriented_args, metas), FastcacheSkip)
-    expected = args_hasher.build_arguments_disk_spec_sig(False, data_oriented_args, metas, launch_arg_schemas=schemas)
+    expected = args_hasher.build_arguments_disk_spec_sig(
+        False, data_oriented_args, metas, outer_dataclass_schemas_in_data_oriented_args=schemas
+    )
     assert isinstance(expected, str)
     assert (
-        args_hasher.build_arguments_disk_spec_sig(False, data_oriented_args, metas, launch_arg_schemas=schemas)
+        args_hasher.build_arguments_disk_spec_sig(
+            False, data_oriented_args, metas, outer_dataclass_schemas_in_data_oriented_args=schemas
+        )
         == expected
     )
 
@@ -513,7 +517,7 @@ def test_discovered_schemas_follow_argument_indices_and_member_paths() -> None:
     replacement_schemas = collect_dataclass_schemas_in_data_oriented_args(data_oriented_args, metas, [0, 1])
     assert (
         args_hasher.build_arguments_disk_spec_sig(
-            False, data_oriented_args, metas, launch_arg_schemas=replacement_schemas
+            False, data_oriented_args, metas, outer_dataclass_schemas_in_data_oriented_args=replacement_schemas
         )
         != expected
     )

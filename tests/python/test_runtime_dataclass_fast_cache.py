@@ -193,7 +193,7 @@ def test_dataclass_in_data_oriented_mapper_cache(frozen: bool, monkeypatch: pyte
     state = State(3, set())
     container = Container(state)
     assert read(container) == 3
-    schemas = read._primal._current_launch.launch_arg_schemas
+    schemas = read._primal._current_launch.outer_dataclass_schemas_in_data_oriented_args
     assert schemas
 
     if frozen:
@@ -205,7 +205,7 @@ def test_dataclass_in_data_oriented_mapper_cache(frozen: bool, monkeypatch: pyte
             specialization_signatures, "collect_dataclass_schemas_in_data_oriented_args", reject_collection
         )
         assert read(container) == 3
-        assert read._primal._current_launch.launch_arg_schemas is schemas
+        assert read._primal._current_launch.outer_dataclass_schemas_in_data_oriented_args is schemas
     else:
         state.value = 4.5
         assert read(container) == 4.5

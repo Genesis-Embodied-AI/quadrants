@@ -278,7 +278,7 @@ class FunctionDefTransformer:
         ctx.kernel_compile_context.current_pass.register_runtime_dataclass_schemas(
             ctx.py_args,
             runtime_arg_metas,
-            ctx.kernel_compile_context.current_kernel._current_launch.launch_arg_schemas,
+            ctx.kernel_compile_context.current_kernel._current_launch.outer_dataclass_schemas_in_data_oriented_args,
         )
         scalar_members, dataclass_members = collect_runtime_members_from_data_oriented_args(
             ctx.py_args, runtime_arg_metas

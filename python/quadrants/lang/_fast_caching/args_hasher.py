@@ -45,7 +45,7 @@ g_disk_spec_sig_time = 0
 g_num_ignored_calls = 0
 
 
-LaunchArgSchemas: TypeAlias = Sequence[tuple[int, tuple[str, ...], type[RuntimeDataclassSchema]]]
+OuterDataclassSchemasInDataOrientedArgs: TypeAlias = Sequence[tuple[int, tuple[str, ...], type[RuntimeDataclassSchema]]]
 LaunchArgSchemaByIndexAndPath: TypeAlias = Mapping[tuple[str, ...], type[RuntimeDataclassSchema]]
 
 
@@ -470,7 +470,7 @@ def build_arguments_disk_spec_sig(
     args: Sequence[Any],
     arg_metas: Sequence[ArgMetadata | None],
     pruning_paths: set[str] | None = None,
-    launch_arg_schemas: LaunchArgSchemas = (),
+    outer_dataclass_schemas_in_data_oriented_args: OuterDataclassSchemasInDataOrientedArgs = (),
 ) -> str | FastcacheSkip:
     """Return the args hash string, or a ``FastcacheSkip`` explaining why hashing failed.
 
@@ -482,7 +482,9 @@ def build_arguments_disk_spec_sig(
     _should_warn = False
     g_num_calls += 1
     g_num_args += len(args)
-    launch_arg_schema_by_index_and_path = {(str(index), *path): schema for index, path, schema in launch_arg_schemas}
+    launch_arg_schema_by_index_and_path = {
+        (str(index), *path): schema for index, path, schema in outer_dataclass_schemas_in_data_oriented_args
+    }
     arg_disk_spec_sigs = [repr(get_container_alias_key(args))]
     if len(args) != len(arg_metas):
         raise RuntimeError(

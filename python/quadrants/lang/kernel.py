@@ -517,7 +517,7 @@ class Kernel(FuncBase):
                 args,
                 self._current_launch.runtime_arg_metas,
                 pruning_paths,
-                launch_arg_schemas=self._current_launch.launch_arg_schemas,
+                outer_dataclass_schemas_in_data_oriented_args=self._current_launch.outer_dataclass_schemas_in_data_oriented_args,
             )
             if pruned_args_disk_spec_sig is None:
                 # Recognised-but-unsupported tensor-like (Field / MatrixField): leaving ``fast_checksum`` None keeps any
@@ -713,7 +713,7 @@ class Kernel(FuncBase):
             raise_on_templated_floats=self._current_launch.raise_on_templated_floats,
             py_args=py_args,
             arg_metas=self._current_launch.runtime_arg_metas,
-            launch_arg_schemas=self._current_launch.launch_arg_schemas,
+            outer_dataclass_schemas_in_data_oriented_args=self._current_launch.outer_dataclass_schemas_in_data_oriented_args,
         )
         # Assigned even when ``generated`` is False: that is also how a re-keyed L2 entry comes back.
         self._current_launch.fast_checksum = new_fast_checksum

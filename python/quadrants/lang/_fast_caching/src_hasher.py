@@ -168,13 +168,13 @@ def build_pruned_args_disk_spec_sig(
     args: Sequence[Any],
     arg_metas: Sequence[ArgMetadata],
     pruning_paths: set[str] | None,
-    launch_arg_schemas: args_hasher.LaunchArgSchemas = (),
+    outer_dataclass_schemas_in_data_oriented_args: args_hasher.OuterDataclassSchemasInDataOrientedArgs = (),
 ) -> str | None:
     """Compute the args hash narrowed by ``pruning_paths`` (or wide if ``pruning_paths is None``), or ``None`` if an
     unsupported type forces fastcache off for this call.
     """
     args_disk_spec_sig = args_hasher.build_arguments_disk_spec_sig(
-        raise_on_templated_floats, args, arg_metas, pruning_paths, launch_arg_schemas
+        raise_on_templated_floats, args, arg_metas, pruning_paths, outer_dataclass_schemas_in_data_oriented_args
     )
     if isinstance(args_disk_spec_sig, FastcacheSkip):
         if args_disk_spec_sig is FastcacheSkip.WARN:
@@ -242,7 +242,7 @@ def persist_l1_and_set_l2_key(
     raise_on_templated_floats: bool,
     py_args: tuple[Any, ...],
     arg_metas: Sequence[ArgMetadata],
-    launch_arg_schemas: args_hasher.LaunchArgSchemas = (),
+    outer_dataclass_schemas_in_data_oriented_args: args_hasher.OuterDataclassSchemasInDataOrientedArgs = (),
 ) -> tuple[str | None, bool]:
     """After a successful materialize, persist L1 (if missing or incomplete) and derive the L2 key.
 
@@ -294,7 +294,7 @@ def persist_l1_and_set_l2_key(
             py_args,
             arg_metas,
             key_paths,
-            launch_arg_schemas,
+            outer_dataclass_schemas_in_data_oriented_args,
         )
         if pruned_args_disk_spec_sig is not None:
             return make_full_cache_key(l1_key, pruned_args_disk_spec_sig), not had_checksum

@@ -33,9 +33,14 @@ def test_nested_dataclass_hash_ignores_declared_child_type() -> None:
 
     data_oriented_args = (DataOriented(),)
     metas = [ArgMetadata(qd.Template, "data_oriented_obj")]
-    launch_arg_schemas = collect_dataclass_schemas_in_data_oriented_args(data_oriented_args, metas, [0])
+    outer_dataclass_schemas_in_data_oriented_args = collect_dataclass_schemas_in_data_oriented_args(
+        data_oriented_args, metas, [0]
+    )
     result = args_hasher.build_arguments_disk_spec_sig(
-        False, data_oriented_args, metas, launch_arg_schemas=launch_arg_schemas
+        False,
+        data_oriented_args,
+        metas,
+        outer_dataclass_schemas_in_data_oriented_args=outer_dataclass_schemas_in_data_oriented_args,
     )
     assert isinstance(result, str)
 

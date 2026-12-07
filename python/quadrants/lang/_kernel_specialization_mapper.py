@@ -172,7 +172,9 @@ class KernelSpecializationMapper:
                 assert kernel is not None
                 kernel._current_launch.runtime_arg_metas = mapper_current_launch.runtime_arg_metas
                 kernel._current_launch.has_deferred_errors = mapper_current_launch.has_deferred_errors
-                kernel._current_launch.launch_arg_schemas = mapper_current_launch.launch_arg_schemas
+                kernel._current_launch.outer_dataclass_schemas_in_data_oriented_args = (
+                    mapper_current_launch.outer_dataclass_schemas_in_data_oriented_args
+                )
                 kernel._current_launch.runtime_template_slot_locations = (
                     mapper_current_launch.runtime_template_slot_locations
                 )
@@ -194,22 +196,32 @@ class KernelSpecializationMapper:
                 self._args_have_final_fields = args_have_final_fields
             cache_disabled = args_have_final_fields
 
-        nested_signatures, launch_arg_schemas, has_deferred_errors = build_nested_dataclass_mem_spec_sigs(
-            raise_on_templated_floats,
-            args,
-            arg_metas,
-            runtime_template_slot_locations,
-            final_value_mem_spec_sig_by_value_id,
+        nested_signatures, outer_dataclass_schemas_in_data_oriented_args, has_deferred_errors = (
+            build_nested_dataclass_mem_spec_sigs(
+                raise_on_templated_floats,
+                args,
+                arg_metas,
+                runtime_template_slot_locations,
+                final_value_mem_spec_sig_by_value_id,
+            )
         )
         # Reuse nested schemas only when their member types need no checks between launches.
-        cache_disabled |= any(schema._qd_needs_member_check for _, _, schema in launch_arg_schemas)
+        cache_disabled |= any(
+            schema._qd_needs_member_check for _, _, schema in outer_dataclass_schemas_in_data_oriented_args
+        )
         if self.is_kernel:
             assert kernel is not None
-            kernel._current_launch.launch_arg_schemas = launch_arg_schemas
+            kernel._current_launch.outer_dataclass_schemas_in_data_oriented_args = (
+                outer_dataclass_schemas_in_data_oriented_args
+            )
             kernel._current_launch.has_deferred_errors |= has_deferred_errors
             has_deferred_errors = kernel._current_launch.has_deferred_errors
         self.mapper_current_launch = mapper_current_launch = KernelSpecializationLaunchContext(
-            arg_metas, runtime_template_slot_locations, cache_disabled, has_deferred_errors, launch_arg_schemas
+            arg_metas,
+            runtime_template_slot_locations,
+            cache_disabled,
+            has_deferred_errors,
+            outer_dataclass_schemas_in_data_oriented_args,
         )
         specialization_signature = (
             self._build_argument_mem_spec_sigs(raise_on_templated_floats, args, final_value_mem_spec_sig_by_value_id)

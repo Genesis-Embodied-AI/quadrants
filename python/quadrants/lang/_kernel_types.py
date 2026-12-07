@@ -6,7 +6,9 @@ from quadrants.types.enums import AutodiffMode
 
 if TYPE_CHECKING:
     from quadrants._lib.core.quadrants_python import CompiledKernelData
-    from quadrants.lang._fast_caching.args_hasher import LaunchArgSchemas
+    from quadrants.lang._fast_caching.args_hasher import (
+        OuterDataclassSchemasInDataOrientedArgs,
+    )
     from quadrants.lang.kernel_arguments import ArgMetadata
 
 
@@ -59,7 +61,7 @@ class KernelSpecializationLaunchContext(NamedTuple):
     runtime_template_slot_locations: list[int]
     mapping_cache_disabled: bool
     has_deferred_errors: bool
-    launch_arg_schemas: "LaunchArgSchemas"
+    outer_dataclass_schemas_in_data_oriented_args: "OuterDataclassSchemasInDataOrientedArgs"
 
 
 @dataclass(slots=True)
@@ -72,7 +74,7 @@ class KernelLaunchContext:
     runtime_arg_metas: list["ArgMetadata"] = field(default_factory=list)
     runtime_template_slot_locations: list[int] = field(default_factory=list)
     raise_on_templated_floats: bool = False
-    launch_arg_schemas: "LaunchArgSchemas" = ()
+    outer_dataclass_schemas_in_data_oriented_args: "OuterDataclassSchemasInDataOrientedArgs" = ()
     has_deferred_errors: bool = False
     l1_key: str | None = None
     pruning_paths_from_l1: set[str] | None = None
