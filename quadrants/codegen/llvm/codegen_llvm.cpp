@@ -1326,21 +1326,30 @@ llvm::Value *TaskCodeGenLLVM::integral_type_atomic(AtomicOpStmt *stmt) {
     return nullptr;
   }
 
+  // LLVM has no atomics on 1-bit integers: widen the operand to u8, then narrow the returned old value back (no-op for
+  // other widths).
+  auto *val = llvm_val[stmt->val];
+  auto *val_type = val->getType();
+  if (val_type->isIntegerTy(1)) {
+    val = builder->CreateZExt(val, tlctx->get_data_type(PrimitiveType::u8));
+  }
   // Atomic operators not supported by LLVM, we implement them using CAS
   if (stmt->op_type == AtomicOpType::mul) {
-    return atomic_op_using_cas(
-        llvm_val[stmt->dest], llvm_val[stmt->val], [&](auto v1, auto v2) { return builder->CreateMul(v1, v2); },
-        stmt->val->ret_type);
+    llvm::Value *old = atomic_op_using_cas(
+        llvm_val[stmt->dest], val, [&](auto v1, auto v2) { return builder->CreateMul(v1, v2); }, stmt->val->ret_type);
+    return builder->CreateZExtOrTrunc(old, val_type);
   }
   // Atomic compare-and-swap: lowers to a single LLVM cmpxchg. The instruction returns a {value, success}
   // struct; we project field 0 (the loaded prior value), matching CUDA atomicCAS / SPIR-V OpAtomicCompareExchange.
   // The user recovers success with `(returned == expected)`.
   if (stmt->op_type == AtomicOpType::cas) {
     QD_ASSERT(stmt->expected != nullptr);
-    auto cmpxchg = builder->CreateAtomicCmpXchg(llvm_val[stmt->dest], llvm_val[stmt->expected], llvm_val[stmt->val],
-                                                llvm::MaybeAlign(0), kernel_atomic_ordering(current_arch()),
-                                                kernel_atomic_ordering(current_arch()));
-    return builder->CreateExtractValue(cmpxchg, 0);
+    auto *expected = builder->CreateZExtOrTrunc(llvm_val[stmt->expected], val->getType());
+    auto cmpxchg =
+        builder->CreateAtomicCmpXchg(llvm_val[stmt->dest], expected, val, llvm::MaybeAlign(0),
+                                     kernel_atomic_ordering(current_arch()), kernel_atomic_ordering(current_arch()));
+    llvm::Value *old = builder->CreateExtractValue(cmpxchg, 0);
+    return builder->CreateZExtOrTrunc(old, val_type);
   }
   // Atomic operators supported by LLVM
   std::unordered_map<AtomicOpType, llvm::AtomicRMWInst::BinOp> bin_op;
@@ -1357,9 +1366,10 @@ llvm::Value *TaskCodeGenLLVM::integral_type_atomic(AtomicOpStmt *stmt) {
   bin_op[AtomicOpType::bit_xor] = llvm::AtomicRMWInst::BinOp::Xor;
   bin_op[AtomicOpType::xchg] = llvm::AtomicRMWInst::BinOp::Xchg;
   QD_ASSERT(bin_op.find(stmt->op_type) != bin_op.end());
-  return builder->CreateAtomicRMW(bin_op.at(stmt->op_type), llvm_val[stmt->dest], llvm_val[stmt->val],
-                                  llvm::MaybeAlign(0), kernel_atomic_ordering(current_arch()),
-                                  kernel_atomic_syncscope(llvm_context, current_arch()));
+  llvm::Value *old = builder->CreateAtomicRMW(bin_op.at(stmt->op_type), llvm_val[stmt->dest], val, llvm::MaybeAlign(0),
+                                              kernel_atomic_ordering(current_arch()),
+                                              kernel_atomic_syncscope(llvm_context, current_arch()));
+  return builder->CreateZExtOrTrunc(old, val_type);
 }
 
 llvm::Value *TaskCodeGenLLVM::atomic_op_using_cas(llvm::Value *dest,
