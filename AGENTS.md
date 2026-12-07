@@ -7,6 +7,8 @@ Instructions for AI coding agents and AI code-review agents working in this repo
 - Wrap lines at 120 columns. Do not wrap lines in `.md` files.
 - Add a blank line after a `return` statement or a statement that raises an exception.
 - Add parameter and return type annotations to all function and method declarations.
+- Do not use double backticks. Single backticks are allowed.
+- Use only ASCII characters.
 
 ## Follow the pull request template
 
@@ -17,7 +19,7 @@ Before creating or updating a pull request, read `.github/pull_request_template.
 In order to reduce the risk of changes, changes should minimize the "contact area" between new code and existing code where possible. This applies especially to new and experimental features.
 
 - Ideally, a new feature should be added in new files as much as possible, and modifications to existing code kept to a minimum.
-- When there is a choice of two ways to implement a new feature, and one is more integrated and one is more partitioned, choose the more partitioned one — the one with the minimum contact area with existing code.
+- When there is a choice of two ways to implement a new feature, and one is more integrated and one is more partitioned, choose the more partitioned one - the one with the minimum contact area with existing code.
 - When existing code must be touched, keep the diff small and localized.
 
 Code-review agents: flag PRs that unnecessarily expand the contact area with existing code when a more partitioned alternative is feasible.
