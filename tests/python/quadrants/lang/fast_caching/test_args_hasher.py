@@ -526,7 +526,9 @@ def test_discovered_schemas_follow_argument_indices_and_member_paths() -> None:
 
 @test_utils.test()
 def test_dataclass_without_schema_skips_fastcache() -> None:
-    """Missing schemas must fail closed for direct arguments and property results."""
+    """Skip fastcache when a direct dataclass's schema is deliberately omitted or a property returns an undiscovered
+    dataclass. Neither case should produce a disk specialization signature.
+    """
 
     @dataclasses.dataclass
     class State:
