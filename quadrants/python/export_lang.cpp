@@ -510,8 +510,7 @@ void export_lang(nb::module_ &m) {
                          "SparseMatrix only supports CPU and CUDA for now.");
              if (arch_is_cpu(program->compile_config().arch))
                return make_sparse_matrix(n, m, dtype, storage_format);
-             else
-               return make_cu_sparse_matrix(n, m, dtype);
+             return make_cu_sparse_matrix(n, m, dtype);
            })
       .def("make_sparse_matrix_from_ndarray",
            [](Program *program, SparseMatrix &sm, const Ndarray &ndarray) {
@@ -1169,6 +1168,7 @@ void export_lang(nb::module_ &m) {
       .def(nb::init<>())
       .def(nb::init<int, int, DataType>(), nb::arg("rows"), nb::arg("cols"), nb::arg("dt") = PrimitiveType::f32)
       .def(nb::init<SparseMatrix &>())
+      .def("to_csr", &SparseMatrix::to_csr)
       .def("to_string", &SparseMatrix::to_string)
       .def("get_element", &SparseMatrix::get_element<float32>)
       .def("set_element", &SparseMatrix::set_element<float32>)
@@ -1206,6 +1206,28 @@ void export_lang(nb::module_ &m) {
   nb::class_<CuSparseMatrix, SparseMatrix>(m, "CuSparseMatrix")
       .def(nb::init<int, int, DataType>())
       .def(nb::init<const CuSparseMatrix &>())
+      .def("get_nnz", &CuSparseMatrix::get_nnz)
+      .def(
+          "kernel_array",
+          [](CuSparseMatrix &matrix, Program *program, int component) {
+            QD_ASSERT(program->compile_config().arch == Arch::cuda);
+            void *ptr = nullptr;
+            int count = matrix.get_nnz();
+            DataType dtype = PrimitiveType::i32;
+            if (component == 0) {
+              ptr = matrix.get_row_ptr();
+              count = matrix.num_rows() + 1;
+            } else if (component == 1) {
+              ptr = matrix.get_col_ind();
+            } else {
+              QD_ASSERT(component == 2);
+              ptr = matrix.get_val_ptr();
+              dtype = matrix.get_data_type();
+            }
+            QD_ASSERT(ptr != nullptr && count > 0);
+            return program->create_ndarray_view(ptr, dtype, {count});
+          },
+          nb::rv_policy::reference)
       .def("spmv", &CuSparseMatrix::nd_spmv)
       .def(nb::self + nb::self)
       .def(nb::self - nb::self)

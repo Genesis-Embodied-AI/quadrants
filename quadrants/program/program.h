@@ -329,6 +329,8 @@ class QD_DLL_EXPORT Program {
   std::pair<const StructType *, size_t> get_struct_type_with_data_layout(const StructType *old_ty,
                                                                          const std::string &layout);
 
+  Ndarray *create_ndarray_view(void *device_ptr, DataType type, const std::vector<int> &shape);
+
   void delete_ndarray(Ndarray *ndarray);
 
   intptr_t get_ndarray_data_ptr_as_int(const Ndarray *ndarray);
