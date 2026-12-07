@@ -100,7 +100,7 @@ class Func(FuncBase):
         assert self.is_real_function
         non_template_args = []
         dbg_info = _qd_core.DebugInfo(impl.get_runtime().get_current_src_info())
-        for i, kernel_arg in enumerate(self._arg_metas):
+        for i, kernel_arg in enumerate(self._declared_arg_metas):
             anno = kernel_arg.annotation
             if anno is not Template and type(anno) is not template:
                 if id(anno) in primitive_types.type_ids:

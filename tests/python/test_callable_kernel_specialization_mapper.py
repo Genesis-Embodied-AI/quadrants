@@ -18,7 +18,7 @@ def test_callable_kernel_specialization_mapper():
             ArgMetadata(qd.Template, qd.Template),
             ArgMetadata(qd.Template, qd.Template),
         ),
-        template_slot_locations=(0, 1, 2),
+        declared_template_slot_locations=(0, 1, 2),
     )
     assert mapper.build_kernel_mem_spec_sig(False, (0, 0, 0))[0] == 0
     assert mapper.build_kernel_mem_spec_sig(False, (0, 1, 0))[0] == 1
