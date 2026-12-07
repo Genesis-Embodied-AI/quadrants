@@ -258,7 +258,7 @@ class FuncCompilePassContext:
             and id(py_obj) not in self.kernel_compile_context.current_pass.runtime_schema_by_id
         ):
             raise QuadrantsSyntaxError(
-                "Captured Python dataclasses are unsupported: their values can become stale compiled constants. "
+                "Captured Python dataclasses are unsupported. "
                 "Pass the dataclass as a kernel argument, directly or through a stored dataclass or data-oriented member."
             )
 
