@@ -117,8 +117,8 @@ def test_nested_dataclass_used_invalid_member_reports_path() -> None:
 
 
 @test_utils.test()
-def test_nested_dataclass_offline_cache(tmp_path: Path) -> None:
-    """Disk-cache reuse must bind current nested scalar values and retain Final specialization."""
+def test_fastcache_reuse_for_dataclass_in_data_oriented_argument(tmp_path: Path) -> None:
+    """Check fastcache reuse for a dataclass stored inside a data-oriented argument."""
 
     @dataclass(frozen=True)
     class State:
