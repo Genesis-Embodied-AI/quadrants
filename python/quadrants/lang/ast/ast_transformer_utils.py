@@ -273,9 +273,11 @@ class FuncCompilePassContext:
 
     def validate_dataclass_is_kernel_argument(self, py_obj: Any) -> None:
         """Reject captured dataclass classes and instances."""
-        if (is_dataclass_instance(py_obj) or (isinstance(py_obj, type) and dataclasses.is_dataclass(py_obj))) and id(
-            py_obj
-        ) not in self.kernel_compile_context.current_pass.runtime_schema_by_id:
+        is_dataclass_class = isinstance(py_obj, type) and dataclasses.is_dataclass(py_obj)
+        if not is_dataclass_instance(py_obj) and not is_dataclass_class:
+            return
+
+        if id(py_obj) not in self.kernel_compile_context.current_pass.runtime_schema_by_id:
             raise QuadrantsSyntaxError(
                 "Captured Python dataclasses are unsupported. "
                 "Pass the dataclass as a kernel argument, directly or indirectly."
