@@ -15,8 +15,8 @@ from tests.helpers import test_utils
 
 
 @test_utils.test()
-def test_nested_dataclass_hash_ignores_declared_child_type() -> None:
-    """An unused annotation must not invent a nested Final constraint in the disk-cache key."""
+def test_dataclass_disk_spec_sig_ignores_final_fields_in_unused_type_annotation() -> None:
+    """Check that an integer member produces a disk signature despite an annotation naming a dataclass with Final fields."""
 
     @dataclass(frozen=True)
     class Declared:
