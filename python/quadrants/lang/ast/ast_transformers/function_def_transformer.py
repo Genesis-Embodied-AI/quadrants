@@ -432,7 +432,9 @@ class FunctionDefTransformer:
         # args-hasher never sees the value and configurations that differ only there collide in the fastcache key.
         ctx.fn_param_names.add(argument_name)
         if isinstance(argument_type, DeferredMemberType):
-            # Captured Python dataclasses enter inlined calls before any kernel-argument binding exists.
+            # Reuse an existing deferred error to preserve its original member path; otherwise attach the parameter
+            # name. Dataclasses captured from Python scope can reach this point without kernel-argument bindings.
+            # Store the error under the function parameter's name; raise only if compilation accesses that parameter.
             binding = (
                 data
                 if isinstance(data, DeferredMemberError)
