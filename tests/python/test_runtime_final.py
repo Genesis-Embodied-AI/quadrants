@@ -421,10 +421,15 @@ def test_kernel_rejects_final_beneath_mutable_ancestor(nested: bool) -> None:
         pytest.param(False, False, False, id="mutable-without-final"),
     ],
 )
-def test_final_declarations_accept_valid_ancestor_configurations(
+def test_dataclass_ancestor_validation_accepts_valid_configurations(
     frozen: bool, unsafe_hash: bool, has_final: bool
 ) -> None:
-    """Check that Final validation accepts frozen or unsafe_hash ancestors and mutable dataclass trees without Final."""
+    """Check that declaration validation accepts these dataclass trees:
+
+    - A frozen ancestor containing a child with a Final field.
+    - An unsafe_hash ancestor containing a child with a Final field.
+    - Mutable ancestors and children with no Final fields.
+    """
     from quadrants.lang._final.final_dataclass_fields import final_field_names
 
     @dataclass(frozen=has_final)
