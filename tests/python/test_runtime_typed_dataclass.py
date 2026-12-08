@@ -44,7 +44,7 @@ def test_runtime_dataclass_default_requires_explicit_argument(annotation_kind: s
         return target(state) + target(state=state)
 
     with pytest.raises(
-        qd.QuadrantsRuntimeTypeError,
+        qd.QuadrantsTypeError,
         match="Omitted dataclass defaults are not supported in @qd.func. Pass 'state' explicitly.",
     ):
         omitted()
@@ -71,7 +71,7 @@ def test_dataclass_annotation_rejects_none_default(annotation_kind: str) -> None
     def run() -> qd.i32:
         return read()
 
-    with pytest.raises(qd.QuadrantsRuntimeTypeError, match="requires a Python dataclass instance, got NoneType"):
+    with pytest.raises(qd.QuadrantsTypeError, match="requires a Python dataclass instance, got NoneType"):
         run()
 
 
@@ -301,7 +301,7 @@ def test_runtime_bad_inputs(annotation_kind: str) -> None:
 
     with pytest.raises(qd.QuadrantsRuntimeTypeError, match="Argument 'state' requires a Python dataclass instance"):
         read(1)
-    with pytest.raises(qd.QuadrantsRuntimeTypeError, match="Argument 'state' requires a Python dataclass instance"):
+    with pytest.raises(qd.QuadrantsTypeError, match="Argument 'state' requires a Python dataclass instance"):
         invalid_func_argument()
     with pytest.raises(Exception, match="state.value.*unsupported runtime type"):
         read(State(object()))
