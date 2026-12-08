@@ -1,5 +1,4 @@
 import enum
-import json
 import os
 import subprocess
 import sys
@@ -19,13 +18,14 @@ from tests.helpers import test_utils
 class _FastcacheArgs(BaseModel):
     model_config = ConfigDict(strict=True, extra="forbid")
 
+    # None requires fastcache to be skipped; otherwise expect a hit or a miss.
+    expect_hit: bool | None
+
 
 _Args = TypeVar("_Args", bound=_FastcacheArgs)
 
 
-def _check_fastcache_in_fresh_process(
-    tmp_path: Path, child: Callable[[_Args], Any], arguments: _Args, expect_hit: bool | None
-) -> None:
+def _check_fastcache_in_fresh_process(tmp_path: Path, child: Callable[[_Args], Any], arguments: _Args) -> None:
     """Run one kernel launch in a fresh process using this test's shared disk-cache directory."""
     env = os.environ.copy()
     env["PYTHONPATH"] = os.pathsep.join(str(Path(path or ".").resolve()) for path in sys.path)
@@ -38,7 +38,6 @@ def _check_fastcache_in_fresh_process(
             str(tmp_path),
             qd.lang.impl.current_cfg().arch.name,
             arguments.model_dump_json(),
-            json.dumps(expect_hit),
         ],
         env=env,
         capture_output=True,
@@ -76,8 +75,7 @@ def test_unused_deferred_members_allow_fastcache_reuse(tmp_path: Path) -> None:
         _check_fastcache_in_fresh_process(
             tmp_path,
             unused_deferred_members_allow_fastcache_reuse_child,
-            UnusedDeferredMembersAllowFastcacheReuseArgs(initial_value=initial_value),
-            expect_hit,
+            UnusedDeferredMembersAllowFastcacheReuseArgs(initial_value=initial_value, expect_hit=expect_hit),
         )
 
 
@@ -124,9 +122,11 @@ def test_nested_dataclass_aliases_allow_fastcache_reuse(num_alias_reads: int, tm
             tmp_path,
             nested_dataclass_aliases_allow_fastcache_reuse_child,
             NestedDataclassAliasesAllowFastcacheReuseArgs(
-                num_alias_reads=num_alias_reads, shared_value=shared_value, independent_value=independent_value
+                num_alias_reads=num_alias_reads,
+                shared_value=shared_value,
+                independent_value=independent_value,
+                expect_hit=expect_hit,
             ),
-            expect_hit,
         )
 
 
@@ -164,8 +164,7 @@ def test_nested_dataclass_alias_uses_distinct_fastcache_entry(tmp_path: Path) ->
         _check_fastcache_in_fresh_process(
             tmp_path,
             nested_dataclass_alias_uses_distinct_fastcache_entry_child,
-            NestedDataclassAliasUsesDistinctFastcacheEntryArgs(aliased=aliased),
-            expect_hit,
+            NestedDataclassAliasUsesDistinctFastcacheEntryArgs(aliased=aliased, expect_hit=expect_hit),
         )
 
 
@@ -228,9 +227,8 @@ def test_fastcache_distinguishes_dataclass_scalar_types_and_final_values(
             tmp_path,
             fastcache_distinguishes_dataclass_scalar_types_and_final_values_child,
             FastcacheDistinguishesDataclassScalarTypesAndFinalValuesArgs(
-                in_data_oriented=in_data_oriented, bias=bias, value=value
+                in_data_oriented=in_data_oriented, bias=bias, value=value, expect_hit=expect_hit
             ),
-            expect_hit,
         )
 
 
@@ -267,8 +265,9 @@ def test_unused_runtime_deferred_members_allow_fastcache_reuse(tmp_path: Path) -
             _check_fastcache_in_fresh_process(
                 tmp_path,
                 unused_runtime_deferred_members_allow_fastcache_reuse_child,
-                UnusedRuntimeDeferredMembersAllowFastcacheReuseArgs(bias=bias, unsupported=unsupported),
-                expect_hit,
+                UnusedRuntimeDeferredMembersAllowFastcacheReuseArgs(
+                    bias=bias, unsupported=unsupported, expect_hit=expect_hit
+                ),
             )
 
 
@@ -312,8 +311,9 @@ def test_fastcache_distinguishes_dataclass_final_values(tmp_path: Path, in_data_
         _check_fastcache_in_fresh_process(
             tmp_path,
             fastcache_distinguishes_dataclass_final_values_child,
-            FastcacheDistinguishesDataclassFinalValuesArgs(in_data_oriented=in_data_oriented, count=count),
-            expect_hit,
+            FastcacheDistinguishesDataclassFinalValuesArgs(
+                in_data_oriented=in_data_oriented, count=count, expect_hit=expect_hit
+            ),
         )
 
 
@@ -359,9 +359,8 @@ def test_fastcache_distinguishes_dataclass_integer_types(tmp_path: Path, in_data
             tmp_path,
             fastcache_distinguishes_dataclass_integer_types_child,
             FastcacheDistinguishesDataclassIntegerTypesArgs(
-                in_data_oriented=in_data_oriented, use_i64=use_i64, value=value
+                in_data_oriented=in_data_oriented, use_i64=use_i64, value=value, expect_hit=expect_hit
             ),
-            expect_hit,
         )
 
 
@@ -400,25 +399,25 @@ def test_final_enum_fastcache_requires_module_scope(tmp_path: Path, module_scope
         _check_fastcache_in_fresh_process(
             tmp_path,
             final_enum_fastcache_requires_module_scope_child,
-            FinalEnumFastcacheRequiresModuleScopeArgs(module_scope=module_scope),
-            expect_hit if module_scope else None,
+            FinalEnumFastcacheRequiresModuleScopeArgs(
+                module_scope=module_scope, expect_hit=expect_hit if module_scope else None
+            ),
         )
 
 
 if __name__ == "__main__":
-    scenario, cache_path, arch, arguments, expect_hit = sys.argv[1:]
+    scenario, cache_path, arch, arguments = sys.argv[1:]
     qd.init(arch=getattr(qd, arch), offline_cache=True, offline_cache_file_path=cache_path, src_ll_cache=True)
     child = globals()[scenario]
     argument_type = get_type_hints(child)["args"]
     args = argument_type.model_validate_json(arguments)
     kernel = child(args)
     observations = kernel._primal.src_ll_cache_observations
-    expected_hit = json.loads(expect_hit)
-    if expected_hit is None:
+    if args.expect_hit is None:
         assert not observations.cache_key_generated, observations
         assert not observations.cache_loaded, observations
         assert not observations.cache_stored, observations
     else:
         assert observations.cache_key_generated, observations
-        assert observations.cache_loaded == expected_hit, observations
+        assert observations.cache_loaded == args.expect_hit, observations
         assert observations.cache_loaded or observations.cache_stored, observations
