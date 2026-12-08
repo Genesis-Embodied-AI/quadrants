@@ -1,6 +1,8 @@
 from dataclasses import dataclass
 from pathlib import Path
 
+import pytest
+
 import quadrants as qd
 
 from tests.helpers import test_utils
@@ -35,9 +37,17 @@ def test_unused_deferred_members_reuse_disk_cached_code(tmp_path: Path) -> None:
     assert run._primal.src_ll_cache_observations.cache_loaded
 
 
-@test_utils.test(offline_cache=True)
-def test_unused_nested_dataclass_alias_is_harmless() -> None:
-    """Check that an unused alias to a nested dataclass does not prevent kernel compilation or disk-cache reuse."""
+@pytest.mark.parametrize(
+    "num_alias_reads, expected",
+    [(0, (9, 15, 11)), (1, (3, 5, 7)), (2, (6, 10, 14))],
+    ids=["unused", "one_alias", "both_aliases"],
+)
+@test_utils.test()
+def test_nested_dataclass_aliases_reuse_disk_cache(
+    num_alias_reads: int, expected: tuple[int, int, int], tmp_path: Path
+) -> None:
+    """Check disk-cache reuse with the same dataclass alias arrangement when neither, one, or both aliases are read."""
+    qd.init(arch=qd.lang.impl.current_cfg().arch, offline_cache=True, offline_cache_file_path=str(tmp_path))
 
     @dataclass
     class State:
@@ -46,24 +56,32 @@ def test_unused_nested_dataclass_alias_is_harmless() -> None:
     @qd.data_oriented
     class DataOriented:
         def __init__(self) -> None:
-            """Store an unused alias beside an independent dataclass."""
+            """Store two references to one dataclass beside an independent dataclass."""
             self.first = State(3)
             self.second = self.first
             self.used = State(9)
 
     @qd.kernel(fastcache=True)
-    def read(data_oriented_obj: qd.Template) -> qd.i32:
-        """Read only the independent dataclass."""
-        return data_oriented_obj.used.value
+    def read(data_oriented_obj: qd.Template, alias_reads: qd.Template) -> qd.i32:
+        if qd.static(alias_reads == 0):
+            return data_oriented_obj.used.value
+
+        elif qd.static(alias_reads == 1):
+            return data_oriented_obj.first.value
+
+        else:
+            return data_oriented_obj.first.value + data_oriented_obj.second.value
 
     data_oriented_obj = DataOriented()
-    assert read(data_oriented_obj) == 9
+    assert read(data_oriented_obj, num_alias_reads) == expected[0]
     new_data_oriented_obj = DataOriented()
     new_data_oriented_obj.used.value = 15
-    assert read(new_data_oriented_obj) == 15
+    new_data_oriented_obj.first.value = 5
+    assert read(new_data_oriented_obj, num_alias_reads) == expected[1]
     assert read._primal.src_ll_cache_observations.cache_loaded
     data_oriented_obj.used.value = 11
-    assert read(data_oriented_obj) == 11
+    data_oriented_obj.first.value = 7
+    assert read(data_oriented_obj, num_alias_reads) == expected[2]
 
 
 @test_utils.test(offline_cache=True)
