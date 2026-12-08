@@ -509,9 +509,9 @@ coverage<span class="w"> </span>html
 <p>The forward pass is covered. The backward pass is not, because instrumenting it would interfere with gradient computation. This is normally fine — the backward pass is auto-generated and replays the same control flow, so forward coverage is sufficient.</p>
 <p>One edge case: kernel calls inside a <code class="docutils literal notranslate"><span class="pre">qd.ad.Tape</span></code> with <code class="docutils literal notranslate"><span class="pre">validation=True</span></code> will not be covered.</p>
 </section>
-<section id="offline-cache-interaction">
-<h2>Offline cache interaction<a class="headerlink" href="#offline-cache-interaction" title="Link to this heading">#</a></h2>
-<p>Coverage probes change the compiled kernel, so the offline cache will see them as new kernels and recompile. This is expected and does not affect correctness, but the first run with coverage enabled will be slower if you normally rely on cached kernels.</p>
+<section id="ir-keyed-cache-interaction">
+<h2>IR-keyed cache interaction<a class="headerlink" href="#ir-keyed-cache-interaction" title="Link to this heading">#</a></h2>
+<p>Coverage probes change the compiled kernel, so the IR-keyed cache will see them as new kernels and recompile. This is expected and does not affect correctness, but the first run with coverage enabled will be slower if you normally rely on cached kernels.</p>
 </section>
 <section id="under-the-hood">
 <h2>Under the hood<a class="headerlink" href="#under-the-hood" title="Link to this heading">#</a></h2>
@@ -584,7 +584,7 @@ coverage<span class="w"> </span>html
 </ul>
 </li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#coverage-and-autodiff">Coverage and autodiff</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#offline-cache-interaction">Offline cache interaction</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#ir-keyed-cache-interaction">IR-keyed cache interaction</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#under-the-hood">Under the hood</a></li>
 </ul>
   </nav></div>

@@ -675,7 +675,7 @@
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">qd</span><span class="o">.</span><span class="n">init</span><span class="p">(</span>
     <span class="n">arch</span><span class="o">=</span><span class="n">qd</span><span class="o">.</span><span class="n">cuda</span><span class="p">,</span>
     <span class="n">print_kernel_asm</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>    <span class="c1"># dump PTX to CWD as quadrants_kernel_nvptx_NNNN.ptx</span>
-    <span class="n">offline_cache</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>      <span class="c1"># bypass the kernel cache so the dump fires every time</span>
+    <span class="n">offline_cache</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>  <span class="c1"># bypass the kernel cache so the dump fires every time</span>
 <span class="p">)</span>
 </pre></div>
 </div>
@@ -716,9 +716,9 @@
 </pre></div>
 </div>
 </section>
-<section id="gotcha-the-offline-cache">
-<h3>Gotcha: the offline cache<a class="headerlink" href="#gotcha-the-offline-cache" title="Link to this heading">#</a></h3>
-<p><code class="docutils literal notranslate"><span class="pre">print_kernel_asm</span></code> and <code class="docutils literal notranslate"><span class="pre">print_kernel_llvm_ir*</span></code> only fire on the first compile per kernel-key. If your kernel is already in the offline cache, the dump won’t be regenerated. Either:</p>
+<section id="gotcha-the-ir-keyed-cache">
+<h3>Gotcha: the IR-keyed cache<a class="headerlink" href="#gotcha-the-ir-keyed-cache" title="Link to this heading">#</a></h3>
+<p><code class="docutils literal notranslate"><span class="pre">print_kernel_asm</span></code> and <code class="docutils literal notranslate"><span class="pre">print_kernel_llvm_ir*</span></code> only fire on the first compile per kernel-key. If your kernel is already in the IR-keyed cache, the dump won’t be regenerated. Either:</p>
 <ul class="simple">
 <li><p>pass <code class="docutils literal notranslate"><span class="pre">offline_cache=False</span></code> to <code class="docutils literal notranslate"><span class="pre">qd.init</span></code> (cleanest), or</p></li>
 <li><p>delete the cache (path is printed at <code class="docutils literal notranslate"><span class="pre">qd.init</span></code> time; typically under <code class="docutils literal notranslate"><span class="pre">~/.cache/quadrants/</span></code>).</p></li>
@@ -798,7 +798,7 @@
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#inspect-the-ptx-directly-for-local-memory-loads-stores">2. Inspect the PTX directly for local-memory loads / stores</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#runtime-spill-counters-via-nsight-compute-most-authoritative">3. Runtime spill counters via Nsight Compute (most authoritative)</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#also-useful-post-optimization-llvm-ir">Also useful: post-optimization LLVM IR</a></li>
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#gotcha-the-offline-cache">Gotcha: the offline cache</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#gotcha-the-ir-keyed-cache">Gotcha: the IR-keyed cache</a></li>
 </ul>
 </li>
 </ul>
