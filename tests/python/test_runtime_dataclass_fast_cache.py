@@ -212,7 +212,8 @@ def _run_changed_unused_member(bias: int, unsupported: bool) -> Any:
 
     @qd.kernel(fastcache=True)
     def run(state: qd.RuntimeTyped) -> None:
-        state.output[0] = qd.static(state.value)
+        value = qd.static(state.value)
+        state.output[0] = value
 
     output = qd.ndarray(qd.i32, shape=1)
     run(State(bias, output, object() if unsupported else 1))
