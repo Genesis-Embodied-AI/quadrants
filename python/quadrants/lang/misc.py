@@ -364,7 +364,7 @@ def init(
             *``offline_cache`` (bool): Enables offline cache of the compiled kernels. Default to True. When this is enabled Quadrants will cache compiled kernel on your local disk to accelerate future calls.
             *``random_seed`` (int): Sets the seed of the random generator. The default is 0.
             *``debug_dump_path`` (str): base path for QD_DUMP_IR and similar. QD_LOAD_IR and QUADRANTS_LOAD_PTX read
-              replacement IR / PTX from this directory, and require ``offline_cache=False`` and ``src_keyed_cache=False``.
+              replacement IR / PTX from this directory, and require `offline_cache=False` and `src_keyed_cache=False`.
     """
     # FIXME(https://github.com/taichi-dev/taichi/issues/4811): save the current working directory since it may be
     # changed by the Vulkan backend initialization on OS X.
