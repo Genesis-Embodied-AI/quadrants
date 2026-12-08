@@ -44,7 +44,7 @@ class FakeCfg:
 # Checks through qd.init, on the host CPU arch, which is always available and always an LLVM arch.
 
 
-def test_error_load_ir_with_offline_cache():
+def test_error_load_ir_with_ir_keyed_cache():
     with env_vars(QD_LOAD_IR="1", QUADRANTS_LOAD_PTX=None):
         with pytest.raises(ValueError, match="QD_LOAD_IR"):
             qd.init(arch=LLVM_ARCH, log_level="warn", offline_cache=True, src_keyed_cache=False)

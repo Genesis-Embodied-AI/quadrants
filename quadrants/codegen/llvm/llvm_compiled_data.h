@@ -30,13 +30,13 @@ namespace quadrants::lang {
 // Per-adstack entry in `AdStackSizingInfo::allocas`. One slot per `AdStackAllocaStmt` in the task, indexed by its
 // `stack_id`. `offset` is the byte offset of this alloca inside the per-thread slice (a prefix sum of aligned sizes
 // of earlier allocas); `max_size_compile_time` is the compile-time bound (used when `size_expr` is absent, e.g.
-// after offline-cache load where the symbolic tree is not serialized); `entry_size_bytes` is `2 *
+// after IR-keyed cache load where the symbolic tree is not serialized); `entry_size_bytes` is `2 *
 // element_size_in_bytes()` rounded to alignment that matches the runtime `stack_top_primal` math.
 struct AdStackAllocaInfo {
   // Heap kind for the dual-heap layout. Float allocas (f32) live on the lazy float heap addressed by `row_id_var
   // * stride_float + offset`; int allocas (i32 / u1) live on the eager int heap addressed by `linear_thread_idx
   // * stride_int + offset`. `offset` is interpreted within the slice of the appropriate kind. `0` = float, `1` = int,
-  // matching the SPIR-V `AdStackHeapKind` encoding so the offline cache survives a backend swap.
+  // matching the SPIR-V `AdStackHeapKind` encoding so the IR-keyed cache survives a backend swap.
   enum class HeapKind : int32_t { Float = 0, Int = 1 };
   std::size_t offset{0};
   std::size_t max_size_compile_time{0};
@@ -65,7 +65,7 @@ struct AdStackSizingInfo {
   std::vector<AdStackAllocaInfo> allocas;
   // One flat `SerializedSizeExpr` per entry in `allocas`, populated by the codegen pre-scan so the host launcher
   // can evaluate field-load-bounded sizes against the live field state right before each dispatch. The flat post-
-  // order form survives the offline cache (an empty `nodes` vector means "no symbolic bound captured", same
+  // order form survives the IR-keyed cache (an empty `nodes` vector means "no symbolic bound captured", same
   // behaviour as a kernel that Bellman-Ford fully resolved and the launcher only needs `max_size_compile_time`).
   std::vector<SerializedSizeExpr> size_exprs;
   // Captured static gate predicate when the analysis recognized a single recognized `IfStmt` on the LCA-to-root chain.
@@ -76,9 +76,9 @@ struct AdStackSizingInfo {
   // Identity in `AdStackCache::adstack_sizing_info_registry_`. Assigned by `register_adstack_sizing_info` as
   // `fnv1a32(kernel_name + ":" + task_id_in_kernel)` - a content-stable hash of the unique identity pair below, so the
   // same (kernel_name, task_id_in_kernel) yields the same id across re-compiles, across `Program` lifetimes, and across
-  // offline-cache reloads. Baked as an immediate into the codegen-emitted lazy-claim `cmpxchg(0, registry_id)` so the
+  // IR-keyed cache reloads. Baked as an immediate into the codegen-emitted lazy-claim `cmpxchg(0, registry_id)` so the
   // host raise site can name the offending kernel + task in its diagnostic message. `0` is reserved for "not
-  // registered" - the codegen short-circuits the cmpxchg in that case. Serialised to the offline cache: a deserialised
+  // registered" - the codegen short-circuits the cmpxchg in that case. Serialised to the IR-keyed cache: a deserialised
   // task carries the same id the codegen produced, matching the immediate baked into its LLVM IR; the runtime
   // re-populates the per-`Program` registry on the first launch via
   // `AdStackCache::ensure_runtime_registry_ids_for_max_reducer`.
@@ -126,7 +126,8 @@ class OffloadedTask {
   // CUDA / AMDGPU LLVM codegen from `OffloadedStmt::checkpoint_id` (set by the offload pass from
   // `RangeForStmt::checkpoint_id` / `StructForStmt::checkpoint_id`). The GraphManager will consume this in slice 1c to
   // group consecutive same-cp_id tasks under a CUDA IF conditional node. Default `-1` keeps non-checkpoint kernels
-  // (every existing user) on the unchanged code path. Serialised into the offline-cache via the `QD_IO_DEF` list below.
+  // (every existing user) on the unchanged code path. Serialised into the IR-keyed cache via the `QD_IO_DEF` list
+  // below.
   int checkpoint_id{-1};
   // Innermost enclosing `graph_do_while` level id (-1 if none). Set from the OffloadedStmt at codegen time and consumed
   // at launch to reconstruct nested graph_do_while loops (CUDA native conditional nodes / host fallback). See

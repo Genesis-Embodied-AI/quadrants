@@ -9,7 +9,7 @@ import quadrants as qd
 
 
 @pytest.fixture(scope="session", autouse=True)
-def _offline_cache_dir(tmp_path_factory):
+def _ir_keyed_cache_dir(tmp_path_factory):
     """Enable the kernel compilation disk cache for the test session.
 
     Uses pytest's tmp_path_factory so the cache directory is managed by pytest's retention policy

@@ -246,11 +246,11 @@ def test_fastcache_matrix_ndarray_layout_distinct():
 )
 @pytest.mark.skipif(
     os.environ.get("QD_KERNEL_COVERAGE") == "1",
-    reason="Coverage probes change the kernel AST, preventing offline cache hits after reinit",
+    reason="Coverage probes change the kernel AST, preventing IR-keyed cache hits after reinit",
 )
 @test_utils.test()
-def test_compound_layout_offline_cache(backend: qd.Backend, dtype: MatrixType, tmp_path: Path) -> None:
-    """Reload each layout from the offline cache and check every scalar value, with fastcache disabled."""
+def test_compound_layout_ir_keyed_cache(backend: qd.Backend, dtype: MatrixType, tmp_path: Path) -> None:
+    """Reload each layout from the IR-keyed cache and check every scalar value, with fastcache disabled."""
 
     @qd.kernel
     def k1(x: qd.Tensor) -> None:
