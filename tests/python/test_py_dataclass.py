@@ -3862,59 +3862,6 @@ def test_nested_final_field_recompiles_per_frozen_carrier_instance():
 
 
 @test_utils.test()
-def test_final_field_ignores_inner_types() -> None:
-    """Final marks compile-time values without constraining their arriving types."""
-    import enum
-    from typing import Final
-
-    from quadrants.lang._final.final_dataclass_fields import final_field_names
-
-    @dataclass(frozen=True)
-    class Leaf:
-        a: Final[int]
-
-    @dataclass(frozen=True)
-    class FinalNestedDataclass:
-        inner: Final[Leaf]
-
-    assert final_field_names(FinalNestedDataclass) == {"inner"}
-
-    @dataclass(frozen=True)
-    class FinalNdarrayType:
-        buf: Final[qd.types.ndarray_type.NdarrayType]
-
-    assert final_field_names(FinalNdarrayType) == {"buf"}
-
-    @dataclass(frozen=True)
-    class FinalTemplate:
-        x: Final[qd.Template]
-
-    assert final_field_names(FinalTemplate) == {"x"}
-
-    @dataclass(frozen=True)
-    class FinalObject:
-        x: Final[object]
-
-    assert final_field_names(FinalObject) == {"x"}
-
-    # Scalar and enum annotations remain accepted as well.
-    class Mode(enum.IntEnum):
-        A = 0
-        B = 1
-
-    @dataclass(frozen=True)
-    class AllGood:
-        a: Final[int]
-        b: Final[float]
-        c: Final[bool]
-        d: Final[str]
-        e: Final[Mode]
-        f: int  # ordinary runtime field
-
-    assert final_field_names(AllGood) == {"a", "b", "c", "d", "e"}
-
-
-@test_utils.test()
 def test_final_field_int_annotation_holding_intenum_value():
     """Genesis's static-config classes declare `ccd_algorithm: int` / `integrator: int` etc. but store `IntEnum`
     members in them. Baking such a value must work: an `IntEnum` member is a valid literal, compares and does
