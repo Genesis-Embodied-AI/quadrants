@@ -13,9 +13,9 @@ class _EnvironmentConfigurator:
         self.keys = []
 
     def configure(self, key, _cast=None):
-        # QD_OFFLINE_CACHE=   : no effect
-        # QD_OFFLINE_CACHE=0  : False
-        # QD_OFFLINE_CACHE=1  : True
+        # QD_IR_KEYED_DISK_CACHE=   : no effect
+        # QD_IR_KEYED_DISK_CACHE=0  : False
+        # QD_IR_KEYED_DISK_CACHE=1  : True
         self.keys.append(key)
         if not self.is_supplied(key):
             return

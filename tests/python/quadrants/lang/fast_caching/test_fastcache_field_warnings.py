@@ -26,7 +26,7 @@ from tests.helpers.runtime import qd_init_same_arch
 @pytest.mark.skipif(sys.platform.startswith("win"), reason="Windows stderr not working with capfd")
 def test_fastcache_field_warnings_no_warning_for_field_via_tensor(tmp_path, capfd):
     """Struct whose qd.Tensor fields contain Fields — fastcache silently skipped."""
-    qd_init_same_arch(offline_cache_file_path=str(tmp_path), offline_cache=True)
+    qd_init_same_arch(ir_keyed_disk_cache_file_path=str(tmp_path), ir_keyed_disk_cache=True)
 
     @dataclasses.dataclass(frozen=True)
     class S:
@@ -51,7 +51,7 @@ def test_fastcache_field_warnings_no_warning_for_field_via_tensor(tmp_path, capf
 @pytest.mark.skipif(sys.platform.startswith("win"), reason="Windows stderr not working with capfd")
 def test_fastcache_field_warnings_no_warning_for_ndarray_via_tensor(tmp_path, capfd):
     """Struct whose qd.Tensor fields contain Ndarrays — fastcache succeeds, no warning."""
-    qd_init_same_arch(offline_cache_file_path=str(tmp_path), offline_cache=True)
+    qd_init_same_arch(ir_keyed_disk_cache_file_path=str(tmp_path), ir_keyed_disk_cache=True)
 
     @dataclasses.dataclass(frozen=True)
     class S:
@@ -76,7 +76,7 @@ def test_fastcache_field_warnings_no_warning_for_ndarray_via_tensor(tmp_path, ca
 @pytest.mark.skipif(sys.platform.startswith("win"), reason="Windows stderr not working with capfd")
 def test_fastcache_field_warnings_no_warning_for_mixed_field_ndarray(tmp_path, capfd):
     """Struct with qd.Tensor fields containing a mix of Field and Ndarray — still silently skipped."""
-    qd_init_same_arch(offline_cache_file_path=str(tmp_path), offline_cache=True)
+    qd_init_same_arch(ir_keyed_disk_cache_file_path=str(tmp_path), ir_keyed_disk_cache=True)
 
     @dataclasses.dataclass(frozen=True)
     class S:
@@ -101,7 +101,7 @@ def test_fastcache_field_warnings_no_warning_for_mixed_field_ndarray(tmp_path, c
 @pytest.mark.skipif(sys.platform.startswith("win"), reason="Windows stderr not working with capfd")
 def test_fastcache_field_warnings_no_warning_non_pure_kernel(tmp_path, capfd):
     """Non-pure kernel with Field args — fastcache not attempted, no warning."""
-    qd_init_same_arch(offline_cache_file_path=str(tmp_path), offline_cache=True)
+    qd_init_same_arch(ir_keyed_disk_cache_file_path=str(tmp_path), ir_keyed_disk_cache=True)
 
     @dataclasses.dataclass(frozen=True)
     class S:
@@ -124,7 +124,7 @@ def test_fastcache_field_warnings_no_warning_non_pure_kernel(tmp_path, capfd):
 @pytest.mark.skipif(sys.platform.startswith("win"), reason="Windows stderr not working with capfd")
 def test_fastcache_field_warnings_no_warning_top_level_tensor(tmp_path, capfd):
     """Field passed directly to a kernel parameter annotated as qd.Tensor — no warning."""
-    qd_init_same_arch(offline_cache_file_path=str(tmp_path), offline_cache=True)
+    qd_init_same_arch(ir_keyed_disk_cache_file_path=str(tmp_path), ir_keyed_disk_cache=True)
 
     @qd.pure
     @qd.kernel
@@ -143,7 +143,7 @@ def test_fastcache_field_warnings_no_warning_top_level_tensor(tmp_path, capfd):
 @pytest.mark.skipif(sys.platform.startswith("win"), reason="Windows stderr not working with capfd")
 def test_fastcache_field_warnings_warn_top_level_template(tmp_path, capfd):
     """Field passed directly to a kernel parameter annotated as qd.Template — warning should fire."""
-    qd_init_same_arch(offline_cache_file_path=str(tmp_path), offline_cache=True)
+    qd_init_same_arch(ir_keyed_disk_cache_file_path=str(tmp_path), ir_keyed_disk_cache=True)
 
     @qd.pure
     @qd.kernel
@@ -168,7 +168,7 @@ def test_fastcache_field_warnings_warn_struct_template_field(tmp_path, capfd):
     the warning path to fire, the kernel must reference the Field - that matches the user-visible contract that
     fastcache fails iff a "live" Field argument prevents safe parametrisation.
     """
-    qd_init_same_arch(offline_cache_file_path=str(tmp_path), offline_cache=True)
+    qd_init_same_arch(ir_keyed_disk_cache_file_path=str(tmp_path), ir_keyed_disk_cache=True)
 
     @dataclasses.dataclass(frozen=True)
     class S:

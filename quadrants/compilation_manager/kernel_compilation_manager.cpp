@@ -1,13 +1,13 @@
 #include "quadrants/compilation_manager/kernel_compilation_manager.h"
 
-#include "quadrants/analysis/offline_cache_util.h"
+#include "quadrants/analysis/ir_keyed_cache_util.h"
 #include "quadrants/codegen/compiled_kernel_data.h"
-#include "quadrants/util/offline_cache.h"
+#include "quadrants/util/ir_keyed_cache.h"
 #include "quadrants/util/environ_config.h"
 
 namespace quadrants::lang {
 
-namespace offline_cache {
+namespace ir_keyed_cache {
 
 constexpr char kQdCacheFilenameExt[] = "qdc";
 
@@ -32,7 +32,7 @@ struct CacheCleanerUtils<CacheData> {
     return {fn};
   }
 
-  // To remove other files except cache files and offline cache metadta files
+  // To remove other files except cache files and IR-keyed cache metadta files
   static void remove_other_files(const CacheCleanerConfig &config) {
     // Do nothing
   }
@@ -44,17 +44,17 @@ struct CacheCleanerUtils<CacheData> {
   }
 };
 
-}  // namespace offline_cache
+}  // namespace ir_keyed_cache
 
 KernelCompilationManager::KernelCompilationManager(Config config)
-    : config_(std::move(config)), cache_dir_(join_path(config_.offline_cache_path, "kernel_compilation_manager")) {
-  QD_DEBUG("Create KernelCompilationManager with offline_cache_file_path = {}", this->cache_dir_);
+    : config_(std::move(config)), cache_dir_(join_path(config_.disk_cache_path, "kernel_compilation_manager")) {
+  QD_DEBUG("Create KernelCompilationManager with ir_keyed_disk_cache_file_path = {}", this->cache_dir_);
   auto filepath = join_path(this->cache_dir_, kMetadataFilename);
   auto lock_path = join_path(this->cache_dir_, kMetadataLockName);
   if (path_exists(filepath)) {
     if (lock_with_file(lock_path)) {
       auto _ = make_unlocker(lock_path);
-      offline_cache::load_metadata_with_checking(cached_data_, filepath);
+      ir_keyed_cache::load_metadata_with_checking(cached_data_, filepath);
     } else {
       QD_WARN("Lock {} failed. Please run 'qd cache clean -p {}' and try again.", lock_path, this->cache_dir_);
     }
@@ -97,7 +97,7 @@ void KernelCompilationManager::dump() {
   data.version[2] = QD_VERSION_PATCH;
   auto &dataWrapperByCacheKey = data.dataWrapperByCacheKey;
   // Load old cached data
-  offline_cache::load_metadata_with_checking(data, filepath);
+  ir_keyed_cache::load_metadata_with_checking(data, filepath);
   // Update the cached data
   for (const auto *e : updated_data_) {
     auto iter = dataWrapperByCacheKey.find(e->metadata.kernel_key);
@@ -131,17 +131,17 @@ void KernelCompilationManager::dump() {
       }
     }
   }
-  // Dump offline cache metadata
+  // Dump IR-keyed cache metadata
   if (!dataWrapperByCacheKey.empty()) {
     write_to_binary_file(data, filepath);
   }
 }
 
-void KernelCompilationManager::clean_offline_cache(offline_cache::CleanCachePolicy policy,
-                                                   int max_bytes,
-                                                   double cleaning_factor) const {
-  using CacheCleaner = offline_cache::CacheCleaner<CacheData>;
-  offline_cache::CacheCleanerConfig config;
+void KernelCompilationManager::clean_disk_cache(ir_keyed_cache::CleanCachePolicy policy,
+                                                int max_bytes,
+                                                double cleaning_factor) const {
+  using CacheCleaner = ir_keyed_cache::CacheCleaner<CacheData>;
+  ir_keyed_cache::CacheCleanerConfig config;
   config.path = cache_dir_;
   config.policy = policy;
   config.cleaning_factor = cleaning_factor;
@@ -174,7 +174,7 @@ std::string KernelCompilationManager::make_kernel_key(const CompileConfig &compi
     if (!kernel_def.ir_is_ast()) {
       kernel_key = kernel_def.get_name();
     } else {  // The kernel key is generated from AST
-      kernel_key = get_hashed_offline_cache_key(compile_config, caps, (Kernel *)&kernel_def);
+      kernel_key = get_hashed_ir_keyed_cache_key(compile_config, caps, (Kernel *)&kernel_def);
     }
 
     kernel_def.set_kernel_key_for_cache(kernel_key);
@@ -276,7 +276,7 @@ std::unique_ptr<CompiledKernelData> KernelCompilationManager::load_ckd(const std
 
 CacheData::CacheMode KernelCompilationManager::get_cache_mode(const CompileConfig &compile_config,
                                                               bool kernel_ir_is_ast) {
-  return compile_config.offline_cache && kernel_ir_is_ast ? CacheData::MemAndDiskCache : CacheData::MemCache;
+  return compile_config.ir_keyed_disk_cache && kernel_ir_is_ast ? CacheData::MemAndDiskCache : CacheData::MemCache;
 }
 
 }  // namespace quadrants::lang

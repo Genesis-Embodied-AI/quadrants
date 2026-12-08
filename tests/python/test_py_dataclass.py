@@ -1495,7 +1495,7 @@ def test_prune_used_parameters2():
 def test_prune_used_parameters_fastcache1(tmp_path: Path):
     arch_name = qd.lang.impl.current_cfg().arch.name
     for _it in range(3):
-        qd.init(arch=getattr(qd, arch_name), offline_cache_file_path=str(tmp_path), offline_cache=True)
+        qd.init(arch=getattr(qd, arch_name), ir_keyed_disk_cache_file_path=str(tmp_path), ir_keyed_disk_cache=True)
 
         @dataclasses.dataclass
         class Nested1:
@@ -1597,7 +1597,7 @@ def test_prune_used_parameters_fastcache1(tmp_path: Path):
 def test_prune_used_parameters_fastcache2(tmp_path: Path):
     arch_name = qd.lang.impl.current_cfg().arch.name
     for _it in range(3):
-        qd.init(arch=getattr(qd, arch_name), offline_cache_file_path=str(tmp_path), offline_cache=True)
+        qd.init(arch=getattr(qd, arch_name), ir_keyed_disk_cache_file_path=str(tmp_path), ir_keyed_disk_cache=True)
 
         @dataclasses.dataclass
         class MyDataclass1:
@@ -1668,7 +1668,7 @@ def test_prune_used_parameters_fastcache2(tmp_path: Path):
 def test_prune_used_parameters_fastcache_no_used(tmp_path: Path):
     arch_name = qd.lang.impl.current_cfg().arch.name
     for _it in range(3):
-        qd.init(arch=getattr(qd, arch_name), offline_cache_file_path=str(tmp_path), offline_cache=True)
+        qd.init(arch=getattr(qd, arch_name), ir_keyed_disk_cache_file_path=str(tmp_path), ir_keyed_disk_cache=True)
 
         @dataclasses.dataclass
         class MyDataclass1:
@@ -1716,7 +1716,7 @@ def test_prune_used_parameters_fastcache_dead_static_branch(tmp_path: Path):
     # the enforcing pass still forwards md.deep from path_dead, which never bound it -> compile failure.
     arch_name = qd.lang.impl.current_cfg().arch.name
     for _it in range(3):
-        qd.init(arch=getattr(qd, arch_name), offline_cache_file_path=str(tmp_path), offline_cache=True)
+        qd.init(arch=getattr(qd, arch_name), ir_keyed_disk_cache_file_path=str(tmp_path), ir_keyed_disk_cache=True)
 
         @dataclasses.dataclass
         class MyDataclass:
@@ -1763,7 +1763,7 @@ def test_prune_used_parameters_fastcache_dead_static_branch_reversed_order(tmp_p
     # guard: a correct fix must stay order-independent, so both walk orders must keep passing.
     arch_name = qd.lang.impl.current_cfg().arch.name
     for _it in range(3):
-        qd.init(arch=getattr(qd, arch_name), offline_cache_file_path=str(tmp_path), offline_cache=True)
+        qd.init(arch=getattr(qd, arch_name), ir_keyed_disk_cache_file_path=str(tmp_path), ir_keyed_disk_cache=True)
 
         @dataclasses.dataclass
         class MyDataclass:
@@ -1811,7 +1811,7 @@ def test_prune_used_parameters_fastcache_dead_static_branch_kwargs(tmp_path: Pat
     # not passed by keyword (an unrelated concern).
     arch_name = qd.lang.impl.current_cfg().arch.name
     for _it in range(3):
-        qd.init(arch=getattr(qd, arch_name), offline_cache_file_path=str(tmp_path), offline_cache=True)
+        qd.init(arch=getattr(qd, arch_name), ir_keyed_disk_cache_file_path=str(tmp_path), ir_keyed_disk_cache=True)
 
         @dataclasses.dataclass
         class MyDataclass:
@@ -1856,7 +1856,7 @@ def test_prune_used_parameters_fastcache_dead_static_branch_nested(tmp_path: Pat
     # levels deep (top.mid.leaf.deep), confirming the fix closes the used set across arbitrary nesting depth.
     arch_name = qd.lang.impl.current_cfg().arch.name
     for _it in range(3):
-        qd.init(arch=getattr(qd, arch_name), offline_cache_file_path=str(tmp_path), offline_cache=True)
+        qd.init(arch=getattr(qd, arch_name), ir_keyed_disk_cache_file_path=str(tmp_path), ir_keyed_disk_cache=True)
 
         @dataclasses.dataclass
         class Leaf:
@@ -1915,7 +1915,7 @@ def test_prune_used_parameters_fastcache_forward_same_name_swapped_slots(tmp_pat
     # Keying the mapping by (caller, callee) keeps the two call sites independent.
     arch_name = qd.lang.impl.current_cfg().arch.name
     for _it in range(3):
-        qd.init(arch=getattr(qd, arch_name), offline_cache_file_path=str(tmp_path), offline_cache=True)
+        qd.init(arch=getattr(qd, arch_name), ir_keyed_disk_cache_file_path=str(tmp_path), ir_keyed_disk_cache=True)
 
         @dataclasses.dataclass
         class MyDataclass:
@@ -1955,7 +1955,7 @@ def test_prune_used_parameters_fastcache_forward_same_name_swapped_slots_same_ca
     # (caller, callee) pair would let the second line overwrite the first and prune the field the first needs.
     arch_name = qd.lang.impl.current_cfg().arch.name
     for _it in range(3):
-        qd.init(arch=getattr(qd, arch_name), offline_cache_file_path=str(tmp_path), offline_cache=True)
+        qd.init(arch=getattr(qd, arch_name), ir_keyed_disk_cache_file_path=str(tmp_path), ir_keyed_disk_cache=True)
 
         @dataclasses.dataclass
         class MyDataclass:
@@ -3702,7 +3702,7 @@ def test_final_field_value_is_part_of_offline_fastcache_key(tmp_path: Path):
 
     arch_name = qd.lang.impl.current_cfg().arch.name
     for offset_value in (7, 100):
-        qd.init(arch=getattr(qd, arch_name), offline_cache_file_path=str(tmp_path), offline_cache=True)
+        qd.init(arch=getattr(qd, arch_name), ir_keyed_disk_cache_file_path=str(tmp_path), ir_keyed_disk_cache=True)
 
         @qd.kernel(fastcache=True)
         def bump(config: Cfg, x: qd.types.NDArray[qd.i32, 1]):
@@ -4196,7 +4196,7 @@ def test_final_aliased_string_detected_despite_unresolvable_sibling():
 
 @test_utils.test()
 def test_get_final_value_spec_sig_distinguishes_signed_zero_and_nan_payloads():
-    """Float keys preserve signed zero and NaN payloads in both live and offline caches."""
+    """Float keys preserve signed zero and NaN payloads in both live and IR-keyed caches."""
     import math
     import struct
 
@@ -4863,7 +4863,7 @@ def test_final_offline_repr_not_cached_on_final_bearing_config():
 def test_final_str_field_does_not_disable_offline_fastcache():
     """A ``Final[str]`` field must not disable the *offline* fastcache. ``build_argument_disk_spec_sig`` has no case for
     a bare ``str`` (it fails and logs an UNKNOWN_TYPE warning), so routing the Final field's value through it would make
-    ``build_dataclass_disk_spec_sig`` fail and force a recompile in every process for an explicitly supported field
+    `build_dataclass_disk_spec_sig` fail and force a recompile in every process for an explicitly supported field
     type. Final fields are serialized directly via ``get_final_value_spec_sig``, which yields a non-None,
     value-distinguishing repr; the neighbouring non-Final field confirms the ordinary type-only path still works
     alongside it."""
@@ -4887,8 +4887,8 @@ def test_final_str_field_does_not_disable_offline_fastcache():
 @test_utils.test()
 def test_subclass_extra_field_offline_fastcache_uses_annotated_field_set():
     """A subclass passed where a *base* dataclass is annotated must fast-cache against the base's field set. Without an
-    ``annotated_type``, ``build_dataclass_disk_spec_sig`` hashes the runtime type, so a subclass adding a
-    non-fastcacheable field (``list``) fails and disables the offline cache. Passing the base restricts hashing to its
+    `annotated_type`, `build_dataclass_disk_spec_sig` hashes the runtime type, so a subclass adding a
+    non-fastcacheable field (`list`) fails and disables fastcache. Passing the base restricts hashing to its
     fields: the subclass then hashes identically to a plain base instance, and the extra field cannot affect the key."""
     from typing import Final
 
@@ -4908,7 +4908,7 @@ def test_subclass_extra_field_offline_fastcache_uses_annotated_field_set():
     base_repr = build_dataclass_disk_spec_sig(False, (), Base(scale=1))
     assert base_repr is not None and "scale" in base_repr
 
-    # Runtime-type hashing (no annotation) trips on the ``list`` field and disables the offline cache.
+    # Runtime-type hashing (no annotation) trips on the ``list`` field and disables the IR-keyed cache.
     assert build_dataclass_disk_spec_sig(False, (), Sub(scale=1, name=["a"])) is _FAIL_FASTCACHE
 
     # Hashing against the annotated base drops the extra field, so the subclass hashes identically to its base.

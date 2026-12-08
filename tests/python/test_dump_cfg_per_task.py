@@ -8,7 +8,7 @@ import quadrants as qd
 from tests.helpers import test_utils
 
 
-@test_utils.test(offline_cache=False)
+@test_utils.test(ir_keyed_disk_cache=False)
 def test_dump_cfg_is_per_task(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch):
     # QD_DUMP_CFG must be observation-only: once a kernel is offloaded, cfg_optimization runs per offloaded task,
     # and the dump must follow that granularity (one graph per task, "_task<N>" suffix) rather than forcing the

@@ -14,7 +14,7 @@ from tests.helpers import test_utils
 @pytest.mark.parametrize(
     "diagnostic", [None, "print_kernel_llvm_ir", "print_kernel_llvm_ir_optimized", "print_kernel_amdgcn", "QD_DUMP_IR"]
 )
-@test_utils.test(arch=qd.amdgpu, offline_cache=False)
+@test_utils.test(arch=qd.amdgpu, ir_keyed_disk_cache=False)
 def test_runtime_cache_bypass(diagnostic, capfd, monkeypatch, tmp_path):
     # Disabling caching or requesting diagnostic output must bypass the cache on every initialization.
     monkeypatch.chdir(tmp_path)
@@ -25,14 +25,14 @@ def test_runtime_cache_bypass(diagnostic, capfd, monkeypatch, tmp_path):
     for _ in range(2):
         qd.reset()
         capfd.readouterr()
-        qd.init(arch=qd.amdgpu, offline_cache=diagnostic is not None, log_level=qd.TRACE, **options)
+        qd.init(arch=qd.amdgpu, ir_keyed_disk_cache=diagnostic is not None, log_level=qd.TRACE, **options)
         output = "".join(capfd.readouterr())
         assert "AMDGPU runtime HSACO cache bypass" in output
         assert "AMDGPU runtime HSACO cache hit" not in output
     qd.reset()
 
 
-@test_utils.test(arch=qd.amdgpu, offline_cache=False)
+@test_utils.test(arch=qd.amdgpu, ir_keyed_disk_cache=False)
 def test_runtime_cache_resets_and_process_isolation(tmp_path):
     # Resets reuse code without stale field state; fast-math modes get separate entries, and new processes start empty.
     qd.reset()
@@ -41,7 +41,7 @@ def test_runtime_cache_resets_and_process_isolation(tmp_path):
         """
 import quadrants as qd
 for cycle, fast_math in enumerate((True, True, False, False, True)):
-    qd.init(arch=qd.amdgpu, offline_cache=True, fast_math=fast_math, random_seed=cycle, log_level=qd.TRACE)
+    qd.init(arch=qd.amdgpu, ir_keyed_disk_cache=True, fast_math=fast_math, random_seed=cycle, log_level=qd.TRACE)
     field = qd.field(qd.i32, shape=8 + cycle)
 
     @qd.kernel
@@ -54,7 +54,7 @@ for cycle, fast_math in enumerate((True, True, False, False, True)):
     qd.reset()
 """
     )
-    env = {key: value for key, value in os.environ.items() if key not in ("QD_OFFLINE_CACHE", "QD_DUMP_IR")}
+    env = {key: value for key, value in os.environ.items() if key not in ("QD_IR_KEYED_DISK_CACHE", "QD_DUMP_IR")}
     for _ in range(2):
         result = subprocess.run([sys.executable, str(script)], env=env, capture_output=True, text=True, timeout=120)
         output = result.stdout + result.stderr

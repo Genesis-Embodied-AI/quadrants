@@ -130,13 +130,13 @@ def test_graph_parallel_namespace():
 
 # --------------------------------------------------------------------------------------------------------------------
 # End-to-end: the deprecated flat spellings still work but warn; the canonical spellings do not warn.
-# offline_cache=False so the kernel is traced (and the compile-time warning fires) on this run.
+# ir_keyed_disk_cache=False so the kernel is traced (and the compile-time warning fires) on this run.
 # --------------------------------------------------------------------------------------------------------------------
 def _graph_deprecation_warnings(recorded):
     return [w for w in recorded if issubclass(w.category, DeprecationWarning) and "qd.graph" in str(w.message)]
 
 
-@test_utils.test(offline_cache=False)
+@test_utils.test(ir_keyed_disk_cache=False)
 def test_graph_do_while_flat_spelling_deprecated():
     N = 8
 
@@ -161,7 +161,7 @@ def test_graph_do_while_flat_spelling_deprecated():
     np.testing.assert_array_equal(x.to_numpy(), np.full(N, 3, dtype=np.int32))
 
 
-@test_utils.test(offline_cache=False)
+@test_utils.test(ir_keyed_disk_cache=False)
 def test_graph_do_while_namespace_does_not_warn():
     N = 8
 
@@ -184,7 +184,7 @@ def test_graph_do_while_namespace_does_not_warn():
     assert _graph_deprecation_warnings(recorded) == []
 
 
-@test_utils.test(offline_cache=False)
+@test_utils.test(ir_keyed_disk_cache=False)
 def test_graph_parallel_flat_spelling_deprecated():
     n = 64
 

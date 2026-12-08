@@ -8,7 +8,7 @@ namespace quadrants::lang {
 TEST(JitCudaSessionNonce, OfflineCacheEnabledLeavesPtxUntouched) {
   CompileConfig compile_config;
   compile_config.arch = Arch::cuda;
-  compile_config.offline_cache = true;
+  compile_config.ir_keyed_disk_cache = true;
 
   std::string ptx = ".version 7.0\n.target sm_80\n";
   const std::string original = ptx;
@@ -19,7 +19,7 @@ TEST(JitCudaSessionNonce, OfflineCacheEnabledLeavesPtxUntouched) {
 TEST(JitCudaSessionNonce, OfflineCacheDisabledAppendsStableNonce) {
   CompileConfig compile_config;
   compile_config.arch = Arch::cuda;
-  compile_config.offline_cache = false;
+  compile_config.ir_keyed_disk_cache = false;
 
   std::string ptx_a = ".version 7.0\n";
   std::string ptx_b = ".version 7.0\n";

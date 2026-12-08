@@ -2,7 +2,7 @@ from quadrants.lang import impl
 
 from .hash_utils import hash_iterable_strings
 
-EXCLUDE_PREFIXES = ["_", "offline_cache", "print_", "verbose_"]
+EXCLUDE_PREFIXES = ["_", "ir_keyed_disk_cache", "offline_cache", "print_", "verbose_"]
 
 # Exact key names that do not feed codegen. Matched by full name rather than by prefix, so that config fields added
 # later under the same prefix (say a new cuda_* compiler option) are not silently dropped from the cache key.
@@ -25,10 +25,10 @@ def hash_compile_config() -> str:
     """
     Calculates a hash string for the current compiler config.
 
-    If any compilation-relevant value in the compiler config changes, the hash string changes too. Keys that only
-    affect debug output or runtime device limits are excluded, via EXCLUDE_PREFIXES and EXCLUDE_KEYS, so that they do
-    not cause spurious cache misses. The C++ offline cache key does not include them either, see
-    get_offline_cache_key_of_compile_config in quadrants/analysis/offline_cache_util.cpp.
+    If any compilation-relevant value in the compiler config changes, the hash string changes too. Keys that only affect
+    debug output or runtime device limits are excluded, via EXCLUDE_PREFIXES and EXCLUDE_KEYS, so that they do not cause
+    spurious cache misses. The C++ IR-keyed cache key does not include them either, see
+    get_ir_keyed_cache_key_of_compile_config in quadrants/analysis/ir_keyed_cache_util.cpp.
     """
     config = impl.get_runtime().prog.config()
     config_l = []
@@ -50,10 +50,10 @@ def hash_compile_config() -> str:
 def hash_device_caps() -> str:
     """Stable fingerprint of the current device's capabilities.
 
-    The compiler config alone does not identify the target device, but SPIR-V (Vulkan / Metal) and other backends
-    branch codegen on device capabilities (int64 / atomics / subgroup families, wave size, ...). The native offline
-    cache already folds these into its key via get_offline_cache_key_of_device_caps; mixing the same fingerprint into
-    the fast-cache checksum keeps a fast-cache entry written on one device from being reused on another with different
-    caps (e.g. a cache dir shared across machines).
+    The compiler config alone does not identify the target device, but SPIR-V (Vulkan / Metal) and other backends branch
+    codegen on device capabilities (int64 / atomics / subgroup families, wave size, ...). The native IR-keyed cache
+    already folds these into its key via get_ir_keyed_cache_key_of_device_caps; mixing the same fingerprint into the
+    fast-cache checksum keeps a fast-cache entry written on one device from being reused on another with different caps
+    (e.g. a cache dir shared across machines).
     """
     return impl.get_runtime().prog.get_device_caps().hashed_key()

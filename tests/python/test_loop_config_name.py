@@ -9,7 +9,7 @@ from tests.helpers import test_utils
 _vk_on_mac = (qd.vulkan, "Darwin")
 
 
-@test_utils.test(offline_cache=False)
+@test_utils.test(ir_keyed_disk_cache=False)
 def test_loop_config_name_ir_dump(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setenv("QD_DUMP_IR", "1")
     qd.lang.impl.current_cfg().debug_dump_path = str(tmp_path)
@@ -61,7 +61,7 @@ def test_loop_config_name_ir_dump(tmp_path: pathlib.Path, monkeypatch: pytest.Mo
     ), f"Expected exactly two loop_name= annotations (named loops only), got {combined.count('loop_name=')}:\n{combined}"
 
 
-@test_utils.test(offline_cache=False)
+@test_utils.test(ir_keyed_disk_cache=False)
 def test_loop_config_name_serialize_ir_dump(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setenv("QD_DUMP_IR", "1")
     qd.lang.impl.current_cfg().debug_dump_path = str(tmp_path)
@@ -84,7 +84,7 @@ def test_loop_config_name_serialize_ir_dump(tmp_path: pathlib.Path, monkeypatch:
     assert combined.count("loop_name=serial_sum") == 1
 
 
-@test_utils.test(offline_cache=False)
+@test_utils.test(ir_keyed_disk_cache=False)
 def test_loop_config_name_nested_loop_warns(capfd: pytest.CaptureFixture[str]):
     # A `name` on a loop nested inside another for-loop is silently dropped (only top-level loops
     # become separately named kernels), so quadrants should warn about it.
@@ -107,7 +107,7 @@ def test_loop_config_name_nested_loop_warns(capfd: pytest.CaptureFixture[str]):
     assert "nested inside another for-loop" in combined, combined
 
 
-@test_utils.test(offline_cache=False)
+@test_utils.test(ir_keyed_disk_cache=False)
 def test_loop_config_name_top_level_does_not_warn(capfd: pytest.CaptureFixture[str]):
     # Names on top-level loops and on loops unrolled via `qd.static` are honored, so they must NOT
     # trigger the nested-loop warning.
@@ -132,7 +132,7 @@ def test_loop_config_name_top_level_does_not_warn(capfd: pytest.CaptureFixture[s
     assert "nested inside another for-loop" not in combined, combined
 
 
-@test_utils.test(arch=[qd.cuda], offline_cache=False)
+@test_utils.test(arch=[qd.cuda], ir_keyed_disk_cache=False)
 def test_loop_config_name_cuda_ptx_dump(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setenv("QD_DUMP_IR", "1")
     qd.lang.impl.current_cfg().debug_dump_path = str(tmp_path)
@@ -160,7 +160,7 @@ def test_loop_config_name_cuda_ptx_dump(tmp_path: pathlib.Path, monkeypatch: pyt
 @test_utils.test(
     arch=[qd.metal, qd.vulkan],
     exclude=[_vk_on_mac],
-    offline_cache=False,
+    ir_keyed_disk_cache=False,
 )
 def test_loop_config_name_spirv_dump(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setenv("QD_DUMP_IR", "1")

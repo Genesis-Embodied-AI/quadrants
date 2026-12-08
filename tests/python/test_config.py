@@ -6,6 +6,7 @@ import sys
 import pytest
 
 import quadrants as qd
+from quadrants.lang import impl
 
 from tests.helpers import test_utils
 
@@ -19,9 +20,9 @@ def config_debug_dump_path_child(args: list[str]) -> None:
     specify_path = args[2].lower() == "true"
     print("tmp_path", tmp_path)
     if specify_path:
-        qd.init(debug_dump_path=tmp_path, arch=getattr(qd, arch), offline_cache=False)
+        qd.init(debug_dump_path=tmp_path, arch=getattr(qd, arch), ir_keyed_disk_cache=False)
     else:
-        qd.init(arch=getattr(qd, arch), offline_cache=False)
+        qd.init(arch=getattr(qd, arch), ir_keyed_disk_cache=False)
 
     @qd.kernel(pure=True)
     def k1():
@@ -66,3 +67,42 @@ def test_config_debug_dump_path(specify_path: bool, tmp_path: pathlib.Path):
 # incorrectly pass, without doing anything.
 if __name__ == "__main__":
     globals()[sys.argv[1]](sys.argv[2:])
+
+
+@pytest.mark.parametrize(
+    "suffix,value",
+    [
+        ("", False),
+        ("_file_path", "/tmp/qd-cache-options"),
+        ("_cleaning_policy", "fifo"),
+        ("_max_size_of_files", 123456),
+        ("_cleaning_factor", 0.5),
+    ],
+)
+@pytest.mark.parametrize("from_environment", [False, True])
+def test_disk_cache_option_aliases(
+    suffix: str, value: object, from_environment: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Check that old disk-cache options warn and configure the same values as their replacement names."""
+    old_name = "offline_cache" + suffix
+    new_name = "ir_keyed_disk_cache" + suffix
+    for name in (old_name, new_name):
+        monkeypatch.delenv("QD_" + name.upper(), raising=False)
+    environment_value = str(int(value)) if isinstance(value, bool) else str(value)
+    if from_environment:
+        monkeypatch.setenv("QD_" + new_name.upper(), environment_value)
+        qd.init(arch=qd.cpu, _test_mode=True)
+        monkeypatch.delenv("QD_" + new_name.upper())
+    else:
+        qd.init(arch=qd.cpu, _test_mode=True, **{new_name: value})
+    assert getattr(impl.default_cfg(), new_name) == value
+    options = {} if from_environment else {old_name: value}
+    if from_environment:
+        monkeypatch.setenv("QD_" + old_name.upper(), environment_value)
+    with pytest.warns(DeprecationWarning, match=old_name):
+        qd.init(arch=qd.cpu, _test_mode=True, **options)
+    assert getattr(impl.default_cfg(), new_name) == value
+    assert getattr(impl.default_cfg(), old_name) == value
+    with pytest.raises(ValueError, match="Cannot specify both"):
+        qd.init(arch=qd.cpu, _test_mode=True, **options, **{new_name: value})
+    qd.reset()

@@ -127,11 +127,11 @@ def test_src_hasher_validate_hashed_function_infos(monkeypatch, tmp_path: pathli
 def test_src_hasher_store_validate(monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path, temporary_module) -> None:
     test_files_path = pathlib.Path("tests/python/quadrants/lang/fast_caching/test_files")
 
-    offline_cache_path = tmp_path / "cache"
+    ir_keyed_cache_path = tmp_path / "cache"
     temp_import_path = tmp_path / "temp_import"
     temp_import_path.mkdir(exist_ok=True)
 
-    qd_init_same_arch(offline_cache_file_path=str(offline_cache_path))
+    qd_init_same_arch(ir_keyed_disk_cache_file_path=str(ir_keyed_cache_path))
 
     monkeypatch.syspath_prepend(temp_import_path)
 
@@ -208,11 +208,11 @@ def test_src_hasher_store_validate_round_trips_schema_v3_metadata(
     debug functional regression in a fast-cached checkpoint / graph_do_while kernel."""
     test_files_path = pathlib.Path("tests/python/quadrants/lang/fast_caching/test_files")
 
-    offline_cache_path = tmp_path / "cache"
+    ir_keyed_cache_path = tmp_path / "cache"
     temp_import_path = tmp_path / "temp_import"
     temp_import_path.mkdir(exist_ok=True)
 
-    qd_init_same_arch(offline_cache_file_path=str(offline_cache_path))
+    qd_init_same_arch(ir_keyed_disk_cache_file_path=str(ir_keyed_cache_path))
 
     monkeypatch.syspath_prepend(temp_import_path)
     shutil.copy2(test_files_path / "child_diff_base.py", temp_import_path / "child_diff_schema_v3.py")
@@ -264,10 +264,10 @@ def test_src_hasher_intenum_qualname_round_trip(
     load. This test covers both the store-side derivation (mixed IntEnum / plain int / None) and the load-side
     resolution (verifies identity is preserved, not just int equality)."""
     test_files_path = pathlib.Path("tests/python/quadrants/lang/fast_caching/test_files")
-    offline_cache_path = tmp_path / "cache"
+    ir_keyed_cache_path = tmp_path / "cache"
     temp_import_path = tmp_path / "temp_import"
     temp_import_path.mkdir(exist_ok=True)
-    qd_init_same_arch(offline_cache_file_path=str(offline_cache_path))
+    qd_init_same_arch(ir_keyed_disk_cache_file_path=str(ir_keyed_cache_path))
     monkeypatch.syspath_prepend(temp_import_path)
     shutil.copy2(test_files_path / "child_diff_base.py", temp_import_path / "child_diff_v4_intenum.py")
     mod = temporary_module("child_diff_v4_intenum")
@@ -339,9 +339,11 @@ def test_src_hasher_print_non_pure(tmp_path: pathlib.Path, print_non_pure: bool 
     Test qd.init parameter print_non_pure, which should print non pure functions when enabled
     """
     if print_non_pure:
-        qd_init_same_arch(offline_cache_file_path=str(tmp_path), offline_cache=True, print_non_pure=print_non_pure)
+        qd_init_same_arch(
+            ir_keyed_disk_cache_file_path=str(tmp_path), ir_keyed_disk_cache=True, print_non_pure=print_non_pure
+        )
     else:
-        qd_init_same_arch(offline_cache_file_path=str(tmp_path), offline_cache=True)
+        qd_init_same_arch(ir_keyed_disk_cache_file_path=str(tmp_path), ir_keyed_disk_cache=True)
 
     @qd.pure
     @qd.kernel
@@ -370,7 +372,7 @@ def test_src_hasher_print_non_pure(tmp_path: pathlib.Path, print_non_pure: bool 
 
 class VaryKernelFuncKernelArgs(pydantic.BaseModel):
     arch: str
-    offline_cache_file_path: str
+    ir_keyed_disk_cache_file_path: str
     module_file_path: str
     module_name: str
 
@@ -379,8 +381,8 @@ def src_hasher_vary_kernel_func_child(args: list[str]) -> None:
     args_obj: VaryKernelFuncKernelArgs = VaryKernelFuncKernelArgs.model_validate_json(args[0])
     qd.init(
         arch=getattr(qd, args_obj.arch),
-        offline_cache=True,
-        offline_cache_file_path=args_obj.offline_cache_file_path,
+        ir_keyed_disk_cache=True,
+        ir_keyed_disk_cache_file_path=args_obj.ir_keyed_disk_cache_file_path,
         src_ll_cache=True,
     )
     sys.path.append(args_obj.module_file_path)
@@ -413,7 +415,7 @@ def test_src_hasher_vary_kernel_func(tmp_path: pathlib.Path) -> None:
         shutil.copy(test_files_path / f"{name}.py", module_file_path / f"{target_mod}.py")
         args_obj = VaryKernelFuncKernelArgs(
             arch=arch,
-            offline_cache_file_path=str(tmp_path / "cache"),
+            ir_keyed_disk_cache_file_path=str(tmp_path / "cache"),
             module_file_path=str(module_file_path),
             module_name=target_mod,
         )

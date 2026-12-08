@@ -78,7 +78,7 @@ JITSessionCUDA::JITSessionCUDA(QuadrantsLLVMContext *tlctx,
                                ProgramImpl *program_impl)
     : JITSession(tlctx, config), data_layout(data_layout), program_impl_(program_impl), config_(config) {
   PtxCache::Config ptx_cache_config;
-  ptx_cache_config.offline_cache_path = config.offline_cache_file_path;
+  ptx_cache_config.disk_cache_path = config.ir_keyed_disk_cache_file_path;
   int compute_capability = CUDAContext::get_instance().get_compute_capability();
   ptx_cache_ = std::make_unique<PtxCache>(ptx_cache_config, config, compute_capability);
 
@@ -367,10 +367,10 @@ void append_compute_cache_bypass_nonce_if_disabled(std::string &ptx, const Compi
   // comment shifts the PTX hash that the driver compute cache uses, forcing ptxas to re-run cold. The nonce is
   // `static` so that within one process every call sees the same value: two kernels in the same run that produce
   // identical PTX still hit the driver cache and skip a second ptxas invocation, while only cross-process reuse is
-  // broken - the property needed for clean cold-cache measurements when offline_cache=false. We mix a high-resolution
-  // timestamp with a random_device draw so back-to-back processes (CI matrix runs, `for i in {1..N}; do ./bench`)
-  // cannot collide on the same wall-clock second the way std::time(nullptr) would.
-  if (compile_config.offline_cache) {
+  // broken - the property needed for clean cold-cache measurements when ir_keyed_disk_cache=false. We mix a
+  // high-resolution timestamp with a random_device draw so back-to-back processes (CI matrix runs, `for i in {1..N}; do
+  // ./bench`) cannot collide on the same wall-clock second the way std::time(nullptr) would.
+  if (compile_config.ir_keyed_disk_cache) {
     return;
   }
   static const std::string session_nonce = []() {

@@ -179,7 +179,7 @@ The rotation factor `R` from `A = R @ S` is the rigid alignment that minimizes `
 
 - **Compile time.**
   - **Closed-form ops** (`qd.svd`, `qd.polar_decompose`, `qd.eig`, `qd.solve`) — each call is unrolled per thread into a moderately large block of straight-line code; compile time is generally fine at these shapes.
-  - **Cyclic Jacobi** (`qd.sym_eig`, `qd.make_spd`) — compile times for a single `qd.sym_eig` call on CUDA + LLVM 22.1 (`QD_OFFLINE_CACHE=0`): ~11 s at N=4, ~4 s at N=6. Sizes above 6×6 are intentionally not supported to keep compile time reasonable (it grows steeply with N: ~26 s at N=9, ~125 s at N=12).
+  - **Cyclic Jacobi** (`qd.sym_eig`, `qd.make_spd`) - compile times for a single `qd.sym_eig` call on CUDA + LLVM 22.1 (`QD_IR_KEYED_DISK_CACHE=0`): ~11 s at N=4, ~4 s at N=6. Sizes above 6x6 are intentionally not supported to keep compile time reasonable (it grows steeply with N: ~26 s at N=9, ~125 s at N=12).
 - **Runtime cost.** Cyclic Jacobi at N=6 with `MAX_SWEEPS=12` does roughly `12 · 15 · 6 ≈ 1080` per-thread arithmetic ops — fast on any modern GPU, but if you're calling it inside a hot kernel for a million elements that's still ~1 GFLOP-equivalent. For larger matrices use a different algorithm (or call quadrants `linalg.*` for a sparse-aware path).
 
 ## Related

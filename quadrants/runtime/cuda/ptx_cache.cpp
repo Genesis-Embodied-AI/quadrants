@@ -3,16 +3,16 @@
 
 #include "picosha2.h"
 
-#include "quadrants/analysis/offline_cache_util.h"
+#include "quadrants/analysis/ir_keyed_cache_util.h"
 #include "quadrants/codegen/compiled_kernel_data.h"
-#include "quadrants/util/offline_cache.h"
+#include "quadrants/util/ir_keyed_cache.h"
 #include "quadrants/util/environ_config.h"
 
 #include "quadrants/runtime/cuda/ptx_cache.h"
 
 namespace quadrants::lang {
 
-namespace offline_cache {
+namespace ir_keyed_cache {
 
 constexpr char kPtxCacheFilenameExt[] = "ptx";
 
@@ -36,7 +36,7 @@ struct CacheCleanerUtils<PtxCacheAllData> {
     return {fn};
   }
 
-  // To remove other files except cache files and offline cache metadta files
+  // To remove other files except cache files and IR-keyed cache metadta files
   static void remove_other_files(const CacheCleanerConfig &config) {
     // Do nothing
   }
@@ -48,14 +48,14 @@ struct CacheCleanerUtils<PtxCacheAllData> {
   }
 };
 
-}  // namespace offline_cache
+}  // namespace ir_keyed_cache
 
 PtxCache::PtxCache(const Config config, const CompileConfig &compile_config, int compute_capability)
     : config_(std::move(config)),
       compile_config_(compile_config),
       compute_capability_(compute_capability),
-      cache_dir_(join_path(config_.offline_cache_path, fmt::format("ptx_cache_sm_{}", compute_capability_))) {
-  QD_DEBUG("Create ptxcache with offline_cache_file_path = {}", this->cache_dir_);
+      cache_dir_(join_path(config_.disk_cache_path, fmt::format("ptx_cache_sm_{}", compute_capability_))) {
+  QD_DEBUG("Create ptxcache with ir_keyed_disk_cache_file_path = {}", this->cache_dir_);
   if (get_cache_mode(compile_config_) != CacheMode::MemAndDiskCache) {
     return;
   }
@@ -64,7 +64,7 @@ PtxCache::PtxCache(const Config config, const CompileConfig &compile_config, int
   if (path_exists(filepath)) {
     if (lock_with_file(lock_path)) {
       auto _ = make_unlocker(lock_path);
-      offline_cache::load_metadata_with_checking(cached_all_data_, filepath);
+      ir_keyed_cache::load_metadata_with_checking(cached_all_data_, filepath);
     } else {
       QD_WARN("Lock {} failed. Please run 'qd cache clean -p {}' and try again.", lock_path, this->cache_dir_);
     }
@@ -99,7 +99,7 @@ void PtxCache::dump() {
   data.version[2] = QD_VERSION_PATCH;
   auto &dataWrapperByCacheKey = data.dataWrapperByCacheKey;
   // Load old cached data
-  offline_cache::load_metadata_with_checking(data, filepath);
+  ir_keyed_cache::load_metadata_with_checking(data, filepath);
   // Update the cached data
   for (const auto *e : updated_data_) {
     auto iter = dataWrapperByCacheKey.find(e->metadata.cache_key);
@@ -130,17 +130,15 @@ void PtxCache::dump() {
     k.metadata.size = fs.tellp();
     data.size += k.metadata.size;
   }
-  // Dump offline cache metadata
+  // Dump IR-keyed cache metadata
   if (!dataWrapperByCacheKey.empty()) {
     write_to_binary_file(data, filepath);
   }
 }
 
-void PtxCache::clean_offline_cache(offline_cache::CleanCachePolicy policy,
-                                   int max_bytes,
-                                   double cleaning_factor) const {
-  using CacheCleaner = offline_cache::CacheCleaner<PtxCacheAllData>;
-  offline_cache::CacheCleanerConfig config;
+void PtxCache::clean_disk_cache(ir_keyed_cache::CleanCachePolicy policy, int max_bytes, double cleaning_factor) const {
+  using CacheCleaner = ir_keyed_cache::CacheCleaner<PtxCacheAllData>;
+  ir_keyed_cache::CacheCleanerConfig config;
   config.path = cache_dir_;
   config.policy = policy;
   config.cleaning_factor = cleaning_factor;
@@ -233,7 +231,7 @@ std::optional<std::string> PtxCache::load_ptx(const std::string &cache_key) {
 }
 
 CacheMode PtxCache::get_cache_mode(const CompileConfig &compile_config) {
-  return compile_config.offline_cache ? CacheMode::MemAndDiskCache : CacheMode::MemCache;
+  return compile_config.ir_keyed_disk_cache ? CacheMode::MemAndDiskCache : CacheMode::MemCache;
 }
 
 }  // namespace quadrants::lang

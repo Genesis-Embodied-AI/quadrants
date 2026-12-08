@@ -308,13 +308,13 @@ def test_data_oriented_ndarray_fastcache_cross_init(tmp_path, monkeypatch):
         for i in range(4):
             s.x[i] = i * 3
 
-    qd_init_same_arch(offline_cache_file_path=str(tmp_path), offline_cache=True)
+    qd_init_same_arch(ir_keyed_disk_cache_file_path=str(tmp_path), ir_keyed_disk_cache=True)
     state = State(x=qd.ndarray(qd.i32, shape=(4,)))
     run(state)
     np.testing.assert_array_equal(state.x.to_numpy(), np.arange(4) * 3)
     assert captured_compiled_kernel_data[-1] is None, "cold init should compile, not load"
 
-    qd_init_same_arch(offline_cache_file_path=str(tmp_path), offline_cache=True)
+    qd_init_same_arch(ir_keyed_disk_cache_file_path=str(tmp_path), ir_keyed_disk_cache=True)
     state = State(x=qd.ndarray(qd.i32, shape=(4,)))
     run(state)
     np.testing.assert_array_equal(state.x.to_numpy(), np.arange(4) * 3)
@@ -358,12 +358,12 @@ def test_data_oriented_nested_ndarray_fastcache_cross_init(tmp_path, monkeypatch
         for i in range(4):
             s.inner.y[i] = i + 11
 
-    qd_init_same_arch(offline_cache_file_path=str(tmp_path), offline_cache=True)
+    qd_init_same_arch(ir_keyed_disk_cache_file_path=str(tmp_path), ir_keyed_disk_cache=True)
     outer = Outer(inner=Inner(y=qd.ndarray(qd.i32, shape=(4,))))
     run(outer)
     assert captured[-1] is None
 
-    qd_init_same_arch(offline_cache_file_path=str(tmp_path), offline_cache=True)
+    qd_init_same_arch(ir_keyed_disk_cache_file_path=str(tmp_path), ir_keyed_disk_cache=True)
     outer = Outer(inner=Inner(y=qd.ndarray(qd.i32, shape=(4,))))
     run(outer)
     assert captured[-1] is not None, "nested data_oriented + ndarray should load from fastcache"
@@ -401,14 +401,14 @@ def test_data_oriented_ndarray_fastcache_dtype_key_distinct(tmp_path, monkeypatc
         for i in range(4):
             s.x[i] = s.x[i] + 1
 
-    qd_init_same_arch(offline_cache_file_path=str(tmp_path), offline_cache=True)
+    qd_init_same_arch(ir_keyed_disk_cache_file_path=str(tmp_path), ir_keyed_disk_cache=True)
     state_i32 = State(x=qd.ndarray(qd.i32, shape=(4,)))
     state_f32 = State(x=qd.ndarray(qd.f32, shape=(4,)))
     run(state_i32)
     run(state_f32)
     assert captured[-2] is None and captured[-1] is None, "both dtypes cold-compile on first init"
 
-    qd_init_same_arch(offline_cache_file_path=str(tmp_path), offline_cache=True)
+    qd_init_same_arch(ir_keyed_disk_cache_file_path=str(tmp_path), ir_keyed_disk_cache=True)
     state_i32 = State(x=qd.ndarray(qd.i32, shape=(4,)))
     state_f32 = State(x=qd.ndarray(qd.f32, shape=(4,)))
     run(state_i32)
@@ -429,7 +429,7 @@ def test_data_oriented_ndarray_fastcache_dtype_key_distinct(tmp_path, monkeypatc
 def test_data_oriented_field_disables_fastcache_but_runs(tmp_path, monkeypatch):
     from tests.helpers.runtime import qd_init_same_arch
 
-    qd_init_same_arch(offline_cache_file_path=str(tmp_path), offline_cache=True)
+    qd_init_same_arch(ir_keyed_disk_cache_file_path=str(tmp_path), ir_keyed_disk_cache=True)
 
     @qd.data_oriented
     class State:
@@ -1065,7 +1065,7 @@ def test_data_oriented_kernel_unused_opaque_member_does_not_affect_cache(tmp_pat
         for i in range(4):
             s.x[i] = s.x[i] + 1
 
-    qd_init_same_arch(offline_cache_file_path=str(tmp_path), offline_cache=True)
+    qd_init_same_arch(ir_keyed_disk_cache_file_path=str(tmp_path), ir_keyed_disk_cache=True)
     a = State(x=qd.ndarray(qd.i32, shape=(4,)))
     b = State(x=qd.ndarray(qd.i32, shape=(4,)))
     run(a)
@@ -1073,7 +1073,7 @@ def test_data_oriented_kernel_unused_opaque_member_does_not_affect_cache(tmp_pat
 
     # Cold start: a uuid that had leaked into the cache key would give this process a different L2 key, and nothing
     # would load.
-    qd_init_same_arch(offline_cache_file_path=str(tmp_path), offline_cache=True)
+    qd_init_same_arch(ir_keyed_disk_cache_file_path=str(tmp_path), ir_keyed_disk_cache=True)
     a = State(x=qd.ndarray(qd.i32, shape=(4,)))
     b = State(x=qd.ndarray(qd.i32, shape=(4,)))
     run(a)
@@ -1091,7 +1091,7 @@ def test_data_oriented_kernel_read_opaque_member_fails_fastcache(tmp_path, capfd
 
     from tests.helpers.runtime import qd_init_same_arch
 
-    qd_init_same_arch(offline_cache_file_path=str(tmp_path), offline_cache=True)
+    qd_init_same_arch(ir_keyed_disk_cache_file_path=str(tmp_path), ir_keyed_disk_cache=True)
     reset_unknown_type_warn_state()
 
     class CustomConfig:
@@ -1152,14 +1152,14 @@ def test_data_oriented_kernel_read_primitive_distinguishes_cache_key(tmp_path, m
         for i in range(s.n):
             s.x[i] = i + s.n
 
-    qd_init_same_arch(offline_cache_file_path=str(tmp_path), offline_cache=True)
+    qd_init_same_arch(ir_keyed_disk_cache_file_path=str(tmp_path), ir_keyed_disk_cache=True)
     a = State(x=qd.ndarray(qd.i32, shape=(4,)), n=2)
     b = State(x=qd.ndarray(qd.i32, shape=(4,)), n=3)
     run(a)
     run(b)
     assert captured[-2] is None and captured[-1] is None, "different ``n`` -> both cold-compile"
 
-    qd_init_same_arch(offline_cache_file_path=str(tmp_path), offline_cache=True)
+    qd_init_same_arch(ir_keyed_disk_cache_file_path=str(tmp_path), ir_keyed_disk_cache=True)
     a = State(x=qd.ndarray(qd.i32, shape=(4,)), n=2)
     b = State(x=qd.ndarray(qd.i32, shape=(4,)), n=3)
     run(a)
@@ -1196,13 +1196,13 @@ def test_data_oriented_kernel_unread_primitive_does_not_affect_cache(tmp_path, m
         for i in range(4):
             s.x[i] = s.x[i] + 1
 
-    qd_init_same_arch(offline_cache_file_path=str(tmp_path), offline_cache=True)
+    qd_init_same_arch(ir_keyed_disk_cache_file_path=str(tmp_path), ir_keyed_disk_cache=True)
     a = State(x=qd.ndarray(qd.i32, shape=(4,)), unused_n=2)
     b = State(x=qd.ndarray(qd.i32, shape=(4,)), unused_n=99)
     run(a)
     run(b)
 
-    qd_init_same_arch(offline_cache_file_path=str(tmp_path), offline_cache=True)
+    qd_init_same_arch(ir_keyed_disk_cache_file_path=str(tmp_path), ir_keyed_disk_cache=True)
     a = State(x=qd.ndarray(qd.i32, shape=(4,)), unused_n=2)
     b = State(x=qd.ndarray(qd.i32, shape=(4,)), unused_n=99)
     run(a)
@@ -1247,14 +1247,14 @@ def test_data_oriented_qd_func_chain_propagation_distinguishes_cache_key(tmp_pat
     def run(s: qd.Template):
         write_dofs(s.dofs, 7)
 
-    qd_init_same_arch(offline_cache_file_path=str(tmp_path), offline_cache=True)
+    qd_init_same_arch(ir_keyed_disk_cache_file_path=str(tmp_path), ir_keyed_disk_cache=True)
     a = State(dofs=Dofs(x=qd.ndarray(qd.i32, shape=(4,))))
     b = State(dofs=Dofs(x=qd.ndarray(qd.f32, shape=(4,))))
     run(a)
     run(b)
     assert captured[-2] is None and captured[-1] is None, "differing dofs.x dtype -> both cold-compile"
 
-    qd_init_same_arch(offline_cache_file_path=str(tmp_path), offline_cache=True)
+    qd_init_same_arch(ir_keyed_disk_cache_file_path=str(tmp_path), ir_keyed_disk_cache=True)
     a = State(dofs=Dofs(x=qd.ndarray(qd.i32, shape=(4,))))
     b = State(dofs=Dofs(x=qd.ndarray(qd.f32, shape=(4,))))
     run(a)
@@ -1311,7 +1311,7 @@ def test_data_oriented_nested_primitive_via_qd_func_distinguishes_cache_key(tmp_
     def run(s: qd.Template):
         write_x(s.x, s.cfg)
 
-    qd_init_same_arch(offline_cache_file_path=str(tmp_path), offline_cache=True)
+    qd_init_same_arch(ir_keyed_disk_cache_file_path=str(tmp_path), ir_keyed_disk_cache=True)
     a = State(x=qd.ndarray(qd.i32, shape=(8,)), cfg=Cfg(n=2))
     b = State(x=qd.ndarray(qd.i32, shape=(8,)), cfg=Cfg(n=3))
     run(a)
@@ -1320,7 +1320,7 @@ def test_data_oriented_nested_primitive_via_qd_func_distinguishes_cache_key(tmp_
     np.testing.assert_array_equal(a.x.to_numpy()[:2], np.array([2, 3], dtype=np.int32))
     np.testing.assert_array_equal(b.x.to_numpy()[:3], np.array([3, 4, 5], dtype=np.int32))
 
-    qd_init_same_arch(offline_cache_file_path=str(tmp_path), offline_cache=True)
+    qd_init_same_arch(ir_keyed_disk_cache_file_path=str(tmp_path), ir_keyed_disk_cache=True)
     a = State(x=qd.ndarray(qd.i32, shape=(8,)), cfg=Cfg(n=2))
     b = State(x=qd.ndarray(qd.i32, shape=(8,)), cfg=Cfg(n=3))
     run(a)

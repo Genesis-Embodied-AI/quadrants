@@ -238,6 +238,30 @@ def normalize_deprecated_cpu_scheduling_aliases(env_comp: _EnvironmentConfigurat
         kwargs["cpu_fixed_block_dim"] = env_comp.read("default_cpu_block_dim", int)
 
 
+def normalize_deprecated_disk_cache_aliases(env_comp: _EnvironmentConfigurator) -> None:
+    """Translate legacy disk-cache options and environment variables before configuring the runtime."""
+    for suffix, parse_value in (
+        ("", env_comp.bool_int),
+        ("_file_path", str),
+        ("_cleaning_policy", str),
+        ("_max_size_of_files", int),
+        ("_cleaning_factor", float),
+    ):
+        old_name = "offline_cache" + suffix
+        new_name = "ir_keyed_disk_cache" + suffix
+        if not env_comp.is_supplied(old_name):
+            continue
+        if env_comp.is_supplied(new_name):
+            raise ValueError(f"Cannot specify both {old_name} and {new_name}, including through environment variables")
+
+        warnings.warn(
+            f"{old_name} / QD_{old_name.upper()} is deprecated; use {new_name} / QD_{new_name.upper()} instead.",
+            DeprecationWarning,
+            stacklevel=3,
+        )
+        env_comp.kwargs[new_name] = env_comp.read(old_name, parse_value)
+
+
 class _SpecialConfig:
     # like CompileConfig in C++, this is the configurations that belong to other submodules
     def __init__(self):
@@ -317,13 +341,13 @@ def _check_ir_load_envs_against_caching(cfg, src_ll_cache: bool) -> None:
     # jit_cuda.cpp reads QUADRANTS_LOAD_PTX the same way, but it lives in the CUDA JIT, so only CUDA reads it.
     if os.getenv("QUADRANTS_LOAD_PTX", "0") not in ("", "0") and cfg.arch == _qd_core.cuda:
         active.append("QUADRANTS_LOAD_PTX")
-    if not active or not (cfg.offline_cache or src_ll_cache):
+    if not active or not (cfg.ir_keyed_disk_cache or src_ll_cache):
         return
     names = " and ".join(active)
     raise ValueError(
         f"Caching must be disabled when using {names}: replacement IR/PTX is read from debug_dump_path only for a "
         "kernel that is actually compiled, and cached kernels are returned without running codegen, so the files would "
-        f"be silently ignored. Pass offline_cache=False and src_ll_cache=False to qd.init, or unset {names}."
+        f"be silently ignored. Pass ir_keyed_disk_cache=False and src_ll_cache=False to qd.init, or unset {names}."
     )
 
 
@@ -361,11 +385,13 @@ def init(
             * ``cpu_max_num_threads`` (int): Sets the number of threads used by the CPU thread pool.
             * ``debug`` (bool): Enables the debug mode, under which Quadrants does a few more things like boundary checks.
             * ``print_ir`` (bool): Prints the CHI IR of the Quadrants kernels.
-            *``offline_cache`` (bool): Enables offline cache of the compiled kernels. Default to True. When this is enabled Quadrants will cache compiled kernel on your local disk to accelerate future calls.
-            *``random_seed`` (int): Sets the seed of the random generator. The default is 0.
-            *``debug_dump_path`` (str): base path for QD_DUMP_IR and similar. QD_LOAD_IR and QUADRANTS_LOAD_PTX read
-              replacement IR / PTX from this directory, and require ``offline_cache=False`` and ``src_ll_cache=False``.
+            * `ir_keyed_disk_cache` (bool): Persist compiled kernels on disk for reuse by later processes. Default True.
+              In-memory reuse remains enabled when this option is False.
+            * `random_seed` (int): Sets the seed of the random generator. The default is 0.
+            * `debug_dump_path` (str): Base path for QD_DUMP_IR and similar. QD_LOAD_IR and QUADRANTS_LOAD_PTX read
+              replacement IR / PTX here. These require `ir_keyed_disk_cache=False` and `src_ll_cache=False`.
     """
+
     # FIXME(https://github.com/taichi-dev/taichi/issues/4811): save the current working directory since it may be
     # changed by the Vulkan backend initialization on OS X.
     current_dir = os.getcwd()
@@ -385,7 +411,7 @@ def init(
     reset()
 
     cfg = impl.default_cfg()
-    cfg.offline_cache = True  # Enable offline cache in frontend instead of C++ side
+    cfg.ir_keyed_disk_cache = True  # Enable disk persistence in the frontend instead of the C++ default.
 
     spec_cfg = _SpecialConfig()
     env_comp = _EnvironmentConfigurator(kwargs, cfg)
@@ -433,11 +459,12 @@ def init(
     env_spec.configure("container_alias_cache_size")
 
     normalize_deprecated_cpu_scheduling_aliases(env_comp)
+    normalize_deprecated_disk_cache_aliases(env_comp)
 
     # compiler configurations (qd.cfg):
     for key in dir(cfg):
         # These options are handled separately above.
-        if key in ["arch", "default_fp", "default_ip"]:
+        if key in ["arch", "default_fp", "default_ip"] or key.startswith("offline_cache"):
             continue
         env_comp.configure(key)
 
@@ -449,10 +476,10 @@ def init(
     if type(spec_cfg.container_alias_cache_size) is not int or spec_cfg.container_alias_cache_size < 1:
         raise ValueError("container_alias_cache_size must be a positive integer")
 
-    if (cfg.print_ir or os.getenv("QD_DUMP_IR") == "1") and cfg.offline_cache:
+    if (cfg.print_ir or os.getenv("QD_DUMP_IR") == "1") and cfg.ir_keyed_disk_cache:
         util.warning(
             "Even with print_ir/QD_DUMP_IR enabled, already cached kernels won't get their IRs shown. "
-            "You might want to disable caching with offline_cache=False. "
+            "You might want to disable caching with ir_keyed_disk_cache=False. "
             "[warning_code=DUMP_IR_CACHE_MISMATCH]"
         )
 

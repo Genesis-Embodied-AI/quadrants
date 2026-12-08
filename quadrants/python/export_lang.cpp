@@ -19,7 +19,7 @@
 #include "quadrants/program/extension.h"
 #include "quadrants/program/ndarray.h"
 #include "quadrants/rhi/device_capability.h"
-#include "quadrants/analysis/offline_cache_util.h"
+#include "quadrants/analysis/ir_keyed_cache_util.h"
 #include "quadrants/program/matrix.h"
 #include "quadrants/python/export.h"
 #include "quadrants/math/svd.h"
@@ -327,19 +327,33 @@ void export_lang(nb::module_ &m) {
       .def_rw("auto_mesh_local_default_occupacy", &CompileConfig::auto_mesh_local_default_occupacy,
               "Target occupancy used by the automatic mesh-local optimization. Only used on CUDA when "
               "experimental_auto_mesh_local is enabled.")
-      .def_rw("offline_cache", &CompileConfig::offline_cache,
+      .def_rw("ir_keyed_disk_cache", &CompileConfig::ir_keyed_disk_cache,
               "Whether compiled-kernel caches persist on disk and are reused across separate Python processes.")
-      .def_rw("offline_cache_file_path", &CompileConfig::offline_cache_file_path,
+      .def_rw("ir_keyed_disk_cache_file_path", &CompileConfig::ir_keyed_disk_cache_file_path,
               "Directory that holds the on-disk compilation cache.")
-      .def_rw("offline_cache_cleaning_policy", &CompileConfig::offline_cache_cleaning_policy,
-              "Eviction policy for the compiled-kernel offline cache (\"never\", \"version\", \"lru\", or \"fifo\").")
-      .def_rw("offline_cache_max_size_of_files", &CompileConfig::offline_cache_max_size_of_files,
-              "Maximum total size, in bytes, of the compiled-kernel offline cache before cleaning. This bounds only "
+      .def_rw("ir_keyed_disk_cache_cleaning_policy", &CompileConfig::ir_keyed_disk_cache_cleaning_policy,
+              "Eviction policy for the compiled-kernel IR-keyed cache (\"never\", \"version\", \"lru\", or \"fifo\").")
+      .def_rw("ir_keyed_disk_cache_max_size_of_files", &CompileConfig::ir_keyed_disk_cache_max_size_of_files,
+              "Maximum total size, in bytes, of the compiled-kernel IR-keyed cache before cleaning. This bounds only "
               "that cache, not the CUDA PTX cache or the source-level fastcache, so the on-disk cache directory can "
               "grow beyond it.")
-      .def_rw("offline_cache_cleaning_factor", &CompileConfig::offline_cache_cleaning_factor,
-              "Fraction of the compiled-kernel offline cache to evict once it exceeds the size limit. Applied only "
+      .def_rw("ir_keyed_disk_cache_cleaning_factor", &CompileConfig::ir_keyed_disk_cache_cleaning_factor,
+              "Fraction of the compiled-kernel IR-keyed cache to evict once it exceeds the size limit. Applied only "
               "under the \"lru\" and \"fifo\" cleaning policies; \"version\" does no size-based eviction.")
+      .def_rw("offline_cache", &CompileConfig::ir_keyed_disk_cache,
+              "Deprecated alias for ir_keyed_disk_cache; see the IR-keyed disk cache section in init_options.")
+      .def_rw(
+          "offline_cache_file_path", &CompileConfig::ir_keyed_disk_cache_file_path,
+          "Deprecated alias for ir_keyed_disk_cache_file_path; see the IR-keyed disk cache section in init_options.")
+      .def_rw("offline_cache_cleaning_policy", &CompileConfig::ir_keyed_disk_cache_cleaning_policy,
+              "Deprecated alias for ir_keyed_disk_cache_cleaning_policy; see the IR-keyed disk cache section in "
+              "init_options.")
+      .def_rw("offline_cache_max_size_of_files", &CompileConfig::ir_keyed_disk_cache_max_size_of_files,
+              "Deprecated alias for ir_keyed_disk_cache_max_size_of_files; see the IR-keyed disk cache section in "
+              "init_options.")
+      .def_rw("offline_cache_cleaning_factor", &CompileConfig::ir_keyed_disk_cache_cleaning_factor,
+              "Deprecated alias for ir_keyed_disk_cache_cleaning_factor; see the IR-keyed disk cache section in "
+              "init_options.")
       .def_rw("num_compile_threads", &CompileConfig::num_compile_threads,
               "Number of host threads used to compile kernels on the LLVM backends (CPU, CUDA, AMDGPU); other backends "
               "ignore it, and it is forced to 1 when print_ir is set.")
@@ -443,7 +457,7 @@ void export_lang(nb::module_ &m) {
   auto device_capability_config = nb::class_<DeviceCapabilityConfig>(m, "DeviceCapabilityConfig")
                                       .def("get", &DeviceCapabilityConfig::get)
                                       .def("hashed_key", [](const DeviceCapabilityConfig &caps) {
-                                        return get_hashed_offline_cache_key_of_device_caps(caps);
+                                        return get_hashed_ir_keyed_cache_key_of_device_caps(caps);
                                       });
 
   auto compiled_kernel_data = nb::class_<CompiledKernelData>(m, "CompiledKernelData")

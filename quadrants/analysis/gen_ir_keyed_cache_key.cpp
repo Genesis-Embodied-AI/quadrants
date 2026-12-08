@@ -1,4 +1,4 @@
-#include "offline_cache_util.h"
+#include "ir_keyed_cache_util.h"
 
 #include "quadrants/ir/expr.h"
 #include "quadrants/ir/frontend_ir.h"
@@ -430,13 +430,13 @@ class ASTSerializer : public IRVisitor, public ExpressionVisitor {
       }
     }
 
-    // Serialize snode_trees(Temporary: using offline-cache-key of SNode)
+    // Serialize snode_trees(Temporary: using IR-keyed cache-key of SNode)
     // Note: The result of serializing snode_tree_roots_ is not parsable now
     emit(static_cast<std::size_t>(snode_tree_roots_.size()));
     for (const auto *snode : snode_tree_roots_) {
       std::string key;
       if (snode_key_cache_.find(snode) == snode_key_cache_.end()) {
-        key = get_hashed_offline_cache_key_of_snode(snode);
+        key = get_hashed_ir_keyed_cache_key_of_snode(snode);
         snode_key_cache_[snode] = key;
       } else {
         key = snode_key_cache_[snode];
@@ -620,7 +620,7 @@ class ASTSerializer : public IRVisitor, public ExpressionVisitor {
     emit_pod(v);
   }
 
-  // SINGLE PLACE the offline cache key names the graph-region tag fields. Emits every *semantic* field of a
+  // SINGLE PLACE the IR-keyed cache key names the graph-region tag fields. Emits every *semantic* field of a
   // `GraphRegionTag` -- everything that changes how the offloader groups / gates a task, hence must distinguish cached
   // modules. `graph_do_while` and `qd.graph_parallel_context` emit no IR of their own, so these tags are the ONLY trace
   // in the key of which graph_do_while level / stream_parallel group / region / checkpoint a task belongs to: two
@@ -680,7 +680,7 @@ class ASTSerializer : public IRVisitor, public ExpressionVisitor {
 
 }  // namespace
 
-void gen_offline_cache_key(IRNode *ast, std::ostream *os) {
+void gen_ir_keyed_cache_key(IRNode *ast, std::ostream *os) {
   ASTSerializer::run(ast, os);
 }
 

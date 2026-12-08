@@ -18,7 +18,7 @@ except ImportError:  # standalone-run convenience
 
 
 def _qd_init_cuda():
-    qd.init(arch=qd.cuda, default_fp=qd.f32, offline_cache=False)
+    qd.init(arch=qd.cuda, default_fp=qd.f32, ir_keyed_disk_cache=False)
 
 
 # ---------------------------------------------------------------------------
