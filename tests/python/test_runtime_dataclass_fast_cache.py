@@ -235,6 +235,8 @@ def test_fastcache_distinguishes_dataclass_scalar_types_and_final_values(
     tmp_path: Path, in_data_oriented: bool
 ) -> None:
     """Check cross-process fastcache hits and misses as dataclass scalar types and Final values change."""
+    # Keep these calls in order with one cache directory: later calls reuse entries populated by earlier calls.
+    # Parametrizing them would give each case its own tmp_path and remove those expected cache hits.
     for bias, value, expect_hit in ((3, 1.25, False), (3, 2.5, True), (7, 2.5, False), (7, 2, False), (3, 1.25, True)):
         _check_fastcache_in_fresh_process(
             tmp_path,
