@@ -51,7 +51,9 @@ def test_tensor_annotated_func_param(backend):
 @pytest.mark.parametrize("backend", BACKENDS, ids=BACKEND_IDS)
 @test_utils.test(arch=qd.cpu)
 def test_tensor_struct_field_kernel_data_oriented(backend):
-    """Pass Tensor members through a templated data-oriented argument or a runtime-typed dataclass."""
+    """Check that kernels can access Tensor members through data-oriented arguments and runtime-typed dataclass
+    arguments.
+    """
     N = 6
     t = qd.tensor(qd.i32, shape=(N,), backend=backend)
 
@@ -222,9 +224,7 @@ def test_tensor_func_param_2d_with_layout(backend):
 @pytest.mark.parametrize("backend", BACKENDS, ids=BACKEND_IDS)
 @test_utils.test(arch=qd.cpu)
 def test_tensor_struct_vector_field_roundtrip(backend):
-    """Struct field holding a *vector*-element qd.Tensor allocated via ``qd.tensor(vec3_type, ...)``.  Covers the
-    ``_wrap_impl`` fix that ensures VectorTensor is returned for compound dtypes, plus the struct expansion path in
-    ``populate_global_vars_from_dataclass``."""
+    """Check that a dataclass can hold a Tensor of vectors and a kernel can write its elements correctly."""
     N = 4
     vec3 = qd.types.vector(3, qd.f32)
     t = qd.tensor(vec3, shape=(N,), backend=backend)

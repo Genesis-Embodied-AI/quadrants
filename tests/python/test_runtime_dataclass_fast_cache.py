@@ -63,7 +63,9 @@ def test_cached_inference_uses_reinitialized_numeric_defaults() -> None:
 
 @test_utils.test(arch=qd.cpu)
 def test_alternating_frozen_dataclasses_reuse_metadata(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Alternating argument instances reuse their metadata and preserve their different inferred scalar types."""
+    """Check that alternating between frozen dataclasses with integer and float members reuses each instance's cached
+    launch metadata.
+    """
 
     @dataclass(frozen=True)
     class State:
@@ -92,7 +94,9 @@ def test_alternating_frozen_dataclasses_reuse_metadata(monkeypatch: pytest.Monke
 
 @test_utils.test(arch=qd.cpu)
 def test_template_rejects_dataclass_after_data_oriented_launch() -> None:
-    """Reject dataclasses repeatedly while preserving cached launches for a data-oriented argument."""
+    """Check that a qd.Template parameter keeps rejecting dataclasses after successful cached calls with data-oriented
+    arguments.
+    """
 
     @dataclass(frozen=True)
     class State:
@@ -126,7 +130,9 @@ def test_template_rejects_dataclass_after_data_oriented_launch() -> None:
 
 @test_utils.test(arch=qd.cpu)
 def test_unused_deferred_members_reuse_mapper_metadata(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    """Reuse mapper metadata and fastcache with unused deferred errors while still rejecting used invalid members."""
+    """Check that unused unsupported dataclass members allow metadata and disk-cache reuse, while accessing them still
+    raises an error.
+    """
     qd.init(arch=qd.cpu, offline_cache=True, offline_cache_file_path=str(tmp_path))
 
     @dataclass(frozen=True)
@@ -178,7 +184,9 @@ def test_unused_deferred_members_reuse_mapper_metadata(monkeypatch: pytest.Monke
 @pytest.mark.parametrize("frozen", [False, True])
 @test_utils.test(arch=qd.cpu)
 def test_dataclass_in_data_oriented_mapper_cache(frozen: bool, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Reuse nested schemas when frozen; re-infer mutable dataclass members on later launches."""
+    """Check that frozen dataclasses inside data-oriented arguments reuse cached schemas, while mutable dataclasses are
+    reinferred after scalar type changes.
+    """
 
     @dataclass(frozen=frozen)
     class State:
@@ -219,7 +227,7 @@ def test_dataclass_in_data_oriented_mapper_cache(frozen: bool, monkeypatch: pyte
 
 @test_utils.test(offline_cache=True)
 def test_unused_nested_dataclass_alias_is_harmless() -> None:
-    """Unaccessed aliased scalar members must not prevent compilation."""
+    """Check that an unused alias to a nested dataclass does not prevent kernel compilation or disk-cache reuse."""
 
     @dataclass
     class State:
@@ -250,7 +258,9 @@ def test_unused_nested_dataclass_alias_is_harmless() -> None:
 
 @test_utils.test(offline_cache=True)
 def test_nested_dataclass_alias_uses_distinct_disk_cache_entry() -> None:
-    """A cache entry compiled with distinct objects must not omit an aliased scalar argument."""
+    """Check that a call with shared dataclass instances does not load disk-cached code compiled for distinct
+    instances.
+    """
 
     @dataclass
     class State:
@@ -280,9 +290,8 @@ def test_nested_dataclass_alias_uses_distinct_disk_cache_entry() -> None:
 
 @test_utils.test()
 def test_final_field_value_is_part_of_offline_fastcache_key(tmp_path: Path):
-    """Include Final values in disk-cache keys so changing a constant cannot load code compiled for its old value.
-
-    Two qd.init cycles share a cache directory to test persisted cache reuse.
+    """Check that different Final values produce the correct results across qd.init cycles sharing a disk-cache
+    directory.
     """
     from typing import Final
 
@@ -310,12 +319,7 @@ def test_final_field_value_is_part_of_offline_fastcache_key(tmp_path: Path):
 
 @test_utils.test()
 def test_final_str_field_does_not_disable_offline_fastcache():
-    """A `Final[str]` field must not disable the *offline* fastcache. `build_argument_disk_spec_sig` has no case for
-    a bare `str` (it fails and logs an UNKNOWN_TYPE warning), so routing the Final field's value through it would make
-    `build_dataclass_disk_spec_sig` fail and force a recompile in every process for an explicitly supported field
-    type. Final fields are serialized directly via `get_final_value_spec_sig`, which yields a non-None,
-    value-distinguishing repr; the neighbouring non-Final field confirms the ordinary type-only path still works
-    alongside it."""
+    """Check that Final strings produce disk signatures that match for equal strings and differ for unequal strings."""
     from typing import Final
 
     from quadrants.lang._fast_caching.args_hasher import build_dataclass_disk_spec_sig

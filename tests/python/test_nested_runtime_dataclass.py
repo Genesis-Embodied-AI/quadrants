@@ -48,7 +48,9 @@ def test_dataclass_disk_spec_sig_ignores_final_fields_in_unused_type_annotation(
 @pytest.mark.parametrize("template_primitives", [True, False])
 @test_utils.test()
 def test_nested_dataclass_scalar_changes_are_runtime(template_primitives: bool) -> None:
-    """Dataclass scalar values remain runtime inputs regardless of their containing object's policy."""
+    """Check that scalar updates inside a data-oriented argument's dataclass take effect without recompilation unless
+    their types change.
+    """
 
     @dataclass
     class State:
@@ -76,7 +78,9 @@ def test_nested_dataclass_scalar_changes_are_runtime(template_primitives: bool) 
 
 @test_utils.test()
 def test_nested_dataclass_unused_invalid_final() -> None:
-    """Unused invalid Final members are deferred even beneath a data-oriented object."""
+    """Check that an unused invalid Final member does not prevent a dataclass inside a data-oriented argument from
+    being used.
+    """
 
     @dataclass
     class State:
@@ -97,7 +101,7 @@ def test_nested_dataclass_unused_invalid_final() -> None:
 
 @test_utils.test()
 def test_nested_dataclass_used_invalid_member_reports_path() -> None:
-    """Used unsupported members fail with their kernel argument path."""
+    """Check that accessing an unsupported nested dataclass member reports its path from the kernel argument."""
 
     @dataclass(frozen=True)
     class State:
@@ -172,7 +176,7 @@ def test_nested_dataclass_final_keeps_mutable_ancestor_constraint() -> None:
 
 @test_utils.test()
 def test_nested_dataclass_forwarded_to_func() -> None:
-    """An inlined function receives live members from a nested dataclass."""
+    """Check that qd.func reads updated scalar values and types from a dataclass inside a data-oriented argument."""
 
     @dataclass
     class State:
@@ -201,7 +205,7 @@ def test_nested_dataclass_forwarded_to_func() -> None:
 
 @test_utils.test()
 def test_nested_dataclass_tensor_replacement() -> None:
-    """Replacing a nested tensor with a different dtype changes the specialization."""
+    """Check that a kernel reads the new values and dtype after replacing a Tensor member inside a nested dataclass."""
 
     @dataclass
     class State:
@@ -226,7 +230,7 @@ def test_nested_dataclass_tensor_replacement() -> None:
 
 @test_utils.test()
 def test_nested_dataclass_rejects_data_oriented_child() -> None:
-    """Using a data-oriented child of a dataclass raises a member-specific error."""
+    """Check that accessing a data-oriented child of a dataclass raises an error naming that member."""
 
     @qd.data_oriented
     class Options:
@@ -255,7 +259,9 @@ def test_nested_dataclass_rejects_data_oriented_child() -> None:
 @pytest.mark.parametrize("alias_stored_member", [False, True])
 @test_utils.test()
 def test_nested_dataclass_property_is_rejected(alias_stored_member: bool) -> None:
-    """A property is unsupported even when it aliases a discovered stored dataclass."""
+    """Check that a property returning a dataclass is rejected even when it returns an instance also stored in an
+    attribute.
+    """
 
     @dataclass
     class State:

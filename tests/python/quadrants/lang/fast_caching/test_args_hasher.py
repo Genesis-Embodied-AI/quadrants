@@ -297,10 +297,7 @@ def test_args_hasher_field_vs_ndarray() -> None:
 
 @test_utils.test()
 def test_cache_values_unchecked() -> None:
-    """
-    Should we consider two dataclasses with same fields but different name as different?
-    Considering them to be the same makes testing easier for now...
-    """
+    """Check that dataclass disk signatures ignore class names and ordinary scalar values but distinguish member names."""
 
     @dataclasses.dataclass
     class MyConfigNoChecked:
@@ -360,12 +357,7 @@ def test_args_hasher_custom_torch_tensor() -> None:
 
 @test_utils.test()
 def test_args_hasher_dataclass_with_field_child_returns_none() -> None:
-    """A frozen dataclass whose fields contain ScalarField (non-cacheable) must produce hash=None.
-
-    Before the fix, build_dataclass_disk_spec_sig embedded the literal string "(None)" for non-cacheable child fields
-    instead of propagating None upward. This caused all instances of such dataclasses to share the same fastcache key,
-    leading to stale compiled kernels being reused across tests with different SNode trees.
-    """
+    """Check that a dataclass containing a used qd.field cannot produce a disk specialization signature."""
 
     @dataclasses.dataclass(frozen=True)
     class State:
@@ -379,7 +371,7 @@ def test_args_hasher_dataclass_with_field_child_returns_none() -> None:
 
 @test_utils.test()
 def test_args_hasher_dataclass_with_tensor_field_child_returns_none() -> None:
-    """A frozen dataclass whose qd.Tensor field wraps a ScalarField must also produce hash=None."""
+    """Check that a dataclass containing a used qd.Tensor backed by a field cannot produce a disk signature."""
 
     @dataclasses.dataclass(frozen=True)
     class State:
@@ -394,7 +386,7 @@ def test_args_hasher_dataclass_with_tensor_field_child_returns_none() -> None:
 
 @test_utils.test()
 def test_args_hasher_dataclass_with_ndarray_child_returns_hash() -> None:
-    """A frozen dataclass whose fields are all ndarrays (cacheable) must still produce a valid hash."""
+    """Check that a dataclass containing ndarrays produces a disk specialization signature."""
 
     @dataclasses.dataclass(frozen=True)
     class State:
@@ -410,11 +402,7 @@ def test_args_hasher_dataclass_with_ndarray_child_returns_hash() -> None:
 
 @test_utils.test()
 def test_args_hasher_dataclass_field_none_not_collide_with_ndarray() -> None:
-    """Two frozen dataclass instances — one with fields, one with ndarrays — must not share a cache key.
-
-    This is the core collision scenario: before the fix, the field-backed instance produced a non-None hash
-    containing "(None)" strings, which could collide with other instances.
-    """
+    """Check that a dataclass containing fields cannot reuse the disk signature of one containing ndarrays."""
 
     @dataclasses.dataclass(frozen=True)
     class State:
@@ -450,10 +438,8 @@ def test_args_hasher_named_tuple() -> None:
 
 @test_utils.test()
 def test_args_hasher_frozen_dataclass_failure_does_not_poison_narrower_walk() -> None:
-    """A frozen dataclass's cached fastcache failure must not be reused across walks with different pruning sets.
-
-    Two kernels share one instance. Kernel A reads the unsupported ``qd.field`` member and fails fastcache; kernel B
-    reads only the ndarray, so it must stay cacheable rather than inherit A's on-instance failure sentinel.
+    """Check that an unsupported field prevents a disk signature only when that field is included in the requested
+    walk.
     """
     args_hasher.reset_unknown_type_warn_state()
 
@@ -485,7 +471,7 @@ def test_args_hasher_frozen_dataclass_failure_does_not_poison_narrower_walk() ->
 
 @test_utils.test()
 def test_discovered_schemas_follow_argument_indices_and_member_paths() -> None:
-    """Forward each schema through nested data-oriented objects without confusing equal paths in different arguments."""
+    """Check that disk signatures use the schema for the correct argument and attribute path, even when paths match."""
     from quadrants.lang._runtime_typing.dataclass_in_data_oriented import (
         collect_dataclass_schemas_in_data_oriented_args,
     )

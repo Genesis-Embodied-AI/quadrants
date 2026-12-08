@@ -48,7 +48,9 @@ def test_nested_scalar_aliases(monkeypatch: pytest.MonkeyPatch) -> None:
 @pytest.mark.parametrize("in_data_oriented", [False, True])
 @test_utils.test(require=qd.extension.data64)
 def test_dataclass_preserves_i64(in_data_oriented: bool) -> None:
-    """A dataclass scalar keeps its runtime 64-bit width through either argument route."""
+    """Check that an i64 dataclass member preserves values above the i32 range, directly and inside a data-oriented
+    argument.
+    """
 
     @dataclass
     class State:
@@ -74,7 +76,7 @@ def test_dataclass_preserves_i64(in_data_oriented: bool) -> None:
 @pytest.mark.parametrize("in_data_oriented", [False, True])
 @test_utils.test(arch=qd.cpu)
 def test_dataclass_scalar_static_constants(in_data_oriented: bool) -> None:
-    """Final members remain compile-time constants through either argument route."""
+    """Check that Final dataclass members work in qd.static, directly and inside a data-oriented argument."""
 
     @dataclass(frozen=True)
     class State:
@@ -167,7 +169,9 @@ def test_data_oriented_shared_child_keeps_runtime_primitive_opt_in() -> None:
 @pytest.mark.parametrize("shared", [False, True])
 @test_utils.test(offline_cache=False, require=qd.extension.data64)
 def test_direct_dataclasses_and_dataclasses_in_data_oriented_share_binding(shared: bool) -> None:
-    """Direct dataclass arguments and dataclasses inside data-oriented objects share scalar and array bindings."""
+    """Check that a kernel reads scalar and array members correctly when a direct dataclass argument also appears
+    inside a data-oriented argument.
+    """
 
     @dataclass
     class Child:
@@ -210,7 +214,9 @@ def test_direct_dataclasses_and_dataclasses_in_data_oriented_share_binding(share
 @pytest.mark.parametrize("frozen,unsafe_hash", [(False, False), (True, False), (False, True)])
 @test_utils.test(arch=qd.cpu)
 def test_dataclass_launch_cache(in_data_oriented: bool, frozen: bool, unsafe_hash: bool) -> None:
-    """Mutable dataclasses read live scalars; frozen=True or unsafe_hash=True permits cached launches."""
+    """Check that mutable dataclasses supply updated scalar values, while frozen or unsafe_hash dataclasses reuse
+    cached launch buffers.
+    """
 
     @dataclass(frozen=frozen, unsafe_hash=unsafe_hash)
     class State:
@@ -245,7 +251,7 @@ def test_dataclass_launch_cache(in_data_oriented: bool, frozen: bool, unsafe_has
 @pytest.mark.parametrize("route", ["closure", "module", "attribute", "index", "func", "class"])
 @test_utils.test(arch=qd.cpu, offline_cache=False)
 def test_captured_dataclass_is_rejected(route: str, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Reject captured dataclasses before their scalar values can become compiled constants."""
+    """Check that a kernel rejects a dataclass captured from Python scope instead of passed as an argument."""
     import sys
     from types import SimpleNamespace
 

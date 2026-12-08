@@ -197,7 +197,9 @@ def test_string_alias_to_subscripted_final() -> None:
 )
 @test_utils.test()
 def test_numpy_final_scalar_is_rejected_when_used(value: object) -> None:
-    """Reject NumPy Final scalars while allowing unused unsupported fields."""
+    """Check that NumPy scalars in Final members are rejected when used but do not prevent kernels that leave them
+    unused.
+    """
     from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
 
     @dataclasses.dataclass(frozen=True)
@@ -229,9 +231,7 @@ def test_numpy_final_scalar_is_rejected_when_used(value: object) -> None:
 
 @test_utils.test()
 def test_kernel_accepts_subclass_with_unsupported_final_app_field():
-    """A subclass may carry an application-only `Final` field of a type Quadrants cannot bake (e.g. `Final[list]`).
-    The kernel never reads the extra field, so its unsupported value must not prevent the kernel from running.
-    """
+    """Check that a kernel accepts a dataclass subclass with an unused Final list member."""
     from typing import Final
 
     import numpy as np
@@ -257,14 +257,7 @@ def test_kernel_accepts_subclass_with_unsupported_final_app_field():
 
 @test_utils.test()
 def test_final_field_bakes_as_compile_time_constant_via_qd_static():
-    """Baseline POC: `qd.static(config.dt)` on a frozen dataclass with `dt: Final[float]` compiles and produces
-    the expected numeric result. The important part is that the kernel compiles at all - `qd.static` fails today
-    on a non-Final dataclass field because the field lowers to a runtime scalar `Expr`.
-
-    `qd.static(config.dt)` is materialised into a named local `dt_const` before the kernel's inner-loop assign to
-    avoid `build_Assign`'s `is_static_assign` check, which rejects `out[i] = qd.static(...)` with "Static assign
-    cannot be used on elements in arrays". Reading the same Python value from a bound local is unaffected - it is
-    still the baked constant."""
+    """Check that a frozen dataclass's Final float can be read through qd.static and used in a kernel calculation."""
     from typing import Final
 
     @dataclass(frozen=True)
@@ -290,10 +283,7 @@ def test_final_field_bakes_as_compile_time_constant_via_qd_static():
 
 @test_utils.test()
 def test_final_field_value_change_triggers_recompilation():
-    """Two `SimConfig` instances with different Final-field values must compile as distinct kernels - the Final
-    field's value has to be part of the template mapper specialization signature, otherwise the second launch would
-    reuse the first's baked-in constant and produce the wrong output.
-    """
+    """Check that calls with different Final values produce results using each call's constant."""
     from typing import Final
 
     @dataclass(frozen=True)
@@ -315,8 +305,7 @@ def test_final_field_value_change_triggers_recompilation():
 
 @test_utils.test()
 def test_final_and_non_final_fields_mix():
-    """Non-Final fields retain the current runtime-scalar-arg behavior; Final fields flow through the template path.
-    Both must coexist in the same dataclass."""
+    """Check that one dataclass can supply both Final constants and ordinary runtime scalar parameters to a kernel."""
     from typing import Final
 
     @dataclass(frozen=True)
@@ -341,10 +330,8 @@ def test_final_and_non_final_fields_mix():
 
 @test_utils.test()
 def test_final_field_identical_values_share_compiled_kernel():
-    """Kernel caching correctness: two `SimConfig` instances with the same Final-field value must reuse the same
-    compiled kernel. Two consecutive launches with equal Final values keep `mapper.mapping` size at 1; a
-    third launch with a different value grows it to 2. Guards against accidentally hashing the *instance* rather than
-    the *value* in the specialization signature.
+    """Check that separate dataclass instances share compiled code for equal Final values and compile separately for
+    different values.
     """
     from typing import Final
 
@@ -369,11 +356,9 @@ def test_final_field_identical_values_share_compiled_kernel():
 
 @test_utils.test()
 def test_final_field_propagates_through_qd_func_call():
-    """`@qd.func` invoked from a kernel with a dataclass argument containing a `Final[T]` field must see the
-    baked value on its side too. The caller's flat name resolves to a Python value via `build_Name`, then
-    `_transform_func_arg` sees `annotation=Final[T]` and binds the value directly - if the func body used
-    `impl.expr_init_func(data)` instead, `cfg.scale` would arrive as an `Expr` and `qd.static` would fail
-    with `Input to qd.static must be compile-time constants`."""
+    """Check that qd.func can use a dataclass's Final member in qd.static when the dataclass comes from a kernel
+    argument.
+    """
     from typing import Final
 
     @dataclass(frozen=True)
@@ -399,9 +384,7 @@ def test_final_field_propagates_through_qd_func_call():
 
 @test_utils.test()
 def test_final_field_on_nested_dataclass():
-    """Final fields work at any depth: the top-level kernel arg is a dataclass whose field is another dataclass,
-    whose field is `Final[T]`. The recursive argument binder threads the sub-instance's runtime
-    value through so `getattr(sub, final_field_name)` reads the baked value."""
+    """Check that a kernel can use Final constants stored in a nested dataclass."""
     from typing import Final
 
     @dataclass(frozen=True)
@@ -430,8 +413,7 @@ def test_final_field_on_nested_dataclass():
 
 @test_utils.test()
 def test_final_field_with_ndarray_sibling():
-    """Final scalar fields alongside `ndarray` fields in the same frozen dataclass. The ndarray field still flows
-    as an ndarray kernel arg (runtime); the Final scalar bakes as compile-time."""
+    """Check that a kernel can use a Final scalar to update an ndarray stored in the same dataclass."""
     from typing import Final
 
     @dataclass(frozen=True)
@@ -453,9 +435,7 @@ def test_final_field_with_ndarray_sibling():
 
 @test_utils.test()
 def test_final_field_on_non_frozen_dataclass_is_rejected():
-    """A `Final` field's value is baked into compiled code, so its carrier must not be reassignable. A plain
-    `@dataclasses.dataclass` (`eq=True`, non-frozen) sets `__hash__ = None` and is rejected with an actionable
-    message. `frozen=True` and `unsafe_hash=True` are both accepted."""
+    """Check that Final fields require frozen=True or unsafe_hash=True, rather than merely a hashable dataclass."""
     from typing import Final
 
     from quadrants.lang._final.final_dataclass_fields import final_field_names
@@ -493,14 +473,9 @@ def test_final_field_on_non_frozen_dataclass_is_rejected():
 
 @test_utils.test()
 def test_mutable_ancestor_of_nested_final_field_is_rejected():
+    """Check that a Final field is rejected if any containing dataclass is mutable, even when its immediate dataclass
+    is frozen.
     """
-    Every dataclass on the path down to a `Final` leaf must be non-reassignable, not just its direct carrier.
-
-    A frozen `Inner` holding `n: Final[int]` protects `inner.n`, but a mutable `Outer` holding `child: Inner`
-    still allows `outer.child = Inner(n=9)`. `KernelSpecializationMapper.build_kernel_mem_spec_sig` memoises the
-    specialisation on the top-level `id(arg)`, so re-launching with that same `outer` would silently reuse the
-    kernel compiled with the previous child's baked constant and produce results for the old value. Reject the mutable
-    ancestor instead."""
     from typing import Final
 
     from quadrants.lang._final.final_dataclass_fields import final_field_names
@@ -581,10 +556,7 @@ def test_mutable_ancestor_of_nested_final_field_is_rejected():
 
 @test_utils.test()
 def test_nested_final_field_recompiles_per_frozen_carrier_instance():
-    """The nested-Final path must specialise per value, not just per top-level object identity.
-
-    Complements the rejection test above: with every carrier frozen, distinct nested `Final` values must produce
-    distinct kernels rather than reusing the first one compiled."""
+    """Check that calls with different nested Final values use the corresponding constants in compiled code."""
     from typing import Final
 
     @dataclass(frozen=True)
@@ -620,10 +592,9 @@ def test_nested_final_field_recompiles_per_frozen_carrier_instance():
 
 @test_utils.test()
 def test_final_field_int_annotation_holding_intenum_value():
-    """Genesis's static-config classes declare `ccd_algorithm: int` / `integrator: int` etc. but store `IntEnum`
-    members in them. Baking such a value must work: an `IntEnum` member is a valid literal, compares and does
-    arithmetic as an `int`, and `repr`s stably for the cache key. The inner annotation is ignored, so
-    `Final[int]` holding an `IntEnum` uses the actual enum value and type."""
+    """Check that a Final[int] member holding an IntEnum uses the actual enum value in kernel calculations and static
+    branches.
+    """
     import enum
     from typing import Final
 
@@ -655,7 +626,7 @@ def test_final_field_int_annotation_holding_intenum_value():
 
 @test_utils.test()
 def test_bare_final_annotation_specializes() -> None:
-    """Bare Final uses the arriving value as a compile-time constant."""
+    """Check that bare Final creates compile-time constants and reuses compiled code for repeated values."""
     import typing
 
     from quadrants.lang._final.final_dataclass_fields import (
@@ -684,14 +655,7 @@ def test_bare_final_annotation_specializes() -> None:
 
 @test_utils.test()
 def test_final_float_field_honors_raise_on_templated_floats():
-    """`raise_on_templated_floats` exists to stop float values from driving kernel specialisation, since each
-    distinct value compiles another kernel. A `Final[float]` field does exactly that, so it must honour the setting
-    the same way a `qd.Template` float does.
-
-    Note this is deliberately *stricter* than the `@qd.data_oriented` pattern `Final` replaces: a float member of a
-    data_oriented template arg currently bypasses the guard, because `_build_argument_mem_spec_sig`'s data_oriented
-    branch returns `weakref.ref(arg)` before reaching the float check. That gap is pre-existing and out of scope here;
-    the point of this test is that the new annotation does not inherit it."""
+    """Check that raise_on_templated_floats rejects a float stored in a Final dataclass member."""
     from typing import Final
 
     arch_name = qd.lang.impl.current_cfg().arch.name
@@ -717,7 +681,9 @@ def test_final_float_field_honors_raise_on_templated_floats():
 
 @test_utils.test()
 def test_final_float_cached_specialization_signature_revalidated_after_reinit():
-    """Revalidate a reused config after qd.init enables raise_on_templated_floats."""
+    """Check that reinitializing with raise_on_templated_floats rejects a previously accepted config containing a Final
+    float.
+    """
     from typing import Final
 
     arch_name = qd.lang.impl.current_cfg().arch.name
@@ -757,7 +723,9 @@ def test_final_float_cached_specialization_signature_revalidated_after_reinit():
 
 @test_utils.test()
 def test_final_unsafe_hash_ordinary_field_reread_each_launch():
-    """Reread mutable runtime fields on every launch of an unsafe_hash config containing Final fields."""
+    """Check that ordinary runtime members of an unsafe_hash dataclass containing Final fields are read again on each
+    launch.
+    """
     from typing import Final
 
     @dataclass(unsafe_hash=True)
@@ -784,7 +752,7 @@ def test_final_unsafe_hash_ordinary_field_reread_each_launch():
 
 @test_utils.test()
 def test_final_field_string_annotation_is_recognized() -> None:
-    """String Final markers are recognized without resolving their inner annotations."""
+    """Check that string annotations identify Final fields without requiring their inner types to resolve."""
     from quadrants.lang._final.final_dataclass_fields import final_field_names
 
     @dataclass(frozen=True)
@@ -803,7 +771,7 @@ def test_final_field_string_annotation_is_recognized() -> None:
 
 @test_utils.test()
 def test_final_field_aliased_string_annotation_is_recognized() -> None:
-    """An aliased string marker is resolved through its defining module."""
+    """Check that a string annotation using an imported alias for Final is recognized as a Final field."""
     import sys
     import types
     from typing import Final
@@ -825,10 +793,7 @@ def test_final_field_aliased_string_annotation_is_recognized() -> None:
 
 @test_utils.test()
 def test_final_aliased_string_detected_despite_unresolvable_sibling():
-    """Whole-class `typing.get_type_hints` is all-or-nothing: an unrelated field whose annotation cannot be resolved
-    (e.g. a `TYPE_CHECKING`-only import) makes it fail for the *entire* class, so the fallback substring test would
-    then miss an aliased `Final` on a sibling and silently lower it as a runtime arg. Per-field resolution must still
-    catch it."""
+    """Check that a string alias for Final is recognized even when another member's annotation cannot be resolved."""
     import sys
     import types
     from typing import Final
@@ -850,7 +815,9 @@ def test_final_aliased_string_detected_despite_unresolvable_sibling():
 
 @test_utils.test()
 def test_get_final_value_spec_sig_distinguishes_signed_zero_and_nan_payloads():
-    """Float keys preserve signed zero and NaN payloads in both live and offline caches."""
+    """Check that Final-value disk signatures distinguish supported values and types, including signed zero and
+    different NaN bit patterns.
+    """
     import math
     import struct
 
@@ -1124,9 +1091,8 @@ def test_get_final_value_spec_sig_distinguishes_signed_zero_and_nan_payloads():
 
 @test_utils.test()
 def test_get_final_value_spec_sig_live_preserves_class_identity_across_module_rebind():
-    """Live keys distinguish redefined enum classes; offline keys stay equal for equivalent importable definitions.
-
-    Class identity matters because compiled code can compare the enum class with a saved class object.
+    """Check that redefining an equivalent importable enum changes its memory signature but preserves its disk
+    signature.
     """
     import sys
     import types
@@ -1163,9 +1129,8 @@ def test_get_final_value_spec_sig_live_preserves_class_identity_across_module_re
 
 @test_utils.test()
 def test_get_final_value_spec_sig_live_uses_object_identity_not_class_equality():
-    """Class keys use identity despite custom equality, and retain the class to prevent ID reuse.
-
-    This tests the identity helper directly; the value validator rejects these custom scalar subclasses.
+    """Check that the class-identity helper distinguishes equal-comparing classes and retains the original class
+    object.
     """
     from quadrants.lang._final import final_class_identity as _fdf
     from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
@@ -1215,11 +1180,9 @@ def test_get_final_value_spec_sig_live_uses_object_identity_not_class_equality()
 
 @test_utils.test()
 def test_get_final_value_spec_sig_offline_dynamic_class_is_process_unique():
-    """The per-class serial that distinguishes dynamic classes offline (`_dynamic_class_serial`) is only
-    process-local and restarts from zero in every process. So the *offline* (cross-process) key for a non-resolvable
-    (locally/dynamically created) class also embeds a per-process nonce: its serialized string is unique to this
-    process, guaranteeing a dynamic class is a cross-process cache miss (never a wrong reuse of a kernel baked for a
-    distinct class in another worker). The memory signature is process-local anyway, so it stays nonce-free."""
+    """Check that locally defined enum classes have disk signatures containing a process-specific token and distinct
+    class identities.
+    """
     from quadrants.lang._final import final_class_identity as fdf
     from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
 
@@ -1248,9 +1211,8 @@ def test_get_final_value_spec_sig_offline_dynamic_class_is_process_unique():
 
 @test_utils.test()
 def test_final_offline_dynamic_class_serial_is_monotonic_not_recyclable():
-    """Dynamic class serials remain stable while alive and are never reused after collection.
-
-    Weak references allow collection; monotonic serials prevent recycled Python IDs from matching old disk-cache keys.
+    """Check that dynamic class serial numbers remain stable while classes live and are not reused after garbage
+    collection.
     """
     import gc
     import weakref as _weakref
@@ -1284,10 +1246,7 @@ def test_final_offline_dynamic_class_serial_is_monotonic_not_recyclable():
 
 @test_utils.test()
 def test_get_final_value_spec_sig_live_hashable_under_unhashable_metaclass():
-    """Class identity keys stay hashable even when the class itself is unhashable.
-
-    This tests the identity helper directly; the value validator rejects these custom scalar subclasses.
-    """
+    """Check that the class-identity helper returns hashable, distinct signatures even for unhashable classes."""
     from quadrants.lang._final import final_class_identity as _fdf
     from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
 
@@ -1321,7 +1280,7 @@ def test_get_final_value_spec_sig_live_hashable_under_unhashable_metaclass():
 
 @test_utils.test()
 def test_validated_final_field_names_cache_keyed_by_type_identity():
-    """Distinct dataclasses must not share cached Final declarations, even when their metaclass makes them equal."""
+    """Check that equal-comparing dataclass classes retain separate cached Final field names."""
     import dataclasses as dcs
     from typing import Final
 
@@ -1350,10 +1309,9 @@ def test_validated_final_field_names_cache_keyed_by_type_identity():
 
 @test_utils.test()
 def test_final_first_final_path_tracks_visited_by_identity():
-    """The recursive mutable-ancestor walk tracks visited dataclass types by `id`, not by equality. A metaclass that
-    makes a nested inner type compare equal to its mutable outer type must not make the inner look "already visited"
-    (which would return `None` early and let the mutable outer - which could be rebound, changing a baked value -
-    slip past the rejection)."""
+    """Check that a nested Final field is still found when its dataclass class compares equal to a mutable ancestor's
+    class.
+    """
     import dataclasses as dcs
     from typing import Final
 
@@ -1381,7 +1339,7 @@ def test_final_first_final_path_tracks_visited_by_identity():
 
 @test_utils.test()
 def test_final_enum_rejects_observable_metaclass_state():
-    """Reject custom enum metaclass state that compiled code can observe but the constant key cannot capture."""
+    """Check that a Final enum value is rejected when its metaclass adds custom state or behavior."""
     import enum as en
 
     from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
@@ -1410,7 +1368,7 @@ def test_final_enum_rejects_observable_metaclass_state():
 
 @test_utils.test()
 def test_final_rejects_scalar_subclasses_with_spoofed_module():
-    """Spoofing the NumPy module name does not make a custom scalar subclass supported."""
+    """Check that custom scalar subclasses remain unsupported when they claim to come from NumPy."""
     from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
 
     class BehaviorSubclass(int):
@@ -1433,7 +1391,7 @@ def test_final_rejects_scalar_subclasses_with_spoofed_module():
 
 @test_utils.test()
 def test_final_float_signed_zero_keys_distinct_kernels():
-    """Compile distinct kernels for positive and negative zero, whose signs differ despite equal Python values."""
+    """Check that positive and negative zero in Final fields select separate compiled kernels."""
     from typing import Final
 
     @dataclass(frozen=True)
@@ -1455,9 +1413,8 @@ def test_final_float_signed_zero_keys_distinct_kernels():
 
 @test_utils.test()
 def test_final_key_field_name_does_not_shadow_internal_specialization_signature_cache():
-    """A user field named _key must not hide changes to Final constants from kernel selection.
-
-    Internal instance caches use the _qd_ prefix to avoid collisions with user fields.
+    """Check that a dataclass member named _key does not prevent different Final values from selecting different
+    compiled kernels.
     """
     from typing import Final
 
@@ -1483,10 +1440,8 @@ def test_final_key_field_name_does_not_shadow_internal_specialization_signature_
 
 @test_utils.test()
 def test_final_subtree_has_final_fields_predicate():
-    """`subtree_has_final_fields` gates the per-instance specialization signature / offline-repr caches. It must
-    report a `Final` field anywhere in the *transitive* dataclass subtree, so a Final-free dataclass keeps caching
-    (untouched hot path) while any Final-bearing one - even one reaching a `Final` leaf only through a nested
-    dataclass - is forced to recompute and revalidate each launch.
+    """Check that Final detection finds both direct and nested Final fields and returns false for dataclass trees
+    without them.
     """
     from typing import Final
 
@@ -1523,7 +1478,7 @@ def test_final_subtree_has_final_fields_predicate():
 
 @test_utils.test()
 def test_final_exact_baked_type_membership_is_identity_not_equality():
-    """Reject scalar subclasses even if their metaclass makes them compare equal to an accepted built-in type."""
+    """Check that a custom scalar class cannot pass as a supported built-in type by comparing equal to it."""
     from quadrants.lang._final.final_class_identity import (
         _is_supported_builtin_scalar_type,
     )
@@ -1552,12 +1507,7 @@ def test_final_exact_baked_type_membership_is_identity_not_equality():
 
 @test_utils.test()
 def test_final_enum_rejects_user_override_of_generated_hook():
-    """The enum machinery *copies* `enum.Enum._generate_next_value_` into every subclass's own dict, so the name
-    alone appears even on a plain enum. A user override (defined or monkey-patched later) is a distinct object a kernel
-    could observe through the baked member, and mutating it would leave the member's class/name/value key unchanged -
-    so it must be rejected. A clean enum (still the inherited default) is accepted - across every enum kind and Python
-    version: CPython 3.12+ copies the inherited hook as a *fresh* `staticmethod` wrapper, so acceptance must compare
-    the unwrapped function identity rather than the wrapper's."""
+    """Check that default enum hooks are accepted but user overrides are rejected for Final values."""
     import enum
 
     from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
@@ -1604,10 +1554,7 @@ def test_final_enum_rejects_user_override_of_generated_hook():
 
 @test_utils.test()
 def test_final_enum_rejects_user_override_of_mixin_dependent_hook():
-    """Reject overridden enum hooks while accepting defaults generated for the same mixins.
-
-    For example, _value_repr_ differs between Enum and IntEnum; compare against a member-free rebuild of the same bases.
-    """
+    """Check that enum hooks generated for the enum's base classes are accepted, while replacements are rejected."""
     import enum
 
     from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
@@ -1634,10 +1581,7 @@ def test_final_enum_rejects_user_override_of_mixin_dependent_hook():
 
 @test_utils.test()
 def test_final_enum_rejects_user_added_enum_valued_class_attribute():
-    """Reject user-added enum-valued attributes, which can be rebound without changing the member key.
-
-    Declared members, aliases and generated bookkeeping such as IntFlag._boundary_ remain supported.
-    """
+    """Check that an enum with an extra enum-valued class attribute is rejected as a Final value."""
     import enum
 
     from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
@@ -1674,11 +1618,7 @@ def test_final_enum_rejects_user_added_enum_valued_class_attribute():
 
 @test_utils.test()
 def test_final_enum_rejects_cross_kind_machinery_sunder():
-    """Accept generated attributes only for the enum kind that generates them.
-
-    For example, _boundary_ is bookkeeping on IntFlag but user state on plain Enum. Overriding its generated value is
-    also rejected.
-    """
+    """Check that enum bookkeeping attributes are accepted only for the enum kind and generated value they belong to."""
     import enum
 
     from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
@@ -1710,10 +1650,9 @@ def test_final_enum_rejects_cross_kind_machinery_sunder():
 
 @test_utils.test()
 def test_final_enum_rejects_state_on_unselected_member():
-    """Per-member state is rejected for *any* member, not only the selected one. With `cfg.mode = Mode.A`
-    (state-free) but a sibling carrying imperatively-assigned state (`Mode.B.unit = "m"`), the state is still
-    observable as `cfg.mode.__class__.B.unit` while the member-map key records only each member's value - so it must
-    be rejected."""
+    """Check that extra state on any enum member causes rejection, even when the selected Final member has no extra
+    state.
+    """
     import enum
 
     from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
@@ -1731,7 +1670,7 @@ def test_final_enum_rejects_state_on_unselected_member():
 
 @test_utils.test()
 def test_final_enum_kind_in_offline_key():
-    """Disk-cache keys distinguish Enum from IntEnum with matching names and values because their equality differs."""
+    """Check that Enum and IntEnum values produce different disk signatures even when their names and values match."""
     import sys
     import types
 
@@ -1752,10 +1691,7 @@ def test_final_enum_kind_in_offline_key():
 
 @test_utils.test()
 def test_final_subclass_structural_identified_object_rejected():
-    """Reject classes and callables in enum metadata, including nested containers.
-
-    Their behavior can change without changing their identity, making cached compiled code stale.
-    """
+    """Check that classes and callables in enum metadata are rejected, including when nested in containers."""
     import enum
 
     from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
@@ -1787,7 +1723,7 @@ def test_final_subclass_structural_identified_object_rejected():
 
 @test_utils.test()
 def test_final_subclass_structural_float_bits_in_key():
-    """Float-valued enum metadata preserves signed zero in both live and offline keys."""
+    """Check that changing signed zero in enum class metadata changes both memory and disk signatures."""
     import enum
 
     from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
@@ -1805,7 +1741,7 @@ def test_final_subclass_structural_float_bits_in_key():
 
 @test_utils.test()
 def test_final_subclass_docstring_in_key():
-    """Changing an enum docstring changes both live and offline keys because compiled code can read it."""
+    """Check that changing an enum class's docstring changes its specialization signature."""
     import enum
 
     from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
@@ -1834,10 +1770,7 @@ def test_final_subclass_docstring_in_key():
 
 @test_utils.test()
 def test_final_subclass_slots_in_key():
-    """`__slots__` is likewise structural yet readable at compile time (`cfg.x.__class__.__slots__ == ()`).
-    Reassigning it after class creation only rebinds the attribute (no new descriptors -> no state to reject), so the
-    observed value changes with the state-scan none the wiser; the key must fold it in so a stale specialization is not
-    reused."""
+    """Check that changing an enum class's __slots__ attribute changes its specialization signature."""
     import enum
 
     from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
@@ -1880,10 +1813,7 @@ def test_final_subclass_slots_in_key():
 
 @test_utils.test()
 def test_final_subclass_weakref_in_key():
-    """`__weakref__` is structural-exempt yet user-rebindable and observable (`cfg.x.__class__.__weakref__`); the
-    baked scalar/enum subclasses do not carry it in their own dict, so binding it is observable class state the scan
-    ignores. It is keyed (auto-generated slot descriptors reduce to an address-free token so offline keys stay stable;
-    a user value like `None` is kept), not rejected."""
+    """Check that changing an enum class's __weakref__ attribute changes its specialization signature."""
     import enum
 
     from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
@@ -1908,9 +1838,7 @@ def test_final_subclass_weakref_in_key():
 
 @test_utils.test()
 def test_final_subclass_name_in_key():
-    """`__name__` is a mutable `type` getset (not in `vars(cls)`, so the behavior scan misses it) that is
-    independently reassignable from `__qualname__` and observable as `cfg.x.__class__.__name__`, so renaming a
-    class between launches must change the key."""
+    """Check that renaming an enum class changes both its memory and disk signatures."""
     import enum
 
     from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
@@ -1927,9 +1855,9 @@ def test_final_subclass_name_in_key():
 
 @test_utils.test()
 def test_final_subclass_structural_dict_value_is_lossless():
-    """A structural attr rebound to a `dict` must be serialized faithfully: two distinct mappings cannot collapse to
-    one token (a compile-time branch can tell them apart). A value we cannot represent faithfully is rejected, not
-    silently collapsed."""
+    """Check that different dictionaries in enum class metadata produce different signatures and unsupported values
+    raise an error.
+    """
     import enum
 
     from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
@@ -1954,7 +1882,9 @@ def test_final_subclass_structural_dict_value_is_lossless():
 
 @test_utils.test()
 def test_final_subclass_313_metadata_in_key():
-    """On Python 3.13+, changes to __firstlineno__ or __static_attributes__ must change the class key."""
+    """Check that changes to Python 3.13 class metadata, __firstlineno__ and __static_attributes__, change enum
+    signatures.
+    """
     import sys
 
     if sys.version_info < (3, 13):
@@ -1983,7 +1913,7 @@ def test_final_subclass_313_metadata_in_key():
 
 @test_utils.test()
 def test_final_subclass_structural_container_subclass_rejected():
-    """Reject container subclasses in enum metadata: their elements alone cannot capture extra state or identity."""
+    """Check that container subclasses stored in enum class metadata are rejected."""
     import enum
 
     from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
@@ -2001,10 +1931,7 @@ def test_final_subclass_structural_container_subclass_rejected():
 
 @test_utils.test()
 def test_final_subclass_structural_foreign_descriptor_identity():
-    """A *foreign* descriptor bound in a keyed structural attr (`Unit.__weakref__ = A.__weakref__`) must carry its
-    owner's identity: its address-based `repr` is unkeyable and its own `__qualname__` is just the slot name, so
-    without the owner two distinct descriptors collapse to one token and a compile-time `... is A.__weakref__` branch
-    would reuse the wrong specialization."""
+    """Check that enum signatures distinguish borrowed __weakref__ descriptors from different classes."""
     import enum
 
     from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
@@ -2041,11 +1968,9 @@ def test_final_subclass_structural_foreign_descriptor_identity():
 
 @test_utils.test()
 def test_final_subclass_dynamic_serial_keyed_by_identity():
-    """The offline serial registry (backing every dynamic object's identity token - a subclass, its metaclass, or a
-    descriptor owner) keys by object *identity*, not `__eq__`: a metaclass that makes distinct `<locals>` classes
-    compare equal with equal hashes must not alias them to one serial (a `WeakKeyDictionary` would), or a
-    `fastcache` offline key could load code baked for a different object. Each serial is stable per object and
-    distinct across objects."""
+    """Check that distinct dynamic classes receive different serial numbers even when they compare equal and have equal
+    hashes.
+    """
     from quadrants.lang._final.final_class_identity import _dynamic_class_serial
 
     class Meta(type):
@@ -2070,13 +1995,9 @@ def test_final_subclass_dynamic_serial_keyed_by_identity():
 
 @test_utils.test()
 def test_final_enum_key_incorporates_full_member_map():
-    """A baked `Final` enum member keys on the *entire* member map, not only the selected member: a kernel can read a
-    sibling at compile time (`cfg.mode.__class__.OTHER.value`), so changing another member's value must invalidate
-    the key. This matters most for a *resolvable* (module-level) enum, whose class-identity component is `None` (keyed
-    by `module`/`qualname`): without the member map, redefining the module's enum with a different sibling value -
-    in-process, or in a separate `fastcache` process that otherwise only hashes kernel source - would reuse the stale
-    specialization. Identical definitions still key identically (legitimate reuse preserved), and an unsupported/mutable
-    sibling value is rejected even when the selected member is a plain scalar."""
+    """Check that an enum's disk signature includes every member's value, including members other than the selected
+    Final value.
+    """
     import enum
     import sys
     import types
@@ -2120,12 +2041,9 @@ def test_final_enum_key_incorporates_full_member_map():
 
 @test_utils.test()
 def test_final_outer_mapping_cache_disabled_for_final_bearing_arg():
-    """`KernelSpecializationMapper.build_kernel_mem_spec_sig` keeps an instance-keyed `(count, key)` cache that
-    returns the prior result for the same live argument *before* calling `extract()`. For a Final-bearing argument
-    that would bypass `get_final_value_spec_sig`'s per-launch revalidation - so a launch could reuse the
-    specialization compiled before a `Final` value's class was monkey-patched behaviorful. This cache is therefore
-    disabled for any mapper carrying a Final-bearing argument: it stores nothing and revalidates every launch. A
-    Final-free mapper still caches, so the common hot path is untouched."""
+    """Check that Final arguments bypass the mapper's argument-identity cache so newly unsupported enum behavior is
+    detected.
+    """
     import enum
     from typing import Final
 
@@ -2166,7 +2084,7 @@ def test_final_outer_mapping_cache_disabled_for_final_bearing_arg():
 @pytest.mark.parametrize("spec_sig_target", [SpecSigTarget.DISK, SpecSigTarget.MEMORY])
 @test_utils.test()
 def test_final_rejects_custom_scalar_subclasses(base: type, spec_sig_target: SpecSigTarget) -> None:
-    """Reject even empty scalar subclasses, including enum underlying values."""
+    """Check that custom scalar subclasses are rejected as Final values, including when stored inside enums."""
     import enum
 
     from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
@@ -2187,7 +2105,7 @@ def test_final_rejects_custom_scalar_subclasses(base: type, spec_sig_target: Spe
 
 @test_utils.test()
 def test_final_custom_scalar_rejected_when_accessed() -> None:
-    """Report an unsupported Final scalar when a kernel accesses its field."""
+    """Check that accessing a Final member containing a custom scalar subclass raises an error."""
     from typing import Final
 
     class Custom(int):

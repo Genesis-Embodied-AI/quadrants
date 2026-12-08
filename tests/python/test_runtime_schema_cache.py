@@ -71,7 +71,7 @@ def test_guard_cache_does_not_retain_parent_through_child() -> None:
 
 @test_utils.test(arch=qd.cpu)
 def test_inferred_member_check_requirements() -> None:
-    """Inference distinguishes immutable values, mutable contents, and fixed Tensor backing objects."""
+    """Check which member types require checks before a frozen dataclass can reuse its cached schema."""
 
     @dataclass(frozen=True)
     class Frozen:
@@ -125,7 +125,9 @@ def test_inferred_member_check_requirements() -> None:
 @pytest.mark.parametrize("backend", ["numpy", "torch"])
 @test_utils.test(arch=qd.cpu)
 def test_array_members_do_not_need_schema_checks(backend: str) -> None:
-    """Array metadata changes preserve its schema type, including inside guarded containers."""
+    """Check that array members reuse their inferred schemas without member checks, even when another dataclass member
+    needs checking.
+    """
 
     @dataclass
     class Mutable:
@@ -164,7 +166,9 @@ def test_array_members_do_not_need_schema_checks(backend: str) -> None:
 
 @test_utils.test(arch=qd.cpu)
 def test_matrix_schema_uses_recorded_dtype(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Matrix inference avoids value reads, and schema reuse checks only mutable dataclass children."""
+    """Check that Matrix schemas use the recorded dtype without reading values, and only mutable dataclass siblings
+    need member checks.
+    """
 
     @dataclass
     class Mutable:
@@ -198,7 +202,7 @@ def test_matrix_schema_uses_recorded_dtype(monkeypatch: pytest.MonkeyPatch) -> N
 
 @test_utils.test(arch=qd.cpu, debug=False)
 def test_instance_schema_cache_separates_debug_settings(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The same instance has separate cache entries for different debug settings."""
+    """Check that one dataclass instance has separate cached schema entries for debug enabled and disabled."""
     from quadrants.lang import impl
 
     @dataclass(frozen=True)
@@ -216,7 +220,9 @@ def test_instance_schema_cache_separates_debug_settings(monkeypatch: pytest.Monk
 
 @test_utils.test(arch=qd.cpu)
 def test_deferred_error_schemas_are_cached() -> None:
-    """Deferred errors permit schema reuse while mutable children still get checked."""
+    """Check that schemas with deferred member errors are cached while mutable child dataclasses still trigger member
+    checks.
+    """
 
     @dataclass
     class Mutable:

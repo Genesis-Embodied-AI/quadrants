@@ -67,7 +67,7 @@ def test_ad_dataclass_ndarray_typed_annotation():
 
 @test_utils.test(arch=archs_support_ndarray_ad, require=qd.extension.adstack)
 def test_ad_dataclass_ndarray_runtime_typed():
-    """Dataclass holding qd.ndarrays, passed via qd.RuntimeTyped."""
+    """Check that kernel.grad() computes gradients for ndarray members of a dataclass passed as qd.RuntimeTyped."""
     N = 5
 
     @dataclasses.dataclass(frozen=True)
@@ -106,7 +106,7 @@ def test_ad_dataclass_ndarray_runtime_typed():
 
 @test_utils.test(default_fp=qd.f64, require=[qd.extension.adstack, qd.extension.data64])
 def test_ad_dataclass_field_runtime_typed_tape():
-    """Dataclass holding qd.fields, passed via qd.RuntimeTyped, gradient via qd.ad.Tape."""
+    """Check that qd.ad.Tape computes gradients for field members of a dataclass passed as qd.RuntimeTyped."""
     N = 5
 
     @dataclasses.dataclass(frozen=True)
@@ -179,13 +179,7 @@ def test_ad_dataclass_tensor_ndarray_backend():
 
 @test_utils.test(default_fp=qd.f64, require=[qd.extension.adstack, qd.extension.data64])
 def test_ad_dataclass_tensor_field_backend_tape():
-    """dataclass holding qd.tensor(..., backend=FIELD) members; field-AD via qd.ad.Tape.
-
-    Note: members must be annotated as ``qd.Tensor`` (not ``object``) when the value is a ``qd.tensor(...)`` wrapper.
-    The typed-dataclass / template machinery uses the member annotation to decide whether to unwrap the wrapper into
-    its underlying impl before the kernel sees ``s.x[i]``. With ``object`` annotation the wrapper survives into kernel
-    scope and its host-side ``__getitem__`` asserts.
-    """
+    """Check that qd.ad.Tape computes gradients for dataclass Tensor members backed by fields."""
     N = 5
 
     @dataclasses.dataclass(frozen=True)
@@ -261,9 +255,9 @@ def test_ad_dataclass_mixed_ndarray_and_tensor_ndarray_backend():
 
 @test_utils.test(arch=archs_support_ndarray_ad, require=qd.extension.adstack)
 def test_ad_dataclass_mixed_ndarray_and_field_in_same_class():
-    """Single dataclass holds both a qd.ndarray member and a qd.field member. The kernel reads and writes both;
-    differentiation is checked through the ndarray path via ``kernel.grad()`` (the field is along for the ride; its
-    grad allocation must coexist with ndarray grads)."""
+    """Check that a kernel can write both ndarray and field members of one dataclass and differentiate the ndarray
+    computation.
+    """
     N = 5
 
     @dataclasses.dataclass(frozen=True)

@@ -55,7 +55,7 @@ def test_data_oriented_dataclass_member_rejected(via_func: bool) -> None:
 
 @test_utils.test(arch=qd.cpu)
 def test_data_oriented_dataclass_member_disables_artifact_lookup() -> None:
-    """An unsupported child cannot produce a disk-cache key."""
+    """Check that a dataclass with a used data-oriented member cannot produce a disk specialization signature."""
 
     @qd.data_oriented
     class Inner:

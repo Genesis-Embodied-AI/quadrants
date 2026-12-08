@@ -49,7 +49,7 @@ def test_data_oriented_with_ndarray_field_and_nested_data_oriented():
 
 @test_utils.test(arch=qd.cpu)
 def test_dataclass_data_oriented_member_rejected_via_runtime_typed():
-    """Reject a data-oriented member in a dataclass passed through qd.RuntimeTyped."""
+    """Check that using a data-oriented member inside a qd.RuntimeTyped dataclass argument raises an error."""
     N = 4
 
     @qd.data_oriented

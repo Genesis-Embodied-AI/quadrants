@@ -164,7 +164,7 @@ def test_frozen_dc_cache_multiple_kernels():
 
 @test_utils.test(arch=qd.cpu)
 def test_frozen_dc_unwrapped_cache_populated():
-    """After the first kernel call, the frozen instance should have ``_qd_dc_unwrapped`` cached."""
+    """Check that launching with a frozen dataclass caches its unwrapped Tensor members under the inferred schema."""
 
     @dataclasses.dataclass(frozen=True)
     class State:
@@ -244,7 +244,9 @@ def test_dataclass_subclass_shares_runtime_schema_across_base_annotations():
 
 @test_utils.test(arch=qd.cpu)
 def test_frozen_dc_all_field_cache_per_annotated_type():
-    """We should have different all field caches depending on the ways that a subclass is used"""
+    """Check that two kernels with different base-class annotations can access the same subclass instance's field
+    members.
+    """
 
     @dataclasses.dataclass(frozen=True)
     class Base1:
@@ -488,10 +490,8 @@ def test_frozen_dc_kernel_correct_after_reset():
 
 @test_utils.test(arch=qd.cpu)
 def test_grouped_on_struct_ndarray_after_field_to_ndarray_switch():
-    """Frozen-dataclass struct fields resolved via the flattened-name path (build_Name) must be promoted to AnyArray
-    just like the build_Attribute path does.  Without the fix in build_Name, qd.grouped() on a struct ndarray field
-    raises TypeError after a field→ndarray backend switch because the raw ScalarNdarray is not recognized by
-    begin_frontend_struct_for.
+    """Check that qd.grouped can iterate a dataclass Tensor member backed by a field, then by an ndarray after
+    qd.reset().
     """
 
     @dataclasses.dataclass(frozen=True)

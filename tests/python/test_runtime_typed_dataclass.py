@@ -55,7 +55,7 @@ def test_runtime_dataclass_default_requires_explicit_argument(annotation_kind: s
 @pytest.mark.parametrize("annotation_kind", ["marker", "concrete"])
 @test_utils.test(arch=qd.cpu)
 def test_dataclass_annotation_rejects_none_default(annotation_kind: str) -> None:
-    """Reject an omitted None default when the function parameter requires a dataclass."""
+    """Check that omitting a qd.func dataclass argument raises an error when its default is None."""
 
     @dataclass
     class State:

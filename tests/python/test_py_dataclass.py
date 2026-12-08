@@ -1088,9 +1088,7 @@ def test_substruct_inside_func() -> None:
 
 @test_utils.test()
 def test_substruct_scalar_leaf() -> None:
-    """Sub-struct contains scalar (int) fields, mixed with an ndarray sibling. `extra_ab` is an unused ndarray on
-    the outer struct and must be pruned out of the kernel arg list (only `out` survives as QD_ARRAY).
-    """
+    """Check that a kernel reads nested dataclass scalars and omits an unused ndarray member from its array parameters."""
     out = qd.ndarray(qd.i32, shape=(8,))
     extra_ab = qd.ndarray(qd.i32, shape=(8,))
 
@@ -3209,7 +3207,7 @@ def test_pruning_iterate_function_no_iterate() -> None:
 
 @test_utils.test()
 def test_dataclass_with_template_is_rejected() -> None:
-    """Reject a dataclass passed through a qd.Template kernel parameter."""
+    """Check that passing a dataclass to a qd.Template kernel parameter raises an error."""
 
     @dataclass(frozen=True)
     class Foo:
@@ -3369,7 +3367,7 @@ def test_frozen_dataclass_passed_to_multiple_ancestor_annotations():
 
 @test_utils.test()
 def test_offline_dataclass_repr_does_not_modify_instance() -> None:
-    """Hashing inferred schemas must not attach repr caches to application objects."""
+    """Check that building a dataclass disk signature leaves the instance's attributes unchanged."""
     from typing import Final
 
     from quadrants.lang._fast_caching.args_hasher import build_dataclass_disk_spec_sig
