@@ -28,7 +28,7 @@ def hash_compile_config() -> str:
     If any compilation-relevant value in the compiler config changes, the hash string changes too. Keys that only affect
     debug output or runtime device limits are excluded, via EXCLUDE_PREFIXES and EXCLUDE_KEYS, so that they do not cause
     spurious cache misses. The C++ IR-keyed cache key does not include them either, see
-    get_ir_keyed_cache_key_of_compile_config in quadrants/analysis/ir_keyed_cache_util.cpp.
+    serialize_compile_config_for_ir_keyed_cache in quadrants/analysis/ir_keyed_cache_util.cpp.
     """
     config = impl.get_runtime().prog.config()
     config_l = []
@@ -52,7 +52,7 @@ def hash_device_caps() -> str:
 
     The compiler config alone does not identify the target device, but SPIR-V (Vulkan / Metal) and other backends branch
     codegen on device capabilities (int64 / atomics / subgroup families, wave size, ...). The native IR-keyed cache
-    already folds these into its key via get_ir_keyed_cache_key_of_device_caps; mixing the same fingerprint into the
+    already folds these into its key via serialize_device_caps_for_ir_keyed_cache; mixing the same fingerprint into the
     fast-cache checksum keeps a fast-cache entry written on one device from being reused on another with different caps
     (e.g. a cache dir shared across machines).
     """

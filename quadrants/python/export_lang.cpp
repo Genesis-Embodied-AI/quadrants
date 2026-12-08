@@ -443,7 +443,7 @@ void export_lang(nb::module_ &m) {
   auto device_capability_config = nb::class_<DeviceCapabilityConfig>(m, "DeviceCapabilityConfig")
                                       .def("get", &DeviceCapabilityConfig::get)
                                       .def("hashed_key", [](const DeviceCapabilityConfig &caps) {
-                                        return get_hashed_ir_keyed_cache_key_of_device_caps(caps);
+                                        return get_ir_keyed_cache_key_of_device_caps(caps);
                                       });
 
   auto compiled_kernel_data = nb::class_<CompiledKernelData>(m, "CompiledKernelData")

@@ -64,6 +64,6 @@ def test_hash_device_caps_is_stable_and_tagged():
     assert h1
 
     # Mixes in exactly the fingerprint the native IR-keyed cache path folds into its own key, so the two caches agree
-    # on device identity. The leading 'T' mirrors get_hashed_ir_keyed_cache_key (key must start with a letter).
+    # on device identity. The leading 'T' mirrors get_ir_keyed_cache_key (key must start with a letter).
     assert h1 == impl.get_runtime().prog.get_device_caps().hashed_key()
     assert h1.startswith("T")

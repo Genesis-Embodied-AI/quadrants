@@ -174,7 +174,7 @@ std::string KernelCompilationManager::make_kernel_key(const CompileConfig &compi
     if (!kernel_def.ir_is_ast()) {
       kernel_key = kernel_def.get_name();
     } else {  // The kernel key is generated from AST
-      kernel_key = get_hashed_ir_keyed_cache_key(compile_config, caps, (Kernel *)&kernel_def);
+      kernel_key = get_ir_keyed_cache_key(compile_config, caps, (Kernel *)&kernel_def);
     }
 
     kernel_def.set_kernel_key_for_cache(kernel_key);
