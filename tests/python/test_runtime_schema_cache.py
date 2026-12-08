@@ -406,3 +406,69 @@ def test_frozen_dataclasses_skip_repeated_member_type_inference(frozen: bool, mo
         infer_member_type.assert_not_called()
     else:
         assert any(call.args[0] is state.value for call in infer_member_type.call_args_list)
+
+
+@test_utils.test(arch=qd.cpu)
+def test_alternating_frozen_dataclasses_reuse_metadata(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Check that alternating between frozen dataclasses with integer and float members skips repeated argument-type
+    inference.
+    """
+
+    @dataclass(frozen=True)
+    class State:
+        value: object
+
+    @qd.kernel
+    def read(state: qd.RuntimeTyped) -> qd.f32:
+        return state.value
+
+    integer_state = State(3)
+    float_state = State(7.5)
+    assert read(integer_state) == 3.0
+    integer_launch = read._primal._mapper.mapper_current_launch
+    assert read(float_state) == 7.5
+    float_launch = read._primal._mapper.mapper_current_launch
+
+    def reject_inference(*args: object, **kwargs: object) -> typing.NoReturn:
+        raise AssertionError("cached argument combinations should reuse their metadata")
+
+    monkeypatch.setattr(specialization_signatures, "infer_kernel_dataclass_arg_types", reject_inference)
+    assert read(integer_state) == 3.0
+    assert read._primal._mapper.mapper_current_launch is integer_launch
+    assert read(float_state) == 7.5
+    assert read._primal._mapper.mapper_current_launch is float_launch
+
+
+@test_utils.test(arch=qd.cpu)
+def test_unused_deferred_members_reuse_mapper_metadata(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Check that changing an unused set member of a frozen dataclass still lets repeated calls skip argument-type
+    inference and reuse launch metadata.
+    """
+
+    @dataclass(frozen=True)
+    class State:
+        output: object
+        unused: object
+
+    @qd.kernel
+    def run(state: qd.RuntimeTyped) -> None:
+        state.output[0] += 1
+
+    output = qd.ndarray(qd.i32, shape=1)
+    output[0] = 0
+    state = State(output, set())
+    run(state)
+    assert output[0] == 1
+    launch = run._primal._mapper.mapper_current_launch
+    assert run._primal._mapper._mapping_cache
+    assert launch.has_deferred_errors
+
+    def reject_inference(*args: object, **kwargs: object) -> typing.NoReturn:
+        raise AssertionError("mapper cache should skip inference")
+
+    monkeypatch.setattr(specialization_signatures, "infer_kernel_dataclass_arg_types", reject_inference)
+    state.unused.add(4)
+    run(state)
+    assert output[0] == 2
+    assert run._primal._mapper.mapper_current_launch is launch
+    assert run._primal._current_launch.has_deferred_errors

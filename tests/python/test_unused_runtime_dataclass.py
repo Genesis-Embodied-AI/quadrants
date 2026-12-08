@@ -445,3 +445,25 @@ def test_deferred_error_dotted_argument_path(flat_name: str, dotted_argument_pat
     assert str(raised.value) == f"Dataclass member {dotted_argument_path!r}: unsupported member"
     # bind() stores its input unchanged; compiler-name conversion belongs to the caller.
     assert description.bind("state.literal__qd_name").dotted_argument_path == "state.literal__qd_name"
+
+
+@test_utils.test(arch=qd.cpu)
+def test_cached_metadata_preserves_unsupported_member_error() -> None:
+    """Check that repeated attempts to use an unsupported dataclass member raise an error even with cached mapper
+    metadata.
+    """
+
+    @dataclass(frozen=True)
+    class State:
+        value: object
+        unused: object
+
+    @qd.kernel
+    def invalid(state: qd.RuntimeTyped) -> None:
+        print(state.unused)
+
+    state = State(3, set())
+    for _ in range(2):
+        with pytest.raises(Exception, match="unused"):
+            invalid(state)
+        assert invalid._primal._mapper._mapping_cache

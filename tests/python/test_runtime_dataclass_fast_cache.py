@@ -1,87 +1,14 @@
-import typing
 from dataclasses import dataclass
 from pathlib import Path
 
-import pytest
-
 import quadrants as qd
-from quadrants.lang._runtime_typing import specialization_signatures
 
 from tests.helpers import test_utils
 
 
 @test_utils.test(arch=qd.cpu)
-def test_alternating_frozen_dataclasses_reuse_metadata(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Check that alternating between frozen dataclasses with integer and float members skips repeated argument-type
-    inference.
-    """
-
-    @dataclass(frozen=True)
-    class State:
-        value: object
-
-    @qd.kernel
-    def read(state: qd.RuntimeTyped) -> qd.f32:
-        return state.value
-
-    integer_state = State(3)
-    float_state = State(7.5)
-    assert read(integer_state) == 3.0
-    integer_launch = read._primal._mapper.mapper_current_launch
-    assert read(float_state) == 7.5
-    float_launch = read._primal._mapper.mapper_current_launch
-
-    def reject_inference(*args: object, **kwargs: object) -> typing.NoReturn:
-        raise AssertionError("cached argument combinations should reuse their metadata")
-
-    monkeypatch.setattr(specialization_signatures, "infer_kernel_dataclass_arg_types", reject_inference)
-    assert read(integer_state) == 3.0
-    assert read._primal._mapper.mapper_current_launch is integer_launch
-    assert read(float_state) == 7.5
-    assert read._primal._mapper.mapper_current_launch is float_launch
-
-
-@test_utils.test(arch=qd.cpu)
-def test_template_rejects_dataclass_after_data_oriented_launch() -> None:
-    """Check that a qd.Template parameter keeps rejecting dataclasses after successful cached calls with data-oriented
-    arguments.
-    """
-
-    @dataclass(frozen=True)
-    class State:
-        value: int
-
-    @qd.data_oriented
-    class Container:
-        def __init__(self, value: int) -> None:
-            self.value = value
-
-    @qd.kernel
-    def read(state: qd.Template) -> qd.i32:
-        return state.value
-
-    dataclass_instance = State(7)
-    data_oriented_obj = Container(3)
-    for py_obj, expected in (
-        (data_oriented_obj, 3),
-        (data_oriented_obj, 3),
-        (dataclass_instance, 7),
-        (dataclass_instance, 7),
-        (data_oriented_obj, 3),
-        (dataclass_instance, 7),
-    ):
-        if isinstance(py_obj, State):
-            with pytest.raises(qd.QuadrantsRuntimeTypeError, match="qd.Template-annotated parameter is unsupported"):
-                read(py_obj)
-        else:
-            assert read(py_obj) == expected
-
-
-@test_utils.test(arch=qd.cpu)
-def test_unused_deferred_members_reuse_mapper_metadata(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    """Check that unused unsupported dataclass members allow repeated calls to skip type inference and reuse disk-
-    cached code. Accessing those members still raises an error.
-    """
+def test_unused_deferred_members_reuse_disk_cached_code(tmp_path: Path) -> None:
+    """Check that an unused unsupported dataclass member allows disk-cached code to load after reinitialization."""
     qd.init(arch=qd.cpu, offline_cache=True, offline_cache_file_path=str(tmp_path))
 
     @dataclass(frozen=True)
@@ -93,34 +20,12 @@ def test_unused_deferred_members_reuse_mapper_metadata(monkeypatch: pytest.Monke
     def run(state: qd.RuntimeTyped) -> None:
         state.output[0] += 1
 
-    @qd.kernel
-    def invalid(state: qd.RuntimeTyped) -> None:
-        print(state.unused)
-
     output = qd.ndarray(qd.i32, shape=1)
     output[0] = 0
     state = State(output, set())
     run(state)
-    mapper = run._primal._mapper
-    assert mapper._mapping_cache
-    assert run._primal._current_launch.has_deferred_errors
+    assert output[0] == 1
     assert run._primal.src_ll_cache_observations.cache_stored
-
-    def reject_inference(*args: object, **kwargs: object) -> typing.NoReturn:
-        raise AssertionError("mapper cache should skip inference")
-
-    with monkeypatch.context() as patched:
-        patched.setattr(specialization_signatures, "infer_kernel_dataclass_arg_types", reject_inference)
-        state.unused.add(4)
-        run(state)
-        assert output[0] == 2
-        assert run._primal._current_launch.has_deferred_errors
-        assert not run._primal.src_ll_cache_observations.cache_loaded
-
-    for _ in range(2):
-        with pytest.raises(Exception, match="unused"):
-            invalid(state)
-    assert invalid._primal._mapper._mapping_cache
 
     qd.init(arch=qd.cpu, offline_cache=True, offline_cache_file_path=str(tmp_path))
     output = qd.ndarray(qd.i32, shape=1)

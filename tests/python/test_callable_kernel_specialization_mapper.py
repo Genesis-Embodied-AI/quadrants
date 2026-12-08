@@ -1,3 +1,7 @@
+from dataclasses import dataclass
+
+import pytest
+
 import quadrants as qd
 from quadrants.lang._kernel_specialization_mapper import KernelSpecializationMapper
 from quadrants.lang.kernel_arguments import ArgMetadata
@@ -81,3 +85,39 @@ def test_callable_kernel_specialization_mapper_numpy():
     assert args_hash in mapper._mapping_cache
     del array
     assert args_hash not in mapper._mapping_cache
+
+
+@test_utils.test(arch=qd.cpu)
+def test_template_rejects_dataclass_after_data_oriented_launch() -> None:
+    """Check that a qd.Template parameter keeps rejecting dataclasses after successful cached calls with data-oriented
+    arguments.
+    """
+
+    @dataclass(frozen=True)
+    class State:
+        value: int
+
+    @qd.data_oriented
+    class Container:
+        def __init__(self, value: int) -> None:
+            self.value = value
+
+    @qd.kernel
+    def read(state: qd.Template) -> qd.i32:
+        return state.value
+
+    dataclass_instance = State(7)
+    data_oriented_obj = Container(3)
+    for py_obj, expected in (
+        (data_oriented_obj, 3),
+        (data_oriented_obj, 3),
+        (dataclass_instance, 7),
+        (dataclass_instance, 7),
+        (data_oriented_obj, 3),
+        (dataclass_instance, 7),
+    ):
+        if isinstance(py_obj, State):
+            with pytest.raises(qd.QuadrantsRuntimeTypeError, match="qd.Template-annotated parameter is unsupported"):
+                read(py_obj)
+        else:
+            assert read(py_obj) == expected
