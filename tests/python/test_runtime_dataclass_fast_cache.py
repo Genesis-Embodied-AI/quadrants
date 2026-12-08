@@ -12,8 +12,8 @@ from tests.helpers import test_utils
 
 @test_utils.test(arch=qd.cpu)
 def test_alternating_frozen_dataclasses_reuse_metadata(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Check that alternating between frozen dataclasses with integer and float members reuses each instance's cached
-    launch metadata.
+    """Check that alternating between frozen dataclasses with integer and float members skips repeated argument-type
+    inference.
     """
 
     @dataclass(frozen=True)
@@ -79,8 +79,8 @@ def test_template_rejects_dataclass_after_data_oriented_launch() -> None:
 
 @test_utils.test(arch=qd.cpu)
 def test_unused_deferred_members_reuse_mapper_metadata(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    """Check that unused unsupported dataclass members allow metadata and disk-cache reuse, while accessing them still
-    raises an error.
+    """Check that unused unsupported dataclass members allow repeated calls to skip type inference and reuse disk-
+    cached code. Accessing those members still raises an error.
     """
     qd.init(arch=qd.cpu, offline_cache=True, offline_cache_file_path=str(tmp_path))
 

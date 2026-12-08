@@ -1691,7 +1691,7 @@ def test_final_enum_kind_in_offline_key():
 
 @test_utils.test()
 def test_final_subclass_structural_identified_object_rejected():
-    """Check that classes and callables in enum metadata are rejected, including when nested in containers."""
+    """Check that classes and callables assigned to an enum class's __doc__ or nested in its __slots__ are rejected."""
     import enum
 
     from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
@@ -1723,7 +1723,9 @@ def test_final_subclass_structural_identified_object_rejected():
 
 @test_utils.test()
 def test_final_subclass_structural_float_bits_in_key():
-    """Check that changing signed zero in enum class metadata changes both memory and disk signatures."""
+    """Check that changing an enum class's __doc__ from positive to negative zero changes its memory and disk
+    signatures.
+    """
     import enum
 
     from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
@@ -1855,8 +1857,8 @@ def test_final_subclass_name_in_key():
 
 @test_utils.test()
 def test_final_subclass_structural_dict_value_is_lossless():
-    """Check that different dictionaries in enum class metadata produce different signatures and unsupported values
-    raise an error.
+    """Check that different dictionaries assigned to an enum class's __slots__ produce different signatures, while an
+    unsupported object raises an error.
     """
     import enum
 
@@ -1882,8 +1884,8 @@ def test_final_subclass_structural_dict_value_is_lossless():
 
 @test_utils.test()
 def test_final_subclass_313_metadata_in_key():
-    """Check that changes to Python 3.13 class metadata, __firstlineno__ and __static_attributes__, change enum
-    signatures.
+    """Check that changing an enum class's __firstlineno__ or __static_attributes__ changes its signature on Python
+    3.13 and later.
     """
     import sys
 
@@ -1913,7 +1915,9 @@ def test_final_subclass_313_metadata_in_key():
 
 @test_utils.test()
 def test_final_subclass_structural_container_subclass_rejected():
-    """Check that container subclasses stored in enum class metadata are rejected."""
+    """Check that assigning a list subclass instance to an enum class's __slots__ causes Final-value validation to
+    fail.
+    """
     import enum
 
     from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
