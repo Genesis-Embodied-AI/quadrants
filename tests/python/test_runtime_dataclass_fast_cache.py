@@ -4,7 +4,7 @@ import subprocess
 import sys
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Callable, Final, TypeVar, get_type_hints
+from typing import Callable, Final, TypeVar, get_type_hints
 
 import numpy as np
 import pytest
@@ -18,14 +18,11 @@ from tests.helpers import test_utils
 class _FastcacheArgs(BaseModel):
     model_config = ConfigDict(strict=True, extra="forbid")
 
-    # None requires fastcache to be skipped; otherwise expect a hit or a miss.
-    expect_hit: bool | None
-
 
 _Args = TypeVar("_Args", bound=_FastcacheArgs)
 
 
-def _check_fastcache_in_fresh_process(tmp_path: Path, child: Callable[[_Args], Any], arguments: _Args) -> None:
+def _check_fastcache_in_fresh_process(tmp_path: Path, child: Callable[[_Args], None], arguments: _Args) -> None:
     """Run one kernel launch in a fresh process using this test's shared disk-cache directory."""
     env = os.environ.copy()
     env["PYTHONPATH"] = os.pathsep.join(str(Path(path or ".").resolve()) for path in sys.path)
@@ -49,9 +46,10 @@ def _check_fastcache_in_fresh_process(tmp_path: Path, child: Callable[[_Args], A
 
 class UnusedDeferredMembersAllowFastcacheReuseArgs(_FastcacheArgs):
     initial_value: int
+    expect_hit: bool
 
 
-def unused_deferred_members_allow_fastcache_reuse_child(args: UnusedDeferredMembersAllowFastcacheReuseArgs) -> Any:
+def unused_deferred_members_allow_fastcache_reuse_child(args: UnusedDeferredMembersAllowFastcacheReuseArgs) -> None:
     @dataclass(frozen=True)
     class State:
         output: object
@@ -65,7 +63,10 @@ def unused_deferred_members_allow_fastcache_reuse_child(args: UnusedDeferredMemb
     output[0] = args.initial_value
     run(State(output, set()))
     assert output[0] == args.initial_value + 1
-    return run
+    observations = run._primal.src_ll_cache_observations
+    assert observations.cache_key_generated, observations
+    assert observations.cache_loaded == args.expect_hit, observations
+    assert observations.cache_loaded or observations.cache_stored, observations
 
 
 @test_utils.test(arch=qd.cpu)
@@ -83,9 +84,10 @@ class NestedDataclassAliasesAllowFastcacheReuseArgs(_FastcacheArgs):
     num_alias_reads: int
     shared_value: int
     independent_value: int
+    expect_hit: bool
 
 
-def nested_dataclass_aliases_allow_fastcache_reuse_child(args: NestedDataclassAliasesAllowFastcacheReuseArgs) -> Any:
+def nested_dataclass_aliases_allow_fastcache_reuse_child(args: NestedDataclassAliasesAllowFastcacheReuseArgs) -> None:
     @dataclass
     class State:
         value: int
@@ -110,7 +112,10 @@ def nested_dataclass_aliases_allow_fastcache_reuse_child(args: NestedDataclassAl
 
     expected = args.independent_value if args.num_alias_reads == 0 else args.shared_value * args.num_alias_reads
     assert read(DataOriented(), args.num_alias_reads) == expected
-    return read
+    observations = read._primal.src_ll_cache_observations
+    assert observations.cache_key_generated, observations
+    assert observations.cache_loaded == args.expect_hit, observations
+    assert observations.cache_loaded or observations.cache_stored, observations
 
 
 @pytest.mark.parametrize("num_alias_reads", [0, 1, 2], ids=["unused", "one_alias", "both_aliases"])
@@ -132,11 +137,12 @@ def test_nested_dataclass_aliases_allow_fastcache_reuse(num_alias_reads: int, tm
 
 class NestedDataclassAliasUsesDistinctFastcacheEntryArgs(_FastcacheArgs):
     aliased: bool
+    expect_hit: bool
 
 
 def nested_dataclass_alias_uses_distinct_fastcache_entry_child(
     args: NestedDataclassAliasUsesDistinctFastcacheEntryArgs,
-) -> Any:
+) -> None:
     @dataclass
     class State:
         value: int
@@ -154,7 +160,10 @@ def nested_dataclass_alias_uses_distinct_fastcache_entry_child(
     output = qd.ndarray(qd.i32, shape=1)
     read(DataOriented(), output)
     assert output[0] == (3 if args.aliased else 7)
-    return read
+    observations = read._primal.src_ll_cache_observations
+    assert observations.cache_key_generated, observations
+    assert observations.cache_loaded == args.expect_hit, observations
+    assert observations.cache_loaded or observations.cache_stored, observations
 
 
 @test_utils.test()
@@ -172,11 +181,12 @@ class FastcacheDistinguishesDataclassScalarTypesAndFinalValuesArgs(_FastcacheArg
     in_data_oriented: bool
     bias: int
     value: float | int
+    expect_hit: bool
 
 
 def fastcache_distinguishes_dataclass_scalar_types_and_final_values_child(
     args: FastcacheDistinguishesDataclassScalarTypesAndFinalValuesArgs,
-) -> Any:
+) -> None:
     @dataclass(frozen=True)
     class Config:
         bias: Final[int]
@@ -213,7 +223,10 @@ def fastcache_distinguishes_dataclass_scalar_types_and_final_values_child(
     state = State(Config(args.bias, args.value), output, qd.ndarray(qd.i32, shape=2))
     run(DataOriented(state) if args.in_data_oriented else state)
     assert output[0] == args.bias + args.value
-    return run
+    observations = run._primal.src_ll_cache_observations
+    assert observations.cache_key_generated, observations
+    assert observations.cache_loaded == args.expect_hit, observations
+    assert observations.cache_loaded or observations.cache_stored, observations
 
 
 @pytest.mark.parametrize("in_data_oriented", [False, True])
@@ -235,11 +248,12 @@ def test_fastcache_distinguishes_dataclass_scalar_types_and_final_values(
 class UnusedRuntimeDeferredMembersAllowFastcacheReuseArgs(_FastcacheArgs):
     bias: int
     unsupported: bool
+    expect_hit: bool
 
 
 def unused_runtime_deferred_members_allow_fastcache_reuse_child(
     args: UnusedRuntimeDeferredMembersAllowFastcacheReuseArgs,
-) -> Any:
+) -> None:
     @dataclass(frozen=True)
     class State:
         value: Final[int]
@@ -254,7 +268,10 @@ def unused_runtime_deferred_members_allow_fastcache_reuse_child(
     output = qd.ndarray(qd.i32, shape=1)
     run(State(args.bias, output, object() if args.unsupported else 1))
     assert output[0] == args.bias
-    return run
+    observations = run._primal.src_ll_cache_observations
+    assert observations.cache_key_generated, observations
+    assert observations.cache_loaded == args.expect_hit, observations
+    assert observations.cache_loaded or observations.cache_stored, observations
 
 
 @test_utils.test()
@@ -274,9 +291,10 @@ def test_unused_runtime_deferred_members_allow_fastcache_reuse(tmp_path: Path) -
 class FastcacheDistinguishesDataclassFinalValuesArgs(_FastcacheArgs):
     in_data_oriented: bool
     count: int
+    expect_hit: bool
 
 
-def fastcache_distinguishes_dataclass_final_values_child(args: FastcacheDistinguishesDataclassFinalValuesArgs) -> Any:
+def fastcache_distinguishes_dataclass_final_values_child(args: FastcacheDistinguishesDataclassFinalValuesArgs) -> None:
     @dataclass(frozen=True)
     class Config:
         count: Final[int]
@@ -300,7 +318,10 @@ def fastcache_distinguishes_dataclass_final_values_child(args: FastcacheDistingu
 
     state = Config(args.count)
     assert read(DataOriented(state) if args.in_data_oriented else state) == args.count
-    return read
+    observations = read._primal.src_ll_cache_observations
+    assert observations.cache_key_generated, observations
+    assert observations.cache_loaded == args.expect_hit, observations
+    assert observations.cache_loaded or observations.cache_stored, observations
 
 
 @pytest.mark.parametrize("in_data_oriented", [False, True])
@@ -321,9 +342,12 @@ class FastcacheDistinguishesDataclassIntegerTypesArgs(_FastcacheArgs):
     in_data_oriented: bool
     use_i64: bool
     value: int
+    expect_hit: bool
 
 
-def fastcache_distinguishes_dataclass_integer_types_child(args: FastcacheDistinguishesDataclassIntegerTypesArgs) -> Any:
+def fastcache_distinguishes_dataclass_integer_types_child(
+    args: FastcacheDistinguishesDataclassIntegerTypesArgs,
+) -> None:
     @dataclass
     class State:
         value: object
@@ -347,7 +371,10 @@ def fastcache_distinguishes_dataclass_integer_types_child(args: FastcacheDisting
 
     state = State(np.int64(args.value) if args.use_i64 else np.int32(args.value))
     assert read(DataOriented(state) if args.in_data_oriented else state) == args.value
-    return read
+    observations = read._primal.src_ll_cache_observations
+    assert observations.cache_key_generated, observations
+    assert observations.cache_loaded == args.expect_hit, observations
+    assert observations.cache_loaded or observations.cache_stored, observations
 
 
 @pytest.mark.parametrize("in_data_oriented", [False, True])
@@ -370,9 +397,10 @@ class _ModuleMode(enum.IntEnum):
 
 class FinalEnumFastcacheRequiresModuleScopeArgs(_FastcacheArgs):
     module_scope: bool
+    expect_hit: bool
 
 
-def final_enum_fastcache_requires_module_scope_child(args: FinalEnumFastcacheRequiresModuleScopeArgs) -> Any:
+def final_enum_fastcache_requires_module_scope_child(args: FinalEnumFastcacheRequiresModuleScopeArgs) -> None:
     class LocalMode(enum.IntEnum):
         VALUE = 3
 
@@ -388,7 +416,14 @@ def final_enum_fastcache_requires_module_scope_child(args: FinalEnumFastcacheReq
     assert read(state) == 3
     assert read(state) == 3
     assert len(read._primal._materialized_kernels) == 1
-    return read
+    observations = read._primal.src_ll_cache_observations
+    assert observations.cache_loaded == args.expect_hit, observations
+    if args.module_scope:
+        assert observations.cache_key_generated, observations
+        assert observations.cache_loaded or observations.cache_stored, observations
+    else:
+        assert not observations.cache_key_generated, observations
+        assert not observations.cache_stored, observations
 
 
 @pytest.mark.parametrize("module_scope", [False, True], ids=["local_enum", "module_enum"])
@@ -400,7 +435,7 @@ def test_final_enum_fastcache_requires_module_scope(tmp_path: Path, module_scope
             tmp_path,
             final_enum_fastcache_requires_module_scope_child,
             FinalEnumFastcacheRequiresModuleScopeArgs(
-                module_scope=module_scope, expect_hit=expect_hit if module_scope else None
+                module_scope=module_scope, expect_hit=module_scope and expect_hit
             ),
         )
 
@@ -411,13 +446,4 @@ if __name__ == "__main__":
     child = globals()[scenario]
     argument_type = get_type_hints(child)["args"]
     args = argument_type.model_validate_json(arguments)
-    kernel = child(args)
-    observations = kernel._primal.src_ll_cache_observations
-    if args.expect_hit is None:
-        assert not observations.cache_key_generated, observations
-        assert not observations.cache_loaded, observations
-        assert not observations.cache_stored, observations
-    else:
-        assert observations.cache_key_generated, observations
-        assert observations.cache_loaded == args.expect_hit, observations
-        assert observations.cache_loaded or observations.cache_stored, observations
+    child(args)
