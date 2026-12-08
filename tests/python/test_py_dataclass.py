@@ -1946,7 +1946,27 @@ def test_prune_used_parameters_fastcache_forward_same_name_swapped_slots_same_ca
 @pytest.mark.parametrize(("nested", "expected_warnings"), [(False, 1), (True, 0)])
 @test_utils.test(arch=qd.cpu)
 def test_container_weakref_warning(nested: bool, expected_warnings: int, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Warn once for a direct slotted dataclass argument without weak references, but not for a nested one."""
+    """Check warnings for a dataclass that cannot be weakly referenced.
+
+    The dataclass uses slots without enabling weak-reference support:
+
+        @dataclass(slots=True)
+        class SlottedState:
+            n: int
+
+    Weak references let caches track an object without keeping it alive.
+
+    | Passed to the kernel                              | Expected warnings |
+    |---------------------------------------------------|-------------------|
+    | SlottedState directly                             | 1                 |
+    | Another dataclass containing SlottedState          | 0                 |
+
+    The nested case can use the outer object as the weak cache key. Despite its name, the outer class DataOriented
+    is a dataclass, not a class decorated with @qd.data_oriented.
+
+    Each case calls the kernel twice, changing n from 7 to 9. Both calls must return the current value, and the
+    direct case must warn only once.
+    """
 
     from quadrants import _warnings
 
