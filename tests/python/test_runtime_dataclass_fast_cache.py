@@ -9,7 +9,7 @@ from tests.helpers import test_utils
 
 
 @test_utils.test(arch=qd.cpu)
-def test_unused_deferred_members_reuse_disk_cached_code(tmp_path: Path) -> None:
+def test_unused_deferred_members_allow_fastcache_reuse(tmp_path: Path) -> None:
     """Check that an unused unsupported dataclass member allows disk-cached code to load after reinitialization."""
     qd.init(arch=qd.cpu, offline_cache=True, offline_cache_file_path=str(tmp_path))
 
@@ -43,7 +43,7 @@ def test_unused_deferred_members_reuse_disk_cached_code(tmp_path: Path) -> None:
     ids=["unused", "one_alias", "both_aliases"],
 )
 @test_utils.test()
-def test_nested_dataclass_aliases_reuse_disk_cache(
+def test_nested_dataclass_aliases_allow_fastcache_reuse(
     num_alias_reads: int, expected: tuple[int, int, int], tmp_path: Path
 ) -> None:
     """Check disk-cache reuse with the same dataclass alias arrangement when neither, one, or both aliases are read."""
@@ -85,7 +85,7 @@ def test_nested_dataclass_aliases_reuse_disk_cache(
 
 
 @test_utils.test(offline_cache=True)
-def test_nested_dataclass_alias_uses_distinct_disk_cache_entry() -> None:
+def test_nested_dataclass_alias_uses_distinct_fastcache_entry() -> None:
     """Check that a call with shared dataclass instances does not load disk-cached code compiled for distinct
     instances.
     """

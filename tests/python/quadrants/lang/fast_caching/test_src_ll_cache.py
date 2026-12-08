@@ -543,7 +543,7 @@ def test_nested_scalar_cross_argument_alias(tmp_path: pathlib.Path, in_data_orie
 
 @pytest.mark.parametrize("in_data_oriented", [False, True])
 @test_utils.test(arch=qd.cpu)
-def test_src_ll_cache_distinguishes_dataclass_final_values(tmp_path: pathlib.Path, in_data_oriented: bool) -> None:
+def test_fastcache_distinguishes_dataclass_final_values(tmp_path: pathlib.Path, in_data_oriented: bool) -> None:
     """Check that disk-cache reuse distinguishes dataclass Final values, for direct arguments and dataclasses inside
     data-oriented arguments.
     """
@@ -578,7 +578,7 @@ def test_src_ll_cache_distinguishes_dataclass_final_values(tmp_path: pathlib.Pat
 
 @pytest.mark.parametrize("in_data_oriented", [False, True])
 @test_utils.test(arch=qd.cpu)
-def test_src_ll_cache_distinguishes_dataclass_integer_types(tmp_path: pathlib.Path, in_data_oriented: bool) -> None:
+def test_fastcache_distinguishes_dataclass_integer_types(tmp_path: pathlib.Path, in_data_oriented: bool) -> None:
     """Check that an i64 dataclass member cannot reuse disk-cached code compiled for an i32 member."""
 
     @qd.data_oriented

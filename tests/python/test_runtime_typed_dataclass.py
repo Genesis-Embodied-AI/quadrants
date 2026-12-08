@@ -359,7 +359,9 @@ def test_runtime_bool_members() -> None:
 
 @pytest.mark.parametrize("in_data_oriented", [False, True])
 @test_utils.test()
-def test_runtime_offline_cache(tmp_path: Path, in_data_oriented: bool) -> None:
+def test_fastcache_distinguishes_dataclass_scalar_types_and_final_values(
+    tmp_path: Path, in_data_oriented: bool
+) -> None:
     """Check disk-cache hits and misses for scalar types and Final values in direct and data-oriented dataclass
     arguments.
     """

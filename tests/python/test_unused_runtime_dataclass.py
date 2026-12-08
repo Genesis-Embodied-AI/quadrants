@@ -297,7 +297,7 @@ def test_unused_final_on_mutable_carrier() -> None:
 
 
 @test_utils.test()
-def test_unused_runtime_deferred_members_allow_offline_cache(tmp_path: Path) -> None:
+def test_unused_runtime_deferred_members_allow_fastcache_reuse(tmp_path: Path) -> None:
     """Reuse disk-cached kernels when unused dataclass members contain unsupported values."""
 
     from typing import Final
