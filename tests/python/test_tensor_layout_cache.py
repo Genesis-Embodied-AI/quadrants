@@ -263,7 +263,7 @@ def test_compound_layout_offline_cache(backend: qd.Backend, dtype: MatrixType, t
     for expect_hit in (False, True):
         for layout in layouts:
             # Start each launch with empty in-memory caches and flush the preceding runtime's disk cache.
-            qd_init_same_arch(offline_cache=True, src_ll_cache=False, offline_cache_file_path=str(tmp_path))
+            qd_init_same_arch(offline_cache=True, src_keyed_cache=False, offline_cache_file_path=str(tmp_path))
             assert not k1._primal._compiled_kernel_data_by_key
             assert not k1._primal._materialized_kernels
 
@@ -272,7 +272,7 @@ def test_compound_layout_offline_cache(backend: qd.Backend, dtype: MatrixType, t
             k1._primal.fe_ll_cache_observations.cache_hit = False
             k1(x)
             assert k1._primal.fe_ll_cache_observations.cache_hit == expect_hit, layout
-            assert not k1._primal.src_ll_cache_observations.cache_loaded
+            assert not k1._primal.src_keyed_cache_observations.cache_loaded
             np.testing.assert_array_equal(x.to_numpy(), expected)
 
 
@@ -298,14 +298,14 @@ def test_compound_layout_fastcache(dtype: MatrixType, tmp_path: Path) -> None:
     for expect_hit in (False, True):
         for layout in layouts:
             # Start each launch with empty in-memory caches and flush the preceding runtime's disk cache.
-            qd_init_same_arch(offline_cache=True, src_ll_cache=True, offline_cache_file_path=str(tmp_path))
+            qd_init_same_arch(offline_cache=True, src_keyed_cache=True, offline_cache_file_path=str(tmp_path))
             assert not k1._primal._compiled_kernel_data_by_key
             assert not k1._primal._materialized_kernels
 
             x = qd.tensor(dtype, shape, backend=qd.Backend.NDARRAY, layout=layout)
-            k1._primal.src_ll_cache_observations.cache_loaded = False
+            k1._primal.src_keyed_cache_observations.cache_loaded = False
             k1._primal.fe_ll_cache_observations.cache_hit = False
             k1(x)
-            assert k1._primal.src_ll_cache_observations.cache_loaded == expect_hit, layout
+            assert k1._primal.src_keyed_cache_observations.cache_loaded == expect_hit, layout
             assert not k1._primal.fe_ll_cache_observations.cache_hit
             np.testing.assert_array_equal(x.to_numpy(), expected)

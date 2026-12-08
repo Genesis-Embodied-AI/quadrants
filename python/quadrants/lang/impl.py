@@ -438,7 +438,7 @@ class PyQuadrants:
         self.short_circuit_operators: bool = False
         self.container_alias_cache_size = DEFAULT_CONTAINER_ALIAS_CACHE_SIZE
         self.unrolling_limit: int = 0
-        self.src_ll_cache: bool = True
+        self.src_keyed_cache: bool = True
 
     @property
     def compiling_callable(self) -> KernelCxx | Kernel | Function:

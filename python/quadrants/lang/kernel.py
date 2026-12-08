@@ -83,7 +83,7 @@ from ._kernel_types import (
     KernelBatchedArgType,
     KernelLaunchContext,
     LaunchStats,
-    SrcLlCacheObservations,
+    SrcKeyedCacheObservations,
 )
 from ._pruning import Pruning
 from ._quadrants_callable import QuadrantsCallable
@@ -377,7 +377,7 @@ class Kernel(FuncBase):
         # used_py_dataclass_parameters_by_key_enforcing will also be serialized with fast cache.
         self._used_py_dataclass_parameters_by_key_enforcing: dict[CompiledKernelKeyType, set[str]] = {}
 
-        self.src_ll_cache_observations: SrcLlCacheObservations = SrcLlCacheObservations()
+        self.src_keyed_cache_observations: SrcKeyedCacheObservations = SrcKeyedCacheObservations()
         self.fe_ll_cache_observations: FeLlCacheObservations = FeLlCacheObservations()
 
         self._launch_context_buffer_cache = LaunchContextBufferCache()
@@ -467,7 +467,7 @@ class Kernel(FuncBase):
         self._materialized_kernels = {}
         self._compiled_kernel_data_by_key = {}
         self._current_launch = KernelLaunchContext()
-        self.src_ll_cache_observations = SrcLlCacheObservations()
+        self.src_keyed_cache_observations = SrcKeyedCacheObservations()
         self.fe_ll_cache_observations = FeLlCacheObservations()
 
     def _on_reset(self) -> None:
@@ -495,7 +495,7 @@ class Kernel(FuncBase):
 
         Stores lookup results in current_launch for fastcache storage after compilation.
         """
-        if self.runtime.src_ll_cache and self.quadrants_callable and self.quadrants_callable.is_pure:
+        if self.runtime.src_keyed_cache and self.quadrants_callable and self.quadrants_callable.is_pure:
             kernel_source_info, _src = get_source_info_and_src(self.func)
             self._kernel_source_info_cached = kernel_source_info  # reused by materialize / launch_kernel
             self._current_launch.l1_key = src_hasher.make_source_config_key(kernel_source_info)
@@ -523,12 +523,12 @@ class Kernel(FuncBase):
             self._current_launch.fast_checksum = src_hasher.make_full_cache_key(
                 self._current_launch.l1_key, pruned_args_disk_spec_sig
             )
-            self.src_ll_cache_observations.cache_key_generated = True
+            self.src_keyed_cache_observations.cache_key_generated = True
 
             cache_value = src_hasher.load(self._current_launch.fast_checksum)
             if cache_value is not None:
                 frontend_cache_key = cache_value.frontend_cache_key
-                self.src_ll_cache_observations.cache_validated = True
+                self.src_keyed_cache_observations.cache_validated = True
                 prog = impl.get_runtime().prog
                 self._compiled_kernel_data_by_key[key] = prog.load_fast_cache(
                     frontend_cache_key,
@@ -537,7 +537,7 @@ class Kernel(FuncBase):
                     prog.get_device_caps(),
                 )
                 if self._compiled_kernel_data_by_key[key]:
-                    self.src_ll_cache_observations.cache_loaded = True
+                    self.src_keyed_cache_observations.cache_loaded = True
                     self._used_py_dataclass_parameters_by_key_enforcing[key] = cache_value.used_py_dataclass_parameters
                     # Fast-cache restore skips AST transformation, so rebuild the AST-transformer-produced metadata from
                     # the cache value: nested graph_do_while level table (with the AST-resolved flat C++ arg-id) plus
@@ -726,7 +726,7 @@ class Kernel(FuncBase):
         # Assigned even when ``generated`` is False: that is also how a re-keyed L2 entry comes back.
         self._current_launch.fast_checksum = new_fast_checksum
         if generated:
-            self.src_ll_cache_observations.cache_key_generated = True
+            self.src_keyed_cache_observations.cache_key_generated = True
 
     def launch_kernel(
         self,
@@ -919,7 +919,7 @@ class Kernel(FuncBase):
                         checkpoint_yield_on_cpp_arg_ids=list(self.checkpoint_yield_on_cpp_arg_ids),
                         checkpoint_user_labels_by_cp_id=list(self.checkpoint_user_labels_by_cp_id),
                     )
-                    self.src_ll_cache_observations.cache_stored = True
+                    self.src_keyed_cache_observations.cache_stored = True
             self._current_launch.compiled_kernel_data = compiled_kernel_data
             launch_ctx.use_graph = self.use_graph and _GRAPH_ENABLED
             if self.use_graph and qd_stream is not None:

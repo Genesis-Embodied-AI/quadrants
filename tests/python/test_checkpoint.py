@@ -1073,7 +1073,7 @@ def test_checkpoint_yield_on_data_oriented_member_yields_and_resumes():
 # Module-level kernel for the fastcache-restoration test below. Lives outside any test so the child subprocess can
 # import the test module and reach it without re-creating the (closure-captured) outer scope. The kernel has to be
 # annotated with `fastcache=True` (=> implies `pure`) and lifted out of any decorator-bound owner so it qualifies for
-# the src_ll_cache path. We model the data_oriented owner as the `_FastcacheYieldOnSelfCheckpoint` class below.
+# the src_keyed_cache path. We model the data_oriented owner as the `_FastcacheYieldOnSelfCheckpoint` class below.
 
 
 @qd.data_oriented
@@ -1101,7 +1101,7 @@ def _fastcache_checkpoint_child(args: list[str]) -> None:
         arch=getattr(qd, args_obj.arch),
         offline_cache=True,
         offline_cache_file_path=args_obj.offline_cache_file_path,
-        src_ll_cache=True,
+        src_keyed_cache=True,
     )
 
     N = 8
@@ -1127,8 +1127,8 @@ def _fastcache_checkpoint_child(args: list[str]) -> None:
     assert primal.checkpoint_user_labels_by_cp_id == [
         0
     ], f"checkpoint_user_labels_by_cp_id should round-trip as [0], got {primal.checkpoint_user_labels_by_cp_id!r}"
-    assert primal.src_ll_cache_observations.cache_loaded == args_obj.expect_loaded_from_fastcache, (
-        f"cache_loaded={primal.src_ll_cache_observations.cache_loaded!r} but expected "
+    assert primal.src_keyed_cache_observations.cache_loaded == args_obj.expect_loaded_from_fastcache, (
+        f"cache_loaded={primal.src_keyed_cache_observations.cache_loaded!r} but expected "
         f"{args_obj.expect_loaded_from_fastcache!r}"
     )
 
@@ -1192,7 +1192,7 @@ def _fastcache_intenum_child(args: list[str]) -> None:
         arch=getattr(qd, args_obj.arch),
         offline_cache=True,
         offline_cache_file_path=args_obj.offline_cache_file_path,
-        src_ll_cache=True,
+        src_keyed_cache=True,
     )
 
     N = 4
@@ -1215,7 +1215,7 @@ def _fastcache_intenum_child(args: list[str]) -> None:
     assert all(
         isinstance(lbl, _FastcacheStage) for lbl in labels
     ), f"every label slot must be a _FastcacheStage instance, got {[type(lbl).__name__ for lbl in labels]!r}"
-    assert primal.src_ll_cache_observations.cache_loaded == args_obj.expect_loaded_from_fastcache
+    assert primal.src_keyed_cache_observations.cache_loaded == args_obj.expect_loaded_from_fastcache
 
     print(TEST_RAN)
     sys.exit(RET_SUCCESS)

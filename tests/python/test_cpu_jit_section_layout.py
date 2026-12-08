@@ -87,7 +87,7 @@ def fragment_address_space(*, address_limit_tb: int, hole_spacing_gb: int, hole_
 
 def run_fragmented_cpu_jit_child(args: list[str]) -> None:
     """Warm up the CPU runtime, fragment memory using the gap in GiB from args[0], then check new kernels and reset."""
-    qd.init(arch=qd.cpu, offline_cache=False, src_ll_cache=False)
+    qd.init(arch=qd.cpu, offline_cache=False, src_keyed_cache=False)
 
     @qd.kernel
     def update(x: qd.types.ndarray(), c: qd.template()) -> None:
