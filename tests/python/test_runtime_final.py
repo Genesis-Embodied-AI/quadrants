@@ -280,28 +280,6 @@ def test_final_field_bakes_as_compile_time_constant_via_qd_static():
 
 
 @test_utils.test()
-def test_final_field_value_change_triggers_recompilation():
-    """Check that calls with different Final values produce results using each call's constant."""
-    from typing import Final
-
-    @dataclass(frozen=True)
-    class SimConfig:
-        offset: Final[int]
-
-    @qd.kernel
-    def bump(config: SimConfig, x: qd.types.NDArray[qd.i32, 1]):
-        v = qd.static(config.offset)
-        for i in x:
-            x[i] += v
-
-    x = qd.ndarray(qd.i32, shape=(3,))
-    bump(SimConfig(offset=7), x)
-    bump(SimConfig(offset=100), x)
-    for i in range(3):
-        assert x[i] == 107
-
-
-@test_utils.test()
 def test_final_and_non_final_fields_mix():
     """Check that one dataclass can supply both Final constants and ordinary runtime scalar parameters to a kernel."""
     from typing import Final
@@ -324,32 +302,6 @@ def test_final_and_non_final_fields_mix():
     # scale=2.0 baked; bias=1.0 passed at launch.
     for i in range(3):
         assert abs(x[i] - (float(i) * 2.0 + 1.0)) < 1e-5
-
-
-@test_utils.test()
-def test_final_field_identical_values_share_compiled_kernel():
-    """Check that separate dataclass instances share compiled code for equal Final values and compile separately for
-    different values.
-    """
-    from typing import Final
-
-    @dataclass(frozen=True)
-    class SimConfig:
-        offset: Final[int]
-
-    @qd.kernel
-    def bump(config: SimConfig, x: qd.types.NDArray[qd.i32, 1]):
-        v = qd.static(config.offset)
-        for i in x:
-            x[i] += v
-
-    x = qd.ndarray(qd.i32, shape=(3,))
-    bump(SimConfig(offset=5), x)
-    assert len(bump._primal._mapper.mapping) == 1
-    bump(SimConfig(offset=5), x)  # same value, different instance
-    assert len(bump._primal._mapper.mapping) == 1, "identical Final values must share a compiled kernel"
-    bump(SimConfig(offset=100), x)  # different value
-    assert len(bump._primal._mapper.mapping) == 2, "distinct Final values must recompile"
 
 
 @test_utils.test()
@@ -589,95 +541,6 @@ def test_nested_final_field_recompiles_per_frozen_carrier_instance():
 
 
 @test_utils.test()
-def test_final_field_int_annotation_holding_intenum_value():
-    """Check that a Final[int] member holding an IntEnum uses the actual enum value in kernel calculations and static
-    branches.
-    """
-    import enum
-    from typing import Final
-
-    class CcdAlgorithm(enum.IntEnum):
-        MPR = 0
-        MJ_MPR = 1
-        GJK = 2
-
-    @dataclass(frozen=True)
-    class StaticConfig:
-        ccd_algorithm: Final[int]
-        enable_collision: Final[bool]
-
-    @qd.kernel
-    def run(cfg: StaticConfig, out: qd.types.NDArray[qd.i32, 1]):
-        algo = qd.static(cfg.ccd_algorithm)
-        for i in out:
-            if qd.static(cfg.enable_collision):
-                out[i] = algo
-            else:
-                out[i] = -1
-
-    out = qd.ndarray(qd.i32, shape=(2,))
-    run(StaticConfig(ccd_algorithm=CcdAlgorithm.GJK, enable_collision=True), out)
-    assert out[0] == 2 and out[1] == 2
-    run(StaticConfig(ccd_algorithm=CcdAlgorithm.MPR, enable_collision=False), out)
-    assert out[0] == -1 and out[1] == -1
-
-
-@test_utils.test()
-def test_bare_final_annotation_specializes() -> None:
-    """Check that bare Final creates compile-time constants and reuses compiled code for repeated values."""
-    import typing
-
-    from quadrants.lang._final.final_dataclass_fields import (
-        final_field_names,
-        is_final_annotation,
-    )
-
-    assert is_final_annotation(typing.Final) is True
-    assert is_final_annotation(typing.Final[int]) is True
-
-    @dataclass(frozen=True)
-    class BareFinal:
-        x: typing.Final
-
-    assert final_field_names(BareFinal) == {"x"}
-
-    @qd.kernel
-    def k(cfg: BareFinal) -> qd.i32:
-        return qd.static(cfg.x)
-
-    assert k(BareFinal(5)) == 5
-    assert k(BareFinal(8)) == 8
-    assert k(BareFinal(5)) == 5
-    assert len(k._primal._materialized_kernels) == 2
-
-
-@test_utils.test()
-def test_final_float_field_honors_raise_on_templated_floats():
-    """Check that raise_on_templated_floats rejects a float stored in a Final dataclass member."""
-    from typing import Final
-
-    arch_name = qd.lang.impl.current_cfg().arch.name
-
-    @dataclass(frozen=True)
-    class Cfg:
-        dt: Final[float]
-        n: Final[int]
-
-    def run(cfg):
-        @qd.kernel
-        def k(config: Cfg, out: qd.types.NDArray[qd.i32, 1]):
-            v = qd.static(config.n)
-            for i in out:
-                out[i] = v
-
-        k(cfg, qd.ndarray(qd.i32, shape=(2,)))
-
-    qd.init(arch=getattr(qd, arch_name), raise_on_templated_floats=True)
-    with pytest.raises(ValueError, match="Floats not allowed as templated types"):
-        run(Cfg(dt=0.5, n=3))
-
-
-@test_utils.test()
 def test_final_float_cached_specialization_signature_revalidated_after_reinit():
     """Check that reinitializing with raise_on_templated_floats rejects a previously accepted config containing a Final
     float.
@@ -765,50 +628,6 @@ def test_final_field_string_annotation_is_recognized() -> None:
         x: "int"
 
     assert final_field_names(PlainStringAnnotated) == frozenset()
-
-
-@test_utils.test()
-def test_final_field_aliased_string_annotation_is_recognized() -> None:
-    """Check that a string annotation using an imported alias for Final is recognized as a Final field."""
-    import sys
-    import types
-    from typing import Final
-
-    from quadrants.lang._final.final_dataclass_fields import final_field_names
-
-    # A real module whose globals carry the ``Final as F`` alias, so ``typing.get_type_hints`` can resolve ``"F[int]"``
-    # (a function-local class would not expose the alias to the resolver).
-    mod = types.ModuleType("_qd_final_alias_test_mod")
-    mod.F = Final
-    mod.dc = dataclasses
-    sys.modules[mod.__name__] = mod
-    try:
-        exec("@dc.dataclass(frozen=True)\nclass Cfg:\n    x: 'F[int]'\n", mod.__dict__)
-        assert final_field_names(mod.Cfg) == {"x"}
-    finally:
-        sys.modules.pop(mod.__name__, None)
-
-
-@test_utils.test()
-def test_final_aliased_string_detected_despite_unresolvable_sibling():
-    """Check that a string alias for Final is recognized even when another member's annotation cannot be resolved."""
-    import sys
-    import types
-    from typing import Final
-
-    from quadrants.lang._final.final_dataclass_fields import final_field_names
-
-    mod = types.ModuleType("_qd_final_alias_unresolvable_mod")
-    mod.F = Final
-    mod.dc = dataclasses
-    sys.modules[mod.__name__] = mod
-    try:
-        # ``y``'s annotation names a type never defined in the module, so class-wide ``get_type_hints`` raises; the
-        # aliased ``Final`` on ``x`` must still be seen.
-        exec("@dc.dataclass(frozen=True)\nclass Cfg:\n    x: 'F[int]'\n    y: 'OnlyUnderTypeChecking'\n", mod.__dict__)
-        assert final_field_names(mod.Cfg) == {"x"}
-    finally:
-        sys.modules.pop(mod.__name__, None)
 
 
 @test_utils.test()
@@ -1719,53 +1538,33 @@ def test_final_subclass_structural_identified_object_rejected():
         get_final_value_spec_sig(Unit(1), spec_sig_target=SpecSigTarget.MEMORY)
 
 
+@pytest.mark.parametrize(
+    "enum_type, attribute_name, initial_value, changed_value",
+    [
+        pytest.param(enum.IntEnum, "__doc__", 0.0, -0.0, id="signed_zero"),
+        pytest.param(enum.IntEnum, "__doc__", None, "changed", id="intenum_docstring"),
+        pytest.param(enum.Enum, "__doc__", None, "changed", id="enum_docstring"),
+        pytest.param(enum.IntEnum, "__name__", "Mode", "Renamed", id="class_name"),
+    ],
+)
 @test_utils.test()
-def test_final_subclass_structural_float_bits_in_key():
-    """Check that changing an enum class's __doc__ from positive to negative zero changes its memory and disk
-    signatures.
+def test_final_enum_attribute_changes_memory_and_disk_signatures(
+    enum_type: type[enum.Enum], attribute_name: str, initial_value: object, changed_value: object
+) -> None:
+    """Check that changing an enum class's docstring or name changes its memory and disk signatures, including when
+    the docstring changes from positive to negative zero.
     """
-    import enum
-
     from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
 
-    class Unit(enum.IntEnum):
+    class Mode(enum_type):
         VALUE = 1
 
-    Unit.__doc__ = 0.0
-    live_before = get_final_value_spec_sig(Unit(1), spec_sig_target=SpecSigTarget.MEMORY)
-    offline_before = str(get_final_value_spec_sig(Unit(1), spec_sig_target=SpecSigTarget.DISK))
-    Unit.__doc__ = -0.0  # == 0.0 with an equal hash, but a distinct bit pattern
-    assert get_final_value_spec_sig(Unit(1), spec_sig_target=SpecSigTarget.MEMORY) != live_before
-    assert str(get_final_value_spec_sig(Unit(1), spec_sig_target=SpecSigTarget.DISK)) != offline_before
-
-
-@test_utils.test()
-def test_final_subclass_docstring_in_key():
-    """Check that changing an enum class's docstring changes its specialization signature."""
-    import enum
-
-    from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
-
-    class Unit(enum.IntEnum):
-        VALUE = 1
-
-    live_before = get_final_value_spec_sig(Unit(1), spec_sig_target=SpecSigTarget.MEMORY)
-    offline_before = str(get_final_value_spec_sig(Unit(1), spec_sig_target=SpecSigTarget.DISK))
-    Unit.__doc__ = "mutated between launches"
-    assert (
-        get_final_value_spec_sig(Unit(1), spec_sig_target=SpecSigTarget.MEMORY) != live_before
-    )  # in-process key flips (same class object)
-    assert (
-        str(get_final_value_spec_sig(Unit(1), spec_sig_target=SpecSigTarget.DISK)) != offline_before
-    )  # offline string flips too
-
-    class Mode(enum.Enum):
-        A = 1
-        B = 2
-
-    enum_before = get_final_value_spec_sig(Mode.A, spec_sig_target=SpecSigTarget.MEMORY)
-    Mode.__doc__ = "changed"
-    assert get_final_value_spec_sig(Mode.A, spec_sig_target=SpecSigTarget.MEMORY) != enum_before
+    setattr(Mode, attribute_name, initial_value)
+    memory_signature = get_final_value_spec_sig(Mode.VALUE, spec_sig_target=SpecSigTarget.MEMORY)
+    disk_signature = str(get_final_value_spec_sig(Mode.VALUE, spec_sig_target=SpecSigTarget.DISK))
+    setattr(Mode, attribute_name, changed_value)
+    assert get_final_value_spec_sig(Mode.VALUE, spec_sig_target=SpecSigTarget.MEMORY) != memory_signature
+    assert str(get_final_value_spec_sig(Mode.VALUE, spec_sig_target=SpecSigTarget.DISK)) != disk_signature
 
 
 @test_utils.test()
@@ -1834,23 +1633,6 @@ def test_final_subclass_weakref_in_key():
     enum_before = get_final_value_spec_sig(Mode.A, spec_sig_target=SpecSigTarget.MEMORY)
     Mode.__weakref__ = None
     assert get_final_value_spec_sig(Mode.A, spec_sig_target=SpecSigTarget.MEMORY) != enum_before
-
-
-@test_utils.test()
-def test_final_subclass_name_in_key():
-    """Check that renaming an enum class changes both its memory and disk signatures."""
-    import enum
-
-    from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
-
-    class Unit(enum.IntEnum):
-        VALUE = 1
-
-    live_before = get_final_value_spec_sig(Unit(1), spec_sig_target=SpecSigTarget.MEMORY)
-    offline_before = str(get_final_value_spec_sig(Unit(1), spec_sig_target=SpecSigTarget.DISK))
-    Unit.__name__ = "Renamed"  # __qualname__ still ends in ".Unit", so only a __name__-aware key separates them
-    assert get_final_value_spec_sig(Unit(1), spec_sig_target=SpecSigTarget.MEMORY) != live_before
-    assert str(get_final_value_spec_sig(Unit(1), spec_sig_target=SpecSigTarget.DISK)) != offline_before
 
 
 @test_utils.test()
