@@ -5,18 +5,26 @@ import subprocess
 import sys
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Final
+from typing import Any, Callable, Final, TypeVar, get_type_hints
 
 import numpy as np
 import pytest
+from pydantic import BaseModel, ConfigDict
 
 import quadrants as qd
 
 from tests.helpers import test_utils
 
 
+class _FastcacheArgs(BaseModel):
+    model_config = ConfigDict(strict=True, extra="forbid")
+
+
+_Args = TypeVar("_Args", bound=_FastcacheArgs)
+
+
 def _check_fastcache_in_fresh_process(
-    tmp_path: Path, scenario: str, arguments: list[Any], expect_hit: bool | None
+    tmp_path: Path, child: Callable[[_Args], Any], arguments: _Args, expect_hit: bool | None
 ) -> None:
     """Run one kernel launch in a fresh process using this test's shared disk-cache directory."""
     env = os.environ.copy()
@@ -26,10 +34,10 @@ def _check_fastcache_in_fresh_process(
             sys.executable,
             "-m",
             "tests.python.test_runtime_dataclass_fast_cache",
-            scenario,
+            child.__name__,
             str(tmp_path),
             qd.lang.impl.current_cfg().arch.name,
-            json.dumps(arguments),
+            arguments.model_dump_json(),
             json.dumps(expect_hit),
         ],
         env=env,
@@ -40,7 +48,11 @@ def _check_fastcache_in_fresh_process(
     assert process.returncode == 0, process.stdout + process.stderr
 
 
-def unused_deferred_members_allow_fastcache_reuse_child(initial_value: int) -> Any:
+class UnusedDeferredMembersAllowFastcacheReuseArgs(_FastcacheArgs):
+    initial_value: int
+
+
+def unused_deferred_members_allow_fastcache_reuse_child(args: UnusedDeferredMembersAllowFastcacheReuseArgs) -> Any:
     @dataclass(frozen=True)
     class State:
         output: object
@@ -51,9 +63,9 @@ def unused_deferred_members_allow_fastcache_reuse_child(initial_value: int) -> A
         state.output[0] += 1
 
     output = qd.ndarray(qd.i32, shape=1)
-    output[0] = initial_value
+    output[0] = args.initial_value
     run(State(output, set()))
-    assert output[0] == initial_value + 1
+    assert output[0] == args.initial_value + 1
     return run
 
 
@@ -62,13 +74,20 @@ def test_unused_deferred_members_allow_fastcache_reuse(tmp_path: Path) -> None:
     """Check that a fresh process loads fastcache code despite an unused unsupported dataclass member."""
     for initial_value, expect_hit in ((0, False), (7, True)):
         _check_fastcache_in_fresh_process(
-            tmp_path, unused_deferred_members_allow_fastcache_reuse_child.__name__, [initial_value], expect_hit
+            tmp_path,
+            unused_deferred_members_allow_fastcache_reuse_child,
+            UnusedDeferredMembersAllowFastcacheReuseArgs(initial_value=initial_value),
+            expect_hit,
         )
 
 
-def nested_dataclass_aliases_allow_fastcache_reuse_child(
-    num_alias_reads: int, shared_value: int, independent_value: int
-) -> Any:
+class NestedDataclassAliasesAllowFastcacheReuseArgs(_FastcacheArgs):
+    num_alias_reads: int
+    shared_value: int
+    independent_value: int
+
+
+def nested_dataclass_aliases_allow_fastcache_reuse_child(args: NestedDataclassAliasesAllowFastcacheReuseArgs) -> Any:
     @dataclass
     class State:
         value: int
@@ -76,9 +95,9 @@ def nested_dataclass_aliases_allow_fastcache_reuse_child(
     @qd.data_oriented
     class DataOriented:
         def __init__(self) -> None:
-            self.first = State(shared_value)
+            self.first = State(args.shared_value)
             self.second = self.first
-            self.used = State(independent_value)
+            self.used = State(args.independent_value)
 
     @qd.kernel(fastcache=True)
     def read(data_oriented_obj: qd.Template, alias_reads: qd.Template) -> qd.i32:
@@ -91,8 +110,8 @@ def nested_dataclass_aliases_allow_fastcache_reuse_child(
         else:
             return data_oriented_obj.first.value + data_oriented_obj.second.value
 
-    expected = independent_value if num_alias_reads == 0 else shared_value * num_alias_reads
-    assert read(DataOriented(), num_alias_reads) == expected
+    expected = args.independent_value if args.num_alias_reads == 0 else args.shared_value * args.num_alias_reads
+    assert read(DataOriented(), args.num_alias_reads) == expected
     return read
 
 
@@ -103,13 +122,21 @@ def test_nested_dataclass_aliases_allow_fastcache_reuse(num_alias_reads: int, tm
     for shared_value, independent_value, expect_hit in ((3, 9, False), (5, 15, True), (7, 11, True)):
         _check_fastcache_in_fresh_process(
             tmp_path,
-            nested_dataclass_aliases_allow_fastcache_reuse_child.__name__,
-            [num_alias_reads, shared_value, independent_value],
+            nested_dataclass_aliases_allow_fastcache_reuse_child,
+            NestedDataclassAliasesAllowFastcacheReuseArgs(
+                num_alias_reads=num_alias_reads, shared_value=shared_value, independent_value=independent_value
+            ),
             expect_hit,
         )
 
 
-def nested_dataclass_alias_uses_distinct_fastcache_entry_child(aliased: bool) -> Any:
+class NestedDataclassAliasUsesDistinctFastcacheEntryArgs(_FastcacheArgs):
+    aliased: bool
+
+
+def nested_dataclass_alias_uses_distinct_fastcache_entry_child(
+    args: NestedDataclassAliasUsesDistinctFastcacheEntryArgs,
+) -> Any:
     @dataclass
     class State:
         value: int
@@ -118,7 +145,7 @@ def nested_dataclass_alias_uses_distinct_fastcache_entry_child(aliased: bool) ->
     class DataOriented:
         def __init__(self) -> None:
             self.first = State(3)
-            self.second = self.first if aliased else State(7)
+            self.second = self.first if args.aliased else State(7)
 
     @qd.kernel(fastcache=True)
     def read(data_oriented_obj: qd.Template, output: qd.types.ndarray()) -> None:
@@ -126,7 +153,7 @@ def nested_dataclass_alias_uses_distinct_fastcache_entry_child(aliased: bool) ->
 
     output = qd.ndarray(qd.i32, shape=1)
     read(DataOriented(), output)
-    assert output[0] == (3 if aliased else 7)
+    assert output[0] == (3 if args.aliased else 7)
     return read
 
 
@@ -135,12 +162,21 @@ def test_nested_dataclass_alias_uses_distinct_fastcache_entry(tmp_path: Path) ->
     """Check that fresh processes use separate fastcache entries for shared and distinct dataclass instances."""
     for aliased, expect_hit in ((False, False), (False, True), (True, False), (True, True)):
         _check_fastcache_in_fresh_process(
-            tmp_path, nested_dataclass_alias_uses_distinct_fastcache_entry_child.__name__, [aliased], expect_hit
+            tmp_path,
+            nested_dataclass_alias_uses_distinct_fastcache_entry_child,
+            NestedDataclassAliasUsesDistinctFastcacheEntryArgs(aliased=aliased),
+            expect_hit,
         )
 
 
+class FastcacheDistinguishesDataclassScalarTypesAndFinalValuesArgs(_FastcacheArgs):
+    in_data_oriented: bool
+    bias: int
+    value: float | int
+
+
 def fastcache_distinguishes_dataclass_scalar_types_and_final_values_child(
-    in_data_oriented: bool, bias: int, value: float | int
+    args: FastcacheDistinguishesDataclassScalarTypesAndFinalValuesArgs,
 ) -> Any:
     @dataclass(frozen=True)
     class Config:
@@ -162,7 +198,7 @@ def fastcache_distinguishes_dataclass_scalar_types_and_final_values_child(
     def calculate(config: qd.RuntimeTyped):
         return qd.static(config.bias) + config.value
 
-    if in_data_oriented:
+    if args.in_data_oriented:
 
         @qd.kernel(fastcache=True)
         def run(state: qd.Template) -> None:
@@ -175,9 +211,9 @@ def fastcache_distinguishes_dataclass_scalar_types_and_final_values_child(
             state.output[0] = calculate(state.config)
 
     output = qd.ndarray(qd.f32, shape=1)
-    state = State(Config(bias, value), output, qd.ndarray(qd.i32, shape=2))
-    run(DataOriented(state) if in_data_oriented else state)
-    assert output[0] == bias + value
+    state = State(Config(args.bias, args.value), output, qd.ndarray(qd.i32, shape=2))
+    run(DataOriented(state) if args.in_data_oriented else state)
+    assert output[0] == args.bias + args.value
     return run
 
 
@@ -190,13 +226,22 @@ def test_fastcache_distinguishes_dataclass_scalar_types_and_final_values(
     for bias, value, expect_hit in ((3, 1.25, False), (3, 2.5, True), (7, 2.5, False), (7, 2, False), (3, 1.25, True)):
         _check_fastcache_in_fresh_process(
             tmp_path,
-            fastcache_distinguishes_dataclass_scalar_types_and_final_values_child.__name__,
-            [in_data_oriented, bias, value],
+            fastcache_distinguishes_dataclass_scalar_types_and_final_values_child,
+            FastcacheDistinguishesDataclassScalarTypesAndFinalValuesArgs(
+                in_data_oriented=in_data_oriented, bias=bias, value=value
+            ),
             expect_hit,
         )
 
 
-def unused_runtime_deferred_members_allow_fastcache_reuse_child(bias: int, unsupported: bool) -> Any:
+class UnusedRuntimeDeferredMembersAllowFastcacheReuseArgs(_FastcacheArgs):
+    bias: int
+    unsupported: bool
+
+
+def unused_runtime_deferred_members_allow_fastcache_reuse_child(
+    args: UnusedRuntimeDeferredMembersAllowFastcacheReuseArgs,
+) -> Any:
     @dataclass(frozen=True)
     class State:
         value: Final[int]
@@ -209,8 +254,8 @@ def unused_runtime_deferred_members_allow_fastcache_reuse_child(bias: int, unsup
         state.output[0] = value
 
     output = qd.ndarray(qd.i32, shape=1)
-    run(State(bias, output, object() if unsupported else 1))
-    assert output[0] == bias
+    run(State(args.bias, output, object() if args.unsupported else 1))
+    assert output[0] == args.bias
     return run
 
 
@@ -221,13 +266,18 @@ def test_unused_runtime_deferred_members_allow_fastcache_reuse(tmp_path: Path) -
         for unsupported, expect_hit in ((False, False), (True, True), (True, True)):
             _check_fastcache_in_fresh_process(
                 tmp_path,
-                unused_runtime_deferred_members_allow_fastcache_reuse_child.__name__,
-                [bias, unsupported],
+                unused_runtime_deferred_members_allow_fastcache_reuse_child,
+                UnusedRuntimeDeferredMembersAllowFastcacheReuseArgs(bias=bias, unsupported=unsupported),
                 expect_hit,
             )
 
 
-def fastcache_distinguishes_dataclass_final_values_child(in_data_oriented: bool, count: int) -> Any:
+class FastcacheDistinguishesDataclassFinalValuesArgs(_FastcacheArgs):
+    in_data_oriented: bool
+    count: int
+
+
+def fastcache_distinguishes_dataclass_final_values_child(args: FastcacheDistinguishesDataclassFinalValuesArgs) -> Any:
     @dataclass(frozen=True)
     class Config:
         count: Final[int]
@@ -237,7 +287,7 @@ def fastcache_distinguishes_dataclass_final_values_child(in_data_oriented: bool,
         def __init__(self, state: Config) -> None:
             self.state = state
 
-    if in_data_oriented:
+    if args.in_data_oriented:
 
         @qd.kernel(fastcache=True)
         def read(arg: qd.Template) -> int:
@@ -249,8 +299,8 @@ def fastcache_distinguishes_dataclass_final_values_child(in_data_oriented: bool,
         def read(arg: Config) -> int:
             return arg.count
 
-    state = Config(count)
-    assert read(DataOriented(state) if in_data_oriented else state) == count
+    state = Config(args.count)
+    assert read(DataOriented(state) if args.in_data_oriented else state) == args.count
     return read
 
 
@@ -261,13 +311,19 @@ def test_fastcache_distinguishes_dataclass_final_values(tmp_path: Path, in_data_
     for count, expect_hit in ((3, False), (7, False), (7, True)):
         _check_fastcache_in_fresh_process(
             tmp_path,
-            fastcache_distinguishes_dataclass_final_values_child.__name__,
-            [in_data_oriented, count],
+            fastcache_distinguishes_dataclass_final_values_child,
+            FastcacheDistinguishesDataclassFinalValuesArgs(in_data_oriented=in_data_oriented, count=count),
             expect_hit,
         )
 
 
-def fastcache_distinguishes_dataclass_integer_types_child(in_data_oriented: bool, use_i64: bool, value: int) -> Any:
+class FastcacheDistinguishesDataclassIntegerTypesArgs(_FastcacheArgs):
+    in_data_oriented: bool
+    use_i64: bool
+    value: int
+
+
+def fastcache_distinguishes_dataclass_integer_types_child(args: FastcacheDistinguishesDataclassIntegerTypesArgs) -> Any:
     @dataclass
     class State:
         value: object
@@ -277,7 +333,7 @@ def fastcache_distinguishes_dataclass_integer_types_child(in_data_oriented: bool
         def __init__(self, state: State) -> None:
             self.state = state
 
-    if in_data_oriented:
+    if args.in_data_oriented:
 
         @qd.kernel(fastcache=True)
         def read(arg: qd.Template) -> qd.i64:
@@ -289,8 +345,8 @@ def fastcache_distinguishes_dataclass_integer_types_child(in_data_oriented: bool
         def read(arg: State) -> qd.i64:
             return arg.value
 
-    state = State(np.int64(value) if use_i64 else np.int32(value))
-    assert read(DataOriented(state) if in_data_oriented else state) == value
+    state = State(np.int64(args.value) if args.use_i64 else np.int32(args.value))
+    assert read(DataOriented(state) if args.in_data_oriented else state) == args.value
     return read
 
 
@@ -301,8 +357,10 @@ def test_fastcache_distinguishes_dataclass_integer_types(tmp_path: Path, in_data
     for use_i64, value, expect_hit in ((False, 3, False), (True, 2**32 + 3, False), (True, 2**32 + 3, True)):
         _check_fastcache_in_fresh_process(
             tmp_path,
-            fastcache_distinguishes_dataclass_integer_types_child.__name__,
-            [in_data_oriented, use_i64, value],
+            fastcache_distinguishes_dataclass_integer_types_child,
+            FastcacheDistinguishesDataclassIntegerTypesArgs(
+                in_data_oriented=in_data_oriented, use_i64=use_i64, value=value
+            ),
             expect_hit,
         )
 
@@ -311,7 +369,11 @@ class _ModuleMode(enum.IntEnum):
     VALUE = 3
 
 
-def final_enum_fastcache_requires_module_scope_child(module_scope: bool) -> Any:
+class FinalEnumFastcacheRequiresModuleScopeArgs(_FastcacheArgs):
+    module_scope: bool
+
+
+def final_enum_fastcache_requires_module_scope_child(args: FinalEnumFastcacheRequiresModuleScopeArgs) -> Any:
     class LocalMode(enum.IntEnum):
         VALUE = 3
 
@@ -323,7 +385,7 @@ def final_enum_fastcache_requires_module_scope_child(module_scope: bool) -> Any:
     def read(state: qd.RuntimeTyped) -> qd.i32:
         return state.mode.value
 
-    state = State(_ModuleMode.VALUE if module_scope else LocalMode.VALUE)
+    state = State(_ModuleMode.VALUE if args.module_scope else LocalMode.VALUE)
     assert read(state) == 3
     assert read(state) == 3
     assert len(read._primal._materialized_kernels) == 1
@@ -337,8 +399,8 @@ def test_final_enum_fastcache_requires_module_scope(tmp_path: Path, module_scope
     for expect_hit in (False, True):
         _check_fastcache_in_fresh_process(
             tmp_path,
-            final_enum_fastcache_requires_module_scope_child.__name__,
-            [module_scope],
+            final_enum_fastcache_requires_module_scope_child,
+            FinalEnumFastcacheRequiresModuleScopeArgs(module_scope=module_scope),
             expect_hit if module_scope else None,
         )
 
@@ -346,7 +408,10 @@ def test_final_enum_fastcache_requires_module_scope(tmp_path: Path, module_scope
 if __name__ == "__main__":
     scenario, cache_path, arch, arguments, expect_hit = sys.argv[1:]
     qd.init(arch=getattr(qd, arch), offline_cache=True, offline_cache_file_path=cache_path, src_ll_cache=True)
-    kernel = globals()[scenario](*json.loads(arguments))
+    child = globals()[scenario]
+    argument_type = get_type_hints(child)["args"]
+    args = argument_type.model_validate_json(arguments)
+    kernel = child(args)
     observations = kernel._primal.src_ll_cache_observations
     expected_hit = json.loads(expect_hit)
     if expected_hit is None:
