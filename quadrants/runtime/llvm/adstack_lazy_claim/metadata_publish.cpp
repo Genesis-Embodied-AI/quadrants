@@ -359,7 +359,7 @@ std::size_t LlvmRuntimeExecutor::publish_adstack_metadata(const AdStackSizingInf
     // Same scheme regardless of `bound_expr` so the heap layout matches the SPIR-V backend's unconditional split into
     // `BufferType::AdStackHeapFloat` + `AdStackHeapInt`. The legacy combined-heap path is no longer used by the
     // codegen; the combined stride / heap fields stay in the LLVMRuntime struct only as a transitional fallback for
-    // offline-cache-loaded kernels that predate the split, and the published `adstack_per_thread_stride` mirrors
+    // IR-keyed cache-loaded kernels that predate the split, and the published `adstack_per_thread_stride` mirrors
     // `stride_int` so any such kernel sees the smaller int-only stride.
     std::vector<uint64_t> host_offsets(n_stacks);
     for (std::size_t i = 0; i < n_stacks; ++i) {

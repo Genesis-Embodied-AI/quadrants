@@ -20,13 +20,13 @@ pytestmark = pytest.mark.skipif(
     reason="Kernel coverage adds internal kernels that invalidate cache file count assertions",
 )
 
-OFFLINE_CACHE_TEMP_DIR = pathlib.Path(mkdtemp())
-atexit.register(lambda: shutil.rmtree(OFFLINE_CACHE_TEMP_DIR))
+IR_KEYED_CACHE_TEMP_DIR = pathlib.Path(mkdtemp())
+atexit.register(lambda: shutil.rmtree(IR_KEYED_CACHE_TEMP_DIR))
 
 supported_llvm_archs = {qd.cpu, qd.cuda, qd.amdgpu}
 supported_gfx_archs = {qd.vulkan, qd.metal}
-supported_archs_offline_cache = supported_llvm_archs | supported_gfx_archs
-supported_archs_offline_cache = {v for v in supported_archs_offline_cache if v in test_utils.expected_archs()}
+supported_archs_ir_keyed_cache = supported_llvm_archs | supported_gfx_archs
+supported_archs_ir_keyed_cache = {v for v in supported_archs_ir_keyed_cache if v in test_utils.expected_archs()}
 
 
 def cache_files_size(path: pathlib.Path) -> int:
@@ -45,7 +45,7 @@ def expected_num_cache_files(num_kernels: int = 0) -> int:
 
 
 def tmp_offline_cache_file_path_base() -> pathlib.Path:
-    return OFFLINE_CACHE_TEMP_DIR / str(threading.current_thread().ident)
+    return IR_KEYED_CACHE_TEMP_DIR / str(threading.current_thread().ident)
 
 
 def tmp_offline_cache_file_path() -> pathlib.Path:
@@ -180,7 +180,7 @@ simple_kernels_to_test = [
 ]
 
 
-def _test_offline_cache_dec(func):
+def _test_ir_keyed_cache_dec(func):
     @functools.wraps(func)
     def wrapped(*args, **kwargs):
         test_utils.mkdir_p(tmp_offline_cache_file_path())
@@ -197,8 +197,8 @@ def _test_offline_cache_dec(func):
     return wrapped
 
 
-@_test_offline_cache_dec
-def _test_offline_cache_for_a_kernel(curr_arch, kernel, args, result):
+@_test_ir_keyed_cache_dec
+def _test_ir_keyed_cache_for_a_kernel(curr_arch, kernel, args, result):
     count_of_cache_file = cache_files_cnt()
 
     def added_files():
@@ -217,8 +217,8 @@ def _test_offline_cache_for_a_kernel(curr_arch, kernel, args, result):
     assert added_files() == expected_num_cache_files(1)
 
 
-@_test_offline_cache_dec
-def _test_closing_offline_cache_for_a_kernel(curr_arch, kernel, args, result):
+@_test_ir_keyed_cache_dec
+def _test_closing_ir_keyed_cache_for_a_kernel(curr_arch, kernel, args, result):
     count_of_cache_file = cache_files_cnt()
 
     def added_files():
@@ -248,36 +248,36 @@ def _test_closing_offline_cache_for_a_kernel(curr_arch, kernel, args, result):
     assert added_files() == expected_num_cache_files()
 
 
-@pytest.mark.parametrize("curr_arch", supported_archs_offline_cache)
-def test_closing_offline_cache(curr_arch):
+@pytest.mark.parametrize("curr_arch", supported_archs_ir_keyed_cache)
+def test_closing_ir_keyed_cache(curr_arch):
     for kernel, args, get_res in simple_kernels_to_test:
-        _test_closing_offline_cache_for_a_kernel(curr_arch=curr_arch, kernel=kernel, args=args, result=get_res(*args))
+        _test_closing_ir_keyed_cache_for_a_kernel(curr_arch=curr_arch, kernel=kernel, args=args, result=get_res(*args))
 
 
-@pytest.mark.parametrize("curr_arch", supported_archs_offline_cache)
-def test_offline_cache_per_kernel(curr_arch):
+@pytest.mark.parametrize("curr_arch", supported_archs_ir_keyed_cache)
+def test_ir_keyed_cache_per_kernel(curr_arch):
     for kernel, args, get_res in simple_kernels_to_test:
-        _test_offline_cache_for_a_kernel(curr_arch=curr_arch, kernel=kernel, args=args, result=get_res(*args))
+        _test_ir_keyed_cache_for_a_kernel(curr_arch=curr_arch, kernel=kernel, args=args, result=get_res(*args))
 
 
-# Pins `AdStackCache::ensure_runtime_registry_ids_for_max_reducer`'s offline-cache reload path. On a fresh codegen run
+# Pins `AdStackCache::ensure_runtime_registry_ids_for_max_reducer`'s IR-keyed cache reload path. On a fresh codegen run
 # the registry is seeded by `register_adstack_sizing_info` calls inside
 # `codegen_llvm.cpp::finalize_offloaded_task_function`, so the runtime helper's loop body is short-circuited by the
-# `is_adstack_sizing_info_registered` fast-path gate. Only on offline-cache reload (codegen skipped, kernels loaded from
-# disk) does the helper actually do work: re-deriving `(kernel_name, task_id_in_kernel)` from the serialised
+# `is_adstack_sizing_info_registered` fast-path gate. Only on IR-keyed cache reload (codegen skipped, kernels loaded
+# from disk) does the helper actually do work: re-deriving `(kernel_name, task_id_in_kernel)` from the serialised
 # `AdStackSizingInfo` fields and minting the same content-stable hash id the codegen-baked LLVM IR's overflow `cmpxchg`
 # immediate references. Without that helper a cache-loaded max-reducer kernel would have `registry_id` correctly
 # populated (since #635 follow-ups serialise it), but the per-`Program` registry would stay empty and the dispatcher's
 # `if (registry_id == 0) continue` gate (read against the cache-loaded `ad_stack`) AND the diagnose-on-overflow path
-# would both silently fail. The test below dispatches a max-reducer kernel twice with offline_cache=True; the second run
-# is a cache hit on disk but the per-spec in-memory cache is fresh, so the dispatch must fire and the counter must
-# advance. A regression in the registry-seeding helper would leave the counter at zero (dispatcher gate skips).
+# would both silently fail. The test below dispatches a max-reducer kernel twice with offline_cache=True; the
+# second run is a cache hit on disk but the per-spec in-memory cache is fresh, so the dispatch must fire and the counter
+# must advance. A regression in the registry-seeding helper would leave the counter at zero (dispatcher gate skips).
 # Restricted to LLVM-GPU arches because the recognizer is gated on those
 # (`codegen_llvm.cpp::finalize_offloaded_task_function` skips it on CPU per #655); the SPIR-V backend has its own
 # runtime re-registration loop in `runtime/gfx/adstack_sizer_launch.cpp:236`.
 @pytest.mark.parametrize("curr_arch", {qd.cuda, qd.amdgpu} & set(test_utils.expected_archs()))
-@_test_offline_cache_dec
-def test_max_reducer_registry_seeded_on_offline_cache_reload(curr_arch):
+@_test_ir_keyed_cache_dec
+def test_max_reducer_registry_seeded_on_ir_keyed_cache_reload(curr_arch):
     import numpy as np
 
     from quadrants.lang import impl
@@ -321,7 +321,8 @@ def test_max_reducer_registry_seeded_on_offline_cache_reload(curr_arch):
         return prog._get_max_reducer_dispatch_count()
 
     # First init: codegen runs, recognizer captures specs, dispatcher fires (per-spec cache miss), kernels written to
-    # the offline cache including the new `(kernel_name, task_id_in_kernel, registry_id)` fields on `AdStackSizingInfo`.
+    # the IR-keyed cache including the new `(kernel_name, task_id_in_kernel, registry_id)` fields on
+    # `AdStackSizingInfo`.
     qd.init(arch=curr_arch, enable_fallback=False, ad_stack_experimental_enabled=True, **current_thread_ext_options())
     first_run_dispatches = helper()
     assert (
@@ -340,9 +341,9 @@ def test_max_reducer_registry_seeded_on_offline_cache_reload(curr_arch):
     ), f"second run on cache-hit must still dispatch (registry seeding); got {second_run_dispatches}"
 
 
-@pytest.mark.parametrize("curr_arch", supported_archs_offline_cache)
-@_test_offline_cache_dec
-def test_multiple_ib_with_offline_cache(curr_arch):
+@pytest.mark.parametrize("curr_arch", supported_archs_ir_keyed_cache)
+@_test_ir_keyed_cache_dec
+def test_multiple_ib_with_ir_keyed_cache(curr_arch):
     count_of_cache_file = cache_files_cnt()
 
     assert qd.lang is not None
@@ -384,8 +385,8 @@ def test_multiple_ib_with_offline_cache(curr_arch):
     assert added_files() == expected_num_cache_files(9)
 
 
-@pytest.mark.parametrize("curr_arch", supported_archs_offline_cache)
-@_test_offline_cache_dec
+@pytest.mark.parametrize("curr_arch", supported_archs_ir_keyed_cache)
+@_test_ir_keyed_cache_dec
 def test_calling_a_kernel_with_different_param_list(curr_arch):
     count_of_cache_file = cache_files_cnt()
 
@@ -424,9 +425,9 @@ def test_calling_a_kernel_with_different_param_list(curr_arch):
     assert added_files() == expected_num_cache_files(1)
 
 
-@pytest.mark.parametrize("curr_arch", supported_archs_offline_cache)
-@_test_offline_cache_dec
-def test_snode_reader_and_writer_with_offline_cache(curr_arch):
+@pytest.mark.parametrize("curr_arch", supported_archs_ir_keyed_cache)
+@_test_ir_keyed_cache_dec
+def test_snode_reader_and_writer_with_ir_keyed_cache(curr_arch):
     count_of_cache_file = cache_files_cnt()
 
     def added_files():
@@ -458,8 +459,8 @@ def test_snode_reader_and_writer_with_offline_cache(curr_arch):
     assert added_files() == expected_num_cache_files(4)
 
 
-@pytest.mark.parametrize("curr_arch", supported_archs_offline_cache)
-@_test_offline_cache_dec
+@pytest.mark.parametrize("curr_arch", supported_archs_ir_keyed_cache)
+@_test_ir_keyed_cache_dec
 def test_calling_many_kernels(curr_arch):
     count_of_cache_file = cache_files_cnt()
 
@@ -481,9 +482,9 @@ def test_calling_many_kernels(curr_arch):
     assert added_files() == expected_num_cache_files(len(simple_kernels_to_test))
 
 
-@pytest.mark.parametrize("curr_arch", supported_archs_offline_cache)
-@_test_offline_cache_dec
-def test_offline_cache_with_different_snode_trees(curr_arch):
+@pytest.mark.parametrize("curr_arch", supported_archs_ir_keyed_cache)
+@_test_ir_keyed_cache_dec
+def test_ir_keyed_cache_with_different_snode_trees(curr_arch):
     count_of_cache_file = cache_files_cnt()
 
     def added_files():
@@ -496,8 +497,8 @@ def test_offline_cache_with_different_snode_trees(curr_arch):
         def trigger_compile():
             x[0] += 1
 
-        # This case is used for testing SNodeTree storing order matters (i.e., use a ordered container such as vector instead of unordered_map or unordered_set) when generating kernel offline cache key
-        # The multiple `trigger_compile` equalivant to allocate each field to a different SNodeTree
+        # Check that SNodeTree storage order affects the IR-keyed cache key. Each `trigger_compile` allocates a field
+        # to a different SNodeTree.
         # i.e.,
         # x = qd.field(float)
         # fb.dense(qd.i, 5).place(x)
@@ -549,9 +550,9 @@ def test_offline_cache_with_different_snode_trees(curr_arch):
         helper()
 
 
-@pytest.mark.parametrize("curr_arch", supported_archs_offline_cache)
-@_test_offline_cache_dec
-def test_offline_cache_with_changing_compile_config(curr_arch):
+@pytest.mark.parametrize("curr_arch", supported_archs_ir_keyed_cache)
+@_test_ir_keyed_cache_dec
+def test_ir_keyed_cache_with_changing_compile_config(curr_arch):
     count_of_cache_file = cache_files_cnt()
 
     def added_files():
@@ -614,11 +615,11 @@ def test_offline_cache_with_changing_compile_config(curr_arch):
             assert added_files() == expected_num_cache_files(3)
 
 
-@pytest.mark.parametrize("curr_arch", supported_archs_offline_cache)
+@pytest.mark.parametrize("curr_arch", supported_archs_ir_keyed_cache)
 @pytest.mark.parametrize("factor", [0.0, 0.25, 0.85, 1.0])
 @pytest.mark.parametrize("policy", ["never", "version", "lru", "fifo"])
-@_test_offline_cache_dec
-def test_offline_cache_cleaning(curr_arch, factor, policy):
+@_test_ir_keyed_cache_dec
+def test_ir_keyed_cache_cleaning(curr_arch, factor, policy):
     def only_init(max_size):
         qd.init(
             arch=curr_arch,
@@ -663,12 +664,12 @@ def test_offline_cache_cleaning(curr_arch, factor, policy):
     assert added_files() == expected_num_cache_files(rem)
 
 
-# FIXME: Change to `supported_archs_offline_cache` after fixing bugs of real-function on gpu
+# FIXME: Change to `supported_archs_ir_keyed_cache` after fixing bugs of real-function on gpu
 @pytest.mark.run_in_serial
-@pytest.mark.parametrize("curr_arch", {qd.cpu, qd.cuda} & supported_archs_offline_cache)
-@_test_offline_cache_dec
+@pytest.mark.parametrize("curr_arch", {qd.cpu, qd.cuda} & supported_archs_ir_keyed_cache)
+@_test_ir_keyed_cache_dec
 @test_utils.test(cuda_stack_limit=8192)
-def test_offline_cache_for_kernels_calling_real_func(curr_arch):
+def test_ir_keyed_cache_for_kernels_calling_real_func(curr_arch):
     count_of_cache_file = cache_files_cnt()
 
     def added_files():
@@ -726,14 +727,16 @@ def test_offline_cache_for_kernels_calling_real_func(curr_arch):
     assert added_files() == expected_num_cache_files(2)
 
 
-@pytest.mark.parametrize("curr_arch", {qd.cpu, qd.cuda, qd.amdgpu} & supported_archs_offline_cache)
-@_test_offline_cache_dec
-def test_offline_cache_key_distinguishes_graph_parallel_regions(curr_arch):
-    """Two graph kernels identical except for how their qd.graph.parallel() sections are grouped into
-    qd.graph.parallel_context() regions must get distinct offline cache keys. The grouping shows up in the IR only as
-    graph_parallel_region_id -- the context managers emit no statements of their own -- so if gen_offline_cache_key
+@pytest.mark.parametrize("curr_arch", {qd.cpu, qd.cuda, qd.amdgpu} & supported_archs_ir_keyed_cache)
+@_test_ir_keyed_cache_dec
+def test_ir_keyed_cache_key_distinguishes_graph_parallel_regions(curr_arch):
+    """
+    Two graph kernels identical except for how their qd.graph.parallel() sections are grouped into
+    qd.graph.parallel_context() regions must get distinct IR-keyed cache keys. The grouping shows up in the IR only as
+    graph_parallel_region_id -- the context managers emit no statements of their own -- so if gen_ir_keyed_cache_key
     omits that field the two kernels collide: the second reuses the first's cached module, its two regions merge into
-    one fork/join, and the second region can race the first. Regression test for the region id missing from the key."""
+    one fork/join, and the second region can race the first. Regression test for the region id missing from the key.
+    """
     count_of_cache_file = cache_files_cnt()
 
     def added_files():

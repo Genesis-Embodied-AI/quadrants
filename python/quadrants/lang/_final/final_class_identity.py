@@ -130,9 +130,9 @@ class _ClassRef:
         return f"<_ClassRef 0x{id(self.cls):x}>"  # identity only; the live key is never serialized
 
 
-# Assign unique serials to dynamic objects for offline cache keys.
-# Weak references and identity checks prevent reuse after collection or confusion between objects that compare equal.
-# WeakKeyDictionary uses equality, so distinct classes that compare equal could incorrectly share an entry.
+# Assign unique serials to dynamic objects for disk specialization signatures. Weak references and identity checks
+# prevent reuse after collection or confusion between objects that compare equal. WeakKeyDictionary uses equality, so
+# distinct classes that compare equal could incorrectly share an entry.
 _dynamic_object_serials: "dict[int, tuple[weakref.ref, int]]" = {}
 _dynamic_class_serial_counter = itertools.count()
 

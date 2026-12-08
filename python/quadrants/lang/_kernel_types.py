@@ -17,7 +17,7 @@ class KernelBatchedArgType(IntEnum):
 
 
 @dataclass
-class SrcLlCacheObservations:
+class SrcKeyedCacheObservations:
     cache_key_generated: bool = False
     cache_validated: bool = False
     cache_loaded: bool = False

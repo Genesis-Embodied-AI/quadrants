@@ -1237,9 +1237,9 @@ def test_adstack_heap_backed_exceeds_old_threadstack_budget():
     # Now both arches allocate the slice inside `runtime->adstack_heap_buffer` (LLVM) or the per-dispatch
     # SSBO (SPIR-V) and the kernel runs to completion with a correct gradient on every arch.
     #
-    # `offline_cache=False` is load-bearing: a cached compile from one run could mask a regression that flipped the
-    # codegen back to the function-scope path; the test must force a fresh compile every run so the `QD_ERROR_IF` on a
-    # regressed tree actually fires and terminates the process.
+    # `offline_cache=False` is load-bearing: a cached compile from one run could mask a regression that flipped
+    # the codegen back to the function-scope path; the test must force a fresh compile every run so the `QD_ERROR_IF` on
+    # a regressed tree actually fires and terminates the process.
     #
     # Internal details: each outer element `i` drives eight independent recurrences `a_k = a_k * 0.9 + x[i]` at
     # the same trip count (`n_iter`). The reverse pass pushes once for the initial value plus once per iteration,
@@ -2347,7 +2347,7 @@ def test_adstack_field_load_bounded_loop_evaluated_per_launch():
     #
     # Internal details: the symbolic bound tree is flattened into the serialisable `SerializedSizeExpr` form and stored
     # inside the per-backend per-alloca task attributes, so this test exercises the same path whether the kernel is
-    # freshly compiled or restored from the offline cache. On LLVM the bound is published into
+    # freshly compiled or restored from the IR-keyed cache. On LLVM the bound is published into
     # `LLVMRuntime::adstack_{per_thread_stride,offsets,max_sizes}` by `publish_adstack_metadata` before each dispatch;
     # on SPIR-V it is uploaded into the `AdStackMetadata` StorageBuffer that the shader reads at every push / load-top
     # site.

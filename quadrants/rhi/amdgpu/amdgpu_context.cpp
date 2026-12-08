@@ -9,7 +9,7 @@
 #include "quadrants/rhi/amdgpu/amdgpu_driver.h"
 #include "quadrants/rhi/amdgpu/amdgpu_profiler.h"
 #include "quadrants/util/environ_config.h"
-#include "quadrants/util/offline_cache.h"
+#include "quadrants/util/ir_keyed_cache.h"
 
 namespace quadrants {
 namespace lang {
@@ -204,7 +204,7 @@ void AMDGPUContext::launch(void *func,
   if (profiler_) {
     KernelProfilerAMDGPU *profiler_amdgpu = dynamic_cast<KernelProfilerAMDGPU *>(profiler_);
     std::string primal_task_name, key;
-    bool valid = offline_cache::try_demangle_name(task_name, primal_task_name, key);
+    bool valid = ir_keyed_cache::try_demangle_name(task_name, primal_task_name, key);
     profiler_amdgpu->trace(task_handle, valid ? primal_task_name : task_name, func, grid_dim, block_dim, 0);
   }
 

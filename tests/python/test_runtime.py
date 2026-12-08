@@ -205,3 +205,48 @@ def test_supported_log_levels(level):
     spec_cfg = qd.init(_test_mode=True)
     qd.set_logging_level(level)
     assert qd._logging.is_logging_effective(level)
+
+
+@pytest.mark.parametrize("option_name", ["src_keyed_cache", "src_ll_cache"])
+@pytest.mark.parametrize("from_environment", [False, True])
+@pytest.mark.parametrize("enabled", [False, True])
+def test_source_cache_option_aliases(
+    option_name: str, from_environment: bool, enabled: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Check that both source-cache option names enable and disable caching through keywords or the environment."""
+    monkeypatch.delenv("QD_SRC_KEYED_CACHE", raising=False)
+    monkeypatch.delenv("QD_SRC_LL_CACHE", raising=False)
+    options = {} if from_environment else {option_name: enabled}
+    if from_environment:
+        monkeypatch.setenv("QD_" + option_name.upper(), str(int(enabled)))
+    config = qd.init(arch=qd.cpu, _test_mode=True, **options)
+    assert config.src_keyed_cache is enabled
+
+
+@pytest.mark.parametrize("option_name", ["src_keyed_cache", "src_ll_cache"])
+def test_source_cache_keyword_overrides_environment(option_name: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Check that source caching defaults to enabled and an explicit keyword overrides its environment variable."""
+    monkeypatch.delenv("QD_SRC_KEYED_CACHE", raising=False)
+    monkeypatch.delenv("QD_SRC_LL_CACHE", raising=False)
+    assert qd.init(arch=qd.cpu, _test_mode=True).src_keyed_cache is True
+    monkeypatch.setenv("QD_" + option_name.upper(), "1")
+    assert qd.init(arch=qd.cpu, _test_mode=True, **{option_name: False}).src_keyed_cache is False
+
+
+@pytest.mark.parametrize(
+    "old_from_environment,new_from_environment", [(False, False), (False, True), (True, False), (True, True)]
+)
+def test_source_cache_rejects_both_option_names(
+    old_from_environment: bool, new_from_environment: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Check that supplying both source-cache names is rejected, including combinations of keywords and environment."""
+    monkeypatch.delenv("QD_SRC_KEYED_CACHE", raising=False)
+    monkeypatch.delenv("QD_SRC_LL_CACHE", raising=False)
+    options = {}
+    for name, from_environment in (("src_ll_cache", old_from_environment), ("src_keyed_cache", new_from_environment)):
+        if from_environment:
+            monkeypatch.setenv("QD_" + name.upper(), "1")
+        else:
+            options[name] = True
+    with pytest.raises(ValueError, match="Cannot specify both src_ll_cache and src_keyed_cache"):
+        qd.init(arch=qd.cpu, _test_mode=True, **options)

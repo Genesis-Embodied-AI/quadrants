@@ -142,7 +142,7 @@ void bump_writes_for_kernel_llvm(Program *prog,
     }
   }
   // Read-only `DevAllocType::kNone` args: see the comment in the CUDA / AMDGPU overload for why CPU LLVM also
-  // needs the bump. Empty `arr_reads_per_task` is the legal cache-miss path (offline-cache load that did not
+  // needs the bump. Empty `arr_reads_per_task` is the legal cache-miss path (IR-keyed cache load that did not
   // capture per-task arr_reads); skip the loop without raising.
   for (const auto &task_args : arr_reads_per_task) {
     for (int arg_id : task_args) {
