@@ -4196,7 +4196,7 @@ def test_final_aliased_string_detected_despite_unresolvable_sibling():
 
 @test_utils.test()
 def test_get_final_value_spec_sig_distinguishes_signed_zero_and_nan_payloads():
-    """Float keys preserve signed zero and NaN payloads in both live and offline caches."""
+    """Check that memory and disk specialization signatures preserve signed zero and NaN payloads."""
     import math
     import struct
 
@@ -4886,10 +4886,12 @@ def test_final_str_field_does_not_disable_offline_fastcache():
 
 @test_utils.test()
 def test_subclass_extra_field_offline_fastcache_uses_annotated_field_set():
-    """A subclass passed where a *base* dataclass is annotated must fast-cache against the base's field set. Without an
-    ``annotated_type``, ``build_dataclass_disk_spec_sig`` hashes the runtime type, so a subclass adding a
-    non-fastcacheable field (``list``) fails and disables the offline cache. Passing the base restricts hashing to its
-    fields: the subclass then hashes identically to a plain base instance, and the extra field cannot affect the key."""
+    """
+    A subclass passed where a *base* dataclass is annotated must fast-cache against the base's field set. Without an
+    `annotated_type`, `build_dataclass_disk_spec_sig` hashes the runtime type, so a subclass adding a non-fastcacheable
+    field (`list`) fails and disables fastcache. Passing the base restricts hashing to its fields: the subclass then
+    hashes identically to a plain base instance, and the extra field cannot affect the key.
+    """
     from typing import Final
 
     from quadrants.lang._fast_caching.args_hasher import (
@@ -4908,7 +4910,7 @@ def test_subclass_extra_field_offline_fastcache_uses_annotated_field_set():
     base_repr = build_dataclass_disk_spec_sig(False, (), Base(scale=1))
     assert base_repr is not None and "scale" in base_repr
 
-    # Runtime-type hashing (no annotation) trips on the ``list`` field and disables the offline cache.
+    # Runtime-type hashing (no annotation) trips on the `list` field and disables fastcache.
     assert build_dataclass_disk_spec_sig(False, (), Sub(scale=1, name=["a"])) is _FAIL_FASTCACHE
 
     # Hashing against the annotated base drops the extra field, so the subclass hashes identically to its base.
