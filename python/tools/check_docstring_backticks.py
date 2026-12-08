@@ -75,8 +75,16 @@ def check_changes(base_ref: str, head_ref: str) -> int:
         if Path(path).suffix not in (".py", ".pyi"):
             continue
         diff = run_git(
-            "--literal-pathspecs", "diff", "--no-ext-diff", "--no-textconv", "--find-renames", "--unified=0",
-            base, head, "--", *paths,
+            "--literal-pathspecs",
+            "diff",
+            "--no-ext-diff",
+            "--no-textconv",
+            "--find-renames",
+            "--unified=0",
+            base,
+            head,
+            "--",
+            *paths,
         ).decode("utf-8", "surrogateescape")
         added_lines = get_added_lines(diff)
         if not added_lines:

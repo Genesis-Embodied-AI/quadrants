@@ -26,7 +26,7 @@ _PAIR = "`" * 2
         ('def f():\n    pass\n    """PAIRnot a docstringPAIR"""\n', []),
         ('"""clean"""; value = "PAIRstringPAIR"  # PAIRcommentPAIR\n', []),
         ('("clean"\n # PAIRcommentPAIR\n "PAIRdocstringPAIR")\n', [3]),
-        ('("\\u00e9" "PAIRdocstringPAIR")\n', [1]),
+        ('("\u00e9" "PAIRdocstringPAIR")\n', [1]),
     ],
 )
 def test_docstring_detection(source: str, expected: list[int]) -> None:
