@@ -521,9 +521,7 @@ def test_reinit_with_float_restriction_rejects_previously_accepted_dataclass_arg
     run(cfg)
 
 
-@pytest.mark.parametrize(
-    "spec_sig_target", [SpecSigTarget.MEMORY, SpecSigTarget.DISK], ids=["memory", "disk"]
-)
+@pytest.mark.parametrize("spec_sig_target", [SpecSigTarget.MEMORY, SpecSigTarget.DISK], ids=["memory", "disk"])
 @pytest.mark.parametrize(
     "first, second, expect_equal",
     [
