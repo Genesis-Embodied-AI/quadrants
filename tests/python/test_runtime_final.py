@@ -787,8 +787,12 @@ def test_get_final_value_spec_sig_live_preserves_class_identity_across_module_re
 
 @pytest.mark.parametrize("hashable", [True, False])
 @test_utils.test()
-def test_memory_class_signatures_ignore_metaclass_equality_and_hashability(hashable: bool) -> None:
-    """Check that class signatures distinguish equal or unhashable classes and retain the original class object."""
+def test_memory_signatures_identify_classes_by_identity(hashable: bool) -> None:
+    """Check that the class-identifying part of a Final value's memory signature distinguishes classes by identity.
+
+    Different classes remain distinct even when their metaclass makes them compare equal. The signature remains
+    hashable even when the class is unhashable, and keeps the original class alive.
+    """
     from quadrants.lang._final import final_class_identity as _fdf
     from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
 
