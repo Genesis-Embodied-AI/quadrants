@@ -236,9 +236,9 @@ def build_dataclass_disk_spec_sig(
     parent_flat: str | None = None,
     launch_arg_schema_by_index_and_path: LaunchArgSchemaByIndexAndPath | None = None,
 ) -> str | _FailFastcache:
-    """Hash a dataclass using its inferred schema and the fields selected by ``pruning_paths`` (when given).
+    """Hash a dataclass using its inferred schema and the fields selected by `pruning_paths` (when given).
 
-    Returns ``_FAIL_FASTCACHE`` if any visited subtree holds an unsupported tensor type.
+    Returns `_FAIL_FASTCACHE` if any visited subtree holds an unsupported tensor type.
     """
     if is_data_oriented(arg):
         raise TypeError("A class cannot be both a Python dataclass and data-oriented.")

@@ -186,17 +186,17 @@ def _struct_nd_paths_for(arg: Any) -> list[tuple]:
 
 
 def chain_has_mutable_container(args, template_arg_idx, attr_chain) -> bool:
-    """Return True if any container along ``attr_chain`` from ``args[template_arg_idx]`` down to (but excluding) the
+    """Return True if any container along `attr_chain` from `args[template_arg_idx]` down to (but excluding) the
     leaf ndarray attribute is mutable in a way that lets it rebind its child attribute. Such a parent makes
-    ``id(args[template_arg_idx])`` alone insufficient to uniquely identify the leaf, so the leaf id must be folded
+    `id(args[template_arg_idx])` alone insufficient to uniquely identify the leaf, so the leaf id must be folded
     into the launch-context cache mem_spec_sig.
 
     A container is "mutable" here iff:
-    - its type has ``__hash__ is None`` (Python sets this for non-frozen ``@dataclass(eq=True)`` types), or
-    - it is a ``@qd.data_oriented`` instance (these inherit ``object.__hash__`` so the ``__hash__ is None`` check
+    - its type has `__hash__ is None` (Python sets this for non-frozen `@dataclass(eq=True)` types), or
+    - it is a `@qd.data_oriented` instance (these inherit `object.__hash__` so the `__hash__ is None` check
       misses them; they support normal attribute assignment).
 
-    Walks all parents from the root down to ``attr_chain[:-1]`` — the final entry is the leaf itself, whose own
+    Walks all parents from the root down to `attr_chain[:-1]` — the final entry is the leaf itself, whose own
     mutability does not affect rebinding by its parent. Returns on the first mutable parent.
     """
     cur = args[template_arg_idx]

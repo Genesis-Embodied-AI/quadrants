@@ -1090,8 +1090,8 @@ def test_substruct_inside_func() -> None:
 
 @test_utils.test()
 def test_substruct_scalar_leaf() -> None:
-    """Sub-struct contains scalar (int) fields, mixed with an ndarray sibling. ``extra_ab`` is an unused ndarray on
-    the outer struct and must be pruned out of the kernel arg list (only ``out`` survives as QD_ARRAY).
+    """Sub-struct contains scalar (int) fields, mixed with an ndarray sibling. `extra_ab` is an unused ndarray on
+    the outer struct and must be pruned out of the kernel arg list (only `out` survives as QD_ARRAY).
     """
     out = qd.ndarray(qd.i32, shape=(8,))
     extra_ab = qd.ndarray(qd.i32, shape=(8,))
@@ -3333,7 +3333,7 @@ def test_kernel_accepts_subclass_of_annotated_frozen_dataclass_param():
 
 @test_utils.test()
 def test_kernel_accepts_subclass_with_unsupported_final_app_field():
-    """A subclass may carry an application-only ``Final`` field of a type Quadrants cannot bake (e.g. ``Final[list]``).
+    """A subclass may carry an application-only `Final` field of a type Quadrants cannot bake (e.g. `Final[list]`).
     The kernel never reads the extra field, so its unsupported value must not prevent the kernel from running.
     """
     from typing import Final
@@ -3896,10 +3896,10 @@ def test_final_field_ignores_inner_types() -> None:
 
 @test_utils.test()
 def test_final_field_int_annotation_holding_intenum_value():
-    """Genesis's static-config classes declare ``ccd_algorithm: int`` / ``integrator: int`` etc. but store ``IntEnum``
-    members in them. Baking such a value must work: an ``IntEnum`` member is a valid literal, compares and does
-    arithmetic as an ``int``, and ``repr``s stably for the cache key. The inner annotation is ignored, so
-    ``Final[int]`` holding an ``IntEnum`` uses the actual enum value and type."""
+    """Genesis's static-config classes declare `ccd_algorithm: int` / `integrator: int` etc. but store `IntEnum`
+    members in them. Baking such a value must work: an `IntEnum` member is a valid literal, compares and does
+    arithmetic as an `int`, and `repr`s stably for the cache key. The inner annotation is ignored, so
+    `Final[int]` holding an `IntEnum` uses the actual enum value and type."""
     import enum
     from typing import Final
 
@@ -4491,7 +4491,7 @@ def test_get_final_value_spec_sig_live_uses_object_identity_not_class_equality()
 
 @test_utils.test()
 def test_get_final_value_spec_sig_offline_dynamic_class_is_process_unique():
-    """The per-class serial that distinguishes dynamic classes offline (``_dynamic_class_serial``) is only
+    """The per-class serial that distinguishes dynamic classes offline (`_dynamic_class_serial`) is only
     process-local and restarts from zero in every process. So the *offline* (cross-process) key for a non-resolvable
     (locally/dynamically created) class also embeds a per-process nonce: its serialized string is unique to this
     process, guaranteeing a dynamic class is a cross-process cache miss (never a wrong reuse of a kernel baked for a

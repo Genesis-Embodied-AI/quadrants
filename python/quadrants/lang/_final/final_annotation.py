@@ -21,26 +21,26 @@ def unwrap_and_parse_string_constants(ast_tree: ast.expr) -> ast.expr:
 
     For example, with postponed annotations:
 
-    ```python
+    ``python
     from __future__ import annotations
 
     class Config:
         value: "Final[int]"
-    ```
+    ``
 
     The stored annotation can be the string "'Final[int]'". Parsing it once produces:
 
-    ```text
+    ``text
     Constant(value="Final[int]")
-    ```
+    ``
 
     The loop parses that constant's string value again, producing the actual annotation tree:
 
-    ```text
+    ``text
     Subscript
     |-- value: Name("Final")
     `-- slice: Name("int")
-    ```
+    ``
 
     It repeats while another string layer remains. No expression is evaluated.
     Non-string nodes pass through unchanged. Invalid syntax inside a string raises SyntaxError.
