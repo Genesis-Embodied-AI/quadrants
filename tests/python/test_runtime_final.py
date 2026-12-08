@@ -382,87 +382,60 @@ def test_final_field_on_non_frozen_dataclass_is_rejected():
     assert final_field_names(UnsafeHash) == {"x"}
 
 
+@pytest.mark.parametrize("nested", [False, True], ids=["mutable-root", "mutable-middle"])
 @test_utils.test()
-def test_mutable_ancestor_of_nested_final_field_is_rejected():
-    """Check that a Final field is rejected if any containing dataclass is mutable, even when its immediate dataclass
-    is frozen.
-    """
-    from typing import Final
-
-    from quadrants.lang._final.final_dataclass_fields import final_field_names
+def test_kernel_rejects_final_beneath_mutable_ancestor(nested: bool) -> None:
+    """Check that accessing Final beneath a mutable root or middle dataclass raises and names the mutable ancestor."""
 
     @dataclass(frozen=True)
     class Inner:
-        n: Final[int]
+        n: typing.Final[int]
 
-    @dataclass  # mutable ancestor: `outer.child` can be rebound
-    class MutableOuter:
-        child: Inner
-
-    # The direct-carrier check cannot catch this: MutableOuter declares no Final field of its own.
-    assert not any(f.name == "n" for f in dataclasses.fields(MutableOuter))
-    with pytest.raises(TypeError, match=r"is not frozen but reaches the ``Final`` field MutableOuter\.child\.n"):
-        final_field_names(MutableOuter)
-
-    # Reported at launch rather than silently returning stale results.
-    @qd.kernel
-    def k(o: MutableOuter, out: qd.types.NDArray[qd.i32, 1]):
-        v = qd.static(o.child.n)
-        for i in out:
-            out[i] = v
-
-    with pytest.raises(Exception, match="is not frozen but reaches"):
-        k(MutableOuter(child=Inner(n=1)), qd.ndarray(qd.i32, shape=(2,)))
-
-    # Deeper nesting names the innermost mutable carrier, which is the one that needs changing.
     @dataclass
-    class MutableMid:
+    class Mutable:
         child: Inner
 
     @dataclass(frozen=True)
     class FrozenTop:
-        mid: MutableMid
+        mid: Mutable
 
-    with pytest.raises(
-        TypeError, match=r"MutableMid is not frozen but reaches the ``Final`` field MutableMid\.child\.n"
-    ):
-        final_field_names(MutableMid)
+    annotation = FrozenTop if nested else Mutable
 
-    # A frozen top level does not launder a mutable class further down: the specialization signature walk validates each
-    # nested dataclass type it descends into, so the error still surfaces on the first launch rather than silently
-    # baking a value that ``top.mid.child = Inner(n=9)`` could change.
     @qd.kernel
-    def k_deep(t: FrozenTop, out: qd.types.NDArray[qd.i32, 1]):
-        v = qd.static(t.mid.child.n)
-        for i in out:
-            out[i] = v
+    def read(state: annotation) -> qd.i32:
+        if qd.static(nested):
+            return qd.static(state.mid.child.n)
 
-    with pytest.raises(Exception, match="MutableMid is not frozen but reaches"):
-        k_deep(FrozenTop(mid=MutableMid(child=Inner(n=1))), qd.ndarray(qd.i32, shape=(2,)))
+        return qd.static(state.child.n)
 
-    # Frozen all the way down is fine, and so is the explicit ``unsafe_hash`` opt-out.
-    @dataclass(frozen=True)
-    class FrozenOuter:
+    mutable = Mutable(Inner(1))
+    with pytest.raises(Exception, match=r"Mutable is not frozen but reaches .*Mutable\.child\.n"):
+        read(FrozenTop(mutable) if nested else mutable)
+
+
+@pytest.mark.parametrize(
+    "frozen, unsafe_hash, has_final",
+    [
+        pytest.param(True, False, True, id="frozen-ancestor"),
+        pytest.param(False, True, True, id="unsafe-hash-ancestor"),
+        pytest.param(False, False, False, id="mutable-without-final"),
+    ],
+)
+def test_final_declarations_accept_valid_ancestor_configurations(
+    frozen: bool, unsafe_hash: bool, has_final: bool
+) -> None:
+    """Check that Final validation accepts frozen or unsafe_hash ancestors and mutable dataclass trees without Final."""
+    from quadrants.lang._final.final_dataclass_fields import final_field_names
+
+    @dataclass(frozen=has_final)
+    class Inner:
+        n: typing.Final[int] if has_final else int
+
+    @dataclass(frozen=frozen, unsafe_hash=unsafe_hash)
+    class Outer:
         child: Inner
 
-    assert final_field_names(FrozenOuter) == frozenset()
-
-    @dataclass(unsafe_hash=True)
-    class UnsafeHashOuter:
-        child: Inner
-
-    assert final_field_names(UnsafeHashOuter) == frozenset()
-
-    # A mutable dataclass that reaches no Final field at all keeps its pre-existing behaviour: not our business.
-    @dataclass
-    class NoFinalInner:
-        n: int
-
-    @dataclass
-    class MutableNoFinalOuter:
-        child: NoFinalInner
-
-    assert final_field_names(MutableNoFinalOuter) == frozenset()
+    assert final_field_names(Outer) == frozenset()
 
 
 @test_utils.test()
