@@ -522,6 +522,9 @@ def test_reinit_with_float_restriction_rejects_previously_accepted_dataclass_arg
 
 
 @pytest.mark.parametrize(
+    "spec_sig_target", [SpecSigTarget.MEMORY, SpecSigTarget.DISK], ids=["memory", "disk"]
+)
+@pytest.mark.parametrize(
     "first, second, expect_equal",
     [
         pytest.param(0.0, -0.0, False, id="signed-zero"),
@@ -544,12 +547,14 @@ def test_reinit_with_float_restriction_rejects_previously_accepted_dataclass_arg
         pytest.param(True, True, True, id="same-bool"),
     ],
 )
-def test_final_scalar_disk_signatures(first: object, second: object, expect_equal: bool) -> None:
-    """Check that scalar disk signatures preserve types and float bits, while equal constants share a signature."""
+def test_final_scalar_signatures(
+    first: object, second: object, expect_equal: bool, spec_sig_target: SpecSigTarget
+) -> None:
+    """Check that memory and disk signatures distinguish scalar types and float bits and match for equal constants."""
     from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
 
-    first_signature = get_final_value_spec_sig(first, spec_sig_target=SpecSigTarget.DISK)
-    second_signature = get_final_value_spec_sig(second, spec_sig_target=SpecSigTarget.DISK)
+    first_signature = get_final_value_spec_sig(first, spec_sig_target=spec_sig_target)
+    second_signature = get_final_value_spec_sig(second, spec_sig_target=spec_sig_target)
     assert (first_signature == second_signature) == expect_equal
 
 
@@ -978,28 +983,6 @@ def test_final_enum_rejects_observable_metaclass_state():
         MON = 0
 
     get_final_value_spec_sig(Weekday.MON, spec_sig_target=SpecSigTarget.DISK)  # does not raise
-
-
-@test_utils.test()
-def test_final_float_signed_zero_keys_distinct_kernels():
-    """Check that positive and negative zero in Final fields select separate compiled kernels."""
-    from typing import Final
-
-    @dataclass(frozen=True)
-    class Cfg:
-        z: Final[float]
-
-    @qd.kernel
-    def write_z(config: Cfg, out: qd.types.NDArray[qd.f32, 1]):
-        v = qd.static(config.z)
-        for i in out:
-            out[i] = v
-
-    out = qd.ndarray(qd.f32, shape=(1,))
-    write_z(Cfg(z=0.0), out)
-    assert len(write_z._primal._mapper.mapping) == 1
-    write_z(Cfg(z=-0.0), out)  # equal to 0.0 under ==/hash, but a distinct baked constant
-    assert len(write_z._primal._mapper.mapping) == 2, "-0.0 and 0.0 must not share a compiled kernel"
 
 
 @test_utils.test()
