@@ -14,16 +14,6 @@ from quadrants.lang._kernel_types import SpecSigTarget
 from tests.helpers import test_utils
 
 
-class Mode(enum.IntEnum):
-    A = 1
-    B = 2
-
-
-def encode(value: typing.Any) -> int:
-    """Expose the actual constant's type and value through a kernel result."""
-    return len(type(value).__name__) * 100 + (len(value) if isinstance(value, str) else int(value))
-
-
 @pytest.mark.parametrize(
     "annotation",
     [
@@ -38,6 +28,14 @@ def encode(value: typing.Any) -> int:
 @test_utils.test()
 def test_final_uses_actual_type_and_value(annotation: typing.Any) -> None:
     """Specialize on each Final value and its actual type, regardless of the inner annotation."""
+
+    class Mode(enum.IntEnum):
+        A = 1
+        B = 2
+
+    def encode(value: typing.Any) -> int:
+        """Expose the actual constant's type and value through a kernel result."""
+        return len(type(value).__name__) * 100 + (len(value) if isinstance(value, str) else int(value))
 
     @dataclasses.dataclass(frozen=True)
     class State:
