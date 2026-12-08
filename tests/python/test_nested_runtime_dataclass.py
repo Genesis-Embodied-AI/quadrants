@@ -411,7 +411,7 @@ def test_dataclass_rejects_used_data_oriented_member_with_fastcache(frozen: bool
 @pytest.mark.parametrize("already_bound", [False, True])
 @test_utils.test(arch=qd.cpu)
 def test_python_call_returning_container_is_rejected(container_kind: str, already_bound: bool) -> None:
-    """Reject container results even when no runtime binding exists for the returned object."""
+    """Reject Python function calls inside kernels that return dataclass or data-oriented instances."""
 
     @dataclass
     class State:
