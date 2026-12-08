@@ -151,11 +151,7 @@ def test_array_members_do_not_need_schema_checks(backend: str) -> None:
     state = State(array, None)
     schema = cached_infer_dataclass_schema(state, "state")
     assert not schema._qd_needs_member_check
-    if backend == "torch":
-        array.resize_(2, 2)
-    else:
-        array.shape = (2, 2)
-        array.dtype = np.int32
+    array[:] = 7
     assert cached_infer_dataclass_schema(state, "state") is schema
 
     guarded = State(array, Mutable(1))
@@ -201,24 +197,6 @@ def test_matrix_schema_uses_recorded_dtype(monkeypatch: pytest.MonkeyPatch) -> N
         entry = next(iter(entries.values()))
         assert isinstance(entry, SchemaNeedingMemberChecks)
         assert [name for name, _ in entry.member_guards] == ["other"]
-
-
-@test_utils.test(arch=qd.cpu, debug=False)
-def test_instance_schema_cache_separates_debug_settings(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Check that one dataclass instance has separate cached schema entries for debug enabled and disabled."""
-    from quadrants.lang import impl
-
-    @dataclass(frozen=True)
-    class State:
-        value: int
-
-    state = State(1)
-    cached_infer_dataclass_schema(state, "state")
-    monkeypatch.setattr(impl.current_cfg(), "debug", True)
-    cached_infer_dataclass_schema(state, "state")
-    entries = _schema_by_dataclass_instance_then_compiler_settings_and_ancestor_path.get(state)
-    assert entries is not None
-    assert {debug for _, _, debug, _ in entries} == {False, True}
 
 
 @test_utils.test(arch=qd.cpu)

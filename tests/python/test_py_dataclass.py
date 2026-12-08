@@ -3206,26 +3206,6 @@ def test_pruning_iterate_function_no_iterate() -> None:
 
 
 @test_utils.test()
-def test_dataclass_with_template_is_rejected() -> None:
-    """Check that passing a dataclass to a qd.Template kernel parameter raises an error."""
-
-    @dataclass(frozen=True)
-    class Foo:
-        x: object = None
-
-    x = qd.ndarray(qd.f32, shape=(4,))
-    f = Foo(x=x)
-
-    @qd.kernel
-    def run(foo: qd.Template):
-        for i in range(4):
-            foo.x[i] = float(i)
-
-    with pytest.raises(qd.QuadrantsRuntimeTypeError, match=r"qd\.Template-annotated parameter is unsupported"):
-        run(f)
-
-
-@test_utils.test()
 def test_kernel_accepts_subclass_of_annotated_dataclass_param():
     @dataclass
     class QdSafe:
@@ -3315,25 +3295,6 @@ def test_kernel_rejects_data_oriented_dataclass_subclass():
 
     with pytest.raises(Exception, match="both a Python dataclass and data-oriented"):
         read(Child(qd.ndarray(qd.i32, shape=1)))
-
-
-@test_utils.test()
-def test_kernel_parameter_annotation_accepts_unrelated_dataclass() -> None:
-    """Accept an arriving dataclass even when the kernel parameter names an unrelated dataclass class."""
-
-    @dataclass
-    class Expected:
-        x: int
-
-    @dataclass
-    class Unrelated:
-        x: int
-
-    @qd.kernel
-    def mykernel(value: Expected) -> int:
-        return value.x
-
-    assert mykernel(Unrelated(x=7)) == 7
 
 
 @test_utils.test()

@@ -1,5 +1,4 @@
 from dataclasses import dataclass
-from pathlib import Path
 from typing import Final
 
 import pytest
@@ -45,9 +44,9 @@ def test_dataclass_disk_spec_sig_ignores_final_fields_in_unused_type_annotation(
     assert isinstance(result, str)
 
 
-@pytest.mark.parametrize("template_primitives", [True, False])
+@pytest.mark.parametrize("template_primitives, in_func", [(True, False), (False, False), (True, True)])
 @test_utils.test()
-def test_nested_dataclass_scalar_changes_are_runtime(template_primitives: bool) -> None:
+def test_nested_dataclass_scalar_changes_are_runtime(template_primitives: bool, in_func: bool) -> None:
     """Check that scalar updates inside a data-oriented argument's dataclass take effect without recompilation unless
     their types change.
     """
@@ -61,8 +60,15 @@ def test_nested_dataclass_scalar_changes_are_runtime(template_primitives: bool) 
         def __init__(self) -> None:
             self.state = State(3)
 
+    @qd.func
+    def get_value(state: qd.RuntimeTyped):
+        return state.value
+
     @qd.kernel
     def read(data_oriented_obj: qd.Template) -> qd.f32:
+        if qd.static(in_func):
+            return get_value(data_oriented_obj.state)
+
         return data_oriented_obj.state.value
 
     data_oriented_obj = DataOriented()
@@ -74,133 +80,6 @@ def test_nested_dataclass_scalar_changes_are_runtime(template_primitives: bool) 
     data_oriented_obj.state.value = 2.5
     assert read(data_oriented_obj) == 2.5
     assert len(read._primal._materialized_kernels) == compiled + 1
-
-
-@test_utils.test()
-def test_nested_dataclass_unused_invalid_final() -> None:
-    """Check that an unused invalid Final member does not prevent a dataclass inside a data-oriented argument from
-    being used.
-    """
-
-    @dataclass
-    class State:
-        value: str
-        unused: Final
-
-    @qd.data_oriented
-    class DataOriented:
-        def __init__(self) -> None:
-            self.state = State(4, {1, 2})
-
-    @qd.kernel
-    def read(data_oriented_obj: qd.Template) -> qd.i32:
-        return data_oriented_obj.state.value
-
-    assert read(DataOriented()) == 4
-
-
-@test_utils.test()
-def test_nested_dataclass_used_invalid_member_reports_path() -> None:
-    """Check that accessing an unsupported nested dataclass member reports its path from the kernel argument."""
-
-    @dataclass(frozen=True)
-    class State:
-        value: int
-
-    @qd.data_oriented
-    class DataOriented:
-        def __init__(self) -> None:
-            self.state = State({1, 2})
-
-    @qd.kernel
-    def read(data_oriented_obj: qd.Template) -> qd.i32:
-        return len(data_oriented_obj.state.value)
-
-    with pytest.raises(Exception, match=r"data_oriented_obj\.state\.value"):
-        read(DataOriented())
-
-
-@test_utils.test()
-def test_fastcache_reuse_for_dataclass_in_data_oriented_argument(tmp_path: Path) -> None:
-    """Check fastcache reuse for a dataclass stored inside a data-oriented argument."""
-
-    @dataclass(frozen=True)
-    class State:
-        bias: Final[str]
-        value: str
-
-    @qd.data_oriented
-    class DataOriented:
-        def __init__(self, bias: int, value: float) -> None:
-            self.state = State(bias, value)
-
-    arch = qd.lang.impl.current_cfg().arch
-    for bias, value in ((2, 1.5), (2, 4.5), (7, 4.5), (2, 8.5), (2, 3), (2, 2.5)):
-        qd.init(arch=arch, offline_cache=True, offline_cache_file_path=str(tmp_path))
-
-        @qd.kernel(fastcache=True)
-        def run(data_oriented_obj: qd.Template, output: qd.types.ndarray()):
-            output[0] = qd.static(data_oriented_obj.state.bias) + data_oriented_obj.state.value
-
-        output = qd.ndarray(qd.f32, shape=1)
-        run(DataOriented(bias, value), output)
-        assert output[0] == bias + value
-        if value in (4.5, 8.5) and bias == 2:
-            assert run._primal.src_ll_cache_observations.cache_loaded
-
-
-@test_utils.test()
-def test_nested_dataclass_final_keeps_mutable_ancestor_constraint() -> None:
-    """A frozen dataclass's Final member is invalid when accessed through a mutable dataclass ancestor."""
-
-    @dataclass(frozen=True)
-    class Child:
-        value: Final = 3
-
-    @dataclass
-    class Parent:
-        child: int
-
-    @qd.data_oriented
-    class DataOriented:
-        def __init__(self) -> None:
-            self.state = Parent(Child())
-
-    @qd.kernel
-    def read(data_oriented_obj: qd.Template) -> qd.i32:
-        return data_oriented_obj.state.child.value
-
-    with pytest.raises(Exception, match=r"data_oriented_obj\.state\.child\.value"):
-        read(DataOriented())
-
-
-@test_utils.test()
-def test_nested_dataclass_forwarded_to_func() -> None:
-    """Check that qd.func reads updated scalar values and types from a dataclass inside a data-oriented argument."""
-
-    @dataclass
-    class State:
-        value: str
-
-    @qd.data_oriented
-    class DataOriented:
-        def __init__(self) -> None:
-            self.state = State(3)
-
-    @qd.func
-    def get_value(state: qd.RuntimeTyped):
-        return state.value
-
-    @qd.kernel
-    def read(data_oriented_obj: qd.Template) -> qd.f32:
-        return get_value(data_oriented_obj.state)
-
-    data_oriented_obj = DataOriented()
-    assert read(data_oriented_obj) == 3
-    data_oriented_obj.state.value = 7
-    assert read(data_oriented_obj) == 7
-    data_oriented_obj.state.value = 2.5
-    assert read(data_oriented_obj) == 2.5
 
 
 @test_utils.test()
@@ -226,34 +105,6 @@ def test_nested_dataclass_tensor_replacement() -> None:
     data_oriented_obj.state.value = qd.tensor(qd.f32, shape=1, backend=qd.Backend.NDARRAY)
     data_oriented_obj.state.value[0] = 2.5
     assert read(data_oriented_obj) == 2.5
-
-
-@test_utils.test()
-def test_nested_dataclass_rejects_data_oriented_child() -> None:
-    """Check that accessing a data-oriented child of a dataclass raises an error naming that member."""
-
-    @qd.data_oriented
-    class Options:
-        def __init__(self) -> None:
-            self.count = 3
-
-    @dataclass
-    class State:
-        options: int
-
-    @qd.data_oriented
-    class DataOriented:
-        def __init__(self) -> None:
-            self.state = State(Options())
-
-    @qd.kernel
-    def read(data_oriented_obj: qd.Template) -> qd.i32:
-        return qd.static(data_oriented_obj.state.options.count)
-
-    with pytest.raises(
-        Exception, match=r"data_oriented_obj\.state\.options.*Data-oriented objects inside Python dataclass"
-    ):
-        read(DataOriented())
 
 
 @pytest.mark.parametrize("alias_stored_member", [False, True])

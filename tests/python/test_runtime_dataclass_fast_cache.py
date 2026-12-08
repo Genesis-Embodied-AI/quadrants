@@ -117,35 +117,6 @@ def test_nested_dataclass_alias_uses_distinct_disk_cache_entry() -> None:
 
 
 @test_utils.test()
-def test_final_field_value_is_part_of_offline_fastcache_key(tmp_path: Path):
-    """Check that different Final values produce the correct results across qd.init cycles sharing a disk-cache
-    directory.
-    """
-    from typing import Final
-
-    @dataclass(frozen=True)
-    class Cfg:
-        offset: Final[int]
-
-    arch_name = qd.lang.impl.current_cfg().arch.name
-    for offset_value in (7, 100):
-        qd.init(arch=getattr(qd, arch_name), offline_cache_file_path=str(tmp_path), offline_cache=True)
-
-        @qd.kernel(fastcache=True)
-        def bump(config: Cfg, x: qd.types.NDArray[qd.i32, 1]):
-            v = qd.static(config.offset)
-            for i in x:
-                x[i] = v
-
-        x = qd.ndarray(qd.i32, shape=(3,))
-        bump(Cfg(offset=offset_value), x)
-        assert x[0] == offset_value, (
-            f"expected {offset_value}, got {x[0]} - a kernel with a different Final value was reused from the "
-            f"offline fastcache"
-        )
-
-
-@test_utils.test()
 def test_final_string_values_produce_distinct_disk_cache_keys():
     """Check that Final strings produce disk signatures that match for equal strings and differ for unequal strings."""
     from typing import Final

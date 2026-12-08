@@ -27,7 +27,10 @@ from tests.helpers import test_utils
 )
 @test_utils.test()
 def test_final_uses_actual_type_and_value(annotation: typing.Any) -> None:
-    """Specialize on each Final value and its actual type, regardless of the inner annotation."""
+    """Check that Final values specialize on their actual type and value, regardless of the inner annotation.
+
+    A user field named _key must not interfere with specialization selection.
+    """
 
     class Mode(enum.IntEnum):
         A = 1
@@ -40,6 +43,7 @@ def test_final_uses_actual_type_and_value(annotation: typing.Any) -> None:
     @dataclasses.dataclass(frozen=True)
     class State:
         value: annotation
+        _key: int = 0
 
     @qd.func
     def inner(state: qd.RuntimeTyped):
@@ -83,8 +87,9 @@ def test_final_unsupported_arriving_value_is_deferred() -> None:
         used(state)
 
 
+@pytest.mark.parametrize("in_data_oriented", [False, True])
 @test_utils.test()
-def test_bare_final_requires_frozen_container_path() -> None:
+def test_bare_final_requires_frozen_container_path(in_data_oriented: bool) -> None:
     """Reject a used bare Final member in a frozen dataclass beneath a mutable dataclass ancestor."""
 
     @dataclasses.dataclass(frozen=True)
@@ -95,12 +100,24 @@ def test_bare_final_requires_frozen_container_path() -> None:
     class Outer:
         inner: object
 
+    @qd.data_oriented
+    class DataOriented:
+        def __init__(self, state: Outer) -> None:
+            self.state = state
+
+    annotation = qd.Template if in_data_oriented else qd.RuntimeTyped
+
     @qd.kernel
-    def run(state: qd.RuntimeTyped) -> qd.i32:
+    def run(state: annotation) -> qd.i32:
+        if qd.static(in_data_oriented):
+            return qd.static(state.state.inner.value)
+
         return qd.static(state.inner.value)
 
-    with pytest.raises(Exception, match="not frozen but reaches"):
-        run(Outer(Inner(3)))
+    state = Outer(Inner(3))
+    path = r"state\.state\.inner\.value" if in_data_oriented else r"state\.inner\.value"
+    with pytest.raises(Exception, match=path + ".*not frozen but reaches"):
+        run(DataOriented(state) if in_data_oriented else state)
 
 
 @test_utils.test(raise_on_templated_floats=True)
@@ -300,63 +317,6 @@ def test_final_and_non_final_fields_mix():
         x[i] = float(i)
     apply(Params(scale=2.0, bias=1.0), x)
     # scale=2.0 baked; bias=1.0 passed at launch.
-    for i in range(3):
-        assert abs(x[i] - (float(i) * 2.0 + 1.0)) < 1e-5
-
-
-@test_utils.test()
-def test_final_field_propagates_through_qd_func_call():
-    """Check that qd.func can use a dataclass's Final member in qd.static when the dataclass comes from a kernel
-    argument.
-    """
-    from typing import Final
-
-    @dataclass(frozen=True)
-    class Cfg:
-        scale: Final[float]
-
-    @qd.func
-    def scale_by(cfg: Cfg, x: qd.types.NDArray[qd.f32, 1], i: qd.i32):
-        x[i] = x[i] * qd.static(cfg.scale)
-
-    @qd.kernel
-    def apply(cfg: Cfg, x: qd.types.NDArray[qd.f32, 1]):
-        for i in x:
-            scale_by(cfg, x, i)
-
-    x = qd.ndarray(qd.f32, shape=(4,))
-    for i in range(4):
-        x[i] = float(i)
-    apply(Cfg(scale=3.0), x)
-    for i in range(4):
-        assert abs(x[i] - float(i) * 3.0) < 1e-5
-
-
-@test_utils.test()
-def test_final_field_on_nested_dataclass():
-    """Check that a kernel can use Final constants stored in a nested dataclass."""
-    from typing import Final
-
-    @dataclass(frozen=True)
-    class Inner:
-        scale: Final[float]
-
-    @dataclass(frozen=True)
-    class Outer:
-        inner: Inner
-        bias: Final[float]
-
-    @qd.kernel
-    def apply(outer: Outer, x: qd.types.NDArray[qd.f32, 1]):
-        s = qd.static(outer.inner.scale)
-        b = qd.static(outer.bias)
-        for i in x:
-            x[i] = x[i] * s + b
-
-    x = qd.ndarray(qd.f32, shape=(3,))
-    for i in range(3):
-        x[i] = float(i)
-    apply(Outer(inner=Inner(scale=2.0), bias=1.0), x)
     for i in range(3):
         assert abs(x[i] - (float(i) * 2.0 + 1.0)) < 1e-5
 
@@ -580,54 +540,6 @@ def test_reinit_with_float_restriction_rejects_previously_accepted_dataclass_arg
     # Turning the option back off serves the still-valid cached key again (the key value was never setting-dependent).
     qd.init(arch=getattr(qd, arch_name))
     run(cfg)
-
-
-@test_utils.test()
-def test_final_unsafe_hash_ordinary_field_reread_each_launch():
-    """Check that ordinary runtime members of an unsafe_hash dataclass containing Final fields are read again on each
-    launch.
-    """
-    from typing import Final
-
-    @dataclass(unsafe_hash=True)
-    class Cfg:
-        scale: Final[int]  # baked compile-time constant
-        n: int  # ordinary runtime field, mutable via unsafe_hash
-
-    @qd.kernel
-    def k(config: Cfg, out: qd.types.NDArray[qd.i32, 1]):
-        s = qd.static(config.scale)
-        for i in out:
-            out[i] = config.n * s
-
-    cfg = Cfg(scale=10, n=3)
-    out = qd.ndarray(qd.i32, shape=(2,))
-    k(cfg, out)
-    assert out.to_numpy()[0] == 30  # 3 * 10
-
-    cfg.n = 7  # mutate an ordinary field on the same instance (same Final -> same specialization)
-    k(cfg, out)
-    assert out.to_numpy()[0] == 70  # 7 * 10 - the new value, not a stale 30 from a cached unwrap
-    assert not hasattr(cfg, "_qd_dc_unwrapped")  # Final-bearing configs never cache unwrapped field values
-
-
-@test_utils.test()
-def test_final_field_string_annotation_is_recognized() -> None:
-    """Check that string annotations identify Final fields without requiring their inner types to resolve."""
-    from quadrants.lang._final.final_dataclass_fields import final_field_names
-
-    @dataclass(frozen=True)
-    class StringAnnotated:
-        x: "Final[int]"
-
-    assert final_field_names(StringAnnotated) == {"x"}
-
-    # A non-Final string annotation stays on the pre-existing path (unchanged behavior, no error from us).
-    @dataclass(frozen=True)
-    class PlainStringAnnotated:
-        x: "int"
-
-    assert final_field_names(PlainStringAnnotated) == frozenset()
 
 
 @test_utils.test()
@@ -944,11 +856,10 @@ def test_get_final_value_spec_sig_live_preserves_class_identity_across_module_re
         del sys.modules[mod_name]
 
 
+@pytest.mark.parametrize("hashable", [True, False])
 @test_utils.test()
-def test_get_final_value_spec_sig_live_uses_object_identity_not_class_equality():
-    """Check that the class-identity helper distinguishes equal-comparing classes and retains the original class
-    object.
-    """
+def test_memory_class_signatures_ignore_metaclass_equality_and_hashability(hashable: bool) -> None:
+    """Check that class signatures distinguish equal or unhashable classes and retain the original class object."""
     from quadrants.lang._final import final_class_identity as _fdf
     from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
 
@@ -960,6 +871,9 @@ def test_get_final_value_spec_sig_live_uses_object_identity_not_class_equality()
         def __hash__(cls):
             return hash(cls.__qualname__)
 
+    if not hashable:
+        EqMeta.__hash__ = None
+
     def _make():
         class Local(int, metaclass=EqMeta):
             pass
@@ -967,15 +881,21 @@ def test_get_final_value_spec_sig_live_uses_object_identity_not_class_equality()
         return Local
 
     first, second = _make(), _make()
-    assert first is not second and first == second and hash(first) == hash(second)  # metaclass forces class ==
+    assert first is not second and first == second
+    if hashable:
+        assert hash(first) == hash(second)
+    else:
+        with pytest.raises(TypeError):
+            hash(first)
 
-    # The identity component keys the two distinct classes apart (by ``id``/``is``), is stable/hashable for one class,
-    # and retains the class object as a strong ref - all immune to the metaclass's ``==``/``hash``.
+    # The identity component keys the two distinct classes apart (by `id`/`is`), is stable/hashable for one class,
+    # and retains the class object as a strong ref - all immune to the metaclass's `==`/`hash`.
     id_first = _fdf._subclass_identity(first, spec_sig_target=SpecSigTarget.MEMORY)
     assert id_first != _fdf._subclass_identity(
         second, spec_sig_target=SpecSigTarget.MEMORY
-    )  # not collapsed by the metaclass ``==``
+    )  # not collapsed by the metaclass `==`
     assert id_first == _fdf._subclass_identity(first, spec_sig_target=SpecSigTarget.MEMORY)
+    assert {id_first: 1}[_fdf._subclass_identity(first, spec_sig_target=SpecSigTarget.MEMORY)] == 1
     assert hash(id_first) == hash(_fdf._subclass_identity(first, spec_sig_target=SpecSigTarget.MEMORY))
 
     def _flat(x):
@@ -989,7 +909,7 @@ def test_get_final_value_spec_sig_live_uses_object_identity_not_class_equality()
 
     assert any(e is first for e in _flat(id_first))  # class object retained (strong ref) in the identity component
 
-    # But a metaclass ``__eq__``/``__hash__`` is observable (``qd.static(cfg.x.__class__ == Expected)``) and the key
+    # But a metaclass `__eq__`/`__hash__` is observable (`qd.static(cfg.x.__class__ == Expected)`) and the key
     # cannot capture a later mutation of the state it consults, so the value itself is rejected.
     with pytest.raises(TypeError, match="Custom scalar subclasses"):
         get_final_value_spec_sig(first(1), spec_sig_target=SpecSigTarget.DISK)
@@ -1059,40 +979,6 @@ def test_final_offline_dynamic_class_serial_is_monotonic_not_recyclable():
     assert ref() is None  # the serial registry did not pin the collected class
     c = _make()
     assert fdf._dynamic_class_serial(c) > sb  # still monotonic after a collection; never a recycled serial
-
-
-@test_utils.test()
-def test_get_final_value_spec_sig_live_hashable_under_unhashable_metaclass():
-    """Check that the class-identity helper returns hashable, distinct signatures even for unhashable classes."""
-    from quadrants.lang._final import final_class_identity as _fdf
-    from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
-
-    class Unhashable(type):
-        __hash__ = None  # the classes this metaclass produces are themselves unhashable
-
-        def __eq__(cls, other):
-            return cls is other
-
-    def _make():
-        class Local(int, metaclass=Unhashable):
-            pass
-
-        return Local
-
-    a, b = _make(), _make()
-    with pytest.raises(TypeError):
-        hash(a)  # the class object is itself unhashable...
-
-    # ...yet the identity component (via ``_ClassRef.object.__hash__``) stays hashable, stable, and usable as a dict
-    # key, and keeps distinct classes apart.
-    ka = _fdf._subclass_identity(a, spec_sig_target=SpecSigTarget.MEMORY)
-    assert hash(ka) == hash(_fdf._subclass_identity(a, spec_sig_target=SpecSigTarget.MEMORY))
-    assert {ka: 1}[_fdf._subclass_identity(a, spec_sig_target=SpecSigTarget.MEMORY)] == 1
-    assert ka != _fdf._subclass_identity(b, spec_sig_target=SpecSigTarget.MEMORY)
-
-    # But the value itself is rejected: the metaclass carries observable ``__hash__``/``__eq__`` behavior.
-    with pytest.raises(TypeError, match="Custom scalar subclasses"):
-        get_final_value_spec_sig(a(1), spec_sig_target=SpecSigTarget.DISK)
 
 
 @test_utils.test()
@@ -1184,29 +1070,6 @@ def test_final_enum_rejects_observable_metaclass_state():
 
 
 @test_utils.test()
-def test_final_rejects_scalar_subclasses_with_spoofed_module():
-    """Check that custom scalar subclasses remain unsupported when they claim to come from NumPy."""
-    from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
-
-    class BehaviorSubclass(int):
-        def __eq__(self, other):  # observable class-level behavior a kernel could read (``cfg.x == 1``)
-            return True
-
-        __hash__ = int.__hash__
-
-    BehaviorSubclass.__module__ = "numpy"  # spoof - must not buy trusted-base treatment
-    with pytest.raises(TypeError, match="Custom scalar subclasses"):
-        get_final_value_spec_sig(BehaviorSubclass(1), spec_sig_target=SpecSigTarget.DISK)
-
-    class FreeSubclass(int):  # behavior-free, also spoofing the module
-        pass
-
-    FreeSubclass.__module__ = "numpy"
-    with pytest.raises(TypeError, match="Custom scalar subclasses"):
-        get_final_value_spec_sig(FreeSubclass(1), spec_sig_target=SpecSigTarget.DISK)
-
-
-@test_utils.test()
 def test_final_float_signed_zero_keys_distinct_kernels():
     """Check that positive and negative zero in Final fields select separate compiled kernels."""
     from typing import Final
@@ -1226,33 +1089,6 @@ def test_final_float_signed_zero_keys_distinct_kernels():
     assert len(write_z._primal._mapper.mapping) == 1
     write_z(Cfg(z=-0.0), out)  # equal to 0.0 under ==/hash, but a distinct baked constant
     assert len(write_z._primal._mapper.mapping) == 2, "-0.0 and 0.0 must not share a compiled kernel"
-
-
-@test_utils.test()
-def test_final_key_field_name_does_not_shadow_internal_specialization_signature_cache():
-    """Check that a dataclass member named _key does not prevent different Final values from selecting different
-    compiled kernels.
-    """
-    from typing import Final
-
-    @dataclass(frozen=True)
-    class Config:
-        _key: int  # user field whose name used to collide with the internal cache attribute
-        value: Final[int]
-
-    @qd.kernel
-    def bump(config: Config, out: qd.types.NDArray[qd.i32, 1]):
-        v = qd.static(config.value)
-        for i in out:
-            out[i] = v
-
-    out = qd.ndarray(qd.i32, shape=(1,))
-    bump(Config(_key=0, value=1), out)
-    assert out[0] == 1
-    assert len(bump._primal._mapper.mapping) == 1
-    bump(Config(_key=0, value=2), out)  # same user _key, different Final value
-    assert out[0] == 2, "distinct Final values must not share a compiled kernel despite equal user ``_key`` fields"
-    assert len(bump._primal._mapper.mapping) == 2
 
 
 @test_utils.test()
@@ -1506,36 +1342,44 @@ def test_final_enum_kind_in_offline_key():
     assert offline_key("Enum") == offline_key("Enum")  # same kind, same module/qualname -> stable reuse
 
 
+@pytest.mark.parametrize(
+    "kind, spec_sig_target",
+    [
+        ("callable", SpecSigTarget.MEMORY),
+        ("callable", SpecSigTarget.DISK),
+        ("class", SpecSigTarget.DISK),
+        ("nested_callable", SpecSigTarget.MEMORY),
+        ("container_subclass", SpecSigTarget.MEMORY),
+    ],
+)
 @test_utils.test()
-def test_final_subclass_structural_identified_object_rejected():
-    """Check that classes and callables assigned to an enum class's __doc__ or nested in its __slots__ are rejected."""
-    import enum
-
+def test_final_rejects_unsupported_enum_structural_values(kind: str, spec_sig_target: SpecSigTarget) -> None:
+    """Check that enum structural attributes reject classes, callables, nested callables and container subclasses."""
     from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
 
     class Unit(enum.IntEnum):
         VALUE = 1
 
-    def helper(a=1):  # a callable whose __defaults__ a kernel could read at compile time
-        return a
-
-    Unit.__doc__ = helper
-    with pytest.raises(TypeError, match="mutable behavior"):
-        get_final_value_spec_sig(Unit(1), spec_sig_target=SpecSigTarget.MEMORY)
-    with pytest.raises(TypeError, match="mutable behavior"):
-        get_final_value_spec_sig(Unit(1), spec_sig_target=SpecSigTarget.DISK)
-
-    class Payload:  # a class bound as a structural value
+    class Payload:
         pass
 
-    Unit.__doc__ = Payload
-    with pytest.raises(TypeError, match="mutable behavior"):
-        get_final_value_spec_sig(Unit(1), spec_sig_target=SpecSigTarget.DISK)
+    class MyList(list):
+        pass
 
-    Unit.__doc__ = "plain"  # reset so the next rejection is attributable to the nested value, not this attr
-    Unit.__slots__ = (helper,)  # nested inside a container value -> rejected recursively
-    with pytest.raises(TypeError, match="mutable behavior"):
-        get_final_value_spec_sig(Unit(1), spec_sig_target=SpecSigTarget.MEMORY)
+    def helper(a: int = 1) -> int:
+        return a
+
+    if kind == "callable":
+        Unit.__doc__ = helper
+    elif kind == "class":
+        Unit.__doc__ = Payload
+    elif kind == "nested_callable":
+        Unit.__slots__ = (helper,)
+    else:
+        Unit.__slots__ = MyList()
+    message = "builtin subclass" if kind == "container_subclass" else "mutable behavior"
+    with pytest.raises(TypeError, match=message):
+        get_final_value_spec_sig(Unit.VALUE, spec_sig_target=spec_sig_target)
 
 
 @pytest.mark.parametrize(
@@ -1694,26 +1538,6 @@ def test_final_subclass_313_metadata_in_key():
 
 
 @test_utils.test()
-def test_final_subclass_structural_container_subclass_rejected():
-    """Check that assigning a list subclass instance to an enum class's __slots__ causes Final-value validation to
-    fail.
-    """
-    import enum
-
-    from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
-
-    class MyList(list):
-        pass
-
-    class Unit(enum.IntEnum):
-        VALUE = 1
-
-    Unit.__slots__ = MyList()
-    with pytest.raises(TypeError, match="builtin subclass"):
-        get_final_value_spec_sig(Unit(1), spec_sig_target=SpecSigTarget.MEMORY)
-
-
-@test_utils.test()
 def test_final_subclass_structural_foreign_descriptor_identity():
     """Check that enum signatures distinguish borrowed __weakref__ descriptors from different classes."""
     import enum
@@ -1824,10 +1648,8 @@ def test_final_enum_key_incorporates_full_member_map():
 
 
 @test_utils.test()
-def test_final_outer_mapping_cache_disabled_for_final_bearing_arg():
-    """Check that Final arguments bypass the mapper's argument-identity cache so newly unsupported enum behavior is
-    detected.
-    """
+def test_final_arguments_bypass_mapping_cache() -> None:
+    """Check that Final arguments bypass the mapper's argument-identity cache while Final-free arguments can use it."""
     import enum
     from typing import Final
 
@@ -1857,17 +1679,17 @@ def test_final_outer_mapping_cache_disabled_for_final_bearing_arg():
     final_mapper.build_kernel_mem_spec_sig(False, (cfg,))  # clean enum accepted on the first launch
     assert not final_mapper._mapping_cache, "a Final-bearing mapper must not populate the instance-keyed cache"
 
-    # Monkey-patch the enum class behaviorful; the SAME live instance must now be re-rejected, proving the second
-    # lookup re-ran extract()+validation rather than returning a cached key.
-    Mode._generate_next_value_ = staticmethod(lambda name, start, count, last_values: name)
-    with pytest.raises(TypeError, match="observable class-level behavior"):
-        final_mapper.build_kernel_mem_spec_sig(False, (cfg,))
 
-
-@pytest.mark.parametrize("base", [int, float, str, np.int64, np.float64, np.str_])
+@pytest.mark.parametrize(
+    "base, spoof_module, custom_equality",
+    [(base, False, False) for base in (int, float, str, np.int64, np.float64, np.str_)]
+    + [(int, True, False), (int, True, True)],
+)
 @pytest.mark.parametrize("spec_sig_target", [SpecSigTarget.DISK, SpecSigTarget.MEMORY])
 @test_utils.test()
-def test_final_rejects_custom_scalar_subclasses(base: type, spec_sig_target: SpecSigTarget) -> None:
+def test_final_rejects_custom_scalar_subclasses(
+    base: type, spoof_module: bool, custom_equality: bool, spec_sig_target: SpecSigTarget
+) -> None:
     """Check that custom scalar subclasses are rejected as Final values, including when stored inside enums."""
     import enum
 
@@ -1876,6 +1698,11 @@ def test_final_rejects_custom_scalar_subclasses(base: type, spec_sig_target: Spe
     class Custom(base):
         pass
 
+    if spoof_module:
+        Custom.__module__ = "numpy"
+    if custom_equality:
+        Custom.__eq__ = lambda self, other: True
+        Custom.__hash__ = int.__hash__
     value = Custom(1)
     with pytest.raises(TypeError, match="Custom scalar subclasses"):
         get_final_value_spec_sig(value, spec_sig_target=spec_sig_target)

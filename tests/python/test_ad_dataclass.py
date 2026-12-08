@@ -18,6 +18,7 @@ Pattern mirrors ``test_ad_ndarray.py`` (ndarray) and ``test_ad_basics.py`` (fiel
 import dataclasses
 
 import numpy as np
+import pytest
 
 import quadrants as qd
 
@@ -31,9 +32,12 @@ archs_support_ndarray_ad = [qd.cpu, qd.cuda, qd.amdgpu, qd.metal]
 # ----------------------------------------------------------------------------
 
 
+@pytest.mark.parametrize("runtime_typed", [False, True])
 @test_utils.test(arch=archs_support_ndarray_ad, require=qd.extension.adstack)
-def test_ad_dataclass_ndarray_typed_annotation():
-    """dataclass holding qd.ndarrays, passed via typed-dataclass kernel-arg annotation."""
+def test_ad_dataclass_ndarray_annotations(runtime_typed: bool) -> None:
+    """Check that kernel.grad() computes gradients for ndarray members of a dataclass passed with either a class or
+    qd.RuntimeTyped annotation.
+    """
     N = 5
 
     @dataclasses.dataclass(frozen=True)
@@ -42,42 +46,10 @@ def test_ad_dataclass_ndarray_typed_annotation():
         b: qd.types.NDArray[qd.f32, 1]
         p: qd.types.NDArray[qd.f32, 1]
 
-    @qd.kernel
-    def compute(s: State):
-        for i in range(N):
-            s.p[i] = s.a[i] * s.b[i] + 1.0
-
-    a = qd.ndarray(qd.f32, shape=N, needs_grad=True)
-    b = qd.ndarray(qd.f32, shape=N)
-    p = qd.ndarray(qd.f32, shape=N, needs_grad=True)
-    for i in range(N):
-        a[i] = 3.0
-        b[i] = float(i + 1)
-
-    state = State(a=a, b=b, p=p)
-    compute(state)
-    np.testing.assert_allclose(p.to_numpy(), 3.0 * np.arange(1, N + 1) + 1.0)
-
-    for i in range(N):
-        p.grad[i] = 1.0
-
-    compute.grad(state)
-    np.testing.assert_allclose(a.grad.to_numpy(), b.to_numpy())
-
-
-@test_utils.test(arch=archs_support_ndarray_ad, require=qd.extension.adstack)
-def test_ad_dataclass_ndarray_runtime_typed():
-    """Check that kernel.grad() computes gradients for ndarray members of a dataclass passed as qd.RuntimeTyped."""
-    N = 5
-
-    @dataclasses.dataclass(frozen=True)
-    class State:
-        a: qd.types.NDArray[qd.f32, 1]
-        b: qd.types.NDArray[qd.f32, 1]
-        p: qd.types.NDArray[qd.f32, 1]
+    annotation = qd.RuntimeTyped if runtime_typed else State
 
     @qd.kernel
-    def compute(s: qd.RuntimeTyped):
+    def compute(s: annotation):
         for i in range(N):
             s.p[i] = s.a[i] * s.b[i] + 1.0
 
@@ -104,20 +76,23 @@ def test_ad_dataclass_ndarray_runtime_typed():
 # ----------------------------------------------------------------------------
 
 
+@pytest.mark.parametrize("wrapped", [False, True])
 @test_utils.test(default_fp=qd.f64, require=[qd.extension.adstack, qd.extension.data64])
-def test_ad_dataclass_field_runtime_typed_tape():
-    """Check that qd.ad.Tape computes gradients for field members of a dataclass passed as qd.RuntimeTyped."""
+def test_ad_dataclass_field_gradients(wrapped: bool) -> None:
+    """Check that qd.ad.Tape computes gradients for raw or Tensor-wrapped Field members of a dataclass."""
     N = 5
 
     @dataclasses.dataclass(frozen=True)
     class State:
-        a: object
-        b: object
-        loss: object
+        a: qd.Tensor if wrapped else object
+        b: qd.Tensor if wrapped else object
+        loss: qd.Tensor if wrapped else object
 
     a = qd.field(qd.f64, shape=(N,), needs_grad=True)
     b = qd.field(qd.f64, shape=(N,))
     loss = qd.field(qd.f64, shape=(), needs_grad=True)
+    if wrapped:
+        a, b, loss = qd.Tensor(a), qd.Tensor(b), qd.Tensor(loss)
     for i in range(N):
         a[i] = 3.0
         b[i] = float(i + 1)
@@ -129,7 +104,7 @@ def test_ad_dataclass_field_runtime_typed_tape():
         for i in range(N):
             qd.atomic_add(s.loss[()], s.a[i] * s.b[i])
 
-    with qd.ad.Tape(loss):
+    with qd.ad.Tape(loss._unwrap() if wrapped else loss):
         compute(state)
 
     # loss = sum_i a[i] * b[i]; dloss/da[i] = b[i]
@@ -174,37 +149,6 @@ def test_ad_dataclass_tensor_ndarray_backend():
         p.grad[i] = 1.0
 
     compute.grad(state)
-    np.testing.assert_allclose(a.grad.to_numpy(), b.to_numpy())
-
-
-@test_utils.test(default_fp=qd.f64, require=[qd.extension.adstack, qd.extension.data64])
-def test_ad_dataclass_tensor_field_backend_tape():
-    """Check that qd.ad.Tape computes gradients for dataclass Tensor members backed by fields."""
-    N = 5
-
-    @dataclasses.dataclass(frozen=True)
-    class State:
-        a: qd.Tensor
-        b: qd.Tensor
-        loss: qd.Tensor
-
-    a = qd.tensor(qd.f64, shape=(N,), backend=qd.Backend.FIELD, needs_grad=True)
-    b = qd.tensor(qd.f64, shape=(N,), backend=qd.Backend.FIELD)
-    loss = qd.tensor(qd.f64, shape=(), backend=qd.Backend.FIELD, needs_grad=True)
-    for i in range(N):
-        a[i] = 3.0
-        b[i] = float(i + 1)
-
-    state = State(a=a, b=b, loss=loss)
-
-    @qd.kernel
-    def compute(s: qd.RuntimeTyped):
-        for i in range(N):
-            qd.atomic_add(s.loss[()], s.a[i] * s.b[i])
-
-    with qd.ad.Tape(loss._unwrap()):
-        compute(state)
-
     np.testing.assert_allclose(a.grad.to_numpy(), b.to_numpy())
 
 

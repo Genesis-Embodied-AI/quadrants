@@ -355,68 +355,25 @@ def test_args_hasher_custom_torch_tensor() -> None:
             assert hash in seen
 
 
+@pytest.mark.parametrize("member_kind", ["field", "tensor_field", "ndarray"])
 @test_utils.test()
-def test_args_hasher_dataclass_with_field_child_returns_none() -> None:
-    """Check that a dataclass containing a used qd.field cannot produce a disk specialization signature."""
+def test_dataclass_array_member_disk_signatures(member_kind: str) -> None:
+    """Check that ndarray members produce disk signatures while Fields and field-backed Tensors prevent them."""
 
     @dataclasses.dataclass(frozen=True)
     class State:
-        a: qd.types.NDArray[qd.i32, 1]
+        a: object
+        b: object
 
-    f = qd.field(qd.i32, shape=(4,))
-    state = State(a=f)
-    h = _build_dataclass_argument_disk_spec_sig(state)
-    assert isinstance(h, FastcacheSkip), f"Dataclass with ScalarField child must disable fastcache, got {h!r}"
-
-
-@test_utils.test()
-def test_args_hasher_dataclass_with_tensor_field_child_returns_none() -> None:
-    """Check that a dataclass containing a used qd.Tensor backed by a field cannot produce a disk signature."""
-
-    @dataclasses.dataclass(frozen=True)
-    class State:
-        a: qd.types.NDArray[qd.i32, 1]
-
-    f = qd.field(qd.i32, shape=(4,))
-    t = qd.Tensor(f)
-    state = State(a=t)
-    h = _build_dataclass_argument_disk_spec_sig(state)
-    assert isinstance(h, FastcacheSkip), f"Dataclass with Tensor-wrapped ScalarField must disable fastcache, got {h!r}"
-
-
-@test_utils.test()
-def test_args_hasher_dataclass_with_ndarray_child_returns_hash() -> None:
-    """Check that a dataclass containing ndarrays produces a disk specialization signature."""
-
-    @dataclasses.dataclass(frozen=True)
-    class State:
-        a: qd.types.NDArray[qd.i32, 1]
-        b: qd.types.NDArray[qd.f32, 1]
-
-    a = qd.ndarray(qd.i32, (4,))
-    b = qd.ndarray(qd.f32, (4,))
-    state = State(a=a, b=b)
-    h = _build_dataclass_argument_disk_spec_sig(state)
-    assert isinstance(h, str), "Dataclass with ndarray children should be fast-cacheable"
-
-
-@test_utils.test()
-def test_args_hasher_dataclass_field_none_not_collide_with_ndarray() -> None:
-    """Check that a dataclass containing fields cannot reuse the disk signature of one containing ndarrays."""
-
-    @dataclasses.dataclass(frozen=True)
-    class State:
-        a: qd.types.NDArray[qd.i32, 1]
-
-    nd = qd.ndarray(qd.i32, (4,))
-    f = qd.field(qd.i32, shape=(4,))
-
-    h_nd = _build_dataclass_argument_disk_spec_sig(State(a=nd))
-    h_f = _build_dataclass_argument_disk_spec_sig(State(a=f))
-
-    assert isinstance(h_nd, str)
-    assert isinstance(h_f, FastcacheSkip)
-    assert h_nd != h_f
+    if member_kind == "ndarray":
+        a = qd.ndarray(qd.i32, shape=4)
+    else:
+        a = qd.field(qd.i32, shape=4)
+        if member_kind == "tensor_field":
+            a = qd.Tensor(a)
+    state = State(a, qd.ndarray(qd.f32, shape=4))
+    signature = _build_dataclass_argument_disk_spec_sig(state)
+    assert isinstance(signature, str if member_kind == "ndarray" else FastcacheSkip)
 
 
 @test_utils.test()
@@ -500,7 +457,7 @@ def test_discovered_schemas_follow_argument_indices_and_member_paths() -> None:
         == expected
     )
 
-    data_oriented_args[0].child.child = State(1.5)
+    data_oriented_args[0].child.child.value = 1.5
     replacement_schemas = collect_dataclass_schemas_in_data_oriented_args(data_oriented_args, metas, [0, 1])
     assert (
         args_hasher.build_arguments_disk_spec_sig(

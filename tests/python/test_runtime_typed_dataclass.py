@@ -357,9 +357,12 @@ def test_runtime_bool_members() -> None:
         assert read(State(value)) == int(value)
 
 
+@pytest.mark.parametrize("in_data_oriented", [False, True])
 @test_utils.test()
-def test_runtime_offline_cache(tmp_path: Path) -> None:
-    """Compute current scalar and Final values across runtime resets with disk caching enabled."""
+def test_runtime_offline_cache(tmp_path: Path, in_data_oriented: bool) -> None:
+    """Check disk-cache hits and misses for scalar types and Final values in direct and data-oriented dataclass
+    arguments.
+    """
 
     @dataclass(frozen=True)
     class Config:
@@ -372,21 +375,36 @@ def test_runtime_offline_cache(tmp_path: Path) -> None:
         output: object
         unused: object
 
+    @qd.data_oriented
+    class DataOriented:
+        def __init__(self, state: State) -> None:
+            self.state = state
+
     arch = qd.lang.impl.current_cfg().arch
-    for bias, value in ((3, 1.25), (3, 2.5), (7, 2.5), (7, 2), (3, 1.25)):
+    for bias, value, expect_hit in ((3, 1.25, False), (3, 2.5, True), (7, 2.5, False), (7, 2, False), (3, 1.25, True)):
         qd.init(arch=arch, offline_cache=True, offline_cache_file_path=str(tmp_path))
 
         @qd.func
         def calculate(config: qd.RuntimeTyped):
             return qd.static(config.bias) + config.value
 
-        @qd.kernel(fastcache=True)
-        def run(state: qd.RuntimeTyped):
-            state.output[0] = calculate(state.config)
+        if in_data_oriented:
+
+            @qd.kernel(fastcache=True)
+            def run(state: qd.Template):
+                state.state.output[0] = calculate(state.state.config)
+
+        else:
+
+            @qd.kernel(fastcache=True)
+            def run(state: qd.RuntimeTyped):
+                state.output[0] = calculate(state.config)
 
         output = qd.ndarray(qd.f32, shape=1)
-        run(State(Config(bias, value), output, qd.ndarray(qd.i32, shape=2)))
+        state = State(Config(bias, value), output, qd.ndarray(qd.i32, shape=2))
+        run(DataOriented(state) if in_data_oriented else state)
         assert output[0] == bias + value
+        assert run._primal.src_ll_cache_observations.cache_loaded == expect_hit
 
 
 @test_utils.test()
@@ -516,29 +534,3 @@ def test_runtime_frozen_wrapper_and_nested_scalar_changes() -> None:
     inner.increment = 1.5
     assert read(state) == 3.5
     assert len(read._primal._materialized_kernels) == compiled + 1
-
-
-@test_utils.test()
-def test_frozen_dataclass_rejects_unsupported_value_in_mutable_child() -> None:
-    """Check that replacing a mutable child's scalar with a list raises, even inside a frozen dataclass."""
-
-    @dataclass
-    class Inner:
-        value: object
-
-    @dataclass(frozen=True)
-    class Outer:
-        inner: object
-
-    @qd.kernel
-    def read(state: qd.RuntimeTyped) -> qd.f32:
-        return state.inner.value
-
-    child = Inner(1.5)
-    state = Outer(child)
-    assert read(state) == 1.5
-    child.value = []
-    with pytest.raises(qd.QuadrantsRuntimeTypeError, match="state.inner.value.*unsupported runtime type list"):
-        read(state)
-    child.value = 2
-    assert read(state) == 2

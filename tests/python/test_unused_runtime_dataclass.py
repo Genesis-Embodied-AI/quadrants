@@ -25,10 +25,12 @@ def test_unused_runtime_member(unused: object) -> None:
     assert read(State(7, unused)) == 7
 
 
-@pytest.mark.parametrize("keyword", [False, True])
+@pytest.mark.parametrize("route", ["positional", "keyword", "bound_method"])
 @test_utils.test()
-def test_unused_runtime_member_through_nested_func(keyword: bool) -> None:
-    """Allow unused unsupported members through nested function calls with positional or keyword arguments."""
+def test_unused_runtime_member_through_nested_func(route: str) -> None:
+    """Allow unused unsupported members through nested function calls with positional, keyword or bound-method
+    arguments.
+    """
 
     @dataclass
     class Inner:
@@ -43,9 +45,20 @@ def test_unused_runtime_member_through_nested_func(keyword: bool) -> None:
     def read(renamed: qd.RuntimeTyped):
         return renamed.value
 
+    @qd.data_oriented
+    class Reader:
+        @qd.func
+        def read(self, renamed: qd.RuntimeTyped):
+            return renamed.value
+
+    reader = Reader()
+
     @qd.func
     def forward(container: qd.RuntimeTyped):
-        if qd.static(keyword):
+        if qd.static(route == "bound_method"):
+            return reader.read(renamed=container.inner)
+
+        elif qd.static(route == "keyword"):
             return read(renamed=container.inner)
         else:
             return read(container.inner)
@@ -62,9 +75,12 @@ def test_unused_runtime_member_through_nested_func(keyword: bool) -> None:
     assert run(state) == 9
 
 
+@pytest.mark.parametrize("in_data_oriented", [False, True])
 @test_utils.test()
-def test_used_unsupported_runtime_member_reports_original_path() -> None:
-    """Report the kernel argument member path when an inlined function accesses an unsupported value."""
+def test_used_unsupported_runtime_member_reports_original_path(in_data_oriented: bool) -> None:
+    """Report the kernel argument member path for an unsupported direct or data-oriented dataclass member, including
+    inlined access.
+    """
 
     @dataclass
     class State:
@@ -74,40 +90,29 @@ def test_used_unsupported_runtime_member_reports_original_path() -> None:
     def read(renamed: qd.RuntimeTyped):
         return renamed.value
 
+    @qd.data_oriented
+    class DataOriented:
+        def __init__(self, state: State) -> None:
+            self.state = state
+
+    annotation = qd.Template if in_data_oriented else qd.RuntimeTyped
+
     @qd.kernel
-    def run(state: qd.RuntimeTyped) -> qd.i32:
+    def run(state: annotation) -> qd.i32:
+        if qd.static(in_data_oriented):
+            return len(state.state.value)
+
         return read(renamed=state)
 
-    with pytest.raises(Exception, match=r"state.value.*unsupported runtime type set"):
-        run(State({1, 2}))
+    state = State({1, 2})
+    path = r"state\.state\.value" if in_data_oriented else r"state\.value"
+    with pytest.raises(Exception, match=path + ".*unsupported runtime type set"):
+        run(DataOriented(state) if in_data_oriented else state)
 
 
+@pytest.mark.parametrize("nested", [False, True])
 @test_utils.test()
-def test_unused_runtime_member_through_bound_method() -> None:
-    """Allow an unused unsupported dataclass member when a bound function reads a supported sibling."""
-
-    @dataclass
-    class State:
-        value: object
-        unused: object
-
-    @qd.data_oriented
-    class Reader:
-        @qd.func
-        def read(self, renamed: qd.RuntimeTyped):
-            return renamed.value
-
-    reader = Reader()
-
-    @qd.kernel
-    def run(state: qd.RuntimeTyped) -> qd.i32:
-        return reader.read(renamed=state)
-
-    assert run(State(9, object())) == 9
-
-
-@test_utils.test()
-def test_runtime_deferred_member_type_transitions() -> None:
+def test_runtime_deferred_member_type_transitions(nested: bool) -> None:
     """Allow changes to unused member types, reject unsupported used values, and accept valid values afterward."""
 
     @dataclass
@@ -115,20 +120,31 @@ def test_runtime_deferred_member_type_transitions() -> None:
         value: object
         unused: object
 
+    @dataclass(frozen=True)
+    class Outer:
+        inner: object
+
     @qd.kernel
-    def read(state: qd.RuntimeTyped) -> qd.i32:
+    def read(state: qd.RuntimeTyped) -> qd.f32:
+        if qd.static(nested):
+            return state.inner.value
+
         return state.value
 
-    state = State(7, 1)
+    state = State(1.5 if nested else 7, 1)
+    py_arg = Outer(state) if nested else state
+    assert read(py_arg) == state.value
     for ignored in (object(), object(), 2, {1, 2}, {3}, 3):
         state.unused = ignored
         state.value += 1
-        assert read(state) == state.value
-    state.value = object()
-    with pytest.raises(Exception, match=r"state.value.*unsupported runtime type object"):
-        read(state)
+        assert read(py_arg) == state.value
+    state.value = [] if nested else object()
+    path = r"state\.inner\.value" if nested else r"state\.value"
+    member_type = "list" if nested else "object"
+    with pytest.raises(qd.QuadrantsRuntimeTypeError, match=path + ".*unsupported runtime type " + member_type):
+        read(py_arg)
     state.value = 42
-    assert read(state) == 42
+    assert read(py_arg) == 42
 
 
 @test_utils.test()
@@ -169,35 +185,53 @@ def test_runtime_deferred_static_and_runtime_branches() -> None:
         runtime_branch(State(False, object()), 0)
 
 
-@pytest.mark.parametrize("invalid_annotation", [False, True])
+@pytest.mark.parametrize("invalid_annotation, in_data_oriented", [(False, False), (True, False), (True, True)])
 @test_utils.test()
-def test_unused_final_member_preserves_valid_sibling(invalid_annotation: bool) -> None:
-    """Read a valid Final sibling while rejecting an unsupported Final value only when it is accessed."""
+def test_unused_final_member_preserves_valid_sibling(invalid_annotation: bool, in_data_oriented: bool) -> None:
+    """Check that valid siblings remain usable and invalid Final members raise only when accessed."""
 
     from typing import Final
 
-    @dataclass(frozen=True)
+    @dataclass(frozen=not in_data_oriented)
     class Config:
-        value: Final[int]
+        value: object if in_data_oriented else Final[int]
         unused: Final[list] if invalid_annotation else Final[int]
 
     @qd.func
     def read(renamed: qd.RuntimeTyped):
+        if qd.static(in_data_oriented):
+            return renamed.value
+
         return qd.static(renamed.value)
 
+    @qd.data_oriented
+    class DataOriented:
+        def __init__(self, config: Config) -> None:
+            self.config = config
+
+    annotation = qd.Template if in_data_oriented else qd.RuntimeTyped
+
     @qd.kernel
-    def run(config: qd.RuntimeTyped) -> qd.i32:
+    def run(config: annotation) -> qd.i32:
+        if qd.static(in_data_oriented):
+            return read(renamed=config.config)
+
         return read(renamed=config)
 
-    assert run(Config(7, [1, 2])) == 7
-    assert run(Config(9, [3])) == 9
+    for value in (7, 9):
+        config = Config(value, {1, 2} if in_data_oriented else [1, 2])
+        assert run(DataOriented(config) if in_data_oriented else config) == value
 
     @qd.kernel
-    def use_invalid(config: qd.RuntimeTyped) -> qd.i32:
+    def use_invalid(config: annotation) -> qd.i32:
+        if qd.static(in_data_oriented):
+            return qd.static(config.config.unused[0])
+
         return qd.static(config.unused[0])
 
-    with pytest.raises(Exception, match=r"config.unused.*Final"):
-        use_invalid(Config(7, [1, 2]))
+    with pytest.raises(Exception, match=r"config(?:\.config)?\.unused.*Final"):
+        config = Config(7, [1, 2])
+        use_invalid(DataOriented(config) if in_data_oriented else config)
 
 
 @test_utils.test()
@@ -428,7 +462,6 @@ def test_deferred_debug_type_names_do_not_retain_application_class() -> None:
         ("state", "state"),
     ],
 )
-@test_utils.test(arch=[qd.cpu])
 def test_deferred_error_dotted_argument_path(flat_name: str, dotted_argument_path: str) -> None:
     """Report dotted argument paths in member errors and preserve paths passed directly to the error description."""
 
