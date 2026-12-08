@@ -276,3 +276,62 @@ def test_nested_dataclass_alias_uses_distinct_disk_cache_entry() -> None:
     read(aliased, output)
     assert output[0] == 3
     assert not read._primal.src_ll_cache_observations.cache_loaded
+
+
+@test_utils.test()
+def test_final_field_value_is_part_of_offline_fastcache_key(tmp_path: Path):
+    """Include Final values in disk-cache keys so changing a constant cannot load code compiled for its old value.
+
+    Two qd.init cycles share a cache directory to test persisted cache reuse.
+    """
+    from typing import Final
+
+    @dataclass(frozen=True)
+    class Cfg:
+        offset: Final[int]
+
+    arch_name = qd.lang.impl.current_cfg().arch.name
+    for offset_value in (7, 100):
+        qd.init(arch=getattr(qd, arch_name), offline_cache_file_path=str(tmp_path), offline_cache=True)
+
+        @qd.kernel(fastcache=True)
+        def bump(config: Cfg, x: qd.types.NDArray[qd.i32, 1]):
+            v = qd.static(config.offset)
+            for i in x:
+                x[i] = v
+
+        x = qd.ndarray(qd.i32, shape=(3,))
+        bump(Cfg(offset=offset_value), x)
+        assert x[0] == offset_value, (
+            f"expected {offset_value}, got {x[0]} - a kernel with a different Final value was reused from the "
+            f"offline fastcache"
+        )
+
+
+@test_utils.test()
+def test_final_str_field_does_not_disable_offline_fastcache():
+    """A `Final[str]` field must not disable the *offline* fastcache. `build_argument_disk_spec_sig` has no case for
+    a bare `str` (it fails and logs an UNKNOWN_TYPE warning), so routing the Final field's value through it would make
+    `build_dataclass_disk_spec_sig` fail and force a recompile in every process for an explicitly supported field
+    type. Final fields are serialized directly via `get_final_value_spec_sig`, which yields a non-None,
+    value-distinguishing repr; the neighbouring non-Final field confirms the ordinary type-only path still works
+    alongside it."""
+    from typing import Final
+
+    from quadrants.lang._fast_caching.args_hasher import build_dataclass_disk_spec_sig
+    from quadrants.lang._runtime_typing.dataclass_schemas import (
+        cached_infer_dataclass_schema,
+    )
+
+    @dataclass(frozen=True)
+    class Cfg:
+        name: Final[str]
+        scale: int
+
+    r_a, r_a2, r_b = [
+        build_dataclass_disk_spec_sig(False, (), config, cached_infer_dataclass_schema(config, "config"))
+        for config in (Cfg(name="a", scale=1), Cfg(name="a", scale=1), Cfg(name="b", scale=1))
+    ]
+    assert isinstance(r_a, str), "a Final[str] field must not disable the offline fastcache"
+    assert r_a == r_a2, "equal Final[str] values must produce equal offline keys"
+    assert r_a != r_b, "distinct Final[str] values must produce distinct offline keys"
