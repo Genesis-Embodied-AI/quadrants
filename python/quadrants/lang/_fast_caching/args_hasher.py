@@ -16,6 +16,7 @@ from quadrants.types import primitive_types
 from quadrants.types.annotations import Template
 from quadrants.types.ndarray_type import NdarrayType
 
+from .._final.final_class_identity import UncacheableFinalValueError
 from .._final.final_constant_values import get_final_value_spec_sig
 from .._final.final_dataclass_fields import final_field_names
 from .._name_utils import create_flat_name
@@ -238,7 +239,7 @@ def build_dataclass_disk_spec_sig(
 ) -> str | _FailFastcache:
     """Hash a dataclass using its inferred schema and the fields selected by `pruning_paths` (when given).
 
-    Returns `_FAIL_FASTCACHE` if any visited subtree holds an unsupported tensor type.
+    Return `_FAIL_FASTCACHE` if a visited value cannot produce a disk specialization signature.
     """
     if is_data_oriented(arg):
         raise TypeError("A class cannot be both a Python dataclass and data-oriented.")
@@ -255,9 +256,12 @@ def build_dataclass_disk_spec_sig(
             # bare-``str`` case, so a ``Final[str]`` would disable fastcache for the whole arg. Included even when
             # ``pruning_paths`` does not mention the field - the value is baked into the generated code, so a key that
             # omits it could serve a kernel baked with a different constant.
-            member_disk_spec_sigs.append(
-                f"{field.name}: (final) = {get_final_value_spec_sig(child_value, spec_sig_target=SpecSigTarget.DISK)}"
-            )
+            try:
+                final_disk_spec_sig = get_final_value_spec_sig(child_value, spec_sig_target=SpecSigTarget.DISK)
+            except UncacheableFinalValueError:
+                return _FAIL_FASTCACHE
+
+            member_disk_spec_sigs.append(f"{field.name}: (final) = {final_disk_spec_sig}")
             continue
         child_flat = _child_flat(parent_flat, field.name)
         if not _is_path_used(pruning_paths, child_flat):

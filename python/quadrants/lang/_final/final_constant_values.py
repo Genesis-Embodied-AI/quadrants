@@ -41,8 +41,8 @@ def _enum_member_map_key(cls: type, spec_sig_target: SpecSigTarget) -> tuple:
 def get_final_value_spec_sig(value: Any, spec_sig_target: SpecSigTarget) -> tuple[Any, ...]:
     """Validate a Final value and build its specialization signature.
 
-    MEMORY uses class identity. DISK uses class names where possible, with process-specific identities for dynamically
-    created classes.
+    MEMORY uses class identity. DISK requires classes to be resolvable by their module and qualified name; otherwise
+    raise UncacheableFinalValueError so fastcache can skip this call.
 
     Keep distinct constants separate even when Python considers them equal, such as True and 1 or an IntEnum member and
     its integer value. Float keys preserve exact bits, including signed zero and NaN payloads.
@@ -55,12 +55,14 @@ def get_final_value_spec_sig(value: Any, spec_sig_target: SpecSigTarget) -> tupl
         # Before the ``float``/``int`` branches so a mixed-in enum keys by identity, not value.
         _reject_stateful_enum_member(value)
         cls = type(value)
+        value_spec_sig = get_final_value_spec_sig(value.value, spec_sig_target)
+        member_map_spec_sig = _enum_member_map_key(cls, spec_sig_target)
         return (
             _ENUM_KEY_TAG,
             *_subclass_identity(cls, spec_sig_target),
             value.name,
-            get_final_value_spec_sig(value.value, spec_sig_target),
-            _enum_member_map_key(cls, spec_sig_target),
+            value_spec_sig,
+            member_map_spec_sig,
         )
     cls = type(value)
     if not _is_supported_builtin_scalar_type(cls):

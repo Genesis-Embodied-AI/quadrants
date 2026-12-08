@@ -15,6 +15,13 @@ from quadrants.lang._kernel_types import SpecSigTarget
 from tests.helpers import test_utils
 
 
+def _publish_classes_for_disk_signatures(monkeypatch: pytest.MonkeyPatch, *classes: type) -> None:
+    """Expose local test classes by module and qualified name, restoring module bindings after the test."""
+    for cls in classes:
+        cls.__qualname__ = cls.__name__
+        monkeypatch.setattr(sys.modules[cls.__module__], cls.__name__, cls, raising=False)
+
+
 @pytest.mark.parametrize(
     "annotation",
     [
@@ -566,20 +573,28 @@ def test_final_scalar_signatures(
         pytest.param("read_write", "read_write", True, id="same-flag-composite"),
     ],
 )
-def test_final_enum_disk_signatures(first_name: str, second_name: str, expect_equal: bool) -> None:
+def test_final_enum_disk_signatures(
+    first_name: str, second_name: str, expect_equal: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """Check that enum disk signatures distinguish classes, bare integers and flag values, and remain repeatable."""
     from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
 
     class ModeA(enum.IntEnum):
         X = 0
 
+    _publish_classes_for_disk_signatures(monkeypatch, ModeA)
+
     class ModeB(enum.IntEnum):
         Y = 0
+
+    _publish_classes_for_disk_signatures(monkeypatch, ModeB)
 
     class Perm(enum.IntFlag):
         R = 1
         W = 2
         X = 4
+
+    _publish_classes_for_disk_signatures(monkeypatch, Perm)
 
     values = {
         "mode_a": ModeA.X,
@@ -593,7 +608,7 @@ def test_final_enum_disk_signatures(first_name: str, second_name: str, expect_eq
     assert (first_signature == second_signature) == expect_equal
 
 
-def test_final_flag_inversion_preserves_disk_signature() -> None:
+def test_final_flag_inversion_preserves_disk_signature(monkeypatch: pytest.MonkeyPatch) -> None:
     """Check that IntFlag's cached inversion does not change a member's disk signature or make it unsupported."""
     from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
 
@@ -601,6 +616,8 @@ def test_final_flag_inversion_preserves_disk_signature() -> None:
         R = 1
         W = 2
         X = 4
+
+    _publish_classes_for_disk_signatures(monkeypatch, Perm)
 
     signature = get_final_value_spec_sig(Perm.R, spec_sig_target=SpecSigTarget.DISK)
     _ = ~Perm.R
@@ -686,10 +703,11 @@ def test_final_rejects_enum_class_behavior(behavior: str) -> None:
         pytest.param(enum.Enum, 1, 1, id="same-value-in-distinct-classes"),
     ],
 )
-def test_final_dynamic_enum_classes_have_distinct_disk_signatures(
+def test_final_dynamic_enums_have_memory_signatures_but_no_disk_signatures(
     enum_type: type[enum.Enum], first_value: object, second_value: object
 ) -> None:
-    """Check that locally recreated enum classes have distinct disk signatures even with matching names and values."""
+    """Check that local enum classes have distinct memory signatures but cannot produce disk signatures."""
+    from quadrants.lang._final.final_class_identity import UncacheableFinalValueError
     from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
 
     def create_enum(value: object) -> type[enum.Enum]:
@@ -700,13 +718,16 @@ def test_final_dynamic_enum_classes_have_distinct_disk_signatures(
 
     first, second = create_enum(first_value), create_enum(second_value)
     assert first.__qualname__ == second.__qualname__
-    first_signature = get_final_value_spec_sig(first.A, spec_sig_target=SpecSigTarget.DISK)
-    assert first_signature != get_final_value_spec_sig(second.A, spec_sig_target=SpecSigTarget.DISK)
-    assert first_signature == get_final_value_spec_sig(first.A, spec_sig_target=SpecSigTarget.DISK)
+    first_signature = get_final_value_spec_sig(first.A, spec_sig_target=SpecSigTarget.MEMORY)
+    assert first_signature != get_final_value_spec_sig(second.A, spec_sig_target=SpecSigTarget.MEMORY)
+    assert first_signature == get_final_value_spec_sig(first.A, spec_sig_target=SpecSigTarget.MEMORY)
+    for member in (first.A, second.A):
+        with pytest.raises(UncacheableFinalValueError, match="cannot use fastcache"):
+            get_final_value_spec_sig(member, spec_sig_target=SpecSigTarget.DISK)
 
 
 @pytest.mark.parametrize("value_kind", ["application_object", "enum_with_list_value"])
-def test_final_rejects_unsupported_constant_values(value_kind: str) -> None:
+def test_final_rejects_unsupported_constant_values(value_kind: str, monkeypatch: pytest.MonkeyPatch) -> None:
     """Check that application objects and enum members holding lists cannot produce Final-value disk signatures."""
     from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
 
@@ -722,6 +743,8 @@ def test_final_rejects_unsupported_constant_values(value_kind: str) -> None:
 
     class ListValued(enum.Enum):
         A = [1, 2, 3]
+
+    _publish_classes_for_disk_signatures(monkeypatch, ListValued)
 
     values = {"application_object": Arbitrary("a"), "enum_with_list_value": ListValued.A}
     with pytest.raises(TypeError, match="not a supported compile-time constant"):
@@ -830,62 +853,6 @@ def test_memory_signatures_identify_classes_by_identity(hashable: bool) -> None:
 
 
 @test_utils.test()
-def test_get_final_value_spec_sig_offline_dynamic_class_is_process_unique() -> None:
-    """Check that local enum disk signatures contain a process-specific token, while memory signatures do not."""
-    from quadrants.lang._final import final_class_identity as fdf
-    from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
-
-    def _make_local_enum():
-        class Local(enum.IntEnum):
-            VALUE = 1
-
-        return Local
-
-    loc = _make_local_enum()
-    assert fdf._PROCESS_NONCE in str(
-        get_final_value_spec_sig(loc(1), spec_sig_target=SpecSigTarget.DISK)
-    )  # dynamic-class offline key -> process-unique
-    assert fdf._PROCESS_NONCE not in str(
-        get_final_value_spec_sig(loc(1), spec_sig_target=SpecSigTarget.MEMORY)
-    )  # live key never carries the nonce
-
-
-@test_utils.test()
-def test_final_offline_dynamic_class_serial_is_monotonic_not_recyclable():
-    """Check that dynamic class serial numbers remain stable while classes live and are not reused after garbage
-    collection.
-    """
-    import gc
-    import weakref as _weakref
-
-    from quadrants.lang._final import final_class_identity as fdf
-
-    def _make():
-        class Local(int):
-            pass
-
-        return Local
-
-    a = _make()
-    sa = fdf._dynamic_class_serial(a)
-    assert fdf._dynamic_class_serial(a) == sa  # stable for the class's lifetime
-
-    b = _make()
-    sb = fdf._dynamic_class_serial(b)
-    assert sb > sa  # a distinct class object never reuses an earlier serial (monotonic counter)
-
-    # A collected class frees its weak registry slot (the offline key pins nothing, unlike the live ``_ClassRef``),
-    # and the counter only advances - so the next class, even were it allocated at ``a``'s recycled address, draws a
-    # fresh, higher serial rather than colliding.
-    ref = _weakref.ref(a)
-    del a
-    gc.collect()
-    assert ref() is None  # the serial registry did not pin the collected class
-    c = _make()
-    assert fdf._dynamic_class_serial(c) > sb  # still monotonic after a collection; never a recycled serial
-
-
-@test_utils.test()
 def test_validated_final_field_names_cache_keyed_by_type_identity():
     """Check that equal-comparing dataclass classes retain separate cached Final field names."""
     import dataclasses as dcs
@@ -959,18 +926,18 @@ def test_final_enum_rejects_observable_metaclass_state():
         B = 2
 
     with pytest.raises(TypeError, match="observable class-level behavior"):
-        get_final_value_spec_sig(Mode.A, spec_sig_target=SpecSigTarget.DISK)
+        get_final_value_spec_sig(Mode.A, spec_sig_target=SpecSigTarget.MEMORY)
 
     class Plain(en.Enum):  # metaclass is the framework ``EnumMeta`` -> not inspected -> accepted
         A = 1
         B = 2
 
-    get_final_value_spec_sig(Plain.A, spec_sig_target=SpecSigTarget.DISK)  # does not raise
+    get_final_value_spec_sig(Plain.A, spec_sig_target=SpecSigTarget.MEMORY)  # does not raise
 
     class Weekday(en.IntEnum):  # IntEnum still uses the framework metaclass -> accepted
         MON = 0
 
-    get_final_value_spec_sig(Weekday.MON, spec_sig_target=SpecSigTarget.DISK)  # does not raise
+    get_final_value_spec_sig(Weekday.MON, spec_sig_target=SpecSigTarget.MEMORY)  # does not raise
 
 
 @test_utils.test()
@@ -1058,11 +1025,11 @@ def test_final_enum_rejects_user_override_of_generated_hook():
         A = 1
 
     get_final_value_spec_sig(
-        Clean.A, spec_sig_target=SpecSigTarget.DISK
+        Clean.A, spec_sig_target=SpecSigTarget.MEMORY
     )  # inherited ``_generate_next_value_`` default -> accepted (plain Enum)
-    get_final_value_spec_sig(CleanInt.A, spec_sig_target=SpecSigTarget.DISK)  # ... IntEnum
+    get_final_value_spec_sig(CleanInt.A, spec_sig_target=SpecSigTarget.MEMORY)  # ... IntEnum
     get_final_value_spec_sig(
-        CleanFlag.A, spec_sig_target=SpecSigTarget.DISK
+        CleanFlag.A, spec_sig_target=SpecSigTarget.MEMORY
     )  # ... IntFlag (all three would fail on 3.12+ under a wrapper-identity check)
 
     class Overridden(enum.Enum):
@@ -1073,18 +1040,18 @@ def test_final_enum_rejects_user_override_of_generated_hook():
         B = enum.auto()
 
     with pytest.raises(TypeError, match="observable class-level behavior"):
-        get_final_value_spec_sig(Overridden.A, spec_sig_target=SpecSigTarget.DISK)
+        get_final_value_spec_sig(Overridden.A, spec_sig_target=SpecSigTarget.MEMORY)
 
     # Monkey-patching the hook onto a previously-clean enum must flip it from accepted to rejected on the next key.
     class Patched(enum.Enum):
         A = 1
 
     get_final_value_spec_sig(
-        Patched.A, spec_sig_target=SpecSigTarget.DISK
+        Patched.A, spec_sig_target=SpecSigTarget.MEMORY
     )  # accepted while it holds the inherited default
     Patched._generate_next_value_ = staticmethod(lambda name, start, count, last_values: name)
     with pytest.raises(TypeError, match="observable class-level behavior"):
-        get_final_value_spec_sig(Patched.A, spec_sig_target=SpecSigTarget.DISK)
+        get_final_value_spec_sig(Patched.A, spec_sig_target=SpecSigTarget.MEMORY)
 
 
 @test_utils.test()
@@ -1099,7 +1066,7 @@ def test_final_enum_rejects_user_override_of_mixin_dependent_hook():
         B = 2
 
     get_final_value_spec_sig(
-        DirectIntMixin.A, spec_sig_target=SpecSigTarget.DISK
+        DirectIntMixin.A, spec_sig_target=SpecSigTarget.MEMORY
     )  # a legitimate mix-in default must not be flagged as a user override
 
     class Patched(enum.Enum):
@@ -1107,11 +1074,11 @@ def test_final_enum_rejects_user_override_of_mixin_dependent_hook():
         B = 2
 
     get_final_value_spec_sig(
-        Patched.A, spec_sig_target=SpecSigTarget.DISK
+        Patched.A, spec_sig_target=SpecSigTarget.MEMORY
     )  # accepted while it holds the machinery default
     Patched._value_repr_ = staticmethod(lambda value: "custom")  # observable as cfg.mode._value_repr_
     with pytest.raises(TypeError, match="observable class-level behavior"):
-        get_final_value_spec_sig(Patched.A, spec_sig_target=SpecSigTarget.DISK)
+        get_final_value_spec_sig(Patched.A, spec_sig_target=SpecSigTarget.MEMORY)
 
 
 @test_utils.test()
@@ -1127,10 +1094,10 @@ def test_final_enum_rejects_user_added_enum_valued_class_attribute():
         ALIAS = 1  # a machinery-defined alias for A - keyed by member identity, must stay accepted
 
     get_final_value_spec_sig(
-        WithAlias.A, spec_sig_target=SpecSigTarget.DISK
+        WithAlias.A, spec_sig_target=SpecSigTarget.MEMORY
     )  # a plain enum carrying a canonical alias is accepted
     get_final_value_spec_sig(
-        WithAlias.ALIAS, spec_sig_target=SpecSigTarget.DISK
+        WithAlias.ALIAS, spec_sig_target=SpecSigTarget.MEMORY
     )  # the alias resolves to A and is likewise accepted
 
     class Flags(enum.IntFlag):  # carries the enum-valued machinery sunder ``_boundary_`` (a FlagBoundary member)
@@ -1138,17 +1105,17 @@ def test_final_enum_rejects_user_added_enum_valued_class_attribute():
         B = 2
 
     get_final_value_spec_sig(
-        Flags.A, spec_sig_target=SpecSigTarget.DISK
+        Flags.A, spec_sig_target=SpecSigTarget.MEMORY
     )  # a plain IntFlag must not be rejected for its ``_boundary_`` bookkeeping
 
     class Mode(enum.Enum):
         A = 1
         B = 2
 
-    get_final_value_spec_sig(Mode.A, spec_sig_target=SpecSigTarget.DISK)  # clean, accepted
+    get_final_value_spec_sig(Mode.A, spec_sig_target=SpecSigTarget.MEMORY)  # clean, accepted
     Mode.X = Mode.A  # a user-added enum-valued class attribute (not an official member), observable and unkeyed
     with pytest.raises(TypeError, match="observable class-level behavior"):
-        get_final_value_spec_sig(Mode.A, spec_sig_target=SpecSigTarget.DISK)
+        get_final_value_spec_sig(Mode.A, spec_sig_target=SpecSigTarget.MEMORY)
 
 
 @test_utils.test()
@@ -1162,10 +1129,10 @@ def test_final_enum_rejects_cross_kind_machinery_sunder():
         A = 1
         B = 2
 
-    get_final_value_spec_sig(Mode.A, spec_sig_target=SpecSigTarget.DISK)  # clean, accepted
+    get_final_value_spec_sig(Mode.A, spec_sig_target=SpecSigTarget.MEMORY)  # clean, accepted
     Mode._boundary_ = 1  # a name generated only for Flag/IntFlag, added by a user to a plain Enum (not this shape)
     with pytest.raises(TypeError, match="observable class-level behavior"):
-        get_final_value_spec_sig(Mode.A, spec_sig_target=SpecSigTarget.DISK)
+        get_final_value_spec_sig(Mode.A, spec_sig_target=SpecSigTarget.MEMORY)
 
     if hasattr(enum, "IntFlag") and hasattr(enum, "FlagBoundary"):
 
@@ -1174,13 +1141,13 @@ def test_final_enum_rejects_cross_kind_machinery_sunder():
             B = 2
 
         get_final_value_spec_sig(
-            Flags.A, spec_sig_target=SpecSigTarget.DISK
+            Flags.A, spec_sig_target=SpecSigTarget.MEMORY
         )  # ``_boundary_`` here is genuine machinery for this kind -> accepted
         default_boundary = Flags._boundary_
         other = next(b for b in enum.FlagBoundary if b is not default_boundary)
         Flags._boundary_ = other  # override the machinery value -> observable as cfg.mode.__class__._boundary_
         with pytest.raises(TypeError, match="observable class-level behavior"):
-            get_final_value_spec_sig(Flags.A, spec_sig_target=SpecSigTarget.DISK)
+            get_final_value_spec_sig(Flags.A, spec_sig_target=SpecSigTarget.MEMORY)
 
 
 @test_utils.test()
@@ -1196,11 +1163,11 @@ def test_final_enum_rejects_state_on_unselected_member():
         A = 1
         B = 2
 
-    get_final_value_spec_sig(Mode.A, spec_sig_target=SpecSigTarget.DISK)  # clean, accepted
+    get_final_value_spec_sig(Mode.A, spec_sig_target=SpecSigTarget.MEMORY)  # clean, accepted
     Mode.B.unit = "m"  # state on a *sibling* of the selected member
     assert not Mode.A.__dict__.get("unit")  # the selected member itself stays state-free
     with pytest.raises(TypeError, match="per-member state"):
-        get_final_value_spec_sig(Mode.A, spec_sig_target=SpecSigTarget.DISK)
+        get_final_value_spec_sig(Mode.A, spec_sig_target=SpecSigTarget.MEMORY)
 
 
 @test_utils.test()
@@ -1275,7 +1242,11 @@ def test_final_rejects_unsupported_enum_structural_values(kind: str, spec_sig_ta
 )
 @test_utils.test()
 def test_final_enum_attribute_changes_memory_and_disk_signatures(
-    enum_type: type[enum.Enum], attribute_name: str, initial_value: object, changed_value: object
+    enum_type: type[enum.Enum],
+    attribute_name: str,
+    initial_value: object,
+    changed_value: object,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Check that changing an enum class's docstring or name changes its memory and disk signatures, including when
     the docstring changes from positive to negative zero.
@@ -1284,6 +1255,8 @@ def test_final_enum_attribute_changes_memory_and_disk_signatures(
 
     class Mode(enum_type):
         VALUE = 1
+
+    _publish_classes_for_disk_signatures(monkeypatch, Mode)
 
     setattr(Mode, attribute_name, initial_value)
     memory_signature = get_final_value_spec_sig(Mode.VALUE, spec_sig_target=SpecSigTarget.MEMORY)
@@ -1294,7 +1267,7 @@ def test_final_enum_attribute_changes_memory_and_disk_signatures(
 
 
 @test_utils.test()
-def test_final_subclass_slots_in_key():
+def test_final_subclass_slots_in_key(monkeypatch: pytest.MonkeyPatch):
     """Check that changing an enum class's __slots__ attribute changes its specialization signature."""
     import enum
 
@@ -1303,6 +1276,8 @@ def test_final_subclass_slots_in_key():
     class Unit(enum.IntEnum):
         VALUE = 1
         __slots__ = ()
+
+    _publish_classes_for_disk_signatures(monkeypatch, Unit)
 
     live_before = get_final_value_spec_sig(Unit(1), spec_sig_target=SpecSigTarget.MEMORY)
     offline_before = str(get_final_value_spec_sig(Unit(1), spec_sig_target=SpecSigTarget.DISK))
@@ -1337,7 +1312,7 @@ def test_final_subclass_slots_in_key():
 
 
 @test_utils.test()
-def test_final_subclass_weakref_in_key():
+def test_final_subclass_weakref_in_key(monkeypatch: pytest.MonkeyPatch):
     """Check that changing an enum class's __weakref__ attribute changes its specialization signature."""
     import enum
 
@@ -1345,6 +1320,8 @@ def test_final_subclass_weakref_in_key():
 
     class Unit(enum.IntEnum):
         VALUE = 1
+
+    _publish_classes_for_disk_signatures(monkeypatch, Unit)
 
     live_before = get_final_value_spec_sig(Unit(1), spec_sig_target=SpecSigTarget.MEMORY)
     offline_before = str(get_final_value_spec_sig(Unit(1), spec_sig_target=SpecSigTarget.DISK))
@@ -1389,7 +1366,7 @@ def test_final_subclass_structural_dict_value_is_lossless():
 
 
 @test_utils.test()
-def test_final_subclass_313_metadata_in_key():
+def test_final_subclass_313_metadata_in_key(monkeypatch: pytest.MonkeyPatch):
     """Check that changing an enum class's __firstlineno__ or __static_attributes__ changes its signature on Python
     3.13 and later.
     """
@@ -1404,6 +1381,8 @@ def test_final_subclass_313_metadata_in_key():
 
     class Unit(enum.IntEnum):
         VALUE = 1
+
+    _publish_classes_for_disk_signatures(monkeypatch, Unit)
 
     live_before = get_final_value_spec_sig(Unit(1), spec_sig_target=SpecSigTarget.MEMORY)
     offline_before = str(get_final_value_spec_sig(Unit(1), spec_sig_target=SpecSigTarget.DISK))
@@ -1420,7 +1399,7 @@ def test_final_subclass_313_metadata_in_key():
 
 
 @test_utils.test()
-def test_final_subclass_structural_foreign_descriptor_identity():
+def test_final_subclass_structural_foreign_descriptor_identity(monkeypatch: pytest.MonkeyPatch):
     """Check that enum signatures distinguish borrowed __weakref__ descriptors from different classes."""
     import enum
 
@@ -1429,11 +1408,17 @@ def test_final_subclass_structural_foreign_descriptor_identity():
     class OwnerA:
         pass
 
+    _publish_classes_for_disk_signatures(monkeypatch, OwnerA)
+
     class OwnerB:
         pass
 
+    _publish_classes_for_disk_signatures(monkeypatch, OwnerB)
+
     class Unit(enum.IntEnum):
         VALUE = 1
+
+    _publish_classes_for_disk_signatures(monkeypatch, Unit)
 
     Unit.__weakref__ = OwnerA.__dict__["__weakref__"]
     live_a = get_final_value_spec_sig(Unit(1), spec_sig_target=SpecSigTarget.MEMORY)
@@ -1457,34 +1442,7 @@ def test_final_subclass_structural_foreign_descriptor_identity():
 
 
 @test_utils.test()
-def test_final_subclass_dynamic_serial_keyed_by_identity():
-    """Check that distinct dynamic classes receive different serial numbers even when they compare equal and have equal
-    hashes.
-    """
-    from quadrants.lang._final.final_class_identity import _dynamic_class_serial
-
-    class Meta(type):
-        def __eq__(cls, other):
-            return isinstance(other, Meta)
-
-        def __hash__(cls):
-            return 0
-
-    def make():
-        class Local(metaclass=Meta):
-            pass
-
-        return Local
-
-    first, second = make(), make()
-    assert first == second and hash(first) == hash(second) and first is not second  # equality-aliased, distinct id
-    serial_first = _dynamic_class_serial(first)
-    assert _dynamic_class_serial(first) == serial_first  # stable for the same object
-    assert _dynamic_class_serial(second) != serial_first  # distinct object -> distinct serial despite == aliasing
-
-
-@test_utils.test()
-def test_final_enum_key_incorporates_full_member_map():
+def test_final_enum_key_incorporates_full_member_map(monkeypatch: pytest.MonkeyPatch):
     """Check that an enum's disk signature includes every member's value, including members other than the selected
     Final value.
     """
@@ -1522,6 +1480,8 @@ def test_final_enum_key_incorporates_full_member_map():
         class Bad(enum.Enum):
             A = 1
             B = [1, 2]  # a mutable, unkeyable sibling - observable as cfg.mode.__class__.B.value
+
+        _publish_classes_for_disk_signatures(monkeypatch, Bad)
 
         with pytest.raises(TypeError, match="not a supported"):
             get_final_value_spec_sig(Bad.A, spec_sig_target=SpecSigTarget.DISK)

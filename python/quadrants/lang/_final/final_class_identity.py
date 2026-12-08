@@ -1,34 +1,16 @@
 """Identify Final constant classes and snapshot their compile-time-observable structure."""
 
 import enum
-import itertools
-import os
 import struct
 import sys
 import types
-import uuid
 from typing import Any, NoReturn
 
 from quadrants.lang._kernel_types import SpecSigTarget
-from quadrants.lang._weak_identity_cache import WeakIdentityCache
 
 MEM_SPEC_SIG = SpecSigTarget.MEMORY
 
 _MISSING = object()  # Distinguish missing attributes from attributes whose value is None.
-
-# Prevent dynamic class keys from being reused across processes. Refresh this token after fork.
-_PROCESS_NONCE = uuid.uuid4().hex
-
-
-def _reseed_process_nonce() -> None:
-    """Give a forked child a fresh token for offline class identity keys."""
-    global _PROCESS_NONCE
-    _PROCESS_NONCE = uuid.uuid4().hex
-
-
-if hasattr(os, "register_at_fork"):  # POSIX only; ``spawn``/Windows re-import and reseed
-    os.register_at_fork(after_in_child=_reseed_process_nonce)
-
 
 # Pack/unpack a ``float`` as its exact IEEE-754 bits (see ``get_final_value_spec_sig``).
 _pack_f64 = struct.Struct("<d").pack
@@ -134,39 +116,22 @@ class _ClassRef:
         return f"<_ClassRef 0x{id(self.cls):x}>"  # identity only; the memory signature is never serialized
 
 
-# Assign unique serials to dynamic objects for offline cache keys.
-# Weak references and identity checks prevent reuse after collection or confusion between objects that compare equal.
-# WeakKeyDictionary uses equality, so distinct classes that compare equal could incorrectly share an entry.
-_dynamic_object_serials: WeakIdentityCache[int] = WeakIdentityCache()
-_dynamic_class_serial_counter = itertools.count()
+class UncacheableFinalValueError(ValueError):
+    """Indicate that a valid Final value cannot have a reusable disk specialization signature."""
 
 
-def _dynamic_class_serial(obj: Any) -> int:
-    """Return a process-unique serial for an object, reusing it while the object is alive.
-
-    Objects that cannot be weakly referenced receive a fresh serial on each call. This causes extra cache misses rather
-    than unsafe reuse.
-    """
-    serial = _dynamic_object_serials.get(obj)
-    if serial is None:
-        serial = next(_dynamic_class_serial_counter)
-        try:
-            _dynamic_object_serials[obj] = serial
-        except TypeError:
-            # An uncacheable object receives a fresh serial instead of risking identity reuse.
-            pass
-    return serial
-
-
-def _identity_component(obj: Any, spec_sig_target: SpecSigTarget) -> _ClassRef | tuple[str, int] | None:
-    """Return an object identity token for memory signatures or a fallback token for disk signatures.
-
-    Offline keys use no token for objects recoverable by module and qualified name. Dynamic objects need a process-
-    specific token to prevent incorrect reuse across processes.
-    """
+def _identity_component(obj: Any, spec_sig_target: SpecSigTarget) -> _ClassRef | None:
+    """Return memory identity, or require a module-resolvable object for a disk signature."""
     if spec_sig_target is MEM_SPEC_SIG:
         return _ClassRef(obj)
-    return (_PROCESS_NONCE, _dynamic_class_serial(obj)) if _class_not_uniquely_identified(obj) else None
+
+    if _class_not_uniquely_identified(obj):
+        raise UncacheableFinalValueError(
+            "Final values with locally defined or dynamically recreated classes cannot use fastcache. "
+            "Define the class at module scope to enable fastcache."
+        )
+
+    return None
 
 
 # Mutable class attributes whose values must be included in the cache key.

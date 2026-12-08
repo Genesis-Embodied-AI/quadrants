@@ -1,3 +1,4 @@
+import enum
 import json
 import os
 import subprocess
@@ -14,7 +15,9 @@ import quadrants as qd
 from tests.helpers import test_utils
 
 
-def _check_fastcache_in_fresh_process(tmp_path: Path, scenario: str, arguments: list[Any], expect_hit: bool) -> None:
+def _check_fastcache_in_fresh_process(
+    tmp_path: Path, scenario: str, arguments: list[Any], expect_hit: bool | None
+) -> None:
     """Run one kernel launch in a fresh process using this test's shared disk-cache directory."""
     env = os.environ.copy()
     env["PYTHONPATH"] = os.pathsep.join(str(Path(path or ".").resolve()) for path in sys.path)
@@ -95,6 +98,39 @@ def test_fastcache_distinguishes_dataclass_integer_types(tmp_path: Path, in_data
     """Check that a fresh process cannot load i32 fastcache code for an i64 member, but can reuse i64 code."""
     for use_i64, value, expect_hit in ((False, 3, False), (True, 2**32 + 3, False), (True, 2**32 + 3, True)):
         _check_fastcache_in_fresh_process(tmp_path, "_run_integer_type", [in_data_oriented, use_i64, value], expect_hit)
+
+
+class _ModuleMode(enum.IntEnum):
+    VALUE = 3
+
+
+@pytest.mark.parametrize("module_scope", [False, True], ids=["local_enum", "module_enum"])
+@test_utils.test(arch=qd.cpu)
+def test_final_enum_fastcache_requires_module_scope(tmp_path: Path, module_scope: bool) -> None:
+    """Check that module enums reuse fastcache across processes, while local enums run with only memory-cache reuse."""
+    for expect_hit in (False, True):
+        _check_fastcache_in_fresh_process(
+            tmp_path, "_run_enum_final", [module_scope], expect_hit if module_scope else None
+        )
+
+
+def _run_enum_final(module_scope: bool) -> Any:
+    class LocalMode(enum.IntEnum):
+        VALUE = 3
+
+    @dataclass(frozen=True)
+    class State:
+        mode: Final
+
+    @qd.kernel(fastcache=True)
+    def read(state: qd.RuntimeTyped) -> qd.i32:
+        return state.mode.value
+
+    state = State(_ModuleMode.VALUE if module_scope else LocalMode.VALUE)
+    assert read(state) == 3
+    assert read(state) == 3
+    assert len(read._primal._materialized_kernels) == 1
+    return read
 
 
 def _run_unused_deferred_member(initial_value: int) -> Any:
@@ -280,6 +316,12 @@ if __name__ == "__main__":
     qd.init(arch=getattr(qd, arch), offline_cache=True, offline_cache_file_path=cache_path, src_ll_cache=True)
     kernel = globals()[scenario](*json.loads(arguments))
     observations = kernel._primal.src_ll_cache_observations
-    assert observations.cache_key_generated
-    assert observations.cache_loaded == json.loads(expect_hit), observations
-    assert observations.cache_loaded or observations.cache_stored, observations
+    expected_hit = json.loads(expect_hit)
+    if expected_hit is None:
+        assert not observations.cache_key_generated, observations
+        assert not observations.cache_loaded, observations
+        assert not observations.cache_stored, observations
+    else:
+        assert observations.cache_key_generated, observations
+        assert observations.cache_loaded == expected_hit, observations
+        assert observations.cache_loaded or observations.cache_stored, observations
