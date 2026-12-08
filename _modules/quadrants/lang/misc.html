@@ -657,6 +657,7 @@
         <span class="bp">self</span><span class="o">.</span><span class="n">print_full_traceback</span> <span class="o">=</span> <span class="kc">False</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">unrolling_limit</span> <span class="o">=</span> <span class="mi">32</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">container_alias_cache_size</span> <span class="o">=</span> <span class="n">impl</span><span class="o">.</span><span class="n">DEFAULT_CONTAINER_ALIAS_CACHE_SIZE</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">src_keyed_cache</span> <span class="o">=</span> <span class="kc">True</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">prepare_sandbox</span><span class="p">():</span>
@@ -712,7 +713,7 @@
         <span class="p">)</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_check_ir_load_envs_against_caching</span><span class="p">(</span><span class="n">cfg</span><span class="p">,</span> <span class="n">src_ll_cache</span><span class="p">:</span> <span class="nb">bool</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_check_ir_load_envs_against_caching</span><span class="p">(</span><span class="n">cfg</span><span class="p">,</span> <span class="n">src_keyed_cache</span><span class="p">:</span> <span class="nb">bool</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Reject QD_LOAD_IR / QUADRANTS_LOAD_PTX when caching could stop codegen from ever reading the files.</span>
 
 <span class="sd">    A cached kernel skips codegen, so edited IR / PTX in ``debug_dump_path`` is silently ignored. Call after arch</span>
@@ -727,13 +728,13 @@
     <span class="c1"># jit_cuda.cpp reads QUADRANTS_LOAD_PTX the same way, but it lives in the CUDA JIT, so only CUDA reads it.</span>
     <span class="k">if</span> <span class="n">os</span><span class="o">.</span><span class="n">getenv</span><span class="p">(</span><span class="s2">"QUADRANTS_LOAD_PTX"</span><span class="p">,</span> <span class="s2">"0"</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">""</span><span class="p">,</span> <span class="s2">"0"</span><span class="p">)</span> <span class="ow">and</span> <span class="n">cfg</span><span class="o">.</span><span class="n">arch</span> <span class="o">==</span> <span class="n">_qd_core</span><span class="o">.</span><span class="n">cuda</span><span class="p">:</span>
         <span class="n">active</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"QUADRANTS_LOAD_PTX"</span><span class="p">)</span>
-    <span class="k">if</span> <span class="ow">not</span> <span class="n">active</span> <span class="ow">or</span> <span class="ow">not</span> <span class="p">(</span><span class="n">cfg</span><span class="o">.</span><span class="n">offline_cache</span> <span class="ow">or</span> <span class="n">src_ll_cache</span><span class="p">):</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">active</span> <span class="ow">or</span> <span class="ow">not</span> <span class="p">(</span><span class="n">cfg</span><span class="o">.</span><span class="n">offline_cache</span> <span class="ow">or</span> <span class="n">src_keyed_cache</span><span class="p">):</span>
         <span class="k">return</span>
     <span class="n">names</span> <span class="o">=</span> <span class="s2">" and "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">active</span><span class="p">)</span>
     <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
         <span class="sa">f</span><span class="s2">"Caching must be disabled when using </span><span class="si">{</span><span class="n">names</span><span class="si">}</span><span class="s2">: replacement IR/PTX is read from debug_dump_path only for a "</span>
         <span class="s2">"kernel that is actually compiled, and cached kernels are returned without running codegen, so the files would "</span>
-        <span class="sa">f</span><span class="s2">"be silently ignored. Pass offline_cache=False and src_ll_cache=False to qd.init, or unset </span><span class="si">{</span><span class="n">names</span><span class="si">}</span><span class="s2">."</span>
+        <span class="sa">f</span><span class="s2">"be silently ignored. Pass offline_cache=False and src_keyed_cache=False to qd.init, or unset </span><span class="si">{</span><span class="n">names</span><span class="si">}</span><span class="s2">."</span>
     <span class="p">)</span>
 
 
@@ -747,7 +748,7 @@
     <span class="n">enable_fallback</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
     <span class="n">require_version</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">print_non_pure</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
-    <span class="n">src_ll_cache</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+    <span class="n">src_keyed_cache</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="o">**</span><span class="n">kwargs</span><span class="p">,</span>
 <span class="p">):</span>
 <span class="w">    </span><span class="sd">"""Initializes the Quadrants runtime.</span>
@@ -762,9 +763,8 @@
 <span class="sd">        require_version: A version string.</span>
 <span class="sd">        print_non_pure: Print the names of kernels, at the time they are executed, which are not declared with</span>
 <span class="sd">                        @qd.kernel(fastcache=True) (or the deprecated @qd.kernel(pure=True))</span>
-<span class="sd">        src_ll_cache: enable SRC-LL-CACHE, which will accelerate loading from cache, across all architectures,</span>
-<span class="sd">                      for pure kernels (i.e. kernels declared with @qd.kernel(fastcache=True), or the deprecated</span>
-<span class="sd">                      @qd.kernel(pure=True))</span>
+<span class="sd">        src_keyed_cache: Enable the source-keyed cache for @qd.kernel(fastcache=True). Defaults to True, or</span>
+<span class="sd">                         QD_SRC_KEYED_CACHE when set. src_ll_cache and QD_SRC_LL_CACHE are aliases.</span>
 <span class="sd">        **kwargs: Quadrants provides highly customizable compilation through</span>
 <span class="sd">            ``kwargs``, which allows for fine grained control of Quadrants compiler</span>
 <span class="sd">            behavior. Below we list some of the most frequently used ones. For the full configuration reference, see</span>
@@ -776,7 +776,7 @@
 <span class="sd">            *``offline_cache`` (bool): Enables offline cache of the compiled kernels. Default to True. When this is enabled Quadrants will cache compiled kernel on your local disk to accelerate future calls.</span>
 <span class="sd">            *``random_seed`` (int): Sets the seed of the random generator. The default is 0.</span>
 <span class="sd">            *``debug_dump_path`` (str): base path for QD_DUMP_IR and similar. QD_LOAD_IR and QUADRANTS_LOAD_PTX read</span>
-<span class="sd">              replacement IR / PTX from this directory, and require ``offline_cache=False`` and ``src_ll_cache=False``.</span>
+<span class="sd">              replacement IR / PTX from this directory, and require `offline_cache=False` and `src_keyed_cache=False`.</span>
 <span class="sd">    """</span>
     <span class="c1"># FIXME(https://github.com/taichi-dev/taichi/issues/4811): save the current working directory since it may be</span>
     <span class="c1"># changed by the Vulkan backend initialization on OS X.</span>
@@ -802,6 +802,15 @@
     <span class="n">spec_cfg</span> <span class="o">=</span> <span class="n">_SpecialConfig</span><span class="p">()</span>
     <span class="n">env_comp</span> <span class="o">=</span> <span class="n">_EnvironmentConfigurator</span><span class="p">(</span><span class="n">kwargs</span><span class="p">,</span> <span class="n">cfg</span><span class="p">)</span>
     <span class="n">env_spec</span> <span class="o">=</span> <span class="n">_EnvironmentConfigurator</span><span class="p">(</span><span class="n">kwargs</span><span class="p">,</span> <span class="n">spec_cfg</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">src_keyed_cache</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">kwargs</span><span class="p">[</span><span class="s2">"src_keyed_cache"</span><span class="p">]</span> <span class="o">=</span> <span class="n">src_keyed_cache</span>
+    <span class="k">if</span> <span class="n">env_spec</span><span class="o">.</span><span class="n">is_supplied</span><span class="p">(</span><span class="s2">"src_ll_cache"</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">env_spec</span><span class="o">.</span><span class="n">is_supplied</span><span class="p">(</span><span class="s2">"src_keyed_cache"</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="s2">"Cannot specify both src_ll_cache and src_keyed_cache, including through environment variables"</span>
+            <span class="p">)</span>
+
+        <span class="n">kwargs</span><span class="p">[</span><span class="s2">"src_keyed_cache"</span><span class="p">]</span> <span class="o">=</span> <span class="n">env_spec</span><span class="o">.</span><span class="n">read</span><span class="p">(</span><span class="s2">"src_ll_cache"</span><span class="p">)</span>
 
     <span class="c1"># configure default_fp/ip:</span>
     <span class="c1"># TODO: move these stuff to _SpecialConfig too:</span>
@@ -843,6 +852,8 @@
     <span class="n">env_spec</span><span class="o">.</span><span class="n">configure</span><span class="p">(</span><span class="s2">"print_full_traceback"</span><span class="p">)</span>
     <span class="n">env_spec</span><span class="o">.</span><span class="n">configure</span><span class="p">(</span><span class="s2">"unrolling_limit"</span><span class="p">)</span>
     <span class="n">env_spec</span><span class="o">.</span><span class="n">configure</span><span class="p">(</span><span class="s2">"container_alias_cache_size"</span><span class="p">)</span>
+    <span class="n">env_spec</span><span class="o">.</span><span class="n">configure</span><span class="p">(</span><span class="s2">"src_keyed_cache"</span><span class="p">)</span>
+    <span class="n">src_keyed_cache</span> <span class="o">=</span> <span class="n">spec_cfg</span><span class="o">.</span><span class="n">src_keyed_cache</span>
 
     <span class="n">normalize_deprecated_cpu_scheduling_aliases</span><span class="p">(</span><span class="n">env_comp</span><span class="p">)</span>
 
@@ -876,7 +887,7 @@
         <span class="n">runtime</span><span class="o">.</span><span class="n">print_full_traceback</span> <span class="o">=</span> <span class="n">spec_cfg</span><span class="o">.</span><span class="n">print_full_traceback</span>
         <span class="n">runtime</span><span class="o">.</span><span class="n">unrolling_limit</span> <span class="o">=</span> <span class="n">spec_cfg</span><span class="o">.</span><span class="n">unrolling_limit</span>
         <span class="n">runtime</span><span class="o">.</span><span class="n">container_alias_cache_size</span> <span class="o">=</span> <span class="n">spec_cfg</span><span class="o">.</span><span class="n">container_alias_cache_size</span>
-        <span class="n">runtime</span><span class="o">.</span><span class="n">src_ll_cache</span> <span class="o">=</span> <span class="n">src_ll_cache</span>
+        <span class="n">runtime</span><span class="o">.</span><span class="n">src_keyed_cache</span> <span class="o">=</span> <span class="n">src_keyed_cache</span>
         <span class="n">runtime</span><span class="o">.</span><span class="n">print_non_pure</span> <span class="o">=</span> <span class="n">print_non_pure</span>
         <span class="n">_logging</span><span class="o">.</span><span class="n">set_logging_level</span><span class="p">(</span><span class="n">spec_cfg</span><span class="o">.</span><span class="n">log_level</span><span class="o">.</span><span class="n">lower</span><span class="p">())</span>
 
@@ -894,7 +905,7 @@
     <span class="k">if</span> <span class="n">cfg</span><span class="o">.</span><span class="n">arch</span> <span class="o">==</span> <span class="n">_qd_core</span><span class="o">.</span><span class="n">amdgpu</span> <span class="ow">and</span> <span class="n">get_os_name</span><span class="p">()</span> <span class="o">==</span> <span class="s2">"win"</span><span class="p">:</span>
         <span class="n">_logging</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span><span class="s2">"AMDGPU support on Windows is experimental and may not work as expected."</span><span class="p">)</span>
 
-    <span class="n">_check_ir_load_envs_against_caching</span><span class="p">(</span><span class="n">cfg</span><span class="p">,</span> <span class="n">src_ll_cache</span><span class="p">)</span>
+    <span class="n">_check_ir_load_envs_against_caching</span><span class="p">(</span><span class="n">cfg</span><span class="p">,</span> <span class="n">src_keyed_cache</span><span class="p">)</span>
 
     <span class="k">if</span> <span class="n">_test_mode</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">spec_cfg</span>

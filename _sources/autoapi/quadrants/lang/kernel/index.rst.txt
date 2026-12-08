@@ -159,8 +159,8 @@ Module Contents
 
 
 
-   .. py:attribute:: src_ll_cache_observations
-      :type:  quadrants.lang._kernel_types.SrcLlCacheObservations
+   .. py:attribute:: src_keyed_cache_observations
+      :type:  quadrants.lang._kernel_types.SrcKeyedCacheObservations
 
 
    .. py:attribute:: fe_ll_cache_observations
