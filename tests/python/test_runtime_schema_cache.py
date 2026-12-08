@@ -2,12 +2,13 @@ import gc
 import typing
 import weakref
 from dataclasses import dataclass
+from unittest.mock import Mock
 
 import numpy as np
 import pytest
 
 import quadrants as qd
-from quadrants.lang._runtime_typing import specialization_signatures
+from quadrants.lang._runtime_typing import dataclass_schemas, specialization_signatures
 from quadrants.lang._runtime_typing.dataclass_schemas import (
     _schema_by_dataclass_instance_then_compiler_settings_and_ancestor_path,
     cached_infer_dataclass_schema,
@@ -308,3 +309,100 @@ def test_in_memory_schema_cache_respects_reinitialized_numeric_defaults() -> Non
     qd.init(arch=qd.cpu, default_fp=qd.f64)
     assert read(state) == state.value
     assert len(read._primal._materialized_kernels) == 1
+
+
+@pytest.mark.parametrize("frozen", [False, True])
+@test_utils.test(arch=qd.cpu)
+def test_unchanged_dataclasses_reuse_schema(frozen: bool) -> None:
+    """Check that repeated calls with unchanged frozen or mutable dataclasses reuse the same schema object."""
+
+    @dataclass(frozen=frozen)
+    class State:
+        value: object
+
+    @qd.data_oriented
+    class Container:
+        def __init__(self, state: State) -> None:
+            self.state = state
+
+    @qd.kernel
+    def read(container: qd.Template) -> qd.f32:
+        return container.state.value
+
+    state = State(3)
+    container = Container(state)
+    assert read(container) == 3
+    [(index, path, schema)] = read._primal._current_launch.outer_dataclass_schemas_in_data_oriented_args
+    assert (index, path) == (0, ("state",))
+    assert read(container) == 3
+    [(next_index, next_path, next_schema)] = read._primal._current_launch.outer_dataclass_schemas_in_data_oriented_args
+    assert (next_index, next_path) == (index, path)
+    assert next_schema is schema
+
+
+@test_utils.test(arch=qd.cpu)
+def test_mutable_dataclass_type_changes_select_matching_schema() -> None:
+    """Check that changing a mutable member from int to float selects a different schema, and changing it back to int
+    reuses the original schema object.
+    """
+
+    @dataclass
+    class State:
+        value: object
+
+    @qd.data_oriented
+    class Container:
+        def __init__(self, state: State) -> None:
+            self.state = state
+
+    @qd.kernel
+    def read(container: qd.Template) -> qd.f32:
+        return container.state.value
+
+    state = State(3)
+    container = Container(state)
+    assert read(container) == 3
+    [(_, _, integer_schema)] = read._primal._current_launch.outer_dataclass_schemas_in_data_oriented_args
+    state.value = 4.5
+    assert read(container) == 4.5
+    [(_, _, float_schema)] = read._primal._current_launch.outer_dataclass_schemas_in_data_oriented_args
+    assert float_schema is not integer_schema
+    state.value = 7
+    assert read(container) == 7
+    [(_, _, restored_schema)] = read._primal._current_launch.outer_dataclass_schemas_in_data_oriented_args
+    assert restored_schema is integer_schema
+
+
+@pytest.mark.parametrize("frozen", [False, True])
+@test_utils.test(arch=qd.cpu)
+def test_frozen_dataclasses_skip_repeated_member_type_inference(frozen: bool, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Check that a second call with unchanged values skips member-type inference for frozen dataclasses but repeats
+    it for mutable dataclasses.
+    """
+
+    @dataclass(frozen=frozen)
+    class State:
+        value: object
+
+    @qd.data_oriented
+    class Container:
+        def __init__(self, state: State) -> None:
+            self.state = state
+
+    @qd.kernel
+    def read(container: qd.Template) -> qd.f32:
+        return container.state.value
+
+    infer_member_type = Mock(wraps=dataclass_schemas.infer_member_type)
+    monkeypatch.setattr(dataclass_schemas, "infer_member_type", infer_member_type)
+    state = State(3)
+    container = Container(state)
+    assert read(container) == 3
+    assert any(call.args[0] is state.value for call in infer_member_type.call_args_list)
+
+    infer_member_type.reset_mock()
+    assert read(container) == 3
+    if frozen:
+        infer_member_type.assert_not_called()
+    else:
+        assert any(call.args[0] is state.value for call in infer_member_type.call_args_list)
