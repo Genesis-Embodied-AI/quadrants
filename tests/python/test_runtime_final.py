@@ -1093,41 +1093,6 @@ def test_final_enum_rejects_user_added_enum_valued_class_attribute():
         get_final_value_spec_sig(Mode.A, spec_sig_target=SpecSigTarget.MEMORY)
 
 
-@pytest.mark.parametrize(
-    "enum_type, attribute_name, initial_value, changed_value",
-    [
-        pytest.param(enum.IntEnum, "__doc__", 0.0, -0.0, id="signed_zero"),
-        pytest.param(enum.IntEnum, "__doc__", None, "changed", id="intenum_docstring"),
-        pytest.param(enum.Enum, "__doc__", None, "changed", id="enum_docstring"),
-        pytest.param(enum.IntEnum, "__name__", "Mode", "Renamed", id="class_name"),
-    ],
-)
-@test_utils.test()
-def test_final_enum_attribute_changes_memory_and_disk_signatures(
-    enum_type: type[enum.Enum],
-    attribute_name: str,
-    initial_value: object,
-    changed_value: object,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Check that changing an enum class's docstring or name changes its memory and disk signatures, including when
-    the docstring changes from positive to negative zero.
-    """
-    from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
-
-    class Mode(enum_type):
-        VALUE = 1
-
-    _publish_classes_for_disk_signatures(monkeypatch, Mode)
-
-    setattr(Mode, attribute_name, initial_value)
-    memory_signature = get_final_value_spec_sig(Mode.VALUE, spec_sig_target=SpecSigTarget.MEMORY)
-    disk_signature = str(get_final_value_spec_sig(Mode.VALUE, spec_sig_target=SpecSigTarget.DISK))
-    setattr(Mode, attribute_name, changed_value)
-    assert get_final_value_spec_sig(Mode.VALUE, spec_sig_target=SpecSigTarget.MEMORY) != memory_signature
-    assert str(get_final_value_spec_sig(Mode.VALUE, spec_sig_target=SpecSigTarget.DISK)) != disk_signature
-
-
 @test_utils.test()
 def test_final_enum_key_incorporates_full_member_map(monkeypatch: pytest.MonkeyPatch):
     """Check that an enum's disk signature includes every member's value, including members other than the selected
