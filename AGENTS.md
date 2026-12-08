@@ -54,3 +54,19 @@ Method names must start with a verb in the imperative, such as `get`, `create`, 
 Event callbacks may start with `on_` (including private names such as `_on_reset`). Names required by a base class, protocol, framework, or Python special method are also exempt from the imperative-verb requirement.
 
 Prefer explicit names over short names or abbreviations. For example, use `validate_and_get_final_field_names` rather than `final_field_names` when the method both validates fields and returns their names.
+
+## Describe what each test checks
+
+Give each test a concise docstring stating the concrete behavior it checks. Write it like the opening sentence of an answer to "What does this test check?", usually starting with "Check that..." or "Check...".
+
+- Describe the relevant input or situation and the expected result.
+- Match the actual assertions. A test that builds a disk signature does not necessarily test saving or loading a disk cache.
+- Prefer observable behavior over implementation details, unless the test specifically checks an internal mechanism.
+- Avoid historical explanations, vague terms, and simply restating the function name.
+- Add further sentences only when needed to explain distinct cases or an important limitation.
+
+Example:
+
+```python
+"""Check that an unused unsupported dataclass member does not prevent disk-cache reuse."""
+```
