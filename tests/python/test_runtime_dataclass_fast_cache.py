@@ -11,7 +11,7 @@ from tests.helpers import test_utils
 
 
 @test_utils.test()
-def test_frozen_tensor_reuses_metadata_in_both_kernels(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_two_kernels_skip_repeated_type_inference_for_frozen_dataclass(monkeypatch: pytest.MonkeyPatch) -> None:
     """Check that two kernels skip repeated argument-type inference for the same frozen dataclass while reading updated
     array contents.
     """
