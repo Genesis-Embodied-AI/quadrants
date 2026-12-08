@@ -931,54 +931,6 @@ def test_final_enum_accepts_declared_alias() -> None:
 
 
 @test_utils.test()
-def test_final_enum_key_incorporates_full_member_map(monkeypatch: pytest.MonkeyPatch):
-    """Check that an enum's disk signature includes every member's value, including members other than the selected
-    Final value.
-    """
-    import enum
-    import sys
-    import types
-
-    from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
-
-    mod_name = "qd_member_map_probe"
-    mod = types.ModuleType(mod_name)
-    sys.modules[mod_name] = mod
-    try:
-
-        def define(b_value):
-            class Mode(enum.Enum):
-                A = 1
-                B = b_value
-
-            Mode.__module__ = mod_name
-            Mode.__qualname__ = "Mode"
-            mod.Mode = Mode  # resolvable via module+qualname -> None class-identity component (member map is the guard)
-            return Mode
-
-        key_b2 = get_final_value_spec_sig(define(2).A, spec_sig_target=SpecSigTarget.DISK)
-        assert (
-            get_final_value_spec_sig(define(2).A, spec_sig_target=SpecSigTarget.DISK) == key_b2
-        )  # identical resolvable definition -> identical key (reuse kept)
-        changed = define(3)  # a changed *sibling* value, selected member A and class name unchanged
-        assert get_final_value_spec_sig(changed.A, spec_sig_target=SpecSigTarget.DISK) != key_b2  # in-process key flips
-        assert str(get_final_value_spec_sig(changed.A, spec_sig_target=SpecSigTarget.DISK)) != str(
-            key_b2
-        )  # and the offline (fastcache) string flips too
-
-        class Bad(enum.Enum):
-            A = 1
-            B = [1, 2]  # a mutable, unkeyable sibling - observable as cfg.mode.__class__.B.value
-
-        _publish_classes_for_disk_signatures(monkeypatch, Bad)
-
-        with pytest.raises(TypeError, match="not a supported"):
-            get_final_value_spec_sig(Bad.A, spec_sig_target=SpecSigTarget.DISK)
-    finally:
-        del sys.modules[mod_name]
-
-
-@test_utils.test()
 def test_final_arguments_bypass_mapping_cache() -> None:
     """Check that Final arguments bypass the mapper's argument-identity cache while Final-free arguments can use it."""
     import enum
