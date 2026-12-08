@@ -1,4 +1,5 @@
 import enum
+import importlib
 import os
 import subprocess
 import sys
@@ -438,6 +439,55 @@ def test_final_enum_fastcache_requires_module_scope(tmp_path: Path, module_scope
             final_enum_fastcache_requires_module_scope_child,
             FinalEnumFastcacheRequiresModuleScopeArgs(
                 module_scope=module_scope, expect_hit=module_scope and expect_hit
+            ),
+        )
+
+
+class ChangingEnumToIntEnumInvalidatesFastcacheArgs(_FastcacheArgs):
+    module_directory: str
+    is_int_enum: bool
+    expect_hit: bool
+
+
+def changing_enum_to_intenum_invalidates_fastcache_child(
+    args: ChangingEnumToIntEnumInvalidatesFastcacheArgs,
+) -> None:
+    sys.path.insert(0, args.module_directory)
+    module = importlib.import_module("final_enum_kind_probe")
+
+    @dataclass(frozen=True)
+    class State:
+        mode: Final[object]
+
+    @qd.kernel(fastcache=True)
+    def matches_integer(state: qd.RuntimeTyped) -> qd.i32:
+        if qd.static(state.mode == 1):
+            return 1
+        else:
+            return 0
+
+    assert matches_integer(State(module.Mode.A)) == int(args.is_int_enum)
+    observations = matches_integer._primal.src_ll_cache_observations
+    assert observations.cache_key_generated, observations
+    assert observations.cache_loaded == args.expect_hit, observations
+    assert observations.cache_loaded or observations.cache_stored, observations
+
+
+@test_utils.test(arch=qd.cpu)
+def test_changing_enum_to_intenum_invalidates_fastcache(tmp_path: Path) -> None:
+    """Check that changing Mode from Enum to IntEnum between processes invalidates fastcache and changes its
+    comparison with an integer. The class name, member names and member values stay the same.
+    """
+    module_directory = tmp_path / "module"
+    module_directory.mkdir()
+    module_file = module_directory / "final_enum_kind_probe.py"
+    for base, expect_hit in (("Enum", False), ("IntEnum", False), ("IntEnum", True)):
+        module_file.write_text(f"import enum\n\nclass Mode(enum.{base}):\n    A = 1\n    B = 2\n")
+        _check_fastcache_in_fresh_process(
+            tmp_path / "cache",
+            changing_enum_to_intenum_invalidates_fastcache_child,
+            ChangingEnumToIntEnumInvalidatesFastcacheArgs(
+                module_directory=str(module_directory), is_int_enum=base == "IntEnum", expect_hit=expect_hit
             ),
         )
 

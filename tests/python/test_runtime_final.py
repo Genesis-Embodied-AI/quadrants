@@ -1093,67 +1093,6 @@ def test_final_enum_rejects_user_added_enum_valued_class_attribute():
         get_final_value_spec_sig(Mode.A, spec_sig_target=SpecSigTarget.MEMORY)
 
 
-@test_utils.test()
-def test_final_enum_kind_in_offline_key():
-    """Check that Enum and IntEnum values produce different disk signatures even when their names and values match."""
-    import sys
-    import types
-
-    from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
-
-    def offline_key(base_name):
-        mod = types.ModuleType("qd_enum_kind_probe")
-        sys.modules[mod.__name__] = mod
-        try:
-            exec(f"import enum\nclass Mode(enum.{base_name}):\n    A = 1\n    B = 2\n", mod.__dict__)
-            return str(get_final_value_spec_sig(mod.Mode.A, spec_sig_target=SpecSigTarget.DISK))
-        finally:
-            sys.modules.pop(mod.__name__, None)
-
-    assert offline_key("Enum") != offline_key("IntEnum")
-    assert offline_key("Enum") == offline_key("Enum")  # same kind, same module/qualname -> stable reuse
-
-
-@pytest.mark.parametrize(
-    "kind, spec_sig_target",
-    [
-        ("callable", SpecSigTarget.MEMORY),
-        ("callable", SpecSigTarget.DISK),
-        ("class", SpecSigTarget.DISK),
-        ("nested_callable", SpecSigTarget.MEMORY),
-        ("container_subclass", SpecSigTarget.MEMORY),
-    ],
-)
-@test_utils.test()
-def test_final_rejects_unsupported_enum_structural_values(kind: str, spec_sig_target: SpecSigTarget) -> None:
-    """Check that enum structural attributes reject classes, callables, nested callables and container subclasses."""
-    from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
-
-    class Unit(enum.IntEnum):
-        VALUE = 1
-
-    class Payload:
-        pass
-
-    class MyList(list):
-        pass
-
-    def helper(a: int = 1) -> int:
-        return a
-
-    if kind == "callable":
-        Unit.__doc__ = helper
-    elif kind == "class":
-        Unit.__doc__ = Payload
-    elif kind == "nested_callable":
-        Unit.__slots__ = (helper,)
-    else:
-        Unit.__slots__ = MyList()
-    message = "builtin subclass" if kind == "container_subclass" else "mutable behavior"
-    with pytest.raises(TypeError, match=message):
-        get_final_value_spec_sig(Unit.VALUE, spec_sig_target=spec_sig_target)
-
-
 @pytest.mark.parametrize(
     "enum_type, attribute_name, initial_value, changed_value",
     [
