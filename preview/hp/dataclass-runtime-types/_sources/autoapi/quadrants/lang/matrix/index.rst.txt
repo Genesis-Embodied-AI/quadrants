@@ -31,7 +31,7 @@ Module Contents
 
    Note: in quadrants a matrix is strictly two-dimensional and only stores scalars.
 
-   Subclasses must preserve the shape and recorded ``dtype`` when element values change.
+   Subclasses must preserve the shape and recorded `dtype` when element values change.
 
    :param arr: the initial values of a matrix.
    :type arr: Union[list, tuple, np.ndarray]
@@ -632,7 +632,7 @@ Module Contents
 
    A vector of scalar elements.
 
-   Subclasses must preserve the shape and recorded ``dtype`` when element values change.
+   Subclasses must preserve the shape and recorded `dtype` when element values change.
 
 
    .. py:method:: get_shape()
