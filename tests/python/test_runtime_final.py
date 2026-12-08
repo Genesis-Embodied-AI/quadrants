@@ -931,8 +931,10 @@ def test_final_enum_accepts_declared_alias() -> None:
 
 
 @test_utils.test()
-def test_final_arguments_bypass_mapping_cache() -> None:
-    """Check that Final arguments bypass the mapper's argument-identity cache while Final-free arguments can use it."""
+def test_final_arguments_bypass_cache_keyed_by_argument_id_tuple() -> None:
+    """Check that arguments containing Final fields bypass the cache keyed by the tuple of argument IDs, while
+    arguments without Final fields populate it. This test does not check the schema caches.
+    """
     import enum
     from typing import Final
 
