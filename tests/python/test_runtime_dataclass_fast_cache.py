@@ -296,7 +296,7 @@ def test_final_field_value_is_part_of_offline_fastcache_key(tmp_path: Path):
 
 
 @test_utils.test()
-def test_final_str_field_does_not_disable_offline_fastcache():
+def test_final_string_values_produce_distinct_disk_cache_keys():
     """Check that Final strings produce disk signatures that match for equal strings and differ for unequal strings."""
     from typing import Final
 
