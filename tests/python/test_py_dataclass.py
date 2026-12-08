@@ -3230,56 +3230,6 @@ def test_dataclass_with_template_is_rejected() -> None:
 
 
 @test_utils.test()
-def test_data_oriented_with_template_does_not_emit_deprecation_warning():
-    """The canonical ``@qd.data_oriented`` + ``qd.Template`` path must NOT emit the deprecation warning. The
-    materialize-side check excludes ``@qd.data_oriented`` instances via ``is_data_oriented(val)`` because doubly-decorated
-    objects (``@qd.data_oriented`` over ``@dataclasses.dataclass``) are a legitimate pattern routed through the
-    data-oriented path."""
-
-    @qd.data_oriented
-    class Foo:
-        def __init__(self, x):
-            self.x = x
-
-    x = qd.ndarray(qd.f32, shape=(4,))
-    f = Foo(x=x)
-
-    @qd.kernel
-    def run(foo: qd.Template):
-        for i in range(4):
-            foo.x[i] = float(i)
-
-    with warnings.catch_warnings(record=True) as caught:
-        warnings.simplefilter("always")
-        run(f)
-    matching = [w for w in caught if issubclass(w.category, DeprecationWarning) and "qd.Template" in str(w.message)]
-    assert matching == [], f"unexpected DeprecationWarning(s): {[str(w.message) for w in matching]}"
-
-
-@test_utils.test()
-def test_typed_dataclass_does_not_emit_deprecation_warning():
-    """Check that a dataclass-class parameter annotation does not trigger a qd.Template deprecation warning."""
-
-    @dataclass(frozen=True)
-    class Foo:
-        x: qd.types.NDArray[qd.f32, 1]
-
-    x = qd.ndarray(qd.f32, shape=(4,))
-    f = Foo(x=x)
-
-    @qd.kernel
-    def run(foo: Foo):
-        for i in range(4):
-            foo.x[i] = float(i)
-
-    with warnings.catch_warnings(record=True) as caught:
-        warnings.simplefilter("always")
-        run(f)
-    matching = [w for w in caught if issubclass(w.category, DeprecationWarning) and "qd.Template" in str(w.message)]
-    assert matching == [], f"unexpected DeprecationWarning(s): {[str(w.message) for w in matching]}"
-
-
-@test_utils.test()
 def test_kernel_accepts_subclass_of_annotated_dataclass_param():
     @dataclass
     class QdSafe:

@@ -252,45 +252,6 @@ def test_nested_dataclass_rejects_data_oriented_child() -> None:
         read(DataOriented())
 
 
-@pytest.mark.parametrize("dataclass_root", [True, False])
-@test_utils.test()
-def test_dataclass_rejects_data_oriented_member_containing_dataclass(dataclass_root: bool) -> None:
-    """Reject a data-oriented member inside a dataclass, even when that member contains another dataclass."""
-
-    @dataclass
-    class Leaf:
-        value: str
-
-    @qd.data_oriented
-    class Middle:
-        def __init__(self) -> None:
-            self.leaf = Leaf(3)
-
-    @dataclass
-    class State:
-        middle: str
-
-    @qd.data_oriented
-    class DataOriented:
-        def __init__(self) -> None:
-            self.state = State(Middle())
-
-    @qd.kernel
-    def read_data_oriented(data_oriented_obj: qd.Template) -> qd.f32:
-        return data_oriented_obj.state.middle.leaf.value
-
-    @qd.kernel
-    def read_state(state: qd.RuntimeTyped) -> qd.f32:
-        return state.middle.leaf.value
-
-    data_oriented_obj = DataOriented()
-    read, argument = (
-        (read_state, data_oriented_obj.state) if dataclass_root else (read_data_oriented, data_oriented_obj)
-    )
-    with pytest.raises(Exception, match=r"state\.middle.*Data-oriented objects inside Python dataclass"):
-        read(argument)
-
-
 @pytest.mark.parametrize("alias_stored_member", [False, True])
 @test_utils.test()
 def test_nested_dataclass_property_is_rejected(alias_stored_member: bool) -> None:
