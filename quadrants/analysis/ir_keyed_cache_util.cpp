@@ -67,8 +67,8 @@ static std::vector<std::uint8_t> serialize_compile_config_for_ir_keyed_cache(con
     // at 64 (see kAmdgpuWaveSize in rhi/arch.h); this serialization path future-proofs the cache against any later
     // toggle. SPIR-V (Vulkan / Metal) returns ``0`` here — the device-probed ``DeviceCapability::spirv_subgroup_size``
     // is part of ``DeviceCapabilityConfig::devcaps`` and gets mixed into the key via
-    // ``serialize_device_caps_for_ir_keyed_cache`` below, so wave32 vs wave64 SPIR-V devices already get distinct cache
-    // entries without needing to plumb the value through here.
+    // `serialize_device_caps` below, so wave32 vs wave64 SPIR-V devices already get distinct cache entries without
+    // needing to plumb the value through here.
     serializer(subgroup_size(config.arch));
   }
   serializer(config.ad_stack_experimental_enabled);
@@ -91,7 +91,7 @@ static std::vector<std::uint8_t> serialize_compile_config_for_ir_keyed_cache(con
   return serializer.data;
 }
 
-static std::vector<std::uint8_t> serialize_device_caps_for_ir_keyed_cache(const DeviceCapabilityConfig &caps) {
+static std::vector<std::uint8_t> serialize_device_caps(const DeviceCapabilityConfig &caps) {
   BinaryOutputSerializer serializer;
   serializer.initialize();
   serializer(caps.devcaps);
@@ -183,7 +183,7 @@ std::string get_ir_keyed_cache_key(const CompileConfig &config, const DeviceCapa
   }
 
   auto compile_config_key = serialize_compile_config_for_ir_keyed_cache(config);
-  auto device_caps_key = serialize_device_caps_for_ir_keyed_cache(caps);
+  auto device_caps_key = serialize_device_caps(caps);
   std::string autodiff_mode = std::to_string(static_cast<std::size_t>(kernel->autodiff_mode));
   picosha2::hash256_one_by_one hasher;
   hasher.process(compile_config_key.begin(), compile_config_key.end());
@@ -199,8 +199,8 @@ std::string get_ir_keyed_cache_key(const CompileConfig &config, const DeviceCapa
   return res;
 }
 
-std::string get_ir_keyed_cache_key_of_device_caps(const DeviceCapabilityConfig &caps) {
-  auto device_caps_key = serialize_device_caps_for_ir_keyed_cache(caps);
+std::string get_device_caps_disk_spec_sig(const DeviceCapabilityConfig &caps) {
+  auto device_caps_key = serialize_device_caps(caps);
   picosha2::hash256_one_by_one hasher;
   hasher.process(device_caps_key.begin(), device_caps_key.end());
   hasher.finish();

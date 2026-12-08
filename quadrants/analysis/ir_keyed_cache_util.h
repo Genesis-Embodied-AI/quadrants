@@ -18,7 +18,7 @@ std::string get_ir_keyed_cache_key(const CompileConfig &config, const DeviceCapa
 // Stable hex fingerprint of the device capabilities alone, using the same serialization that feeds
 // get_ir_keyed_cache_key. Exposed to the Python fast-cache so its checksum can distinguish devices whose caps change
 // the generated code (e.g. SPIR-V int64 / atomics families), matching the caps-awareness of the native cache.
-std::string get_ir_keyed_cache_key_of_device_caps(const DeviceCapabilityConfig &caps);
+std::string get_device_caps_disk_spec_sig(const DeviceCapabilityConfig &caps);
 void gen_ir_keyed_cache_key(IRNode *ast, std::ostream *os);
 
 }  // namespace quadrants::lang
