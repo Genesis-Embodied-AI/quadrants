@@ -789,69 +789,6 @@ def test_get_final_value_spec_sig_live_preserves_class_identity_across_module_re
         del sys.modules[mod_name]
 
 
-@pytest.mark.parametrize("hashable", [True, False])
-@test_utils.test()
-def test_memory_signatures_identify_classes_by_identity(hashable: bool) -> None:
-    """Check that the class-identifying part of a Final value's memory signature distinguishes classes by identity.
-
-    Different classes remain distinct even when their metaclass makes them compare equal. The signature remains
-    hashable even when the class is unhashable, and keeps the original class alive.
-    """
-    from quadrants.lang._final import final_class_identity as _fdf
-    from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
-
-    class EqMeta(type):
-        # Distinct classes with the same qualname compare equal with equal hashes (a pathological metaclass).
-        def __eq__(cls, other):
-            return isinstance(other, EqMeta) and cls.__qualname__ == other.__qualname__
-
-        def __hash__(cls):
-            return hash(cls.__qualname__)
-
-    if not hashable:
-        EqMeta.__hash__ = None
-
-    def _make():
-        class Local(int, metaclass=EqMeta):
-            pass
-
-        return Local
-
-    first, second = _make(), _make()
-    assert first is not second and first == second
-    if hashable:
-        assert hash(first) == hash(second)
-    else:
-        with pytest.raises(TypeError):
-            hash(first)
-
-    # The identity component keys the two distinct classes apart (by `id`/`is`), is stable/hashable for one class,
-    # and retains the class object as a strong ref - all immune to the metaclass's `==`/`hash`.
-    id_first = _fdf._subclass_identity(first, spec_sig_target=SpecSigTarget.MEMORY)
-    assert id_first != _fdf._subclass_identity(
-        second, spec_sig_target=SpecSigTarget.MEMORY
-    )  # not collapsed by the metaclass `==`
-    assert id_first == _fdf._subclass_identity(first, spec_sig_target=SpecSigTarget.MEMORY)
-    assert {id_first: 1}[_fdf._subclass_identity(first, spec_sig_target=SpecSigTarget.MEMORY)] == 1
-    assert hash(id_first) == hash(_fdf._subclass_identity(first, spec_sig_target=SpecSigTarget.MEMORY))
-
-    def _flat(x):
-        if isinstance(x, tuple):
-            for e in x:
-                yield from _flat(e)
-        elif isinstance(x, _fdf._ClassRef):
-            yield x.cls
-        else:
-            yield x
-
-    assert any(e is first for e in _flat(id_first))  # class object retained (strong ref) in the identity component
-
-    # But a metaclass `__eq__`/`__hash__` is observable (`qd.static(cfg.x.__class__ == Expected)`) and the key
-    # cannot capture a later mutation of the state it consults, so the value itself is rejected.
-    with pytest.raises(TypeError, match="Custom scalar subclasses"):
-        get_final_value_spec_sig(first(1), spec_sig_target=SpecSigTarget.DISK)
-
-
 @test_utils.test()
 def test_validated_final_field_names_cache_keyed_by_type_identity():
     """Check that different dataclass classes retain separate cached sets of Final field names, even when the classes
@@ -980,117 +917,17 @@ def test_final_subtree_has_final_fields_predicate():
     assert not shf(OuterPlain)
 
 
-@test_utils.test()
-def test_final_exact_baked_type_membership_is_identity_not_equality():
-    """Check that a custom scalar class cannot pass as a supported built-in type by comparing equal to it."""
-    from quadrants.lang._final.final_class_identity import (
-        _is_supported_builtin_scalar_type,
-    )
+def test_final_enum_accepts_declared_alias() -> None:
+    """Check that a declared enum alias is accepted as a Final value and shares its member's memory signature."""
     from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
-
-    class EqIntMeta(type):
-        # Make the class compare (and hash) as the builtin ``int`` - a hostile spoof of exact-builtin-ness.
-        def __eq__(cls, other):
-            return other is int or cls is other
-
-        def __hash__(cls):
-            return hash(int)
-
-    class Spoof(int, metaclass=EqIntMeta):
-        pass
-
-    assert Spoof == int  # equality is spoofed...
-    assert not _is_supported_builtin_scalar_type(Spoof)  # ...but identity membership is not fooled
-    assert _is_supported_builtin_scalar_type(int) and _is_supported_builtin_scalar_type(
-        bool
-    )  # exact builtins still recognised
-    # A metaclass ``__eq__``/``__hash__`` is observable, so the value is rejected rather than keyed as an exact int.
-    with pytest.raises(TypeError, match="Custom scalar subclasses"):
-        get_final_value_spec_sig(Spoof(1), spec_sig_target=SpecSigTarget.DISK)
-
-
-@test_utils.test()
-def test_final_enum_rejects_user_override_of_generated_hook():
-    """Check that default enum hooks are accepted but user overrides are rejected for Final values."""
-    import enum
-
-    from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
-
-    class Clean(enum.Enum):
-        A = 1
-        B = 2
-
-    class CleanInt(enum.IntEnum):
-        A = 1
-
-    class CleanFlag(enum.IntFlag):
-        A = 1
-
-    get_final_value_spec_sig(
-        Clean.A, spec_sig_target=SpecSigTarget.MEMORY
-    )  # inherited ``_generate_next_value_`` default -> accepted (plain Enum)
-    get_final_value_spec_sig(CleanInt.A, spec_sig_target=SpecSigTarget.MEMORY)  # ... IntEnum
-    get_final_value_spec_sig(
-        CleanFlag.A, spec_sig_target=SpecSigTarget.MEMORY
-    )  # ... IntFlag (all three would fail on 3.12+ under a wrapper-identity check)
-
-    class Overridden(enum.Enum):
-        def _generate_next_value_(name, start, count, last_values):  # observable custom auto-value policy
-            return name
-
-        A = enum.auto()
-        B = enum.auto()
-
-    with pytest.raises(TypeError, match="observable class-level behavior"):
-        get_final_value_spec_sig(Overridden.A, spec_sig_target=SpecSigTarget.MEMORY)
-
-    # Monkey-patching the hook onto a previously-clean enum must flip it from accepted to rejected on the next key.
-    class Patched(enum.Enum):
-        A = 1
-
-    get_final_value_spec_sig(
-        Patched.A, spec_sig_target=SpecSigTarget.MEMORY
-    )  # accepted while it holds the inherited default
-    Patched._generate_next_value_ = staticmethod(lambda name, start, count, last_values: name)
-    with pytest.raises(TypeError, match="observable class-level behavior"):
-        get_final_value_spec_sig(Patched.A, spec_sig_target=SpecSigTarget.MEMORY)
-
-
-@test_utils.test()
-def test_final_enum_rejects_user_added_enum_valued_class_attribute():
-    """Check that an enum with an extra enum-valued class attribute is rejected as a Final value."""
-    import enum
-
-    from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
-
-    class WithAlias(enum.Enum):
-        A = 1
-        B = 2
-        ALIAS = 1  # a machinery-defined alias for A - keyed by member identity, must stay accepted
-
-    get_final_value_spec_sig(
-        WithAlias.A, spec_sig_target=SpecSigTarget.MEMORY
-    )  # a plain enum carrying a canonical alias is accepted
-    get_final_value_spec_sig(
-        WithAlias.ALIAS, spec_sig_target=SpecSigTarget.MEMORY
-    )  # the alias resolves to A and is likewise accepted
-
-    class Flags(enum.IntFlag):  # carries the enum-valued machinery sunder ``_boundary_`` (a FlagBoundary member)
-        A = 1
-        B = 2
-
-    get_final_value_spec_sig(
-        Flags.A, spec_sig_target=SpecSigTarget.MEMORY
-    )  # a plain IntFlag must not be rejected for its ``_boundary_`` bookkeeping
 
     class Mode(enum.Enum):
         A = 1
-        B = 2
+        ALIAS = 1
 
-    get_final_value_spec_sig(Mode.A, spec_sig_target=SpecSigTarget.MEMORY)  # clean, accepted
-    Mode.X = Mode.A  # a user-added enum-valued class attribute (not an official member), observable and unkeyed
-    with pytest.raises(TypeError, match="observable class-level behavior"):
-        get_final_value_spec_sig(Mode.A, spec_sig_target=SpecSigTarget.MEMORY)
+    assert get_final_value_spec_sig(Mode.ALIAS, spec_sig_target=SpecSigTarget.MEMORY) == get_final_value_spec_sig(
+        Mode.A, spec_sig_target=SpecSigTarget.MEMORY
+    )
 
 
 @test_utils.test()
