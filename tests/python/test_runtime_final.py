@@ -854,7 +854,9 @@ def test_memory_signatures_identify_classes_by_identity(hashable: bool) -> None:
 
 @test_utils.test()
 def test_validated_final_field_names_cache_keyed_by_type_identity():
-    """Check that equal-comparing dataclass classes retain separate cached Final field names."""
+    """Check that different dataclass classes retain separate cached sets of Final field names, even when the classes
+    compare equal.
+    """
     import dataclasses as dcs
     from typing import Final
 
