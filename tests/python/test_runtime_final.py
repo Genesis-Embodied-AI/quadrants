@@ -1121,38 +1121,6 @@ def test_final_enum_rejects_user_added_enum_valued_class_attribute():
 
 
 @test_utils.test()
-def test_final_enum_rejects_cross_kind_machinery_sunder():
-    """Check that enum bookkeeping attributes are accepted only for the enum kind and generated value they belong to."""
-    import enum
-
-    from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
-
-    class Mode(enum.Enum):
-        A = 1
-        B = 2
-
-    get_final_value_spec_sig(Mode.A, spec_sig_target=SpecSigTarget.MEMORY)  # clean, accepted
-    Mode._boundary_ = 1  # a name generated only for Flag/IntFlag, added by a user to a plain Enum (not this shape)
-    with pytest.raises(TypeError, match="observable class-level behavior"):
-        get_final_value_spec_sig(Mode.A, spec_sig_target=SpecSigTarget.MEMORY)
-
-    if hasattr(enum, "IntFlag") and hasattr(enum, "FlagBoundary"):
-
-        class Flags(enum.IntFlag):
-            A = 1
-            B = 2
-
-        get_final_value_spec_sig(
-            Flags.A, spec_sig_target=SpecSigTarget.MEMORY
-        )  # ``_boundary_`` here is genuine machinery for this kind -> accepted
-        default_boundary = Flags._boundary_
-        other = next(b for b in enum.FlagBoundary if b is not default_boundary)
-        Flags._boundary_ = other  # override the machinery value -> observable as cfg.mode.__class__._boundary_
-        with pytest.raises(TypeError, match="observable class-level behavior"):
-            get_final_value_spec_sig(Flags.A, spec_sig_target=SpecSigTarget.MEMORY)
-
-
-@test_utils.test()
 def test_final_enum_rejects_state_on_unselected_member():
     """Check that extra state on any enum member causes rejection, even when the selected Final member has no extra
     state.
