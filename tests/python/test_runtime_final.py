@@ -541,9 +541,9 @@ def test_nested_final_field_recompiles_per_frozen_carrier_instance():
 
 
 @test_utils.test()
-def test_final_float_cached_specialization_signature_revalidated_after_reinit():
-    """Check that reinitializing with raise_on_templated_floats rejects a previously accepted config containing a Final
-    float.
+def test_reinit_with_float_restriction_rejects_previously_accepted_dataclass_argument() -> None:
+    """Check that enabling raise_on_templated_floats rejects a previously accepted dataclass argument containing a Final
+    float, and disabling it accepts the same argument again.
     """
     from typing import Final
 
