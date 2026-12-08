@@ -3394,7 +3394,7 @@ def test_offline_dataclass_repr_does_not_modify_instance() -> None:
 
 @test_utils.test()
 def test_subclass_extra_field_offline_fastcache_uses_runtime_schema() -> None:
-    """Runtime subclass fields are hashed when used and pruned when unused, regardless of base annotations."""
+    """Check disk specialization signatures for a dataclass subclass with an unsupported extra member."""
     from typing import Final
 
     from quadrants.lang._fast_caching.args_hasher import (
