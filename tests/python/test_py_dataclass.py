@@ -3236,6 +3236,8 @@ def test_data_oriented_with_template_does_not_emit_deprecation_warning():
 
 @test_utils.test()
 def test_typed_dataclass_does_not_emit_deprecation_warning():
+    """Check that a dataclass-class parameter annotation does not trigger a qd.Template deprecation warning."""
+
     @dataclass(frozen=True)
     class Foo:
         x: qd.types.NDArray[qd.f32, 1]
