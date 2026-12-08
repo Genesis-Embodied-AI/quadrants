@@ -1,5 +1,6 @@
 import dataclasses
 import enum
+import struct
 import sys
 import types
 import typing
@@ -542,46 +543,51 @@ def test_reinit_with_float_restriction_rejects_previously_accepted_dataclass_arg
     run(cfg)
 
 
-@test_utils.test()
-def test_get_final_value_spec_sig_distinguishes_signed_zero_and_nan_payloads():
-    """Check that Final-value disk signatures distinguish supported values and types, including signed zero and
-    different NaN bit patterns.
-    """
-    import math
-    import struct
-
+@pytest.mark.parametrize(
+    "first, second, expect_equal",
+    [
+        pytest.param(0.0, -0.0, False, id="signed-zero"),
+        pytest.param(float("nan"), -float("nan"), False, id="nan-sign"),
+        pytest.param(
+            float("nan"), struct.unpack("<d", struct.pack("<Q", 0x7FF8000000000ABC))[0], False, id="nan-payload"
+        ),
+        pytest.param(
+            -float("nan"),
+            struct.unpack("<d", struct.pack("<Q", 0x7FF8000000000ABC))[0],
+            False,
+            id="nan-sign-and-payload",
+        ),
+        pytest.param(1.0, struct.unpack("<Q", struct.pack("<d", 1.0))[0], False, id="float-versus-integer-bits"),
+        pytest.param(True, 1, False, id="bool-versus-int"),
+        pytest.param(7, "7", False, id="int-versus-string"),
+        pytest.param(1.5, 1.5, True, id="same-float"),
+        pytest.param(7, 7, True, id="same-int"),
+        pytest.param("abc", "abc", True, id="same-string"),
+        pytest.param(True, True, True, id="same-bool"),
+    ],
+)
+def test_final_scalar_disk_signatures(first: object, second: object, expect_equal: bool) -> None:
+    """Check that scalar disk signatures preserve types and float bits, while equal constants share a signature."""
     from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
 
-    # Signed zero: Python conflates these; the bit encoding must not.
-    assert 0.0 == -0.0 and hash(0.0) == hash(-0.0)
-    assert get_final_value_spec_sig(0.0, spec_sig_target=SpecSigTarget.DISK) != get_final_value_spec_sig(
-        -0.0, spec_sig_target=SpecSigTarget.DISK
-    )
+    first_signature = get_final_value_spec_sig(first, spec_sig_target=SpecSigTarget.DISK)
+    second_signature = get_final_value_spec_sig(second, spec_sig_target=SpecSigTarget.DISK)
+    assert (first_signature == second_signature) == expect_equal
 
-    # NaN sign/payload: ``str`` renders them all ``"nan"``; the bit encoding keeps them distinct.
-    payload_nan = struct.unpack("<d", struct.pack("<Q", 0x7FF8000000000ABC))[0]
-    nan_keys = {
-        get_final_value_spec_sig(math.nan, spec_sig_target=SpecSigTarget.DISK),
-        get_final_value_spec_sig(-math.nan, spec_sig_target=SpecSigTarget.DISK),
-        get_final_value_spec_sig(payload_nan, spec_sig_target=SpecSigTarget.DISK),
-    }
-    assert len(nan_keys) == 3, "distinct NaN bit patterns must produce distinct keys"
 
-    # Equal floats produce equal keys, so kernel reuse stays correct.
-    assert get_final_value_spec_sig(1.5, spec_sig_target=SpecSigTarget.DISK) == get_final_value_spec_sig(
-        1.5, spec_sig_target=SpecSigTarget.DISK
-    )
-
-    # A ``Final[float]`` field may legally receive an ``int`` at runtime, so the encoded float is tagged: its bits
-    # must not collide with a bare int equal to those bits (both bake different constants).
-    one_as_bits = struct.unpack("<Q", struct.pack("<d", 1.0))[0]  # == 4607182418800017408
-    assert get_final_value_spec_sig(1.0, spec_sig_target=SpecSigTarget.DISK) != get_final_value_spec_sig(
-        one_as_bits, spec_sig_target=SpecSigTarget.DISK
-    )
-
-    # ``IntEnum`` / ``StrEnum`` members are ``==`` (with equal hashes) to their bare scalar value and to same-valued
-    # members of other enum classes; keying on class + member identity must keep all of these distinct.
-    import enum
+@pytest.mark.parametrize(
+    "first_name, second_name, expect_equal",
+    [
+        pytest.param("mode_a", "integer", False, id="enum-versus-int"),
+        pytest.param("mode_a", "mode_b", False, id="different-enum-classes"),
+        pytest.param("mode_a", "mode_a", True, id="same-enum-member"),
+        pytest.param("read_write", "read_execute", False, id="different-flag-composites"),
+        pytest.param("read_write", "read_write", True, id="same-flag-composite"),
+    ],
+)
+def test_final_enum_disk_signatures(first_name: str, second_name: str, expect_equal: bool) -> None:
+    """Check that enum disk signatures distinguish classes, bare integers and flag values, and remain repeatable."""
+    from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
 
     class ModeA(enum.IntEnum):
         X = 0
@@ -589,120 +595,88 @@ def test_get_final_value_spec_sig_distinguishes_signed_zero_and_nan_payloads():
     class ModeB(enum.IntEnum):
         Y = 0
 
-    assert get_final_value_spec_sig(ModeA.X, spec_sig_target=SpecSigTarget.DISK) != get_final_value_spec_sig(
-        0, spec_sig_target=SpecSigTarget.DISK
-    )  # enum vs bare int
-    assert get_final_value_spec_sig(ModeA.X, spec_sig_target=SpecSigTarget.DISK) != get_final_value_spec_sig(
-        ModeB.Y, spec_sig_target=SpecSigTarget.DISK
-    )  # same value, different enum class
-    assert get_final_value_spec_sig(ModeA.X, spec_sig_target=SpecSigTarget.DISK) == get_final_value_spec_sig(
-        ModeA.X, spec_sig_target=SpecSigTarget.DISK
-    )  # same member is stable
-
-    # Unnamed ``IntFlag`` composites have ``name is None``, so distinct bitmasks must be kept apart by their value.
     class Perm(enum.IntFlag):
         R = 1
         W = 2
         X = 4
 
-    assert get_final_value_spec_sig(Perm.R | Perm.W, spec_sig_target=SpecSigTarget.DISK) != get_final_value_spec_sig(
-        Perm.R | Perm.X, spec_sig_target=SpecSigTarget.DISK
-    )  # values 3 vs 5 (name may be None)
-    assert get_final_value_spec_sig(Perm.R | Perm.W, spec_sig_target=SpecSigTarget.DISK) == get_final_value_spec_sig(
-        Perm.R | Perm.W, spec_sig_target=SpecSigTarget.DISK
-    )  # stable
+    values = {
+        "mode_a": ModeA.X,
+        "mode_b": ModeB.Y,
+        "integer": 0,
+        "read_write": Perm.R | Perm.W,
+        "read_execute": Perm.R | Perm.X,
+    }
+    first_signature = get_final_value_spec_sig(values[first_name], spec_sig_target=SpecSigTarget.DISK)
+    second_signature = get_final_value_spec_sig(values[second_name], spec_sig_target=SpecSigTarget.DISK)
+    assert (first_signature == second_signature) == expect_equal
 
-    # Inverting a flag member caches the value-derived ``_inverted_`` on the member (CPython >=3.11). That is enum
-    # bookkeeping, not user state, so a member that has been inverted anywhere must still be accepted and key the
-    # same as before the inversion.
-    key_before = get_final_value_spec_sig(Perm.R, spec_sig_target=SpecSigTarget.DISK)
-    _ = ~Perm.R  # populates ``Perm.R._inverted_`` on 3.11+
-    assert (
-        get_final_value_spec_sig(Perm.R, spec_sig_target=SpecSigTarget.DISK) == key_before
-    )  # not rejected, and the cache does not perturb the key
 
-    # Enum members follow the same rule: user-defined per-member state (attributes set in ``__init__``) is rejected,
-    # while plain members and unnamed ``IntFlag`` composites (name/value bookkeeping only) are accepted above.
+def test_final_flag_inversion_preserves_disk_signature() -> None:
+    """Check that IntFlag's cached inversion does not change a member's disk signature or make it unsupported."""
+    from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
+
+    class Perm(enum.IntFlag):
+        R = 1
+        W = 2
+        X = 4
+
+    signature = get_final_value_spec_sig(Perm.R, spec_sig_target=SpecSigTarget.DISK)
+    _ = ~Perm.R
+    assert get_final_value_spec_sig(Perm.R, spec_sig_target=SpecSigTarget.DISK) == signature
+
+
+@pytest.mark.parametrize("storage", ["attributes", "slots", "dunder_attribute"])
+def test_final_rejects_enum_member_state(storage: str) -> None:
+    """Check that enum members with user state are rejected, including slotted and dunder-named attributes."""
+    from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
+
     class StatefulMode(enum.Enum):
         A = (1, "m")
 
-        def __init__(self, code, unit):
+        def __init__(self, code: int, unit: str) -> None:
             self.code = code
             self.unit = unit
 
-    with pytest.raises(TypeError, match="user-defined per-member state"):
-        get_final_value_spec_sig(StatefulMode.A, spec_sig_target=SpecSigTarget.DISK)
-
-    # Per-member state stored in a ``__slots__`` slot never appears in ``__dict__``, so the rejection must inspect
-    # populated slots too (otherwise the slot stays observable by kernel code while the Final key ignores it).
     class SlottedMode(enum.Enum):
         __slots__ = ("unit",)
         A = 1
 
-        def __init__(self, _v):
+        def __init__(self, value: int) -> None:
             self.unit = "m"
 
-    assert not {k for k in vars(SlottedMode.A) if not (k.startswith("__") and k.endswith("__"))} - {
-        "_name_",
-        "_value_",
-        "_sort_order_",
-    }  # __dict__ carries only enum bookkeeping; the state lives in the ``unit`` slot
-    assert SlottedMode.A.unit == "m"
-    with pytest.raises(TypeError, match="user-defined per-member state"):
-        get_final_value_spec_sig(SlottedMode.A, spec_sig_target=SpecSigTarget.DISK)
-
-    # State stashed under a *dunder-looking* name is still observable (``cfg.mode.__unit__``), so the allowlist is
-    # exact rather than "skip every dunder" - only the known enum bookkeeping dunders (e.g. ``__objclass__``) pass.
     class DunderStateMode(enum.Enum):
         A = 1
 
-        def __init__(self, _v):
+        def __init__(self, value: int) -> None:
             self.__unit__ = "m"
 
-    assert DunderStateMode.A.__unit__ == "m"  # a genuine dunder-named per-member attribute
+    members = {"attributes": StatefulMode.A, "slots": SlottedMode.A, "dunder_attribute": DunderStateMode.A}
     with pytest.raises(TypeError, match="user-defined per-member state"):
-        get_final_value_spec_sig(DunderStateMode.A, spec_sig_target=SpecSigTarget.DISK)
+        get_final_value_spec_sig(members[storage], spec_sig_target=SpecSigTarget.DISK)
 
-    # Class-level behavior on the enum class is unkeyable, like for primitive subclasses: a factory can build
-    # same-named enum classes whose ``label`` property closes over different strings, colliding while
-    # ``qd.static(cfg.mode.label == "x")`` differs. A plain member is accepted; one on a class with a user
-    # property/method/class var is rejected.
-    def _labeled_enum(label):
-        class Local(enum.IntEnum):
-            A = 1
 
-            @property
-            def label(self):
-                return label
+@pytest.mark.parametrize("behavior", ["property", "operator", "mixin", "sunder_hook"])
+def test_final_rejects_enum_class_behavior(behavior: str) -> None:
+    """Check that enum properties, operator overrides, inherited behavior and user-defined sunder hooks are rejected."""
+    from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
 
-        return Local
+    class LabeledMode(enum.IntEnum):
+        A = 1
 
-    lab_x, lab_y = _labeled_enum("x"), _labeled_enum("y")
-    assert type(lab_x.A).__qualname__ == type(lab_y.A).__qualname__  # same qualname, distinct classes/behavior
-    with pytest.raises(TypeError, match="observable class-level behavior"):
-        get_final_value_spec_sig(lab_x.A, spec_sig_target=SpecSigTarget.DISK)
+        @property
+        def label(self) -> str:
+            return "x"
 
-    # An overridden operator dunder on the enum class is observable behavior too (``qd.static(cfg.mode == 1)``),
-    # and the enum machinery never injects e.g. ``__eq__`` into a user enum's own class dict, so it is rejected -
-    # unlike the structural ``__new__`` / ``__doc__`` the machinery does inject (which must stay accepted).
     class EqEnum(enum.IntEnum):
         A = 1
 
-        def __eq__(self, other):
+        def __eq__(self, other: object) -> bool:
             return True
 
-        def __hash__(self):
+        def __hash__(self) -> int:
             return 0
 
-    with pytest.raises(TypeError, match="observable class-level behavior"):
-        get_final_value_spec_sig(EqEnum.A, spec_sig_target=SpecSigTarget.DISK)
-
-    # An enum can also inherit observable behavior/state from a *non-enum* mixin (``class Mode(Labels, enum.Enum)``).
-    # ``cfg.mode.label`` is then observable at compile time but absent from the key (which records only
-    # class/name/value), so mutating ``Labels.label`` after compilation would reuse a stale kernel - and two
-    # same-named factory mixins could define ``label`` differently. The class-behavior scan must inspect user mixins,
-    # not only ``Enum`` bases, so such an enum is rejected while a plain enum (with only a builtin data-type mixin like
-    # ``int``) is still accepted.
     class Labels:
         label = "x"
 
@@ -710,112 +684,67 @@ def test_get_final_value_spec_sig_distinguishes_signed_zero_and_nan_payloads():
         A = 1
         B = 2
 
-    assert MixinMode.A.label == "x"  # observable via cfg.mode.label, not captured by the key
-    with pytest.raises(TypeError, match="observable class-level behavior"):
-        get_final_value_spec_sig(MixinMode.A, spec_sig_target=SpecSigTarget.DISK)
-
-    # A user-defined enum *sunder hook* (``_missing_`` on any version; ``_repr_html_`` on 3.13+) is observable
-    # behavior on the baked member, but a blanket "skip every ``_x_`` name" would mistake it for enum bookkeeping.
-    # Only machinery-generated names are exempt (``_ENUM_GENERATED_CLASS_ATTRS``, computed from the running Python),
-    # so a user hook is rejected while a plain enum - whose only ``_x_`` names are machinery bookkeeping - is accepted.
     class MissingHook(enum.Enum):
         A = 1
         B = 2
 
         @classmethod
-        def _missing_(cls, value):
+        def _missing_(cls, value: object) -> "MissingHook":
             return cls.A
 
-    assert "_missing_" in vars(MissingHook)  # the user hook lands in the class's own dict, not merely inherited
+    members = {"property": LabeledMode.A, "operator": EqEnum.A, "mixin": MixinMode.A, "sunder_hook": MissingHook.A}
     with pytest.raises(TypeError, match="observable class-level behavior"):
-        get_final_value_spec_sig(MissingHook.A, spec_sig_target=SpecSigTarget.DISK)
+        get_final_value_spec_sig(members[behavior], spec_sig_target=SpecSigTarget.DISK)
 
-    # Enum classes rebuilt by a local factory share module+qualname and can have same-named members with different
-    # values; the key includes the value so those stay distinct.
-    def _make_int_enum(v):
-        class Local(enum.IntEnum):
-            A = v
 
-        return Local
+@pytest.mark.parametrize(
+    "enum_type, first_value, second_value",
+    [
+        pytest.param(enum.IntEnum, 1, 2, id="different-integer-values"),
+        pytest.param(enum.Enum, True, 1, id="equal-values-with-different-types"),
+        pytest.param(enum.Enum, 1, 1, id="same-value-in-distinct-classes"),
+    ],
+)
+def test_final_dynamic_enum_classes_have_distinct_disk_signatures(
+    enum_type: type[enum.Enum], first_value: object, second_value: object
+) -> None:
+    """Check that locally recreated enum classes have distinct disk signatures even with matching names and values."""
+    from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
 
-    e1, e2 = _make_int_enum(1), _make_int_enum(2)
-    assert type(e1.A).__qualname__ == type(e2.A).__qualname__  # identical qualname across the two factory enums
-    assert get_final_value_spec_sig(e1.A, spec_sig_target=SpecSigTarget.DISK) != get_final_value_spec_sig(
-        e2.A, spec_sig_target=SpecSigTarget.DISK
-    )  # but different values -> distinct keys
-
-    # The member value is itself routed through ``get_final_value_spec_sig``, so two factory
-    # members named ``A`` whose raw values are ``True`` vs ``1`` (``==`` with equal hashes) stay distinct rather than
-    # collapsing to one key.
-    def _make_enum(v):
-        class Local(enum.Enum):
-            A = v
+    def create_enum(value: object) -> type[enum.Enum]:
+        class Local(enum_type):
+            A = value
 
         return Local
 
-    et, eo = _make_enum(True), _make_enum(1)
-    assert type(et.A).__qualname__ == type(eo.A).__qualname__
-    assert et.A.value == eo.A.value and hash(et.A.value) == hash(eo.A.value)  # True == 1, equal hashes
-    assert get_final_value_spec_sig(et.A, spec_sig_target=SpecSigTarget.DISK) != get_final_value_spec_sig(
-        eo.A, spec_sig_target=SpecSigTarget.DISK
-    )
+    first, second = create_enum(first_value), create_enum(second_value)
+    assert first.__qualname__ == second.__qualname__
+    first_signature = get_final_value_spec_sig(first.A, spec_sig_target=SpecSigTarget.DISK)
+    assert first_signature != get_final_value_spec_sig(second.A, spec_sig_target=SpecSigTarget.DISK)
+    assert first_signature == get_final_value_spec_sig(first.A, spec_sig_target=SpecSigTarget.DISK)
 
-    # Even with identical name AND value, two dynamically recreated (behavior-free) classes have genuinely distinct
-    # members - for a plain ``Enum``, ``First.A != Second.A`` - so a kernel branching on ``cfg.mode == First.A`` needs
-    # distinct specializations. ``module``/``qualname``/name/value are all identical, so the key adds a per-class
-    # identity token (a ``_ClassRef`` in-process, a non-recyclable ``_dynamic_class_serial`` offline) for such
-    # non-uniquely-identifiable classes to keep them apart.
-    first, second = _make_enum(1), _make_enum(1)
-    assert type(first.A).__qualname__ == type(second.A).__qualname__ and first.A.value == second.A.value
-    assert first.A != second.A  # plain Enum uses identity equality: distinct class objects -> distinct members
-    assert get_final_value_spec_sig(first.A, spec_sig_target=SpecSigTarget.DISK) != get_final_value_spec_sig(
-        second.A, spec_sig_target=SpecSigTarget.DISK
-    )  # ...kept distinct via the per-class identity token
-    assert get_final_value_spec_sig(first.A, spec_sig_target=SpecSigTarget.DISK) == get_final_value_spec_sig(
-        first.A, spec_sig_target=SpecSigTarget.DISK
-    )  # stable for the same class
 
-    # Equal constants with different Python types must select distinct specializations.
-    assert get_final_value_spec_sig(True, spec_sig_target=SpecSigTarget.DISK) != get_final_value_spec_sig(
-        1, spec_sig_target=SpecSigTarget.DISK
-    )
-    assert get_final_value_spec_sig(7, spec_sig_target=SpecSigTarget.DISK) != get_final_value_spec_sig(
-        "7", spec_sig_target=SpecSigTarget.DISK
-    )
-    # ...but equal values of the same type stay equal, so legitimate kernel reuse is preserved.
-    assert get_final_value_spec_sig(7, spec_sig_target=SpecSigTarget.DISK) == get_final_value_spec_sig(
-        7, spec_sig_target=SpecSigTarget.DISK
-    )
-    assert get_final_value_spec_sig("abc", spec_sig_target=SpecSigTarget.DISK) == get_final_value_spec_sig(
-        "abc", spec_sig_target=SpecSigTarget.DISK
-    )
-    assert get_final_value_spec_sig(True, spec_sig_target=SpecSigTarget.DISK) == get_final_value_spec_sig(
-        True, spec_sig_target=SpecSigTarget.DISK
-    )
+@pytest.mark.parametrize("value_kind", ["application_object", "enum_with_list_value"])
+def test_final_rejects_unsupported_constant_values(value_kind: str) -> None:
+    """Check that application objects and enum members holding lists cannot produce Final-value disk signatures."""
+    from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
 
-    # Annotations are not enforced at runtime: an arbitrary object (whose ``__eq__``/``__hash__`` we cannot trust to
-    # capture all observable state) is rejected rather than keyed by identity/value.
     class Arbitrary:
-        def __init__(self, tag):
+        def __init__(self, tag: str) -> None:
             self.tag = tag
 
-        def __eq__(self, other):
+        def __eq__(self, other: object) -> bool:
             return isinstance(other, Arbitrary)
 
-        def __hash__(self):
+        def __hash__(self) -> int:
             return 0
 
-    with pytest.raises(TypeError, match="not a supported compile-time constant"):
-        get_final_value_spec_sig(Arbitrary("a"), spec_sig_target=SpecSigTarget.DISK)
-
-    # An enum whose member value is mutable/unsupported (e.g. a ``list``) is rejected too, since the value is routed
-    # through ``get_final_value_spec_sig`` and a mutable value could silently change under the
-    # cached specialization signature.
     class ListValued(enum.Enum):
         A = [1, 2, 3]
 
+    values = {"application_object": Arbitrary("a"), "enum_with_list_value": ListValued.A}
     with pytest.raises(TypeError, match="not a supported compile-time constant"):
-        get_final_value_spec_sig(ListValued.A, spec_sig_target=SpecSigTarget.DISK)
+        get_final_value_spec_sig(values[value_kind], spec_sig_target=SpecSigTarget.DISK)
 
 
 @test_utils.test()
