@@ -1090,8 +1090,8 @@ def test_substruct_inside_func() -> None:
 
 @test_utils.test()
 def test_substruct_scalar_leaf() -> None:
-    """Sub-struct contains scalar (int) fields, mixed with an ndarray sibling. `extra_ab` is an unused ndarray on
-    the outer struct and must be pruned out of the kernel arg list (only `out` survives as QD_ARRAY).
+    """Sub-struct contains scalar (int) fields, mixed with an ndarray sibling. ``extra_ab`` is an unused ndarray on
+    the outer struct and must be pruned out of the kernel arg list (only ``out`` survives as QD_ARRAY).
     """
     out = qd.ndarray(qd.i32, shape=(8,))
     extra_ab = qd.ndarray(qd.i32, shape=(8,))
