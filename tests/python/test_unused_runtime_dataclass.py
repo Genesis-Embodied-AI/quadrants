@@ -11,6 +11,8 @@ from tests.helpers import test_utils
 @pytest.mark.parametrize("unused", ["application notes", {1, 2}, object(), [1, 2]])
 @test_utils.test()
 def test_unused_runtime_member(unused: object) -> None:
+    """Allow unsupported dataclass member values when the kernel reads only a supported sibling."""
+
     @dataclass
     class State:
         value: str
@@ -26,6 +28,8 @@ def test_unused_runtime_member(unused: object) -> None:
 @pytest.mark.parametrize("keyword", [False, True])
 @test_utils.test()
 def test_unused_runtime_member_through_nested_func(keyword: bool) -> None:
+    """Allow unused unsupported members through nested function calls with positional or keyword arguments."""
+
     @dataclass
     class Inner:
         value: object
@@ -60,6 +64,8 @@ def test_unused_runtime_member_through_nested_func(keyword: bool) -> None:
 
 @test_utils.test()
 def test_used_unsupported_runtime_member_reports_original_path() -> None:
+    """Report the kernel argument member path when an inlined function accesses an unsupported value."""
+
     @dataclass
     class State:
         value: object
@@ -78,6 +84,8 @@ def test_used_unsupported_runtime_member_reports_original_path() -> None:
 
 @test_utils.test()
 def test_unused_runtime_member_through_bound_method() -> None:
+    """Allow an unused unsupported dataclass member when a bound function reads a supported sibling."""
+
     @dataclass
     class State:
         value: object
@@ -100,6 +108,8 @@ def test_unused_runtime_member_through_bound_method() -> None:
 
 @test_utils.test()
 def test_runtime_deferred_member_type_transitions() -> None:
+    """Allow changes to unused member types, reject unsupported used values, and accept valid values afterward."""
+
     @dataclass
     class State:
         value: object
@@ -123,6 +133,8 @@ def test_runtime_deferred_member_type_transitions() -> None:
 
 @test_utils.test()
 def test_runtime_deferred_static_and_runtime_branches() -> None:
+    """Ignore unsupported members in inactive static branches but reject them in runtime branches."""
+
     from typing import Final
 
     @dataclass(frozen=True)
@@ -160,6 +172,8 @@ def test_runtime_deferred_static_and_runtime_branches() -> None:
 @pytest.mark.parametrize("invalid_annotation", [False, True])
 @test_utils.test()
 def test_unused_final_member_preserves_valid_sibling(invalid_annotation: bool) -> None:
+    """Read a valid Final sibling while rejecting an unsupported Final value only when it is accessed."""
+
     from typing import Final
 
     @dataclass(frozen=True)
@@ -188,6 +202,8 @@ def test_unused_final_member_preserves_valid_sibling(invalid_annotation: bool) -
 
 @test_utils.test()
 def test_unused_final_below_mutable_ancestor() -> None:
+    """Allow an unused Final member beneath a mutable dataclass ancestor, but reject access to it."""
+
     from typing import Final
 
     @dataclass(frozen=True)
@@ -220,6 +236,8 @@ def test_unused_final_below_mutable_ancestor() -> None:
 
 @test_utils.test()
 def test_unused_final_on_mutable_carrier() -> None:
+    """Allow an unused Final member on a mutable dataclass, but reject access to it."""
+
     from typing import Final
 
     @dataclass
@@ -246,6 +264,8 @@ def test_unused_final_on_mutable_carrier() -> None:
 
 @test_utils.test()
 def test_unused_runtime_deferred_members_allow_offline_cache(tmp_path: Path) -> None:
+    """Reuse disk-cached kernels when unused dataclass members contain unsupported values."""
+
     from typing import Final
 
     @dataclass(frozen=True)
@@ -284,6 +304,8 @@ def test_unused_runtime_deferred_members_allow_offline_cache(tmp_path: Path) -> 
 
 @test_utils.test()
 def test_unused_member_in_captured_dataclass() -> None:
+    """Allow an unused unsupported member in a dataclass reached through a data-oriented kernel method argument."""
+
     @dataclass(frozen=True)
     class State:
         value: object
@@ -311,6 +333,8 @@ def test_unused_member_in_captured_dataclass() -> None:
 @pytest.mark.parametrize("member_kind", ["ordinary", "final_value", "final_container"])
 @test_utils.test(arch=[qd.cpu])
 def test_deferred_runtime_type_debug_cache_isolation(debug_settings: tuple[bool, ...], member_kind: str) -> None:
+    """Reuse schemas only within the same debug setting and include runtime type details only in debug errors."""
+
     from typing import Final
 
     from quadrants.lang._runtime_typing.dataclass_schemas import (
@@ -365,6 +389,8 @@ def test_deferred_runtime_type_debug_cache_isolation(debug_settings: tuple[bool,
 
 @test_utils.test(arch=[qd.cpu], debug=True)
 def test_deferred_debug_type_names_do_not_retain_application_class() -> None:
+    """Keep runtime type names in error messages without retaining unsupported objects or their classes."""
+
     import gc
     import weakref
 
@@ -404,6 +430,8 @@ def test_deferred_debug_type_names_do_not_retain_application_class() -> None:
 )
 @test_utils.test(arch=[qd.cpu])
 def test_deferred_error_dotted_argument_path(flat_name: str, dotted_argument_path: str) -> None:
+    """Report dotted argument paths in member errors and preserve paths passed directly to the error description."""
+
     from quadrants.lang._name_utils import dotted_argument_path_from_flat_name
     from quadrants.lang._runtime_typing.types import DeferredMemberType
 

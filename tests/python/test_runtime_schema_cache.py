@@ -20,6 +20,8 @@ from tests.helpers import test_utils
 @pytest.mark.parametrize("unsafe_hash", [False, True])
 @test_utils.test(arch=qd.cpu)
 def test_schema_cache_does_not_modify_instances(slots: bool, unsafe_hash: bool) -> None:
+    """Reuse inferred schemas without adding attributes to dataclass instances, including slotted instances."""
+
     @dataclass(frozen=not unsafe_hash, unsafe_hash=unsafe_hash, slots=slots)
     class State:
         value: object
@@ -41,6 +43,8 @@ def test_schema_cache_does_not_modify_instances(slots: bool, unsafe_hash: bool) 
 
 @test_utils.test(arch=qd.cpu)
 def test_guard_cache_does_not_retain_parent_through_child() -> None:
+    """Allow a cached dataclass and its child to be collected even when the child references its parent."""
+
     @dataclass
     class Child:
         value: int = 0

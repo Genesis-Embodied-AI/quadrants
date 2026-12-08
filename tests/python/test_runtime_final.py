@@ -36,6 +36,8 @@ def encode(value: typing.Any) -> int:
 )
 @test_utils.test()
 def test_final_uses_actual_type_and_value(annotation: typing.Any) -> None:
+    """Specialize on each Final value and its actual type, regardless of the inner annotation."""
+
     @dataclasses.dataclass(frozen=True)
     class State:
         value: annotation
@@ -61,6 +63,8 @@ def test_final_uses_actual_type_and_value(annotation: typing.Any) -> None:
 
 @test_utils.test()
 def test_final_unsupported_arriving_value_is_deferred() -> None:
+    """Allow an unsupported Final value when unused and reject it when a kernel accesses it."""
+
     @dataclasses.dataclass(frozen=True)
     class State:
         value: typing.Final[int]
@@ -82,6 +86,8 @@ def test_final_unsupported_arriving_value_is_deferred() -> None:
 
 @test_utils.test()
 def test_bare_final_requires_frozen_container_path() -> None:
+    """Reject a used bare Final member in a frozen dataclass beneath a mutable dataclass ancestor."""
+
     @dataclasses.dataclass(frozen=True)
     class Inner:
         value: typing.Final
@@ -100,6 +106,8 @@ def test_bare_final_requires_frozen_container_path() -> None:
 
 @test_utils.test(raise_on_templated_floats=True)
 def test_final_float_policy_uses_arriving_value() -> None:
+    """Reject a floating-point Final value under the float restriction even when annotated Final[int]."""
+
     @dataclasses.dataclass(frozen=True)
     class State:
         value: typing.Final[int]
@@ -115,6 +123,8 @@ def test_final_float_policy_uses_arriving_value() -> None:
 
 @test_utils.test()
 def test_string_final_resolves_only_marker_in_defining_scope() -> None:
+    """Resolve an inherited string Final marker in its defining scope without evaluating its inner annotation."""
+
     module = types.ModuleType("_qd_runtime_final_annotation_test")
     sys.modules[module.__name__] = module
     try:
@@ -144,6 +154,8 @@ def test_string_final_resolves_only_marker_in_defining_scope() -> None:
 
 @test_utils.test()
 def test_nonfinal_string_annotation_is_not_a_marker() -> None:
+    """Keep members runtime-typed when their string annotations do not resolve to an outer Final marker."""
+
     @dataclasses.dataclass(frozen=True)
     class State:
         Final = int
@@ -162,6 +174,8 @@ def test_nonfinal_string_annotation_is_not_a_marker() -> None:
 
 @test_utils.test()
 def test_string_alias_to_subscripted_final() -> None:
+    """Recognize a string alias to Final and specialize on the actual value rather than its inner annotation."""
+
     @dataclasses.dataclass(frozen=True)
     class State:
         Constant = typing.Final[list]

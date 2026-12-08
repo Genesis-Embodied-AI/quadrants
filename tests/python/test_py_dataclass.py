@@ -1946,6 +1946,8 @@ def test_prune_used_parameters_fastcache_forward_same_name_swapped_slots_same_ca
 @pytest.mark.parametrize(("nested", "expected_warnings"), [(False, 1), (True, 0)])
 @test_utils.test(arch=qd.cpu)
 def test_container_weakref_warning(nested: bool, expected_warnings: int, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Warn once for a direct slotted dataclass argument without weak references, but not for a nested one."""
+
     from quadrants import _warnings
 
     monkeypatch.setattr(_warnings, "_seen", set())
@@ -3379,6 +3381,8 @@ def test_kernel_rejects_data_oriented_dataclass_subclass():
 
 @test_utils.test()
 def test_kernel_accepts_unrelated_dataclass() -> None:
+    """Accept an arriving dataclass even when the kernel parameter names an unrelated dataclass class."""
+
     @dataclass
     class Expected:
         x: int

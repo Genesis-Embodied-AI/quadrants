@@ -12,6 +12,8 @@ from tests.helpers import test_utils
 
 @test_utils.test()
 def test_frozen_tensor_reuses_metadata_in_both_kernels(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Reuse inferred metadata in two kernels while reading updated array contents from the same frozen dataclass."""
+
     @dataclass(frozen=True)
     class State:
         tensor: object
@@ -42,6 +44,8 @@ def test_frozen_tensor_reuses_metadata_in_both_kernels(monkeypatch: pytest.Monke
 
 @test_utils.test(arch=qd.cpu, require=qd.extension.data64)
 def test_cached_inference_uses_reinitialized_numeric_defaults() -> None:
+    """Infer the same frozen dataclass with the new floating-point precision after reinitializing Quadrants."""
+
     @dataclass(frozen=True)
     class State:
         value: object

@@ -14,6 +14,8 @@ from tests.helpers import test_utils
 @pytest.mark.parametrize("bound", [False, True])
 @test_utils.test()
 def test_runtime_dataclass_default_requires_explicit_argument(annotation_kind: str, bound: bool) -> None:
+    """Reject omitted dataclass defaults in functions and methods while accepting explicitly passed instances."""
+
     @dataclass
     class State:
         value: object
@@ -76,6 +78,8 @@ def test_dataclass_annotation_rejects_none_default(annotation_kind: str) -> None
 @pytest.mark.parametrize("annotation_kind", ["marker", "concrete", "unrelated", "scalar", "ndarray"])
 @test_utils.test()
 def test_runtime_members_ignore_annotations(annotation_kind: str) -> None:
+    """Infer actual dataclass member types despite conflicting annotations and reuse code when only values change."""
+
     @dataclass
     class State:
         values: str
@@ -122,6 +126,8 @@ def test_runtime_members_ignore_annotations(annotation_kind: str) -> None:
 
 @test_utils.test()
 def test_runtime_nested_func_calls_and_pruning() -> None:
+    """Read updated nested dataclass scalars through inlined calls that leave an array member unused."""
+
     @dataclass
     class Inner:
         value: object
@@ -154,6 +160,8 @@ def test_runtime_nested_func_calls_and_pruning() -> None:
 
 @test_utils.test()
 def test_runtime_unrelated_dataclass_classes() -> None:
+    """Accept instances of unrelated dataclass classes, including a slotted class, in the same kernel."""
+
     @dataclass
     class First:
         value: object
@@ -173,6 +181,8 @@ def test_runtime_unrelated_dataclass_classes() -> None:
 
 @test_utils.test()
 def test_runtime_array_dtype_and_rank_changes() -> None:
+    """Read the current array after a mutable dataclass member is replaced with arrays of different dtype and rank."""
+
     @dataclass
     class State:
         array: object
@@ -197,6 +207,8 @@ def test_runtime_array_dtype_and_rank_changes() -> None:
 
 @test_utils.test()
 def test_runtime_external_array_and_field() -> None:
+    """Write to NumPy arrays and Quadrants Fields stored as dataclass members using the same kernel."""
+
     @dataclass
     class State:
         array: object
@@ -215,6 +227,8 @@ def test_runtime_external_array_and_field() -> None:
 
 @test_utils.test()
 def test_runtime_final_through_nested_func() -> None:
+    """Use a nested dataclass Final member to select a static branch inside an inlined function."""
+
     @dataclass(frozen=True)
     class Config:
         enabled: Final[bool]
@@ -242,6 +256,8 @@ def test_runtime_final_through_nested_func() -> None:
 
 @test_utils.test(require=qd.extension.data64, default_ip=qd.i64, default_fp=qd.f64)
 def test_runtime_scalar_precision() -> None:
+    """Preserve Python and NumPy scalar precision despite a conflicting member annotation."""
+
     @dataclass
     class State:
         value: qd.i32
@@ -263,6 +279,8 @@ def test_runtime_scalar_precision() -> None:
 @pytest.mark.parametrize("annotation_kind", ["marker", "concrete"])
 @test_utils.test()
 def test_runtime_bad_inputs(annotation_kind: str) -> None:
+    """Reject non-dataclass arguments, accessed unsupported members, and cycles while accepting valid dataclasses."""
+
     @dataclass
     class State:
         value: object
@@ -296,6 +314,8 @@ def test_runtime_bad_inputs(annotation_kind: str) -> None:
 
 @test_utils.test(require=qd.extension.data64)
 def test_runtime_matrix_and_quadrants_struct_members() -> None:
+    """Read vector and Quadrants struct members, including a struct returned from another kernel."""
+
     @qd.dataclass
     class Pair:
         count: qd.i64
@@ -323,6 +343,8 @@ def test_runtime_matrix_and_quadrants_struct_members() -> None:
 
 @test_utils.test()
 def test_runtime_bool_members() -> None:
+    """Read Python and NumPy boolean dataclass members as runtime values."""
+
     @dataclass
     class State:
         enabled: object
@@ -337,6 +359,8 @@ def test_runtime_bool_members() -> None:
 
 @test_utils.test()
 def test_runtime_offline_cache(tmp_path: Path) -> None:
+    """Compute current scalar and Final values across runtime resets with disk caching enabled."""
+
     @dataclass(frozen=True)
     class Config:
         bias: Final[int]
@@ -367,6 +391,8 @@ def test_runtime_offline_cache(tmp_path: Path) -> None:
 
 @test_utils.test()
 def test_runtime_unresolved_member_annotations() -> None:
+    """Read nested dataclass members without resolving their string annotations."""
+
     @dataclass
     class Inner:
         value: "NotImported"
@@ -384,6 +410,8 @@ def test_runtime_unresolved_member_annotations() -> None:
 
 @test_utils.test()
 def test_runtime_optional_member() -> None:
+    """Handle a member changing between None and an ndarray in both a kernel and an inlined function."""
+
     @dataclass
     class State:
         value: object
@@ -413,6 +441,8 @@ def test_runtime_optional_member() -> None:
 
 @test_utils.test()
 def test_runtime_dataclass_then_scalar_restores_annotation() -> None:
+    """Use the declared scalar annotation again after the same parameter receives a dataclass."""
+
     @dataclass
     class State:
         value: int
@@ -432,6 +462,8 @@ def test_runtime_dataclass_then_scalar_restores_annotation() -> None:
 
 @test_utils.test()
 def test_runtime_subclass_fields_visible_through_base_annotation() -> None:
+    """Read subclass-only members through kernel and function parameters annotated with the base dataclass."""
+
     @dataclass
     class Base:
         value: int
@@ -453,6 +485,8 @@ def test_runtime_subclass_fields_visible_through_base_annotation() -> None:
 
 @test_utils.test()
 def test_runtime_frozen_wrapper_and_nested_scalar_changes() -> None:
+    """Read mutable child scalars beneath a frozen dataclass and specialize again only when their type changes."""
+
     @dataclass
     class Inner:
         increment: object

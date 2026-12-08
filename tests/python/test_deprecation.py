@@ -7,6 +7,8 @@ from tests.helpers import test_utils
 
 @test_utils.test()
 def test_is_is_not_unsupported_in_quadrants_scope():
+    """Reject is and is not comparisons outside qd.static in kernels."""
+
     with pytest.raises(qd.QuadrantsSyntaxError, match='Operator "is" in non-static scope is not supported'):
 
         @qd.kernel

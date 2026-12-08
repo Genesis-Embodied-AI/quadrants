@@ -176,6 +176,8 @@ def test_static_is():
 
 @test_utils.test()
 def test_static_is_rejects_runtime_operands():
+    """Reject static None comparisons on scalar and non-optional ndarray kernel parameters."""
+
     @qd.kernel
     def scalar(value: qd.i32) -> qd.i32:
         return 1 if qd.static(value is None) else 0
@@ -250,6 +252,8 @@ def test_static_is_accepts_optional_ndarray_presence():
 
 @test_utils.test()
 def test_static_is_rejects_non_none_identity():
+    """Reject identity comparisons inside qd.static unless one operand is literal None."""
+
     @qd.kernel
     def same(value: qd.Template) -> qd.i32:
         return 1 if qd.static(value is qd.i32) else 0
