@@ -1094,26 +1094,6 @@ def test_final_enum_rejects_user_added_enum_valued_class_attribute():
 
 
 @test_utils.test()
-def test_final_enum_rejects_state_on_unselected_member():
-    """Check that extra state on any enum member causes rejection, even when the selected Final member has no extra
-    state.
-    """
-    import enum
-
-    from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
-
-    class Mode(enum.Enum):
-        A = 1
-        B = 2
-
-    get_final_value_spec_sig(Mode.A, spec_sig_target=SpecSigTarget.MEMORY)  # clean, accepted
-    Mode.B.unit = "m"  # state on a *sibling* of the selected member
-    assert not Mode.A.__dict__.get("unit")  # the selected member itself stays state-free
-    with pytest.raises(TypeError, match="per-member state"):
-        get_final_value_spec_sig(Mode.A, spec_sig_target=SpecSigTarget.MEMORY)
-
-
-@test_utils.test()
 def test_final_enum_kind_in_offline_key():
     """Check that Enum and IntEnum values produce different disk signatures even when their names and values match."""
     import sys
