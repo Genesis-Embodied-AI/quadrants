@@ -223,7 +223,6 @@ def test_numpy_final_scalar_is_rejected_when_used(value: object) -> None:
     """Check that NumPy scalars in Final members are rejected when used but do not prevent kernels that leave them
     unused.
     """
-    from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
 
     @dataclasses.dataclass(frozen=True)
     class Config:
@@ -241,15 +240,6 @@ def test_numpy_final_scalar_is_rejected_when_used(value: object) -> None:
     assert unused(Config(value)) == 7
     with pytest.raises(TypeError, match="config.value.*NumPy scalars are not supported"):
         used(Config(value))
-
-    class Mode(enum.Enum):
-        VALUE = value
-
-    for spec_sig_target in (SpecSigTarget.DISK, SpecSigTarget.MEMORY):
-        with pytest.raises(TypeError, match="NumPy scalars are not supported"):
-            get_final_value_spec_sig(value, spec_sig_target=spec_sig_target)
-        with pytest.raises(TypeError, match="NumPy scalars are not supported"):
-            get_final_value_spec_sig(Mode.VALUE, spec_sig_target=spec_sig_target)
 
 
 @test_utils.test()
@@ -726,31 +716,6 @@ def test_final_dynamic_enums_have_memory_signatures_but_no_disk_signatures(
             get_final_value_spec_sig(member, spec_sig_target=SpecSigTarget.DISK)
 
 
-@pytest.mark.parametrize("value_kind", ["application_object", "enum_with_list_value"])
-def test_final_rejects_unsupported_constant_values(value_kind: str, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Check that application objects and enum members holding lists cannot produce Final-value disk signatures."""
-    from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
-
-    class Arbitrary:
-        def __init__(self, tag: str) -> None:
-            self.tag = tag
-
-        def __eq__(self, other: object) -> bool:
-            return isinstance(other, Arbitrary)
-
-        def __hash__(self) -> int:
-            return 0
-
-    class ListValued(enum.Enum):
-        A = [1, 2, 3]
-
-    _publish_classes_for_disk_signatures(monkeypatch, ListValued)
-
-    values = {"application_object": Arbitrary("a"), "enum_with_list_value": ListValued.A}
-    with pytest.raises(TypeError, match="not a supported compile-time constant"):
-        get_final_value_spec_sig(values[value_kind], spec_sig_target=SpecSigTarget.DISK)
-
-
 @test_utils.test()
 def test_get_final_value_spec_sig_live_preserves_class_identity_across_module_rebind():
     """Check that redefining an equivalent importable enum changes its memory signature but preserves its disk
@@ -966,37 +931,54 @@ def test_final_arguments_bypass_cache_keyed_by_argument_id_tuple() -> None:
 
 
 @pytest.mark.parametrize(
-    "base, spoof_module, custom_equality",
-    [(base, False, False) for base in (int, float, str, np.int64, np.float64, np.str_)]
-    + [(int, True, False), (int, True, True)],
+    "value_type, use_subclass, error_message",
+    [
+        pytest.param(base, True, "Custom scalar subclasses", id=f"custom-{base.__module__}.{base.__name__}")
+        for base in (int, float, str, np.int64, np.float64, np.str_)
+    ]
+    + [
+        pytest.param(base, False, "NumPy scalars are not supported", id=f"numpy-{base.__name__}")
+        for base in (np.bool_, np.int32, np.int64, np.uint64, np.float32, np.float64, np.str_)
+    ]
+    + [
+        pytest.param(list, False, "not a supported compile-time constant", id="list"),
+        pytest.param(object, False, "not a supported compile-time constant", id="application-object"),
+    ],
 )
 @pytest.mark.parametrize("spec_sig_target", [SpecSigTarget.DISK, SpecSigTarget.MEMORY])
-@test_utils.test()
-def test_final_rejects_custom_scalar_subclasses(
-    base: type, spoof_module: bool, custom_equality: bool, spec_sig_target: SpecSigTarget
+@pytest.mark.parametrize("in_enum", [False, True], ids=["direct", "enum-value"])
+def test_final_rejects_unsupported_values(
+    value_type: type, use_subclass: bool, error_message: str, spec_sig_target: SpecSigTarget, in_enum: bool
 ) -> None:
-    """Check that custom scalar subclasses are rejected as Final values, including when stored inside enums."""
-    import enum
-
+    """Check that custom scalar subclasses, NumPy scalars, lists and application objects cannot produce memory or
+    disk Final-value signatures, either directly or as enum values.
+    """
     from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
 
-    class Custom(base):
-        pass
+    if use_subclass:
 
-    if spoof_module:
-        Custom.__module__ = "numpy"
-    if custom_equality:
-        Custom.__eq__ = lambda self, other: True
-        Custom.__hash__ = int.__hash__
-    value = Custom(1)
-    with pytest.raises(TypeError, match="Custom scalar subclasses"):
+        class Custom(value_type):
+            pass
+
+        value = Custom(1)
+    elif value_type is object:
+
+        class ApplicationObject:
+            pass
+
+        value = ApplicationObject()
+    else:
+        value = value_type()
+
+    if in_enum:
+
+        class Mode(enum.Enum):
+            VALUE = value
+
+        value = Mode.VALUE
+
+    with pytest.raises(TypeError, match=error_message):
         get_final_value_spec_sig(value, spec_sig_target=spec_sig_target)
-
-    class Mode(enum.Enum):
-        VALUE = value
-
-    with pytest.raises(TypeError, match="Custom scalar subclasses"):
-        get_final_value_spec_sig(Mode.VALUE, spec_sig_target=spec_sig_target)
 
 
 @test_utils.test()
