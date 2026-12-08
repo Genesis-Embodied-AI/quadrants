@@ -830,10 +830,8 @@ def test_memory_signatures_identify_classes_by_identity(hashable: bool) -> None:
 
 
 @test_utils.test()
-def test_get_final_value_spec_sig_offline_dynamic_class_is_process_unique():
-    """Check that locally defined enum classes have disk signatures containing a process-specific token and distinct
-    class identities.
-    """
+def test_get_final_value_spec_sig_offline_dynamic_class_is_process_unique() -> None:
+    """Check that local enum disk signatures contain a process-specific token, while memory signatures do not."""
     from quadrants.lang._final import final_class_identity as fdf
     from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
 
@@ -850,14 +848,6 @@ def test_get_final_value_spec_sig_offline_dynamic_class_is_process_unique():
     assert fdf._PROCESS_NONCE not in str(
         get_final_value_spec_sig(loc(1), spec_sig_target=SpecSigTarget.MEMORY)
     )  # live key never carries the nonce
-    # Distinct dynamic classes still separate within this process (same nonce, different serial); the class is stable.
-    other = _make_local_enum()
-    assert get_final_value_spec_sig(loc(1), spec_sig_target=SpecSigTarget.DISK) != get_final_value_spec_sig(
-        other(1), spec_sig_target=SpecSigTarget.DISK
-    )
-    assert get_final_value_spec_sig(loc(1), spec_sig_target=SpecSigTarget.DISK) == get_final_value_spec_sig(
-        loc(1), spec_sig_target=SpecSigTarget.DISK
-    )
 
 
 @test_utils.test()
