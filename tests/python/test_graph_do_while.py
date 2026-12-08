@@ -1,7 +1,4 @@
-import os
 import pathlib
-import subprocess
-import sys
 
 import numpy as np
 import pydantic
@@ -11,9 +8,7 @@ import quadrants as qd
 from quadrants.lang import impl
 
 from tests.helpers import test_utils
-
-TEST_RAN = "test ran"
-RET_SUCCESS = 42
+from tests.helpers.fastcache import run_in_fresh_process
 
 
 def _graph_cache_size():
@@ -491,12 +486,11 @@ class _FastcacheDoWhileArgs(pydantic.BaseModel):
     expect_loaded_from_fastcache: bool
 
 
-def _fastcache_do_while_child(args: list[str]) -> None:
-    args_obj = _FastcacheDoWhileArgs.model_validate_json(args[0])
+def graph_do_while_fastcache_restores_arg_child(args: _FastcacheDoWhileArgs) -> None:
     qd.init(
-        arch=getattr(qd, args_obj.arch),
+        arch=getattr(qd, args.arch),
         offline_cache=True,
-        offline_cache_file_path=args_obj.offline_cache_file_path,
+        offline_cache_file_path=args.offline_cache_file_path,
         src_ll_cache=True,
     )
 
@@ -504,7 +498,7 @@ def _fastcache_do_while_child(args: list[str]) -> None:
     x = qd.ndarray(qd.i32, shape=(N,))
     counter = qd.ndarray(qd.i32, shape=())
     x.from_numpy(np.zeros(N, dtype=np.int32))
-    counter.from_numpy(np.array(args_obj.iterations, dtype=np.int32))
+    counter.from_numpy(np.array(args.iterations, dtype=np.int32))
 
     _fastcache_do_while_kernel(x, counter)
 
@@ -512,23 +506,17 @@ def _fastcache_do_while_child(args: list[str]) -> None:
         _fastcache_do_while_kernel._primal.graph_do_while_arg == "counter"
     ), f"graph_do_while_arg should be 'counter', got {_fastcache_do_while_kernel._primal.graph_do_while_arg!r}"
     assert (
-        _fastcache_do_while_kernel._primal.src_ll_cache_observations.cache_loaded
-        == args_obj.expect_loaded_from_fastcache
+        _fastcache_do_while_kernel._primal.src_ll_cache_observations.cache_loaded == args.expect_loaded_from_fastcache
     )
-    np.testing.assert_array_equal(x.to_numpy(), np.full(N, args_obj.iterations))
+    np.testing.assert_array_equal(x.to_numpy(), np.full(N, args.iterations))
     assert counter.to_numpy() == 0
-
-    print(TEST_RAN)
-    sys.exit(RET_SUCCESS)
 
 
 @test_utils.test()
-def test_graph_do_while_fastcache_restores_arg(tmp_path: pathlib.Path):
-    """After fastcache restore in a fresh process, graph_do_while_arg must be set."""
+def test_graph_do_while_fastcache_restores_arg(tmp_path: pathlib.Path) -> None:
+    """Check that a fresh process restores the loop counter argument and runs the requested iterations."""
     assert qd.lang is not None
     arch = qd.lang.impl.current_cfg().arch.name
-    env = dict(os.environ)
-    env["PYTHONPATH"] = "."
 
     for iterations, expect_loaded in [(5, False), (3, True)]:
         args_obj = _FastcacheDoWhileArgs(
@@ -537,16 +525,7 @@ def test_graph_do_while_fastcache_restores_arg(tmp_path: pathlib.Path):
             iterations=iterations,
             expect_loaded_from_fastcache=expect_loaded,
         )
-        args_json = args_obj.model_dump_json()
-        cmd_line = [sys.executable, __file__, _fastcache_do_while_child.__name__, args_json]
-        proc = subprocess.run(cmd_line, capture_output=True, text=True, env=env)
-        if proc.returncode != RET_SUCCESS:
-            print(" ".join(cmd_line))
-            print(proc.stdout)
-            print("-" * 100)
-            print(proc.stderr)
-        assert TEST_RAN in proc.stdout
-        assert proc.returncode == RET_SUCCESS
+        run_in_fresh_process(graph_do_while_fastcache_restores_arg_child, args_obj)
 
 
 @qd.kernel(graph=True, fastcache=True)
@@ -576,12 +555,11 @@ class _FastcacheNestedDoWhileArgs(pydantic.BaseModel):
     expect_loaded_from_fastcache: bool
 
 
-def _fastcache_nested_do_while_child(args: list[str]) -> None:
-    args_obj = _FastcacheNestedDoWhileArgs.model_validate_json(args[0])
+def graph_do_while_fastcache_restores_nested_levels_child(args: _FastcacheNestedDoWhileArgs) -> None:
     qd.init(
-        arch=getattr(qd, args_obj.arch),
+        arch=getattr(qd, args.arch),
         offline_cache=True,
-        offline_cache_file_path=args_obj.offline_cache_file_path,
+        offline_cache_file_path=args.offline_cache_file_path,
         src_ll_cache=True,
     )
 
@@ -591,9 +569,9 @@ def _fastcache_nested_do_while_child(args: list[str]) -> None:
     inner = qd.ndarray(qd.i32, shape=())
     inner_start = qd.ndarray(qd.i32, shape=())
     x.from_numpy(np.zeros(N, dtype=np.int32))
-    outer.from_numpy(np.array(args_obj.outer_iters, dtype=np.int32))
-    inner.from_numpy(np.array(args_obj.inner_iters, dtype=np.int32))
-    inner_start.from_numpy(np.array(args_obj.inner_iters, dtype=np.int32))
+    outer.from_numpy(np.array(args.outer_iters, dtype=np.int32))
+    inner.from_numpy(np.array(args.inner_iters, dtype=np.int32))
+    inner_start.from_numpy(np.array(args.inner_iters, dtype=np.int32))
 
     _fastcache_nested_do_while_kernel(x, outer, inner, inner_start)
 
@@ -603,25 +581,19 @@ def _fastcache_nested_do_while_child(args: list[str]) -> None:
     assert cond_args == ["outer", "inner"], f"expected nested levels [outer, inner], got {cond_args!r}"
     assert parent_ids == [-1, 0], f"expected parent ids [-1, 0], got {parent_ids!r}"
     assert primal.graph_do_while_arg == "outer", f"legacy alias should be 'outer', got {primal.graph_do_while_arg!r}"
-    assert primal.src_ll_cache_observations.cache_loaded == args_obj.expect_loaded_from_fastcache
+    assert primal.src_ll_cache_observations.cache_loaded == args.expect_loaded_from_fastcache
 
-    expected = args_obj.outer_iters * args_obj.inner_iters
+    expected = args.outer_iters * args.inner_iters
     np.testing.assert_array_equal(x.to_numpy(), np.full(N, expected))
     assert outer.to_numpy() == 0
     assert inner.to_numpy() == 0
 
-    print(TEST_RAN)
-    sys.exit(RET_SUCCESS)
-
 
 @test_utils.test()
-def test_graph_do_while_fastcache_restores_nested_levels(tmp_path: pathlib.Path):
-    """After fastcache restore in a fresh process, a nested graph_do_while kernel's multi-level table must be rebuilt
-    from cache (AST transform is skipped on restore). Covers the multi-element graph_do_while_levels round-trip."""
+def test_graph_do_while_fastcache_restores_nested_levels(tmp_path: pathlib.Path) -> None:
+    """Check that a fresh process restores nested loop relationships and runs both loops correctly."""
     assert qd.lang is not None
     arch = qd.lang.impl.current_cfg().arch.name
-    env = dict(os.environ)
-    env["PYTHONPATH"] = "."
 
     for (outer_iters, inner_iters), expect_loaded in [((3, 4), False), ((2, 5), True)]:
         args_obj = _FastcacheNestedDoWhileArgs(
@@ -631,16 +603,7 @@ def test_graph_do_while_fastcache_restores_nested_levels(tmp_path: pathlib.Path)
             inner_iters=inner_iters,
             expect_loaded_from_fastcache=expect_loaded,
         )
-        args_json = args_obj.model_dump_json()
-        cmd_line = [sys.executable, __file__, _fastcache_nested_do_while_child.__name__, args_json]
-        proc = subprocess.run(cmd_line, capture_output=True, text=True, env=env)
-        if proc.returncode != RET_SUCCESS:
-            print(" ".join(cmd_line))
-            print(proc.stdout)
-            print("-" * 100)
-            print(proc.stderr)
-        assert TEST_RAN in proc.stdout
-        assert proc.returncode == RET_SUCCESS
+        run_in_fresh_process(graph_do_while_fastcache_restores_nested_levels_child, args_obj)
 
 
 @test_utils.test()
@@ -1154,7 +1117,3 @@ def test_graph_do_while_inside_for_loop_raises():
     c.from_numpy(np.array(1, dtype=np.int32))
     with pytest.raises(qd.QuadrantsSyntaxError, match="kernel top level"):
         k(x, c)
-
-
-if __name__ == "__main__":
-    globals()[sys.argv[1]](sys.argv[2:])
