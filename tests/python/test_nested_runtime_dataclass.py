@@ -367,8 +367,8 @@ def test_dataclass_discovery_guard_allows_nested_dataclass_fields() -> None:
 @pytest.mark.parametrize("frozen", [False, True])
 @pytest.mark.parametrize("via_func", [False, True])
 @test_utils.test()
-def test_dataclass_data_oriented_member_rejected_before_fastcache(frozen: bool, via_func: bool) -> None:
-    """Reject a data-oriented object inside a dataclass before loading an artifact missing nested Final dependencies."""
+def test_dataclass_rejects_used_data_oriented_member_with_fastcache(frozen: bool, via_func: bool) -> None:
+    """A data-oriented member inside a dataclass is rejected when used but allowed when unused, even with fastcache."""
 
     @dataclass(frozen=True)
     class Config:
