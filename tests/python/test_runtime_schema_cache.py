@@ -74,9 +74,8 @@ def test_guard_cache_does_not_retain_parent_through_child() -> None:
     assert key_id not in _schema_by_dataclass_instance_then_compiler_settings_and_ancestor_path._entries
 
 
-@test_utils.test(arch=qd.cpu)
-def test_inferred_member_check_requirements() -> None:
-    """Check which member types require checks before a frozen dataclass can reuse its cached schema."""
+def _create_member_for_schema_reuse_test(member_kind: str) -> object:
+    """Construct only the member value selected by a schema-reuse test case."""
 
     @dataclass(frozen=True)
     class Frozen:
@@ -90,41 +89,116 @@ def test_inferred_member_check_requirements() -> None:
     class UnsafeHash:
         value: object
 
-    class CustomTensor(qd.Tensor):
-        pass
+    match member_kind:
+        case "none":
+            return None
 
-    tensor = qd.tensor(qd.f32, shape=2, backend=qd.Backend.NDARRAY)
-    custom_tensor = CustomTensor(tensor._unwrap())
-    declared_struct = qd.types.struct(value=qd.i32)(value=1)
-    buffer_view = qd.BufferView(tensor._unwrap(), offset=0, size=2)
-    for py_obj, expected in (
-        (None, False),
-        (1, False),
-        (1.0, False),
-        (np.int32(1), False),
-        (np.zeros(2), False),
-        (tensor, False),
-        (custom_tensor, False),
-        (tensor._unwrap(), False),
-        (qd.Vector([1, 2]), False),
-        (qd.Struct(value=1), True),
-        (declared_struct, False),
-        (buffer_view, False),
-        (Frozen(1), False),
-        (UnsafeHash(1), False),
-        (UnsafeHash(Mutable(1)), True),
-        (Mutable(1), True),
-        (Frozen(Mutable(1)), True),
-        ([], False),
-    ):
-        _, needs_member_check = infer_member_type(py_obj, "state.value", frozenset())
-        assert needs_member_check is expected, type(py_obj)
+        case "int":
+            return 1
 
-    for member in (custom_tensor, declared_struct, buffer_view):
-        state = Frozen(member)
-        schema = cached_infer_dataclass_schema(state, "state")
-        assert not schema._qd_needs_member_check
-        assert cached_infer_dataclass_schema(state, "state") is schema
+        case "float":
+            return 1.0
+
+        case "numpy_scalar":
+            return np.int32(1)
+
+        case "numpy_array":
+            return np.zeros(2)
+
+        case "tensor":
+            return qd.tensor(qd.f32, shape=2, backend=qd.Backend.NDARRAY)
+
+        case "tensor_subclass":
+
+            class CustomTensor(qd.Tensor):
+                pass
+
+            return CustomTensor(qd.ndarray(qd.f32, shape=2))
+
+        case "ndarray":
+            return qd.ndarray(qd.f32, shape=2)
+
+        case "vector":
+            return qd.Vector([1, 2])
+
+        case "undeclared_struct":
+            return qd.Struct(value=1)
+
+        case "declared_struct":
+            return qd.types.struct(value=qd.i32)(value=1)
+
+        case "buffer_view":
+            return qd.BufferView(qd.ndarray(qd.f32, shape=2), offset=0, size=2)
+
+        case "frozen_dataclass":
+            return Frozen(1)
+
+        case "unsafe_hash_dataclass":
+            return UnsafeHash(1)
+
+        case "unsafe_hash_with_mutable_child":
+            return UnsafeHash(Mutable(1))
+
+        case "mutable_dataclass":
+            return Mutable(1)
+
+        case "frozen_with_mutable_child":
+            return Frozen(Mutable(1))
+
+        case "unsupported_list":
+            return []
+
+    raise ValueError(f"Unknown schema-reuse test member kind: {member_kind}")
+
+
+@pytest.mark.parametrize(
+    "member_kind, expected_needs_member_check",
+    [
+        ("none", False),
+        ("int", False),
+        ("float", False),
+        ("numpy_scalar", False),
+        ("numpy_array", False),
+        ("tensor", False),
+        ("tensor_subclass", False),
+        ("ndarray", False),
+        ("vector", False),
+        ("undeclared_struct", True),
+        ("declared_struct", False),
+        ("buffer_view", False),
+        ("frozen_dataclass", False),
+        ("unsafe_hash_dataclass", False),
+        ("unsafe_hash_with_mutable_child", True),
+        ("mutable_dataclass", True),
+        ("frozen_with_mutable_child", True),
+        ("unsupported_list", False),
+    ],
+)
+@test_utils.test(arch=qd.cpu)
+def test_member_values_require_type_rechecks_for_schema_reuse(
+    member_kind: str, expected_needs_member_check: bool
+) -> None:
+    """Check whether each kind of dataclass member requires its type to be rechecked before reusing a cached schema."""
+    member = _create_member_for_schema_reuse_test(member_kind)
+    _, needs_member_check = infer_member_type(member, "state.value", frozenset())
+    assert needs_member_check is expected_needs_member_check
+
+
+@pytest.mark.parametrize("member_kind", ["tensor_subclass", "declared_struct", "buffer_view"])
+@test_utils.test(arch=qd.cpu)
+def test_frozen_dataclass_reuses_schema_without_member_checks(member_kind: str) -> None:
+    """Check that a frozen dataclass containing a Tensor subclass, declared struct, or buffer view reuses the same
+    schema without member checks.
+    """
+
+    @dataclass(frozen=True)
+    class State:
+        value: object
+
+    state = State(_create_member_for_schema_reuse_test(member_kind))
+    schema = cached_infer_dataclass_schema(state, "state")
+    assert not schema._qd_needs_member_check
+    assert cached_infer_dataclass_schema(state, "state") is schema
 
 
 @pytest.mark.parametrize("backend", ["numpy", "torch"])
