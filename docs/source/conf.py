@@ -83,15 +83,13 @@ _QD_MODULE_PREFIXES = (
 # Defaults that a default-constructed CompileConfig() reports incorrectly for an end user: machine-derived values, or
 # values the Python frontend overrides. A value of None means "do not emit an auto default" (it is covered in prose).
 _CONFIG_DEFAULT_OVERRIDES = {
-    "ir_keyed_cache": "``True``",  # frontend sets this; the C++ default is False
+    "offline_cache": "``True``",  # frontend sets this; the C++ default is False
     "arch": None,  # machine-derived; documented in the description
     "cpu_max_num_threads": "the number of available CPU cores",
     # machine-derived (built from XDG_CACHE_HOME/HOME, and differs on Windows); avoid leaking the doc builder's path
-    "ir_keyed_cache_file_path": "the per-user Quadrants cache directory (``~/.cache/quadrants/qdcache`` on Linux)",
+    "offline_cache_file_path": "the per-user Quadrants cache directory (``~/.cache/quadrants/qdcache`` on Linux)",
     "default_fp": "``qd.f32``",
     "default_ip": "``qd.i32``",
-    "offline_cache": "`True`",
-    "offline_cache_file_path": "the per-user Quadrants cache directory (`~/.cache/quadrants/qdcache` on Linux)",
 }
 
 

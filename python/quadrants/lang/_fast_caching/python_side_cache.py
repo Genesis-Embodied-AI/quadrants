@@ -12,7 +12,7 @@ class PythonSideCache:
     """
     Manages a cache that is managed from the python side (we also have c++-side caches)
 
-    Store source-cache files in a subfolder of CompileConfig.ir_keyed_cache_file_path.
+    Store source-cache files in a subfolder of CompileConfig.offline_cache_file_path.
 
     Note that constructing this object is cheap, so there is no need to maintain some
     kind of conceptual singleton instance or similar.
@@ -27,7 +27,7 @@ class PythonSideCache:
     """
 
     def __init__(self) -> None:
-        _cache_parent_folder = impl.get_runtime().prog.config().ir_keyed_cache_file_path
+        _cache_parent_folder = impl.get_runtime().prog.config().offline_cache_file_path
         self.cache_folder = os.path.join(_cache_parent_folder, "python_side_cache")
         os.makedirs(self.cache_folder, exist_ok=True)
 

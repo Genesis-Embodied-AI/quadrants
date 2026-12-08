@@ -52,14 +52,14 @@ def test_block_idx_grid_stride():
 
 
 @pytest.mark.parametrize("make_cpu_multithreading_loop", [False, True])
-@test_utils.test(arch=qd.cpu, ir_keyed_cache=False)
+@test_utils.test(arch=qd.cpu, offline_cache=False)
 def test_block_idx_cpu_scheduling_modes(make_cpu_multithreading_loop):
     # Keep this independent of the existing cache-key bug when switching scheduling modes.
     qd.init(
         arch=qd.cpu,
         cpu_max_num_threads=4,
         make_cpu_multithreading_loop=make_cpu_multithreading_loop,
-        ir_keyed_cache=False,
+        offline_cache=False,
     )
     out = qd.ndarray(qd.i32, shape=4096)
 
@@ -91,7 +91,7 @@ def test_block_idx_serialized_loop():
     np.testing.assert_array_equal(out.to_numpy(), np.zeros(16, dtype=np.int32))
 
 
-@test_utils.test(arch=[qd.cpu, qd.cuda, qd.amdgpu], ir_keyed_cache=False)
+@test_utils.test(arch=[qd.cpu, qd.cuda, qd.amdgpu], offline_cache=False)
 def test_block_idx_real_func_serial():
     @qd.real_func
     def get_block_idx() -> qd.i32:
@@ -113,13 +113,13 @@ def test_block_idx_real_func_serial():
 
 
 @pytest.mark.parametrize("make_cpu_multithreading_loop", [False, True])
-@test_utils.test(arch=qd.cpu, ir_keyed_cache=False)
+@test_utils.test(arch=qd.cpu, offline_cache=False)
 def test_block_idx_real_func_cpu_scheduling_modes(make_cpu_multithreading_loop):
     qd.init(
         arch=qd.cpu,
         cpu_max_num_threads=4,
         make_cpu_multithreading_loop=make_cpu_multithreading_loop,
-        ir_keyed_cache=False,
+        offline_cache=False,
     )
 
     @qd.real_func

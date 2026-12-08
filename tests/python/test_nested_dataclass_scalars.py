@@ -10,7 +10,7 @@ import quadrants as qd
 from tests.helpers import test_utils
 
 
-@test_utils.test(ir_keyed_cache=False)
+@test_utils.test(offline_cache=False)
 def test_nested_scalar_aliases(monkeypatch: pytest.MonkeyPatch) -> None:
     """Shared and separate containers use compatible kernels; warmed calls reuse the alias key."""
 
@@ -164,7 +164,7 @@ def test_data_oriented_shared_child_keeps_runtime_primitive_opt_in() -> None:
 
 
 @pytest.mark.parametrize("shared", [False, True])
-@test_utils.test(ir_keyed_cache=False, require=qd.extension.data64)
+@test_utils.test(offline_cache=False, require=qd.extension.data64)
 def test_direct_dataclasses_and_dataclasses_in_data_oriented_share_binding(shared: bool) -> None:
     """Direct dataclass arguments and dataclasses inside data-oriented objects share scalar and array bindings."""
 

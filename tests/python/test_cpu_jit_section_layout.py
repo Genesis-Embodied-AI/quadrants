@@ -87,7 +87,7 @@ def fragment_address_space(*, address_limit_tb: int, hole_spacing_gb: int, hole_
 
 def run_fragmented_cpu_jit_child(args: list[str]) -> None:
     """Warm up the CPU runtime, fragment memory using the gap in GiB from args[0], then check new kernels and reset."""
-    qd.init(arch=qd.cpu, ir_keyed_cache=False, src_ll_cache=False)
+    qd.init(arch=qd.cpu, offline_cache=False, src_ll_cache=False)
 
     @qd.kernel
     def update(x: qd.types.ndarray(), c: qd.template()) -> None:
@@ -116,7 +116,7 @@ def run_fragmented_cpu_jit_child(args: list[str]) -> None:
 def test_cpu_jit_fragmented_address_space(gap_gib: int) -> None:
     """Verify that CPU kernels produce correct results and exit cleanly despite fragmented Windows address space."""
     # Isolate reservations and native failures from the worker. The parent timeout also covers a stuck Program teardown.
-    env = {key: value for key, value in os.environ.items() if key != "QD_IR_KEYED_CACHE"}
+    env = {key: value for key, value in os.environ.items() if key != "QD_OFFLINE_CACHE"}
     env["PYTHONPATH"] = os.pathsep.join(filter(None, (str(Path(__file__).resolve().parents[2]), env.get("PYTHONPATH"))))
     result = subprocess.run(
         [sys.executable, __file__, run_fragmented_cpu_jit_child.__name__, str(gap_gib)],

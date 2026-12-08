@@ -164,7 +164,7 @@ def test_reset_clears_nested_dataclass_launch_metadata() -> None:
     assert read(data) == 25
 
 
-@test_utils.test(arch=qd.cpu, require=qd.extension.data64, ir_keyed_cache=False)
+@test_utils.test(arch=qd.cpu, require=qd.extension.data64, offline_cache=False)
 def test_numeric_defaults_require_reinitialization() -> None:
     """Check that defaults cannot change after init and a new init recompiles with the new defaults."""
     runtime = qd.lang.impl.get_runtime()
@@ -181,7 +181,7 @@ def test_numeric_defaults_require_reinitialization() -> None:
         return 1.0 + 2.0**-30
 
     assert read() == 1.0
-    qd.init(arch=qd.cpu, default_fp=qd.f64, default_ip=qd.i64, ir_keyed_cache=False)
+    qd.init(arch=qd.cpu, default_fp=qd.f64, default_ip=qd.i64, offline_cache=False)
     runtime = qd.lang.impl.get_runtime()
     assert runtime.default_fp == qd.f64
     assert runtime.default_ip == qd.i64

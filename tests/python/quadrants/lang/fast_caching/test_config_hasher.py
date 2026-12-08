@@ -67,19 +67,3 @@ def test_hash_device_caps_is_stable_and_tagged():
     # on device identity. The leading 'T' mirrors get_hashed_ir_keyed_cache_key (key must start with a letter).
     assert h1 == impl.get_runtime().prog.get_device_caps().hashed_key()
     assert h1.startswith("T")
-
-
-@test_utils.test(arch=qd.cpu)
-def test_disk_cache_options_do_not_change_source_cache_signature() -> None:
-    """Check that disk-persistence options and their deprecated aliases do not change the source-cache signature."""
-    config = impl.get_runtime().prog.config()
-    initial_signature = config_hasher.hash_compile_config()
-    config.ir_keyed_cache = not config.ir_keyed_cache
-    config.ir_keyed_cache_file_path = "/tmp/other-qd-cache"
-    config.ir_keyed_cache_cleaning_policy = "fifo"
-    config.ir_keyed_cache_max_size_of_files = 123456
-    config.ir_keyed_cache_cleaning_factor = 0.5
-    assert config_hasher.hash_compile_config() == initial_signature
-    config.offline_cache = not config.offline_cache
-    assert config.offline_cache == config.ir_keyed_cache
-    assert config_hasher.hash_compile_config() == initial_signature

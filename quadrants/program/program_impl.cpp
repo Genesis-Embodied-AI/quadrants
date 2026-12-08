@@ -12,8 +12,8 @@ void ProgramImpl::compile_snode_tree_types(SNodeTree *tree) {
 
 void ProgramImpl::dump_cache_data_to_disk() {
   auto &mgr = get_kernel_compilation_manager();
-  mgr.clean_disk_cache(ir_keyed_cache::string_to_clean_cache_policy(config->ir_keyed_cache_cleaning_policy),
-                       config->ir_keyed_cache_max_size_of_files, config->ir_keyed_cache_cleaning_factor);
+  mgr.clean_disk_cache(ir_keyed_cache::string_to_clean_cache_policy(config->offline_cache_cleaning_policy),
+                       config->offline_cache_max_size_of_files, config->offline_cache_cleaning_factor);
   mgr.dump();
 }
 
@@ -22,7 +22,7 @@ KernelCompilationManager &ProgramImpl::get_kernel_compilation_manager() {
     return *kernel_com_mgr_;
   }
   KernelCompilationManager::Config cfg;
-  cfg.disk_cache_path = config->ir_keyed_cache_file_path;
+  cfg.disk_cache_path = config->offline_cache_file_path;
   cfg.kernel_compiler = make_kernel_compiler();
   kernel_com_mgr_ = std::make_unique<KernelCompilationManager>(std::move(cfg));
   return *kernel_com_mgr_;

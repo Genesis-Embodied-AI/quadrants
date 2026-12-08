@@ -98,7 +98,7 @@ class KernelCompilationManagerTest : public ::testing::Test {
 };
 
 TEST_F(KernelCompilationManagerTest, DumpNewKernel) {
-  compile_config_.ir_keyed_cache = true;
+  compile_config_.offline_cache = true;
   Program prog(Arch::x64);
   Kernel kernel(prog, [] {}, "test_kernel", AutodiffMode::kNone);
 
@@ -114,7 +114,7 @@ TEST_F(KernelCompilationManagerTest, DumpNewKernel) {
 }
 
 TEST_F(KernelCompilationManagerTest, CacheExistingKernelThrowsException) {
-  compile_config_.ir_keyed_cache = true;
+  compile_config_.offline_cache = true;
   Program prog(Arch::x64);
   Kernel kernel(prog, [] {}, "test_kernel", AutodiffMode::kNone);
 
@@ -129,7 +129,7 @@ TEST_F(KernelCompilationManagerTest, CacheExistingKernelThrowsException) {
 
 TEST_F(KernelCompilationManagerTest, DumpMemCacheOnlyKernel) {
   // Test that MemCache-only kernels are not written to disk
-  compile_config_.ir_keyed_cache = false;  // Disable IR-keyed cache
+  compile_config_.offline_cache = false;  // Disable IR-keyed cache
   Program prog(Arch::x64);
   Kernel kernel(prog, [] {}, "mem_only_kernel", AutodiffMode::kNone);
 
@@ -146,7 +146,7 @@ TEST_F(KernelCompilationManagerTest, DumpMemCacheOnlyKernel) {
 }
 
 TEST_F(KernelCompilationManagerTest, DumpMultipleKernels) {
-  compile_config_.ir_keyed_cache = true;
+  compile_config_.offline_cache = true;
   Program prog(Arch::x64);
   Kernel kernel1(prog, [] {}, "kernel1", AutodiffMode::kNone);
   Kernel kernel2(prog, [] {}, "kernel2", AutodiffMode::kNone);

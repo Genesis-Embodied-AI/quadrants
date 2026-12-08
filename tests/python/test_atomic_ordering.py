@@ -77,7 +77,7 @@ def _check_cas_ordering_in_llvm_ir(lines: list[str]) -> None:
         ("cas", qd.u64),
     ],
 )
-@test_utils.test(arch=[qd.cpu, qd.cuda, qd.amdgpu], print_kernel_llvm_ir=True, ir_keyed_cache=False)
+@test_utils.test(arch=[qd.cpu, qd.cuda, qd.amdgpu], print_kernel_llvm_ir=True, offline_cache=False)
 def test_atomic_ordering(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, op: str, dtype: DataTypeCxx) -> None:
     # Check each operation's old value, updated value, and LLVM ordering using representative scalar types.
     is_float = dtype in (qd.f16, qd.f32, qd.f64)
@@ -135,7 +135,7 @@ def test_atomic_ordering(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, op: st
     arch=[qd.cuda, qd.amdgpu],
     require=qd.extension.quant_basic,
     print_kernel_llvm_ir=True,
-    ir_keyed_cache=False,
+    offline_cache=False,
 )
 def test_packed_atomic_add_ordering(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     # Check GPU packed-field CAS ordering and verify that neighboring bits remain unchanged.

@@ -74,7 +74,7 @@ A typical workflow:
 If you encounter crashes or unexpected behavior, try disabling the IR-keyed cache to rule out stale compiled kernels:
 
 ```python
-qd.init(arch=qd.gpu, ir_keyed_cache=False)
+qd.init(arch=qd.gpu, offline_cache=False)
 ```
 
 Or clear the cache entirely:
@@ -115,7 +115,7 @@ Per-backend support:
 To inspect the compiled intermediate representation, use the `QD_DUMP_IR` environment variable:
 
 ```bash
-QD_DUMP_IR=1 QD_IR_KEYED_CACHE=0 python my_script.py
+QD_DUMP_IR=1 QD_OFFLINE_CACHE=0 python my_script.py
 ```
 
 Compiled kernels will be written to `/tmp/ir` by default. Use `QD_DEBUG_DUMP_PATH=` to redirect to a custom directory.

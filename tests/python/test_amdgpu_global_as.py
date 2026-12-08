@@ -11,7 +11,7 @@ import quadrants as qd
 from tests.helpers import test_utils
 
 
-@test_utils.test(arch=qd.amdgpu, print_kernel_amdgcn=True, ir_keyed_cache=False)
+@test_utils.test(arch=qd.amdgpu, print_kernel_amdgcn=True, offline_cache=False)
 def test_amdgpu_global_as_promotes_flat_to_global(monkeypatch, tmp_path):
     # print_kernel_amdgcn writes .gcn dumps to the process CWD; isolate them.
     monkeypatch.chdir(tmp_path)

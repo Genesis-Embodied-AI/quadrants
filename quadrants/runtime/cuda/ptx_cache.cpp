@@ -55,7 +55,7 @@ PtxCache::PtxCache(const Config config, const CompileConfig &compile_config, int
       compile_config_(compile_config),
       compute_capability_(compute_capability),
       cache_dir_(join_path(config_.disk_cache_path, fmt::format("ptx_cache_sm_{}", compute_capability_))) {
-  QD_DEBUG("Create ptxcache with ir_keyed_cache_file_path = {}", this->cache_dir_);
+  QD_DEBUG("Create ptxcache with offline_cache_file_path = {}", this->cache_dir_);
   if (get_cache_mode(compile_config_) != CacheMode::MemAndDiskCache) {
     return;
   }
@@ -231,7 +231,7 @@ std::optional<std::string> PtxCache::load_ptx(const std::string &cache_key) {
 }
 
 CacheMode PtxCache::get_cache_mode(const CompileConfig &compile_config) {
-  return compile_config.ir_keyed_cache ? CacheMode::MemAndDiskCache : CacheMode::MemCache;
+  return compile_config.offline_cache ? CacheMode::MemAndDiskCache : CacheMode::MemCache;
 }
 
 }  // namespace quadrants::lang

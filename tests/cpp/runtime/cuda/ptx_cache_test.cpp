@@ -26,7 +26,7 @@ TEST(PtxCache, TestBasic) {
 
   CompileConfig compile_config;
   compile_config.arch = Arch::cuda;
-  compile_config.ir_keyed_cache = true;  // Exercises the disk-persistence path; mem-only path is covered separately.
+  compile_config.offline_cache = true;  // Exercises the disk-persistence path; mem-only path is covered separately.
 
   // Use a test compute capability value
   int compute_capability = 80;  // SM 8.0 for testing
@@ -93,7 +93,7 @@ TEST(PtxCache, TestSmVersionPartitioning) {
 
   CompileConfig compile_config;
   compile_config.arch = Arch::cuda;
-  compile_config.ir_keyed_cache = true;  // Exercises the disk-persistence path; mem-only path is covered separately.
+  compile_config.offline_cache = true;  // Exercises the disk-persistence path; mem-only path is covered separately.
 
   // Test with SM 8.0
   int compute_capability_80 = 80;
@@ -155,7 +155,7 @@ TEST(PtxCache, OfflineCacheDisabledSkipsDisk) {
 
   CompileConfig compile_config;
   compile_config.arch = Arch::cuda;
-  compile_config.ir_keyed_cache = false;
+  compile_config.offline_cache = false;
 
   int compute_capability = 80;
   auto sm_dir = temp_dir / ("ptx_cache_sm_" + std::to_string(compute_capability));
@@ -170,7 +170,7 @@ TEST(PtxCache, OfflineCacheDisabledSkipsDisk) {
   // dump() must not write anything to disk when the IR-keyed cache is disabled.
   ptx_cache->dump();
   EXPECT_FALSE(std::filesystem::exists(sm_dir))
-      << "ptx_cache_sm_* directory must not be created when ir_keyed_cache=false";
+      << "ptx_cache_sm_* directory must not be created when offline_cache=false";
 
   // A fresh instance pointed at the same temp dir must not observe the previous payload.
   ptx_cache = std::make_unique<PtxCache>(config, compile_config, compute_capability);

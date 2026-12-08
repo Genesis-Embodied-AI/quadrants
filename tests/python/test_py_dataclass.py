@@ -1495,7 +1495,7 @@ def test_prune_used_parameters2():
 def test_prune_used_parameters_fastcache1(tmp_path: Path):
     arch_name = qd.lang.impl.current_cfg().arch.name
     for _it in range(3):
-        qd.init(arch=getattr(qd, arch_name), ir_keyed_cache_file_path=str(tmp_path), ir_keyed_cache=True)
+        qd.init(arch=getattr(qd, arch_name), offline_cache_file_path=str(tmp_path), offline_cache=True)
 
         @dataclasses.dataclass
         class Nested1:
@@ -1597,7 +1597,7 @@ def test_prune_used_parameters_fastcache1(tmp_path: Path):
 def test_prune_used_parameters_fastcache2(tmp_path: Path):
     arch_name = qd.lang.impl.current_cfg().arch.name
     for _it in range(3):
-        qd.init(arch=getattr(qd, arch_name), ir_keyed_cache_file_path=str(tmp_path), ir_keyed_cache=True)
+        qd.init(arch=getattr(qd, arch_name), offline_cache_file_path=str(tmp_path), offline_cache=True)
 
         @dataclasses.dataclass
         class MyDataclass1:
@@ -1668,7 +1668,7 @@ def test_prune_used_parameters_fastcache2(tmp_path: Path):
 def test_prune_used_parameters_fastcache_no_used(tmp_path: Path):
     arch_name = qd.lang.impl.current_cfg().arch.name
     for _it in range(3):
-        qd.init(arch=getattr(qd, arch_name), ir_keyed_cache_file_path=str(tmp_path), ir_keyed_cache=True)
+        qd.init(arch=getattr(qd, arch_name), offline_cache_file_path=str(tmp_path), offline_cache=True)
 
         @dataclasses.dataclass
         class MyDataclass1:
@@ -1716,7 +1716,7 @@ def test_prune_used_parameters_fastcache_dead_static_branch(tmp_path: Path):
     # the enforcing pass still forwards md.deep from path_dead, which never bound it -> compile failure.
     arch_name = qd.lang.impl.current_cfg().arch.name
     for _it in range(3):
-        qd.init(arch=getattr(qd, arch_name), ir_keyed_cache_file_path=str(tmp_path), ir_keyed_cache=True)
+        qd.init(arch=getattr(qd, arch_name), offline_cache_file_path=str(tmp_path), offline_cache=True)
 
         @dataclasses.dataclass
         class MyDataclass:
@@ -1763,7 +1763,7 @@ def test_prune_used_parameters_fastcache_dead_static_branch_reversed_order(tmp_p
     # guard: a correct fix must stay order-independent, so both walk orders must keep passing.
     arch_name = qd.lang.impl.current_cfg().arch.name
     for _it in range(3):
-        qd.init(arch=getattr(qd, arch_name), ir_keyed_cache_file_path=str(tmp_path), ir_keyed_cache=True)
+        qd.init(arch=getattr(qd, arch_name), offline_cache_file_path=str(tmp_path), offline_cache=True)
 
         @dataclasses.dataclass
         class MyDataclass:
@@ -1811,7 +1811,7 @@ def test_prune_used_parameters_fastcache_dead_static_branch_kwargs(tmp_path: Pat
     # not passed by keyword (an unrelated concern).
     arch_name = qd.lang.impl.current_cfg().arch.name
     for _it in range(3):
-        qd.init(arch=getattr(qd, arch_name), ir_keyed_cache_file_path=str(tmp_path), ir_keyed_cache=True)
+        qd.init(arch=getattr(qd, arch_name), offline_cache_file_path=str(tmp_path), offline_cache=True)
 
         @dataclasses.dataclass
         class MyDataclass:
@@ -1856,7 +1856,7 @@ def test_prune_used_parameters_fastcache_dead_static_branch_nested(tmp_path: Pat
     # levels deep (top.mid.leaf.deep), confirming the fix closes the used set across arbitrary nesting depth.
     arch_name = qd.lang.impl.current_cfg().arch.name
     for _it in range(3):
-        qd.init(arch=getattr(qd, arch_name), ir_keyed_cache_file_path=str(tmp_path), ir_keyed_cache=True)
+        qd.init(arch=getattr(qd, arch_name), offline_cache_file_path=str(tmp_path), offline_cache=True)
 
         @dataclasses.dataclass
         class Leaf:
@@ -1915,7 +1915,7 @@ def test_prune_used_parameters_fastcache_forward_same_name_swapped_slots(tmp_pat
     # Keying the mapping by (caller, callee) keeps the two call sites independent.
     arch_name = qd.lang.impl.current_cfg().arch.name
     for _it in range(3):
-        qd.init(arch=getattr(qd, arch_name), ir_keyed_cache_file_path=str(tmp_path), ir_keyed_cache=True)
+        qd.init(arch=getattr(qd, arch_name), offline_cache_file_path=str(tmp_path), offline_cache=True)
 
         @dataclasses.dataclass
         class MyDataclass:
@@ -1955,7 +1955,7 @@ def test_prune_used_parameters_fastcache_forward_same_name_swapped_slots_same_ca
     # (caller, callee) pair would let the second line overwrite the first and prune the field the first needs.
     arch_name = qd.lang.impl.current_cfg().arch.name
     for _it in range(3):
-        qd.init(arch=getattr(qd, arch_name), ir_keyed_cache_file_path=str(tmp_path), ir_keyed_cache=True)
+        qd.init(arch=getattr(qd, arch_name), offline_cache_file_path=str(tmp_path), offline_cache=True)
 
         @dataclasses.dataclass
         class MyDataclass:
@@ -3702,7 +3702,7 @@ def test_final_field_value_is_part_of_offline_fastcache_key(tmp_path: Path):
 
     arch_name = qd.lang.impl.current_cfg().arch.name
     for offset_value in (7, 100):
-        qd.init(arch=getattr(qd, arch_name), ir_keyed_cache_file_path=str(tmp_path), ir_keyed_cache=True)
+        qd.init(arch=getattr(qd, arch_name), offline_cache_file_path=str(tmp_path), offline_cache=True)
 
         @qd.kernel(fastcache=True)
         def bump(config: Cfg, x: qd.types.NDArray[qd.i32, 1]):

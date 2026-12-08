@@ -48,7 +48,7 @@ struct CacheCleanerUtils<CacheData> {
 
 KernelCompilationManager::KernelCompilationManager(Config config)
     : config_(std::move(config)), cache_dir_(join_path(config_.disk_cache_path, "kernel_compilation_manager")) {
-  QD_DEBUG("Create KernelCompilationManager with ir_keyed_cache_file_path = {}", this->cache_dir_);
+  QD_DEBUG("Create KernelCompilationManager with offline_cache_file_path = {}", this->cache_dir_);
   auto filepath = join_path(this->cache_dir_, kMetadataFilename);
   auto lock_path = join_path(this->cache_dir_, kMetadataLockName);
   if (path_exists(filepath)) {
@@ -276,7 +276,7 @@ std::unique_ptr<CompiledKernelData> KernelCompilationManager::load_ckd(const std
 
 CacheData::CacheMode KernelCompilationManager::get_cache_mode(const CompileConfig &compile_config,
                                                               bool kernel_ir_is_ast) {
-  return compile_config.ir_keyed_cache && kernel_ir_is_ast ? CacheData::MemAndDiskCache : CacheData::MemCache;
+  return compile_config.offline_cache && kernel_ir_is_ast ? CacheData::MemAndDiskCache : CacheData::MemCache;
 }
 
 }  // namespace quadrants::lang
