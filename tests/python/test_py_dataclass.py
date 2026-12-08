@@ -3400,7 +3400,7 @@ def test_kernel_rejects_data_oriented_dataclass_subclass():
 
 
 @test_utils.test()
-def test_kernel_accepts_unrelated_dataclass() -> None:
+def test_kernel_parameter_annotation_accepts_unrelated_dataclass() -> None:
     """Accept an arriving dataclass even when the kernel parameter names an unrelated dataclass class."""
 
     @dataclass
