@@ -74,12 +74,12 @@ def test_disk_cache_options_do_not_change_source_cache_signature() -> None:
     """Check that disk-persistence options and their deprecated aliases do not change the source-cache signature."""
     config = impl.get_runtime().prog.config()
     initial_signature = config_hasher.hash_compile_config()
-    config.ir_keyed_disk_cache = not config.ir_keyed_disk_cache
-    config.ir_keyed_disk_cache_file_path = "/tmp/other-qd-cache"
-    config.ir_keyed_disk_cache_cleaning_policy = "fifo"
-    config.ir_keyed_disk_cache_max_size_of_files = 123456
-    config.ir_keyed_disk_cache_cleaning_factor = 0.5
+    config.ir_keyed_cache = not config.ir_keyed_cache
+    config.ir_keyed_cache_file_path = "/tmp/other-qd-cache"
+    config.ir_keyed_cache_cleaning_policy = "fifo"
+    config.ir_keyed_cache_max_size_of_files = 123456
+    config.ir_keyed_cache_cleaning_factor = 0.5
     assert config_hasher.hash_compile_config() == initial_signature
     config.offline_cache = not config.offline_cache
-    assert config.offline_cache == config.ir_keyed_disk_cache
+    assert config.offline_cache == config.ir_keyed_cache
     assert config_hasher.hash_compile_config() == initial_signature

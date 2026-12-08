@@ -44,18 +44,18 @@ def expected_num_cache_files(num_kernels: int = 0) -> int:
     return num_kernels + 1
 
 
-def tmp_ir_keyed_disk_cache_file_path_base() -> pathlib.Path:
+def tmp_ir_keyed_cache_file_path_base() -> pathlib.Path:
     return IR_KEYED_CACHE_TEMP_DIR / str(threading.current_thread().ident)
 
 
-def tmp_ir_keyed_disk_cache_file_path() -> pathlib.Path:
-    return tmp_ir_keyed_disk_cache_file_path_base() / "kernel_compilation_manager"
+def tmp_ir_keyed_cache_file_path() -> pathlib.Path:
+    return tmp_ir_keyed_cache_file_path_base() / "kernel_compilation_manager"
 
 
 def current_thread_ext_options():
     return {
-        "ir_keyed_disk_cache": True,
-        "ir_keyed_disk_cache_file_path": str(tmp_ir_keyed_disk_cache_file_path_base()),
+        "ir_keyed_cache": True,
+        "ir_keyed_cache_file_path": str(tmp_ir_keyed_cache_file_path_base()),
         "cuda_stack_limit": 1024,
         "device_memory_GB": 0.2,
     }
@@ -63,7 +63,7 @@ def current_thread_ext_options():
 
 def cache_files_cnt(folder: pathlib.Path | None = None) -> int:
     if folder is None:
-        folder = tmp_ir_keyed_disk_cache_file_path()
+        folder = tmp_ir_keyed_cache_file_path()
     try:
         count = 0
         for filepath in folder.rglob("*"):
@@ -183,7 +183,7 @@ simple_kernels_to_test = [
 def _test_ir_keyed_cache_dec(func):
     @functools.wraps(func)
     def wrapped(*args, **kwargs):
-        test_utils.mkdir_p(tmp_ir_keyed_disk_cache_file_path())
+        test_utils.mkdir_p(tmp_ir_keyed_cache_file_path())
         ret = None
         try:
             ret = func(*args, **kwargs)
@@ -191,7 +191,7 @@ def _test_ir_keyed_cache_dec(func):
             raise e
         finally:
             qd.reset()
-            shutil.rmtree(tmp_ir_keyed_disk_cache_file_path())
+            shutil.rmtree(tmp_ir_keyed_cache_file_path())
         return ret
 
     return wrapped
@@ -228,8 +228,8 @@ def _test_closing_ir_keyed_cache_for_a_kernel(curr_arch, kernel, args, result):
         qd.init(
             arch=curr_arch,
             enable_fallback=False,
-            ir_keyed_disk_cache=False,
-            ir_keyed_disk_cache_file_path=str(tmp_ir_keyed_disk_cache_file_path_base()),
+            ir_keyed_cache=False,
+            ir_keyed_cache_file_path=str(tmp_ir_keyed_cache_file_path_base()),
             cuda_stack_limit=1024,
             device_memory_GB=0.1,
         )
@@ -269,7 +269,7 @@ def test_ir_keyed_cache_per_kernel(curr_arch):
 # immediate references. Without that helper a cache-loaded max-reducer kernel would have `registry_id` correctly
 # populated (since #635 follow-ups serialise it), but the per-`Program` registry would stay empty and the dispatcher's
 # `if (registry_id == 0) continue` gate (read against the cache-loaded `ad_stack`) AND the diagnose-on-overflow path
-# would both silently fail. The test below dispatches a max-reducer kernel twice with ir_keyed_disk_cache=True; the
+# would both silently fail. The test below dispatches a max-reducer kernel twice with ir_keyed_cache=True; the
 # second run is a cache hit on disk but the per-spec in-memory cache is fresh, so the dispatch must fire and the counter
 # must advance. A regression in the registry-seeding helper would leave the counter at zero (dispatcher gate skips).
 # Restricted to LLVM-GPU arches because the recognizer is gated on those
@@ -624,9 +624,9 @@ def test_ir_keyed_cache_cleaning(curr_arch, factor, policy):
         qd.init(
             arch=curr_arch,
             enable_fallback=False,
-            ir_keyed_disk_cache_cleaning_policy=policy,
-            ir_keyed_disk_cache_max_size_of_files=max_size,  # bytes
-            ir_keyed_disk_cache_cleaning_factor=factor,
+            ir_keyed_cache_cleaning_policy=policy,
+            ir_keyed_cache_max_size_of_files=max_size,  # bytes
+            ir_keyed_cache_cleaning_factor=factor,
             **current_thread_ext_options(),
         )
 
@@ -645,7 +645,7 @@ def test_ir_keyed_cache_cleaning(curr_arch, factor, policy):
 
     run_simple_kernels(1024**3)  # 1GB (>> size_of_cache_files)
     qd.reset()  # Dumping cache data
-    size_of_cache_files = cache_files_size(tmp_ir_keyed_disk_cache_file_path())
+    size_of_cache_files = cache_files_size(tmp_ir_keyed_cache_file_path())
     assert added_files() == expected_num_cache_files(kernel_count)
 
     only_init(size_of_cache_files * 2)
@@ -821,13 +821,13 @@ def test_disk_cache_options_reuse_across_processes(tmp_path: pathlib.Path) -> No
     )
     for prefix, enabled, expect_disk_hit in (
         ("offline_cache", True, False),
-        ("ir_keyed_disk_cache", True, True),
-        ("ir_keyed_disk_cache", False, False),
+        ("ir_keyed_cache", True, True),
+        ("ir_keyed_cache", False, False),
     ):
         environment = {
             key: value
             for key, value in os.environ.items()
-            if not key.startswith(("QD_OFFLINE_CACHE", "QD_IR_KEYED_DISK_CACHE"))
+            if not key.startswith(("QD_OFFLINE_CACHE", "QD_IR_KEYED_CACHE"))
         }
         result = subprocess.run(
             [sys.executable, "-Wdefault", str(script), str(tmp_path / "cache"), prefix, str(int(enabled))],

@@ -1091,7 +1091,7 @@ class _FastcacheYieldOnSelfCheckpoint:
 
 class _FastcacheCheckpointArgs(pydantic.BaseModel):
     arch: str
-    ir_keyed_disk_cache_file_path: str
+    ir_keyed_cache_file_path: str
     expect_loaded_from_fastcache: bool
 
 
@@ -1099,8 +1099,8 @@ def _fastcache_checkpoint_child(args: list[str]) -> None:
     args_obj = _FastcacheCheckpointArgs.model_validate_json(args[0])
     qd.init(
         arch=getattr(qd, args_obj.arch),
-        ir_keyed_disk_cache=True,
-        ir_keyed_disk_cache_file_path=args_obj.ir_keyed_disk_cache_file_path,
+        ir_keyed_cache=True,
+        ir_keyed_cache_file_path=args_obj.ir_keyed_cache_file_path,
         src_ll_cache=True,
     )
 
@@ -1151,7 +1151,7 @@ def test_checkpoint_fastcache_restores_self_member_yield_on(tmp_path: pathlib.Pa
     for expect_loaded in [False, True]:
         args_obj = _FastcacheCheckpointArgs(
             arch=arch,
-            ir_keyed_disk_cache_file_path=str(tmp_path / "cache"),
+            ir_keyed_cache_file_path=str(tmp_path / "cache"),
             expect_loaded_from_fastcache=expect_loaded,
         )
         cmd_line = [sys.executable, __file__, _fastcache_checkpoint_child.__name__, args_obj.model_dump_json()]
@@ -1190,8 +1190,8 @@ def _fastcache_intenum_child(args: list[str]) -> None:
     args_obj = _FastcacheCheckpointArgs.model_validate_json(args[0])
     qd.init(
         arch=getattr(qd, args_obj.arch),
-        ir_keyed_disk_cache=True,
-        ir_keyed_disk_cache_file_path=args_obj.ir_keyed_disk_cache_file_path,
+        ir_keyed_cache=True,
+        ir_keyed_cache_file_path=args_obj.ir_keyed_cache_file_path,
         src_ll_cache=True,
     )
 
@@ -1237,7 +1237,7 @@ def test_checkpoint_fastcache_preserves_intenum_label_identity(tmp_path: pathlib
     for expect_loaded in [False, True]:
         args_obj = _FastcacheCheckpointArgs(
             arch=arch,
-            ir_keyed_disk_cache_file_path=str(tmp_path / "cache"),
+            ir_keyed_cache_file_path=str(tmp_path / "cache"),
             expect_loaded_from_fastcache=expect_loaded,
         )
         cmd_line = [sys.executable, __file__, _fastcache_intenum_child.__name__, args_obj.model_dump_json()]

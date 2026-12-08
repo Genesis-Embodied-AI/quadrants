@@ -23,7 +23,7 @@ void Function::set_function_body(const std::function<void()> &func) {
   finalize_params();
   finalize_rets();
 
-  if (program->compile_config().ir_keyed_disk_cache) {  // For generating AST-Key
+  if (program->compile_config().ir_keyed_cache) {  // For generating AST-Key
     std::ostringstream oss;
     gen_ir_keyed_cache_key(ir.get(), &oss);
     ast_serialization_data_ = oss.str();

@@ -26,7 +26,7 @@ RET_SUCCESS = 42
 
 @test_utils.test()
 def test_src_ll_cache1(tmp_path: pathlib.Path) -> None:
-    qd_init_same_arch(ir_keyed_disk_cache_file_path=str(tmp_path), ir_keyed_disk_cache=True)
+    qd_init_same_arch(ir_keyed_cache_file_path=str(tmp_path), ir_keyed_cache=True)
 
     @qd.kernel
     def no_pure() -> None:
@@ -36,7 +36,7 @@ def test_src_ll_cache1(tmp_path: pathlib.Path) -> None:
     assert no_pure._primal is not None
     assert not no_pure._primal.src_ll_cache_observations.cache_key_generated
 
-    qd_init_same_arch(ir_keyed_disk_cache_file_path=str(tmp_path), ir_keyed_disk_cache=True)
+    qd_init_same_arch(ir_keyed_cache_file_path=str(tmp_path), ir_keyed_cache=True)
 
     @qd.kernel(fastcache=True)
     def has_pure() -> None:
@@ -58,7 +58,7 @@ def test_src_ll_cache1(tmp_path: pathlib.Path) -> None:
         last_compiled_kernel_data_str = has_pure._primal._current_launch.compiled_kernel_data._debug_dump_to_string()
         assert last_compiled_kernel_data_str is not None and last_compiled_kernel_data_str != ""
 
-    qd_init_same_arch(ir_keyed_disk_cache_file_path=str(tmp_path), ir_keyed_disk_cache=True)
+    qd_init_same_arch(ir_keyed_cache_file_path=str(tmp_path), ir_keyed_cache=True)
 
     has_pure()
     assert has_pure._primal.src_ll_cache_observations.cache_key_generated
@@ -77,7 +77,7 @@ def test_src_ll_cache1(tmp_path: pathlib.Path) -> None:
 )
 @test_utils.test()
 def test_src_ll_cache_with_corruption(tmp_path: pathlib.Path) -> None:
-    qd_init_same_arch(ir_keyed_disk_cache_file_path=str(tmp_path), ir_keyed_disk_cache=True)
+    qd_init_same_arch(ir_keyed_cache_file_path=str(tmp_path), ir_keyed_cache=True)
 
     @qd.pure
     @qd.kernel
@@ -104,7 +104,7 @@ def test_src_ll_cache_with_corruption(tmp_path: pathlib.Path) -> None:
         last_compiled_kernel_data_str = has_pure._primal._current_launch.compiled_kernel_data._debug_dump_to_string()
         assert last_compiled_kernel_data_str is not None and last_compiled_kernel_data_str != ""
 
-    qd_init_same_arch(ir_keyed_disk_cache_file_path=str(tmp_path), ir_keyed_disk_cache=True)
+    qd_init_same_arch(ir_keyed_cache_file_path=str(tmp_path), ir_keyed_cache=True)
     # corrupt the cache files
     for file in tmp_path.glob("python_side_cache/*"):
         print("file", file)
@@ -125,7 +125,7 @@ def test_src_ll_cache_with_corruption(tmp_path: pathlib.Path) -> None:
         )
 
     # check cache works again
-    qd_init_same_arch(ir_keyed_disk_cache_file_path=str(tmp_path), ir_keyed_disk_cache=True)
+    qd_init_same_arch(ir_keyed_cache_file_path=str(tmp_path), ir_keyed_cache=True)
     has_pure()
     assert has_pure._primal.src_ll_cache_observations.cache_key_generated
     assert has_pure._primal.src_ll_cache_observations.cache_validated
@@ -143,7 +143,7 @@ def test_src_ll_cache_with_corruption(tmp_path: pathlib.Path) -> None:
 @test_utils.test(arch=qd.cpu)
 @pytest.mark.skipif(sys.platform.startswith("win"), reason="Windows stderr not working with capfd")
 def test_src_ll_cache_arg_warnings(tmp_path: pathlib.Path, capfd) -> None:
-    qd_init_same_arch(ir_keyed_disk_cache_file_path=str(tmp_path), ir_keyed_disk_cache=True)
+    qd_init_same_arch(ir_keyed_cache_file_path=str(tmp_path), ir_keyed_cache=True)
 
     class RandomClass:
         pass
@@ -181,21 +181,21 @@ def test_src_ll_cache_repeat_after_load(tmp_path: pathlib.Path) -> None:
     Check that repeatedly calling kernel actually works, c.f. was doing
     no-op for a bit.
     """
-    qd_init_same_arch(ir_keyed_disk_cache_file_path=str(tmp_path), ir_keyed_disk_cache=True)
+    qd_init_same_arch(ir_keyed_cache_file_path=str(tmp_path), ir_keyed_cache=True)
 
     @qd.pure
     @qd.kernel
     def has_pure(a: qd.types.NDArray[qd.i32, 1]) -> None:
         a[0] += 1
 
-    qd_init_same_arch(ir_keyed_disk_cache_file_path=str(tmp_path), ir_keyed_disk_cache=True)
+    qd_init_same_arch(ir_keyed_cache_file_path=str(tmp_path), ir_keyed_cache=True)
     a = qd.ndarray(qd.i32, (10,))
     a[0] = 5
     for i in range(3):
         has_pure(a)
         assert a[0] == 6 + i
 
-    qd_init_same_arch(ir_keyed_disk_cache_file_path=str(tmp_path), ir_keyed_disk_cache=True)
+    qd_init_same_arch(ir_keyed_cache_file_path=str(tmp_path), ir_keyed_cache=True)
     a = qd.ndarray(qd.i32, (10,))
     a[0] = 5
     for i in range(3):
@@ -210,7 +210,7 @@ def test_src_ll_cache_flag(tmp_path: pathlib.Path, src_ll_cache: bool) -> None:
     Test qd.init(src_ll_cache) flag
     """
     if src_ll_cache:
-        qd_init_same_arch(ir_keyed_disk_cache_file_path=str(tmp_path), src_ll_cache=src_ll_cache)
+        qd_init_same_arch(ir_keyed_cache_file_path=str(tmp_path), src_ll_cache=src_ll_cache)
     else:
         qd_init_same_arch()
 
@@ -229,7 +229,7 @@ def test_src_ll_cache_flag(tmp_path: pathlib.Path, src_ll_cache: bool) -> None:
 
 class TemplateParamsKernelArgs(pydantic.BaseModel):
     arch: str
-    ir_keyed_disk_cache_file_path: str
+    ir_keyed_cache_file_path: str
     a: int
     src_ll_cache: bool
 
@@ -238,8 +238,8 @@ def src_ll_cache_template_params_child(args: list[str]) -> None:
     args_obj = TemplateParamsKernelArgs.model_validate_json(args[0])
     qd.init(
         arch=getattr(qd, args_obj.arch),
-        ir_keyed_disk_cache=True,
-        ir_keyed_disk_cache_file_path=args_obj.ir_keyed_disk_cache_file_path,
+        ir_keyed_cache=True,
+        ir_keyed_cache_file_path=args_obj.ir_keyed_cache_file_path,
         src_ll_cache=args_obj.src_ll_cache,
     )
 
@@ -266,7 +266,7 @@ def test_src_ll_cache_template_params(tmp_path: pathlib.Path, src_ll_cache: bool
     def create_args(a: int) -> str:
         obj = TemplateParamsKernelArgs(
             arch=arch,
-            ir_keyed_disk_cache_file_path=str(tmp_path),
+            ir_keyed_cache_file_path=str(tmp_path),
             src_ll_cache=src_ll_cache,
             a=a,
         )
@@ -292,7 +292,7 @@ def test_src_ll_cache_template_params(tmp_path: pathlib.Path, src_ll_cache: bool
 
 class HasReturnKernelArgs(pydantic.BaseModel):
     arch: str
-    ir_keyed_disk_cache_file_path: str
+    ir_keyed_cache_file_path: str
     src_ll_cache: bool
     return_something: bool
     expect_used_src_ll_cache: bool
@@ -303,8 +303,8 @@ def src_ll_cache_has_return_child(args: list[str]) -> None:
     args_obj = HasReturnKernelArgs.model_validate_json(args[0])
     qd.init(
         arch=getattr(qd, args_obj.arch),
-        ir_keyed_disk_cache=True,
-        ir_keyed_disk_cache_file_path=args_obj.ir_keyed_disk_cache_file_path,
+        ir_keyed_cache=True,
+        ir_keyed_cache_file_path=args_obj.ir_keyed_cache_file_path,
         src_ll_cache=args_obj.src_ll_cache,
     )
 
@@ -349,7 +349,7 @@ def test_src_ll_cache_has_return(tmp_path: pathlib.Path, src_ll_cache: bool, ret
     for it in range(3):
         args_obj = HasReturnKernelArgs(
             arch=arch,
-            ir_keyed_disk_cache_file_path=str(tmp_path),
+            ir_keyed_cache_file_path=str(tmp_path),
             src_ll_cache=src_ll_cache,
             return_something=return_something,
             expect_used_src_ll_cache=src_ll_cache,
@@ -378,7 +378,7 @@ def test_src_ll_cache_self_arg_checked(tmp_path: pathlib.Path) -> None:
     Check that modifiying primtiive values in a data oriented object does result
     in the kernel correctly recompiling to reflect those new values, even with pure on.
     """
-    qd_init_same_arch(ir_keyed_disk_cache_file_path=str(tmp_path), ir_keyed_disk_cache=True)
+    qd_init_same_arch(ir_keyed_cache_file_path=str(tmp_path), ir_keyed_cache=True)
 
     @qd.data_oriented
     class MyDataOrientedChild:
@@ -406,7 +406,7 @@ def test_src_ll_cache_self_arg_checked(tmp_path: pathlib.Path) -> None:
 
     # need to initialize up front, in order that config hash doesn't change when we re-init later
     qd.reset()
-    qd.init(arch=arch, ir_keyed_disk_cache_file_path=str(tmp_path), ir_keyed_disk_cache=True)
+    qd.init(arch=arch, ir_keyed_cache_file_path=str(tmp_path), ir_keyed_cache=True)
     my_do.a = 5
     my_do.child.b = 20
     assert tuple(my_do.k1()) == (5, 20)
@@ -414,35 +414,35 @@ def test_src_ll_cache_self_arg_checked(tmp_path: pathlib.Path) -> None:
     assert not my_do.k1._primal.src_ll_cache_observations.cache_validated
 
     qd.reset()
-    qd.init(arch=arch, ir_keyed_disk_cache_file_path=str(tmp_path), ir_keyed_disk_cache=True)
+    qd.init(arch=arch, ir_keyed_cache_file_path=str(tmp_path), ir_keyed_cache=True)
     my_do.a = 5
     assert tuple(my_do.k1()) == (5, 20)
     assert my_do.k1._primal.src_ll_cache_observations.cache_key_generated
     assert my_do.k1._primal.src_ll_cache_observations.cache_validated
 
     qd.reset()
-    qd.init(arch=arch, ir_keyed_disk_cache_file_path=str(tmp_path), ir_keyed_disk_cache=True)
+    qd.init(arch=arch, ir_keyed_cache_file_path=str(tmp_path), ir_keyed_cache=True)
     my_do.a = 7
     assert tuple(my_do.k1()) == (7, 20)
     assert my_do.k1._primal.src_ll_cache_observations.cache_key_generated
     assert not my_do.k1._primal.src_ll_cache_observations.cache_validated
 
     qd.reset()
-    qd.init(arch=arch, ir_keyed_disk_cache_file_path=str(tmp_path), ir_keyed_disk_cache=True)
+    qd.init(arch=arch, ir_keyed_cache_file_path=str(tmp_path), ir_keyed_cache=True)
     my_do.a = 7
     assert tuple(my_do.k1()) == (7, 20)
     assert my_do.k1._primal.src_ll_cache_observations.cache_key_generated
     assert my_do.k1._primal.src_ll_cache_observations.cache_validated
 
     qd.reset()
-    qd.init(arch=arch, ir_keyed_disk_cache_file_path=str(tmp_path), ir_keyed_disk_cache=True)
+    qd.init(arch=arch, ir_keyed_cache_file_path=str(tmp_path), ir_keyed_cache=True)
     my_do.child.b = 30
     assert tuple(my_do.k1()) == (7, 30)
     assert my_do.k1._primal.src_ll_cache_observations.cache_key_generated
     assert not my_do.k1._primal.src_ll_cache_observations.cache_validated
 
     qd.reset()
-    qd.init(arch=arch, ir_keyed_disk_cache_file_path=str(tmp_path), ir_keyed_disk_cache=True)
+    qd.init(arch=arch, ir_keyed_cache_file_path=str(tmp_path), ir_keyed_cache=True)
     my_do.child.b = 30
     assert tuple(my_do.k1()) == (7, 30)
     assert my_do.k1._primal.src_ll_cache_observations.cache_key_generated
@@ -470,7 +470,7 @@ def test_prune_used_parameters_fastcache_forward_same_name_same_call_two_slots(t
         caller(p)
 
     for expect_hit in (False, True):
-        qd_init_same_arch(ir_keyed_disk_cache_file_path=str(tmp_path), ir_keyed_disk_cache=True)
+        qd_init_same_arch(ir_keyed_cache_file_path=str(tmp_path), ir_keyed_cache=True)
         p_x = qd.ndarray(qd.i32, (4,))
         k1(MyDataclass(x=p_x))
         assert p_x[0] == 42
@@ -498,7 +498,7 @@ def test_nested_scalar_disk_cache(tmp_path: pathlib.Path) -> None:
         return data_oriented_obj.second.value
 
     for shared, value, expect_hit in ((False, 2, False), (True, 2, False), (True, 8, True)):
-        qd_init_same_arch(ir_keyed_disk_cache_file_path=str(tmp_path), ir_keyed_disk_cache=True)
+        qd_init_same_arch(ir_keyed_cache_file_path=str(tmp_path), ir_keyed_cache=True)
         assert read(DataOriented(shared, value)) == (value if shared else value + 1)
         assert read._primal.src_ll_cache_observations.cache_loaded == expect_hit
 
@@ -530,7 +530,7 @@ def test_nested_scalar_cross_argument_alias(tmp_path: pathlib.Path, in_data_orie
             return first.value + second.value
 
     for shared, value, expect_hit in ((True, 3, False), (True, 9, True), (False, 2, False)):
-        qd_init_same_arch(ir_keyed_disk_cache_file_path=str(tmp_path), ir_keyed_disk_cache=True)
+        qd_init_same_arch(ir_keyed_cache_file_path=str(tmp_path), ir_keyed_cache=True)
         first = State(value)
         second = first if shared else State(value + 1)
         args = (DataOriented(first), DataOriented(second)) if in_data_oriented else (first, second)
@@ -567,7 +567,7 @@ def test_src_ll_cache_distinguishes_dataclass_template_values(tmp_path: pathlib.
             return arg.count
 
     for count, expect_hit in ((3, False), (7, False), (7, True)):
-        qd_init_same_arch(ir_keyed_disk_cache_file_path=str(tmp_path), ir_keyed_disk_cache=True)
+        qd_init_same_arch(ir_keyed_cache_file_path=str(tmp_path), ir_keyed_cache=True)
         state = Config(count)
         assert read(DataOriented(state) if in_data_oriented else state) == count
         assert read._primal.src_ll_cache_observations.cache_loaded == expect_hit
@@ -584,7 +584,7 @@ def test_src_ll_cache_distinguishes_dataclass_integer_types(tmp_path: pathlib.Pa
             self.state = state
 
     for dtype, value, expect_hit in ((qd.i32, 3, False), (qd.i64, 2**32 + 3, False), (qd.i64, 2**32 + 3, True)):
-        qd_init_same_arch(ir_keyed_disk_cache_file_path=str(tmp_path), ir_keyed_disk_cache=True)
+        qd_init_same_arch(ir_keyed_cache_file_path=str(tmp_path), ir_keyed_cache=True)
         State = dataclasses.make_dataclass("State", [("value", dtype)])
         if in_data_oriented:
 
@@ -617,7 +617,7 @@ def test_src_ll_cache_distinguishes_dataclass_alias_layouts(tmp_path: pathlib.Pa
 
     first, second = State(2), State(9)
     for other, expected_sum, expect_hit in ((second, 11, False), (first, 4, False), (second, 11, True)):
-        qd_init_same_arch(ir_keyed_disk_cache_file_path=str(tmp_path), ir_keyed_disk_cache=True)
+        qd_init_same_arch(ir_keyed_cache_file_path=str(tmp_path), ir_keyed_cache=True)
         assert add(first, other) == expected_sum
         assert add._primal.src_ll_cache_observations.cache_loaded == expect_hit
 
@@ -650,7 +650,7 @@ def test_src_ll_cache_needs_grad_distinguishes_args_hash(tmp_path: pathlib.Path)
 
     # Cold run, needs_grad=False: the stored artifact declares ``s.b``'s slot without a grad pointer.
     qd.reset()
-    qd.init(arch=arch, ir_keyed_disk_cache_file_path=str(tmp_path), ir_keyed_disk_cache=True)
+    qd.init(arch=arch, ir_keyed_cache_file_path=str(tmp_path), ir_keyed_cache=True)
     a1 = qd.ndarray(qd.f32, shape=(N,))
     b1 = qd.ndarray(qd.f32, shape=(N,))
     state1 = State(a=a1, b=b1)
@@ -663,7 +663,7 @@ def test_src_ll_cache_needs_grad_distinguishes_args_hash(tmp_path: pathlib.Path)
     # Hot run, needs_grad=True: this must miss L2. Were the args_hash to collide with the run above, the launch would
     # route ``b2`` through ``_QD_ARRAY_WITH_GRAD`` against a slot compiled as plain ``_QD_ARRAY``.
     qd.reset()
-    qd.init(arch=arch, ir_keyed_disk_cache_file_path=str(tmp_path), ir_keyed_disk_cache=True)
+    qd.init(arch=arch, ir_keyed_cache_file_path=str(tmp_path), ir_keyed_cache=True)
     a2 = qd.ndarray(qd.f32, shape=(N,), needs_grad=True)
     b2 = qd.ndarray(qd.f32, shape=(N,), needs_grad=True)
     state2 = State(a=a2, b=b2)
@@ -704,7 +704,7 @@ def test_src_ll_cache_hit_predeclare_struct_ndarrays_pruned(tmp_path: pathlib.Pa
 
     # Cold: populates the fastcache, flat-name set included.
     qd.reset()
-    qd.init(arch=arch, ir_keyed_disk_cache_file_path=str(tmp_path), ir_keyed_disk_cache=True)
+    qd.init(arch=arch, ir_keyed_cache_file_path=str(tmp_path), ir_keyed_cache=True)
     state = State()
     write_b(state)
     assert write_b._primal.src_ll_cache_observations.cache_key_generated
@@ -715,7 +715,7 @@ def test_src_ll_cache_hit_predeclare_struct_ndarrays_pruned(tmp_path: pathlib.Pa
 
     # Hot: the cache-hit path, which skips pass 0.
     qd.reset()
-    qd.init(arch=arch, ir_keyed_disk_cache_file_path=str(tmp_path), ir_keyed_disk_cache=True)
+    qd.init(arch=arch, ir_keyed_cache_file_path=str(tmp_path), ir_keyed_cache=True)
     state = State()
     write_b(state)
     assert write_b._primal.src_ll_cache_observations.cache_loaded, "expected a fastcache hit on the second run"
@@ -758,7 +758,7 @@ def test_src_ll_cache_pruning_union_across_static_branches(tmp_path: pathlib.Pat
 
     def run(flag: bool, y_dtype):
         qd.reset()
-        qd.init(arch=arch, ir_keyed_disk_cache_file_path=str(tmp_path), ir_keyed_disk_cache=True)
+        qd.init(arch=arch, ir_keyed_cache_file_path=str(tmp_path), ir_keyed_cache=True)
         x = qd.ndarray(qd.f32, shape=(N,))
         y = qd.ndarray(y_dtype, shape=(N,))
         write_branch(State(flag, x, y))
@@ -812,7 +812,7 @@ def test_src_ll_cache_data_oriented_property_value_in_key(
 
     def run(flag: bool):
         qd.reset()
-        qd.init(arch=arch, ir_keyed_disk_cache_file_path=str(tmp_path), ir_keyed_disk_cache=True)
+        qd.init(arch=arch, ir_keyed_cache_file_path=str(tmp_path), ir_keyed_cache=True)
         out = qd.ndarray(qd.i32, shape=(1,))
         fill_n_rows(Config(flag), out)
         return fill_n_rows._primal.src_ll_cache_observations.cache_loaded, int(out.to_numpy()[0])
@@ -853,7 +853,7 @@ def test_src_ll_cache_data_oriented_unhashable_property_disables_fastcache(
 
     def run(n: int):
         qd.reset()
-        qd.init(arch=arch, ir_keyed_disk_cache_file_path=str(tmp_path), ir_keyed_disk_cache=True)
+        qd.init(arch=arch, ir_keyed_cache_file_path=str(tmp_path), ir_keyed_cache=True)
         out = qd.ndarray(qd.i32, shape=(1,))
         fill_dims(Config(n), out)
         return fill_dims._primal.src_ll_cache_observations.cache_loaded, int(out.to_numpy()[0])
@@ -910,7 +910,7 @@ def test_src_ll_cache_data_oriented_cached_property_disables_fastcache(
 
     def run(n: int):
         qd.reset()
-        qd.init(arch=qd.cpu, ir_keyed_disk_cache_file_path=str(tmp_path), ir_keyed_disk_cache=True)
+        qd.init(arch=qd.cpu, ir_keyed_cache_file_path=str(tmp_path), ir_keyed_cache=True)
         out = qd.ndarray(qd.i32, shape=(1,))
         fill_twice_n(Config(n), out)
         return fill_twice_n._primal.src_ll_cache_observations.cache_loaded, int(out.to_numpy()[0])
@@ -928,7 +928,7 @@ def test_src_ll_cache_data_oriented_cached_property_disables_fastcache(
 
 class ModifySubFuncKernelArgs(pydantic.BaseModel):
     arch: str
-    ir_keyed_disk_cache_file_path: str
+    ir_keyed_cache_file_path: str
     module_file_path: str
     module_name: str
     expected_val: int
@@ -939,8 +939,8 @@ def src_ll_cache_modify_sub_func_child(args: list[str]) -> None:
     args_obj: ModifySubFuncKernelArgs = ModifySubFuncKernelArgs.model_validate_json(args[0])
     qd.init(
         arch=getattr(qd, args_obj.arch),
-        ir_keyed_disk_cache=True,
-        ir_keyed_disk_cache_file_path=args_obj.ir_keyed_disk_cache_file_path,
+        ir_keyed_cache=True,
+        ir_keyed_cache_file_path=args_obj.ir_keyed_cache_file_path,
         src_ll_cache=True,
     )
 
@@ -999,7 +999,7 @@ def f1(a: qd.types.NDArray[qd.i32, 1]) -> None:
         file_path.write_text(rendered_kernels)
         args_obj = ModifySubFuncKernelArgs(
             arch=arch,
-            ir_keyed_disk_cache_file_path=str(tmp_path / "cache"),
+            ir_keyed_cache_file_path=str(tmp_path / "cache"),
             module_file_path=str(module_file_path),
             module_name="foo",
             expected_val=val,
@@ -1028,9 +1028,7 @@ def test_src_ll_cache_dupe_kernels(tmp_path: pathlib.Path) -> None:
     assert qd.lang is not None
     arch = qd.lang.impl.current_cfg().arch.name
 
-    qd.init(
-        arch=getattr(qd, arch), src_ll_cache=True, ir_keyed_disk_cache=True, ir_keyed_disk_cache_file_path=str(tmp_path)
-    )
+    qd.init(arch=getattr(qd, arch), src_ll_cache=True, ir_keyed_cache=True, ir_keyed_cache_file_path=str(tmp_path))
 
     @qd.func
     def f1(a: qd.types.NDArray[qd.i32, 1]) -> None:
@@ -1045,17 +1043,13 @@ def test_src_ll_cache_dupe_kernels(tmp_path: pathlib.Path) -> None:
     assert a[0] == 123
     assert not k1._primal.src_ll_cache_observations.cache_loaded
 
-    qd.init(
-        arch=getattr(qd, arch), src_ll_cache=True, ir_keyed_disk_cache=True, ir_keyed_disk_cache_file_path=str(tmp_path)
-    )
+    qd.init(arch=getattr(qd, arch), src_ll_cache=True, ir_keyed_cache=True, ir_keyed_cache_file_path=str(tmp_path))
     a = qd.ndarray(qd.i32, (10,))
     k1(a)
     assert a[0] == 123
     assert k1._primal.src_ll_cache_observations.cache_loaded
 
-    qd.init(
-        arch=getattr(qd, arch), src_ll_cache=True, ir_keyed_disk_cache=True, ir_keyed_disk_cache_file_path=str(tmp_path)
-    )
+    qd.init(arch=getattr(qd, arch), src_ll_cache=True, ir_keyed_cache=True, ir_keyed_cache_file_path=str(tmp_path))
 
     @qd.func
     def f1(a: qd.types.NDArray[qd.i32, 1]) -> None:
@@ -1070,9 +1064,7 @@ def test_src_ll_cache_dupe_kernels(tmp_path: pathlib.Path) -> None:
     assert not k1._primal.src_ll_cache_observations.cache_loaded
     assert a[0] == 222
 
-    qd.init(
-        arch=getattr(qd, arch), src_ll_cache=True, ir_keyed_disk_cache=True, ir_keyed_disk_cache_file_path=str(tmp_path)
-    )
+    qd.init(arch=getattr(qd, arch), src_ll_cache=True, ir_keyed_cache=True, ir_keyed_cache_file_path=str(tmp_path))
     a = qd.ndarray(qd.i32, (10,))
     k1(a)
     assert k1._primal.src_ll_cache_observations.cache_loaded
@@ -1098,7 +1090,7 @@ def test_torch_gradient_disk_cache(tmp_path: pathlib.Path, annotation_needs_grad
 
     for needs_grad, expect_hit in ((False, False), (True, annotation_needs_grad is False), (True, True)):
         qd.reset()
-        qd.init(arch=qd.cpu, ir_keyed_disk_cache=True, ir_keyed_disk_cache_file_path=str(tmp_path))
+        qd.init(arch=qd.cpu, ir_keyed_cache=True, ir_keyed_cache_file_path=str(tmp_path))
         a = torch.zeros(1, requires_grad=needs_grad)
         write(a)
         assert a.item() == 7.0

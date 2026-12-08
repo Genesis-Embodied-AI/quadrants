@@ -486,7 +486,7 @@ def _fastcache_do_while_kernel(x: qd.types.ndarray(qd.i32, ndim=1), counter: qd.
 
 class _FastcacheDoWhileArgs(pydantic.BaseModel):
     arch: str
-    ir_keyed_disk_cache_file_path: str
+    ir_keyed_cache_file_path: str
     iterations: int
     expect_loaded_from_fastcache: bool
 
@@ -495,8 +495,8 @@ def _fastcache_do_while_child(args: list[str]) -> None:
     args_obj = _FastcacheDoWhileArgs.model_validate_json(args[0])
     qd.init(
         arch=getattr(qd, args_obj.arch),
-        ir_keyed_disk_cache=True,
-        ir_keyed_disk_cache_file_path=args_obj.ir_keyed_disk_cache_file_path,
+        ir_keyed_cache=True,
+        ir_keyed_cache_file_path=args_obj.ir_keyed_cache_file_path,
         src_ll_cache=True,
     )
 
@@ -533,7 +533,7 @@ def test_graph_do_while_fastcache_restores_arg(tmp_path: pathlib.Path):
     for iterations, expect_loaded in [(5, False), (3, True)]:
         args_obj = _FastcacheDoWhileArgs(
             arch=arch,
-            ir_keyed_disk_cache_file_path=str(tmp_path / "cache"),
+            ir_keyed_cache_file_path=str(tmp_path / "cache"),
             iterations=iterations,
             expect_loaded_from_fastcache=expect_loaded,
         )
@@ -570,7 +570,7 @@ def _fastcache_nested_do_while_kernel(
 
 class _FastcacheNestedDoWhileArgs(pydantic.BaseModel):
     arch: str
-    ir_keyed_disk_cache_file_path: str
+    ir_keyed_cache_file_path: str
     outer_iters: int
     inner_iters: int
     expect_loaded_from_fastcache: bool
@@ -580,8 +580,8 @@ def _fastcache_nested_do_while_child(args: list[str]) -> None:
     args_obj = _FastcacheNestedDoWhileArgs.model_validate_json(args[0])
     qd.init(
         arch=getattr(qd, args_obj.arch),
-        ir_keyed_disk_cache=True,
-        ir_keyed_disk_cache_file_path=args_obj.ir_keyed_disk_cache_file_path,
+        ir_keyed_cache=True,
+        ir_keyed_cache_file_path=args_obj.ir_keyed_cache_file_path,
         src_ll_cache=True,
     )
 
@@ -626,7 +626,7 @@ def test_graph_do_while_fastcache_restores_nested_levels(tmp_path: pathlib.Path)
     for (outer_iters, inner_iters), expect_loaded in [((3, 4), False), ((2, 5), True)]:
         args_obj = _FastcacheNestedDoWhileArgs(
             arch=arch,
-            ir_keyed_disk_cache_file_path=str(tmp_path / "cache"),
+            ir_keyed_cache_file_path=str(tmp_path / "cache"),
             outer_iters=outer_iters,
             inner_iters=inner_iters,
             expect_loaded_from_fastcache=expect_loaded,

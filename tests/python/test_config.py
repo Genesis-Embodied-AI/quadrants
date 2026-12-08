@@ -20,9 +20,9 @@ def config_debug_dump_path_child(args: list[str]) -> None:
     specify_path = args[2].lower() == "true"
     print("tmp_path", tmp_path)
     if specify_path:
-        qd.init(debug_dump_path=tmp_path, arch=getattr(qd, arch), ir_keyed_disk_cache=False)
+        qd.init(debug_dump_path=tmp_path, arch=getattr(qd, arch), ir_keyed_cache=False)
     else:
-        qd.init(arch=getattr(qd, arch), ir_keyed_disk_cache=False)
+        qd.init(arch=getattr(qd, arch), ir_keyed_cache=False)
 
     @qd.kernel(pure=True)
     def k1():
@@ -85,7 +85,7 @@ def test_disk_cache_option_aliases(
 ) -> None:
     """Check that old disk-cache options warn and configure the same values as their replacement names."""
     old_name = "offline_cache" + suffix
-    new_name = "ir_keyed_disk_cache" + suffix
+    new_name = "ir_keyed_cache" + suffix
     for name in (old_name, new_name):
         monkeypatch.delenv("QD_" + name.upper(), raising=False)
     environment_value = str(int(value)) if isinstance(value, bool) else str(value)

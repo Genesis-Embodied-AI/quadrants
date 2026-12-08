@@ -17,9 +17,9 @@ def _ir_keyed_cache_dir(tmp_path_factory):
     identical kernels after each qd.reset()/qd.init() cycle within a session.
     """
     cache_dir = tmp_path_factory.mktemp("qdcache")
-    os.environ["QD_IR_KEYED_DISK_CACHE"] = "1"
-    os.environ["QD_IR_KEYED_DISK_CACHE_FILE_PATH"] = str(cache_dir)
-    os.environ.setdefault("QD_IR_KEYED_DISK_CACHE_CLEANING_POLICY", "never")
+    os.environ["QD_IR_KEYED_CACHE"] = "1"
+    os.environ["QD_IR_KEYED_CACHE_FILE_PATH"] = str(cache_dir)
+    os.environ.setdefault("QD_IR_KEYED_CACHE_CLEANING_POLICY", "never")
 
 
 @pytest.fixture(autouse=True)

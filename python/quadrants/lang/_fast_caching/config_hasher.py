@@ -2,7 +2,7 @@ from quadrants.lang import impl
 
 from .hash_utils import hash_iterable_strings
 
-EXCLUDE_PREFIXES = ["_", "ir_keyed_disk_cache", "offline_cache", "print_", "verbose_"]
+EXCLUDE_PREFIXES = ["_", "ir_keyed_cache", "offline_cache", "print_", "verbose_"]
 
 # Exact key names that do not feed codegen. Matched by full name rather than by prefix, so that config fields added
 # later under the same prefix (say a new cuda_* compiler option) are not silently dropped from the cache key.

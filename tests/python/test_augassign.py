@@ -27,7 +27,7 @@ from tests.helpers import test_utils
         ("rshift", 1),
     ],
 )
-@test_utils.test(print_ir=True, ir_keyed_disk_cache=False)
+@test_utils.test(print_ir=True, ir_keyed_cache=False)
 def test_augassign_uses_plain_updates(backend, element, op, expected, capfd):
     dtype = qd.i32
     if element == "vector":
@@ -94,7 +94,7 @@ def test_augassign_evaluates_target_once():
 
 
 @pytest.mark.parametrize("backend", [qd.Backend.FIELD, qd.Backend.NDARRAY])
-@test_utils.test(print_ir=True, ir_keyed_disk_cache=False)
+@test_utils.test(print_ir=True, ir_keyed_cache=False)
 def test_explicit_atomic_reduction(backend, capfd):
     values = qd.tensor(qd.i32, shape=(4,), backend=backend)
     values.fill(0)

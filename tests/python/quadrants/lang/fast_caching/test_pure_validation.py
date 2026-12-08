@@ -242,7 +242,7 @@ def test_pure_validation_actual_violation_exceptoin():
 def test_pure_validation_actual_violation_warning():
     assert qd.lang is not None
     arch = qd.lang.impl.current_cfg().arch
-    qd.init(arch=arch, ir_keyed_disk_cache=False)
+    qd.init(arch=arch, ir_keyed_cache=False)
 
     SOME_GLOBAL = 5
 
@@ -283,7 +283,7 @@ def test_pure_validation_non_quadrants_attribute_warns():
     """Accessing an int attribute on a non-quadrants object should still warn/error."""
     assert qd.lang is not None
     arch = qd.lang.impl.current_cfg().arch
-    qd.init(arch=arch, ir_keyed_disk_cache=False)
+    qd.init(arch=arch, ir_keyed_cache=False)
 
     class Config:
         SIZE = 32
@@ -307,7 +307,7 @@ def test_pure_validation_static_scope_warns():
     # raising, to give downstream code time to migrate such constants to kernel parameters.
     assert qd.lang is not None
     arch = qd.lang.impl.current_cfg().arch
-    qd.init(arch=arch, ir_keyed_disk_cache=False)
+    qd.init(arch=arch, ir_keyed_cache=False)
 
     use_alias = True
 

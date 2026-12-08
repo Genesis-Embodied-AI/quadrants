@@ -7,10 +7,10 @@
 
 To run without cache:
 ```python
-qd.init(ir_keyed_disk_cache=False, ...)
+qd.init(ir_keyed_cache=False, ...)
 ```
 
-See [qd.init options](init_options.md) for what `ir_keyed_disk_cache=False` actually does on CUDA (it bypasses both the Quadrants PtxCache and the NVIDIA driver compute cache).
+See [qd.init options](init_options.md) for what `ir_keyed_cache=False` actually does on CUDA (it bypasses both the Quadrants PtxCache and the NVIDIA driver compute cache).
 
 To clear cache:
 - the cache is located by default on linux and mac at `~/.cache/quadrants`

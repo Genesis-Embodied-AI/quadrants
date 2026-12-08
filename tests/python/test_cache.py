@@ -196,7 +196,7 @@ def test_cache_primitive():
 def test_fastcache(tmp_path: pathlib.Path, monkeypatch):
     launch_kernel_orig = qd.lang.kernel_impl.Kernel.launch_kernel
 
-    qd_init_same_arch(ir_keyed_disk_cache_file_path=str(tmp_path), ir_keyed_disk_cache=True)
+    qd_init_same_arch(ir_keyed_cache_file_path=str(tmp_path), ir_keyed_cache=True)
     is_valid = False
 
     def launch_kernel(self, key, t_kernel, compiled_kernel_data, *args, qd_stream=None):
@@ -222,7 +222,7 @@ def test_fastcache(tmp_path: pathlib.Path, monkeypatch):
     assert value[()] == 4
     assert len(fun._primal._compiled_kernel_data_by_key) == 1
 
-    qd_init_same_arch(ir_keyed_disk_cache_file_path=str(tmp_path), ir_keyed_disk_cache=True)
+    qd_init_same_arch(ir_keyed_cache_file_path=str(tmp_path), ir_keyed_cache=True)
     is_valid = False
 
     def launch_kernel(self, key, t_kernel, compiled_kernel_data, *args, qd_stream=None):

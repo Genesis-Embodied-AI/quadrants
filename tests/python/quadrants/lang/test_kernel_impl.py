@@ -21,19 +21,19 @@ def test_fe_ll_observations(tmp_path: pathlib.Path) -> None:
     def k1(a: qd.types.NDArray[qd.i32, 1]) -> None:
         a[0] += 1
 
-    qd_init_same_arch(ir_keyed_disk_cache_file_path=str(tmp_path), ir_keyed_disk_cache=True)
+    qd_init_same_arch(ir_keyed_cache_file_path=str(tmp_path), ir_keyed_cache=True)
     a = qd.ndarray(qd.i32, (10,))
     assert not k1._primal.fe_ll_cache_observations.cache_hit
     k1(a)
     assert not k1._primal.fe_ll_cache_observations.cache_hit
 
-    qd_init_same_arch(ir_keyed_disk_cache_file_path=str(tmp_path), ir_keyed_disk_cache=True)
+    qd_init_same_arch(ir_keyed_cache_file_path=str(tmp_path), ir_keyed_cache=True)
     a = qd.ndarray(qd.i32, (10,))
     k1._primal.fe_ll_cache_observations.cache_hit = False
     k1(a)
     assert k1._primal.fe_ll_cache_observations.cache_hit
 
-    qd_init_same_arch(ir_keyed_disk_cache_file_path=str(tmp_path), ir_keyed_disk_cache=True)
+    qd_init_same_arch(ir_keyed_cache_file_path=str(tmp_path), ir_keyed_cache=True)
     a = qd.ndarray(qd.i32, (10,))
     k1._primal.fe_ll_cache_observations.cache_hit = False
     k1(a)
@@ -57,7 +57,7 @@ def test_ensure_compiled_reports_function():
 @test_utils.test()
 def test_pure_kernel_parameter() -> None:
     arch = qd.lang.impl.current_cfg().arch
-    qd.init(arch=arch, ir_keyed_disk_cache=False, src_ll_cache=True)
+    qd.init(arch=arch, ir_keyed_cache=False, src_ll_cache=True)
 
     @qd.pure
     @qd.kernel
@@ -177,7 +177,7 @@ def test_member_kernel_rejects_foreign_owner() -> None:
 @test_utils.test()
 def test_fastcache_kernel_parameter() -> None:
     arch = qd.lang.impl.current_cfg().arch
-    qd.init(arch=arch, ir_keyed_disk_cache=False, src_ll_cache=True)
+    qd.init(arch=arch, ir_keyed_cache=False, src_ll_cache=True)
 
     @qd.pure
     @qd.kernel

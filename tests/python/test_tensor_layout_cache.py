@@ -263,7 +263,7 @@ def test_compound_layout_ir_keyed_cache(backend: qd.Backend, dtype: MatrixType, 
     for expect_hit in (False, True):
         for layout in layouts:
             # Start each launch with empty in-memory caches and flush the preceding runtime's disk cache.
-            qd_init_same_arch(ir_keyed_disk_cache=True, src_ll_cache=False, ir_keyed_disk_cache_file_path=str(tmp_path))
+            qd_init_same_arch(ir_keyed_cache=True, src_ll_cache=False, ir_keyed_cache_file_path=str(tmp_path))
             assert not k1._primal._compiled_kernel_data_by_key
             assert not k1._primal._materialized_kernels
 
@@ -298,7 +298,7 @@ def test_compound_layout_fastcache(dtype: MatrixType, tmp_path: Path) -> None:
     for expect_hit in (False, True):
         for layout in layouts:
             # Start each launch with empty in-memory caches and flush the preceding runtime's disk cache.
-            qd_init_same_arch(ir_keyed_disk_cache=True, src_ll_cache=True, ir_keyed_disk_cache_file_path=str(tmp_path))
+            qd_init_same_arch(ir_keyed_cache=True, src_ll_cache=True, ir_keyed_cache_file_path=str(tmp_path))
             assert not k1._primal._compiled_kernel_data_by_key
             assert not k1._primal._materialized_kernels
 

@@ -20,8 +20,8 @@ constexpr const char *kAmdgpuFeatures = "+wavefrontsize64,-wavefrontsize32";
 }  // namespace
 
 JITModule *JITSessionAMDGPU::add_module(std::unique_ptr<llvm::Module> M, int max_reg, bool cache) {
-  if (!cache || !config_.ir_keyed_disk_cache || config_.print_kernel_llvm_ir ||
-      config_.print_kernel_llvm_ir_optimized || config_.print_kernel_amdgcn || get_environ_config("QD_DUMP_IR") != 0) {
+  if (!cache || !config_.ir_keyed_cache || config_.print_kernel_llvm_ir || config_.print_kernel_llvm_ir_optimized ||
+      config_.print_kernel_amdgcn || get_environ_config("QD_DUMP_IR") != 0) {
     QD_TRACE("AMDGPU runtime HSACO cache bypass");
     return load_hsaco_bytes(compile_module_to_hsaco(M));
   }
