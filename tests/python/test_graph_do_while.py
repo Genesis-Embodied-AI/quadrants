@@ -497,7 +497,7 @@ def _fastcache_do_while_child(args: list[str]) -> None:
         arch=getattr(qd, args_obj.arch),
         offline_cache=True,
         offline_cache_file_path=args_obj.offline_cache_file_path,
-        src_ll_cache=True,
+        src_keyed_cache=True,
     )
 
     N = 16
@@ -512,7 +512,7 @@ def _fastcache_do_while_child(args: list[str]) -> None:
         _fastcache_do_while_kernel._primal.graph_do_while_arg == "counter"
     ), f"graph_do_while_arg should be 'counter', got {_fastcache_do_while_kernel._primal.graph_do_while_arg!r}"
     assert (
-        _fastcache_do_while_kernel._primal.src_ll_cache_observations.cache_loaded
+        _fastcache_do_while_kernel._primal.src_keyed_cache_observations.cache_loaded
         == args_obj.expect_loaded_from_fastcache
     )
     np.testing.assert_array_equal(x.to_numpy(), np.full(N, args_obj.iterations))
@@ -582,7 +582,7 @@ def _fastcache_nested_do_while_child(args: list[str]) -> None:
         arch=getattr(qd, args_obj.arch),
         offline_cache=True,
         offline_cache_file_path=args_obj.offline_cache_file_path,
-        src_ll_cache=True,
+        src_keyed_cache=True,
     )
 
     N = 16
@@ -603,7 +603,7 @@ def _fastcache_nested_do_while_child(args: list[str]) -> None:
     assert cond_args == ["outer", "inner"], f"expected nested levels [outer, inner], got {cond_args!r}"
     assert parent_ids == [-1, 0], f"expected parent ids [-1, 0], got {parent_ids!r}"
     assert primal.graph_do_while_arg == "outer", f"legacy alias should be 'outer', got {primal.graph_do_while_arg!r}"
-    assert primal.src_ll_cache_observations.cache_loaded == args_obj.expect_loaded_from_fastcache
+    assert primal.src_keyed_cache_observations.cache_loaded == args_obj.expect_loaded_from_fastcache
 
     expected = args_obj.outer_iters * args_obj.inner_iters
     np.testing.assert_array_equal(x.to_numpy(), np.full(N, expected))

@@ -64,7 +64,7 @@ def unused_deferred_members_allow_fastcache_reuse_child(args: UnusedDeferredMemb
     output[0] = args.initial_value
     run(State(output, set()))
     assert output[0] == args.initial_value + 1
-    observations = run._primal.src_ll_cache_observations
+    observations = run._primal.src_keyed_cache_observations
     assert observations.cache_key_generated, observations
     assert observations.cache_loaded == args.expect_hit, observations
     assert observations.cache_loaded or observations.cache_stored, observations
@@ -113,7 +113,7 @@ def nested_dataclass_aliases_allow_fastcache_reuse_child(args: NestedDataclassAl
 
     expected = args.independent_value if args.num_alias_reads == 0 else args.shared_value * args.num_alias_reads
     assert read(DataOriented(), args.num_alias_reads) == expected
-    observations = read._primal.src_ll_cache_observations
+    observations = read._primal.src_keyed_cache_observations
     assert observations.cache_key_generated, observations
     assert observations.cache_loaded == args.expect_hit, observations
     assert observations.cache_loaded or observations.cache_stored, observations
@@ -161,7 +161,7 @@ def nested_dataclass_alias_uses_distinct_fastcache_entry_child(
     output = qd.ndarray(qd.i32, shape=1)
     read(DataOriented(), output)
     assert output[0] == (3 if args.aliased else 7)
-    observations = read._primal.src_ll_cache_observations
+    observations = read._primal.src_keyed_cache_observations
     assert observations.cache_key_generated, observations
     assert observations.cache_loaded == args.expect_hit, observations
     assert observations.cache_loaded or observations.cache_stored, observations
@@ -224,7 +224,7 @@ def fastcache_distinguishes_dataclass_scalar_types_and_final_values_child(
     state = State(Config(args.bias, args.value), output, qd.ndarray(qd.i32, shape=2))
     run(DataOriented(state) if args.in_data_oriented else state)
     assert output[0] == args.bias + args.value
-    observations = run._primal.src_ll_cache_observations
+    observations = run._primal.src_keyed_cache_observations
     assert observations.cache_key_generated, observations
     assert observations.cache_loaded == args.expect_hit, observations
     assert observations.cache_loaded or observations.cache_stored, observations
@@ -271,7 +271,7 @@ def unused_runtime_deferred_members_allow_fastcache_reuse_child(
     output = qd.ndarray(qd.i32, shape=1)
     run(State(args.bias, output, object() if args.unsupported else 1))
     assert output[0] == args.bias
-    observations = run._primal.src_ll_cache_observations
+    observations = run._primal.src_keyed_cache_observations
     assert observations.cache_key_generated, observations
     assert observations.cache_loaded == args.expect_hit, observations
     assert observations.cache_loaded or observations.cache_stored, observations
@@ -321,7 +321,7 @@ def fastcache_distinguishes_dataclass_final_values_child(args: FastcacheDistingu
 
     state = Config(args.count)
     assert read(DataOriented(state) if args.in_data_oriented else state) == args.count
-    observations = read._primal.src_ll_cache_observations
+    observations = read._primal.src_keyed_cache_observations
     assert observations.cache_key_generated, observations
     assert observations.cache_loaded == args.expect_hit, observations
     assert observations.cache_loaded or observations.cache_stored, observations
@@ -374,7 +374,7 @@ def fastcache_distinguishes_dataclass_integer_types_child(
 
     state = State(np.int64(args.value) if args.use_i64 else np.int32(args.value))
     assert read(DataOriented(state) if args.in_data_oriented else state) == args.value
-    observations = read._primal.src_ll_cache_observations
+    observations = read._primal.src_keyed_cache_observations
     assert observations.cache_key_generated, observations
     assert observations.cache_loaded == args.expect_hit, observations
     assert observations.cache_loaded or observations.cache_stored, observations
@@ -419,7 +419,7 @@ def final_enum_fastcache_requires_module_scope_child(args: FinalEnumFastcacheReq
     assert read(state) == 3
     assert read(state) == 3
     assert len(read._primal._materialized_kernels) == 1
-    observations = read._primal.src_ll_cache_observations
+    observations = read._primal.src_keyed_cache_observations
     assert observations.cache_loaded == args.expect_hit, observations
     if args.module_scope:
         assert observations.cache_key_generated, observations
@@ -467,7 +467,7 @@ def changing_enum_to_intenum_invalidates_fastcache_child(
             return 0
 
     assert matches_integer(State(module.Mode.A)) == int(args.is_int_enum)
-    observations = matches_integer._primal.src_ll_cache_observations
+    observations = matches_integer._primal.src_keyed_cache_observations
     assert observations.cache_key_generated, observations
     assert observations.cache_loaded == args.expect_hit, observations
     assert observations.cache_loaded or observations.cache_stored, observations
@@ -494,7 +494,7 @@ def test_changing_enum_to_intenum_invalidates_fastcache(tmp_path: Path) -> None:
 
 if __name__ == "__main__":
     scenario, cache_path, arch, arguments = sys.argv[1:]
-    qd.init(arch=getattr(qd, arch), offline_cache=True, offline_cache_file_path=cache_path, src_ll_cache=True)
+    qd.init(arch=getattr(qd, arch), offline_cache=True, offline_cache_file_path=cache_path, src_keyed_cache=True)
     child = globals()[scenario]
     argument_type = get_type_hints(child)["args"]
     args = argument_type.model_validate_json(arguments)

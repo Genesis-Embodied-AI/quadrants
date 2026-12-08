@@ -185,7 +185,7 @@ struct TaskAttributes {
   // pre-scan order (the same ordering the shader uses as `stack_id`). `heap_kind` selects which of the
   // `AdStackHeapFloat` / `AdStackHeapInt` buffers backs the alloca; `offset_in_elems_compile_time` is
   // the prefix-sum offset produced from `max_size_compile_time` (used when `size_expr` is empty, i.e.
-  // after an offline-cache load where the symbolic tree was not serialised); `size_expr` is the flat
+  // after an IR-keyed cache load where the symbolic tree was not serialised); `size_expr` is the flat
   // post-order symbolic upper-bound tree captured by the `determine_ad_stack_size` pre-pass, evaluated
   // at each launch to publish the runtime-tight `offset` and `max_size` into the `AdStackMetadata`
   // buffer. An empty `size_expr::nodes` means "no symbolic bound captured, use
@@ -212,7 +212,7 @@ struct TaskAttributes {
   struct AdStackSizingAttribs {
     // Compile-time-derived per-thread strides in elements of each heap's element type. The runtime recomputes these
     // when any alloca's `size_expr` evaluates dynamically; the compile-time values serve both as the
-    // offline-cache-serialised fallback (empty `size_expr` on every alloca) and as the upper bound for heap-buffer
+    // IR-keyed cache-serialised fallback (empty `size_expr` on every alloca) and as the upper bound for heap-buffer
     // growth when no adstacks are declared (kept at zero). Writing the final per-launch strides into the metadata
     // buffer slots (0 and 1) is done by the host launcher regardless of whether any alloca's bound was dynamic.
     uint32_t per_thread_stride_float_compile_time{0};
@@ -224,7 +224,7 @@ struct TaskAttributes {
     // emitted task-end overflow path's `cmpxchg(0, registry_id)` against slot 1 of the AdStackOverflow
     // buffer so the host raise site can name the offending kernel + task in its diagnostic message. `0`
     // means "not registered" - the codegen short-circuits the cmpxchg in that case. NOT serialised to the
-    // offline cache: ids are assigned per `Program` lifetime; a deserialised task re-registers itself at
+    // IR-keyed cache: ids are assigned per `Program` lifetime; a deserialised task re-registers itself at
     // the next launch.
     uint32_t registry_id{0};
     // per-task list of `MaxOverRange` nodes the runtime reduces in parallel via a dedicated max-reducer dispatch
@@ -245,7 +245,7 @@ struct TaskAttributes {
   // `launch_kernel` call: each id here bumps `Program::snode_write_gen_[id]` so the per-task adstack
   // metadata cache invalidates whenever a kernel that ran since the cache was recorded mutated a SNode
   // a downstream `size_expr::FieldLoad` may read. Stored as raw IDs (not `SNode *`) so the field
-  // survives offline-cache load-store; the runtime resolves the pointer on demand via
+  // survives IR-keyed cache load-store; the runtime resolves the pointer on demand via
   // `Program::get_snode_by_id` only if it ever needs to call into snode-specific APIs.
   std::vector<int> snode_writes;
 
@@ -253,7 +253,7 @@ struct TaskAttributes {
   // every checkpoint. Propagated from `OffloadedStmt::checkpoint_id` at SPIR-V codegen time (mirroring the LLVM
   // `OffloadedTask::checkpoint_id` field set by `codegen_cpu.cpp` / `codegen_cuda.cpp` / `codegen_amdgpu.cpp`).
   // Consumed by `GfxRuntime::launch_kernel`'s host-branch gating loop to skip task dispatches when `cp_id <
-  // resume_point` or after a yield observed earlier in this launch. -1 is the offline-cache-load default so
+  // resume_point` or after a yield observed earlier in this launch. -1 is the IR-keyed cache-load default so
   // deserialised tasks that predate slice 4 keep "always run" semantics.
   int32_t checkpoint_id{-1};
   // Innermost `qd.graph_do_while()` loop level this task belongs to (-1 = outside all graph_do_while loops, i.e.

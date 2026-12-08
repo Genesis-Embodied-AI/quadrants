@@ -247,6 +247,7 @@ class _SpecialConfig:
         self.print_full_traceback = False
         self.unrolling_limit = 32
         self.container_alias_cache_size = impl.DEFAULT_CONTAINER_ALIAS_CACHE_SIZE
+        self.src_keyed_cache = True
 
 
 def prepare_sandbox():
@@ -302,7 +303,7 @@ def check_require_version(require_version):
         )
 
 
-def _check_ir_load_envs_against_caching(cfg, src_ll_cache: bool) -> None:
+def _check_ir_load_envs_against_caching(cfg, src_keyed_cache: bool) -> None:
     """Reject QD_LOAD_IR / QUADRANTS_LOAD_PTX when caching could stop codegen from ever reading the files.
 
     A cached kernel skips codegen, so edited IR / PTX in ``debug_dump_path`` is silently ignored. Call after arch
@@ -317,13 +318,13 @@ def _check_ir_load_envs_against_caching(cfg, src_ll_cache: bool) -> None:
     # jit_cuda.cpp reads QUADRANTS_LOAD_PTX the same way, but it lives in the CUDA JIT, so only CUDA reads it.
     if os.getenv("QUADRANTS_LOAD_PTX", "0") not in ("", "0") and cfg.arch == _qd_core.cuda:
         active.append("QUADRANTS_LOAD_PTX")
-    if not active or not (cfg.offline_cache or src_ll_cache):
+    if not active or not (cfg.offline_cache or src_keyed_cache):
         return
     names = " and ".join(active)
     raise ValueError(
         f"Caching must be disabled when using {names}: replacement IR/PTX is read from debug_dump_path only for a "
         "kernel that is actually compiled, and cached kernels are returned without running codegen, so the files would "
-        f"be silently ignored. Pass offline_cache=False and src_ll_cache=False to qd.init, or unset {names}."
+        f"be silently ignored. Pass offline_cache=False and src_keyed_cache=False to qd.init, or unset {names}."
     )
 
 
@@ -335,7 +336,7 @@ def init(
     enable_fallback: bool = True,
     require_version: str | None = None,
     print_non_pure: bool = False,
-    src_ll_cache: bool = True,
+    src_keyed_cache: bool | None = None,
     **kwargs,
 ):
     """Initializes the Quadrants runtime.
@@ -350,9 +351,8 @@ def init(
         require_version: A version string.
         print_non_pure: Print the names of kernels, at the time they are executed, which are not declared with
                         @qd.kernel(fastcache=True) (or the deprecated @qd.kernel(pure=True))
-        src_ll_cache: enable SRC-LL-CACHE, which will accelerate loading from cache, across all architectures,
-                      for pure kernels (i.e. kernels declared with @qd.kernel(fastcache=True), or the deprecated
-                      @qd.kernel(pure=True))
+        src_keyed_cache: Enable the source-keyed cache for @qd.kernel(fastcache=True). Defaults to True, or
+                         QD_SRC_KEYED_CACHE when set. src_ll_cache and QD_SRC_LL_CACHE are aliases.
         **kwargs: Quadrants provides highly customizable compilation through
             ``kwargs``, which allows for fine grained control of Quadrants compiler
             behavior. Below we list some of the most frequently used ones. For the full configuration reference, see
@@ -364,7 +364,7 @@ def init(
             *``offline_cache`` (bool): Enables offline cache of the compiled kernels. Default to True. When this is enabled Quadrants will cache compiled kernel on your local disk to accelerate future calls.
             *``random_seed`` (int): Sets the seed of the random generator. The default is 0.
             *``debug_dump_path`` (str): base path for QD_DUMP_IR and similar. QD_LOAD_IR and QUADRANTS_LOAD_PTX read
-              replacement IR / PTX from this directory, and require ``offline_cache=False`` and ``src_ll_cache=False``.
+              replacement IR / PTX from this directory, and require `offline_cache=False` and `src_keyed_cache=False`.
     """
     # FIXME(https://github.com/taichi-dev/taichi/issues/4811): save the current working directory since it may be
     # changed by the Vulkan backend initialization on OS X.
@@ -390,6 +390,15 @@ def init(
     spec_cfg = _SpecialConfig()
     env_comp = _EnvironmentConfigurator(kwargs, cfg)
     env_spec = _EnvironmentConfigurator(kwargs, spec_cfg)
+    if src_keyed_cache is not None:
+        kwargs["src_keyed_cache"] = src_keyed_cache
+    if env_spec.is_supplied("src_ll_cache"):
+        if env_spec.is_supplied("src_keyed_cache"):
+            raise ValueError(
+                "Cannot specify both src_ll_cache and src_keyed_cache, including through environment variables"
+            )
+
+        kwargs["src_keyed_cache"] = env_spec.read("src_ll_cache")
 
     # configure default_fp/ip:
     # TODO: move these stuff to _SpecialConfig too:
@@ -431,6 +440,8 @@ def init(
     env_spec.configure("print_full_traceback")
     env_spec.configure("unrolling_limit")
     env_spec.configure("container_alias_cache_size")
+    env_spec.configure("src_keyed_cache")
+    src_keyed_cache = spec_cfg.src_keyed_cache
 
     normalize_deprecated_cpu_scheduling_aliases(env_comp)
 
@@ -464,7 +475,7 @@ def init(
         runtime.print_full_traceback = spec_cfg.print_full_traceback
         runtime.unrolling_limit = spec_cfg.unrolling_limit
         runtime.container_alias_cache_size = spec_cfg.container_alias_cache_size
-        runtime.src_ll_cache = src_ll_cache
+        runtime.src_keyed_cache = src_keyed_cache
         runtime.print_non_pure = print_non_pure
         _logging.set_logging_level(spec_cfg.log_level.lower())
 
@@ -482,7 +493,7 @@ def init(
     if cfg.arch == _qd_core.amdgpu and get_os_name() == "win":
         _logging.warn("AMDGPU support on Windows is experimental and may not work as expected.")
 
-    _check_ir_load_envs_against_caching(cfg, src_ll_cache)
+    _check_ir_load_envs_against_caching(cfg, src_keyed_cache)
 
     if _test_mode:
         return spec_cfg

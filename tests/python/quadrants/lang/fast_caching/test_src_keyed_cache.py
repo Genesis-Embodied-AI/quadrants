@@ -15,7 +15,7 @@ import quadrants as qd
 _KERNEL_COVERAGE = os.environ.get("QD_KERNEL_COVERAGE") == "1"
 import quadrants.lang
 from quadrants.lang._fast_caching import args_hasher
-from quadrants.lang._kernel_types import KernelBatchedArgType, SrcLlCacheObservations
+from quadrants.lang._kernel_types import KernelBatchedArgType, SrcKeyedCacheObservations
 
 from tests.helpers import test_utils
 from tests.helpers.runtime import qd_init_same_arch
@@ -25,7 +25,7 @@ RET_SUCCESS = 42
 
 
 @test_utils.test()
-def test_src_ll_cache1(tmp_path: pathlib.Path) -> None:
+def test_src_keyed_cache1(tmp_path: pathlib.Path) -> None:
     qd_init_same_arch(offline_cache_file_path=str(tmp_path), offline_cache=True)
 
     @qd.kernel
@@ -34,7 +34,7 @@ def test_src_ll_cache1(tmp_path: pathlib.Path) -> None:
 
     no_pure()
     assert no_pure._primal is not None
-    assert not no_pure._primal.src_ll_cache_observations.cache_key_generated
+    assert not no_pure._primal.src_keyed_cache_observations.cache_key_generated
 
     qd_init_same_arch(offline_cache_file_path=str(tmp_path), offline_cache=True)
 
@@ -44,10 +44,10 @@ def test_src_ll_cache1(tmp_path: pathlib.Path) -> None:
 
     has_pure()
     assert has_pure._primal is not None
-    assert has_pure._primal.src_ll_cache_observations.cache_key_generated
-    assert not has_pure._primal.src_ll_cache_observations.cache_validated
-    assert not has_pure._primal.src_ll_cache_observations.cache_loaded
-    assert has_pure._primal.src_ll_cache_observations.cache_stored
+    assert has_pure._primal.src_keyed_cache_observations.cache_key_generated
+    assert not has_pure._primal.src_keyed_cache_observations.cache_validated
+    assert not has_pure._primal.src_keyed_cache_observations.cache_loaded
+    assert has_pure._primal.src_keyed_cache_observations.cache_stored
     assert has_pure._primal._current_launch.compiled_kernel_data is not None
 
     last_compiled_kernel_data_str = None
@@ -61,9 +61,9 @@ def test_src_ll_cache1(tmp_path: pathlib.Path) -> None:
     qd_init_same_arch(offline_cache_file_path=str(tmp_path), offline_cache=True)
 
     has_pure()
-    assert has_pure._primal.src_ll_cache_observations.cache_key_generated
-    assert has_pure._primal.src_ll_cache_observations.cache_validated
-    assert has_pure._primal.src_ll_cache_observations.cache_loaded
+    assert has_pure._primal.src_keyed_cache_observations.cache_key_generated
+    assert has_pure._primal.src_keyed_cache_observations.cache_validated
+    assert has_pure._primal.src_keyed_cache_observations.cache_loaded
     if quadrants.lang.impl.current_cfg().arch in [qd.cpu, qd.cuda]:
         assert (
             has_pure._primal._current_launch.compiled_kernel_data._debug_dump_to_string()
@@ -76,7 +76,7 @@ def test_src_ll_cache1(tmp_path: pathlib.Path) -> None:
     reason="Coverage probes change LLVM IR addresses after reinit, breaking recompile comparison",
 )
 @test_utils.test()
-def test_src_ll_cache_with_corruption(tmp_path: pathlib.Path) -> None:
+def test_src_keyed_cache_with_corruption(tmp_path: pathlib.Path) -> None:
     qd_init_same_arch(offline_cache_file_path=str(tmp_path), offline_cache=True)
 
     @qd.pure
@@ -86,15 +86,15 @@ def test_src_ll_cache_with_corruption(tmp_path: pathlib.Path) -> None:
 
     has_pure()
     assert has_pure._primal is not None
-    assert has_pure._primal.src_ll_cache_observations.cache_key_generated
-    assert not has_pure._primal.src_ll_cache_observations.cache_validated
-    assert not has_pure._primal.src_ll_cache_observations.cache_loaded
-    assert has_pure._primal.src_ll_cache_observations.cache_stored
+    assert has_pure._primal.src_keyed_cache_observations.cache_key_generated
+    assert not has_pure._primal.src_keyed_cache_observations.cache_validated
+    assert not has_pure._primal.src_keyed_cache_observations.cache_loaded
+    assert has_pure._primal.src_keyed_cache_observations.cache_stored
     assert has_pure._primal._current_launch.compiled_kernel_data is not None
 
     # reset observations
-    has_pure._primal.src_ll_cache_observations = SrcLlCacheObservations()
-    assert not has_pure._primal.src_ll_cache_observations.cache_key_generated
+    has_pure._primal.src_keyed_cache_observations = SrcKeyedCacheObservations()
+    assert not has_pure._primal.src_keyed_cache_observations.cache_key_generated
 
     last_compiled_kernel_data_str = None
     if quadrants.lang.impl.current_cfg().arch in [qd.cpu, qd.cuda]:
@@ -114,10 +114,10 @@ def test_src_ll_cache_with_corruption(tmp_path: pathlib.Path) -> None:
 
     # check cache doesnt crash
     has_pure()
-    assert has_pure._primal.src_ll_cache_observations.cache_key_generated
-    assert not has_pure._primal.src_ll_cache_observations.cache_validated
-    assert not has_pure._primal.src_ll_cache_observations.cache_loaded
-    has_pure._primal.src_ll_cache_observations = SrcLlCacheObservations()
+    assert has_pure._primal.src_keyed_cache_observations.cache_key_generated
+    assert not has_pure._primal.src_keyed_cache_observations.cache_validated
+    assert not has_pure._primal.src_keyed_cache_observations.cache_loaded
+    has_pure._primal.src_keyed_cache_observations = SrcKeyedCacheObservations()
     if quadrants.lang.impl.current_cfg().arch in [qd.cpu, qd.cuda]:
         assert (
             has_pure._primal._current_launch.compiled_kernel_data._debug_dump_to_string()
@@ -127,10 +127,10 @@ def test_src_ll_cache_with_corruption(tmp_path: pathlib.Path) -> None:
     # check cache works again
     qd_init_same_arch(offline_cache_file_path=str(tmp_path), offline_cache=True)
     has_pure()
-    assert has_pure._primal.src_ll_cache_observations.cache_key_generated
-    assert has_pure._primal.src_ll_cache_observations.cache_validated
-    assert has_pure._primal.src_ll_cache_observations.cache_loaded
-    has_pure._primal.src_ll_cache_observations = SrcLlCacheObservations()
+    assert has_pure._primal.src_keyed_cache_observations.cache_key_generated
+    assert has_pure._primal.src_keyed_cache_observations.cache_validated
+    assert has_pure._primal.src_keyed_cache_observations.cache_loaded
+    has_pure._primal.src_keyed_cache_observations = SrcKeyedCacheObservations()
     if quadrants.lang.impl.current_cfg().arch in [qd.cpu, qd.cuda]:
         assert (
             has_pure._primal._current_launch.compiled_kernel_data._debug_dump_to_string()
@@ -142,7 +142,7 @@ def test_src_ll_cache_with_corruption(tmp_path: pathlib.Path) -> None:
 # stdout/stderr capture is fairly flaky on other arch
 @test_utils.test(arch=qd.cpu)
 @pytest.mark.skipif(sys.platform.startswith("win"), reason="Windows stderr not working with capfd")
-def test_src_ll_cache_arg_warnings(tmp_path: pathlib.Path, capfd) -> None:
+def test_src_keyed_cache_arg_warnings(tmp_path: pathlib.Path, capfd) -> None:
     qd_init_same_arch(offline_cache_file_path=str(tmp_path), offline_cache=True)
 
     class RandomClass:
@@ -176,7 +176,7 @@ def test_src_ll_cache_arg_warnings(tmp_path: pathlib.Path, capfd) -> None:
 
 
 @test_utils.test()
-def test_src_ll_cache_repeat_after_load(tmp_path: pathlib.Path) -> None:
+def test_src_keyed_cache_repeat_after_load(tmp_path: pathlib.Path) -> None:
     """
     Check that repeatedly calling kernel actually works, c.f. was doing
     no-op for a bit.
@@ -203,14 +203,14 @@ def test_src_ll_cache_repeat_after_load(tmp_path: pathlib.Path) -> None:
         assert a[0] == 6 + i
 
 
-@pytest.mark.parametrize("src_ll_cache", [None, False, True])
+@pytest.mark.parametrize("src_keyed_cache", [None, False, True])
 @test_utils.test()
-def test_src_ll_cache_flag(tmp_path: pathlib.Path, src_ll_cache: bool) -> None:
+def test_src_keyed_cache_flag(tmp_path: pathlib.Path, src_keyed_cache: bool) -> None:
     """
-    Test qd.init(src_ll_cache) flag
+    Test qd.init(src_keyed_cache) flag
     """
-    if src_ll_cache:
-        qd_init_same_arch(offline_cache_file_path=str(tmp_path), src_ll_cache=src_ll_cache)
+    if src_keyed_cache:
+        qd_init_same_arch(offline_cache_file_path=str(tmp_path), src_keyed_cache=src_keyed_cache)
     else:
         qd_init_same_arch()
 
@@ -220,9 +220,9 @@ def test_src_ll_cache_flag(tmp_path: pathlib.Path, src_ll_cache: bool) -> None:
         pass
 
     k1()
-    cache_used = k1._primal.src_ll_cache_observations.cache_key_generated
-    if src_ll_cache:
-        assert cache_used == src_ll_cache
+    cache_used = k1._primal.src_keyed_cache_observations.cache_key_generated
+    if src_keyed_cache:
+        assert cache_used == src_keyed_cache
     else:
         assert cache_used  # default
 
@@ -231,16 +231,16 @@ class TemplateParamsKernelArgs(pydantic.BaseModel):
     arch: str
     offline_cache_file_path: str
     a: int
-    src_ll_cache: bool
+    src_keyed_cache: bool
 
 
-def src_ll_cache_template_params_child(args: list[str]) -> None:
+def src_keyed_cache_template_params_child(args: list[str]) -> None:
     args_obj = TemplateParamsKernelArgs.model_validate_json(args[0])
     qd.init(
         arch=getattr(qd, args_obj.arch),
         offline_cache=True,
         offline_cache_file_path=args_obj.offline_cache_file_path,
-        src_ll_cache=args_obj.src_ll_cache,
+        src_keyed_cache=args_obj.src_keyed_cache,
     )
 
     @qd.pure
@@ -255,9 +255,9 @@ def src_ll_cache_template_params_child(args: list[str]) -> None:
     sys.exit(RET_SUCCESS)
 
 
-@pytest.mark.parametrize("src_ll_cache", [False, True])
+@pytest.mark.parametrize("src_keyed_cache", [False, True])
 @test_utils.test()
-def test_src_ll_cache_template_params(tmp_path: pathlib.Path, src_ll_cache: bool) -> None:
+def test_src_keyed_cache_template_params(tmp_path: pathlib.Path, src_keyed_cache: bool) -> None:
     """
     template primitive kernel params should be in the cache key
     """
@@ -267,7 +267,7 @@ def test_src_ll_cache_template_params(tmp_path: pathlib.Path, src_ll_cache: bool
         obj = TemplateParamsKernelArgs(
             arch=arch,
             offline_cache_file_path=str(tmp_path),
-            src_ll_cache=src_ll_cache,
+            src_keyed_cache=src_keyed_cache,
             a=a,
         )
         json = TemplateParamsKernelArgs.model_dump_json(obj)
@@ -277,7 +277,7 @@ def test_src_ll_cache_template_params(tmp_path: pathlib.Path, src_ll_cache: bool
     env["PYTHONPATH"] = "."
     for a in [3, 4]:
         proc = subprocess.run(
-            [sys.executable, __file__, src_ll_cache_template_params_child.__name__, create_args(a)],
+            [sys.executable, __file__, src_keyed_cache_template_params_child.__name__, create_args(a)],
             capture_output=True,
             text=True,
             env=env,
@@ -293,19 +293,19 @@ def test_src_ll_cache_template_params(tmp_path: pathlib.Path, src_ll_cache: bool
 class HasReturnKernelArgs(pydantic.BaseModel):
     arch: str
     offline_cache_file_path: str
-    src_ll_cache: bool
+    src_keyed_cache: bool
     return_something: bool
-    expect_used_src_ll_cache: bool
-    expect_src_ll_cache_hit: bool
+    expect_used_src_keyed_cache: bool
+    expect_src_keyed_cache_hit: bool
 
 
-def src_ll_cache_has_return_child(args: list[str]) -> None:
+def src_keyed_cache_has_return_child(args: list[str]) -> None:
     args_obj = HasReturnKernelArgs.model_validate_json(args[0])
     qd.init(
         arch=getattr(qd, args_obj.arch),
         offline_cache=True,
         offline_cache_file_path=args_obj.offline_cache_file_path,
-        src_ll_cache=args_obj.src_ll_cache,
+        src_keyed_cache=args_obj.src_keyed_cache,
     )
 
     @qd.pure
@@ -320,9 +320,9 @@ def src_ll_cache_has_return_child(args: list[str]) -> None:
         assert k1(3, output, args_obj.return_something)
         # Sanity check that the kernel actually ran, and did something.
         assert output[0] == 3
-        assert k1._primal.src_ll_cache_observations.cache_key_generated == args_obj.expect_used_src_ll_cache
-        assert k1._primal.src_ll_cache_observations.cache_loaded == args_obj.expect_src_ll_cache_hit
-        assert k1._primal.src_ll_cache_observations.cache_validated == args_obj.expect_src_ll_cache_hit
+        assert k1._primal.src_keyed_cache_observations.cache_key_generated == args_obj.expect_used_src_keyed_cache
+        assert k1._primal.src_keyed_cache_observations.cache_loaded == args_obj.expect_src_keyed_cache_hit
+        assert k1._primal.src_keyed_cache_observations.cache_validated == args_obj.expect_src_keyed_cache_hit
     else:
         # Even though we only check when not loading from the cache
         # we won't ever be able to load from the cache, since it will have failed
@@ -336,9 +336,9 @@ def src_ll_cache_has_return_child(args: list[str]) -> None:
 
 
 @pytest.mark.parametrize("return_something", [False, True])
-@pytest.mark.parametrize("src_ll_cache", [False, True])
+@pytest.mark.parametrize("src_keyed_cache", [False, True])
 @test_utils.test()
-def test_src_ll_cache_has_return(tmp_path: pathlib.Path, src_ll_cache: bool, return_something: bool) -> None:
+def test_src_keyed_cache_has_return(tmp_path: pathlib.Path, src_keyed_cache: bool, return_something: bool) -> None:
     assert qd.lang is not None
     arch = qd.lang.impl.current_cfg().arch.name
     env = dict(os.environ)
@@ -350,13 +350,13 @@ def test_src_ll_cache_has_return(tmp_path: pathlib.Path, src_ll_cache: bool, ret
         args_obj = HasReturnKernelArgs(
             arch=arch,
             offline_cache_file_path=str(tmp_path),
-            src_ll_cache=src_ll_cache,
+            src_keyed_cache=src_keyed_cache,
             return_something=return_something,
-            expect_used_src_ll_cache=src_ll_cache,
-            expect_src_ll_cache_hit=src_ll_cache and it > 0,
+            expect_used_src_keyed_cache=src_keyed_cache,
+            expect_src_keyed_cache_hit=src_keyed_cache and it > 0,
         )
         args_json = HasReturnKernelArgs.model_dump_json(args_obj)
-        cmd_line = [sys.executable, __file__, src_ll_cache_has_return_child.__name__, args_json]
+        cmd_line = [sys.executable, __file__, src_keyed_cache_has_return_child.__name__, args_json]
         proc = subprocess.run(
             cmd_line,
             capture_output=True,
@@ -373,7 +373,7 @@ def test_src_ll_cache_has_return(tmp_path: pathlib.Path, src_ll_cache: bool, ret
 
 
 @test_utils.test()
-def test_src_ll_cache_self_arg_checked(tmp_path: pathlib.Path) -> None:
+def test_src_keyed_cache_self_arg_checked(tmp_path: pathlib.Path) -> None:
     """
     Check that modifiying primtiive values in a data oriented object does result
     in the kernel correctly recompiling to reflect those new values, even with pure on.
@@ -410,43 +410,43 @@ def test_src_ll_cache_self_arg_checked(tmp_path: pathlib.Path) -> None:
     my_do.a = 5
     my_do.child.b = 20
     assert tuple(my_do.k1()) == (5, 20)
-    assert my_do.k1._primal.src_ll_cache_observations.cache_key_generated
-    assert not my_do.k1._primal.src_ll_cache_observations.cache_validated
+    assert my_do.k1._primal.src_keyed_cache_observations.cache_key_generated
+    assert not my_do.k1._primal.src_keyed_cache_observations.cache_validated
 
     qd.reset()
     qd.init(arch=arch, offline_cache_file_path=str(tmp_path), offline_cache=True)
     my_do.a = 5
     assert tuple(my_do.k1()) == (5, 20)
-    assert my_do.k1._primal.src_ll_cache_observations.cache_key_generated
-    assert my_do.k1._primal.src_ll_cache_observations.cache_validated
+    assert my_do.k1._primal.src_keyed_cache_observations.cache_key_generated
+    assert my_do.k1._primal.src_keyed_cache_observations.cache_validated
 
     qd.reset()
     qd.init(arch=arch, offline_cache_file_path=str(tmp_path), offline_cache=True)
     my_do.a = 7
     assert tuple(my_do.k1()) == (7, 20)
-    assert my_do.k1._primal.src_ll_cache_observations.cache_key_generated
-    assert not my_do.k1._primal.src_ll_cache_observations.cache_validated
+    assert my_do.k1._primal.src_keyed_cache_observations.cache_key_generated
+    assert not my_do.k1._primal.src_keyed_cache_observations.cache_validated
 
     qd.reset()
     qd.init(arch=arch, offline_cache_file_path=str(tmp_path), offline_cache=True)
     my_do.a = 7
     assert tuple(my_do.k1()) == (7, 20)
-    assert my_do.k1._primal.src_ll_cache_observations.cache_key_generated
-    assert my_do.k1._primal.src_ll_cache_observations.cache_validated
+    assert my_do.k1._primal.src_keyed_cache_observations.cache_key_generated
+    assert my_do.k1._primal.src_keyed_cache_observations.cache_validated
 
     qd.reset()
     qd.init(arch=arch, offline_cache_file_path=str(tmp_path), offline_cache=True)
     my_do.child.b = 30
     assert tuple(my_do.k1()) == (7, 30)
-    assert my_do.k1._primal.src_ll_cache_observations.cache_key_generated
-    assert not my_do.k1._primal.src_ll_cache_observations.cache_validated
+    assert my_do.k1._primal.src_keyed_cache_observations.cache_key_generated
+    assert not my_do.k1._primal.src_keyed_cache_observations.cache_validated
 
     qd.reset()
     qd.init(arch=arch, offline_cache_file_path=str(tmp_path), offline_cache=True)
     my_do.child.b = 30
     assert tuple(my_do.k1()) == (7, 30)
-    assert my_do.k1._primal.src_ll_cache_observations.cache_key_generated
-    assert my_do.k1._primal.src_ll_cache_observations.cache_validated
+    assert my_do.k1._primal.src_keyed_cache_observations.cache_key_generated
+    assert my_do.k1._primal.src_keyed_cache_observations.cache_validated
 
 
 @test_utils.test()
@@ -476,7 +476,7 @@ def test_prune_used_parameters_fastcache_forward_same_name_same_call_two_slots(t
         assert p_x[0] == 42
         kernel_args_count_by_type = k1._primal.launch_stats.kernel_args_count_by_type
         assert kernel_args_count_by_type[KernelBatchedArgType.QD_ARRAY] == 1
-        assert k1._primal.src_ll_cache_observations.cache_loaded == expect_hit
+        assert k1._primal.src_keyed_cache_observations.cache_loaded == expect_hit
 
 
 @test_utils.test(arch=qd.cpu)
@@ -500,7 +500,7 @@ def test_nested_scalar_disk_cache(tmp_path: pathlib.Path) -> None:
     for shared, value, expect_hit in ((False, 2, False), (True, 2, False), (True, 8, True)):
         qd_init_same_arch(offline_cache_file_path=str(tmp_path), offline_cache=True)
         assert read(DataOriented(shared, value)) == (value if shared else value + 1)
-        assert read._primal.src_ll_cache_observations.cache_loaded == expect_hit
+        assert read._primal.src_keyed_cache_observations.cache_loaded == expect_hit
 
 
 @pytest.mark.parametrize("in_data_oriented", [False, True])
@@ -535,13 +535,13 @@ def test_nested_scalar_cross_argument_alias(tmp_path: pathlib.Path, in_data_orie
         second = first if shared else State(value + 1)
         args = (DataOriented(first), DataOriented(second)) if in_data_oriented else (first, second)
         assert read(*args) == (2 * value if shared else 2 * value + 1)
-        assert read._primal.src_ll_cache_observations.cache_loaded == expect_hit
+        assert read._primal.src_keyed_cache_observations.cache_loaded == expect_hit
         first.value += 1
         assert read(*args) == first.value + second.value
 
 
 @test_utils.test(arch=qd.cpu)
-def test_src_ll_cache_distinguishes_dataclass_alias_layouts(tmp_path: pathlib.Path) -> None:
+def test_src_keyed_cache_distinguishes_dataclass_alias_layouts(tmp_path: pathlib.Path) -> None:
     """A shared pair and a separate pair each need their own disk entry."""
 
     @dataclasses.dataclass
@@ -556,11 +556,11 @@ def test_src_ll_cache_distinguishes_dataclass_alias_layouts(tmp_path: pathlib.Pa
     for other, expected_sum, expect_hit in ((second, 11, False), (first, 4, False), (second, 11, True)):
         qd_init_same_arch(offline_cache_file_path=str(tmp_path), offline_cache=True)
         assert add(first, other) == expected_sum
-        assert add._primal.src_ll_cache_observations.cache_loaded == expect_hit
+        assert add._primal.src_keyed_cache_observations.cache_loaded == expect_hit
 
 
 @test_utils.test()
-def test_src_ll_cache_needs_grad_distinguishes_args_hash(tmp_path: pathlib.Path) -> None:
+def test_src_keyed_cache_needs_grad_distinguishes_args_hash(tmp_path: pathlib.Path) -> None:
     """Pin: the narrow args_hash must fold in ``needs_grad`` for every ndarray leaf, or two scenes differing only by
     ``requires_grad`` collide on the L2 key.
 
@@ -592,8 +592,8 @@ def test_src_ll_cache_needs_grad_distinguishes_args_hash(tmp_path: pathlib.Path)
     b1 = qd.ndarray(qd.f32, shape=(N,))
     state1 = State(a=a1, b=b1)
     write_b(state1)
-    assert write_b._primal.src_ll_cache_observations.cache_key_generated
-    assert not write_b._primal.src_ll_cache_observations.cache_loaded
+    assert write_b._primal.src_keyed_cache_observations.cache_key_generated
+    assert not write_b._primal.src_keyed_cache_observations.cache_loaded
     expected = np.array([7, 14, 21, 28], dtype=np.float32)
     np.testing.assert_allclose(b1.to_numpy(), expected)
 
@@ -605,7 +605,7 @@ def test_src_ll_cache_needs_grad_distinguishes_args_hash(tmp_path: pathlib.Path)
     b2 = qd.ndarray(qd.f32, shape=(N,), needs_grad=True)
     state2 = State(a=a2, b=b2)
     write_b(state2)
-    assert not write_b._primal.src_ll_cache_observations.cache_loaded, (
+    assert not write_b._primal.src_keyed_cache_observations.cache_loaded, (
         "fastcache hit between needs_grad=False (cold) and needs_grad=True (hot) - narrow args_hash is "
         "missing needs_grad, the without-grad artifact will be launched against with-grad ndarrays"
     )
@@ -615,7 +615,7 @@ def test_src_ll_cache_needs_grad_distinguishes_args_hash(tmp_path: pathlib.Path)
 
 
 @test_utils.test()
-def test_src_ll_cache_hit_predeclare_struct_ndarrays_pruned(tmp_path: pathlib.Path) -> None:
+def test_src_keyed_cache_hit_predeclare_struct_ndarrays_pruned(tmp_path: pathlib.Path) -> None:
     """Pin ``_predeclare_struct_ndarrays`` on the fastcache-hit path, where pass 0 is skipped and the ``id(nd)``-keyed
     used-ndarray set is therefore empty: registration has to be gated on the cached flat-name set instead, so that the
     same ndarray set is registered as by the compile that produced the artifact.
@@ -644,8 +644,8 @@ def test_src_ll_cache_hit_predeclare_struct_ndarrays_pruned(tmp_path: pathlib.Pa
     qd.init(arch=arch, offline_cache_file_path=str(tmp_path), offline_cache=True)
     state = State()
     write_b(state)
-    assert write_b._primal.src_ll_cache_observations.cache_key_generated
-    assert not write_b._primal.src_ll_cache_observations.cache_loaded
+    assert write_b._primal.src_keyed_cache_observations.cache_key_generated
+    assert not write_b._primal.src_keyed_cache_observations.cache_loaded
     np.testing.assert_array_equal(state.b.to_numpy(), np.array([17, 34, 51, 68], dtype=np.int32))
     np.testing.assert_array_equal(state.a.to_numpy(), np.zeros(N, dtype=np.int32))
     np.testing.assert_array_equal(state.c.to_numpy(), np.zeros(N, dtype=np.int32))
@@ -655,14 +655,14 @@ def test_src_ll_cache_hit_predeclare_struct_ndarrays_pruned(tmp_path: pathlib.Pa
     qd.init(arch=arch, offline_cache_file_path=str(tmp_path), offline_cache=True)
     state = State()
     write_b(state)
-    assert write_b._primal.src_ll_cache_observations.cache_loaded, "expected a fastcache hit on the second run"
+    assert write_b._primal.src_keyed_cache_observations.cache_loaded, "expected a fastcache hit on the second run"
     np.testing.assert_array_equal(state.b.to_numpy(), np.array([17, 34, 51, 68], dtype=np.int32))
     np.testing.assert_array_equal(state.a.to_numpy(), np.zeros(N, dtype=np.int32))
     np.testing.assert_array_equal(state.c.to_numpy(), np.zeros(N, dtype=np.int32))
 
 
 @test_utils.test()
-def test_src_ll_cache_pruning_union_across_static_branches(tmp_path: pathlib.Path) -> None:
+def test_src_keyed_cache_pruning_union_across_static_branches(tmp_path: pathlib.Path) -> None:
     """Pin: the L1 pruning entry is shared by every specialization of a kernel source, so it must hold the *union* of
     the paths they read - ``qd.static`` makes those paths specialization-dependent.
 
@@ -699,7 +699,7 @@ def test_src_ll_cache_pruning_union_across_static_branches(tmp_path: pathlib.Pat
         x = qd.ndarray(qd.f32, shape=(N,))
         y = qd.ndarray(y_dtype, shape=(N,))
         write_branch(State(flag, x, y))
-        return write_branch._primal.src_ll_cache_observations.cache_loaded, y.to_numpy()
+        return write_branch._primal.src_keyed_cache_observations.cache_loaded, y.to_numpy()
 
     # Run 1: L1 records ``s.flag`` + ``s.x``, not ``s.y``.
     loaded, _ = run(True, qd.f32)
@@ -725,7 +725,7 @@ def test_src_ll_cache_pruning_union_across_static_branches(tmp_path: pathlib.Pat
 @pytest.mark.parametrize("template_primitives", [True, False])
 @pytest.mark.parametrize("fastcache", [True, False])
 @test_utils.test()
-def test_src_ll_cache_data_oriented_property_value_in_key(
+def test_src_keyed_cache_data_oriented_property_value_in_key(
     tmp_path: pathlib.Path, fastcache: bool, template_primitives: bool
 ) -> None:
     """Pin: a member a kernel reads only through a ``@property`` of a ``@qd.data_oriented`` template arg keys the
@@ -752,7 +752,7 @@ def test_src_ll_cache_data_oriented_property_value_in_key(
         qd.init(arch=arch, offline_cache_file_path=str(tmp_path), offline_cache=True)
         out = qd.ndarray(qd.i32, shape=(1,))
         fill_n_rows(Config(flag), out)
-        return fill_n_rows._primal.src_ll_cache_observations.cache_loaded, int(out.to_numpy()[0])
+        return fill_n_rows._primal.src_keyed_cache_observations.cache_loaded, int(out.to_numpy()[0])
 
     # (flag, expected value, whether the artifact is already cached): the second run changes only cfg.flag, so a hit
     # there would mean the key omits the property's value.
@@ -765,7 +765,7 @@ def test_src_ll_cache_data_oriented_property_value_in_key(
 @pytest.mark.parametrize("template_primitives", [True, False])
 @pytest.mark.parametrize("fastcache", [True, False])
 @test_utils.test()
-def test_src_ll_cache_data_oriented_unhashable_property_disables_fastcache(
+def test_src_keyed_cache_data_oriented_unhashable_property_disables_fastcache(
     tmp_path: pathlib.Path, capfd, fastcache: bool, template_primitives: bool
 ) -> None:
     """A kernel-read property whose value fastcache cannot hash disables fastcache for the call rather than being left
@@ -793,7 +793,7 @@ def test_src_ll_cache_data_oriented_unhashable_property_disables_fastcache(
         qd.init(arch=arch, offline_cache_file_path=str(tmp_path), offline_cache=True)
         out = qd.ndarray(qd.i32, shape=(1,))
         fill_dims(Config(n), out)
-        return fill_dims._primal.src_ll_cache_observations.cache_loaded, int(out.to_numpy()[0])
+        return fill_dims._primal.src_keyed_cache_observations.cache_loaded, int(out.to_numpy()[0])
 
     # A new value, then the same value again: the repeat would be a cache hit if fastcache were on.
     for n in (1, 2, 2):
@@ -823,7 +823,7 @@ def test_src_ll_cache_data_oriented_unhashable_property_disables_fastcache(
 )
 @pytest.mark.parametrize("fastcache", [True, False])
 @test_utils.test(arch=qd.cpu)
-def test_src_ll_cache_data_oriented_cached_property_disables_fastcache(
+def test_src_keyed_cache_data_oriented_cached_property_disables_fastcache(
     tmp_path: pathlib.Path, capfd, fastcache: bool, template_primitives: bool
 ) -> None:
     """A kernel-read ``functools.cached_property`` disables fastcache for the call, with a warning: once read it is
@@ -850,7 +850,7 @@ def test_src_ll_cache_data_oriented_cached_property_disables_fastcache(
         qd.init(arch=qd.cpu, offline_cache_file_path=str(tmp_path), offline_cache=True)
         out = qd.ndarray(qd.i32, shape=(1,))
         fill_twice_n(Config(n), out)
-        return fill_twice_n._primal.src_ll_cache_observations.cache_loaded, int(out.to_numpy()[0])
+        return fill_twice_n._primal.src_keyed_cache_observations.cache_loaded, int(out.to_numpy()[0])
 
     # A new value, then the same value again: the repeat would be a cache hit if fastcache were on.
     for n in (1, 2, 2):
@@ -872,13 +872,13 @@ class ModifySubFuncKernelArgs(pydantic.BaseModel):
     expect_loaded_from_fastcache: bool
 
 
-def src_ll_cache_modify_sub_func_child(args: list[str]) -> None:
+def src_keyed_cache_modify_sub_func_child(args: list[str]) -> None:
     args_obj: ModifySubFuncKernelArgs = ModifySubFuncKernelArgs.model_validate_json(args[0])
     qd.init(
         arch=getattr(qd, args_obj.arch),
         offline_cache=True,
         offline_cache_file_path=args_obj.offline_cache_file_path,
-        src_ll_cache=True,
+        src_keyed_cache=True,
     )
 
     sys.path.append(args_obj.module_file_path)
@@ -887,14 +887,14 @@ def src_ll_cache_modify_sub_func_child(args: list[str]) -> None:
     a = qd.ndarray(qd.i32, (10,))
     mod.k1(a)
     assert a[0] == args_obj.expected_val
-    assert mod.k1._primal.src_ll_cache_observations.cache_loaded == args_obj.expect_loaded_from_fastcache
+    assert mod.k1._primal.src_keyed_cache_observations.cache_loaded == args_obj.expect_loaded_from_fastcache
 
     print(TEST_RAN)
     sys.exit(RET_SUCCESS)
 
 
 @test_utils.test()
-def test_src_ll_cache_modify_sub_func(tmp_path: pathlib.Path) -> None:
+def test_src_keyed_cache_modify_sub_func(tmp_path: pathlib.Path) -> None:
     assert qd.lang is not None
     arch = qd.lang.impl.current_cfg().arch.name
     env = dict(os.environ)
@@ -943,7 +943,7 @@ def f1(a: qd.types.NDArray[qd.i32, 1]) -> None:
             expect_loaded_from_fastcache=expect_loaded_from_fastcache,
         )
         args_json = HasReturnKernelArgs.model_dump_json(args_obj)
-        cmd_line = [sys.executable, __file__, src_ll_cache_modify_sub_func_child.__name__, args_json]
+        cmd_line = [sys.executable, __file__, src_keyed_cache_modify_sub_func_child.__name__, args_json]
         proc = subprocess.run(
             cmd_line,
             capture_output=True,
@@ -960,12 +960,12 @@ def f1(a: qd.types.NDArray[qd.i32, 1]) -> None:
 
 
 @test_utils.test()
-def test_src_ll_cache_dupe_kernels(tmp_path: pathlib.Path) -> None:
+def test_src_keyed_cache_dupe_kernels(tmp_path: pathlib.Path) -> None:
     use_fast_cache = True
     assert qd.lang is not None
     arch = qd.lang.impl.current_cfg().arch.name
 
-    qd.init(arch=getattr(qd, arch), src_ll_cache=True, offline_cache=True, offline_cache_file_path=str(tmp_path))
+    qd.init(arch=getattr(qd, arch), src_keyed_cache=True, offline_cache=True, offline_cache_file_path=str(tmp_path))
 
     @qd.func
     def f1(a: qd.types.NDArray[qd.i32, 1]) -> None:
@@ -978,15 +978,15 @@ def test_src_ll_cache_dupe_kernels(tmp_path: pathlib.Path) -> None:
     a = qd.ndarray(qd.i32, (10,))
     k1(a)
     assert a[0] == 123
-    assert not k1._primal.src_ll_cache_observations.cache_loaded
+    assert not k1._primal.src_keyed_cache_observations.cache_loaded
 
-    qd.init(arch=getattr(qd, arch), src_ll_cache=True, offline_cache=True, offline_cache_file_path=str(tmp_path))
+    qd.init(arch=getattr(qd, arch), src_keyed_cache=True, offline_cache=True, offline_cache_file_path=str(tmp_path))
     a = qd.ndarray(qd.i32, (10,))
     k1(a)
     assert a[0] == 123
-    assert k1._primal.src_ll_cache_observations.cache_loaded
+    assert k1._primal.src_keyed_cache_observations.cache_loaded
 
-    qd.init(arch=getattr(qd, arch), src_ll_cache=True, offline_cache=True, offline_cache_file_path=str(tmp_path))
+    qd.init(arch=getattr(qd, arch), src_keyed_cache=True, offline_cache=True, offline_cache_file_path=str(tmp_path))
 
     @qd.func
     def f1(a: qd.types.NDArray[qd.i32, 1]) -> None:
@@ -998,13 +998,13 @@ def test_src_ll_cache_dupe_kernels(tmp_path: pathlib.Path) -> None:
 
     a = qd.ndarray(qd.i32, (10,))
     k1(a)
-    assert not k1._primal.src_ll_cache_observations.cache_loaded
+    assert not k1._primal.src_keyed_cache_observations.cache_loaded
     assert a[0] == 222
 
-    qd.init(arch=getattr(qd, arch), src_ll_cache=True, offline_cache=True, offline_cache_file_path=str(tmp_path))
+    qd.init(arch=getattr(qd, arch), src_keyed_cache=True, offline_cache=True, offline_cache_file_path=str(tmp_path))
     a = qd.ndarray(qd.i32, (10,))
     k1(a)
-    assert k1._primal.src_ll_cache_observations.cache_loaded
+    assert k1._primal.src_keyed_cache_observations.cache_loaded
     assert a[0] == 222
 
 
@@ -1031,5 +1031,5 @@ def test_torch_gradient_disk_cache(tmp_path: pathlib.Path, annotation_needs_grad
         a = torch.zeros(1, requires_grad=needs_grad)
         write(a)
         assert a.item() == 7.0
-        assert write._primal.src_ll_cache_observations.cache_key_generated
-        assert write._primal.src_ll_cache_observations.cache_loaded == expect_hit
+        assert write._primal.src_keyed_cache_observations.cache_key_generated
+        assert write._primal.src_keyed_cache_observations.cache_loaded == expect_hit

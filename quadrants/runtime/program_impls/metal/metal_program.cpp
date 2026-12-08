@@ -1,6 +1,6 @@
 #include "quadrants/runtime/program_impls/metal/metal_program.h"
 
-#include "quadrants/analysis/offline_cache_util.h"
+#include "quadrants/analysis/ir_keyed_cache_util.h"
 #include "quadrants/codegen/spirv/kernel_compiler.h"
 #include "quadrants/codegen/spirv/compiled_kernel_data.h"
 #include "quadrants/rhi/metal/metal_device.h"

@@ -3,7 +3,7 @@
 #include <thread>
 #include "quadrants/common/logging.h"
 #include "quadrants/rhi/arch.h"
-#include "quadrants/util/offline_cache.h"
+#include "quadrants/util/ir_keyed_cache.h"
 
 namespace quadrants::lang {
 

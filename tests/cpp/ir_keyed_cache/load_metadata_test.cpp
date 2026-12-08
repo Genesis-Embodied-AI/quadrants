@@ -1,6 +1,6 @@
 #include "gtest/gtest.h"
 #include "quadrants/common/version.h"
-#include "quadrants/util/offline_cache.h"
+#include "quadrants/util/ir_keyed_cache.h"
 
 #ifdef QD_WITH_LLVM
 #include "quadrants/runtime/llvm/llvm_offline_cache.h"
@@ -10,7 +10,7 @@ namespace quadrants::lang {
 
 namespace {
 
-namespace oc = offline_cache;
+namespace oc = ir_keyed_cache;
 
 inline void gen_old_version(oc::Version &ver) {
   auto &[major, minor, patch] = ver;
