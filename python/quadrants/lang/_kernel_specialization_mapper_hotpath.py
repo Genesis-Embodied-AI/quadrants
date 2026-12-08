@@ -196,7 +196,7 @@ def chain_has_mutable_container(args, template_arg_idx, attr_chain) -> bool:
     - it is a `@qd.data_oriented` instance (these inherit `object.__hash__` so the `__hash__ is None` check
       misses them; they support normal attribute assignment).
 
-    Walks all parents from the root down to `attr_chain[:-1]` — the final entry is the leaf itself, whose own
+    Walks all parents from the root down to `attr_chain[:-1]`. The final entry is the leaf itself, whose own
     mutability does not affect rebinding by its parent. Returns on the first mutable parent.
     """
     cur = args[template_arg_idx]
