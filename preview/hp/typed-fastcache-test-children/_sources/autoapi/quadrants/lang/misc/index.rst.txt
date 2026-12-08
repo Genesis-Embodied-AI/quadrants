@@ -190,7 +190,7 @@ Module Contents
        # will raise error because a is unavailable after reset.
 
 
-.. py:function:: init(arch=None, default_fp=None, default_ip=None, _test_mode: bool = False, enable_fallback: bool = True, require_version: str | None = None, print_non_pure: bool = False, src_ll_cache: bool = True, **kwargs)
+.. py:function:: init(arch=None, default_fp=None, default_ip=None, _test_mode: bool = False, enable_fallback: bool = True, require_version: str | None = None, print_non_pure: bool = False, src_keyed_cache: bool | None = None, **kwargs)
 
    Initializes the Quadrants runtime.
 
@@ -205,9 +205,8 @@ Module Contents
    :param require_version: A version string.
    :param print_non_pure: Print the names of kernels, at the time they are executed, which are not declared with
                           @qd.kernel(fastcache=True) (or the deprecated @qd.kernel(pure=True))
-   :param src_ll_cache: enable SRC-LL-CACHE, which will accelerate loading from cache, across all architectures,
-                        for pure kernels (i.e. kernels declared with @qd.kernel(fastcache=True), or the deprecated
-                        @qd.kernel(pure=True))
+   :param src_keyed_cache: Enable the source-keyed cache for @qd.kernel(fastcache=True). Defaults to True, or
+                           QD_SRC_KEYED_CACHE when set. src_ll_cache and QD_SRC_LL_CACHE are aliases.
    :param \*\*kwargs: Quadrants provides highly customizable compilation through
                       ``kwargs``, which allows for fine grained control of Quadrants compiler
                       behavior. Below we list some of the most frequently used ones. For the full configuration reference, see
@@ -219,7 +218,7 @@ Module Contents
                       *``offline_cache`` (bool): Enables offline cache of the compiled kernels. Default to True. When this is enabled Quadrants will cache compiled kernel on your local disk to accelerate future calls.
                       *``random_seed`` (int): Sets the seed of the random generator. The default is 0.
                       *``debug_dump_path`` (str): base path for QD_DUMP_IR and similar. QD_LOAD_IR and QUADRANTS_LOAD_PTX read
-                        replacement IR / PTX from this directory, and require ``offline_cache=False`` and ``src_ll_cache=False``.
+                        replacement IR / PTX from this directory, and require `offline_cache=False` and `src_keyed_cache=False`.
 
 
 .. py:function:: no_activate(*args)
