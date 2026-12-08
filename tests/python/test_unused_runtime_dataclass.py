@@ -1,5 +1,4 @@
 from dataclasses import dataclass
-from pathlib import Path
 
 import pytest
 
@@ -294,46 +293,6 @@ def test_unused_final_on_mutable_carrier() -> None:
 
     with pytest.raises(Exception, match=r"state.unused.*not frozen"):
         use_invalid(state)
-
-
-@test_utils.test()
-def test_unused_runtime_deferred_members_allow_fastcache_reuse(tmp_path: Path) -> None:
-    """Reuse disk-cached kernels when unused dataclass members contain unsupported values."""
-
-    from typing import Final
-
-    @dataclass(frozen=True)
-    class State:
-        value: Final[int]
-        output: object
-        unused: object
-
-    arch = qd.lang.impl.current_cfg().arch
-    for bias in (7, 9):
-        qd.init(arch=arch, offline_cache=True, offline_cache_file_path=str(tmp_path))
-
-        @qd.kernel(fastcache=True)
-        def run(state: qd.RuntimeTyped):
-            value = qd.static(state.value)
-            state.output[0] = value
-
-        output = qd.ndarray(qd.i32, shape=1)
-        run(State(bias, output, 1))
-        assert output[0] == bias
-        assert run._primal.src_ll_cache_observations.cache_key_generated
-        for unused_index, unused in enumerate((object(), object(), 2, object())):
-            # Observations accumulate across launches; clear them to inspect this particular call.
-            observed = run._primal.src_ll_cache_observations
-            observed.cache_loaded = False
-            observed.cache_stored = False
-            observed.cache_key_generated = False
-            run(State(bias, output, unused))
-            assert output[0] == bias
-            observed = run._primal.src_ll_cache_observations
-            if unused_index == 0:
-                assert observed.cache_key_generated
-                assert observed.cache_loaded
-        assert run._primal._current_launch.has_deferred_errors
 
 
 @test_utils.test()

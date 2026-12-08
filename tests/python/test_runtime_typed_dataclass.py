@@ -1,5 +1,4 @@
 from dataclasses import dataclass
-from pathlib import Path
 from typing import Final
 
 import numpy as np
@@ -355,58 +354,6 @@ def test_runtime_bool_members() -> None:
 
     for value in (True, False, np.bool_(True), np.bool_(False)):
         assert read(State(value)) == int(value)
-
-
-@pytest.mark.parametrize("in_data_oriented", [False, True])
-@test_utils.test()
-def test_fastcache_distinguishes_dataclass_scalar_types_and_final_values(
-    tmp_path: Path, in_data_oriented: bool
-) -> None:
-    """Check disk-cache hits and misses for scalar types and Final values in direct and data-oriented dataclass
-    arguments.
-    """
-
-    @dataclass(frozen=True)
-    class Config:
-        bias: Final[int]
-        value: object
-
-    @dataclass(frozen=True)
-    class State:
-        config: object
-        output: object
-        unused: object
-
-    @qd.data_oriented
-    class DataOriented:
-        def __init__(self, state: State) -> None:
-            self.state = state
-
-    arch = qd.lang.impl.current_cfg().arch
-    for bias, value, expect_hit in ((3, 1.25, False), (3, 2.5, True), (7, 2.5, False), (7, 2, False), (3, 1.25, True)):
-        qd.init(arch=arch, offline_cache=True, offline_cache_file_path=str(tmp_path))
-
-        @qd.func
-        def calculate(config: qd.RuntimeTyped):
-            return qd.static(config.bias) + config.value
-
-        if in_data_oriented:
-
-            @qd.kernel(fastcache=True)
-            def run(state: qd.Template):
-                state.state.output[0] = calculate(state.state.config)
-
-        else:
-
-            @qd.kernel(fastcache=True)
-            def run(state: qd.RuntimeTyped):
-                state.output[0] = calculate(state.config)
-
-        output = qd.ndarray(qd.f32, shape=1)
-        state = State(Config(bias, value), output, qd.ndarray(qd.i32, shape=2))
-        run(DataOriented(state) if in_data_oriented else state)
-        assert output[0] == bias + value
-        assert run._primal.src_ll_cache_observations.cache_loaded == expect_hit
 
 
 @test_utils.test()

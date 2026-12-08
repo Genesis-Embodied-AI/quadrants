@@ -1614,3 +1614,27 @@ def test_final_custom_scalar_rejected_when_accessed() -> None:
 
     with pytest.raises(TypeError, match="Custom scalar subclasses"):
         read(Config(Custom(1)))
+
+
+@test_utils.test()
+def test_final_string_values_produce_distinct_disk_cache_keys():
+    """Check that Final strings produce disk signatures that match for equal strings and differ for unequal strings."""
+    from typing import Final
+
+    from quadrants.lang._fast_caching.args_hasher import build_dataclass_disk_spec_sig
+    from quadrants.lang._runtime_typing.dataclass_schemas import (
+        cached_infer_dataclass_schema,
+    )
+
+    @dataclass(frozen=True)
+    class Cfg:
+        name: Final[str]
+        scale: int
+
+    r_a, r_a2, r_b = [
+        build_dataclass_disk_spec_sig(False, (), config, cached_infer_dataclass_schema(config, "config"))
+        for config in (Cfg(name="a", scale=1), Cfg(name="a", scale=1), Cfg(name="b", scale=1))
+    ]
+    assert isinstance(r_a, str), "a Final[str] field must not disable the offline fastcache"
+    assert r_a == r_a2, "equal Final[str] values must produce equal offline keys"
+    assert r_a != r_b, "distinct Final[str] values must produce distinct offline keys"

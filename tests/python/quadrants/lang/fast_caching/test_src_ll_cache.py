@@ -5,7 +5,6 @@ import os
 import pathlib
 import subprocess
 import sys
-from typing import Final
 
 import numpy as np
 import pydantic
@@ -539,71 +538,6 @@ def test_nested_scalar_cross_argument_alias(tmp_path: pathlib.Path, in_data_orie
         assert read._primal.src_ll_cache_observations.cache_loaded == expect_hit
         first.value += 1
         assert read(*args) == first.value + second.value
-
-
-@pytest.mark.parametrize("in_data_oriented", [False, True])
-@test_utils.test(arch=qd.cpu)
-def test_fastcache_distinguishes_dataclass_final_values(tmp_path: pathlib.Path, in_data_oriented: bool) -> None:
-    """Check that disk-cache reuse distinguishes dataclass Final values, for direct arguments and dataclasses inside
-    data-oriented arguments.
-    """
-
-    @dataclasses.dataclass(frozen=True)
-    class Config:
-        count: Final[int]
-
-    @qd.data_oriented
-    class DataOriented:
-        def __init__(self, state: Config) -> None:
-            self.state = state
-
-    if in_data_oriented:
-
-        @qd.kernel(fastcache=True)
-        def read(arg: qd.Template) -> int:
-            return arg.state.count
-
-    else:
-
-        @qd.kernel(fastcache=True)
-        def read(arg: Config) -> int:
-            return arg.count
-
-    for count, expect_hit in ((3, False), (7, False), (7, True)):
-        qd_init_same_arch(offline_cache_file_path=str(tmp_path), offline_cache=True)
-        state = Config(count)
-        assert read(DataOriented(state) if in_data_oriented else state) == count
-        assert read._primal.src_ll_cache_observations.cache_loaded == expect_hit
-
-
-@pytest.mark.parametrize("in_data_oriented", [False, True])
-@test_utils.test(arch=qd.cpu)
-def test_fastcache_distinguishes_dataclass_integer_types(tmp_path: pathlib.Path, in_data_oriented: bool) -> None:
-    """Check that an i64 dataclass member cannot reuse disk-cached code compiled for an i32 member."""
-
-    @qd.data_oriented
-    class DataOriented:
-        def __init__(self, state: object) -> None:
-            self.state = state
-
-    for dtype, value, expect_hit in ((qd.i32, 3, False), (qd.i64, 2**32 + 3, False), (qd.i64, 2**32 + 3, True)):
-        qd_init_same_arch(offline_cache_file_path=str(tmp_path), offline_cache=True)
-        State = dataclasses.make_dataclass("State", [("value", dtype)])
-        if in_data_oriented:
-
-            @qd.kernel(fastcache=True)
-            def read(arg: qd.Template) -> qd.i64:
-                return arg.state.value
-
-        else:
-
-            @qd.kernel(fastcache=True)
-            def read(arg: State) -> qd.i64:
-                return arg.value
-
-        state = State(np.int32(value) if dtype == qd.i32 else np.int64(value))
-        assert read(DataOriented(state) if in_data_oriented else state) == value
-        assert read._primal.src_ll_cache_observations.cache_loaded == expect_hit
 
 
 @test_utils.test(arch=qd.cpu)

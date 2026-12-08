@@ -1,6 +1,12 @@
+import json
+import os
+import subprocess
+import sys
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any, Final
 
+import numpy as np
 import pytest
 
 import quadrants as qd
@@ -8,11 +14,90 @@ import quadrants as qd
 from tests.helpers import test_utils
 
 
+def _check_fastcache_in_fresh_process(tmp_path: Path, scenario: str, arguments: list[Any], expect_hit: bool) -> None:
+    """Run one kernel launch in a fresh process using this test's shared disk-cache directory."""
+    env = os.environ.copy()
+    env["PYTHONPATH"] = os.pathsep.join(str(Path(path or ".").resolve()) for path in sys.path)
+    process = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "tests.python.test_runtime_dataclass_fast_cache",
+            scenario,
+            str(tmp_path),
+            qd.lang.impl.current_cfg().arch.name,
+            json.dumps(arguments),
+            json.dumps(expect_hit),
+        ],
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+    assert process.returncode == 0, process.stdout + process.stderr
+
+
 @test_utils.test(arch=qd.cpu)
 def test_unused_deferred_members_allow_fastcache_reuse(tmp_path: Path) -> None:
-    """Check that an unused unsupported dataclass member allows disk-cached code to load after reinitialization."""
-    qd.init(arch=qd.cpu, offline_cache=True, offline_cache_file_path=str(tmp_path))
+    """Check that a fresh process loads fastcache code despite an unused unsupported dataclass member."""
+    for initial_value, expect_hit in ((0, False), (7, True)):
+        _check_fastcache_in_fresh_process(tmp_path, "_run_unused_deferred_member", [initial_value], expect_hit)
 
+
+@pytest.mark.parametrize("num_alias_reads", [0, 1, 2], ids=["unused", "one_alias", "both_aliases"])
+@test_utils.test()
+def test_nested_dataclass_aliases_allow_fastcache_reuse(num_alias_reads: int, tmp_path: Path) -> None:
+    """Check cross-process fastcache reuse when neither, one, or both aliases of a nested dataclass are read."""
+    for shared_value, independent_value, expect_hit in ((3, 9, False), (5, 15, True), (7, 11, True)):
+        _check_fastcache_in_fresh_process(
+            tmp_path, "_run_nested_aliases", [num_alias_reads, shared_value, independent_value], expect_hit
+        )
+
+
+@test_utils.test()
+def test_nested_dataclass_alias_uses_distinct_fastcache_entry(tmp_path: Path) -> None:
+    """Check that fresh processes use separate fastcache entries for shared and distinct dataclass instances."""
+    for aliased, expect_hit in ((False, False), (False, True), (True, False), (True, True)):
+        _check_fastcache_in_fresh_process(tmp_path, "_run_distinct_alias_layout", [aliased], expect_hit)
+
+
+@pytest.mark.parametrize("in_data_oriented", [False, True])
+@test_utils.test()
+def test_fastcache_distinguishes_dataclass_scalar_types_and_final_values(
+    tmp_path: Path, in_data_oriented: bool
+) -> None:
+    """Check cross-process fastcache hits and misses as dataclass scalar types and Final values change."""
+    for bias, value, expect_hit in ((3, 1.25, False), (3, 2.5, True), (7, 2.5, False), (7, 2, False), (3, 1.25, True)):
+        _check_fastcache_in_fresh_process(
+            tmp_path, "_run_scalar_types_and_final_values", [in_data_oriented, bias, value], expect_hit
+        )
+
+
+@test_utils.test()
+def test_unused_runtime_deferred_members_allow_fastcache_reuse(tmp_path: Path) -> None:
+    """Check that fresh processes reuse fastcache code when an unused member changes to an unsupported value."""
+    for bias in (7, 9):
+        for unsupported, expect_hit in ((False, False), (True, True), (True, True)):
+            _check_fastcache_in_fresh_process(tmp_path, "_run_changed_unused_member", [bias, unsupported], expect_hit)
+
+
+@pytest.mark.parametrize("in_data_oriented", [False, True])
+@test_utils.test(arch=qd.cpu)
+def test_fastcache_distinguishes_dataclass_final_values(tmp_path: Path, in_data_oriented: bool) -> None:
+    """Check that fresh processes miss fastcache for a changed dataclass Final value and hit for a repeated value."""
+    for count, expect_hit in ((3, False), (7, False), (7, True)):
+        _check_fastcache_in_fresh_process(tmp_path, "_run_final_value", [in_data_oriented, count], expect_hit)
+
+
+@pytest.mark.parametrize("in_data_oriented", [False, True])
+@test_utils.test(arch=qd.cpu, require=qd.extension.data64)
+def test_fastcache_distinguishes_dataclass_integer_types(tmp_path: Path, in_data_oriented: bool) -> None:
+    """Check that a fresh process cannot load i32 fastcache code for an i64 member, but can reuse i64 code."""
+    for use_i64, value, expect_hit in ((False, 3, False), (True, 2**32 + 3, False), (True, 2**32 + 3, True)):
+        _check_fastcache_in_fresh_process(tmp_path, "_run_integer_type", [in_data_oriented, use_i64, value], expect_hit)
+
+
+def _run_unused_deferred_member(initial_value: int) -> Any:
     @dataclass(frozen=True)
     class State:
         output: object
@@ -23,32 +108,13 @@ def test_unused_deferred_members_allow_fastcache_reuse(tmp_path: Path) -> None:
         state.output[0] += 1
 
     output = qd.ndarray(qd.i32, shape=1)
-    output[0] = 0
-    state = State(output, set())
-    run(state)
-    assert output[0] == 1
-    assert run._primal.src_ll_cache_observations.cache_stored
-
-    qd.init(arch=qd.cpu, offline_cache=True, offline_cache_file_path=str(tmp_path))
-    output = qd.ndarray(qd.i32, shape=1)
-    output[0] = 7
+    output[0] = initial_value
     run(State(output, set()))
-    assert output[0] == 8
-    assert run._primal.src_ll_cache_observations.cache_loaded
+    assert output[0] == initial_value + 1
+    return run
 
 
-@pytest.mark.parametrize(
-    "num_alias_reads, expected",
-    [(0, (9, 15, 11)), (1, (3, 5, 7)), (2, (6, 10, 14))],
-    ids=["unused", "one_alias", "both_aliases"],
-)
-@test_utils.test()
-def test_nested_dataclass_aliases_allow_fastcache_reuse(
-    num_alias_reads: int, expected: tuple[int, int, int], tmp_path: Path
-) -> None:
-    """Check disk-cache reuse with the same dataclass alias arrangement when neither, one, or both aliases are read."""
-    qd.init(arch=qd.lang.impl.current_cfg().arch, offline_cache=True, offline_cache_file_path=str(tmp_path))
-
+def _run_nested_aliases(num_alias_reads: int, shared_value: int, independent_value: int) -> Any:
     @dataclass
     class State:
         value: int
@@ -56,10 +122,9 @@ def test_nested_dataclass_aliases_allow_fastcache_reuse(
     @qd.data_oriented
     class DataOriented:
         def __init__(self) -> None:
-            """Store two references to one dataclass beside an independent dataclass."""
-            self.first = State(3)
+            self.first = State(shared_value)
             self.second = self.first
-            self.used = State(9)
+            self.used = State(independent_value)
 
     @qd.kernel(fastcache=True)
     def read(data_oriented_obj: qd.Template, alias_reads: qd.Template) -> qd.i32:
@@ -72,69 +137,148 @@ def test_nested_dataclass_aliases_allow_fastcache_reuse(
         else:
             return data_oriented_obj.first.value + data_oriented_obj.second.value
 
-    data_oriented_obj = DataOriented()
-    assert read(data_oriented_obj, num_alias_reads) == expected[0]
-    new_data_oriented_obj = DataOriented()
-    new_data_oriented_obj.used.value = 15
-    new_data_oriented_obj.first.value = 5
-    assert read(new_data_oriented_obj, num_alias_reads) == expected[1]
-    assert read._primal.src_ll_cache_observations.cache_loaded
-    data_oriented_obj.used.value = 11
-    data_oriented_obj.first.value = 7
-    assert read(data_oriented_obj, num_alias_reads) == expected[2]
+    expected = independent_value if num_alias_reads == 0 else shared_value * num_alias_reads
+    assert read(DataOriented(), num_alias_reads) == expected
+    return read
 
 
-@test_utils.test(offline_cache=True)
-def test_nested_dataclass_alias_uses_distinct_fastcache_entry() -> None:
-    """Check that a call with shared dataclass instances does not load disk-cached code compiled for distinct
-    instances.
-    """
-
+def _run_distinct_alias_layout(aliased: bool) -> Any:
     @dataclass
     class State:
         value: int
 
     @qd.data_oriented
     class DataOriented:
-        def __init__(self, aliased: bool) -> None:
-            """Choose distinct or shared dataclasses without changing their inferred types."""
+        def __init__(self) -> None:
             self.first = State(3)
             self.second = self.first if aliased else State(7)
 
     @qd.kernel(fastcache=True)
     def read(data_oriented_obj: qd.Template, output: qd.types.ndarray()) -> None:
-        """Read the path that an identity-only lookup can confuse with first."""
         output[0] = data_oriented_obj.second.value
 
     output = qd.ndarray(qd.i32, shape=1)
-    original = DataOriented(False)
-    read(original, output)
-    assert output[0] == 7
-    aliased = DataOriented(True)
-    read(aliased, output)
-    assert output[0] == 3
-    assert not read._primal.src_ll_cache_observations.cache_loaded
+    read(DataOriented(), output)
+    assert output[0] == (3 if aliased else 7)
+    return read
 
 
-@test_utils.test()
-def test_final_string_values_produce_distinct_disk_cache_keys():
-    """Check that Final strings produce disk signatures that match for equal strings and differ for unequal strings."""
-    from typing import Final
-
-    from quadrants.lang._fast_caching.args_hasher import build_dataclass_disk_spec_sig
-    from quadrants.lang._runtime_typing.dataclass_schemas import (
-        cached_infer_dataclass_schema,
-    )
+def _run_scalar_types_and_final_values(in_data_oriented: bool, bias: int, value: float | int) -> Any:
+    @dataclass(frozen=True)
+    class Config:
+        bias: Final[int]
+        value: object
 
     @dataclass(frozen=True)
-    class Cfg:
-        name: Final[str]
-        scale: int
+    class State:
+        config: object
+        output: object
+        unused: object
 
-    r_a, r_a2, r_b = [
-        build_dataclass_disk_spec_sig(False, (), config, cached_infer_dataclass_schema(config, "config"))
-        for config in (Cfg(name="a", scale=1), Cfg(name="a", scale=1), Cfg(name="b", scale=1))
-    ]
-    assert isinstance(r_a, str), "a Final[str] field must not disable the offline fastcache"
-    assert r_a == r_a2, "equal Final[str] values must produce equal offline keys"
-    assert r_a != r_b, "distinct Final[str] values must produce distinct offline keys"
+    @qd.data_oriented
+    class DataOriented:
+        def __init__(self, state: State) -> None:
+            self.state = state
+
+    @qd.func
+    def calculate(config: qd.RuntimeTyped):
+        return qd.static(config.bias) + config.value
+
+    if in_data_oriented:
+
+        @qd.kernel(fastcache=True)
+        def run(state: qd.Template) -> None:
+            state.state.output[0] = calculate(state.state.config)
+
+    else:
+
+        @qd.kernel(fastcache=True)
+        def run(state: qd.RuntimeTyped) -> None:
+            state.output[0] = calculate(state.config)
+
+    output = qd.ndarray(qd.f32, shape=1)
+    state = State(Config(bias, value), output, qd.ndarray(qd.i32, shape=2))
+    run(DataOriented(state) if in_data_oriented else state)
+    assert output[0] == bias + value
+    return run
+
+
+def _run_changed_unused_member(bias: int, unsupported: bool) -> Any:
+    @dataclass(frozen=True)
+    class State:
+        value: Final[int]
+        output: object
+        unused: object
+
+    @qd.kernel(fastcache=True)
+    def run(state: qd.RuntimeTyped) -> None:
+        state.output[0] = qd.static(state.value)
+
+    output = qd.ndarray(qd.i32, shape=1)
+    run(State(bias, output, object() if unsupported else 1))
+    assert output[0] == bias
+    return run
+
+
+def _run_final_value(in_data_oriented: bool, count: int) -> Any:
+    @dataclass(frozen=True)
+    class Config:
+        count: Final[int]
+
+    @qd.data_oriented
+    class DataOriented:
+        def __init__(self, state: Config) -> None:
+            self.state = state
+
+    if in_data_oriented:
+
+        @qd.kernel(fastcache=True)
+        def read(arg: qd.Template) -> int:
+            return arg.state.count
+
+    else:
+
+        @qd.kernel(fastcache=True)
+        def read(arg: Config) -> int:
+            return arg.count
+
+    state = Config(count)
+    assert read(DataOriented(state) if in_data_oriented else state) == count
+    return read
+
+
+def _run_integer_type(in_data_oriented: bool, use_i64: bool, value: int) -> Any:
+    @dataclass
+    class State:
+        value: object
+
+    @qd.data_oriented
+    class DataOriented:
+        def __init__(self, state: State) -> None:
+            self.state = state
+
+    if in_data_oriented:
+
+        @qd.kernel(fastcache=True)
+        def read(arg: qd.Template) -> qd.i64:
+            return arg.state.value
+
+    else:
+
+        @qd.kernel(fastcache=True)
+        def read(arg: State) -> qd.i64:
+            return arg.value
+
+    state = State(np.int64(value) if use_i64 else np.int32(value))
+    assert read(DataOriented(state) if in_data_oriented else state) == value
+    return read
+
+
+if __name__ == "__main__":
+    scenario, cache_path, arch, arguments, expect_hit = sys.argv[1:]
+    qd.init(arch=getattr(qd, arch), offline_cache=True, offline_cache_file_path=cache_path, src_ll_cache=True)
+    kernel = globals()[scenario](*json.loads(arguments))
+    observations = kernel._primal.src_ll_cache_observations
+    assert observations.cache_key_generated
+    assert observations.cache_loaded == json.loads(expect_hit), observations
+    assert observations.cache_loaded or observations.cache_stored, observations
