@@ -1,4 +1,5 @@
 import gc
+import typing
 import weakref
 from dataclasses import dataclass
 
@@ -6,6 +7,7 @@ import numpy as np
 import pytest
 
 import quadrants as qd
+from quadrants.lang._runtime_typing import specialization_signatures
 from quadrants.lang._runtime_typing.dataclass_schemas import (
     _schema_by_dataclass_instance_then_compiler_settings_and_ancestor_path,
     cached_infer_dataclass_schema,
@@ -253,3 +255,56 @@ def test_deferred_error_schemas_are_cached() -> None:
     assert [name for name, _ in entry.member_guards] == ["other"]
     child.value = 1
     assert cached_infer_dataclass_schema(guarded, "guarded") is not first
+
+
+@test_utils.test()
+def test_two_kernels_reuse_in_memory_frozen_dataclass_arg_types(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Check that two kernels skip repeated argument-type inference for the same frozen dataclass while reading updated
+    array contents.
+    """
+
+    @dataclass(frozen=True)
+    class State:
+        tensor: object
+
+    @qd.kernel
+    def read(state: State) -> qd.i32:
+        return state.tensor[0]
+
+    @qd.kernel
+    def twice(state: State) -> qd.i32:
+        return state.tensor[0] * 2
+
+    first = qd.ndarray(qd.i32, shape=1)
+    first[0] = 3
+    wrapped = qd.Tensor(first)
+    state = State(wrapped)
+    assert read(state) == 3
+    assert twice(state) == 6
+
+    def reject_inference(*args: object, **kwargs: object) -> typing.NoReturn:
+        raise AssertionError("unchanged arguments should reuse inferred metadata")
+
+    monkeypatch.setattr(specialization_signatures, "infer_kernel_dataclass_arg_types", reject_inference)
+    first[0] = 9
+    assert read(state) == 9
+    assert twice(state) == 18
+
+
+@test_utils.test(arch=qd.cpu, require=qd.extension.data64)
+def test_in_memory_schema_cache_respects_reinitialized_numeric_defaults() -> None:
+    """Check that reinitializing Quadrants changes the inferred floating-point precision for the same frozen dataclass."""
+
+    @dataclass(frozen=True)
+    class State:
+        value: object
+
+    @qd.kernel
+    def read(state: State) -> qd.f64:
+        return state.value
+
+    state = State(1.0 + 2**-30)
+    assert read(state) == 1.0
+    qd.init(arch=qd.cpu, default_fp=qd.f64)
+    assert read(state) == state.value
+    assert len(read._primal._materialized_kernels) == 1

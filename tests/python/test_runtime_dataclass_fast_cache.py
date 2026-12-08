@@ -10,59 +10,6 @@ from quadrants.lang._runtime_typing import specialization_signatures
 from tests.helpers import test_utils
 
 
-@test_utils.test()
-def test_two_kernels_skip_repeated_type_inference_for_frozen_dataclass(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Check that two kernels skip repeated argument-type inference for the same frozen dataclass while reading updated
-    array contents.
-    """
-
-    @dataclass(frozen=True)
-    class State:
-        tensor: object
-
-    @qd.kernel
-    def read(state: State) -> qd.i32:
-        return state.tensor[0]
-
-    @qd.kernel
-    def twice(state: State) -> qd.i32:
-        return state.tensor[0] * 2
-
-    first = qd.ndarray(qd.i32, shape=1)
-    first[0] = 3
-    wrapped = qd.Tensor(first)
-    state = State(wrapped)
-    assert read(state) == 3
-    assert twice(state) == 6
-
-    def reject_inference(*args: object, **kwargs: object) -> typing.NoReturn:
-        raise AssertionError("unchanged arguments should reuse inferred metadata")
-
-    monkeypatch.setattr(specialization_signatures, "infer_kernel_dataclass_arg_types", reject_inference)
-    first[0] = 9
-    assert read(state) == 9
-    assert twice(state) == 18
-
-
-@test_utils.test(arch=qd.cpu, require=qd.extension.data64)
-def test_cached_inference_uses_reinitialized_numeric_defaults() -> None:
-    """Infer the same frozen dataclass with the new floating-point precision after reinitializing Quadrants."""
-
-    @dataclass(frozen=True)
-    class State:
-        value: object
-
-    @qd.kernel
-    def read(state: State) -> qd.f64:
-        return state.value
-
-    state = State(1.0 + 2**-30)
-    assert read(state) == 1.0
-    qd.init(arch=qd.cpu, default_fp=qd.f64)
-    assert read(state) == state.value
-    assert len(read._primal._materialized_kernels) == 1
-
-
 @test_utils.test(arch=qd.cpu)
 def test_alternating_frozen_dataclasses_reuse_metadata(monkeypatch: pytest.MonkeyPatch) -> None:
     """Check that alternating between frozen dataclasses with integer and float members reuses each instance's cached
