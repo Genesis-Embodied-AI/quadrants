@@ -3,7 +3,6 @@ import functools
 import importlib
 import os
 import pathlib
-import subprocess
 import sys
 
 import numpy as np
@@ -18,10 +17,8 @@ from quadrants.lang._fast_caching import args_hasher
 from quadrants.lang._kernel_types import KernelBatchedArgType, SrcKeyedCacheObservations
 
 from tests.helpers import test_utils
+from tests.helpers.fastcache import run_in_fresh_process
 from tests.helpers.runtime import qd_init_same_arch
-
-TEST_RAN = "test ran"
-RET_SUCCESS = 42
 
 
 @test_utils.test()
@@ -234,13 +231,12 @@ class TemplateParamsKernelArgs(pydantic.BaseModel):
     src_keyed_cache: bool
 
 
-def src_keyed_cache_template_params_child(args: list[str]) -> None:
-    args_obj = TemplateParamsKernelArgs.model_validate_json(args[0])
+def src_keyed_cache_template_params_child(args: TemplateParamsKernelArgs) -> None:
     qd.init(
-        arch=getattr(qd, args_obj.arch),
+        arch=getattr(qd, args.arch),
         offline_cache=True,
-        offline_cache_file_path=args_obj.offline_cache_file_path,
-        src_keyed_cache=args_obj.src_keyed_cache,
+        offline_cache_file_path=args.offline_cache_file_path,
+        src_keyed_cache=args.src_keyed_cache,
     )
 
     @qd.pure
@@ -249,45 +245,22 @@ def src_keyed_cache_template_params_child(args: list[str]) -> None:
         output[0] = a
 
     output = qd.ndarray(qd.i32, (10,))
-    k1(args_obj.a, output)
-    assert output[0] == args_obj.a
-    print(TEST_RAN)
-    sys.exit(RET_SUCCESS)
+    k1(args.a, output)
+    assert output[0] == args.a
 
 
 @pytest.mark.parametrize("src_keyed_cache", [False, True])
 @test_utils.test()
 def test_src_keyed_cache_template_params(tmp_path: pathlib.Path, src_keyed_cache: bool) -> None:
-    """
-    template primitive kernel params should be in the cache key
-    """
-    arch = qd.lang.impl.current_cfg().arch.name
-
-    def create_args(a: int) -> str:
-        obj = TemplateParamsKernelArgs(
-            arch=arch,
+    """Check that fresh processes use the supplied template value with fastcache enabled or disabled."""
+    for a in [3, 4]:
+        args = TemplateParamsKernelArgs(
+            arch=qd.lang.impl.current_cfg().arch.name,
             offline_cache_file_path=str(tmp_path),
             src_keyed_cache=src_keyed_cache,
             a=a,
         )
-        json = TemplateParamsKernelArgs.model_dump_json(obj)
-        return json
-
-    env = os.environ
-    env["PYTHONPATH"] = "."
-    for a in [3, 4]:
-        proc = subprocess.run(
-            [sys.executable, __file__, src_keyed_cache_template_params_child.__name__, create_args(a)],
-            capture_output=True,
-            text=True,
-            env=env,
-        )
-        if proc.returncode != RET_SUCCESS:
-            print(proc.stdout)  # needs to do this to see error messages
-            print("-" * 100)
-            print(proc.stderr)
-        assert TEST_RAN in proc.stdout
-        assert proc.returncode == RET_SUCCESS
+        run_in_fresh_process(src_keyed_cache_template_params_child, args)
 
 
 class HasReturnKernelArgs(pydantic.BaseModel):
@@ -299,13 +272,12 @@ class HasReturnKernelArgs(pydantic.BaseModel):
     expect_src_keyed_cache_hit: bool
 
 
-def src_keyed_cache_has_return_child(args: list[str]) -> None:
-    args_obj = HasReturnKernelArgs.model_validate_json(args[0])
+def src_keyed_cache_has_return_child(args: HasReturnKernelArgs) -> None:
     qd.init(
-        arch=getattr(qd, args_obj.arch),
+        arch=getattr(qd, args.arch),
         offline_cache=True,
-        offline_cache_file_path=args_obj.offline_cache_file_path,
-        src_keyed_cache=args_obj.src_keyed_cache,
+        offline_cache_file_path=args.offline_cache_file_path,
+        src_keyed_cache=args.src_keyed_cache,
     )
 
     @qd.pure
@@ -316,13 +288,13 @@ def src_keyed_cache_has_return_child(args: list[str]) -> None:
             return True
 
     output = qd.ndarray(qd.i32, (10,))
-    if args_obj.return_something:
-        assert k1(3, output, args_obj.return_something)
+    if args.return_something:
+        assert k1(3, output, args.return_something)
         # Sanity check that the kernel actually ran, and did something.
         assert output[0] == 3
-        assert k1._primal.src_keyed_cache_observations.cache_key_generated == args_obj.expect_used_src_keyed_cache
-        assert k1._primal.src_keyed_cache_observations.cache_loaded == args_obj.expect_src_keyed_cache_hit
-        assert k1._primal.src_keyed_cache_observations.cache_validated == args_obj.expect_src_keyed_cache_hit
+        assert k1._primal.src_keyed_cache_observations.cache_key_generated == args.expect_used_src_keyed_cache
+        assert k1._primal.src_keyed_cache_observations.cache_loaded == args.expect_src_keyed_cache_hit
+        assert k1._primal.src_keyed_cache_observations.cache_validated == args.expect_src_keyed_cache_hit
     else:
         # Even though we only check when not loading from the cache
         # we won't ever be able to load from the cache, since it will have failed
@@ -330,19 +302,16 @@ def src_keyed_cache_has_return_child(args: list[str]) -> None:
         with pytest.raises(
             qd.QuadrantsSyntaxError, match="Kernel has a return type but does not have a return statement"
         ):
-            k1(3, output, args_obj.return_something)
-    print(TEST_RAN)
-    sys.exit(RET_SUCCESS)
+            k1(3, output, args.return_something)
 
 
 @pytest.mark.parametrize("return_something", [False, True])
 @pytest.mark.parametrize("src_keyed_cache", [False, True])
 @test_utils.test()
 def test_src_keyed_cache_has_return(tmp_path: pathlib.Path, src_keyed_cache: bool, return_something: bool) -> None:
+    """Check that fastcache preserves returned values and rejects a missing return statement."""
     assert qd.lang is not None
     arch = qd.lang.impl.current_cfg().arch.name
-    env = dict(os.environ)
-    env["PYTHONPATH"] = "."
     # need to test what happens when loading from fast cache, so run several runs
     # - first iteration stores to cache
     # - second and third will load from cache
@@ -355,21 +324,7 @@ def test_src_keyed_cache_has_return(tmp_path: pathlib.Path, src_keyed_cache: boo
             expect_used_src_keyed_cache=src_keyed_cache,
             expect_src_keyed_cache_hit=src_keyed_cache and it > 0,
         )
-        args_json = HasReturnKernelArgs.model_dump_json(args_obj)
-        cmd_line = [sys.executable, __file__, src_keyed_cache_has_return_child.__name__, args_json]
-        proc = subprocess.run(
-            cmd_line,
-            capture_output=True,
-            text=True,
-            env=env,
-        )
-        if proc.returncode != RET_SUCCESS:
-            print(" ".join(cmd_line))
-            print(proc.stdout)  # needs to do this to see error messages
-            print("-" * 100)
-            print(proc.stderr)
-        assert TEST_RAN in proc.stdout
-        assert proc.returncode == RET_SUCCESS
+        run_in_fresh_process(src_keyed_cache_has_return_child, args_obj)
 
 
 @test_utils.test()
@@ -937,33 +892,28 @@ class ModifySubFuncKernelArgs(pydantic.BaseModel):
     expect_loaded_from_fastcache: bool
 
 
-def src_keyed_cache_modify_sub_func_child(args: list[str]) -> None:
-    args_obj: ModifySubFuncKernelArgs = ModifySubFuncKernelArgs.model_validate_json(args[0])
+def src_keyed_cache_modify_sub_func_child(args: ModifySubFuncKernelArgs) -> None:
     qd.init(
-        arch=getattr(qd, args_obj.arch),
+        arch=getattr(qd, args.arch),
         offline_cache=True,
-        offline_cache_file_path=args_obj.offline_cache_file_path,
+        offline_cache_file_path=args.offline_cache_file_path,
         src_keyed_cache=True,
     )
 
-    sys.path.append(args_obj.module_file_path)
-    mod = importlib.import_module(args_obj.module_name)
+    sys.path.append(args.module_file_path)
+    mod = importlib.import_module(args.module_name)
 
     a = qd.ndarray(qd.i32, (10,))
     mod.k1(a)
-    assert a[0] == args_obj.expected_val
-    assert mod.k1._primal.src_keyed_cache_observations.cache_loaded == args_obj.expect_loaded_from_fastcache
-
-    print(TEST_RAN)
-    sys.exit(RET_SUCCESS)
+    assert a[0] == args.expected_val
+    assert mod.k1._primal.src_keyed_cache_observations.cache_loaded == args.expect_loaded_from_fastcache
 
 
 @test_utils.test()
 def test_src_keyed_cache_modify_sub_func(tmp_path: pathlib.Path) -> None:
+    """Check that changing an inlined function invalidates fastcache and its replacement is reused."""
     assert qd.lang is not None
     arch = qd.lang.impl.current_cfg().arch.name
-    env = dict(os.environ)
-    env["PYTHONPATH"] = "."
 
     kernels_src = """
 import quadrants as qd
@@ -1007,21 +957,7 @@ def f1(a: qd.types.NDArray[qd.i32, 1]) -> None:
             expected_val=val,
             expect_loaded_from_fastcache=expect_loaded_from_fastcache,
         )
-        args_json = HasReturnKernelArgs.model_dump_json(args_obj)
-        cmd_line = [sys.executable, __file__, src_keyed_cache_modify_sub_func_child.__name__, args_json]
-        proc = subprocess.run(
-            cmd_line,
-            capture_output=True,
-            text=True,
-            env=env,
-        )
-        if proc.returncode != RET_SUCCESS:
-            print(" ".join(cmd_line))
-            print(proc.stdout)  # needs to do this to see error messages
-            print("-" * 100)
-            print(proc.stderr)
-        assert TEST_RAN in proc.stdout
-        assert proc.returncode == RET_SUCCESS
+        run_in_fresh_process(src_keyed_cache_modify_sub_func_child, args_obj)
 
 
 @test_utils.test()
@@ -1071,12 +1007,6 @@ def test_src_keyed_cache_dupe_kernels(tmp_path: pathlib.Path) -> None:
     k1(a)
     assert k1._primal.src_keyed_cache_observations.cache_loaded
     assert a[0] == 222
-
-
-# The following lines are critical for subprocess-using tests to work. If they are missing, the tests will
-# incorrectly pass, without doing anything.
-if __name__ == "__main__":
-    globals()[sys.argv[1]](sys.argv[2:])
 
 
 @pytest.mark.parametrize("annotation_needs_grad", [None, False])
