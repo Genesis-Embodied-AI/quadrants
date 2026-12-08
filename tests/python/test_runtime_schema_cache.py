@@ -46,7 +46,9 @@ def test_schema_cache_does_not_modify_instances(slots: bool, unsafe_hash: bool) 
 
 @test_utils.test(arch=qd.cpu)
 def test_guard_cache_does_not_retain_parent_through_child() -> None:
-    """Allow a cached dataclass and its child to be collected even when the child references its parent."""
+    """Check that the schema cache allows the parent dataclass to be garbage-collected after application references
+    are deleted, even when its child references it.
+    """
 
     @dataclass
     class Child:
