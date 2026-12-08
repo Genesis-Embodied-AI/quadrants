@@ -38,7 +38,7 @@ class FakeCfg:
 
     def __init__(self, arch, offline_cache=True):
         self.arch = arch
-        self.offline_cache = ir_keyed_cache
+        self.offline_cache = offline_cache
 
 
 # Checks through qd.init, on the host CPU arch, which is always available and always an LLVM arch.
