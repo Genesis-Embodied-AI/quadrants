@@ -38,13 +38,15 @@ Fastcache requires the IR-keyed cache to be enabled (which it is by default). Tw
 
 | Option | Default | Effect |
 |---|---|---|
-| `src_ll_cache` | `True` | Master switch for fastcache. Set to `False` to disable it globally. |
+| `src_keyed_cache` | `True` | Master switch for fastcache. Set to `False` to disable it globally. |
 | `print_non_pure` | `False` | When `True`, prints the name of every kernel at call time that is *not* marked `fastcache=True`. Useful for finding kernels you forgot to annotate. |
+
+You can also set `QD_SRC_KEYED_CACHE=0` or `1`. `src_ll_cache` and `QD_SRC_LL_CACHE` are accepted as aliases. Supplying both old and new names is an error. An explicit keyword overrides the environment variable with the same name.
 
 ```python
 qd.init(arch=qd.gpu)
 # Fastcache is on by default. To disable:
-# qd.init(arch=qd.gpu, src_ll_cache=False)
+# qd.init(arch=qd.gpu, src_keyed_cache=False)
 
 # To find un-annotated kernels:
 # qd.init(arch=qd.gpu, print_non_pure=True)
@@ -142,7 +144,7 @@ When any of these change, the resulting key is different, so a new compilation o
 
 ### Diagnostics
 
-You can inspect whether fastcache was used for a specific kernel via the `src_ll_cache_observations` attribute on the kernel's primal:
+You can inspect whether fastcache was used for a specific kernel via the `src_keyed_cache_observations` attribute on the kernel's primal:
 
 ```python
 @qd.kernel(fastcache=True)
@@ -152,7 +154,7 @@ def my_kernel(x: qd.types.NDArray[qd.f32, 1]) -> None:
 
 my_kernel(some_array)
 
-obs = my_kernel._primal.src_ll_cache_observations
+obs = my_kernel._primal.src_keyed_cache_observations
 print(obs.cache_key_generated)  # True if the cache key was computed
 print(obs.cache_validated)      # True if a cached entry was found and source hashes matched
 print(obs.cache_loaded)         # True if the compiled kernel was loaded from cache

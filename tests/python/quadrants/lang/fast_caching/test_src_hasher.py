@@ -381,7 +381,7 @@ def src_hasher_vary_kernel_func_child(args: list[str]) -> None:
         arch=getattr(qd, args_obj.arch),
         offline_cache=True,
         offline_cache_file_path=args_obj.offline_cache_file_path,
-        src_ll_cache=True,
+        src_keyed_cache=True,
     )
     sys.path.append(args_obj.module_file_path)
     mod = importlib.import_module(args_obj.module_name)
