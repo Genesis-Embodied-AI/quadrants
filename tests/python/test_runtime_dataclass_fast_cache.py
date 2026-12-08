@@ -132,9 +132,9 @@ def test_unused_deferred_members_reuse_mapper_metadata(monkeypatch: pytest.Monke
 
 @pytest.mark.parametrize("frozen", [False, True])
 @test_utils.test(arch=qd.cpu)
-def test_dataclass_in_data_oriented_mapper_cache(frozen: bool, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Check that frozen dataclasses inside data-oriented arguments reuse cached schemas, while mutable dataclasses are
-    reinferred after scalar type changes.
+def test_unchanged_dataclass_in_data_oriented_mapper_cache(frozen: bool, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Check that repeated calls with unchanged nested dataclasses reuse cached schemas only when the dataclass is
+    frozen. Mutable dataclasses have their schemas collected again even when their values have not changed.
     """
 
     @dataclass(frozen=frozen)
@@ -157,21 +157,50 @@ def test_dataclass_in_data_oriented_mapper_cache(frozen: bool, monkeypatch: pyte
     schemas = read._primal._current_launch.outer_dataclass_schemas_in_data_oriented_args
     assert schemas
 
+    collection_calls = 0
+    collect_schemas = specialization_signatures.collect_dataclass_schemas_in_data_oriented_args
+
+    def track_collection(*args: object, **kwargs: object) -> list[tuple[int, tuple[str, ...], type]]:
+        nonlocal collection_calls
+        collection_calls += 1
+        return collect_schemas(*args, **kwargs)
+
+    monkeypatch.setattr(specialization_signatures, "collect_dataclass_schemas_in_data_oriented_args", track_collection)
+    assert read(container) == 3
     if frozen:
-
-        def reject_collection(*args: object, **kwargs: object) -> typing.NoReturn:
-            raise AssertionError("cached arguments should reuse nested schemas")
-
-        monkeypatch.setattr(
-            specialization_signatures, "collect_dataclass_schemas_in_data_oriented_args", reject_collection
-        )
-        assert read(container) == 3
+        assert collection_calls == 0
         assert read._primal._current_launch.outer_dataclass_schemas_in_data_oriented_args is schemas
     else:
-        state.value = 4.5
-        assert read(container) == 4.5
+        assert collection_calls > 0
         assert not read._primal._mapper._mapping_cache
     assert read._primal._current_launch.has_deferred_errors
+
+
+@test_utils.test(arch=qd.cpu)
+def test_mutable_dataclass_in_data_oriented_scalar_type_change() -> None:
+    """Check that changing a mutable nested dataclass member from an integer to a float produces the new float value
+    on the next kernel call.
+    """
+
+    @dataclass
+    class State:
+        value: object
+
+    @qd.data_oriented
+    class Container:
+        def __init__(self, state: State) -> None:
+            self.state = state
+
+    @qd.kernel
+    def read(container: qd.Template) -> qd.f32:
+        return container.state.value
+
+    state = State(3)
+    container = Container(state)
+    assert read(container) == 3
+    state.value = 4.5
+    assert read(container) == 4.5
+    assert not read._primal._mapper._mapping_cache
 
 
 @test_utils.test(offline_cache=True)
