@@ -12,7 +12,9 @@ from tests.helpers import test_utils
 
 @test_utils.test()
 def test_frozen_tensor_reuses_metadata_in_both_kernels(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Reuse inferred metadata in two kernels while reading updated array contents from the same frozen dataclass."""
+    """Check that two kernels reuse inferred argument metadata for the same frozen dataclass while reading updated
+    array contents.
+    """
 
     @dataclass(frozen=True)
     class State:
