@@ -6,6 +6,7 @@ import pytest
 import quadrants as qd
 
 from tests.helpers import test_utils
+from tests.helpers.runtime import qd_init_same_arch
 
 
 @test_utils.test(offline_cache=False)
@@ -15,7 +16,7 @@ def test_dump_cfg_is_per_task(tmp_path: pathlib.Path, monkeypatch: pytest.Monkey
     # CFG back onto the whole-kernel path. Two independent top-level loops become two offloaded tasks, so we
     # expect per-task dump files for task0 and task1.
     monkeypatch.setenv("QD_DUMP_CFG", "1")
-    qd.lang.impl.current_cfg().debug_dump_path = str(tmp_path)
+    qd_init_same_arch(debug_dump_path=str(tmp_path), offline_cache=False, src_keyed_cache=False)
 
     n = 128
     a = qd.ndarray(qd.i32, shape=(n,))
