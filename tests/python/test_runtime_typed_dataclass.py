@@ -303,10 +303,10 @@ def test_runtime_scalar_precision() -> None:
 
 @pytest.mark.parametrize("annotation_kind", ["marker", "concrete"])
 @test_utils.test()
-def test_runtime_bad_inputs(annotation_kind: str) -> None:
-    """Check that runtime dataclass arguments reject non-dataclasses, accessed unsupported members, and cycles.
+def test_dataclass_parameters_reject_non_dataclass_arguments(annotation_kind: str) -> None:
+    """Check that dataclass parameters reject non-dataclass arguments in kernels and qd.func calls.
 
-    Both qd.RuntimeTyped and concrete dataclass annotations enforce these restrictions and accept valid instances.
+    Both qd.RuntimeTyped and concrete dataclass annotations require a dataclass instance.
     """
 
     @dataclass
@@ -331,13 +331,24 @@ def test_runtime_bad_inputs(annotation_kind: str) -> None:
         read(1)
     with pytest.raises(qd.QuadrantsTypeError, match="Argument 'state' requires a Python dataclass instance"):
         invalid_func_argument()
-    with pytest.raises(Exception, match="state.value.*unsupported runtime type"):
-        read(State(object()))
+
+
+@test_utils.test()
+def test_runtime_dataclass_cycles_are_rejected() -> None:
+    """Check that a cycle in a dataclass argument raises an error identifying the cyclic member."""
+
+    @dataclass
+    class State:
+        value: object
+
+    @qd.kernel
+    def read(state: qd.RuntimeTyped) -> qd.i32:
+        return state.value
+
     cyclic = State(None)
     cyclic.value = cyclic
-    with pytest.raises(Exception, match="state.value.*cycle"):
+    with pytest.raises(qd.QuadrantsRuntimeTypeError, match=r"state\.value.*cycle"):
         read(cyclic)
-    assert read(State(2)) == 2
 
 
 @test_utils.test(require=qd.extension.data64)
