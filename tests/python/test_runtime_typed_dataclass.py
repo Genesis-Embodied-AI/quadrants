@@ -100,8 +100,11 @@ def test_dataclass_scalar_updates_select_and_reuse_compiled_kernels(
     Selected cases read it through nested qd.func calls, using both positional and keyword arguments. Conflicting
     parameter and member annotations must not override its arriving types. An unsupported list member is left unused.
 
-    Calls follow `3 -> 8 -> 2.5 -> 7`: the kernel returns twice the current value. The first integer calls share one
-    compiled variant, the float creates a second, and the final integer reuses the first.
+    All 11 parametrized cases expect the same results and compiled-variant counts. Calls follow `3 -> 8 -> 2.5 -> 7`:
+    the kernel returns twice the current value, and the variant counts are `1, 1, 2, 2`. The first integer calls share
+    one variant, the float creates a second, and the final integer reuses the first.
+
+    The assertions check kernel results and compiled-variant reuse, not schema-cache hits or skipped type inference.
     """
 
     @dataclass
