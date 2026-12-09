@@ -250,3 +250,15 @@ def test_source_cache_rejects_both_option_names(
             options[name] = True
     with pytest.raises(ValueError, match="Cannot specify both src_ll_cache and src_keyed_cache"):
         qd.init(arch=qd.cpu, _test_mode=True, **options)
+
+
+@test_utils.test()
+def test_compiler_config_is_read_only() -> None:
+    """Check that initialized compiler settings cannot be reassigned through qd.cfg."""
+    assert qd.cfg is not None
+    for name in dir(qd.cfg):
+        if name.startswith("_"):
+            continue
+
+        with pytest.raises(AttributeError):
+            setattr(qd.cfg, name, getattr(qd.cfg, name))

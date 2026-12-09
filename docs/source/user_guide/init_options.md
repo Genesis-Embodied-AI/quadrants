@@ -14,7 +14,7 @@ Automatic differentiation and `qd.block_local()` require `opt_level >= 1`, which
 
 ### `offline_cache`
 
-Whether compiled-kernel caches persist on disk across Python processes. Default `True`. This controls disk persistence for both the IR-keyed compiled-kernel cache and the CUDA PTX cache. In-memory reuse remains enabled when disk persistence is disabled.
+Whether compiled-kernel caches persist on disk across Python processes. Default `True`. This controls disk persistence for both the compiled-kernel cache keyed by intermediate representation (IR, the compiler's representation of your kernel) and the CUDA PTX cache (PTX is NVIDIA's low-level instruction language). In-memory reuse remains enabled when disk persistence is disabled.
 
 Setting `offline_cache=False` is intended to emulate cold-start, i.e. a fresh Python process with no prior on-disk artifacts available. In-process caches operate independently of this flag: while a runtime is alive, identical kernels are not recompiled regardless of its value (though `qd.reset()` clears that in-process cache, so kernels recompile after a reset). The flag therefore controls only whether the next Python invocation observes a warm or a cold disk.
 
@@ -90,6 +90,8 @@ See [Debug mode](./debug.md) for runnable examples and a typical develop / bench
 
 ### `debug`
 
+Set debug mode through `qd.init(debug=...)`. Changing it after initialization is unsupported; call `qd.init()` again to change it, which resets the runtime.
+
 Default `False`. Turns on every available correctness check. Use while iterating on a kernel that produces wrong numerics; turn off for benchmarks and production.
 
 Enables:
@@ -132,7 +134,9 @@ Metal and Vulkan lack the assertion extension that the field-bounds check relies
 
 ## All options
 
-Most `qd.init` keywords set a compiler-configuration option. Each option below can be passed as a keyword argument to `qd.init(...)`, and after initializing a compiled backend it is also readable and writable as an attribute on the configuration object `qd.cfg` (e.g. `qd.cfg.opt_level`). Because each option is both a `qd.init` argument and a `qd.cfg` attribute, the list below documents each as a *property* of `qd.cfg`, with its type, default value, and a short description.
+Set compiler options through `qd.init(...)` or their environment variables. Assigning properties on `qd.cfg` is unsupported. To change an option, call `qd.init(...)` again; this resets the runtime, including existing allocations and compiled kernels.
+
+Most `qd.init` keywords set a compiler-configuration option. Each option below can be passed as a keyword argument to `qd.init(...)`, and after initializing a compiled backend it is also available as a read-only attribute on the configuration object `qd.cfg` (e.g. `qd.cfg.opt_level`). Because each option is both a `qd.init` argument and a `qd.cfg` attribute, the list below documents each as a *property* of `qd.cfg`, with its type, default value, and a short description.
 
 ```{eval-rst}
 .. autoclass:: quadrants._lib.core.quadrants_python.CompileConfig

@@ -4,6 +4,7 @@ import shutil
 import tempfile
 import warnings
 from copy import deepcopy as _deepcopy
+from types import SimpleNamespace
 
 from quadrants import _logging, _snode
 from quadrants._lib import core as _qd_core
@@ -385,7 +386,8 @@ def init(
     kwargs = _deepcopy(kwargs)
     reset()
 
-    cfg = impl.default_cfg()
+    defaults = impl.default_cfg()
+    cfg = SimpleNamespace(**{name: getattr(defaults, name) for name in dir(defaults) if not name.startswith("_")})
     cfg.offline_cache = True  # Enable offline cache in frontend instead of C++ side
 
     spec_cfg = _SpecialConfig()
@@ -433,6 +435,11 @@ def init(
         impl.get_runtime().set_default_fp(default_fp)
     if default_ip is not None:
         impl.get_runtime().set_default_ip(default_ip)
+
+    runtime = impl.get_runtime()
+    cfg.default_fp = runtime.default_fp
+    cfg.default_ip = runtime.default_ip
+    cfg.default_up = runtime.default_up
 
     # submodule configurations (spec_cfg):
     env_spec.configure("log_level", str)
@@ -499,6 +506,7 @@ def init(
     if _test_mode:
         return spec_cfg
 
+    _qd_core._set_default_compile_config(_qd_core.CompileConfig(**vars(cfg)))
     get_default_kernel_profiler().set_kernel_profiler_mode(cfg.kernel_profiler)
 
     # Create a new program:

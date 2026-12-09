@@ -217,3 +217,17 @@ def test_legacy_kernel_metadata_warns_and_forwards() -> None:
     with pytest.warns(DeprecationWarning, match=r"Kernel\.used_py_dataclass_parameters_by_key_enforcing is deprecated"):
         kernel.used_py_dataclass_parameters_by_key_enforcing = replacement_used_fields
     assert kernel._used_py_dataclass_parameters_by_key_enforcing is replacement_used_fields
+
+
+@pytest.mark.parametrize("debug", [False, True])
+@test_utils.test(arch=qd.cpu)
+def test_debug_requires_reinitialization(debug: bool) -> None:
+    """Check that debug cannot change after init and a new init can select either debug mode."""
+    qd.init(arch=qd.cpu, debug=debug)
+    for config in (qd.lang.impl.current_cfg(), qd.lang.impl.default_cfg()):
+        with pytest.raises(AttributeError):
+            config.debug = not debug
+        assert config.debug is debug
+
+    qd.init(arch=qd.cpu, debug=not debug)
+    assert qd.lang.impl.current_cfg().debug is not debug
