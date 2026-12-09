@@ -344,6 +344,7 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">quadrants.lang</span><span class="w"> </span><span class="kn">import</span> <span class="n">impl</span><span class="p">,</span> <span class="n">util</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">quadrants.lang._environment_configurator</span><span class="w"> </span><span class="kn">import</span> <span class="n">_EnvironmentConfigurator</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">quadrants.lang.checkpoint</span><span class="w"> </span><span class="kn">import</span> <span class="n">checkpoint</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">quadrants.lang.exception</span><span class="w"> </span><span class="kn">import</span> <span class="n">QuadrantsSyntaxError</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">quadrants.lang.expr</span><span class="w"> </span><span class="kn">import</span> <span class="n">Expr</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">quadrants.lang.graph_parallel</span><span class="w"> </span><span class="kn">import</span> <span class="n">graph_parallel</span><span class="p">,</span> <span class="n">graph_parallel_context</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">quadrants.lang.graph_status</span><span class="w"> </span><span class="kn">import</span> <span class="n">GraphStatus</span>
@@ -797,10 +798,12 @@
     <span class="n">reset</span><span class="p">()</span>
 
     <span class="n">cfg</span> <span class="o">=</span> <span class="n">impl</span><span class="o">.</span><span class="n">default_cfg</span><span class="p">()</span>
-    <span class="n">cfg</span><span class="o">.</span><span class="n">offline_cache</span> <span class="o">=</span> <span class="kc">True</span>  <span class="c1"># Enable offline cache in frontend instead of C++ side</span>
 
     <span class="n">spec_cfg</span> <span class="o">=</span> <span class="n">_SpecialConfig</span><span class="p">()</span>
     <span class="n">env_comp</span> <span class="o">=</span> <span class="n">_EnvironmentConfigurator</span><span class="p">(</span><span class="n">kwargs</span><span class="p">,</span> <span class="n">cfg</span><span class="p">)</span>
+    <span class="n">debug</span> <span class="o">=</span> <span class="n">env_comp</span><span class="o">.</span><span class="n">read</span><span class="p">(</span><span class="s2">"debug"</span><span class="p">)</span> <span class="k">if</span> <span class="n">env_comp</span><span class="o">.</span><span class="n">is_supplied</span><span class="p">(</span><span class="s2">"debug"</span><span class="p">)</span> <span class="k">else</span> <span class="n">cfg</span><span class="o">.</span><span class="n">debug</span>
+    <span class="n">_qd_core</span><span class="o">.</span><span class="n">reset_default_compile_config</span><span class="p">(</span><span class="n">debug</span><span class="p">)</span>
+    <span class="n">cfg</span><span class="o">.</span><span class="n">offline_cache</span> <span class="o">=</span> <span class="kc">True</span>  <span class="c1"># Enable offline cache in frontend instead of C++ side</span>
     <span class="n">env_spec</span> <span class="o">=</span> <span class="n">_EnvironmentConfigurator</span><span class="p">(</span><span class="n">kwargs</span><span class="p">,</span> <span class="n">spec_cfg</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">src_keyed_cache</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">kwargs</span><span class="p">[</span><span class="s2">"src_keyed_cache"</span><span class="p">]</span> <span class="o">=</span> <span class="n">src_keyed_cache</span>
@@ -860,7 +863,7 @@
     <span class="c1"># compiler configurations (qd.cfg):</span>
     <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="nb">dir</span><span class="p">(</span><span class="n">cfg</span><span class="p">):</span>
         <span class="c1"># These options are handled separately above.</span>
-        <span class="k">if</span> <span class="n">key</span> <span class="ow">in</span> <span class="p">[</span><span class="s2">"arch"</span><span class="p">,</span> <span class="s2">"default_fp"</span><span class="p">,</span> <span class="s2">"default_ip"</span><span class="p">]:</span>
+        <span class="k">if</span> <span class="n">key</span> <span class="ow">in</span> <span class="p">[</span><span class="s2">"arch"</span><span class="p">,</span> <span class="s2">"default_fp"</span><span class="p">,</span> <span class="s2">"default_ip"</span><span class="p">,</span> <span class="s2">"debug"</span><span class="p">]:</span>
             <span class="k">continue</span>
         <span class="n">env_comp</span><span class="o">.</span><span class="n">configure</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
 
@@ -956,9 +959,11 @@
 <span class="sd">    Args:</span>
 <span class="sd">        *args (List[Field]): A list of sparse Quadrants fields.</span>
 <span class="sd">    """</span>
-    <span class="k">if</span> <span class="n">impl</span><span class="o">.</span><span class="n">current_cfg</span><span class="p">()</span><span class="o">.</span><span class="n">opt_level</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
-        <span class="n">_logging</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span><span class="s2">"""opt_level = 1 is enforced to enable bls analysis."""</span><span class="p">)</span>
-        <span class="n">impl</span><span class="o">.</span><span class="n">current_cfg</span><span class="p">()</span><span class="o">.</span><span class="n">opt_level</span> <span class="o">=</span> <span class="mi">1</span>
+    <span class="k">if</span> <span class="n">impl</span><span class="o">.</span><span class="n">current_cfg</span><span class="p">()</span><span class="o">.</span><span class="n">opt_level</span> <span class="o">&lt;</span> <span class="mi">1</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="n">QuadrantsSyntaxError</span><span class="p">(</span>
+            <span class="s2">"qd.block_local() requires opt_level &gt;= 1. Initialize Quadrants with qd.init(opt_level=1)."</span>
+        <span class="p">)</span>
+
     <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">args</span><span class="p">:</span>
         <span class="k">for</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">a</span><span class="o">.</span><span class="n">_get_field_members</span><span class="p">():</span>
             <span class="n">get_runtime</span><span class="p">()</span><span class="o">.</span><span class="n">compiling_callable</span><span class="o">.</span><span class="n">ast_builder</span><span class="p">()</span><span class="o">.</span><span class="n">insert_snode_access_flag</span><span class="p">(</span>
