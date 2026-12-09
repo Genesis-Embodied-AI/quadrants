@@ -110,7 +110,7 @@ struct CompileConfig {
   // synchronisation at interop points (to_torch / from_torch).
   bool external_metal_command_queue_is_torch_queue{false};
 
-  CompileConfig();
+  explicit CompileConfig(bool debug = false);
 
   void fit();
 };

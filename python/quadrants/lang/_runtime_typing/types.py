@@ -19,9 +19,6 @@ from quadrants.lang.matrix import MatrixType
 from quadrants.lang.struct import StructType
 from quadrants.types import buffer_view_type, ndarray_type
 
-# Integer and float default identities, debug setting, and mutable-ancestor path.
-InferenceContextKey: TypeAlias = tuple[int, int, bool, str | None]
-
 
 class DataclassOptions(Protocol):
     """Describe the attributes we read from Python's existing __dataclass_params__ object."""

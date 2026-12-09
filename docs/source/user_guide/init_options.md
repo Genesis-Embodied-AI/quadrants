@@ -14,7 +14,7 @@ Automatic differentiation and `qd.block_local()` require `opt_level >= 1`, which
 
 ### `offline_cache`
 
-Whether compiled-kernel caches persist on disk across Python processes. Default `True`. This controls disk persistence for both the IR-keyed compiled-kernel cache and the CUDA PTX cache. In-memory reuse remains enabled when disk persistence is disabled.
+Whether compiled-kernel caches persist on disk across Python processes. Default `True`. This controls disk persistence for both the compiled-kernel cache keyed by intermediate representation (IR, the compiler's representation of your kernel) and the CUDA PTX cache (PTX is NVIDIA's low-level instruction language). In-memory reuse remains enabled when disk persistence is disabled.
 
 Setting `offline_cache=False` is intended to emulate cold-start, i.e. a fresh Python process with no prior on-disk artifacts available. In-process caches operate independently of this flag: while a runtime is alive, identical kernels are not recompiled regardless of its value (though `qd.reset()` clears that in-process cache, so kernels recompile after a reset). The flag therefore controls only whether the next Python invocation observes a warm or a cold disk.
 
@@ -89,6 +89,8 @@ See [Shared Metal command queue](./metal_shared_queue.md) for the full setup gui
 See [Debug mode](./debug.md) for runnable examples and a typical develop / benchmark workflow.
 
 ### `debug`
+
+Set debug mode through `qd.init(debug=...)`. Changing it after initialization is unsupported; call `qd.init()` again to change it, which resets the runtime.
 
 Default `False`. Turns on every available correctness check. Use while iterating on a kernel that produces wrong numerics; turn off for benchmarks and production.
 
