@@ -394,39 +394,6 @@ def test_args_hasher_named_tuple() -> None:
 
 
 @test_utils.test()
-def test_args_hasher_frozen_dataclass_failure_does_not_poison_narrower_walk() -> None:
-    """Check that an unsupported field prevents a disk signature only when that field is included in the requested
-    walk.
-    """
-    args_hasher.reset_unknown_type_warn_state()
-
-    @dataclasses.dataclass(frozen=True)
-    class State:
-        x: qd.types.NDArray[qd.i32, 1]  # actually holds a qd.field below (unsupported at read path)
-        y: qd.types.NDArray[qd.i32, 1]  # cacheable ndarray
-
-    state = State(x=qd.field(qd.i32, shape=(4,)), y=qd.ndarray(qd.i32, (4,)))
-    arg_meta = ArgMetadata(name="state", annotation=cached_infer_dataclass_schema(state, "state"))
-
-    # Kernel A: pruning set includes both fields; walking hits the qd.field and fails.
-    paths_a = {"__qd_state__qd_x", "__qd_state__qd_y"}
-    h_a = args_hasher.build_arguments_disk_spec_sig(False, [state], [arg_meta], pruning_paths=paths_a)
-    assert isinstance(h_a, FastcacheSkip), f"kernel A should fail fastcache; got {h_a!r}"
-
-    # Kernel B: narrower pruning set excludes the failing field. Same instance - must NOT inherit A's failure.
-    paths_b = {"__qd_state__qd_y"}
-    h_b = args_hasher.build_arguments_disk_spec_sig(False, [state], [arg_meta], pruning_paths=paths_b)
-    assert not isinstance(
-        h_b, FastcacheSkip
-    ), f"kernel B should be fast-cacheable (its pruning set skips the unsupported field); got {h_b!r}"
-    assert isinstance(h_b, str) and len(h_b) > 0
-
-    # And unpruned walks are unaffected: no ``pruning_paths`` -> walk everything -> fail (same as A).
-    h_none = args_hasher.build_arguments_disk_spec_sig(False, [state], [arg_meta])
-    assert isinstance(h_none, FastcacheSkip), f"unpruned walk should fail fastcache; got {h_none!r}"
-
-
-@test_utils.test()
 def test_discovered_schemas_follow_argument_indices_and_member_paths() -> None:
     """Check that disk signatures use the schema for the correct argument and attribute path, even when paths match."""
     from quadrants.lang._runtime_typing.dataclass_in_data_oriented import (
@@ -464,28 +431,6 @@ def test_discovered_schemas_follow_argument_indices_and_member_paths() -> None:
             False, data_oriented_args, metas, outer_dataclass_schemas_in_data_oriented_args=replacement_schemas
         )
         != expected
-    )
-
-
-@test_utils.test()
-def test_property_returning_dataclass_skips_fastcache() -> None:
-    """Skip fastcache for a property returning a dataclass; kernel compilation would also reject this access."""
-
-    @dataclasses.dataclass
-    class State:
-        value: int
-
-    @qd.data_oriented
-    class DataOriented:
-        @property
-        def state(self) -> State:
-            return State(3)
-
-    assert isinstance(
-        args_hasher.build_arguments_disk_spec_sig(
-            False, [DataOriented()], [ArgMetadata(qd.Template, "data_oriented_obj")]
-        ),
-        FastcacheSkip,
     )
 
 

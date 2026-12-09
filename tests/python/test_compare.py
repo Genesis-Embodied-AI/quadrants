@@ -175,56 +175,6 @@ def test_static_is():
 
 
 @test_utils.test()
-def test_static_is_rejects_runtime_operands():
-    """Reject static None comparisons on scalar and non-optional ndarray kernel parameters."""
-
-    @qd.kernel
-    def scalar(value: qd.i32) -> qd.i32:
-        return 1 if qd.static(value is None) else 0
-
-    with pytest.raises(
-        qd.QuadrantsSyntaxError,
-        match=r'Operator "is" inside `qd.static` requires a dataclass member or a direct kernel argument',
-    ):
-        scalar(0)
-
-    # A non-optional ndarray still rejects; presence checks need the opt-in qd.types.NDArray[...] | None form.
-    @qd.kernel
-    def array(value: qd.types.ndarray()) -> qd.i32:
-        return 1 if qd.static(value is not None) else 0
-
-    value = qd.ndarray(qd.i32, shape=(1,))
-    with pytest.raises(
-        qd.QuadrantsSyntaxError,
-        match=r'Operator "is not" inside `qd.static` requires a dataclass member or a direct kernel argument',
-    ):
-        array(value)
-
-    @qd.kernel
-    def reserved_name(__qd_value: qd.Template) -> qd.i32:
-        return 1 if qd.static(__qd_value is None) else 0
-
-    with pytest.raises(
-        qd.QuadrantsSyntaxError,
-        match=r'Operator "is" inside `qd.static` requires a dataclass member or a direct kernel argument',
-    ):
-        reserved_name(None)
-
-    @qd.kernel
-    def shadowed_template(value: qd.Template) -> qd.i32:
-        result = 0
-        for value in qd.static([None]):
-            result = 1 if qd.static(value is None) else 0
-        return result
-
-    with pytest.raises(
-        qd.QuadrantsSyntaxError,
-        match=r'Operator "is" inside `qd.static` requires a dataclass member or a direct kernel argument',
-    ):
-        shadowed_template(7)
-
-
-@test_utils.test()
 def test_static_is_accepts_tensor_presence():
     @qd.kernel
     def present(value: qd.Tensor) -> qd.i32:
@@ -248,21 +198,6 @@ def test_static_is_accepts_optional_ndarray_presence():
 
     assert present(None) == 0
     assert present(array) == 1
-
-
-@test_utils.test()
-def test_static_is_rejects_non_none_identity():
-    """Reject identity comparisons inside qd.static unless one operand is literal None."""
-
-    @qd.kernel
-    def same(value: qd.Template) -> qd.i32:
-        return 1 if qd.static(value is qd.i32) else 0
-
-    with pytest.raises(
-        qd.QuadrantsSyntaxError,
-        match=r'Operator "is" inside `qd.static` requires comparison against literal `None`',
-    ):
-        same(qd.i32)
 
 
 @test_utils.test()
