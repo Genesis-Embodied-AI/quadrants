@@ -7,7 +7,7 @@
 
 namespace quadrants::lang {
 
-CompileConfig::CompileConfig() {
+CompileConfig::CompileConfig(bool debug) : debug(debug) {
   arch = host_arch();
   simd_width = default_simd_width(arch);
   opt_level = 1;
@@ -19,7 +19,6 @@ CompileConfig::CompileConfig() {
   advanced_optimization = true;
   constant_folding = true;
   max_vector_width = 8;
-  debug = false;
   cfg_optimization = true;
   check_out_of_bound = false;
   serial_schedule = false;

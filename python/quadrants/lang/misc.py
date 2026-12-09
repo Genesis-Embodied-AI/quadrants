@@ -386,10 +386,12 @@ def init(
     reset()
 
     cfg = impl.default_cfg()
-    cfg.offline_cache = True  # Enable offline cache in frontend instead of C++ side
 
     spec_cfg = _SpecialConfig()
     env_comp = _EnvironmentConfigurator(kwargs, cfg)
+    debug = env_comp.read("debug") if env_comp.is_supplied("debug") else cfg.debug
+    _qd_core.reset_default_compile_config(debug)
+    cfg.offline_cache = True  # Enable offline cache in frontend instead of C++ side
     env_spec = _EnvironmentConfigurator(kwargs, spec_cfg)
     if src_keyed_cache is not None:
         kwargs["src_keyed_cache"] = src_keyed_cache
@@ -449,7 +451,7 @@ def init(
     # compiler configurations (qd.cfg):
     for key in dir(cfg):
         # These options are handled separately above.
-        if key in ["arch", "default_fp", "default_ip"]:
+        if key in ["arch", "default_fp", "default_ip", "debug"]:
             continue
         env_comp.configure(key)
 
