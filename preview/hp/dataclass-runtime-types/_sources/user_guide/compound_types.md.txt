@@ -112,7 +112,9 @@ my_struct.b[37] 5
 
 ### Nesting
 
-Dataclasses can contain other dataclasses:
+Python dataclasses can contain other Python dataclasses. Individual Quadrants Struct values created with `@qd.dataclass`, `qd.types.struct`, or `qd.Struct` are unsupported as members; accessing such a member in a kernel raises an error. Unused unsupported members are allowed.
+
+For example, nested Python dataclasses are supported:
 
 ```python
 @dataclass
@@ -178,7 +180,6 @@ When these objects are used as dataclass members, Quadrants assumes:
 
 - **Subclasses of [`qd.Tensor`](tensor.md):** the backing object and its type remain fixed; element values may change.
 - **Matrix/Vector:** shape and dtype remain fixed; element values may change.
-- **Declared Structs:** the declared type remains fixed; member values may change.
 - **`unsafe_hash=True`:** the caller preserves frozen-style bindings: do not reassign fields after first use in a kernel.
 
 ### Container alias cache

@@ -437,11 +437,7 @@
                 <span class="n">v</span> <span class="o">=</span> <span class="n">Struct</span><span class="p">(</span><span class="n">v</span><span class="p">)</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">__entries</span><span class="p">[</span><span class="n">k</span><span class="p">]</span> <span class="o">=</span> <span class="n">v</span> <span class="k">if</span> <span class="n">in_python_scope</span><span class="p">()</span> <span class="k">else</span> <span class="n">impl</span><span class="o">.</span><span class="n">expr_init</span><span class="p">(</span><span class="n">v</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_register_members</span><span class="p">()</span>
-        <span class="c1"># C++ DataTypeCxx representation of the struct type; None until a type is assigned.</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">__dtype</span> <span class="o">=</span> <span class="kc">None</span>
-        <span class="c1"># Python StructType instance (not a Python class) describing the declared struct type for runtime inference.</span>
-        <span class="c1"># None for structs created without a declared type.</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_qd_struct_type</span><span class="p">:</span> <span class="s2">"StructType | None"</span> <span class="o">=</span> <span class="kc">None</span>
 
     <span class="nd">@property</span>
 <div class="viewcode-block" id="Struct.keys">
@@ -533,7 +529,6 @@
         <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">keys</span><span class="p">:</span>
             <span class="bp">self</span><span class="p">[</span><span class="n">k</span><span class="p">]</span> <span class="o">=</span> <span class="n">value</span><span class="p">[</span><span class="n">k</span><span class="p">]</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">__dtype</span> <span class="o">=</span> <span class="n">value</span><span class="o">.</span><span class="n">__dtype</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_qd_struct_type</span> <span class="o">=</span> <span class="n">value</span><span class="o">.</span><span class="n">_qd_struct_type</span>
 
     <span class="nd">@staticmethod</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">_make_getter</span><span class="p">(</span><span class="n">key</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">Struct</span><span class="p">],</span> <span class="n">Any</span><span class="p">]:</span>
@@ -562,7 +557,6 @@
         <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">items</span><span class="p">:</span>
             <span class="n">v</span><span class="o">.</span><span class="n">_assign</span><span class="p">(</span><span class="n">other</span><span class="o">.</span><span class="n">__entries</span><span class="p">[</span><span class="n">k</span><span class="p">])</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">__dtype</span> <span class="o">=</span> <span class="n">other</span><span class="o">.</span><span class="n">__dtype</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_qd_struct_type</span> <span class="o">=</span> <span class="n">other</span><span class="o">.</span><span class="n">_qd_struct_type</span>
         <span class="k">return</span> <span class="bp">self</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__len__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
@@ -1144,7 +1138,6 @@
 
         <span class="n">struct</span> <span class="o">=</span> <span class="n">Struct</span><span class="p">(</span><span class="n">d</span><span class="p">)</span>
         <span class="n">struct</span><span class="o">.</span><span class="n">_Struct__dtype</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">dtype</span>
-        <span class="n">struct</span><span class="o">.</span><span class="n">_qd_struct_type</span> <span class="o">=</span> <span class="bp">self</span>
         <span class="k">return</span> <span class="n">struct</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">from_kernel_struct_ret</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">launch_ctx</span><span class="p">:</span> <span class="n">KernelLaunchContextCxx</span><span class="p">,</span> <span class="n">ret_index</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">())</span> <span class="o">-&gt;</span> <span class="n">Struct</span><span class="p">:</span>
@@ -1168,7 +1161,6 @@
 
         <span class="n">struct</span> <span class="o">=</span> <span class="n">Struct</span><span class="p">(</span><span class="n">d</span><span class="p">)</span>
         <span class="n">struct</span><span class="o">.</span><span class="n">_Struct__dtype</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">dtype</span>
-        <span class="n">struct</span><span class="o">.</span><span class="n">_qd_struct_type</span> <span class="o">=</span> <span class="bp">self</span>
         <span class="k">return</span> <span class="n">struct</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">set_kernel_struct_args</span><span class="p">(</span>
@@ -1212,9 +1204,6 @@
         <span class="n">entries</span><span class="p">[</span><span class="s2">"__struct_methods"</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">methods</span>
         <span class="n">struct</span> <span class="o">=</span> <span class="n">Struct</span><span class="p">(</span><span class="n">entries</span><span class="p">)</span>
         <span class="n">struct</span><span class="o">.</span><span class="n">_Struct__dtype</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">dtype</span>
-        <span class="c1"># Keep the Python type description alongside the native dtype so a containing Python dataclass can infer</span>
-        <span class="c1"># this value's scalar/member types without consulting the container's annotations.</span>
-        <span class="n">struct</span><span class="o">.</span><span class="n">_qd_struct_type</span> <span class="o">=</span> <span class="bp">self</span>
         <span class="n">attach_unpacked_groups</span><span class="p">(</span><span class="n">struct</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_unpacked_groups</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">struct</span>
 

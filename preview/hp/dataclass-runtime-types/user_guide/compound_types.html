@@ -574,7 +574,8 @@ my_struct.b[37] 5
 </section>
 <section id="nesting">
 <h3>Nesting<a class="headerlink" href="#nesting" title="Link to this heading">#</a></h3>
-<p>Dataclasses can contain other dataclasses:</p>
+<p>Python dataclasses can contain other Python dataclasses. Individual Quadrants Struct values created with <code class="docutils literal notranslate"><span class="pre">&#64;qd.dataclass</span></code>, <code class="docutils literal notranslate"><span class="pre">qd.types.struct</span></code>, or <code class="docutils literal notranslate"><span class="pre">qd.Struct</span></code> are unsupported as members; accessing such a member in a kernel raises an error. Unused unsupported members are allowed.</p>
+<p>For example, nested Python dataclasses are supported:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="nd">@dataclass</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">Inner</span><span class="p">:</span>
     <span class="n">x</span><span class="p">:</span> <span class="n">qd</span><span class="o">.</span><span class="n">types</span><span class="o">.</span><span class="n">NDArray</span><span class="p">[</span><span class="n">qd</span><span class="o">.</span><span class="n">f32</span><span class="p">,</span> <span class="mi">1</span><span class="p">]</span>
@@ -635,7 +636,6 @@ my_struct.b[37] 5
 <ul class="simple">
 <li><p><strong>Subclasses of <a class="reference internal" href="tensor.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">qd.Tensor</span></code></span></a>:</strong> the backing object and its type remain fixed; element values may change.</p></li>
 <li><p><strong>Matrix/Vector:</strong> shape and dtype remain fixed; element values may change.</p></li>
-<li><p><strong>Declared Structs:</strong> the declared type remains fixed; member values may change.</p></li>
 <li><p><strong><code class="docutils literal notranslate"><span class="pre">unsafe_hash=True</span></code>:</strong> the caller preserves frozen-style bindings: do not reassign fields after first use in a kernel.</p></li>
 </ul>
 </section>
