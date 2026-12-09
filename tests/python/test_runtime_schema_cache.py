@@ -22,10 +22,8 @@ def _create_member_for_schema_reuse_test(member_kind: str) -> object:
 
     For example:
 
-    ```python
-    _create_member_for_schema_reuse_test("numpy_array")
-    _create_member_for_schema_reuse_test("frozen_with_mutable_child")
-    ```
+        _create_member_for_schema_reuse_test("numpy_array")
+        _create_member_for_schema_reuse_test("frozen_with_mutable_child")
 
     The first returns a NumPy array. The second returns a frozen dataclass containing a mutable dataclass.
 
@@ -134,12 +132,10 @@ def test_member_values_require_type_rechecks_for_schema_reuse(
 
     Each case uses this structure:
 
-    ```python
-    @dataclass(frozen=True)
-    class State:
-        candidate: object
-        mutable_child: Mutable
-    ```
+        @dataclass(frozen=True)
+        class State:
+            candidate: object
+            mutable_child: Mutable
 
     The test fills `candidate` with one representative value and `mutable_child` with a mutable dataclass. It infers
     the schema and inspects the cached member-check list.
@@ -181,11 +177,9 @@ def test_frozen_dataclass_reuses_schema_without_member_checks(member_kind: str) 
 
     The structure is:
 
-    ```python
-    @dataclass(frozen=True)
-    class State:
-        value: object
-    ```
+        @dataclass(frozen=True)
+        class State:
+            value: object
 
     The test runs with a Tensor subclass and a BufferView. It infers the schema twice for the same
     instance and checks:
@@ -215,12 +209,10 @@ def test_array_members_do_not_need_schema_checks(backend: str) -> None:
 
     The test uses this structure:
 
-    ```python
-    @dataclass(frozen=True)
-    class State:
-        array: object
-        other: object
-    ```
+        @dataclass(frozen=True)
+        class State:
+            array: object
+            other: object
 
     It first caches the schema for `State(array, None)`, fills the array with sevens, and checks that the same schema is
     returned without member checks.
@@ -273,10 +265,8 @@ def test_matrix_float_inputs_preserve_declared_integer_dtype(matrix_type: type[q
 
     The test stores the Matrix or Vector in a frozen dataclass. For the Matrix case, the inputs are:
 
-    ```python
-    matrix = qd.Matrix([[1.5, 2.5]], dt=qd.i32)
-    state = State(matrix)
-    ```
+        matrix = qd.Matrix([[1.5, 2.5]], dt=qd.i32)
+        state = State(matrix)
 
     It infers the dataclass schema, fills the same Matrix or Vector with `3.5`, and infers the schema again.
 
@@ -307,11 +297,9 @@ def test_two_kernels_reuse_in_memory_frozen_dataclass_arg_types(monkeypatch: pyt
 
     Both kernels receive one dataclass containing a Tensor-backed ndarray and an unused list:
 
-    ```python
-    first[0] = 3
-    assert read(state) == 3
-    assert twice(state) == 6
-    ```
+        first[0] = 3
+        assert read(state) == 3
+        assert twice(state) == 6
 
     After those calls, the test replaces argument-type inference with a function that raises if called. It changes the
     array element to `9` and calls both kernels again.
@@ -377,11 +365,9 @@ def test_unchanged_dataclasses_reuse_schema(frozen: bool) -> None:
 
     The dataclass is stored on a data-oriented argument:
 
-    ```python
-    state = State(3)
-    container = Container(state)
-    assert read(container) == 3
-    ```
+        state = State(3)
+        container = Container(state)
+        assert read(container) == 3
 
     The test records the schema attached to the first launch, then calls the kernel again.
 
@@ -425,12 +411,10 @@ def test_frozen_dataclasses_skip_repeated_member_type_inference(frozen: bool, mo
 
     The kernel reads a dataclass stored on a data-oriented argument:
 
-    ```python
-    state = State(3)
-    container = Container(state)
-    assert read(container) == 3
-    assert read(container) == 3
-    ```
+        state = State(3)
+        container = Container(state)
+        assert read(container) == 3
+        assert read(container) == 3
 
     A wrapper records calls to `infer_member_type` while allowing inference to run normally. The test clears that record
     between the two kernel calls.
@@ -478,12 +462,10 @@ def test_alternating_frozen_dataclasses_reuse_metadata(monkeypatch: pytest.Monke
 
     The sequence is:
 
-    ```python
-    read(integer_state)  # 3.0
-    read(float_state)    # 7.5
-    read(integer_state)  # 3.0
-    read(float_state)    # 7.5
-    ```
+        read(integer_state)  # 3.0
+        read(float_state)    # 7.5
+        read(integer_state)  # 3.0
+        read(float_state)    # 7.5
 
     After the first two calls, the test makes argument-type inference raise if invoked again. It also saves each call's
     mapper launch object, which holds the inferred argument types and other per-launch selection information.
