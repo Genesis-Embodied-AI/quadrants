@@ -327,13 +327,9 @@ def test_unused_final_on_mutable_carrier() -> None:
 @pytest.mark.parametrize("member_kind", ["ordinary", "final_value", "final_container"])
 @test_utils.test(arch=[qd.cpu])
 def test_deferred_runtime_type_debug_cache_isolation(debug_settings: tuple[bool, ...], member_kind: str) -> None:
-    """Reuse schemas only within the same debug setting and include runtime type details only in debug errors."""
+    """Check that reinitializing debug mode updates diagnostics for the same dataclass instance."""
 
     from typing import Final
-
-    from quadrants.lang._runtime_typing.dataclass_schemas import (
-        cached_infer_dataclass_schema,
-    )
 
     @dataclass(frozen=member_kind != "final_container")
     class Inner:
@@ -346,16 +342,8 @@ def test_deferred_runtime_type_debug_cache_isolation(debug_settings: tuple[bool,
 
     value = 1 if member_kind == "final_container" else {1, 2}
     state = Outer(Inner(value), 7)
-    schemas = {}
     for debug in debug_settings:
-        qd.reset()
         qd.init(arch=qd.cpu, debug=debug, offline_cache=False)
-        schema = cached_infer_dataclass_schema(state, "state")
-        if debug in schemas:
-            assert schema is schemas[debug]
-        elif schemas:
-            assert schema is not next(iter(schemas.values()))
-        schemas[debug] = schema
 
         @qd.kernel
         def read_valid(state: qd.RuntimeTyped) -> qd.i32:

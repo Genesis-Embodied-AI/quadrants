@@ -102,9 +102,6 @@ InferredMemberType: TypeAlias = (
     type | DataTypeCxx | ndarray_type.NdarrayType | buffer_view_type.BufferViewType | MatrixType | StructType
 )
 
-# Integer and float default identities, debug setting, and mutable-ancestor path.
-InferenceContextKey: TypeAlias = tuple[int, int, bool, str | None]
-
 
 class DeferredMemberType(NamedTuple):
     """Store what is wrong: the exception class, message, and optional debug type names.
