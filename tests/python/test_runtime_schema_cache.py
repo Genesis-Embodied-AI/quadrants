@@ -400,25 +400,8 @@ def test_two_kernels_reuse_in_memory_frozen_dataclass_arg_types(monkeypatch: pyt
 
 
 @test_utils.test(arch=qd.cpu, require=qd.extension.data64)
-def test_in_memory_schema_cache_respects_reinitialized_numeric_defaults() -> None:
-    """It checks that **reinitializing Quadrants with a different default float type changes inference for the same
-    frozen dataclass instance**.
-
-    The value needs more precision than a 32-bit float can retain:
-
-    ```python
-    state = State(1.0 + 2**-30)
-    ```
-
-    The kernel returns a 64-bit float, so its output exposes the precision chosen for the input member.
-
-    - With the initial default float type, the result rounds to `1.0`.
-    - After `qd.init(default_fp=qd.f64)`, the result preserves `state.value`.
-    - After reinitialization and the second call, the kernel has one compiled variant in its current collection.
-
-    **This checks that in-memory reuse does not preserve an obsolete inferred type across reinitialization. It does not
-    check either disk cache.**
-    """
+def test_reinitialization_clears_cached_dataclass_schemas() -> None:
+    """Check that reinitialization clears cached dataclass schemas so the same instance uses the new numeric defaults."""
 
     @dataclass(frozen=True)
     class State:
