@@ -95,7 +95,7 @@ kernel_coverage
 
 unsupported_python
 debug
-quirks
+migrating_From_quadrants
 troubleshooting
 ```
 

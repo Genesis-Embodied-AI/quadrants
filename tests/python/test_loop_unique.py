@@ -16,7 +16,7 @@ def test_loop_unique_simple_1d():
     def inc_y():
         for i in x:
             a = loop_unique(x[i])
-            y[a] += 1
+            qd.atomic_add(y[a], 1)
 
     x[1] = 2
     x[2] = 3
@@ -41,7 +41,7 @@ def test_loop_unique_binary_op_1d():
     def inc_y():
         for i in x:
             a = loop_unique(x[i])
-            y[a + 1] += 1
+            qd.atomic_add(y[a + 1], 1)
 
     x[1] = 2
     x[2] = 3
@@ -67,7 +67,7 @@ def test_loop_unique_nested_1d():
         for i in x:
             for j in range(i):
                 a = loop_unique(x[i])
-                y[a] += 1
+                qd.atomic_add(y[a], 1)
 
     x[1] = 2
     x[2] = 3
@@ -93,8 +93,8 @@ def test_loop_unique_2d():
     def inc_y_z():
         for i, j in x:
             a = loop_unique(x[i, j])
-            y[a, j] += 1
-            z[i, i] += 1  # cannot demote this
+            qd.atomic_add(y[a, j], 1)
+            qd.atomic_add(z[i, i], 1)  # cannot demote this
 
     x[1, 1] = 2
     x[1, 2] = 4
@@ -148,8 +148,8 @@ def test_loop_unique_ndrange():
     def inc_y_z():
         for i, j in qd.ndrange(a, b):
             u = loop_unique(x[i, j])
-            y[u] += i
-            z[i, j + 1] += 10  # TODO: demote this
+            qd.atomic_add(y[u], i)
+            qd.atomic_add(z[i, j + 1], 10)  # TODO: demote this
 
     prepare_x()
     inc_y_z()

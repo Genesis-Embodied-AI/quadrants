@@ -7,7 +7,7 @@
 #include "quadrants/common/core.h"
 #include "quadrants/common/serialization.h"
 #include "quadrants/program/kernel.h"
-#include "quadrants/util/offline_cache.h"
+#include "quadrants/util/ir_keyed_cache.h"
 #include "quadrants/codegen/llvm/llvm_compiled_data.h"
 #include "quadrants/codegen/llvm/compiled_kernel_data.h"
 

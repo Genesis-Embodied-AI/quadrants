@@ -1,14 +1,14 @@
-#include "quadrants/util/offline_cache.h"
+#include "quadrants/util/ir_keyed_cache.h"
 
-namespace quadrants::lang::offline_cache {
+namespace quadrants::lang::ir_keyed_cache {
 
-constexpr std::size_t offline_cache_key_length = 65;
-constexpr std::size_t min_mangled_name_length = offline_cache_key_length + 2;
+constexpr std::size_t ir_keyed_cache_key_length = 65;
+constexpr std::size_t min_mangled_name_length = ir_keyed_cache_key_length + 2;
 
 std::string mangle_name(const std::string &primal_name, const std::string &key) {
   // Result: {primal_name}{key: char[65]}_{(checksum(primal_name)) ^
   // checksum(key)}
-  if (key.size() != offline_cache_key_length) {
+  if (key.size() != ir_keyed_cache_key_length) {
     return primal_name;
   }
   std::size_t checksum1{0}, checksum2{0};
@@ -37,7 +37,7 @@ bool try_demangle_name(const std::string &mangled_name, std::string &primal_name
     return false;
   }
 
-  std::size_t i = 0, primal_len = pos - offline_cache_key_length;
+  std::size_t i = 0, primal_len = pos - ir_keyed_cache_key_length;
   for (i = 0; i < primal_len; ++i) {
     checksum1 += (int)mangled_name[i];
   }
@@ -49,10 +49,10 @@ bool try_demangle_name(const std::string &mangled_name, std::string &primal_name
   }
 
   primal_name = mangled_name.substr(0, primal_len);
-  key = mangled_name.substr(primal_len, offline_cache_key_length);
-  QD_ASSERT(key.size() == offline_cache_key_length);
+  key = mangled_name.substr(primal_len, ir_keyed_cache_key_length);
+  QD_ASSERT(key.size() == ir_keyed_cache_key_length);
   QD_ASSERT(primal_name.size() + key.size() == pos);
   return true;
 }
 
-}  // namespace quadrants::lang::offline_cache
+}  // namespace quadrants::lang::ir_keyed_cache

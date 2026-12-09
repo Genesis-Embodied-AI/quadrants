@@ -22,7 +22,7 @@ def test_graph_do_while_dynamic_bound():
                 qd.atomic_add(out[()], 1)
             for _ in range(1):
                 n[()] = 1
-                c[()] -= 1
+                qd.atomic_sub(c[()], 1)
 
     n, c, out = (qd.ndarray(qd.i32, shape=()) for _ in range(3))
     n.from_numpy(np.array(0, np.int32))
@@ -53,13 +53,13 @@ def test_graph_do_while_nested_dynamic_bound():
                 for _ in range(n[()]):
                     qd.atomic_add(out[()], 1)
                 for _ in range(1):
-                    n[()] += 1
-                    inner[()] -= 1
+                    qd.atomic_add(n[()], 1)
+                    qd.atomic_sub(inner[()], 1)
             for _ in range(n[()]):
                 qd.atomic_add(out[()], 100)
             for _ in range(1):
                 inner[()] = 2
-                outer[()] -= 1
+                qd.atomic_sub(outer[()], 1)
 
     n, outer, inner, out = (qd.ndarray(qd.i32, shape=()) for _ in range(4))
     for arr, value in ((n, 0), (outer, 2), (inner, 2), (out, 0)):
@@ -88,16 +88,16 @@ def test_graph_do_while_sibling_dynamic_bound():
             for _ in range(n[()]):
                 qd.atomic_add(out[()], 1)
             for _ in range(1):
-                n[()] += 1
-                first[()] -= 1
+                qd.atomic_add(n[()], 1)
+                qd.atomic_sub(first[()], 1)
         for _ in range(n[()]):
             qd.atomic_add(out[()], 10)
         while qd.graph.do_while(second):
             for _ in range(n[()]):
                 qd.atomic_add(out[()], 100)
             for _ in range(1):
-                n[()] += 1
-                second[()] -= 1
+                qd.atomic_add(n[()], 1)
+                qd.atomic_sub(second[()], 1)
         for _ in range(n[()]):
             qd.atomic_add(out[()], 1000)
 

@@ -1,59 +1,501 @@
-import gc
-import weakref
+import typing
 from dataclasses import dataclass
+from unittest.mock import Mock
 
+import numpy as np
 import pytest
 
 import quadrants as qd
-from quadrants.lang._runtime_typing.runtime_dataclass import (
-    _schema_by_context_by_instance,
-    cached_infer_dataclass_type,
+from quadrants.lang._runtime_typing import dataclass_schemas, specialization_signatures
+from quadrants.lang._runtime_typing.dataclass_schemas import (
+    _schema_by_dataclass_instance_then_ancestor_path,
+    cached_infer_dataclass_schema,
+    infer_member_type,
 )
+from quadrants.lang._runtime_typing.types import SchemaNeedingMemberChecks
 
 from tests.helpers import test_utils
 
 
-@pytest.mark.parametrize("slots", [False, True])
-@test_utils.test(arch=qd.cpu)
-def test_schema_cache_does_not_modify_instances(slots: bool) -> None:
-    @dataclass(frozen=True, slots=slots)
-    class State:
+def _create_member_for_schema_reuse_test(member_kind: str) -> object:
+    """It creates **one representative member value for the selected schema-reuse case**.
+
+    For example:
+
+        _create_member_for_schema_reuse_test("numpy_array")
+        _create_member_for_schema_reuse_test("frozen_with_mutable_child")
+
+    The first returns a NumPy array. The second returns a frozen dataclass containing a mutable dataclass.
+
+    Only the selected case creates its arrays or other member objects. **This helper constructs inputs; it makes no
+    assertions about schema reuse.**
+    """
+
+    @dataclass(frozen=True)
+    class Frozen:
         value: object
 
-    state = State(1)
-    before = dict(vars(state)) if not slots else None
-    first = cached_infer_dataclass_type(state, "state")
-    assert cached_infer_dataclass_type(state, "state") is first
-    if slots:
-        assert _schema_by_context_by_instance.get(state) is None
-    else:
-        assert vars(state) == before
-        assert _schema_by_context_by_instance.get(state) is not None
-    assert not hasattr(state, "_qd_runtime_schemas")
-    assert not hasattr(state, "_qd_runtime_guarded_schemas")
-
-
-@test_utils.test(arch=qd.cpu)
-def test_guard_cache_does_not_retain_parent_through_child() -> None:
     @dataclass
-    class Child:
-        value: int = 0
+    class Mutable:
+        value: object
+
+    @dataclass(unsafe_hash=True)
+    class UnsafeHash:
+        value: object
+
+    match member_kind:
+        case "none":
+            return None
+
+        case "int":
+            return 1
+
+        case "float":
+            return 1.0
+
+        case "numpy_scalar":
+            return np.int32(1)
+
+        case "numpy_array":
+            return np.zeros(2)
+
+        case "tensor":
+            return qd.tensor(qd.f32, shape=2, backend=qd.Backend.NDARRAY)
+
+        case "tensor_subclass":
+
+            class CustomTensor(qd.Tensor):
+                pass
+
+            return CustomTensor(qd.ndarray(qd.f32, shape=2))
+
+        case "ndarray":
+            return qd.ndarray(qd.f32, shape=2)
+
+        case "matrix":
+            return qd.Matrix([[1, 2]], dt=qd.i32)
+
+        case "vector":
+            return qd.Vector([1, 2])
+
+        case "buffer_view":
+            return qd.BufferView(qd.ndarray(qd.f32, shape=2), offset=0, size=2)
+
+        case "frozen_dataclass":
+            return Frozen(1)
+
+        case "unsafe_hash_dataclass":
+            return UnsafeHash(1)
+
+        case "unsafe_hash_with_mutable_child":
+            return UnsafeHash(Mutable(1))
+
+        case "mutable_dataclass":
+            return Mutable(1)
+
+        case "frozen_with_mutable_child":
+            return Frozen(Mutable(1))
+
+        case "unsupported_list":
+            return []
+
+    raise ValueError(f"Unknown schema-reuse test member kind: {member_kind}")
+
+
+@pytest.mark.parametrize(
+    "member_kind, expected_needs_member_check",
+    [
+        ("none", False),
+        ("int", False),
+        ("float", False),
+        ("numpy_scalar", False),
+        ("numpy_array", False),
+        ("tensor", False),
+        ("tensor_subclass", False),
+        ("ndarray", False),
+        ("matrix", False),
+        ("vector", False),
+        ("buffer_view", False),
+        ("frozen_dataclass", False),
+        ("unsafe_hash_dataclass", False),
+        ("unsafe_hash_with_mutable_child", True),
+        ("mutable_dataclass", True),
+        ("frozen_with_mutable_child", True),
+        ("unsupported_list", False),
+    ],
+)
+@test_utils.test(arch=qd.cpu)
+def test_member_values_require_type_rechecks_for_schema_reuse(
+    member_kind: str, expected_needs_member_check: bool
+) -> None:
+    """It checks **which members are recorded for type rechecks when a frozen dataclass's schema is cached**.
+
+    Each case uses this structure:
+
+        @dataclass(frozen=True)
+        class State:
+            candidate: object
+            mutable_child: Mutable
+
+    The test fills `candidate` with one representative value and `mutable_child` with a mutable dataclass. It infers
+    the schema and inspects the cached member-check list.
+
+    - If the candidate needs no recheck, the list must contain only `"mutable_child"`.
+    - If the candidate needs a recheck, the list must contain `"candidate"` followed by `"mutable_child"`.
+
+    Cases include scalars, arrays, Tensor wrappers, Matrix, Vector, BufferView, and dataclasses. Mutable dataclasses need
+    checks, as do frozen or `unsafe_hash` dataclasses with mutable children.
+    An unsupported list contributes a deferred error description rather than an additional member check.
+
+    **This checks the member list actually stored in the cache, not just an inference flag.** It does not mutate
+    members or run a kernel.
+    """
+
+    @dataclass
+    class Mutable:
+        value: object
 
     @dataclass(frozen=True)
     class State:
-        child: object
+        candidate: object
+        mutable_child: Mutable
 
-    child = Child()
-    state = State(child)
-    child.parent = state
-    before = dict(vars(state))
-    schema = cached_infer_dataclass_type(state, "state")
-    assert cached_infer_dataclass_type(state, "state") is schema
-    assert vars(state) == before
-    assert _schema_by_context_by_instance.get(state) is not None
-    key_id = id(state)
-    ref = weakref.ref(state)
-    del state, child, before
-    gc.collect()
-    assert ref() is None
-    assert key_id not in _schema_by_context_by_instance._entries
+    state = State(_create_member_for_schema_reuse_test(member_kind), Mutable(1))
+    cached_infer_dataclass_schema(state, "state")
+    entries = _schema_by_dataclass_instance_then_ancestor_path.get(state)
+    assert entries is not None
+    entry = next(iter(entries.values()))
+    assert isinstance(entry, SchemaNeedingMemberChecks)
+    expected_members = ["candidate", "mutable_child"] if expected_needs_member_check else ["mutable_child"]
+    assert [name for name, _ in entry.member_guards] == expected_members
+
+
+@pytest.mark.parametrize("member_kind", ["tensor_subclass", "buffer_view"])
+@test_utils.test(arch=qd.cpu)
+def test_frozen_dataclass_reuses_schema_without_member_checks(member_kind: str) -> None:
+    """It checks that **a frozen dataclass containing certain compound values reuses its schema without member checks**.
+
+    The structure is:
+
+        @dataclass(frozen=True)
+        class State:
+            value: object
+
+    The test runs with a Tensor subclass and a BufferView. It infers the schema twice for the same
+    instance and checks:
+
+    - The schema says that no member checks are required.
+    - Both requests return the same schema object.
+
+    **It does not mutate these values or run a kernel.** It checks the schema's reuse requirement and identity.
+    """
+
+    @dataclass(frozen=True)
+    class State:
+        value: object
+
+    state = State(_create_member_for_schema_reuse_test(member_kind))
+    schema = cached_infer_dataclass_schema(state, "state")
+    assert not schema._qd_needs_member_check
+    assert cached_infer_dataclass_schema(state, "state") is schema
+
+
+@pytest.mark.parametrize("backend", ["numpy", "torch"])
+@test_utils.test(arch=qd.cpu)
+def test_array_members_do_not_need_schema_checks(backend: str) -> None:
+    """It checks that **changing array contents does not invalidate a frozen dataclass's schema**, and that an array
+    does
+    not add checks when a mutable dataclass sibling does.
+
+    The test uses this structure:
+
+        @dataclass(frozen=True)
+        class State:
+            array: object
+            other: object
+
+    It first caches the schema for `State(array, None)`, fills the array with sevens, and checks that the same schema is
+    returned without member checks.
+
+    It then infers a schema for `State(array, Mutable(1))` and inspects the cached entry:
+
+    - `array` is not in the member-check list.
+    - `other` is the only member in that list.
+
+    It runs with NumPy and Torch arrays, skipping Torch when unavailable. **It does not run a kernel or change the
+    array's
+    shape or dtype.**
+    """
+
+    @dataclass
+    class Mutable:
+        value: object
+
+    @dataclass(frozen=True)
+    class State:
+        array: object
+        other: object
+
+    if backend == "torch":
+        torch = pytest.importorskip("torch")
+        array = torch.zeros(4)
+    else:
+        array = np.zeros(4, dtype=np.float32)
+    _, needs_member_check = infer_member_type(array, "state.array", frozenset())
+    assert not needs_member_check
+    state = State(array, None)
+    schema = cached_infer_dataclass_schema(state, "state")
+    assert not schema._qd_needs_member_check
+    array[:] = 7
+    assert cached_infer_dataclass_schema(state, "state") is schema
+
+    guarded = State(array, Mutable(1))
+    cached_infer_dataclass_schema(guarded, "state")
+    entries = _schema_by_dataclass_instance_then_ancestor_path.get(guarded)
+    assert entries is not None
+    entry = next(iter(entries.values()))
+    assert isinstance(entry, SchemaNeedingMemberChecks)
+    assert [name for name, _ in entry.member_guards] == ["other"]
+
+
+@pytest.mark.parametrize("matrix_type", [qd.Matrix, qd.Vector], ids=["matrix", "vector"])
+@test_utils.test(arch=qd.cpu)
+def test_matrix_float_inputs_preserve_declared_integer_dtype(matrix_type: type[qd.Matrix]) -> None:
+    """It checks that **a Matrix or Vector declared as `i32` is still inferred as `i32` when supplied float values**.
+
+    The test stores the Matrix or Vector in a frozen dataclass. For the Matrix case, the inputs are:
+
+        matrix = qd.Matrix([[1.5, 2.5]], dt=qd.i32)
+        state = State(matrix)
+
+    It infers the dataclass schema, fills the same Matrix or Vector with `3.5`, and infers the schema again.
+
+    - The initial inferred member dtype must be `qd.i32`.
+    - After the update, the inferred member dtype must still be `qd.i32`.
+
+    Float inputs are converted to integers when stored. **The test checks the inferred dtype, not schema identity or
+    how inference obtains that dtype.** It runs once with a Matrix and once with a Vector.
+    """
+
+    @dataclass(frozen=True)
+    class State:
+        matrix: object
+
+    matrix = matrix_type([[1.5, 2.5]] if matrix_type is qd.Matrix else [1.5, 2.5], dt=qd.i32)
+    state = State(matrix)
+    schema = cached_infer_dataclass_schema(state, "state")
+    assert schema.__dataclass_fields__["matrix"].type.dtype == qd.i32
+    matrix.fill(3.5)
+    schema = cached_infer_dataclass_schema(state, "state")
+    assert schema.__dataclass_fields__["matrix"].type.dtype == qd.i32
+
+
+@test_utils.test()
+def test_two_kernels_reuse_in_memory_frozen_dataclass_arg_types(monkeypatch: pytest.MonkeyPatch) -> None:
+    """It checks that **two kernels reuse inferred argument types for the same frozen dataclass while reading current
+    array contents, even when the dataclass has an unused unsupported member**.
+
+    Both kernels receive one dataclass containing a Tensor-backed ndarray and an unused list:
+
+        first[0] = 3
+        assert read(state) == 3
+        assert twice(state) == 6
+
+    After those calls, the test replaces argument-type inference with a function that raises if called. It changes the
+    array element to `9` and calls both kernels again.
+
+    - The results must be `9` and `18`.
+    - Neither call may repeat argument-type inference.
+
+    **This checks in-memory argument-type reuse and live array reads. It does not test disk-cache reuse.**
+    """
+
+    @dataclass(frozen=True)
+    class State:
+        tensor: object
+        unused: object
+
+    @qd.kernel
+    def read(state: State) -> qd.i32:
+        return state.tensor[0]
+
+    @qd.kernel
+    def twice(state: State) -> qd.i32:
+        return state.tensor[0] * 2
+
+    first = qd.ndarray(qd.i32, shape=1)
+    first[0] = 3
+    wrapped = qd.Tensor(first)
+    state = State(wrapped, [])
+    assert read(state) == 3
+    assert twice(state) == 6
+
+    def reject_inference(*args: object, **kwargs: object) -> typing.NoReturn:
+        raise AssertionError("unchanged arguments should reuse inferred metadata")
+
+    monkeypatch.setattr(specialization_signatures, "infer_kernel_dataclass_arg_types", reject_inference)
+    first[0] = 9
+    assert read(state) == 9
+    assert twice(state) == 18
+
+
+@test_utils.test(arch=qd.cpu, require=qd.extension.data64)
+def test_reinitialization_clears_cached_dataclass_schemas() -> None:
+    """Check that reinitialization clears cached dataclass schemas so the same instance uses the new numeric defaults."""
+
+    @dataclass(frozen=True)
+    class State:
+        value: object
+
+    @qd.kernel
+    def read(state: State) -> qd.f64:
+        return state.value
+
+    state = State(1.0 + 2**-30)
+    assert read(state) == 1.0
+    qd.init(arch=qd.cpu, default_fp=qd.f64)
+    assert read(state) == state.value
+    assert len(read._primal._materialized_kernels) == 1
+
+
+@pytest.mark.parametrize("frozen", [False, True])
+@test_utils.test(arch=qd.cpu)
+def test_unchanged_dataclasses_reuse_schema(frozen: bool) -> None:
+    """It checks that **repeated kernel calls with an unchanged dataclass use the same inferred schema object**.
+
+    The dataclass is stored on a data-oriented argument:
+
+        state = State(3)
+        container = Container(state)
+        assert read(container) == 3
+
+    The test records the schema attached to the first launch, then calls the kernel again.
+
+    - Both calls return `3`.
+    - Both locate the dataclass at argument index `0`, attribute path `("state",)`.
+    - Both use the same schema object.
+
+    It runs with frozen and mutable dataclasses. **Schema identity alone does not show whether member-type inference was
+    skipped; inference can rediscover the same types and return a shared schema.**
+    """
+
+    @dataclass(frozen=frozen)
+    class State:
+        value: object
+
+    @qd.data_oriented
+    class Container:
+        def __init__(self, state: State) -> None:
+            self.state = state
+
+    @qd.kernel
+    def read(container: qd.Template) -> qd.f32:
+        return container.state.value
+
+    state = State(3)
+    container = Container(state)
+    assert read(container) == 3
+    [(index, path, schema)] = read._primal._current_launch.outer_dataclass_schemas_in_data_oriented_args
+    assert (index, path) == (0, ("state",))
+    assert read(container) == 3
+    [(next_index, next_path, next_schema)] = read._primal._current_launch.outer_dataclass_schemas_in_data_oriented_args
+    assert (next_index, next_path) == (index, path)
+    assert next_schema is schema
+
+
+@pytest.mark.parametrize("frozen", [False, True])
+@test_utils.test(arch=qd.cpu)
+def test_frozen_dataclasses_skip_repeated_member_type_inference(frozen: bool, monkeypatch: pytest.MonkeyPatch) -> None:
+    """It checks that **a repeated call skips member-type inference for a frozen dataclass but repeats it for a mutable
+    one**.
+
+    The kernel reads a dataclass stored on a data-oriented argument:
+
+        state = State(3)
+        container = Container(state)
+        assert read(container) == 3
+        assert read(container) == 3
+
+    A wrapper records calls to `infer_member_type` while allowing inference to run normally. The test clears that record
+    between the two kernel calls.
+
+    - The first call must infer the scalar member's type.
+    - The second call must make no member-type inference calls for a frozen dataclass.
+    - The second call must infer the scalar again for a mutable dataclass.
+
+    **Unlike checking schema identity alone, this directly checks whether inference work was skipped.**
+    """
+
+    @dataclass(frozen=frozen)
+    class State:
+        value: object
+
+    @qd.data_oriented
+    class Container:
+        def __init__(self, state: State) -> None:
+            self.state = state
+
+    @qd.kernel
+    def read(container: qd.Template) -> qd.f32:
+        return container.state.value
+
+    infer_member_type = Mock(wraps=dataclass_schemas.infer_member_type)
+    monkeypatch.setattr(dataclass_schemas, "infer_member_type", infer_member_type)
+    state = State(3)
+    container = Container(state)
+    assert read(container) == 3
+    assert any(call.args[0] is state.value for call in infer_member_type.call_args_list)
+
+    infer_member_type.reset_mock()
+    assert read(container) == 3
+    if frozen:
+        infer_member_type.assert_not_called()
+    else:
+        assert any(call.args[0] is state.value for call in infer_member_type.call_args_list)
+
+
+@test_utils.test(arch=qd.cpu)
+def test_alternating_frozen_dataclasses_reuse_metadata(monkeypatch: pytest.MonkeyPatch) -> None:
+    """It checks that **alternating between two frozen dataclass arguments reuses each argument's inferred types**,
+    rather
+    than remembering only the most recent call.
+
+    The sequence is:
+
+        read(integer_state)  # 3.0
+        read(float_state)    # 7.5
+        read(integer_state)  # 3.0
+        read(float_state)    # 7.5
+
+    After the first two calls, the test makes argument-type inference raise if invoked again. It also saves each call's
+    mapper launch object, which holds the inferred argument types and other per-launch selection information.
+
+    - The later calls must return the correct values without repeating inference.
+    - Each later call must reuse its own earlier mapper launch object.
+
+    **This exercises the cache keyed by argument-ID tuples, not disk caching or just the most-recent-call case.**
+    """
+
+    @dataclass(frozen=True)
+    class State:
+        value: object
+
+    @qd.kernel
+    def read(state: qd.RuntimeTyped) -> qd.f32:
+        return state.value
+
+    integer_state = State(3)
+    float_state = State(7.5)
+    assert read(integer_state) == 3.0
+    integer_launch = read._primal._mapper.mapper_current_launch
+    assert read(float_state) == 7.5
+    float_launch = read._primal._mapper.mapper_current_launch
+
+    def reject_inference(*args: object, **kwargs: object) -> typing.NoReturn:
+        raise AssertionError("cached argument combinations should reuse their metadata")
+
+    monkeypatch.setattr(specialization_signatures, "infer_kernel_dataclass_arg_types", reject_inference)
+    assert read(integer_state) == 3.0
+    assert read._primal._mapper.mapper_current_launch is integer_launch
+    assert read(float_state) == 7.5
+    assert read._primal._mapper.mapper_current_launch is float_launch

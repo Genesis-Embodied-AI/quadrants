@@ -12,7 +12,6 @@ import typing
 import warnings
 from dataclasses import (
     _FIELD,  # type: ignore[reportAttributeAccessIssue]
-    _FIELDS,  # type: ignore[reportAttributeAccessIssue]
 )
 
 # Must import 'partial' directly instead of the entire module to avoid attribute lookup overhead.
@@ -42,8 +41,11 @@ from quadrants.lang._name_utils import (
     dotted_argument_path_from_flat_name,
 )
 from quadrants.lang._ndarray import Ndarray
-from quadrants.lang._runtime_typing.deferred_errors import DeferredMemberType
-from quadrants.lang._runtime_typing.runtime_dataclass import is_dataclass_annotation
+from quadrants.lang._runtime_typing.dataclass_schemas import is_dataclass_annotation
+from quadrants.lang._runtime_typing.types import (
+    DeferredMemberType,
+    is_runtime_dataclass_schema,
+)
 from quadrants.lang._signature import get_func_signature
 from quadrants.lang._wrap_inspect import get_source_info_and_src
 from quadrants.lang.ast import FuncCompilePassContext
@@ -78,10 +80,10 @@ from quadrants.types.utils import is_signed
 # scope to avoid per-call alloc.
 _TENSOR_T_NDARRAY_LAUNCH_ANNOTATION = ndarray_type.NdarrayType()
 
+from ._kernel_specialization_mapper import KernelSpecializationMapper
+from ._kernel_specialization_mapper_hotpath import _is_external_array
 from ._kernel_types import KernelBatchedArgType
 from ._optional_annotation import split_optional
-from ._template_mapper import TemplateMapper
-from ._template_mapper_hotpath import _is_external_array
 
 MAX_ARG_NUM = 512
 
@@ -127,8 +129,8 @@ def _get_frozen_dc_plan(
     key = (id(used_params), struct_cls, basename)
     entry = _frozen_dc_plans.get(key)
     # Guard against id() reuse: after the original set is garbage-collected, a new set can be allocated at the same
-    # address. mimalloc (default in CPython 3.13+) makes this significantly more likely. Validate with an identity
-    # check so a stale plan from a different kernel specialization is never returned.
+    # address. mimalloc (default in CPython 3.13+) makes this significantly more likely. Validate with an identity check
+    # so a stale plan from a different kernel specialization is never returned.
     if entry is not None and entry[0] is used_params:
         return entry[1]
     # ``Final[T]`` fields are baked constants with no runtime arg slot, so exclude them from the plan to keep the arg
@@ -170,10 +172,11 @@ def _get_frozen_dc_unwrapped(v: Any, struct_cls: type, fields_dict: dict) -> dic
     that makes two ancestors compare/hash equal cannot serve the wrong view.
 
     A ``Final``-bearing subtree is exempt from the cache (and from the ``_qd_all_field`` shortcut): like the
-    spec-key/offline-repr/mapper caches it must re-read every launch so ``Final``-value validation re-runs, and an
-    ``unsafe_hash=True`` instance may also mutate an *ordinary* field between launches - a stale cache would keep
-    sending the first-launch value. (Such a config always has a non-``Field`` scalar leaf, so ``_qd_all_field`` would
-    be ``False`` anyway; leaving it unset defaults to ``False``, i.e. the full ``_recursive_set_args`` path.)
+    specialization signature/offline-repr/mapper caches it must re-read every launch so ``Final``-value validation
+    re-runs, and an ``unsafe_hash=True`` instance may also mutate an *ordinary* field between launches - a stale cache
+    would keep sending the first-launch value. (Such a config always has a non-``Field`` scalar leaf, so
+    ``_qd_all_field`` would be ``False`` anyway; leaving it unset defaults to ``False``, i.e. the full
+    ``_recursive_set_args`` path.)
 
     The Final gate uses the annotated ``struct_cls``, not ``type(v)``: only the base's fields reach the kernel, so a
     subclass's application-only ``Final`` field (e.g. an unbakeable ``Final[list]``) must be ignored, not validated.
@@ -226,22 +229,21 @@ class FuncBase:
         # TODO: merge is_classkernel and is_classfunc?
         self.is_classkernel = is_classkernel
         self.is_classfunc = is_classfunc
-        self.arg_metas: list[ArgMetadata] = []
-        self.orig_arguments: list[ArgMetadata] = []
+        self._declared_arg_metas: list[ArgMetadata] = []
         self.return_type = None
         # Shared by every AST transform of this function; see
         # FuncCompilePassContext.memoized_get_formatted_location_with_source_context.
-        self.pos_info_cache: dict[tuple, str] = {}
+        self._pos_info_cache: dict[tuple, str] = {}
 
         self.check_parameter_annotations()
-        self.original_template_slot_locations = tuple(self.template_slot_locations)
 
-        self.mapper = TemplateMapper(self.arg_metas, self.template_slot_locations)
+        self._mapper = KernelSpecializationMapper(
+            self._declared_arg_metas, self._declared_template_slot_locations, is_kernel=self.is_kernel
+        )
 
     def check_parameter_annotations(self) -> None:
         """
-        Look at annotations of function parameters, and store into self.arg_metas
-        and self.orig_arguments (both are identical after this call)
+        Look at annotations of function parameters, and store into self._declared_arg_metas
         - they just contain the original parameter annotations after this call, unexpanded
         - this function mostly just does checking
 
@@ -329,11 +331,10 @@ class FuncBase:
                     raise QuadrantsSyntaxError(
                         f"Invalid type annotation (argument {i}) of Quadrants kernel: {annotation}"
                     )
-            self.arg_metas.append(ArgMetadata(annotation, param.name, param.default, optional=optional))
-            self.orig_arguments.append(ArgMetadata(annotation, param.name, param.default, optional=optional))
+            self._declared_arg_metas.append(ArgMetadata(annotation, param.name, param.default, optional=optional))
 
-        self.template_slot_locations: list[int] = []
-        for i, arg in enumerate(self.arg_metas):
+        self._declared_template_slot_locations: list[int] = []
+        for i, arg in enumerate(self._declared_arg_metas):
             if (
                 arg.annotation == template
                 or isinstance(arg.annotation, template)
@@ -341,29 +342,30 @@ class FuncBase:
                 # An optional ndarray registers as a template slot so presence (None vs array) can specialize.
                 or (arg.optional and type(arg.annotation) is ndarray_type.NdarrayType)
             ):
-                self.template_slot_locations.append(i)
+                self._declared_template_slot_locations.append(i)
 
     def _populate_global_vars_for_templates(
         self,
-        template_slot_locations: list[int],
+        runtime_template_slot_locations: list[int],
         argument_metas: list[ArgMetadata],
         global_vars: dict[str, Any],
         py_args: tuple[Any, ...],
     ):
         """Expose template argument objects to the compiler."""
-        for i in template_slot_locations:
+        for i in runtime_template_slot_locations:
             template_var_name = argument_metas[i].name
             global_vars[template_var_name] = py_args[i]
 
     def get_tree_and_ctx(
         self,
         py_args: tuple[Any, ...],
-        template_slot_locations=(),
+        runtime_template_slot_locations=(),
         is_kernel: bool = True,
-        arg_features=None,
+        arg_mem_spec_sigs=None,
         ast_builder: "ASTBuilder | None" = None,
         is_real_function: bool = False,
         kernel_compile_context: KernelCompileContext | None = None,
+        runtime_arg_metas: list[ArgMetadata] | None = None,
     ) -> tuple[ast.Module, FuncCompilePassContext]:
         function_source_info, src = get_source_info_and_src(self.func)
         src = [textwrap.fill(line, tabsize=4, width=9999) for line in src]
@@ -400,11 +402,19 @@ class FuncBase:
             if cov_field is not None:
                 global_vars[_kcov.FIELD_VAR_NAME] = cov_field
 
+        if runtime_arg_metas is None:
+            runtime_arg_metas = (
+                current_kernel._current_launch.runtime_arg_metas if is_kernel else self._declared_arg_metas
+            )
         template_vars = {}
         if is_kernel or is_real_function:
             self._populate_global_vars_for_templates(
-                template_slot_locations=self.template_slot_locations,
-                argument_metas=self.arg_metas,
+                runtime_template_slot_locations=(
+                    current_kernel._current_launch.runtime_template_slot_locations
+                    if is_kernel
+                    else self._declared_template_slot_locations
+                ),
+                argument_metas=runtime_arg_metas,
                 global_vars=template_vars,
                 py_args=py_args,
             )
@@ -413,11 +423,12 @@ class FuncBase:
 
         ctx = FuncCompilePassContext(
             kernel_compile_context=kernel_compile_context,  # type: ignore[arg-type]
-            template_slot_locations=template_slot_locations,
+            runtime_template_slot_locations=runtime_template_slot_locations,
             is_kernel=is_kernel,
             is_pure=is_pure,
             func=self,  # type: ignore[arg-type]
-            arg_features=arg_features,
+            runtime_arg_metas=runtime_arg_metas,
+            arg_mem_spec_sigs=arg_mem_spec_sigs,
             global_vars=global_vars,
             template_vars=template_vars,
             py_args=py_args,
@@ -455,15 +466,15 @@ class FuncBase:
     ) -> tuple[Any, ...]:
         """Combine positional arguments, keyword arguments, and defaults in parameter order."""
         num_args = len(py_args)
-        num_arg_metas = len(self.arg_metas)
+        num_arg_metas = len(self._declared_arg_metas)
         if num_args > num_arg_metas:
             arg_str = ", ".join(map(str, py_args))
-            expected_str = ", ".join(f"{arg.name} : {arg.annotation}" for arg in self.arg_metas)
+            expected_str = ", ".join(f"{arg.name} : {arg.annotation}" for arg in self._declared_arg_metas)
             msg_l = []
             msg_l.append(f"Too many arguments. Expected ({expected_str}), got ({arg_str}).")
             for i in range(num_args):
                 if i < num_arg_metas:
-                    msg_l.append(f" - {i} arg meta: {self.arg_metas[i].name} arg type: {type(py_args[i])}")
+                    msg_l.append(f" - {i} arg meta: {self._declared_arg_metas[i].name} arg type: {type(py_args[i])}")
                 else:
                     msg_l.append(f" - {i} arg meta: <out of arg metas> arg type: {type(py_args[i])}")
             msg_l.append(f"In function: {self.func}")
@@ -473,12 +484,12 @@ class FuncBase:
         if not (kwargs or num_arg_metas > num_args):
             return py_args
 
-        fused_py_args: list[Any] = [*py_args, *[arg_meta.default for arg_meta in self.arg_metas[num_args:]]]
+        fused_py_args: list[Any] = [*py_args, *[arg_meta.default for arg_meta in self._declared_arg_metas[num_args:]]]
         errors_l: list[str] = []
         if kwargs:
             num_invalid_kwargs_args = len(kwargs)
             for i in range(num_args, num_arg_metas):
-                arg_meta = self.arg_metas[i]
+                arg_meta = self._declared_arg_metas[i]
                 py_arg = kwargs.get(arg_meta.name, _ARG_EMPTY)
                 if py_arg is not _ARG_EMPTY:
                     fused_py_args[i] = py_arg
@@ -488,7 +499,7 @@ class FuncBase:
                     continue
             if num_invalid_kwargs_args:
                 for key, py_arg in kwargs.items():
-                    for i, arg_meta in enumerate(self.arg_metas):
+                    for i, arg_meta in enumerate(self._declared_arg_metas):
                         if key == arg_meta.name:
                             if i < num_args:
                                 errors_l.append(f"Multiple values for argument '{key}'.")
@@ -498,7 +509,7 @@ class FuncBase:
         else:
             for i in range(num_args, num_arg_metas):
                 if fused_py_args[i] is _ARG_EMPTY:
-                    arg_meta = self.arg_metas[i]
+                    arg_meta = self._declared_arg_metas[i]
                     errors_l.append(f"Missing argument '{arg_meta.name}'.")
                     continue
 
@@ -588,7 +599,9 @@ class FuncBase:
         needed_arg_type_id = id(needed_arg_type)
         needed_arg_basetype = type(needed_arg_type)
         if needed_arg_basetype is DeferredMemberType:
-            needed_arg_type.bind(dotted_argument_path_from_flat_name(py_dataclass_basename)).reject()
+            needed_arg_type.bind(
+                dotted_argument_path_from_flat_name(py_dataclass_basename)
+            ).raise_invalid_member_exception()
 
         # qd.Tensor value-dispatch at launch time. Re-target the annotation to the concrete branch resolved from the
         # runtime value, then fall through to the existing dispatch logic. Wrapper instances are unwrapped earlier (in
@@ -615,9 +628,7 @@ class FuncBase:
             launch_ctx_buffer[_FLOAT].append((index, float(v)))
             return 1, False
         if needed_arg_type_id in primitive_types.integer_type_ids:
-            if isinstance(v, np.bool_):
-                v = bool(v)
-            if not isinstance(v, (int, np.integer)):
+            if not isinstance(v, (int, np.integer, np.bool_)):
                 raise QuadrantsRuntimeTypeError.get((index,), needed_arg_type.to_string(), provided_arg_type)
             v = int(v)
             if is_signed(cook_dtype(needed_arg_type)):
@@ -626,28 +637,12 @@ class FuncBase:
                 launch_ctx_buffer[_UINT].append((index, v))
             # See for reference: https://docs.python.org/3/c-api/long.html#c.PyLong_FromLong
             return 1, _is_cpython and -5 <= v <= 256
-        needed_arg_fields = getattr(needed_arg_type, _FIELDS, None)
-        # We get the fields from the needed arg type, thus subclasses are allowed
-        if needed_arg_fields is not None:
-            expected_type = getattr(needed_arg_type, "_qd_runtime_origin", needed_arg_type)
-            if provided_arg_type is not expected_type and not issubclass(provided_arg_type, expected_type):
-                # PERF: Check immediate case first (`is not needed_arg_type`), fallback to subclass
-                raise QuadrantsRuntimeTypeError(
-                    "needed", needed_arg_type, "cannot be assigned the provided", provided_arg_type
-                )
-            # Must agree with the compile-time gate (``_rebinding_is_prevented``): ``__hash__ is not None`` alone
-            # disagrees for a ``frozen=True`` class that also hand-sets ``__hash__ = None`` (compile bakes its ``Final``
-            # fields, so launch must take the frozen plan too). The ``or`` only runs when ``__hash__ is None``.
-            is_frozen = needed_arg_type.__hash__ is not None
-            if not is_frozen:
-                params = getattr(needed_arg_type, "__dataclass_params__", None)
-                is_frozen = params is not None and (params.frozen or params.unsafe_hash)
-            # Runtime schemas can contain mutable children even when the outer dataclass is frozen. Re-read their
-            # leaves on each launch; instance identity alone cannot validate a cached launch buffer.
-            if hasattr(needed_arg_type, "_qd_runtime_origin") and not needed_arg_type._qd_runtime_stable:
-                is_frozen = False
+        if is_runtime_dataclass_schema(needed_arg_type):
+            needed_arg_fields = needed_arg_type.__dataclass_fields__
+            expected_type = needed_arg_type._qd_underlying_dataclass
+            assert provided_arg_type is expected_type
             idx = 0
-            if is_frozen:
+            if not needed_arg_type._qd_needs_member_check:
                 # PERF: Frozen-dataclass fast path. Uses the pre-computed field plan (which fields are active for this
                 # kernel) and the per-instance unwrapped-value cache (which eliminates getattr + _unwrap per field).
                 # Together these reduce per-launch cost from O(all_fields) with getattr/unwrap to O(active_fields) with
@@ -673,7 +668,7 @@ class FuncBase:
                     idx += num_args_
                 # A Final-bearing subtree must not cache its launch context (``args_hash`` keys on ``id(arg)``, so a
                 # cached buffer would resend the first-launch values): re-read every launch so a mutated ordinary field
-                # supplies its new value and ``validate_value_for_final_field_and_get_key`` re-validates. Matches
+                # supplies its new value and ``get_final_value_spec_sig`` re-validates. Matches
                 # ``args_hasher``'s repr gate.
                 return idx, not subtree_has_final_fields(needed_arg_type)
             # Non-frozen dataclass: original path. No ``Final`` handling - ``final_field_names`` rejects ``Final`` on a
@@ -682,6 +677,7 @@ class FuncBase:
             for field in needed_arg_fields.values():
                 if field._field_type is not _FIELD:
                     continue
+                # Final values are compiled into the kernel, so they need no runtime argument slot.
                 if field.name in final_field_names(needed_arg_type):
                     continue
                 field_name = field.name

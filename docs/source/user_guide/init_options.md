@@ -2,17 +2,25 @@
 
 `qd.init(...)` accepts a range of keyword options that tune how Quadrants compiles and runs your kernels; most are also settable as an environment variable of the form `QD_<UPPERCASE_NAME>` (e.g. `QD_OFFLINE_CACHE=0`). This page walks through the options most commonly tuned in practice; the [full list of options](#all-options) is at the bottom.
 
+## Numeric defaults
+
+Choose the default floating-point and integer types with `qd.init(default_fp=qd.f64, default_ip=qd.i64)`. Assigning runtime `default_fp` or `default_ip`, or calling their internal setters, after initialization raises an error. To change them, call `qd.init(...)` again; this resets the runtime and invalidates existing allocations and compiled kernels.
+
+## Optimization level
+
+Automatic differentiation and `qd.block_local()` (which asks the compiler to cache field values in memory shared by threads in a GPU block) require `opt_level >= 1`, which the default `qd.init()` already provides. If you initialize with a lower level, using either feature raises an error. Select `qd.init(opt_level=1)` to enable them.
+
 ## Caching
 
 ### `offline_cache`
 
-Whether the compilation caches **persist on disk across Python invocations**. Default `True`. The "offline" in the name refers to the fact that this cache outlives the process: it is what makes the *second* time you start a Python interpreter and run a kernel cheap, by reusing artifacts from the first run.
+Whether compiled-kernel caches persist on disk across Python processes. Default `True`. This controls disk persistence for both the compiled-kernel cache keyed by intermediate representation (IR, the compiler's representation of your kernel) and the CUDA PTX cache (PTX is NVIDIA's low-level instruction language). In-memory reuse remains enabled when disk persistence is disabled.
 
 Setting `offline_cache=False` is intended to emulate cold-start, i.e. a fresh Python process with no prior on-disk artifacts available. In-process caches operate independently of this flag: while a runtime is alive, identical kernels are not recompiled regardless of its value (though `qd.reset()` clears that in-process cache, so kernels recompile after a reset). The flag therefore controls only whether the next Python invocation observes a warm or a cold disk.
 
 When `offline_cache=True`, compilation artifacts persist on disk under `offline_cache_file_path` (default `~/.cache/quadrants/qdcache`), so a later Python process reuses them instead of recompiling. Setting `offline_cache=False` (or `QD_OFFLINE_CACHE=0`) forces a cold start: Quadrants recompiles kernels and neither reads nor writes its own on-disk cache. (On CUDA the driver keeps its own separate cache of compiled GPU code at `~/.nv/ComputeCache` that this flag does not disable; `offline_cache=False` only stops that cache from serving results across runs. Set `CUDA_CACHE_DISABLE=1` to turn it off entirely.)
 
-The separate source-level cache used by [fastcache](./fastcache.md) kernels is controlled by `src_ll_cache` (on by default), not by `offline_cache`; with `offline_cache=False` it still writes its own bookkeeping files to disk, so set `src_ll_cache=False` as well to stop that too.
+The separate source-level cache used by [fastcache](./fastcache.md) kernels is controlled by `src_keyed_cache` (on by default), not by `offline_cache`; with `offline_cache=False` it still writes its own bookkeeping files to disk, so set `src_keyed_cache=False` as well to stop that too.
 
 When to set it to `False`:
 - Taking compile-time profiles where a cached kernel would mask the real cost.
@@ -82,6 +90,8 @@ See [Debug mode](./debug.md) for runnable examples and a typical develop / bench
 
 ### `debug`
 
+Set debug mode through `qd.init(debug=...)`. Changing it after initialization is unsupported; call `qd.init()` again to change it, which resets the runtime.
+
 Default `False`. Turns on every available correctness check. Use while iterating on a kernel that produces wrong numerics; turn off for benchmarks and production.
 
 Enables:
@@ -136,7 +146,7 @@ Most `qd.init` keywords set a compiler-configuration option. Each option below c
 
 - `enable_fallback` (`bool`, default `True`): fall back to the CPU backend when the requested `arch` is unavailable, instead of raising an error. No environment variable equivalent.
 - `container_alias_cache_size` (`int`, default `1024`): maximum entries in the shared container alias cache. See [Container alias cache in the Compound types guide](compound_types.md#container-alias-cache) for guidance on container reuse and capacity warnings.
-- `src_ll_cache` (`bool`, default `True`): use an additional source-level on-disk cache that speeds up loading previously compiled kernels. It only applies to kernels declared `@qd.kernel(fastcache=True)` (or the deprecated `@qd.kernel(pure=True)`; see [fastcache](./fastcache.md)). Reusing a kernel's compiled code across processes also needs the offline cache, so with `offline_cache=False` it no longer speeds up loading, but it still does source-cache bookkeeping on disk; set `src_ll_cache=False` to turn it off entirely. No environment variable equivalent.
+- `src_keyed_cache` (`bool`, default `True`): use an additional source-level on-disk cache that speeds up loading previously compiled kernels. It only applies to kernels declared `@qd.kernel(fastcache=True)` (or the deprecated `@qd.kernel(pure=True)`; see [fastcache](./fastcache.md)). Reusing a kernel's compiled code across processes also needs the IR-keyed disk cache, so with `offline_cache=False` it no longer speeds up loading, but it still does source-cache bookkeeping on disk; set `src_keyed_cache=False` to turn it off entirely. Set `QD_SRC_KEYED_CACHE=0` or `1` in the environment. `src_ll_cache` and `QD_SRC_LL_CACHE` are accepted as aliases; supplying both old and new names is an error. Explicit keyword arguments override their corresponding environment variable.
 - `require_version` (`str`): raise an error unless the installed Quadrants version is compatible with the given `major.minor.patch` string (same major version, and at least the given minor and patch). No environment variable equivalent.
 - `print_non_pure` (`bool`, default `False`): print the name of each executed kernel that is not *declared* pure, i.e. not marked `@qd.kernel(fastcache=True)` (or the deprecated `@qd.kernel(pure=True)`). This is a declaration check, not an analysis of what the kernel actually touches: a plain `@qd.kernel` is reported even if it only uses its explicit parameters. Only kernels declared pure can use [fastcache](./fastcache.md) to speed up load, so use this to find kernels that could opt in. No environment variable equivalent.
 - `log_level` (`str`, default `"info"`): logging verbosity; one of `"trace"`, `"debug"`, `"info"`, `"warn"`, `"error"`, `"critical"`, or `"off"` to disable logging (also settable via `QD_LOG_LEVEL`).

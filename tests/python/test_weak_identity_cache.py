@@ -8,6 +8,8 @@ from quadrants.lang._weak_identity_cache import WeakIdentityCache
 
 
 def test_unhashable_equal_keys_are_distinct_and_collected() -> None:
+    """Cache equal unhashable objects separately by identity and remove entries when their keys are collected."""
+
     @dataclass
     class Key:
         value: int
@@ -29,6 +31,8 @@ def test_unhashable_equal_keys_are_distinct_and_collected() -> None:
 
 
 def test_stale_identity_and_callback_do_not_alias_or_evict_new_entry() -> None:
+    """Reject stale identity entries and prevent an old weak-reference callback from deleting a replacement entry."""
+
     class Key:
         pass
 
@@ -45,6 +49,8 @@ def test_stale_identity_and_callback_do_not_alias_or_evict_new_entry() -> None:
 
 
 def test_non_weak_referenceable_key_raises_without_retaining_it() -> None:
+    """Reject cache keys that cannot be weakly referenced without retaining them."""
+
     cache = WeakIdentityCache()
     key = []
     with pytest.raises(TypeError, match="weak reference"):

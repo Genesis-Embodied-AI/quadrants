@@ -1,4 +1,4 @@
-#include "offline_cache_util.h"
+#include "ir_keyed_cache_util.h"
 
 #include "quadrants/common/core.h"
 #include "quadrants/common/serialization.h"
@@ -14,7 +14,7 @@
 
 namespace quadrants::lang {
 
-static std::vector<std::uint8_t> get_offline_cache_key_of_parameter_list(
+static std::vector<std::uint8_t> serialize_parameter_list_for_ir_keyed_cache(
     const std::vector<CallableBase::Parameter> &parameter_list) {
   BinaryOutputSerializer serializer;
   serializer.initialize();
@@ -23,7 +23,8 @@ static std::vector<std::uint8_t> get_offline_cache_key_of_parameter_list(
   return serializer.data;
 }
 
-static std::vector<std::uint8_t> get_offline_cache_key_of_rets(const std::vector<CallableBase::Ret> &ret_list) {
+static std::vector<std::uint8_t> serialize_return_list_for_ir_keyed_cache(
+    const std::vector<CallableBase::Ret> &ret_list) {
   BinaryOutputSerializer serializer;
   serializer.initialize();
   serializer(ret_list);
@@ -31,7 +32,7 @@ static std::vector<std::uint8_t> get_offline_cache_key_of_rets(const std::vector
   return serializer.data;
 }
 
-static std::vector<std::uint8_t> get_offline_cache_key_of_compile_config(const CompileConfig &config) {
+static std::vector<std::uint8_t> serialize_compile_config_for_ir_keyed_cache(const CompileConfig &config) {
   BinaryOutputSerializer serializer;
   serializer.initialize();
   serializer(config.arch);
@@ -66,8 +67,8 @@ static std::vector<std::uint8_t> get_offline_cache_key_of_compile_config(const C
     // at 64 (see kAmdgpuWaveSize in rhi/arch.h); this serialization path future-proofs the cache against any later
     // toggle. SPIR-V (Vulkan / Metal) returns ``0`` here — the device-probed ``DeviceCapability::spirv_subgroup_size``
     // is part of ``DeviceCapabilityConfig::devcaps`` and gets mixed into the key via
-    // ``get_offline_cache_key_of_device_caps`` below, so wave32 vs wave64 SPIR-V devices already get distinct cache
-    // entries without needing to plumb the value through here.
+    // `serialize_device_caps` below, so wave32 vs wave64 SPIR-V devices already get distinct cache entries without
+    // needing to plumb the value through here.
     serializer(subgroup_size(config.arch));
   }
   serializer(config.ad_stack_experimental_enabled);
@@ -90,7 +91,7 @@ static std::vector<std::uint8_t> get_offline_cache_key_of_compile_config(const C
   return serializer.data;
 }
 
-static std::vector<std::uint8_t> get_offline_cache_key_of_device_caps(const DeviceCapabilityConfig &caps) {
+static std::vector<std::uint8_t> serialize_device_caps(const DeviceCapabilityConfig &caps) {
   BinaryOutputSerializer serializer;
   serializer.initialize();
   serializer(caps.devcaps);
@@ -98,9 +99,9 @@ static std::vector<std::uint8_t> get_offline_cache_key_of_device_caps(const Devi
   return serializer.data;
 }
 
-static void get_offline_cache_key_of_snode_impl(const SNode *snode,
-                                                BinaryOutputSerializer &serializer,
-                                                std::unordered_set<int> &visited) {
+static void serialize_snode_for_ir_keyed_cache(const SNode *snode,
+                                               BinaryOutputSerializer &serializer,
+                                               std::unordered_set<int> &visited) {
   if (auto iter = visited.find(snode->id); iter != visited.end()) {
     serializer(snode->id);  // Use snode->id as placeholder to identify a snode
     return;
@@ -108,7 +109,7 @@ static void get_offline_cache_key_of_snode_impl(const SNode *snode,
 
   visited.insert(snode->id);
   for (auto &c : snode->ch) {
-    get_offline_cache_key_of_snode_impl(c.get(), serializer, visited);
+    serialize_snode_for_ir_keyed_cache(c.get(), serializer, visited);
   }
   for (int i = 0; i < quadrants_max_num_indices; ++i) {
     auto &extractor = snode->extractors[i];
@@ -134,10 +135,10 @@ static void get_offline_cache_key_of_snode_impl(const SNode *snode,
   }
   if (snode->grad_info && !snode->grad_info->is_primal()) {
     if (auto *adjoint_snode = snode->grad_info->adjoint_snode()) {
-      get_offline_cache_key_of_snode_impl(adjoint_snode, serializer, visited);
+      serialize_snode_for_ir_keyed_cache(adjoint_snode, serializer, visited);
     }
     if (auto *dual_snode = snode->grad_info->dual_snode()) {
-      get_offline_cache_key_of_snode_impl(dual_snode, serializer, visited);
+      serialize_snode_for_ir_keyed_cache(dual_snode, serializer, visited);
     }
   }
   if (snode->physical_type) {
@@ -152,14 +153,14 @@ static void get_offline_cache_key_of_snode_impl(const SNode *snode,
   serializer(snode->get_snode_tree_id());
 }
 
-std::string get_hashed_offline_cache_key_of_snode(const SNode *snode) {
+std::string get_ir_keyed_cache_key_of_snode(const SNode *snode) {
   QD_ASSERT(snode);
 
   BinaryOutputSerializer serializer;
   serializer.initialize();
   {
     std::unordered_set<int> visited;
-    get_offline_cache_key_of_snode_impl(snode, serializer, visited);
+    serialize_snode_for_ir_keyed_cache(snode, serializer, visited);
   }
   serializer.finalize();
 
@@ -170,21 +171,19 @@ std::string get_hashed_offline_cache_key_of_snode(const SNode *snode) {
   return picosha2::get_hash_hex_string(hasher);
 }
 
-std::string get_hashed_offline_cache_key(const CompileConfig &config,
-                                         const DeviceCapabilityConfig &caps,
-                                         Kernel *kernel) {
+std::string get_ir_keyed_cache_key(const CompileConfig &config, const DeviceCapabilityConfig &caps, Kernel *kernel) {
   std::vector<std::uint8_t> kernel_params_string, kernel_rets_string;
   std::string kernel_body_string;
   if (kernel) {  // param_list, rets, body
-    kernel_params_string = get_offline_cache_key_of_parameter_list(kernel->parameter_list);
-    kernel_rets_string = get_offline_cache_key_of_rets(kernel->rets);
+    kernel_params_string = serialize_parameter_list_for_ir_keyed_cache(kernel->parameter_list);
+    kernel_rets_string = serialize_return_list_for_ir_keyed_cache(kernel->rets);
     std::ostringstream oss;
-    gen_offline_cache_key(kernel->ir.get(), &oss);
+    gen_ir_keyed_cache_key(kernel->ir.get(), &oss);
     kernel_body_string = oss.str();
   }
 
-  auto compile_config_key = get_offline_cache_key_of_compile_config(config);
-  auto device_caps_key = get_offline_cache_key_of_device_caps(caps);
+  auto compile_config_key = serialize_compile_config_for_ir_keyed_cache(config);
+  auto device_caps_key = serialize_device_caps(caps);
   std::string autodiff_mode = std::to_string(static_cast<std::size_t>(kernel->autodiff_mode));
   picosha2::hash256_one_by_one hasher;
   hasher.process(compile_config_key.begin(), compile_config_key.end());
@@ -200,8 +199,8 @@ std::string get_hashed_offline_cache_key(const CompileConfig &config,
   return res;
 }
 
-std::string get_hashed_offline_cache_key_of_device_caps(const DeviceCapabilityConfig &caps) {
-  auto device_caps_key = get_offline_cache_key_of_device_caps(caps);
+std::string get_device_caps_disk_spec_sig(const DeviceCapabilityConfig &caps) {
+  auto device_caps_key = serialize_device_caps(caps);
   picosha2::hash256_one_by_one hasher;
   hasher.process(device_caps_key.begin(), device_caps_key.end());
   hasher.finish();

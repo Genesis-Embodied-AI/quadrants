@@ -267,7 +267,7 @@ void LlvmRuntimeExecutor::check_adstack_overflow() {
   synchronize();
   // Now consume both slots.  Both cleared so the next overflow records a fresh identity.  `task_id == 0` means the
   // kernel that overflowed pre-dates the registry wiring or its `ad_stack.registry_id` was unset for any reason
-  // (e.g. a deserialised offline-cache task that has not yet been re-registered); the diagnose helper falls through
+  // (e.g. a deserialised IR-keyed cache task that has not yet been re-registered); the diagnose helper falls through
   // to the generic dual-cause message in that case.
   reinterpret_cast<std::atomic<int64_t> *>(adstack_overflow_flag_host_ptr_)->store(0, std::memory_order_relaxed);
   uint32_t task_id = 0;

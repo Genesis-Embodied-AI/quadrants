@@ -204,7 +204,7 @@ def test_atomic_add_with_if_simplify():
                 # If we look at the IR, this branch should be simplified, since nobody
                 # is using atomic_add's result.
                 qd.atomic_add(x[i], i)
-                x[i] += step
+                qd.atomic_add(x[i], step)
 
     func()
 
@@ -221,7 +221,7 @@ def test_local_atomic_with_if():
     def test():
         if True:
             x = 0
-            x += 1
+            qd.atomic_add(x, 1)
             ret[()] = x
 
     test()
@@ -264,7 +264,7 @@ def test_atomic_sub_with_type_promotion():
     @qd.kernel
     def test_with_field():
         v: qd.uint16 = 1000
-        v -= A[()]
+        qd.atomic_sub(v, A[()])
         B[()] = v
 
     A[()] = 255

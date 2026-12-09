@@ -61,7 +61,7 @@ def test_class_with_field():
         def k(self, m: int):
             for i in range(self.n):
                 self.x[i] = m * i
-                self.b.x[0] += m
+                qd.atomic_add(self.b.x[0], m)
 
         def start(self):
             self.init()

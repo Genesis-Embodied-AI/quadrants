@@ -18,7 +18,7 @@ def test_simple_demo():
             a = 2.0
             for j in range(1):
                 a += x[i] / 3
-            y[0] += a
+            qd.atomic_add(y[0], a)
 
     device = "cuda" if qd.lang.impl.current_cfg().arch == qd.cuda else "cpu"
     input = torch.rand(4, dtype=torch.double, device=device, requires_grad=True)
@@ -31,7 +31,7 @@ def test_ad_reduce():
     @qd.kernel
     def test(x: qd.types.ndarray(), y: qd.types.ndarray()):
         for i in x:
-            y[0] += x[i] ** 2
+            qd.atomic_add(y[0], x[i] ** 2)
 
     device = "cuda" if qd.lang.impl.current_cfg().arch == qd.cuda else "cpu"
     input = torch.rand(4, dtype=torch.double, device=device, requires_grad=True)
@@ -115,7 +115,7 @@ def test_ad_mixed_with_torch():
     @qd.kernel
     def compute_sum(a: qd.types.ndarray(), p: qd.types.ndarray()):
         for i in a:
-            p[0] += a[i] * 2
+            qd.atomic_add(p[0], a[i] * 2)
 
     N = 4
     a = torch.ones(N, requires_grad=True)
@@ -134,7 +134,7 @@ def test_ad_tape_throw():
     @qd.kernel
     def compute_sum(a: qd.types.ndarray(), p: qd.types.ndarray()):
         for i in a:
-            p[0] += a[i] * 2
+            qd.atomic_add(p[0], a[i] * 2)
 
     a = torch.ones(N, requires_grad=True)
     p = torch.ones(2, requires_grad=True)
@@ -177,7 +177,7 @@ def test_tape_torch_tensor_grad_none():
             a = 2.0
             for j in range(N):
                 a += x[i] / 3
-            y[0] += a
+            qd.atomic_add(y[0], a)
 
     device = "cuda" if qd.lang.impl.current_cfg().arch == qd.cuda else "cpu"
 
@@ -201,7 +201,7 @@ def test_tensor_shape():
             a = 2.0
             for j in range(N):
                 a += x[i] / x.shape[0]
-            y[0] += a
+            qd.atomic_add(y[0], a)
 
     device = "cuda" if qd.lang.impl.current_cfg().arch == qd.cuda else "cpu"
 
@@ -231,7 +231,7 @@ def test_torch_needs_grad_false():
             a = 2.0
             for j in range(N):
                 a += x[i] / x.shape[0]
-            y[0] += a
+            qd.atomic_add(y[0], a)
 
     x = torch.rand((N,), dtype=torch.float, requires_grad=True)
     y = torch.rand((1,), dtype=torch.float, requires_grad=True)

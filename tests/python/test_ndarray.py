@@ -689,7 +689,7 @@ def test_gaussian_kernel():
         sum = 0.0
         for i in range(2 * N + 1):
             ker[i] = gaussian(i - N, qd.sqrt(N))
-            sum += ker[i]
+            qd.atomic_add(sum, ker[i])
         for i in range(2 * N + 1):
             ker[i] = ker[i] / sum
 

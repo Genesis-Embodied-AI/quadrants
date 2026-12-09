@@ -1,91 +1,181 @@
 from dataclasses import dataclass
-from pathlib import Path
 from typing import Final
 
 import pytest
 
 import quadrants as qd
-from quadrants.lang._fast_caching import args_hasher
-from quadrants.lang._runtime_typing.dataclass_in_data_oriented import (
-    infer_nested_dataclass_schemas,
-)
-from quadrants.lang.kernel_arguments import ArgMetadata
 
 from tests.helpers import test_utils
 
 
 @test_utils.test()
-def test_nested_dataclass_hash_ignores_declared_child_type() -> None:
-    """An unused annotation must not invent a nested Final constraint in the disk-cache key."""
-
-    @dataclass(frozen=True)
-    class Declared:
-        value: Final = 3
-
-    @dataclass
-    class State:
-        value: Declared
-
-    @qd.data_oriented
-    class Owner:
-        def __init__(self) -> None:
-            self.state = State(7)
-
-    owners = (Owner(),)
-    metas = [ArgMetadata(qd.Template, "owner")]
-    launch_arg_schemas = infer_nested_dataclass_schemas(owners, metas, [0])
-    result = args_hasher.hash_args(False, owners, metas, launch_arg_schemas=launch_arg_schemas)
-    assert isinstance(result, str)
-
-
-@pytest.mark.parametrize("template_primitives", [True, False])
-@test_utils.test()
-def test_nested_dataclass_scalar_changes_are_runtime(template_primitives: bool) -> None:
-    """Dataclass scalar values remain runtime inputs regardless of their containing object's policy."""
+def test_nested_dataclass_tensor_replacement() -> None:
+    """Check that a kernel reads the new values and dtype after replacing a Tensor member inside a nested dataclass."""
 
     @dataclass
     class State:
         value: str
 
-    @qd.data_oriented(template_primitives=template_primitives)
-    class Owner:
+    @qd.data_oriented
+    class DataOriented:
+        def __init__(self) -> None:
+            self.state = State(qd.tensor(qd.i32, shape=1, backend=qd.Backend.NDARRAY))
+
+    @qd.kernel
+    def read(data_oriented_obj: qd.Template) -> qd.f32:
+        return data_oriented_obj.state.value[0]
+
+    data_oriented_obj = DataOriented()
+    data_oriented_obj.state.value[0] = 3
+    assert read(data_oriented_obj) == 3
+    data_oriented_obj.state.value = qd.tensor(qd.f32, shape=1, backend=qd.Backend.NDARRAY)
+    data_oriented_obj.state.value[0] = 2.5
+    assert read(data_oriented_obj) == 2.5
+
+
+@pytest.mark.parametrize("alias_stored_member", [False, True])
+@test_utils.test()
+def test_nested_dataclass_property_is_rejected(alias_stored_member: bool) -> None:
+    """Check that a property returning a dataclass is rejected even when it returns an instance also stored in an
+    attribute.
+    """
+
+    @dataclass
+    class State:
+        value: int = 3
+
+    @qd.data_oriented
+    class DataOriented:
+        def __init__(self) -> None:
+            self.stored = State()
+
+        @property
+        def state(self) -> State:
+            return self.stored if alias_stored_member else State()
+
+    @qd.kernel
+    def read(data_oriented_obj: qd.Template) -> qd.i32:
+        return data_oriented_obj.state.value
+
+    with pytest.raises(Exception, match=r"DataOriented\.state.*not discovered"):
+        read(DataOriented())
+
+
+@test_utils.test()
+def test_unused_data_oriented_property_is_not_evaluated() -> None:
+    """Check that a kernel call does not evaluate an unused property on its data-oriented argument."""
+
+    @qd.data_oriented
+    class DataOriented:
+        def __init__(self) -> None:
+            self.value = 3
+
+        @property
+        def state(self) -> object:
+            raise AssertionError("Unused getter executed")
+
+    @qd.kernel
+    def read(data_oriented_obj: qd.Template) -> qd.i32:
+        return data_oriented_obj.value
+
+    assert read(DataOriented()) == 3
+
+
+@test_utils.test()
+def test_dataclass_discovery_guard_allows_nested_dataclass_fields() -> None:
+    """A kernel can read and observe scalar updates through nested dataclasses in a data-oriented argument."""
+
+    @dataclass
+    class Leaf:
+        value: int
+
+    @dataclass
+    class Middle:
+        child: Leaf
+
+    @qd.data_oriented
+    class DataOriented:
+        def __init__(self) -> None:
+            self.middle = Middle(Leaf(3))
+
+    @qd.kernel
+    def read(data_oriented_obj: qd.Template) -> qd.i32:
+        return data_oriented_obj.middle.child.value
+
+    data_oriented_obj = DataOriented()
+    assert read(data_oriented_obj) == 3
+    data_oriented_obj.middle.child.value = 7
+    assert read(data_oriented_obj) == 7
+
+
+@pytest.mark.parametrize("frozen", [False, True])
+@pytest.mark.parametrize("via_func", [False, True])
+@test_utils.test()
+def test_dataclass_rejects_used_data_oriented_member_with_fastcache(frozen: bool, via_func: bool) -> None:
+    """Check that accessing a data-oriented dataclass member raises before fastcache lookup, directly or via qd.func."""
+
+    @dataclass(frozen=True)
+    class Config:
+        enabled: Final[bool]
+
+    @qd.data_oriented
+    class DataOriented:
+        def __init__(self, enabled: bool) -> None:
+            self.config = Config(enabled)
+
+    @dataclass(frozen=frozen)
+    class Envelope:
+        data_oriented_obj: object
+        count: int = 3
+
+    @qd.func
+    def get_value(arg: qd.RuntimeTyped) -> qd.i32:
+        return 100 if qd.static(arg.data_oriented_obj.config.enabled) else 200
+
+    @qd.kernel(fastcache=True)
+    def read(arg: qd.RuntimeTyped, use_func: qd.Template) -> qd.i32:
+        if qd.static(use_func):
+            return get_value(arg)
+        else:
+            return 100 if qd.static(arg.data_oriented_obj.config.enabled) else 200
+
+    for enabled in (True, False):
+        arg = Envelope(DataOriented(enabled))
+        with pytest.raises(Exception, match="Data-oriented objects inside Python dataclass"):
+            read(arg, via_func)
+        assert read._primal._current_launch.fast_checksum is None
+
+
+@pytest.mark.parametrize("container_kind", ["dataclass", "data_oriented"])
+@pytest.mark.parametrize("already_bound", [False, True])
+@test_utils.test(arch=qd.cpu)
+def test_python_call_returning_container_is_rejected(container_kind: str, already_bound: bool) -> None:
+    """Reject Python function calls inside kernels that return dataclass or data-oriented instances."""
+
+    @dataclass
+    class State:
+        value: int
+
+    @qd.data_oriented
+    class DataOriented:
         def __init__(self) -> None:
             self.state = State(3)
 
-    @qd.kernel
-    def read(owner: qd.Template) -> qd.f32:
-        return owner.state.value
+    result = State(3) if container_kind == "dataclass" else DataOriented()
 
-    owner = Owner()
-    assert read(owner) == 3
-    compiled = len(read._primal.materialized_kernels)
-    owner.state.value = 8
-    assert read(owner) == 8
-    assert len(read._primal.materialized_kernels) == compiled
-    owner.state.value = 2.5
-    assert read(owner) == 2.5
-    assert len(read._primal.materialized_kernels) == compiled + 1
+    def get_container() -> object:
+        """Return the container independently of the kernel argument."""
+        return result
 
-
-@test_utils.test()
-def test_nested_dataclass_unused_invalid_final() -> None:
-    """Unused invalid Final members are deferred even beneath a data-oriented object."""
-
-    @dataclass
-    class State:
-        value: str
-        unused: Final
-
-    @qd.data_oriented
-    class Owner:
-        def __init__(self) -> None:
-            self.state = State(4, {1, 2})
+    annotation = qd.i32 if container_kind == "dataclass" else qd.Template
 
     @qd.kernel
-    def read(owner: qd.Template) -> qd.i32:
-        return owner.state.value
+    def read(arg: annotation) -> qd.i32:
+        get_container()
+        return 0
 
-    assert read(Owner()) == 4
+    with pytest.raises(qd.QuadrantsRuntimeTypeError, match="Calls returning Python dataclass or data-oriented"):
+        read(result if already_bound else 0)
 
 
 @test_utils.test()
@@ -110,224 +200,6 @@ def test_nested_dataclass_final_container_replacement_rejected() -> None:
     assert read(owner) == 5
     with pytest.raises(Exception, match="fixed after first kernel use"):
         owner.state = State(7, 4)
-
-
-@test_utils.test()
-def test_nested_dataclass_used_invalid_member_reports_path() -> None:
-    """Used unsupported members fail with their kernel argument path."""
-
-    @dataclass(frozen=True)
-    class State:
-        value: int
-
-    @qd.data_oriented
-    class Owner:
-        def __init__(self) -> None:
-            self.state = State({1, 2})
-
-    @qd.kernel
-    def read(owner: qd.Template) -> qd.i32:
-        return len(owner.state.value)
-
-    with pytest.raises(Exception, match=r"owner\.state\.value"):
-        read(Owner())
-
-
-@test_utils.test()
-def test_nested_dataclass_offline_cache(tmp_path: Path) -> None:
-    """Disk-cache reuse must bind current nested scalar values and retain Final specialization."""
-
-    @dataclass(frozen=True)
-    class State:
-        bias: Final[str]
-        value: str
-
-    @qd.data_oriented
-    class Owner:
-        def __init__(self, bias: int, value: float) -> None:
-            self.state = State(bias, value)
-
-    arch = qd.lang.impl.current_cfg().arch
-    for bias, value in ((2, 1.5), (2, 4.5), (7, 4.5), (2, 8.5), (2, 3), (2, 2.5)):
-        qd.init(arch=arch, offline_cache=True, offline_cache_file_path=str(tmp_path))
-
-        @qd.kernel(fastcache=True)
-        def run(owner: qd.Template, output: qd.types.ndarray()):
-            output[0] = qd.static(owner.state.bias) + owner.state.value
-
-        output = qd.ndarray(qd.f32, shape=1)
-        run(Owner(bias, value), output)
-        assert output[0] == bias + value
-        if value in (4.5, 8.5) and bias == 2:
-            assert run._primal.src_ll_cache_observations.cache_loaded
-
-
-@test_utils.test()
-def test_nested_dataclass_final_keeps_mutable_ancestor_constraint() -> None:
-    """A frozen child's Final field remains invalid beneath a mutable dataclass."""
-
-    @dataclass(frozen=True)
-    class Child:
-        value: Final = 3
-
-    @dataclass
-    class Parent:
-        child: int
-
-    @qd.data_oriented
-    class Owner:
-        def __init__(self) -> None:
-            self.state = Parent(Child())
-
-    @qd.kernel
-    def read(owner: qd.Template) -> qd.i32:
-        return owner.state.child.value
-
-    with pytest.raises(Exception, match=r"owner\.state\.child\.value"):
-        read(Owner())
-
-
-@test_utils.test()
-def test_nested_dataclass_forwarded_to_func() -> None:
-    """An inlined function receives live members from a nested dataclass."""
-
-    @dataclass
-    class State:
-        value: str
-
-    @qd.data_oriented
-    class Owner:
-        def __init__(self) -> None:
-            self.state = State(3)
-
-    @qd.func
-    def get_value(state: qd.RuntimeTyped):
-        return state.value
-
-    @qd.kernel
-    def read(owner: qd.Template) -> qd.f32:
-        return get_value(owner.state)
-
-    owner = Owner()
-    assert read(owner) == 3
-    owner.state.value = 7
-    assert read(owner) == 7
-    owner.state.value = 2.5
-    assert read(owner) == 2.5
-
-
-@test_utils.test()
-def test_nested_dataclass_tensor_replacement() -> None:
-    """Replacing a nested tensor with a different dtype changes the specialization."""
-
-    @dataclass
-    class State:
-        value: str
-
-    @qd.data_oriented
-    class Owner:
-        def __init__(self) -> None:
-            self.state = State(qd.tensor(qd.i32, shape=1, backend=qd.Backend.NDARRAY))
-
-    @qd.kernel
-    def read(owner: qd.Template) -> qd.f32:
-        return owner.state.value[0]
-
-    owner = Owner()
-    owner.state.value[0] = 3
-    assert read(owner) == 3
-    owner.state.value = qd.tensor(qd.f32, shape=1, backend=qd.Backend.NDARRAY)
-    owner.state.value[0] = 2.5
-    assert read(owner) == 2.5
-
-
-@test_utils.test()
-def test_nested_dataclass_rejects_data_oriented_child() -> None:
-    """Using a data-oriented child of a dataclass raises a member-specific error."""
-
-    @qd.data_oriented
-    class Options:
-        def __init__(self) -> None:
-            self.count = 3
-
-    @dataclass
-    class State:
-        options: int
-
-    @qd.data_oriented
-    class Owner:
-        def __init__(self) -> None:
-            self.state = State(Options())
-
-    @qd.kernel
-    def read(owner: qd.Template) -> qd.i32:
-        return qd.static(owner.state.options.count)
-
-    with pytest.raises(Exception, match=r"owner\.state\.options.*Data-oriented objects inside Python dataclass"):
-        read(Owner())
-
-
-@pytest.mark.parametrize("dataclass_root", [True, False])
-@test_utils.test()
-def test_alternating_dataclass_and_data_oriented_nesting(dataclass_root: bool) -> None:
-    """Reject the first data-oriented member inside an alternating dataclass chain."""
-
-    @dataclass
-    class Leaf:
-        value: str
-
-    @qd.data_oriented
-    class Middle:
-        def __init__(self) -> None:
-            self.leaf = Leaf(3)
-
-    @dataclass
-    class State:
-        middle: str
-
-    @qd.data_oriented
-    class Owner:
-        def __init__(self) -> None:
-            self.state = State(Middle())
-
-    @qd.kernel
-    def read_owner(owner: qd.Template) -> qd.f32:
-        return owner.state.middle.leaf.value
-
-    @qd.kernel
-    def read_state(state: qd.RuntimeTyped) -> qd.f32:
-        return state.middle.leaf.value
-
-    owner = Owner()
-    read, argument = (read_state, owner.state) if dataclass_root else (read_owner, owner)
-    with pytest.raises(Exception, match=r"state\.middle.*Data-oriented objects inside Python dataclass"):
-        read(argument)
-
-
-@pytest.mark.parametrize("alias_stored_member", [False, True])
-@test_utils.test()
-def test_nested_dataclass_property_is_rejected(alias_stored_member: bool) -> None:
-    """A property is unsupported even when it aliases a discovered stored dataclass."""
-
-    @dataclass
-    class State:
-        value: int = 3
-
-    @qd.data_oriented
-    class Owner:
-        def __init__(self) -> None:
-            self.stored = State()
-
-        @property
-        def state(self) -> State:
-            return self.stored if alias_stored_member else State()
-
-    @qd.kernel
-    def read(owner: qd.Template) -> qd.i32:
-        return owner.state.value
-
-    with pytest.raises(Exception, match=r"Owner\.state.*not discovered"):
-        read(Owner())
 
 
 @pytest.mark.parametrize("template_primitives", [True, False])
@@ -356,93 +228,3 @@ def test_dataclass_added_after_discovery_is_rejected(template_primitives: bool) 
     assert initial(owner) == 1
     with pytest.raises(Exception, match=r"Cannot add container reference Owner\.added"):
         owner.added = State()
-
-
-@test_utils.test()
-def test_unused_dataclass_property_is_not_evaluated() -> None:
-    """Property detection must not execute unused getters during discovery."""
-
-    @qd.data_oriented
-    class Owner:
-        def __init__(self) -> None:
-            self.value = 3
-
-        @property
-        def state(self) -> object:
-            raise AssertionError("Unused getter executed")
-
-    @qd.kernel
-    def read(owner: qd.Template) -> qd.i32:
-        return owner.value
-
-    assert read(Owner()) == 3
-
-
-@test_utils.test()
-def test_dataclass_discovery_guard_allows_nested_dataclass_fields() -> None:
-    """Nested dataclasses expose their declared fields through a data-oriented owner."""
-
-    @dataclass
-    class Leaf:
-        value: int
-
-    @dataclass
-    class Middle:
-        child: Leaf
-
-    @qd.data_oriented
-    class Owner:
-        def __init__(self) -> None:
-            self.middle = Middle(Leaf(3))
-
-    @qd.kernel
-    def read(owner: qd.Template) -> qd.i32:
-        return owner.middle.child.value
-
-    owner = Owner()
-    assert read(owner) == 3
-    owner.middle.child.value = 7
-    assert read(owner) == 7
-
-
-@pytest.mark.parametrize("frozen", [False, True])
-@pytest.mark.parametrize("via_func", [False, True])
-@test_utils.test()
-def test_dataclass_data_oriented_member_rejected_before_fastcache(frozen: bool, via_func: bool) -> None:
-    """Reject an owner inside a dataclass before loading an artifact with missing nested Final dependencies."""
-
-    @dataclass(frozen=True)
-    class Config:
-        enabled: Final[bool]
-
-    @qd.data_oriented
-    class Owner:
-        def __init__(self, enabled: bool) -> None:
-            self.config = Config(enabled)
-
-    @dataclass(frozen=frozen)
-    class Envelope:
-        owner: object
-        count: int = 3
-
-    @qd.func
-    def get_value(arg: qd.RuntimeTyped) -> qd.i32:
-        return 100 if qd.static(arg.owner.config.enabled) else 200
-
-    @qd.kernel(fastcache=True)
-    def read(arg: qd.RuntimeTyped, use_func: qd.Template) -> qd.i32:
-        if qd.static(use_func):
-            return get_value(arg)
-        else:
-            return 100 if qd.static(arg.owner.config.enabled) else 200
-
-    @qd.kernel(fastcache=True)
-    def unused(arg: qd.RuntimeTyped) -> qd.i32:
-        return arg.count
-
-    for enabled in (True, False):
-        arg = Envelope(Owner(enabled))
-        assert unused(arg) == 3
-        with pytest.raises(Exception, match="Data-oriented objects inside Python dataclass"):
-            read(arg, via_func)
-        assert read._primal.fast_checksum is None

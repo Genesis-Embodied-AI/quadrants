@@ -19,10 +19,9 @@ from quadrants.lang import ops as qd_ops
 from quadrants.lang._name_utils import create_flat_name
 from quadrants.lang._ndrange import _Ndrange
 from quadrants.lang._runtime_typing.dataclass_in_data_oriented import (
-    reject_computed_dataclass_alias,
-    reject_undiscovered_dataclass_member,
+    reject_dataclass_member_if_not_discovered,
 )
-from quadrants.lang._runtime_typing.deferred_errors import DeferredMemberType
+from quadrants.lang._runtime_typing.types import DeferredMemberType
 from quadrants.lang._unpacked import _UnpackedVectorRef
 from quadrants.lang.ast.ast_transformer_utils import (
     Builder,
@@ -55,7 +54,7 @@ from quadrants.lang.field import Field
 from quadrants.lang.matrix import Matrix, MatrixType
 from quadrants.lang.snode import append, deactivate, length
 from quadrants.lang.struct import Struct, StructType
-from quadrants.lang.util import is_data_oriented
+from quadrants.lang.util import is_data_oriented, is_dataclass_instance
 from quadrants.lang.util import (
     is_from_quadrants_module as _is_from_quadrants_module,
 )
@@ -113,6 +112,7 @@ class ASTTransformer(Builder):
         else:
             node._qd_arg_chain = None  # type: ignore[attr-defined]
         node.violates_pure, node.ptr, node.violates_pure_reason = ctx.get_var_by_name(node.id)
+        ctx.validate_dataclass_is_kernel_argument(node.ptr)
         # Dataclass fields can arrive as flattened names instead of attribute accesses.
         if (
             # Check after discovery has determined which members are used.
@@ -238,7 +238,7 @@ class ASTTransformer(Builder):
         if isinstance(values, matrix.Matrix):
             if not values.m == 1:
                 raise ValueError("Matrices with more than one columns cannot be unpacked")
-            values = values.entries
+            values = values._members
 
         # Unpack: a, b, c = qd.Vector([1., 2., 3.])
         if isinstance(values, impl.Expr) and values.ptr.is_tensor():
@@ -379,6 +379,7 @@ class ASTTransformer(Builder):
             if len(node.slice.ptr) == len(layout):
                 node.slice.ptr = [node.slice.ptr[axis] for axis in layout]
         node.ptr = impl.subscript(ctx.ast_builder, node.value.ptr, *node.slice.ptr)
+        ctx.validate_dataclass_is_kernel_argument(node.ptr)
         node.violates_pure = node.value.violates_pure
         if node.violates_pure:
             node.violates_pure_reason = node.value.violates_pure_reason
@@ -544,11 +545,13 @@ class ASTTransformer(Builder):
 
     @staticmethod
     def build_Call(ctx: FuncCompilePassContext, node: ast.Call) -> Any | None:
-        value = CallTransformer.build_Call(ctx, node, build_stmt, build_stmts)
-        reject_computed_dataclass_alias(
-            value, ctx.kernel_compile_context.current_pass.runtime_dataclass_binding_objects
-        )
-        return value
+        return_value = CallTransformer.build_Call(ctx, node, build_stmt, build_stmts)
+        if is_dataclass_instance(return_value) or is_data_oriented(return_value):
+            raise exception.QuadrantsRuntimeTypeError(
+                "Calls returning Python dataclass or data-oriented instances are unsupported inside kernels. "
+                "Create these objects in Python and pass them as kernel arguments or through stored attributes."
+            )
+        return return_value
 
     @staticmethod
     def build_FunctionDef(ctx: FuncCompilePassContext, node: ast.FunctionDef) -> None:
@@ -811,27 +814,31 @@ class ASTTransformer(Builder):
                 setattr(node, "caller", node.value.ptr)
         elif dataclasses.is_dataclass(node.value.ptr):
             schema_entry = ctx.kernel_compile_context.current_pass.runtime_schema_by_id.get(id(node.value.ptr))
-            if schema_entry is not None:
-                schema, path = schema_entry
-                field = schema.__dataclass_fields__.get(node.attr)
-                if field is not None and isinstance(field.type, DeferredMemberType):
-                    field.type.bind(f"{path}.{node.attr}").reject()
+            assert schema_entry is not None
+            schema, path = schema_entry
+            field = schema.__dataclass_fields__.get(node.attr)
+            if field is not None and isinstance(field.type, DeferredMemberType):
+                field.type.bind(f"{path}.{node.attr}").raise_invalid_member_exception()
+
             if is_data_oriented(node.value.ptr):
                 raise exception.QuadrantsRuntimeTypeError(
                     "A class cannot be both a Python dataclass and data-oriented."
                 )
             lifted = resolve_bound_member(ctx, node.value.ptr, node)
-            if lifted is not None:
-                node.ptr = lifted
-                return node.ptr
-            node.ptr = getattr(node.value.ptr, node.attr)
-            if ctx.kernel_compile_context.pruning.enforcing and is_data_oriented(node.ptr):
+            node.ptr = lifted if lifted is not None else getattr(node.value.ptr, node.attr)
+            if is_data_oriented(node.ptr):
                 raise exception.QuadrantsRuntimeTypeError(
                     "Data-oriented objects inside Python dataclass fields are unsupported. "
                     "Store the dataclass on the data-oriented object instead."
                 )
-            reject_undiscovered_dataclass_member(
-                node.value.ptr, node.attr, node.ptr, ctx.kernel_compile_context.current_pass.runtime_dataclass_members
+            if lifted is not None:
+                return node.ptr
+
+            reject_dataclass_member_if_not_discovered(
+                node.value.ptr,
+                node.attr,
+                node.ptr,
+                ctx.kernel_compile_context.current_pass.discovered_outer_dataclass_parent_id_attribute_name_pair_set,
             )
             from quadrants._tensor_wrapper import (  # pylint: disable=C0415
                 Tensor as _TensorClass,
@@ -856,8 +863,11 @@ class ASTTransformer(Builder):
                 node.ptr = lifted
                 return node.ptr
             node.ptr = getattr(node.value.ptr, node.attr)
-            reject_undiscovered_dataclass_member(
-                node.value.ptr, node.attr, node.ptr, ctx.kernel_compile_context.current_pass.runtime_dataclass_members
+            reject_dataclass_member_if_not_discovered(
+                node.value.ptr,
+                node.attr,
+                node.ptr,
+                ctx.kernel_compile_context.current_pass.discovered_outer_dataclass_parent_id_attribute_name_pair_set,
             )
             # ``qd.Tensor`` wrappers reached via attribute access on a ``@qd.data_oriented`` struct field at AST-build
             # time. The IR layer downstream (``build_Subscript`` -> ``impl.subscript``) only knows about ``Ndarray`` /
@@ -905,6 +915,7 @@ class ASTTransformer(Builder):
                 pruning.mark_kernel_arg_chain_used(ctx.func.func_id, flat)
         else:
             node._qd_arg_chain = None  # type: ignore[attr-defined]
+        ctx.validate_dataclass_is_kernel_argument(node.ptr)
         return node.ptr
 
     @staticmethod
@@ -1027,10 +1038,11 @@ class ASTTransformer(Builder):
         operands = [node.left.ptr] + [comparator.ptr for comparator in node.comparators]
         operand_nodes = (node.left, *node.comparators)
         val = True
+        # node.ops contains one operator for x < 10, two for 0 < x <= 10, and more for longer comparison chains.
         for i, node_op in enumerate(node.ops):
             if not ctx.is_in_static_scope() and isinstance(node_op, (ast.Is, ast.IsNot)):
                 name = "is" if isinstance(node_op, ast.Is) else "is not"
-                raise QuadrantsSyntaxError(f'Operator "{name}" in Quadrants scope is not supported.')
+                raise QuadrantsSyntaxError(f'Operator "{name}" in non-static scope is not supported.')
             l = operands[i]
             r = operands[i + 1]
             op = ops.get(type(node_op))
@@ -1050,13 +1062,20 @@ class ASTTransformer(Builder):
                     template_node = r_node
                     template_side = "right"
                 else:
-                    template_node = None
-                    template_side = None
-                template_arg_names = {ctx.func.arg_metas[index].name for index in ctx.template_slot_locations}
-                runtime_member = isinstance(template_node, ast.Attribute) and id(template_node.value.ptr) in (
-                    ctx.kernel_compile_context.current_pass.runtime_schema_by_id
+                    raise QuadrantsSyntaxError(
+                        f'Operator "{name}" inside `qd.static` requires comparison against literal `None`.'
+                    )
+
+                template_arg_names = {
+                    ctx.func._declared_arg_metas[index].name for index in ctx.runtime_template_slot_locations
+                }
+                is_dataclass_member = isinstance(template_node, ast.Attribute) and is_dataclass_instance(
+                    template_node.value.ptr
                 )
-                if not runtime_member and (
+                if is_dataclass_member:
+                    assert id(template_node.value.ptr) in ctx.kernel_compile_context.current_pass.runtime_schema_by_id
+
+                if not is_dataclass_member and (
                     not ctx.is_kernel
                     or not isinstance(template_node, ast.Name)
                     or template_node.id.startswith("__qd_")
@@ -1065,12 +1084,13 @@ class ASTTransformer(Builder):
                     or template_node.id not in ctx.template_vars
                 ):
                     raise QuadrantsSyntaxError(
-                        f'Operator "{name}" inside `qd.static` compares a direct kernel argument against `None`. '
-                        "The argument must be annotated `qd.Tensor | None`, `qd.types.Template | None`, "
-                        "or `qd.types.NDArray[...] | None`."
+                        f'Operator "{name}" inside `qd.static` requires a dataclass member or a direct kernel argument '
+                        "compared against `None`. Direct arguments must be annotated `qd.Tensor | None`, "
+                        "`qd.types.Template | None`, or `qd.types.NDArray[...] | None`."
                     )
-                if runtime_member:
-                    pass  # The inferred member's bound value already distinguishes None from present values.
+                if is_dataclass_member:
+                    # The results in l and r are already ready to compare.
+                    pass
                 elif template_side == "left":
                     l = ctx.template_vars[template_node.id]
                 else:

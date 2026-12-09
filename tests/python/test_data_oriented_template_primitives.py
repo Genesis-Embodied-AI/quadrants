@@ -59,9 +59,9 @@ def test_runtime_primitive_no_respecialization(monkeypatch):
     materialize_orig = qd.lang.kernel_impl.Kernel.materialize
 
     def counting_materialize(self, *a, **k):
-        before = len(self.materialized_kernels)
+        before = len(self._materialized_kernels)
         ret = materialize_orig(self, *a, **k)
-        if self.func.__name__ == "step" and len(self.materialized_kernels) > before:
+        if self.func.__name__ == "step" and len(self._materialized_kernels) > before:
             compile_count[0] += 1
         return ret
 
@@ -307,7 +307,8 @@ def test_default_template_primitives_still_bakes():
 
     step(sim)
     np.testing.assert_array_equal(sim.x.to_numpy(), [1, 1, 1, 0, 0, 0, 0, 0])
-    # n is baked as 3; mutating it has no effect on the already-compiled kernel (same spec key -> no recompile).
+    # n is baked as 3; mutating it has no effect on the already-compiled kernel (same specialization signature -> no
+    # recompile).
     sim.n = 6
     step(sim)
     np.testing.assert_array_equal(sim.x.to_numpy(), [2, 2, 2, 0, 0, 0, 0, 0])

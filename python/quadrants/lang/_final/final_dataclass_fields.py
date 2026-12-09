@@ -8,18 +8,21 @@ from quadrants.lang._final.final_annotation import dataclass_field_is_final
 from quadrants.lang._final.final_annotation import (  # pylint: disable=unused-import
     is_final_annotation as is_final_annotation,
 )
-from quadrants.lang._final.final_constant_values import (
-    validate_value_for_final_field_and_get_key,
-)
+from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
+from quadrants.lang._kernel_types import SpecSigTarget
 from quadrants.lang._runtime_typing.deferred_errors import (
     create_deferred_member_type_for_invalid_dataclass_member,
 )
 
+MEM_SPEC_SIG = SpecSigTarget.MEMORY
+
 if TYPE_CHECKING:
     from typing import _SpecialForm
 
-    from quadrants.lang._runtime_typing.deferred_errors import DeferredMemberType
-    from quadrants.lang._runtime_typing.runtime_dataclass import FinalValueKeyCache
+    from quadrants.lang._runtime_typing.types import (
+        DeferredMemberType,
+        FinalValueMemorySpecializationSignatureCache,
+    )
 
 # typing.Final is a marker object, not an ordinary Python class like int.
 # Its runtime implementation is called _SpecialForm.
@@ -37,42 +40,25 @@ if TYPE_CHECKING:
 # cast ignores that argument and never resolves the string, so the import is only needed for type checking.
 _FINAL_MARKER = typing.cast("_SpecialForm", typing.Final)
 
-# Class identity maps to the retained class and its Final field names.
-# This cache retains classes, assuming applications define relatively few dataclass types.
-_final_field_names_by_dataclass_type_id: dict[int, tuple[type, frozenset[str]]] = {}
 
-
-def get_final_field_names(dataclass_type: type) -> frozenset[str]:
-    """Find and cache the names of fields marked Final."""
-    cached_dataclass_type, cached_final_field_names = _final_field_names_by_dataclass_type_id.get(
-        id(dataclass_type), (None, None)
-    )
-    if cached_dataclass_type is dataclass_type and cached_final_field_names is not None:
-        return cached_final_field_names
-    names = frozenset(
-        field.name
-        for field in dataclasses.fields(dataclass_type)
-        if dataclass_field_is_final(dataclass_type, field.name, field.type)
-    )
-    _final_field_names_by_dataclass_type_id[id(dataclass_type)] = (dataclass_type, names)
-    return names
-
-
-def infer_final_field_annotation(
+def validate_final_field_and_cache_mem_spec_sig(
     py_obj: object,
     non_frozen_ancestor_path: str | None,
     name: str,
-    final_value_key_by_value_id: "FinalValueKeyCache | None" = None,
+    final_value_mem_spec_sig_by_value_id: "FinalValueMemorySpecializationSignatureCache | None" = None,
 ) -> "_SpecialForm | DeferredMemberType":
-    """Infer a Final field's schema annotation from its runtime value and ancestor constraints.
+    """Validate a Final field and cache its value's specialization signature when a cache is supplied.
+
+    Return the Final marker on success or a deferred error description on failure.
 
     Args:
         py_obj: The actual Python object stored in the Final field, such as 7.
         non_frozen_ancestor_path: Dotted path from a reassignable dataclass to the dataclass containing this field,
             such as "State.config". None means no reassignable dataclass was found on the path.
         name: The field's name as a string, such as "count", used in error messages.
-        final_value_key_by_value_id: Optional cache shared within the current kernel call, mapping id(py_obj) to
-            (py_obj, specialization_key). Stores computed specialization keys for reuse later in the call.
+        final_value_mem_spec_sig_by_value_id: Optional cache shared within the current kernel call,
+            mapping id(py_obj) to (py_obj, specialization_signature). Stores computed specialization signatures for
+            reuse later in the call.
             Only successfully validated objects are cached. Passing the cache lets validation and compiled-kernel
             selection share these keys within one call. A fresh cache is needed for each call because objects can
             change between calls.
@@ -85,17 +71,13 @@ def infer_final_field_annotation(
             "No dataclass on the path to a used Final value may be reassignable.",
             py_obj,
         )
-    # Exact Python bool, int, float, and str values are always valid Final values.
-    # Recheck other values each launch: enum members can acquire mutable state even inside a frozen dataclass.
-    value_type = type(py_obj)
-    if value_type is not bool and value_type is not int and value_type is not float and value_type is not str:
-        try:
-            key = validate_value_for_final_field_and_get_key(py_obj, live=True)
-            if final_value_key_by_value_id is not None:
-                final_value_key_by_value_id[id(py_obj)] = (py_obj, key)
-        except TypeError as error:
-            return create_deferred_member_type_for_invalid_dataclass_member(TypeError, str(error), py_obj)
-    # A schema needs only the marker; the specialization key and compiler retain the actual value and its type.
+    try:
+        spec_sig = get_final_value_spec_sig(py_obj, spec_sig_target=MEM_SPEC_SIG)
+        if final_value_mem_spec_sig_by_value_id is not None:
+            final_value_mem_spec_sig_by_value_id[id(py_obj)] = (py_obj, spec_sig)
+    except TypeError as error:
+        return create_deferred_member_type_for_invalid_dataclass_member(TypeError, str(error), py_obj)
+    # A schema needs only the marker; the specialization signature and compiler retain the actual value and its type.
     return _FINAL_MARKER
 
 
@@ -116,12 +98,12 @@ def _rebinding_is_prevented(dc_type: type) -> bool:
 
 
 # Cache nested Final paths by type identity. Retain each type to prevent id reuse.
-_final_path_cache: "dict[int, tuple[type, tuple[str, ...] | None]]" = {}
+_first_direct_or_nested_final_field_path_by_dataclass_type: "dict[int, tuple[type, tuple[str, ...] | None]]" = {}
 
 
 def _first_final_path(dc_type: type, visiting: "frozenset[int]") -> "tuple[str, ...] | None":
     """Validate nested dataclass declarations and return the first Final field path, if any."""
-    entry = _final_path_cache.get(id(dc_type))
+    entry = _first_direct_or_nested_final_field_path_by_dataclass_type.get(id(dc_type))
     if entry is not None and entry[0] is dc_type:  # identity guard against a recycled ``id``
         return entry[1]
     # IDs keep custom metaclass equality and hashing out of cycle detection.
@@ -137,7 +119,7 @@ def _first_final_path(dc_type: type, visiting: "frozenset[int]") -> "tuple[str, 
                 if child is not None:
                     path = (field.name,) + child
                     break
-    _final_path_cache[id(dc_type)] = (dc_type, path)
+    _first_direct_or_nested_final_field_path_by_dataclass_type[id(dc_type)] = (dc_type, path)
     return path
 
 
@@ -159,7 +141,8 @@ def _build_final_plan(dc_type: type) -> "frozenset[str]":
         final_names.append(field.name)
 
     if final_names and not _rebinding_is_prevented(dc_type):
-        # ``lookup`` memoises on ``id(arg)``, so a reassignment after launch one would reuse the stale kernel.
+        # ``build_kernel_mem_spec_sig`` memoises on ``id(arg)``, so a reassignment after launch one would reuse the
+        # stale kernel.
         raise TypeError(
             f"{dc_type.__name__} has ``Final`` field(s) {sorted(final_names)} but is not frozen. A ``Final`` field's "
             f"value is baked into the compiled kernel, so it must not be reassignable - reassigning it would silently "
@@ -189,16 +172,16 @@ def _build_final_plan(dc_type: type) -> "frozenset[str]":
 
 
 # Cache Final field names by type identity. Retain each type to prevent id reuse.
-_final_plan_cache: "dict[int, tuple[type, frozenset[str]]]" = {}
+_direct_final_field_names_by_dataclass_type: "dict[int, tuple[type, frozenset[str]]]" = {}
 
 
 def final_field_names(dc_type: Any) -> "frozenset[str]":
     """Return cached Final field names, validating declarations on the first lookup."""
-    entry = _final_plan_cache.get(id(dc_type))
+    entry = _direct_final_field_names_by_dataclass_type.get(id(dc_type))
     if entry is not None and entry[0] is dc_type:  # identity guard against a recycled ``id``
         return entry[1]
     names = _build_final_plan(dc_type)
-    _final_plan_cache[id(dc_type)] = (dc_type, names)
+    _direct_final_field_names_by_dataclass_type[id(dc_type)] = (dc_type, names)
     return names
 
 

@@ -6,11 +6,11 @@ import dataclasses
 import traceback
 from enum import Enum
 from textwrap import TextWrapper
-from typing import TYPE_CHECKING, Any, List, NamedTuple
+from typing import TYPE_CHECKING, Any, List, Literal, NamedTuple
 
 from quadrants._lib import core as _qd_core
 from quadrants._lib.core.quadrants_python import ASTBuilder
-from quadrants.lang import expr, impl
+from quadrants.lang import impl
 from quadrants.lang._ndrange import ndrange
 from quadrants.lang.ast.symbol_resolver import ASTResolver
 from quadrants.lang.exception import (
@@ -19,11 +19,15 @@ from quadrants.lang.exception import (
     QuadrantsSyntaxError,
     handle_exception_from_cpp,
 )
+from quadrants.lang.util import is_dataclass_instance
 
 if TYPE_CHECKING:
+    from .._fast_caching.args_hasher import OuterDataclassSchemasInDataOrientedArgs
     from .._func_base import FuncBase
     from .._pruning import Pruning
+    from .._runtime_typing.types import DataclassInstance
     from ..kernel import Kernel
+    from ..kernel_arguments import ArgMetadata
 
 AutodiffMode = _qd_core.AutodiffMode
 
@@ -206,10 +210,12 @@ class KernelCompilePassContext:
     def __init__(self, pass_idx: int) -> None:
         self.pass_idx: int = pass_idx
         self.ndarray_to_any_array: dict[int, Any] = {}
-        self.struct_ndarray_launch_info: list[tuple] = []
-        # Shared identity-based lookup for dataclass members and data-oriented runtime scalars.
-        self.runtime_dataclass_members: set[tuple[int, str]] = set()
-        self.runtime_dataclass_binding_objects: set[int] = set()
+        self.struct_ndarray_launch_info: list[tuple[int, int, tuple[str, ...]]] = []
+        # (parent ID, attribute name) pairs for outermost dataclasses stored on data-oriented instances.
+        # Used to reject dataclass accesses through undiscovered attributes, such as properties.
+        self.discovered_outer_dataclass_parent_id_attribute_name_pair_set: set[tuple[int, str]] = set()
+        # Map all argument dataclass IDs to schemas and diagnostic paths, including unused nested members.
+        # Used for member errors, None comparisons, binding, and rejecting captured dataclasses.
         self.runtime_schema_by_id: dict[int, tuple[type, str]] = {}
         self.binding_by_member: dict[tuple[int, str], MemberBinding] = {}
         # IDs of dataclass instances registered in this pass.
@@ -218,7 +224,9 @@ class KernelCompilePassContext:
         # Nested dataclass-typed field      Every declared path    Only paths kept by pruning
         self.bound_dataclass_ids: set[int] = set()
         # (arg_id, template_arg_idx, attr_chain, kind) entries locate live values at launch; kind is 'f', 'i', or 'u'.
-        self.runtime_scalar_launch_infos: list[tuple] = []
+        self.runtime_scalar_launch_infos: list[tuple[int, int, tuple[str, ...], Literal["f", "i", "u"]]] = []
+        # Dataclass roots: (argument index, attribute path, flat name, declared type).
+        self.launch_infos_for_root_dataclasses_in_data_oriented: list[tuple[int, tuple[str, ...], str, type]] = []
         # Carry caller loop depth into fresh qd.func contexts so backward-mode dynamic-range checks see outer loops.
         # Saved and restored around each call.
         self.caller_loop_depth: int = 0
@@ -227,18 +235,63 @@ class KernelCompilePassContext:
         # returns remain valid.
         self.caller_in_non_static_control_flow: bool = False
 
+    def register_outer_dataclass_schemas_in_data_oriented_args(
+        self,
+        py_args: tuple[Any, ...],
+        arg_metas: list["ArgMetadata"],
+        outer_dataclass_schemas_in_data_oriented_args: "OuterDataclassSchemasInDataOrientedArgs",
+    ) -> None:
+        for index, path, schema in outer_dataclass_schemas_in_data_oriented_args:
+            parent_data_oriented = py_args[index]
+            dotted_argument_path = arg_metas[index].name
+            for attr in path[:-1]:
+                parent_data_oriented = getattr(parent_data_oriented, attr)
+                dotted_argument_path += "." + attr
+            attr = path[-1]
+            self.discovered_outer_dataclass_parent_id_attribute_name_pair_set.add((id(parent_data_oriented), attr))
+            self.register_runtime_dataclass_schema_tree(
+                getattr(parent_data_oriented, attr), schema, f"{dotted_argument_path}.{attr}"
+            )
+
+    def register_runtime_dataclass_schema_tree(
+        self, dataclass_instance: "DataclassInstance", schema: type, name: str
+    ) -> None:
+        """Register this dataclass's schema and all nested dataclass schemas for this pass."""
+        if id(dataclass_instance) in self.runtime_schema_by_id:
+            return
+
+        self.runtime_schema_by_id[id(dataclass_instance)] = (schema, name)
+        for field in dataclasses.fields(schema):
+            if dataclasses.is_dataclass(field.type):
+                self.register_runtime_dataclass_schema_tree(
+                    getattr(dataclass_instance, field.name), field.type, f"{name}.{field.name}"
+                )
+
 
 class FuncCompilePassContext:
     """State for compiling one kernel or qd.func invocation during one compiler pass."""
 
+    def validate_dataclass_is_kernel_argument(self, py_obj: Any) -> None:
+        """Reject captured dataclass classes and instances."""
+        is_dataclass_class = isinstance(py_obj, type) and dataclasses.is_dataclass(py_obj)
+        if not is_dataclass_instance(py_obj) and not is_dataclass_class:
+            return
+
+        if id(py_obj) not in self.kernel_compile_context.current_pass.runtime_schema_by_id:
+            raise QuadrantsSyntaxError(
+                "Captured Python dataclasses are unsupported. "
+                "Pass the dataclass as a kernel argument, directly or indirectly."
+            )
+
     def __init__(
         self,
         kernel_compile_context: KernelCompileContext,
-        template_slot_locations,
+        runtime_template_slot_locations,
         end_lineno: int,
         is_kernel: bool,
         func: "FuncBase",
-        arg_features: list[tuple[Any, ...]] | None,
+        runtime_arg_metas: list["ArgMetadata"],
+        arg_mem_spec_sigs: list[tuple[Any, ...]] | None,
         global_vars: dict[str, Any],
         template_vars: dict[str, Any],
         is_pure: bool,
@@ -255,11 +308,12 @@ class FuncCompilePassContext:
 
         self.kernel_compile_context: KernelCompileContext = kernel_compile_context
         self.func: "FuncBase" = func
+        self.runtime_arg_metas = runtime_arg_metas
         self.local_scopes: list[dict[str, Any]] = []
         self.loop_scopes: List[LoopScopeAttribute] = []
-        self.template_slot_locations = template_slot_locations
+        self.runtime_template_slot_locations = runtime_template_slot_locations
         self.is_kernel: bool = is_kernel
-        self.arg_features: list[tuple[Any, ...]] = arg_features
+        self.arg_mem_spec_sigs: list[tuple[Any, ...]] = arg_mem_spec_sigs
         self.returns = None
         self.global_vars: dict[str, Any] = global_vars
         self.template_vars: dict[str, Any] = template_vars
@@ -423,11 +477,11 @@ class FuncCompilePassContext:
         """Return the location, source lines, and caret markers, caching the result for each source span and node type."""
         key = (node.lineno, node.col_offset, node.end_lineno, node.end_col_offset, node.__class__.__name__)
         # self.func is persistent, whereas context is ephemeral
-        cached = self.func.pos_info_cache.get(key)
+        cached = self.func._pos_info_cache.get(key)
         if cached is not None:
             return cached
         msg = self._get_formatted_location_with_source_context(node)
-        self.func.pos_info_cache[key] = msg
+        self.func._pos_info_cache[key] = msg
         return msg
 
     def _get_formatted_location_with_source_context(self, node: ast.AST) -> str:
@@ -512,8 +566,6 @@ def resolve_bound_member(func_ctx: FuncCompilePassContext, parent: Any, node: as
         )
     pruning = func_ctx.kernel_compile_context.pruning
     if not pruning.enforcing:
+        # The kernel declares this input even when a @qd.func reads it.
         pruning.mark_used(pruning.KERNEL_FUNC_ID, binding.name)
-        if binding.reject_in_static_scope and binding.member_access_result is None and dataclasses.is_dataclass(parent):
-            # Preserve the declared width when discovery reads a nested scalar such as an i64.
-            return expr.Expr(getattr(parent, node.attr), dtype=binding.annotation)
     return binding.member_access_result
