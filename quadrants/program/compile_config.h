@@ -1,7 +1,5 @@
 #pragma once
 
-#include <stdexcept>
-
 #include "quadrants/rhi/arch.h"
 #include "quadrants/util/lang_util.h"
 
@@ -112,23 +110,9 @@ struct CompileConfig {
   // synchronisation at interop points (to_torch / from_torch).
   bool external_metal_command_queue_is_torch_queue{false};
 
-  CompileConfig();
+  explicit CompileConfig(bool debug = false);
 
   void fit();
-
-  void freeze_debug() {
-    debug_frozen_ = true;
-  }
-
-  void set_debug(bool value) {
-    if (debug_frozen_) {
-      throw std::runtime_error("Cannot change debug after initialization; use qd.init(debug=...).");
-    }
-    debug = value;
-  }
-
- private:
-  bool debug_frozen_{false};
 };
 
 extern QD_DLL_EXPORT CompileConfig default_compile_config;

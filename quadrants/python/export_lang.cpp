@@ -169,7 +169,7 @@ void export_lang(nb::module_ &m) {
       .value("FIXED_SIZE", CPUWorkScheduling::FIXED_SIZE);
 
   nb::class_<CompileConfig>(m, "CompileConfig")
-      .def(nb::init<>())
+      .def(nb::init<bool>(), nb::arg("debug") = false)
       .def_rw("arch", &CompileConfig::arch,
               "Target backend the kernels run on (e.g. qd.cpu, qd.cuda, qd.vulkan, qd.metal). Defaults to qd.cpu when "
               "arch is not specified. Also settable via the QD_ARCH environment variable; if both are set, this "
@@ -190,11 +190,9 @@ void export_lang(nb::module_ &m) {
       .def_rw("print_ir_dbg_info", &CompileConfig::print_ir_dbg_info,
               "Include source-line debug info in the print_ir checkpoint output. Has no effect on other IR dumps such "
               "as print_preprocessed_ir.")
-      .def("_freeze_debug", &CompileConfig::freeze_debug)
-      .def_prop_rw(
-          "debug", [](const CompileConfig &config) { return config.debug; }, &CompileConfig::set_debug,
-          "Turn on the full suite of correctness checks: field out-of-bounds (implies check_out_of_bound) and "
-          "runtime assertions. Considerably slower; intended for development.")
+      .def_ro("debug", &CompileConfig::debug,
+              "Turn on the full suite of correctness checks: field out-of-bounds (implies check_out_of_bound) and "
+              "runtime assertions. Considerably slower; intended for development.")
       .def_rw("cfg_optimization", &CompileConfig::cfg_optimization,
               "Run the control-flow-graph optimization pass that simplifies kernel branches and loops. Disabling it "
               "speeds up compilation at a small runtime cost. Only runs when advanced_optimization is on and "
@@ -355,7 +353,9 @@ void export_lang(nb::module_ &m) {
               "Set True when external_metal_command_queue is PyTorch MPS's own queue, to skip redundant interop "
               "synchronization.");
 
-  m.def("reset_default_compile_config", [&]() { default_compile_config = CompileConfig(); });
+  m.def(
+      "reset_default_compile_config", [](bool debug) { default_compile_config = CompileConfig(debug); },
+      nb::arg("debug") = false);
 
   m.def(
       "default_compile_config", [&]() -> CompileConfig & { return default_compile_config; }, nb::rv_policy::reference);
