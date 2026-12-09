@@ -5,6 +5,7 @@ import pytest
 import quadrants as qd
 
 from tests.helpers import test_utils
+from tests.helpers.runtime import qd_init_same_arch
 
 _vk_on_mac = (qd.vulkan, "Darwin")
 
@@ -12,7 +13,7 @@ _vk_on_mac = (qd.vulkan, "Darwin")
 @test_utils.test(offline_cache=False)
 def test_loop_config_name_ir_dump(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setenv("QD_DUMP_IR", "1")
-    qd.lang.impl.current_cfg().debug_dump_path = str(tmp_path)
+    qd_init_same_arch(debug_dump_path=str(tmp_path), offline_cache=False, src_keyed_cache=False)
 
     n = 128
     a = qd.ndarray(qd.i32, shape=(n,))
@@ -64,7 +65,7 @@ def test_loop_config_name_ir_dump(tmp_path: pathlib.Path, monkeypatch: pytest.Mo
 @test_utils.test(offline_cache=False)
 def test_loop_config_name_serialize_ir_dump(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setenv("QD_DUMP_IR", "1")
-    qd.lang.impl.current_cfg().debug_dump_path = str(tmp_path)
+    qd_init_same_arch(debug_dump_path=str(tmp_path), offline_cache=False, src_keyed_cache=False)
 
     @qd.kernel
     def serial_named() -> qd.i32:
@@ -135,7 +136,7 @@ def test_loop_config_name_top_level_does_not_warn(capfd: pytest.CaptureFixture[s
 @test_utils.test(arch=[qd.cuda], offline_cache=False)
 def test_loop_config_name_cuda_ptx_dump(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setenv("QD_DUMP_IR", "1")
-    qd.lang.impl.current_cfg().debug_dump_path = str(tmp_path)
+    qd_init_same_arch(debug_dump_path=str(tmp_path), offline_cache=False, src_keyed_cache=False)
 
     n = 16
     a = qd.ndarray(qd.i32, shape=(n,))
@@ -164,7 +165,7 @@ def test_loop_config_name_cuda_ptx_dump(tmp_path: pathlib.Path, monkeypatch: pyt
 )
 def test_loop_config_name_spirv_dump(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setenv("QD_DUMP_IR", "1")
-    qd.lang.impl.current_cfg().debug_dump_path = str(tmp_path)
+    qd_init_same_arch(debug_dump_path=str(tmp_path), offline_cache=False, src_keyed_cache=False)
 
     n = 16
     a = qd.ndarray(qd.i32, shape=(n,))
