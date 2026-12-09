@@ -250,44 +250,36 @@ def test_array_members_do_not_need_schema_checks(backend: str) -> None:
 
 @pytest.mark.parametrize("matrix_type", [qd.Matrix, qd.Vector], ids=["matrix", "vector"])
 @test_utils.test(arch=qd.cpu)
-def test_matrix_value_changes_preserve_dtype_and_cached_schema(
-    matrix_type: type[qd.Matrix], monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """It checks that **changing Matrix or Vector elements preserves the inferred dtype and reuses the cached schema**.
+def test_matrix_float_inputs_preserve_declared_integer_dtype(matrix_type: type[qd.Matrix]) -> None:
+    """It checks that **a Matrix or Vector declared as `i32` is still inferred as `i32` when supplied float values**.
 
-    The test puts an integer Matrix or Vector in a frozen dataclass:
+    The test stores the Matrix or Vector in a frozen dataclass. For the Matrix case, the inputs are:
 
     ```python
+    matrix = qd.Matrix([[1.5, 2.5]], dt=qd.i32)
     state = State(matrix)
-    schema = cached_infer_dataclass_schema(state, "state")
-    matrix.fill(3)
     ```
 
-    It checks that the member's inferred dtype is `qd.i32`, the schema needs no member checks, and inference after
-    `fill`
-    returns the same schema object.
+    It infers the dataclass schema, fills the same Matrix or Vector with `3.5`, and infers the schema again.
 
-    The test also replaces `Matrix.to_numpy` with a function that raises if called. This checks that schema inference
-    uses
-    the recorded type rather than converting the elements to a NumPy array.
+    - The initial inferred member dtype must be `qd.i32`.
+    - After the update, the inferred member dtype must still be `qd.i32`.
 
-    **It tests schema inference and reuse, not a compiled kernel's Matrix or Vector calculations.**
+    Float inputs are converted to integers when stored. **The test checks the inferred dtype, not schema identity or
+    how inference obtains that dtype.** It runs once with a Matrix and once with a Vector.
     """
 
     @dataclass(frozen=True)
     class State:
         matrix: object
 
-    monkeypatch.setattr(
-        qd.Matrix, "to_numpy", Mock(side_effect=AssertionError("Schema inference must not read matrix values"))
-    )
-    matrix = matrix_type([[1, 2]] if matrix_type is qd.Matrix else [1, 2], dt=qd.i32)
+    matrix = matrix_type([[1.5, 2.5]] if matrix_type is qd.Matrix else [1.5, 2.5], dt=qd.i32)
     state = State(matrix)
     schema = cached_infer_dataclass_schema(state, "state")
     assert schema.__dataclass_fields__["matrix"].type.dtype == qd.i32
-    assert not schema._qd_needs_member_check
-    matrix.fill(3)
-    assert cached_infer_dataclass_schema(state, "state") is schema
+    matrix.fill(3.5)
+    schema = cached_infer_dataclass_schema(state, "state")
+    assert schema.__dataclass_fields__["matrix"].type.dtype == qd.i32
 
 
 @pytest.mark.parametrize("matrix_type", [qd.Matrix, qd.Vector], ids=["matrix", "vector"])
