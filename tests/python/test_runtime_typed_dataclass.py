@@ -449,7 +449,7 @@ def test_runtime_optional_member() -> None:
 
 
 @test_utils.test()
-def test_runtime_dataclass_then_scalar_restores_annotation() -> None:
+def test_kernel_parameter_alternates_between_scalar_and_dataclass() -> None:
     """Check that runtime dataclass inference preserves declared scalar handling on later calls to the same kernel.
 
     The parameter alternates between scalars and dataclasses, using the appropriate handling on each call.
