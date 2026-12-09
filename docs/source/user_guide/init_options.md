@@ -8,7 +8,7 @@ Choose the default floating-point and integer types with `qd.init(default_fp=qd.
 
 ## Optimization level
 
-Automatic differentiation and `qd.block_local()` require `opt_level >= 1`, which the default `qd.init()` already provides. If you initialize with a lower level, using either feature raises an error. Select `qd.init(opt_level=1)` to enable them.
+Automatic differentiation and `qd.block_local()` (which asks the compiler to cache field values in memory shared by threads in a GPU block) require `opt_level >= 1`, which the default `qd.init()` already provides. If you initialize with a lower level, using either feature raises an error. Select `qd.init(opt_level=1)` to enable them.
 
 ## Caching
 
