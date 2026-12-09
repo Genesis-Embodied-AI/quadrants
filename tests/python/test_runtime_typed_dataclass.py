@@ -92,7 +92,7 @@ def test_dataclass_scalar_updates_select_and_reuse_compiled_kernels(
 
     The same mutable dataclass is passed directly, beneath a frozen dataclass, or beneath a data-oriented argument.
     Selected cases read it through nested qd.func calls, using both positional and keyword arguments. Conflicting
-    parameter and member annotations must not override its arriving types. An array sibling is left unused.
+    parameter and member annotations must not override its arriving types. An unsupported list member is left unused.
 
     Calls follow `3 -> 8 -> 2.5 -> 7`: the kernel returns twice the current value. The first integer calls share one
     compiled variant, the float creates a second, and the final integer reuses the first.
@@ -145,7 +145,7 @@ def test_dataclass_scalar_updates_select_and_reuse_compiled_kernels(
         else:
             return arg.state.value * 2
 
-    state = State(3, qd.ndarray(qd.i32, shape=1))
+    state = State(3, [])
     if location == "direct":
         py_arg = state
     elif location == "frozen_dataclass":

@@ -308,47 +308,6 @@ def test_matrix_float_inputs_preserve_declared_integer_dtype(matrix_type: type[q
     assert schema.__dataclass_fields__["matrix"].type.dtype == qd.i32
 
 
-@test_utils.test(arch=qd.cpu)
-def test_deferred_error_schema_rechecks_mutable_child_type_changes() -> None:
-    """It checks that **a schema containing a deferred error still detects a mutable child's member type changing**.
-
-    A deferred error describes an unsupported member without immediately raising. The test starts with:
-
-    ```python
-    child = Mutable([])
-    state = State([], child)
-    ```
-
-    `State` is frozen, but `child.value` can be reassigned. The test caches the schema, changes `child.value` from a
-    list to an integer, and infers the schema again.
-
-    - The cached member-check list must contain only `"other"`, the mutable child.
-    - After the type change, inference must return a different schema object.
-
-    **It tests detection of the type change, not a compiled kernel's result.** The unsupported sibling remains a list.
-    """
-
-    @dataclass
-    class Mutable:
-        value: object
-
-    @dataclass(frozen=True)
-    class State:
-        unsupported: object
-        other: object
-
-    child = Mutable([])
-    state = State([], child)
-    first = cached_infer_dataclass_schema(state, "state")
-    entries = _schema_by_dataclass_instance_then_ancestor_path.get(state)
-    assert entries is not None
-    entry = next(iter(entries.values()))
-    assert isinstance(entry, SchemaNeedingMemberChecks)
-    assert [name for name, _ in entry.member_guards] == ["other"]
-    child.value = 1
-    assert cached_infer_dataclass_schema(state, "state") is not first
-
-
 @test_utils.test()
 def test_two_kernels_reuse_in_memory_frozen_dataclass_arg_types(monkeypatch: pytest.MonkeyPatch) -> None:
     """It checks that **two kernels reuse inferred argument types for the same frozen dataclass while reading current
