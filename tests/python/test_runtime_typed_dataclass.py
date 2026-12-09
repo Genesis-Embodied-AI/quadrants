@@ -68,87 +68,95 @@ def test_dataclass_annotation_rejects_none_default(annotation_kind: str) -> None
         run()
 
 
-@pytest.mark.parametrize("annotation_kind", ["marker", "concrete", "unrelated", "scalar", "ndarray"])
+@pytest.mark.parametrize(
+    "location, in_func, annotation_kind, template_primitives",
+    [
+        pytest.param("direct", False, "marker", True, id="direct-kernel"),
+        pytest.param("direct", True, "marker", True, id="direct-func-runtime-typed"),
+        pytest.param("direct", True, "concrete", True, id="direct-func-concrete"),
+        pytest.param("direct", True, "unrelated", True, id="direct-func-unrelated"),
+        pytest.param("direct", True, "scalar", True, id="direct-func-scalar-annotation"),
+        pytest.param("direct", True, "ndarray", True, id="direct-func-ndarray-annotation"),
+        pytest.param("frozen_dataclass", False, "marker", True, id="frozen-parent-kernel"),
+        pytest.param("frozen_dataclass", True, "marker", True, id="frozen-parent-func"),
+        pytest.param("data_oriented", False, "marker", True, id="data-oriented-kernel"),
+        pytest.param("data_oriented", False, "marker", False, id="data-oriented-runtime-primitives"),
+        pytest.param("data_oriented", True, "marker", True, id="data-oriented-func"),
+    ],
+)
 @test_utils.test()
-def test_runtime_members_ignore_annotations(annotation_kind: str) -> None:
-    """Infer actual dataclass member types despite conflicting annotations and reuse code when only values change."""
+def test_dataclass_scalar_updates_select_and_reuse_compiled_kernels(
+    location: str, in_func: bool, annotation_kind: str, template_primitives: bool
+) -> None:
+    """Check that scalar updates produce current results and reuse compiled kernels whenever the scalar type matches.
+
+    The same mutable dataclass is passed directly, beneath a frozen dataclass, or beneath a data-oriented argument.
+    Selected cases read it through nested qd.func calls, using both positional and keyword arguments. Conflicting
+    parameter and member annotations must not override its arriving types. An array sibling is left unused.
+
+    Calls follow `3 -> 8 -> 2.5 -> 7`: the kernel returns twice the current value. The first integer calls share one
+    compiled variant, the float creates a second, and the final integer reuses the first.
+    """
 
     @dataclass
     class State:
-        values: str
-        increment: str
+        value: str
+        unused: str
 
     @dataclass
     class Unrelated:
         missing: int
 
-    annotation = {
+    @dataclass(frozen=True)
+    class FrozenParent:
+        state: object
+
+    @qd.data_oriented(template_primitives=template_primitives)
+    class DataOriented:
+        def __init__(self, state: State) -> None:
+            self.state = state
+
+    dataclass_annotation = {
         "marker": qd.RuntimeTyped,
         "concrete": State,
         "unrelated": Unrelated,
         "scalar": qd.f32,
         "ndarray": qd.types.ndarray(),
     }[annotation_kind]
+    argument_annotation = qd.Template if location == "data_oriented" else dataclass_annotation
 
     @qd.func
-    def amount(state: annotation):
-        return state.increment
+    def read_value(state: dataclass_annotation):
+        return state.value
+
+    @qd.func
+    def read_twice(arg: argument_annotation):
+        if qd.static(location == "direct"):
+            return read_value(arg) + read_value(state=arg)
+
+        return read_value(arg.state) + read_value(state=arg.state)
 
     @qd.kernel
-    def advance(state: annotation):
-        state.values[0] += amount(state=state)
+    def run(arg: argument_annotation) -> qd.f32:
+        if qd.static(in_func):
+            return read_twice(arg)
+        elif qd.static(location == "direct"):
+            return arg.value * 2
+        else:
+            return arg.state.value * 2
 
-    values = qd.ndarray(qd.f32, shape=1)
-    state = State(values, 1.25)
-    advance(state)
-    assert values[0] == 1.25
-    compiled = len(advance._primal._materialized_kernels)
-    state.increment = 2.5
-    advance(state)
-    assert values[0] == 3.75
-    assert len(advance._primal._materialized_kernels) == compiled
-    state.increment = 3
-    advance(state)
-    assert values[0] == 6.75
-    assert len(advance._primal._materialized_kernels) == compiled + 1
-    state.increment = 1.25
-    advance(state)
-    assert values[0] == 8
-    assert len(advance._primal._materialized_kernels) == compiled + 1
+    state = State(3, qd.ndarray(qd.i32, shape=1))
+    if location == "direct":
+        py_arg = state
+    elif location == "frozen_dataclass":
+        py_arg = FrozenParent(state)
+    else:
+        py_arg = DataOriented(state)
 
-
-@test_utils.test()
-def test_runtime_nested_func_calls_and_pruning() -> None:
-    """Read updated nested dataclass scalars through inlined calls that leave an array member unused."""
-
-    @dataclass
-    class Inner:
-        value: object
-        unused: object
-
-    @dataclass(frozen=True)
-    class Outer:
-        inner: object
-
-    @qd.func
-    def read(inner: qd.RuntimeTyped):
-        return inner.value
-
-    @qd.func
-    def forward(outer: qd.RuntimeTyped):
-        return read(inner=outer.inner) + read(outer.inner)
-
-    @qd.kernel
-    def run(outer: qd.RuntimeTyped) -> qd.f32:
-        return forward(outer)
-
-    inner = Inner(1.25, qd.ndarray(qd.i32, shape=1))
-    outer = Outer(inner)
-    assert run(outer) == 2.5
-    inner.value = 3.5
-    assert run(outer) == 7
-    inner.value = 4
-    assert run(outer) == 8
+    for value, expected_compiled_variants in ((3, 1), (8, 1), (2.5, 2), (7, 2)):
+        state.value = value
+        assert run(py_arg) == value * 2
+        assert len(run._primal._materialized_kernels) == expected_compiled_variants
 
 
 @test_utils.test()
@@ -443,38 +451,3 @@ def test_runtime_subclass_fields_visible_through_base_annotation() -> None:
         return read(state)
 
     assert run(Derived(2, 3.5, [1, 2])) == 5.5
-
-
-@test_utils.test()
-def test_runtime_frozen_wrapper_and_nested_scalar_changes() -> None:
-    """Read mutable child scalars beneath a frozen dataclass and specialize again only when their type changes."""
-
-    @dataclass
-    class Inner:
-        increment: object
-
-    @dataclass(frozen=True)
-    class State:
-        array: object
-        inner: object
-
-    @qd.kernel
-    def read(state: qd.RuntimeTyped) -> qd.f32:
-        return state.array[0] + state.inner.increment
-
-    array = qd.ndarray(qd.f32, shape=1)
-    array[0] = 2
-    wrapped = qd.Tensor(array)
-    inner = Inner(1.5)
-    state = State(wrapped, inner)
-    assert read(state) == 3.5
-    compiled = len(read._primal._materialized_kernels)
-    inner.increment = 2.5
-    assert read(state) == 4.5
-    assert len(read._primal._materialized_kernels) == compiled
-    inner.increment = 3
-    assert read(state) == 5
-    assert len(read._primal._materialized_kernels) == compiled + 1
-    inner.increment = 1.5
-    assert read(state) == 3.5
-    assert len(read._primal._materialized_kernels) == compiled + 1

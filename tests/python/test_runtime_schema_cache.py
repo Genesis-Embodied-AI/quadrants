@@ -482,56 +482,6 @@ def test_unchanged_dataclasses_reuse_schema(frozen: bool) -> None:
     assert next_schema is schema
 
 
-@test_utils.test(arch=qd.cpu)
-def test_mutable_dataclass_type_changes_select_matching_schema() -> None:
-    """It checks that **a mutable scalar's type selects the matching schema, including reuse when its original type
-    returns**.
-
-    A data-oriented argument holds the dataclass, and the kernel reads its `value` member. The calls follow this
-    sequence:
-
-    ```python
-    state.value = 3
-    state.value = 4.5
-    state.value = 7
-    ```
-
-    There is a kernel call after each assignment.
-
-    - The results must be `3`, `4.5`, and `7`.
-    - The float call must use a different schema from the first integer call.
-    - The final integer call must reuse the original integer schema object.
-
-    **It checks schema selection and numerical results, not how many compiled kernel variants were created.**
-    """
-
-    @dataclass
-    class State:
-        value: object
-
-    @qd.data_oriented
-    class Container:
-        def __init__(self, state: State) -> None:
-            self.state = state
-
-    @qd.kernel
-    def read(container: qd.Template) -> qd.f32:
-        return container.state.value
-
-    state = State(3)
-    container = Container(state)
-    assert read(container) == 3
-    [(_, _, integer_schema)] = read._primal._current_launch.outer_dataclass_schemas_in_data_oriented_args
-    state.value = 4.5
-    assert read(container) == 4.5
-    [(_, _, float_schema)] = read._primal._current_launch.outer_dataclass_schemas_in_data_oriented_args
-    assert float_schema is not integer_schema
-    state.value = 7
-    assert read(container) == 7
-    [(_, _, restored_schema)] = read._primal._current_launch.outer_dataclass_schemas_in_data_oriented_args
-    assert restored_schema is integer_schema
-
-
 @pytest.mark.parametrize("frozen", [False, True])
 @test_utils.test(arch=qd.cpu)
 def test_frozen_dataclasses_skip_repeated_member_type_inference(frozen: bool, monkeypatch: pytest.MonkeyPatch) -> None:
