@@ -434,6 +434,10 @@
 <h2>Numeric defaults<a class="headerlink" href="#numeric-defaults" title="Link to this heading">#</a></h2>
 <p>Choose the default floating-point and integer types with <code class="docutils literal notranslate"><span class="pre">qd.init(default_fp=qd.f64,</span> <span class="pre">default_ip=qd.i64)</span></code>. Assigning runtime <code class="docutils literal notranslate"><span class="pre">default_fp</span></code> or <code class="docutils literal notranslate"><span class="pre">default_ip</span></code>, or calling their internal setters, after initialization raises an error. To change them, call <code class="docutils literal notranslate"><span class="pre">qd.init(...)</span></code> again; this resets the runtime and invalidates existing allocations and compiled kernels.</p>
 </section>
+<section id="optimization-level">
+<h2>Optimization level<a class="headerlink" href="#optimization-level" title="Link to this heading">#</a></h2>
+<p>Automatic differentiation and <code class="docutils literal notranslate"><span class="pre">qd.block_local()</span></code> require <code class="docutils literal notranslate"><span class="pre">opt_level</span> <span class="pre">&gt;=</span> <span class="pre">1</span></code>, which the default <code class="docutils literal notranslate"><span class="pre">qd.init()</span></code> already provides. If you initialize with a lower level, using either feature raises an error. Select <code class="docutils literal notranslate"><span class="pre">qd.init(opt_level=1)</span></code> to enable them.</p>
+</section>
 <section id="caching">
 <h2>Caching<a class="headerlink" href="#caching" title="Link to this heading">#</a></h2>
 <section id="offline-cache">
@@ -1141,6 +1145,7 @@
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#numeric-defaults">Numeric defaults</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#optimization-level">Optimization level</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#caching">Caching</a><ul class="nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#offline-cache"><code class="docutils literal notranslate"><span class="pre">offline_cache</span></code></a></li>
 </ul>
