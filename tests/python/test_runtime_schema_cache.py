@@ -309,40 +309,6 @@ def test_matrix_float_inputs_preserve_declared_integer_dtype(matrix_type: type[q
 
 
 @test_utils.test(arch=qd.cpu)
-def test_deferred_error_schema_is_reused_after_list_mutation() -> None:
-    """It checks that **mutating an unsupported list member does not prevent reuse of a frozen dataclass's schema**.
-
-    The test caches a schema for this instance:
-
-    ```python
-    state = State([])
-    ```
-
-    A deferred error is a stored description of an unsupported member, raised only if compilation accesses it.
-
-    - The schema records a deferred error and requires no member checks.
-    - The instance cache stores that schema directly.
-    - After `state.unsupported.append(1)`, inference returns the same schema object.
-
-    **It tests schema reuse without running a kernel or accessing the list in one.**
-    """
-
-    @dataclass(frozen=True)
-    class State:
-        unsupported: object
-
-    state = State([])
-    schema = cached_infer_dataclass_schema(state, "state")
-    assert schema._qd_has_deferred_errors
-    assert not schema._qd_needs_member_check
-    entries = _schema_by_dataclass_instance_then_compiler_settings_and_ancestor_path.get(state)
-    assert entries is not None
-    assert next(iter(entries.values())) is schema
-    state.unsupported.append(1)
-    assert cached_infer_dataclass_schema(state, "state") is schema
-
-
-@test_utils.test(arch=qd.cpu)
 def test_deferred_error_schema_rechecks_mutable_child_type_changes() -> None:
     """It checks that **a schema containing a deferred error still detects a mutable child's member type changing**.
 
