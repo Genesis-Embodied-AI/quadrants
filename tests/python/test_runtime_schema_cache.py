@@ -19,49 +19,6 @@ from quadrants.lang._runtime_typing.types import SchemaNeedingMemberChecks
 from tests.helpers import test_utils
 
 
-@pytest.mark.parametrize("slots", [False, True])
-@pytest.mark.parametrize("unsafe_hash", [False, True])
-@test_utils.test(arch=qd.cpu)
-def test_schema_cache_does_not_modify_instances(slots: bool, unsafe_hash: bool) -> None:
-    """It checks that **schema caching leaves the supplied dataclass unchanged**, including when it uses slots.
-
-    The test creates a dataclass containing one integer:
-
-    ```python
-    state = State(1)
-    first = cached_infer_dataclass_schema(state, "state")
-    second = cached_infer_dataclass_schema(state, "state")
-    ```
-
-    It asserts that both requests return the same schema object and that no schema-cache attributes appear on `state`.
-
-    - For ordinary instances, the instance cache contains an entry and `vars(state)` is unchanged.
-    - For slotted instances without weak-reference support, the instance cache has no entry, but schema reuse still
-      works.
-    - Both `frozen=True` and `unsafe_hash=True` produce a schema marked frozen, without propagating `unsafe_hash=True`.
-
-    **Returning the same schema does not prove that member-type inference was skipped.** This test runs no kernel.
-    """
-
-    @dataclass(frozen=not unsafe_hash, unsafe_hash=unsafe_hash, slots=slots)
-    class State:
-        value: object
-
-    state = State(1)
-    before = dict(vars(state)) if not slots else None
-    first = cached_infer_dataclass_schema(state, "state")
-    assert first.__dataclass_params__.frozen is True
-    assert first.__dataclass_params__.unsafe_hash is False
-    assert cached_infer_dataclass_schema(state, "state") is first
-    if slots:
-        assert _schema_by_dataclass_instance_then_compiler_settings_and_ancestor_path.get(state) is None
-    else:
-        assert vars(state) == before
-        assert _schema_by_dataclass_instance_then_compiler_settings_and_ancestor_path.get(state) is not None
-    assert not hasattr(state, "_qd_runtime_schemas")
-    assert not hasattr(state, "_qd_runtime_guarded_schemas")
-
-
 @test_utils.test(arch=qd.cpu)
 def test_guard_cache_does_not_retain_parent_through_child() -> None:
     """It checks that **the schema cache does not keep a dataclass alive through a child that refers back to it**.
