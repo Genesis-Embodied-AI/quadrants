@@ -239,10 +239,34 @@ def test_array_members_do_not_need_schema_checks(backend: str) -> None:
     assert [name for name, _ in entry.member_guards] == ["other"]
 
 
+@pytest.mark.parametrize("matrix_type", [qd.Matrix, qd.Vector], ids=["matrix", "vector"])
 @test_utils.test(arch=qd.cpu)
-def test_matrix_schema_uses_recorded_dtype(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Check that Matrix schemas use the recorded dtype without reading values, and only mutable dataclass siblings
-    need member checks.
+def test_matrix_value_changes_preserve_dtype_and_cached_schema(
+    matrix_type: type[qd.Matrix], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Check that changing Matrix or Vector values preserves the inferred dtype and reuses the same cached schema."""
+
+    @dataclass(frozen=True)
+    class State:
+        matrix: object
+
+    monkeypatch.setattr(
+        qd.Matrix, "to_numpy", Mock(side_effect=AssertionError("Schema inference must not read matrix values"))
+    )
+    matrix = matrix_type([[1, 2]] if matrix_type is qd.Matrix else [1, 2], dt=qd.i32)
+    state = State(matrix)
+    schema = cached_infer_dataclass_schema(state, "state")
+    assert schema.__dataclass_fields__["matrix"].type.dtype == qd.i32
+    assert not schema._qd_needs_member_check
+    matrix.fill(3)
+    assert cached_infer_dataclass_schema(state, "state") is schema
+
+
+@pytest.mark.parametrize("matrix_type", [qd.Matrix, qd.Vector], ids=["matrix", "vector"])
+@test_utils.test(arch=qd.cpu)
+def test_schema_member_checks_only_include_mutable_dataclass_sibling(matrix_type: type[qd.Matrix]) -> None:
+    """Check that a cached schema's member checks include the mutable dataclass sibling but exclude the Matrix or
+    Vector member.
     """
 
     @dataclass
@@ -254,25 +278,14 @@ def test_matrix_schema_uses_recorded_dtype(monkeypatch: pytest.MonkeyPatch) -> N
         matrix: object
         other: object
 
-    def reject_numpy_conversion(self: qd.Matrix) -> None:
-        raise AssertionError("Schema inference must not read matrix values")
-
-    monkeypatch.setattr(qd.Matrix, "to_numpy", reject_numpy_conversion)
-    for matrix in (qd.Matrix([[1, 2]], dt=qd.i32), qd.Vector([1, 2], dt=qd.i32)):
-        state = State(matrix, None)
-        schema = cached_infer_dataclass_schema(state, "state")
-        assert schema.__dataclass_fields__["matrix"].type.dtype == qd.i32
-        assert not schema._qd_needs_member_check
-        matrix.fill(3)
-        assert cached_infer_dataclass_schema(state, "state") is schema
-
-        guarded = State(matrix, Mutable(1))
-        cached_infer_dataclass_schema(guarded, "state")
-        entries = _schema_by_dataclass_instance_then_compiler_settings_and_ancestor_path.get(guarded)
-        assert entries is not None
-        entry = next(iter(entries.values()))
-        assert isinstance(entry, SchemaNeedingMemberChecks)
-        assert [name for name, _ in entry.member_guards] == ["other"]
+    matrix = matrix_type([[1, 2]] if matrix_type is qd.Matrix else [1, 2], dt=qd.i32)
+    state = State(matrix, Mutable(1))
+    cached_infer_dataclass_schema(state, "state")
+    entries = _schema_by_dataclass_instance_then_compiler_settings_and_ancestor_path.get(state)
+    assert entries is not None
+    entry = next(iter(entries.values()))
+    assert isinstance(entry, SchemaNeedingMemberChecks)
+    assert [name for name, _ in entry.member_guards] == ["other"]
 
 
 @test_utils.test(arch=qd.cpu)
