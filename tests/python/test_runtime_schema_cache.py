@@ -309,25 +309,57 @@ def test_matrix_float_inputs_preserve_declared_integer_dtype(matrix_type: type[q
 
 
 @test_utils.test(arch=qd.cpu)
-def test_deferred_error_schemas_are_cached() -> None:
-    """It checks that **an unsupported member does not prevent schema reuse**, while mutable children still receive the
-    checks they need.
+def test_deferred_error_schema_is_reused_after_list_mutation() -> None:
+    """It checks that **mutating an unsupported list member does not prevent reuse of a frozen dataclass's schema**.
 
-    The test uses two frozen dataclasses:
+    The test caches a schema for this instance:
 
     ```python
-    state = State([], None)
-    child = Mutable([])
-    guarded = State([], child)
+    state = State([])
     ```
 
-    A deferred error is a stored description of an unsupported member, raised only if compilation accesses that member.
+    A deferred error is a stored description of an unsupported member, raised only if compilation accesses it.
 
-    - For `state`, the cache stores the schema directly. Appending to the unsupported list still returns that schema.
-    - For `guarded`, the cache stores a schema with checks for `"other"`, the mutable child.
-    - Changing `child.value` from a list to an integer causes inference to return a different schema.
+    - The schema records a deferred error and requires no member checks.
+    - The instance cache stores that schema directly.
+    - After `state.unsupported.append(1)`, inference returns the same schema object.
 
-    **It checks caching and type-change detection without running a kernel or accessing the unsupported list in one.**
+    **It tests schema reuse without running a kernel or accessing the list in one.**
+    """
+
+    @dataclass(frozen=True)
+    class State:
+        unsupported: object
+
+    state = State([])
+    schema = cached_infer_dataclass_schema(state, "state")
+    assert schema._qd_has_deferred_errors
+    assert not schema._qd_needs_member_check
+    entries = _schema_by_dataclass_instance_then_compiler_settings_and_ancestor_path.get(state)
+    assert entries is not None
+    assert next(iter(entries.values())) is schema
+    state.unsupported.append(1)
+    assert cached_infer_dataclass_schema(state, "state") is schema
+
+
+@test_utils.test(arch=qd.cpu)
+def test_deferred_error_schema_rechecks_mutable_child_type_changes() -> None:
+    """It checks that **a schema containing a deferred error still detects a mutable child's member type changing**.
+
+    A deferred error describes an unsupported member without immediately raising. The test starts with:
+
+    ```python
+    child = Mutable([])
+    state = State([], child)
+    ```
+
+    `State` is frozen, but `child.value` can be reassigned. The test caches the schema, changes `child.value` from a
+    list to an integer, and infers the schema again.
+
+    - The cached member-check list must contain only `"other"`, the mutable child.
+    - After the type change, inference must return a different schema object.
+
+    **It tests detection of the type change, not a compiled kernel's result.** The unsupported sibling remains a list.
     """
 
     @dataclass
@@ -339,26 +371,16 @@ def test_deferred_error_schemas_are_cached() -> None:
         unsupported: object
         other: object
 
-    state = State([], None)
-    schema = cached_infer_dataclass_schema(state, "state")
-    assert schema._qd_has_deferred_errors
-    assert not schema._qd_needs_member_check
-    entries = _schema_by_dataclass_instance_then_compiler_settings_and_ancestor_path.get(state)
-    assert entries is not None
-    assert next(iter(entries.values())) is schema
-    state.unsupported.append(1)
-    assert cached_infer_dataclass_schema(state, "state") is schema
-
     child = Mutable([])
-    guarded = State([], child)
-    first = cached_infer_dataclass_schema(guarded, "guarded")
-    entries = _schema_by_dataclass_instance_then_compiler_settings_and_ancestor_path.get(guarded)
+    state = State([], child)
+    first = cached_infer_dataclass_schema(state, "state")
+    entries = _schema_by_dataclass_instance_then_compiler_settings_and_ancestor_path.get(state)
     assert entries is not None
     entry = next(iter(entries.values()))
     assert isinstance(entry, SchemaNeedingMemberChecks)
     assert [name for name, _ in entry.member_guards] == ["other"]
     child.value = 1
-    assert cached_infer_dataclass_schema(guarded, "guarded") is not first
+    assert cached_infer_dataclass_schema(state, "state") is not first
 
 
 @test_utils.test()
