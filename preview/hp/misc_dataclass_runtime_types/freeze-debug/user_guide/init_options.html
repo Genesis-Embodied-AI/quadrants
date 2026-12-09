@@ -436,7 +436,7 @@
 </section>
 <section id="optimization-level">
 <h2>Optimization level<a class="headerlink" href="#optimization-level" title="Link to this heading">#</a></h2>
-<p>Automatic differentiation and <code class="docutils literal notranslate"><span class="pre">qd.block_local()</span></code> require <code class="docutils literal notranslate"><span class="pre">opt_level</span> <span class="pre">&gt;=</span> <span class="pre">1</span></code>, which the default <code class="docutils literal notranslate"><span class="pre">qd.init()</span></code> already provides. If you initialize with a lower level, using either feature raises an error. Select <code class="docutils literal notranslate"><span class="pre">qd.init(opt_level=1)</span></code> to enable them.</p>
+<p>Automatic differentiation and <code class="docutils literal notranslate"><span class="pre">qd.block_local()</span></code> (which asks the compiler to cache field values in memory shared by threads in a GPU block) require <code class="docutils literal notranslate"><span class="pre">opt_level</span> <span class="pre">&gt;=</span> <span class="pre">1</span></code>, which the default <code class="docutils literal notranslate"><span class="pre">qd.init()</span></code> already provides. If you initialize with a lower level, using either feature raises an error. Select <code class="docutils literal notranslate"><span class="pre">qd.init(opt_level=1)</span></code> to enable them.</p>
 </section>
 <section id="caching">
 <h2>Caching<a class="headerlink" href="#caching" title="Link to this heading">#</a></h2>
