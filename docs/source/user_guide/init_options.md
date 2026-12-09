@@ -86,6 +86,8 @@ See [Debug mode](./debug.md) for runnable examples and a typical develop / bench
 
 ### `debug`
 
+Set debug mode through `qd.init(debug=...)`. Changing it after initialization is unsupported; call `qd.init()` again to change it, which resets the runtime.
+
 Default `False`. Turns on every available correctness check. Use while iterating on a kernel that produces wrong numerics; turn off for benchmarks and production.
 
 Enables:
