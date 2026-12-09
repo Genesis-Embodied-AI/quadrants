@@ -13,7 +13,10 @@ from tests.helpers import test_utils
 @pytest.mark.parametrize("bound", [False, True])
 @test_utils.test()
 def test_runtime_dataclass_default_requires_explicit_argument(annotation_kind: str, bound: bool) -> None:
-    """Check that omitting a dataclass argument with an instance default raises in functions and methods."""
+    """Check that qd.func dataclass arguments must be passed explicitly rather than taken from instance defaults.
+
+    This applies to functions and bound methods, regardless of whether the annotation describes a dataclass or scalar.
+    """
 
     @dataclass
     class State:
@@ -48,7 +51,10 @@ def test_runtime_dataclass_default_requires_explicit_argument(annotation_kind: s
 @pytest.mark.parametrize("annotation_kind", ["marker", "concrete"])
 @test_utils.test(arch=qd.cpu)
 def test_dataclass_annotation_rejects_none_default(annotation_kind: str) -> None:
-    """Check that omitting a qd.func dataclass argument raises an error when its default is None."""
+    """Check that a parameter requiring a dataclass rejects None even when it comes from an omitted default argument.
+
+    Both qd.RuntimeTyped and concrete dataclass annotations require an arriving dataclass instance.
+    """
 
     @dataclass
     class State:
@@ -88,7 +94,7 @@ def test_dataclass_annotation_rejects_none_default(annotation_kind: str) -> None
 def test_dataclass_scalar_updates_select_and_reuse_compiled_kernels(
     location: str, in_func: bool, annotation_kind: str, template_primitives: bool
 ) -> None:
-    """Check that scalar updates produce current results and reuse compiled kernels whenever the scalar type matches.
+    """Check that scalar updates use current values and select or reuse compiled variants according to runtime types.
 
     The same mutable dataclass is passed directly, beneath a frozen dataclass, or beneath a data-oriented argument.
     Selected cases read it through nested qd.func calls, using both positional and keyword arguments. Conflicting
@@ -161,7 +167,10 @@ def test_dataclass_scalar_updates_select_and_reuse_compiled_kernels(
 
 @test_utils.test()
 def test_runtime_unrelated_dataclass_classes() -> None:
-    """Accept instances of unrelated dataclass classes, including a slotted class, in the same kernel."""
+    """Check that one runtime-typed kernel parameter accepts unrelated dataclass classes and reads their values.
+
+    This includes a slotted dataclass and a later call using the first class again.
+    """
 
     @dataclass
     class First:
@@ -182,7 +191,10 @@ def test_runtime_unrelated_dataclass_classes() -> None:
 
 @test_utils.test()
 def test_runtime_array_dtype_and_rank_changes() -> None:
-    """Read the current array after a mutable dataclass member is replaced with arrays of different dtype and rank."""
+    """Check that replacing a dataclass array member makes the kernel write correctly using the new dtype and rank.
+
+    Switching back to the original array must also write correctly.
+    """
 
     @dataclass
     class State:
@@ -208,7 +220,10 @@ def test_runtime_array_dtype_and_rank_changes() -> None:
 
 @test_utils.test()
 def test_runtime_external_array_and_field() -> None:
-    """Write to NumPy arrays and Quadrants Fields stored as dataclass members using the same kernel."""
+    """Check that runtime typing binds dataclass members to their actual NumPy array or Quadrants Field storage.
+
+    Writes through the same kernel must update the supplied storage in both cases.
+    """
 
     @dataclass
     class State:
@@ -228,7 +243,10 @@ def test_runtime_external_array_and_field() -> None:
 
 @test_utils.test()
 def test_runtime_final_through_nested_func() -> None:
-    """Use a nested dataclass Final member to select a static branch inside an inlined function."""
+    """Check that a nested Final member selects the correct static branch through qd.func alongside ordinary scalars.
+
+    Different Final values must select different branches, and the selected branch must use the supplied scalar value.
+    """
 
     @dataclass(frozen=True)
     class Config:
@@ -257,7 +275,10 @@ def test_runtime_final_through_nested_func() -> None:
 
 @test_utils.test(require=qd.extension.data64, default_ip=qd.i64, default_fp=qd.f64)
 def test_runtime_scalar_precision() -> None:
-    """Preserve Python and NumPy scalar precision despite a conflicting member annotation."""
+    """Check that runtime typing preserves Python and NumPy scalar precision despite conflicting member annotations.
+
+    With 64-bit numeric defaults, an i32 annotation must not truncate large integers or high-precision floats.
+    """
 
     @dataclass
     class State:
@@ -280,7 +301,10 @@ def test_runtime_scalar_precision() -> None:
 @pytest.mark.parametrize("annotation_kind", ["marker", "concrete"])
 @test_utils.test()
 def test_runtime_bad_inputs(annotation_kind: str) -> None:
-    """Reject non-dataclass arguments, accessed unsupported members, and cycles while accepting valid dataclasses."""
+    """Check that runtime dataclass arguments reject non-dataclasses, accessed unsupported members, and cycles.
+
+    Both qd.RuntimeTyped and concrete dataclass annotations enforce these restrictions and accept valid instances.
+    """
 
     @dataclass
     class State:
@@ -315,7 +339,10 @@ def test_runtime_bad_inputs(annotation_kind: str) -> None:
 
 @test_utils.test(require=qd.extension.data64)
 def test_runtime_matrix_and_quadrants_struct_members() -> None:
-    """Read vector and Quadrants struct members, including a struct returned from another kernel."""
+    """Check that runtime typing reads Vector and Quadrants Struct members using their actual types and precision.
+
+    This must also work when the Struct member is replaced with a value returned by another kernel.
+    """
 
     @qd.dataclass
     class Pair:
@@ -344,7 +371,7 @@ def test_runtime_matrix_and_quadrants_struct_members() -> None:
 
 @test_utils.test()
 def test_runtime_bool_members() -> None:
-    """Read Python and NumPy boolean dataclass members as runtime values."""
+    """Check that runtime typing preserves true and false values for both Python and NumPy boolean dataclass members."""
 
     @dataclass
     class State:
@@ -360,7 +387,10 @@ def test_runtime_bool_members() -> None:
 
 @test_utils.test()
 def test_runtime_unresolved_member_annotations() -> None:
-    """Read nested dataclass members without resolving their string annotations."""
+    """Check that nested dataclass member types come from arriving values without requiring resolvable annotations.
+
+    String annotations naming unavailable types must not prevent the kernel from reading the actual member value.
+    """
 
     @dataclass
     class Inner:
@@ -379,7 +409,10 @@ def test_runtime_unresolved_member_annotations() -> None:
 
 @test_utils.test()
 def test_runtime_optional_member() -> None:
-    """Handle a member changing between None and an ndarray in both a kernel and an inlined function."""
+    """Check that static None comparisons select the correct branch for the current dataclass member value.
+
+    Both direct kernel access and qd.func access must handle the sequence None, array, then None again.
+    """
 
     @dataclass
     class State:
@@ -410,7 +443,10 @@ def test_runtime_optional_member() -> None:
 
 @test_utils.test()
 def test_runtime_dataclass_then_scalar_restores_annotation() -> None:
-    """Use the declared scalar annotation again after the same parameter receives a dataclass."""
+    """Check that runtime dataclass inference preserves declared scalar handling on later calls to the same kernel.
+
+    The parameter alternates between scalars and dataclasses, using the appropriate handling on each call.
+    """
 
     @dataclass
     class State:
@@ -431,7 +467,10 @@ def test_runtime_dataclass_then_scalar_restores_annotation() -> None:
 
 @test_utils.test()
 def test_runtime_subclass_fields_visible_through_base_annotation() -> None:
-    """Check that base-annotated kernels and functions read subclass fields while ignoring an unused Final list."""
+    """Check that base-annotated kernels and qd.func calls can read fields supplied by the actual dataclass subclass.
+
+    The subclass field uses its arriving type despite a conflicting annotation; an unsupported Final list stays unused.
+    """
 
     @dataclass(frozen=True)
     class Base:
