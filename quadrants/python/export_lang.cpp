@@ -22,7 +22,6 @@
 #include "quadrants/analysis/ir_keyed_cache_util.h"
 #include "quadrants/program/matrix.h"
 #include "quadrants/python/export.h"
-#include "quadrants/python/compile_config_binding.h"
 #include "quadrants/math/svd.h"
 #include "quadrants/system/timeline.h"
 #include "quadrants/python/snode_registry.h"
@@ -169,215 +168,192 @@ void export_lang(nb::module_ &m) {
       .value("PER_WORKER", CPUWorkScheduling::PER_WORKER)
       .value("FIXED_SIZE", CPUWorkScheduling::FIXED_SIZE);
 
-  CompileConfigBinding(m)
-      .def_option(
-          "arch", &CompileConfig::arch,
-          "Target backend the kernels run on (e.g. qd.cpu, qd.cuda, qd.vulkan, qd.metal). Defaults to qd.cpu when "
-          "arch is not specified. Also settable via the QD_ARCH environment variable; if both are set, this "
-          "argument takes precedence and a warning is logged.")
-      .def_option(
-          "opt_level", &CompileConfig::opt_level,
-          "Quadrants IR optimization level. At 0, IR-level optimizations such as common-subexpression elimination "
-          "are disabled; any value above 0 enables them. This is not an LLVM -O level.")
-      .def_option("raise_on_templated_floats", &CompileConfig::raise_on_templated_floats,
-                  "Raise an error instead of silently specializing a kernel on a Python float it reads as a templated "
-                  "argument or a captured global variable (each distinct value would otherwise force its own compile).")
-      .def_option(
-          "print_ir", &CompileConfig::print_ir,
-          "Trace each kernel's IR through compilation by printing it at labeled checkpoints across the pipeline "
-          "(for debugging the compiler), rather than as a single dump at the end. Coverage is not exhaustive: some "
-          "passes are not instrumented, so a few intermediate stages are not shown.")
-      .def_option(
-          "print_preprocessed_ir", &CompileConfig::print_preprocessed_ir,
-          "Print each kernel's IR right after frontend preprocessing. Only prints when print_ir is off (print_ir "
-          "already shows the initial IR).")
-      .def_option(
-          "print_ir_dbg_info", &CompileConfig::print_ir_dbg_info,
-          "Include source-line debug info in the print_ir checkpoint output. Has no effect on other IR dumps such "
-          "as print_preprocessed_ir.")
-      .def_option("debug", &CompileConfig::debug,
-                  "Turn on the full suite of correctness checks: field out-of-bounds (implies check_out_of_bound) and "
-                  "runtime assertions. Considerably slower; intended for development.")
-      .def_option(
-          "cfg_optimization", &CompileConfig::cfg_optimization,
-          "Run the control-flow-graph optimization pass that simplifies kernel branches and loops. Disabling it "
-          "speeds up compilation at a small runtime cost. Only runs when advanced_optimization is on and "
-          "opt_level > 0 (both true by default).")
-      .def_option("check_out_of_bound", &CompileConfig::check_out_of_bound,
-                  "Enable the field out-of-bounds check on tensor indexing without turning on the rest of debug mode. "
-                  "Reset to off (with a warning) on backends without assertion support, i.e. Vulkan and Metal.")
-      .def_option(
-          "print_accessor_ir", &CompileConfig::print_accessor_ir,
-          "Also include field accessor kernels in the IR printout. Only has an effect together with print_ir on "
-          "the LLVM backends, which otherwise suppress accessor kernels.")
-      .def_option("print_struct_llvm_ir", &CompileConfig::print_struct_llvm_ir,
-                  "Print the LLVM IR generated for the data-structure (SNode) module.")
-      .def_option("print_kernel_llvm_ir", &CompileConfig::print_kernel_llvm_ir,
-                  "Print the LLVM IR generated for each kernel.")
-      .def_option("print_kernel_llvm_ir_optimized", &CompileConfig::print_kernel_llvm_ir_optimized,
-                  "Print each kernel's LLVM IR after LLVM optimization.")
-      .def_option(
-          "print_kernel_asm", &CompileConfig::print_kernel_asm,
-          "Print the assembly generated for each kernel: native assembly on CPU, PTX (not native SASS) on CUDA.")
-      .def_option("print_kernel_amdgcn", &CompileConfig::print_kernel_amdgcn,
-                  "Print the AMDGCN assembly generated for each kernel (AMD backend).")
-      .def_option(
-          "debug_dump_path", &CompileConfig::debug_dump_path,
-          "Directory for IR dumps written and read via the QD_DUMP_IR, QD_DUMP_CFG, and QD_LOAD_IR environment "
-          "variables. The print_* options ignore this path: the IR-printing ones (e.g. print_ir) go to stdout, "
-          "while the LLVM-IR and assembly ones (e.g. print_kernel_llvm_ir, print_kernel_asm) write files in the "
-          "current working directory.")
-      .def_option("move_loop_invariant_outside_if", &CompileConfig::move_loop_invariant_outside_if,
-                  "Hoist loop-invariant computations out of conditional branches. Runs only within the "
-                  "advanced_optimization pipeline.")
-      .def_option("cache_loop_invariant_global_vars", &CompileConfig::cache_loop_invariant_global_vars,
-                  "Cache loop-invariant global loads into locals inside loops.")
-      .def_option("cpu_fixed_block_dim", &CompileConfig::cpu_fixed_block_dim,
-                  "Iterations per task in CPUWorkScheduling.FIXED_SIZE mode (must be >= 1, default 32). "
-                  "Overridden by qd.loop_config(block_dim=...). Does not set range-loop block size in PER_WORKER mode. "
-                  "Does not affect GPU loops.")
-      .def_option("default_gpu_block_dim", &CompileConfig::default_gpu_block_dim, "Default GPU thread-block size.")
-      .def_option(
-          "saturating_grid_dim", &CompileConfig::saturating_grid_dim,
-          "Target GPU grid size (number of blocks) on the CUDA/AMDGPU backends; 0 lets Quadrants pick based on "
-          "occupancy. It is an upper bound rather than a guarantee: reverse-mode kernels that carry an autodiff "
-          "stack launch with a smaller grid, capped so the concurrent thread count stays within 65536. "
-          "Vulkan/Metal compute their dispatch grid automatically and ignore this.")
-      .def_option(
-          "max_block_dim", &CompileConfig::max_block_dim,
-          "Intended as an upper bound on GPU block size, but currently limits only the block size of internal "
-          "list-generation kernels; ordinary range-for/struct-for launches use default_gpu_block_dim instead. 0 "
-          "means no cap.")
-      .def_option("cpu_max_num_threads", &CompileConfig::cpu_max_num_threads,
-                  "Number of worker threads in the shared CPU thread pool. "
-                  "Compilation threads are governed separately by num_compile_threads.")
-      .def_option("cpu_per_worker_min_block_dim", &CompileConfig::cpu_per_worker_min_block_dim,
-                  "Minimum iterations per CPU range-for block (must be >= 1, default 512). Block size is "
-                  "max(ceil((end - begin) / cpu_max_num_threads), cpu_per_worker_min_block_dim). Only used with "
-                  "CPUWorkScheduling.PER_WORKER; the final nonempty block may be smaller. Does not affect GPU loops.")
-      .def_option("random_seed", &CompileConfig::random_seed, "Seed for Quadrants' random-number generation.")
-      .def_option("demote_dense_struct_fors", &CompileConfig::demote_dense_struct_fors,
-                  "Lower dense struct-for loops to ordinary range-for loops. Forced on for the Vulkan/Metal (SPIR-V) "
-                  "backends, where the value you pass is ignored.")
-      .def_option("kernel_profiler", &CompileConfig::kernel_profiler,
-                  "Enable the on-device kernel profiler to collect per-kernel timings. Only the CPU, CUDA, and AMDGPU "
-                  "backends emit the timing hooks; on Vulkan/Metal it produces no per-kernel timings.")
-      .def_option(
-          "timeline", &CompileConfig::timeline,
-          "Record a chrome-tracing timeline of GPU kernel execution, sourced from the CUDA/AMDGPU kernel profiler "
-          "(so kernel_profiler must be enabled). Compilation is not recorded.")
-      .def_option("default_fp", &CompileConfig::default_fp,
-                  "Default floating-point type for fields and kernels (e.g. qd.f32).")
-      .def_option("default_ip", &CompileConfig::default_ip,
-                  "Default signed-integer type for fields and kernels (e.g. qd.i32).")
-      .def_option("default_up", &CompileConfig::default_up,
-                  "Default unsigned-integer type for fields and kernels (e.g. qd.u32).")
-      .def_option(
-          "device_memory_GB", &CompileConfig::device_memory_GB,
-          "Amount of GPU memory, in gigabytes, to preallocate. Used on the fallback allocator path, and on "
-          "pool-supporting CUDA/AMDGPU drivers when the program uses sparse (non-dense) fields; for an all-dense "
-          "program on a pool driver it is ignored (allocation is on demand).")
-      .def_option(
-          "device_memory_fraction", &CompileConfig::device_memory_fraction,
-          "Fraction of total GPU memory to preallocate (overrides device_memory_GB when greater than 0). Same "
-          "applicability as device_memory_GB: the fallback allocator path, plus pool-supporting drivers when the "
-          "program uses sparse (non-dense) fields.")
-      .def_option("fast_math", &CompileConfig::fast_math,
-                  "Allow IEEE-relaxed floating-point optimizations (e.g. fused multiply-add). Faster, but drops strict "
-                  "NaN/inf/signed-zero guarantees.")
-      .def_option("advanced_optimization", &CompileConfig::advanced_optimization,
-                  "Run the full advanced optimization pass pipeline.")
-      .def_option("ad_stack_experimental_enabled", &CompileConfig::ad_stack_experimental_enabled,
-                  "Enable the reverse-mode autodiff pipeline for kernels with runtime-bounded loops (the adstack).")
-      .def_option(
-          "ad_stack_size", &CompileConfig::ad_stack_size,
-          "Force autodiff stacks to exactly this many slots. 0 lets the launch-time sizer choose automatically. "
-          "No effect unless ad_stack_experimental_enabled is on.")
-      .def_option(
-          "ad_stack_sparse_threshold_bytes", &CompileConfig::ad_stack_sparse_threshold_bytes,
-          "Byte cutoff below which the sparse adstack sizing path is skipped in favor of eager heap allocation. "
-          "No effect unless ad_stack_experimental_enabled is on.")
-      .def_option("flatten_if", &CompileConfig::flatten_if,
-                  "Flatten simple if statements into predicated (branchless) form.")
-      .def_option(
-          "make_thread_local", &CompileConfig::make_thread_local,
-          "Enable the thread-local optimization for reductions. Honored on the LLVM backends (CPU, CUDA, AMDGPU) "
-          "only; the Vulkan/Metal (SPIR-V) path forces it off.")
-      .def_option(
-          "make_block_local", &CompileConfig::make_block_local,
-          "Enable the block-local optimization, which stages spatially-local field accesses through GPU shared "
-          "memory. CUDA only (the required BLS extension is CUDA-only). Mesh attribute localization is a separate "
-          "pass controlled by make_mesh_block_local.")
-      .def_option("detect_read_only", &CompileConfig::detect_read_only,
-                  "Detect read-only field accesses to enable further optimization.")
-      .def_option("real_matrix_scalarize", &CompileConfig::real_matrix_scalarize,
-                  "Scalarize matrix/vector operations into per-component scalar ops.")
-      .def_option("force_scalarize_matrix", &CompileConfig::force_scalarize_matrix,
-                  "Always scalarize matrices, even where vectorized code would be legal.")
-      .def_option(
-          "half2_vectorization", &CompileConfig::half2_vectorization,
-          "Vectorize pairs of float16 operations into half2 ops. CUDA only, and only when real_matrix_scalarize "
-          "is also enabled.")
-      .def_option("cpu_work_scheduling", &CompileConfig::cpu_work_scheduling,
-                  "CPU range-loop scheduling: CPUWorkScheduling.PER_WORKER (default) creates one task per configured "
-                  "worker; CPUWorkScheduling.FIXED_SIZE groups iterations into fixed-size tasks.")
-      .def_option("quant_opt_store_fusion", &CompileConfig::quant_opt_store_fusion,
-                  "Fuse consecutive stores to quantized (bit-packed) fields.")
-      .def_option("quant_opt_atomic_demotion", &CompileConfig::quant_opt_atomic_demotion,
-                  "Demote atomics to plain read-modify-write on quantized fields when safe.")
-      .def_option(
-          "make_mesh_block_local", &CompileConfig::make_mesh_block_local,
-          "Enable the block-local optimization for MeshQuadrants attributes. CUDA only (the pass runs only when "
-          "arch is CUDA).")
-      .def_option("mesh_localize_to_end_mapping", &CompileConfig::mesh_localize_to_end_mapping,
-                  "Cache mesh relation to-end mappings in block-local memory. Only used by the CUDA-only "
-                  "make_mesh_block_local pass.")
-      .def_option("mesh_localize_from_end_mapping", &CompileConfig::mesh_localize_from_end_mapping,
-                  "Cache mesh relation from-end mappings in block-local memory. Only used by the CUDA-only "
-                  "make_mesh_block_local pass.")
-      .def_option("optimize_mesh_reordered_mapping", &CompileConfig::optimize_mesh_reordered_mapping,
-                  "Optimize element access through reordered mesh index mappings.")
-      .def_option(
-          "mesh_localize_all_attr_mappings", &CompileConfig::mesh_localize_all_attr_mappings,
-          "Localize all mesh attribute mappings, not just the ones detected as beneficial. Used by the CUDA-only "
-          "make_mesh_block_local pass, and ignored when experimental_auto_mesh_local is enabled.")
-      .def_option("demote_no_access_mesh_fors", &CompileConfig::demote_no_access_mesh_fors,
-                  "Demote mesh-for loops that never access mesh attributes to range-fors.")
-      .def_option("experimental_auto_mesh_local", &CompileConfig::experimental_auto_mesh_local,
-                  "Enable the experimental automatic mesh-local optimization. CUDA only.")
-      .def_option("auto_mesh_local_default_occupacy", &CompileConfig::auto_mesh_local_default_occupacy,
-                  "Target occupancy used by the automatic mesh-local optimization. Only used on CUDA when "
-                  "experimental_auto_mesh_local is enabled.")
-      .def_option("offline_cache", &CompileConfig::offline_cache,
-                  "Whether compiled-kernel caches persist on disk and are reused across separate Python processes.")
-      .def_option("offline_cache_file_path", &CompileConfig::offline_cache_file_path,
-                  "Directory that holds the on-disk compilation cache.")
-      .def_option(
-          "offline_cache_cleaning_policy", &CompileConfig::offline_cache_cleaning_policy,
-          "Eviction policy for the compiled-kernel offline cache (\"never\", \"version\", \"lru\", or \"fifo\").")
-      .def_option(
-          "offline_cache_max_size_of_files", &CompileConfig::offline_cache_max_size_of_files,
-          "Maximum total size, in bytes, of the compiled-kernel offline cache before cleaning. This bounds only "
-          "that cache, not the CUDA PTX cache or the source-level fastcache, so the on-disk cache directory can "
-          "grow beyond it.")
-      .def_option("offline_cache_cleaning_factor", &CompileConfig::offline_cache_cleaning_factor,
-                  "Fraction of the compiled-kernel offline cache to evict once it exceeds the size limit. Applied only "
-                  "under the \"lru\" and \"fifo\" cleaning policies; \"version\" does no size-based eviction.")
-      .def_option(
-          "num_compile_threads", &CompileConfig::num_compile_threads,
-          "Number of host threads used to compile kernels on the LLVM backends (CPU, CUDA, AMDGPU); other backends "
-          "ignore it, and it is forced to 1 when print_ir is set.")
-      .def_option("cuda_stack_limit", &CompileConfig::cuda_stack_limit,
-                  "Per-thread CUDA stack size limit in bytes (0 uses the driver default).")
-      .def_option("external_metal_command_queue", &CompileConfig::external_metal_command_queue,
-                  "An MTLCommandQueue pointer (as an integer) to dispatch on instead of creating a new Metal queue. 0 "
-                  "means create a new queue.")
-      .def_option("external_metal_command_queue_is_torch_queue",
-                  &CompileConfig::external_metal_command_queue_is_torch_queue,
-                  "Set True when external_metal_command_queue is PyTorch MPS's own queue, to skip redundant interop "
-                  "synchronization.");
-
-  m.def("_set_default_compile_config", [](const CompileConfig &config) { default_compile_config = config; });
+  nb::class_<CompileConfig>(m, "CompileConfig")
+      .def(nb::init<>())
+      .def_rw("arch", &CompileConfig::arch,
+              "Target backend the kernels run on (e.g. qd.cpu, qd.cuda, qd.vulkan, qd.metal). Defaults to qd.cpu when "
+              "arch is not specified. Also settable via the QD_ARCH environment variable; if both are set, this "
+              "argument takes precedence and a warning is logged.")
+      .def_rw("opt_level", &CompileConfig::opt_level,
+              "Quadrants IR optimization level. At 0, IR-level optimizations such as common-subexpression elimination "
+              "are disabled; any value above 0 enables them. This is not an LLVM -O level.")
+      .def_rw("raise_on_templated_floats", &CompileConfig::raise_on_templated_floats,
+              "Raise an error instead of silently specializing a kernel on a Python float it reads as a templated "
+              "argument or a captured global variable (each distinct value would otherwise force its own compile).")
+      .def_rw("print_ir", &CompileConfig::print_ir,
+              "Trace each kernel's IR through compilation by printing it at labeled checkpoints across the pipeline "
+              "(for debugging the compiler), rather than as a single dump at the end. Coverage is not exhaustive: some "
+              "passes are not instrumented, so a few intermediate stages are not shown.")
+      .def_rw("print_preprocessed_ir", &CompileConfig::print_preprocessed_ir,
+              "Print each kernel's IR right after frontend preprocessing. Only prints when print_ir is off (print_ir "
+              "already shows the initial IR).")
+      .def_rw("print_ir_dbg_info", &CompileConfig::print_ir_dbg_info,
+              "Include source-line debug info in the print_ir checkpoint output. Has no effect on other IR dumps such "
+              "as print_preprocessed_ir.")
+      .def("_freeze_debug", &CompileConfig::freeze_debug)
+      .def_prop_rw(
+          "debug", [](const CompileConfig &config) { return config.debug; }, &CompileConfig::set_debug,
+          "Turn on the full suite of correctness checks: field out-of-bounds (implies check_out_of_bound) and "
+          "runtime assertions. Considerably slower; intended for development.")
+      .def_rw("cfg_optimization", &CompileConfig::cfg_optimization,
+              "Run the control-flow-graph optimization pass that simplifies kernel branches and loops. Disabling it "
+              "speeds up compilation at a small runtime cost. Only runs when advanced_optimization is on and "
+              "opt_level > 0 (both true by default).")
+      .def_rw("check_out_of_bound", &CompileConfig::check_out_of_bound,
+              "Enable the field out-of-bounds check on tensor indexing without turning on the rest of debug mode. "
+              "Reset to off (with a warning) on backends without assertion support, i.e. Vulkan and Metal.")
+      .def_rw("print_accessor_ir", &CompileConfig::print_accessor_ir,
+              "Also include field accessor kernels in the IR printout. Only has an effect together with print_ir on "
+              "the LLVM backends, which otherwise suppress accessor kernels.")
+      .def_rw("print_struct_llvm_ir", &CompileConfig::print_struct_llvm_ir,
+              "Print the LLVM IR generated for the data-structure (SNode) module.")
+      .def_rw("print_kernel_llvm_ir", &CompileConfig::print_kernel_llvm_ir,
+              "Print the LLVM IR generated for each kernel.")
+      .def_rw("print_kernel_llvm_ir_optimized", &CompileConfig::print_kernel_llvm_ir_optimized,
+              "Print each kernel's LLVM IR after LLVM optimization.")
+      .def_rw("print_kernel_asm", &CompileConfig::print_kernel_asm,
+              "Print the assembly generated for each kernel: native assembly on CPU, PTX (not native SASS) on CUDA.")
+      .def_rw("print_kernel_amdgcn", &CompileConfig::print_kernel_amdgcn,
+              "Print the AMDGCN assembly generated for each kernel (AMD backend).")
+      .def_rw("debug_dump_path", &CompileConfig::debug_dump_path,
+              "Directory for IR dumps written and read via the QD_DUMP_IR, QD_DUMP_CFG, and QD_LOAD_IR environment "
+              "variables. The print_* options ignore this path: the IR-printing ones (e.g. print_ir) go to stdout, "
+              "while the LLVM-IR and assembly ones (e.g. print_kernel_llvm_ir, print_kernel_asm) write files in the "
+              "current working directory.")
+      .def_rw("move_loop_invariant_outside_if", &CompileConfig::move_loop_invariant_outside_if,
+              "Hoist loop-invariant computations out of conditional branches. Runs only within the "
+              "advanced_optimization pipeline.")
+      .def_rw("cache_loop_invariant_global_vars", &CompileConfig::cache_loop_invariant_global_vars,
+              "Cache loop-invariant global loads into locals inside loops.")
+      .def_rw("cpu_fixed_block_dim", &CompileConfig::cpu_fixed_block_dim,
+              "Iterations per task in CPUWorkScheduling.FIXED_SIZE mode (must be >= 1, default 32). "
+              "Overridden by qd.loop_config(block_dim=...). Does not set range-loop block size in PER_WORKER mode. "
+              "Does not affect GPU loops.")
+      .def_rw("default_gpu_block_dim", &CompileConfig::default_gpu_block_dim, "Default GPU thread-block size.")
+      .def_rw("saturating_grid_dim", &CompileConfig::saturating_grid_dim,
+              "Target GPU grid size (number of blocks) on the CUDA/AMDGPU backends; 0 lets Quadrants pick based on "
+              "occupancy. It is an upper bound rather than a guarantee: reverse-mode kernels that carry an autodiff "
+              "stack launch with a smaller grid, capped so the concurrent thread count stays within 65536. "
+              "Vulkan/Metal compute their dispatch grid automatically and ignore this.")
+      .def_rw("max_block_dim", &CompileConfig::max_block_dim,
+              "Intended as an upper bound on GPU block size, but currently limits only the block size of internal "
+              "list-generation kernels; ordinary range-for/struct-for launches use default_gpu_block_dim instead. 0 "
+              "means no cap.")
+      .def_rw("cpu_max_num_threads", &CompileConfig::cpu_max_num_threads,
+              "Number of worker threads in the shared CPU thread pool. "
+              "Compilation threads are governed separately by num_compile_threads.")
+      .def_rw("cpu_per_worker_min_block_dim", &CompileConfig::cpu_per_worker_min_block_dim,
+              "Minimum iterations per CPU range-for block (must be >= 1, default 512). Block size is "
+              "max(ceil((end - begin) / cpu_max_num_threads), cpu_per_worker_min_block_dim). Only used with "
+              "CPUWorkScheduling.PER_WORKER; the final nonempty block may be smaller. Does not affect GPU loops.")
+      .def_rw("random_seed", &CompileConfig::random_seed, "Seed for Quadrants' random-number generation.")
+      .def_rw("demote_dense_struct_fors", &CompileConfig::demote_dense_struct_fors,
+              "Lower dense struct-for loops to ordinary range-for loops. Forced on for the Vulkan/Metal (SPIR-V) "
+              "backends, where the value you pass is ignored.")
+      .def_rw("kernel_profiler", &CompileConfig::kernel_profiler,
+              "Enable the on-device kernel profiler to collect per-kernel timings. Only the CPU, CUDA, and AMDGPU "
+              "backends emit the timing hooks; on Vulkan/Metal it produces no per-kernel timings.")
+      .def_rw("timeline", &CompileConfig::timeline,
+              "Record a chrome-tracing timeline of GPU kernel execution, sourced from the CUDA/AMDGPU kernel profiler "
+              "(so kernel_profiler must be enabled). Compilation is not recorded.")
+      .def_rw("default_fp", &CompileConfig::default_fp,
+              "Default floating-point type for fields and kernels (e.g. qd.f32).")
+      .def_rw("default_ip", &CompileConfig::default_ip,
+              "Default signed-integer type for fields and kernels (e.g. qd.i32).")
+      .def_rw("default_up", &CompileConfig::default_up,
+              "Default unsigned-integer type for fields and kernels (e.g. qd.u32).")
+      .def_rw("device_memory_GB", &CompileConfig::device_memory_GB,
+              "Amount of GPU memory, in gigabytes, to preallocate. Used on the fallback allocator path, and on "
+              "pool-supporting CUDA/AMDGPU drivers when the program uses sparse (non-dense) fields; for an all-dense "
+              "program on a pool driver it is ignored (allocation is on demand).")
+      .def_rw("device_memory_fraction", &CompileConfig::device_memory_fraction,
+              "Fraction of total GPU memory to preallocate (overrides device_memory_GB when greater than 0). Same "
+              "applicability as device_memory_GB: the fallback allocator path, plus pool-supporting drivers when the "
+              "program uses sparse (non-dense) fields.")
+      .def_rw("fast_math", &CompileConfig::fast_math,
+              "Allow IEEE-relaxed floating-point optimizations (e.g. fused multiply-add). Faster, but drops strict "
+              "NaN/inf/signed-zero guarantees.")
+      .def_rw("advanced_optimization", &CompileConfig::advanced_optimization,
+              "Run the full advanced optimization pass pipeline.")
+      .def_rw("ad_stack_experimental_enabled", &CompileConfig::ad_stack_experimental_enabled,
+              "Enable the reverse-mode autodiff pipeline for kernels with runtime-bounded loops (the adstack).")
+      .def_rw("ad_stack_size", &CompileConfig::ad_stack_size,
+              "Force autodiff stacks to exactly this many slots. 0 lets the launch-time sizer choose automatically. "
+              "No effect unless ad_stack_experimental_enabled is on.")
+      .def_rw("ad_stack_sparse_threshold_bytes", &CompileConfig::ad_stack_sparse_threshold_bytes,
+              "Byte cutoff below which the sparse adstack sizing path is skipped in favor of eager heap allocation. "
+              "No effect unless ad_stack_experimental_enabled is on.")
+      .def_rw("flatten_if", &CompileConfig::flatten_if,
+              "Flatten simple if statements into predicated (branchless) form.")
+      .def_rw("make_thread_local", &CompileConfig::make_thread_local,
+              "Enable the thread-local optimization for reductions. Honored on the LLVM backends (CPU, CUDA, AMDGPU) "
+              "only; the Vulkan/Metal (SPIR-V) path forces it off.")
+      .def_rw("make_block_local", &CompileConfig::make_block_local,
+              "Enable the block-local optimization, which stages spatially-local field accesses through GPU shared "
+              "memory. CUDA only (the required BLS extension is CUDA-only). Mesh attribute localization is a separate "
+              "pass controlled by make_mesh_block_local.")
+      .def_rw("detect_read_only", &CompileConfig::detect_read_only,
+              "Detect read-only field accesses to enable further optimization.")
+      .def_rw("real_matrix_scalarize", &CompileConfig::real_matrix_scalarize,
+              "Scalarize matrix/vector operations into per-component scalar ops.")
+      .def_rw("force_scalarize_matrix", &CompileConfig::force_scalarize_matrix,
+              "Always scalarize matrices, even where vectorized code would be legal.")
+      .def_rw("half2_vectorization", &CompileConfig::half2_vectorization,
+              "Vectorize pairs of float16 operations into half2 ops. CUDA only, and only when real_matrix_scalarize "
+              "is also enabled.")
+      .def_rw("cpu_work_scheduling", &CompileConfig::cpu_work_scheduling,
+              "CPU range-loop scheduling: CPUWorkScheduling.PER_WORKER (default) creates one task per configured "
+              "worker; CPUWorkScheduling.FIXED_SIZE groups iterations into fixed-size tasks.")
+      .def_rw("quant_opt_store_fusion", &CompileConfig::quant_opt_store_fusion,
+              "Fuse consecutive stores to quantized (bit-packed) fields.")
+      .def_rw("quant_opt_atomic_demotion", &CompileConfig::quant_opt_atomic_demotion,
+              "Demote atomics to plain read-modify-write on quantized fields when safe.")
+      .def_rw("make_mesh_block_local", &CompileConfig::make_mesh_block_local,
+              "Enable the block-local optimization for MeshQuadrants attributes. CUDA only (the pass runs only when "
+              "arch is CUDA).")
+      .def_rw("mesh_localize_to_end_mapping", &CompileConfig::mesh_localize_to_end_mapping,
+              "Cache mesh relation to-end mappings in block-local memory. Only used by the CUDA-only "
+              "make_mesh_block_local pass.")
+      .def_rw("mesh_localize_from_end_mapping", &CompileConfig::mesh_localize_from_end_mapping,
+              "Cache mesh relation from-end mappings in block-local memory. Only used by the CUDA-only "
+              "make_mesh_block_local pass.")
+      .def_rw("optimize_mesh_reordered_mapping", &CompileConfig::optimize_mesh_reordered_mapping,
+              "Optimize element access through reordered mesh index mappings.")
+      .def_rw("mesh_localize_all_attr_mappings", &CompileConfig::mesh_localize_all_attr_mappings,
+              "Localize all mesh attribute mappings, not just the ones detected as beneficial. Used by the CUDA-only "
+              "make_mesh_block_local pass, and ignored when experimental_auto_mesh_local is enabled.")
+      .def_rw("demote_no_access_mesh_fors", &CompileConfig::demote_no_access_mesh_fors,
+              "Demote mesh-for loops that never access mesh attributes to range-fors.")
+      .def_rw("experimental_auto_mesh_local", &CompileConfig::experimental_auto_mesh_local,
+              "Enable the experimental automatic mesh-local optimization. CUDA only.")
+      .def_rw("auto_mesh_local_default_occupacy", &CompileConfig::auto_mesh_local_default_occupacy,
+              "Target occupancy used by the automatic mesh-local optimization. Only used on CUDA when "
+              "experimental_auto_mesh_local is enabled.")
+      .def_rw("offline_cache", &CompileConfig::offline_cache,
+              "Whether compiled-kernel caches persist on disk and are reused across separate Python processes.")
+      .def_rw("offline_cache_file_path", &CompileConfig::offline_cache_file_path,
+              "Directory that holds the on-disk compilation cache.")
+      .def_rw("offline_cache_cleaning_policy", &CompileConfig::offline_cache_cleaning_policy,
+              "Eviction policy for the compiled-kernel offline cache (\"never\", \"version\", \"lru\", or \"fifo\").")
+      .def_rw("offline_cache_max_size_of_files", &CompileConfig::offline_cache_max_size_of_files,
+              "Maximum total size, in bytes, of the compiled-kernel offline cache before cleaning. This bounds only "
+              "that cache, not the CUDA PTX cache or the source-level fastcache, so the on-disk cache directory can "
+              "grow beyond it.")
+      .def_rw("offline_cache_cleaning_factor", &CompileConfig::offline_cache_cleaning_factor,
+              "Fraction of the compiled-kernel offline cache to evict once it exceeds the size limit. Applied only "
+              "under the \"lru\" and \"fifo\" cleaning policies; \"version\" does no size-based eviction.")
+      .def_rw("num_compile_threads", &CompileConfig::num_compile_threads,
+              "Number of host threads used to compile kernels on the LLVM backends (CPU, CUDA, AMDGPU); other backends "
+              "ignore it, and it is forced to 1 when print_ir is set.")
+      .def_rw("cuda_stack_limit", &CompileConfig::cuda_stack_limit,
+              "Per-thread CUDA stack size limit in bytes (0 uses the driver default).")
+      .def_rw("external_metal_command_queue", &CompileConfig::external_metal_command_queue,
+              "An MTLCommandQueue pointer (as an integer) to dispatch on instead of creating a new Metal queue. 0 "
+              "means create a new queue.")
+      .def_rw("external_metal_command_queue_is_torch_queue",
+              &CompileConfig::external_metal_command_queue_is_torch_queue,
+              "Set True when external_metal_command_queue is PyTorch MPS's own queue, to skip redundant interop "
+              "synchronization.");
 
   m.def("reset_default_compile_config", [&]() { default_compile_config = CompileConfig(); });
 

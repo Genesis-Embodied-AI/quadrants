@@ -225,7 +225,7 @@ def test_debug_requires_reinitialization(debug: bool) -> None:
     """Check that debug cannot change after init and a new init can select either debug mode."""
     qd.init(arch=qd.cpu, debug=debug)
     for config in (qd.lang.impl.current_cfg(), qd.lang.impl.default_cfg()):
-        with pytest.raises(AttributeError):
+        with pytest.raises(RuntimeError, match="Cannot change debug after initialization"):
             config.debug = not debug
         assert config.debug is debug
 
