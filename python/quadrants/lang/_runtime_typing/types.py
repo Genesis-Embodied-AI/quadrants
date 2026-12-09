@@ -16,7 +16,6 @@ from typing import (
 
 from quadrants._lib.core.quadrants_python import DataTypeCxx
 from quadrants.lang.matrix import MatrixType
-from quadrants.lang.struct import StructType
 from quadrants.types import buffer_view_type, ndarray_type
 
 
@@ -99,7 +98,7 @@ def create_dataclass_schema(
 FinalValueMemorySpecializationSignatureCache: TypeAlias = dict[int, tuple[Any, tuple[Any, ...]]]
 
 InferredMemberType: TypeAlias = (
-    type | DataTypeCxx | ndarray_type.NdarrayType | buffer_view_type.BufferViewType | MatrixType | StructType
+    type | DataTypeCxx | ndarray_type.NdarrayType | buffer_view_type.BufferViewType | MatrixType
 )
 
 

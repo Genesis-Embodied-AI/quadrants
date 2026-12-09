@@ -351,36 +351,19 @@ def test_runtime_dataclass_cycles_are_rejected() -> None:
         read(cyclic)
 
 
-@test_utils.test(require=qd.extension.data64)
-def test_runtime_matrix_and_quadrants_struct_members() -> None:
-    """Check that runtime typing reads Vector and Quadrants Struct members using their actual types and precision.
-
-    This must also work when the Struct member is replaced with a value returned by another kernel.
-    """
-
-    @qd.dataclass
-    class Pair:
-        count: qd.i64
-        weight: qd.f64
+@test_utils.test()
+def test_runtime_vector_member() -> None:
+    """Check that runtime typing reads a Vector stored in a Python dataclass using its declared element type."""
 
     @dataclass
     class State:
         vector: object
-        pair: object
 
     @qd.kernel
-    def read(state: qd.RuntimeTyped) -> qd.f64:
-        return state.vector[1] + state.pair.weight + state.pair.count
+    def read(state: qd.RuntimeTyped) -> qd.i32:
+        return state.vector[1]
 
-    state = State(qd.Vector([1, 2], dt=qd.i32), Pair(count=2**40, weight=0.5))
-    assert read(state) == 2**40 + 2.5
-
-    @qd.kernel
-    def make_pair() -> Pair:
-        return Pair(count=qd.i64(1) << 40, weight=qd.f64(0.5))
-
-    state.pair = make_pair()
-    assert read(state) == 2**40 + 2.5
+    assert read(State(qd.Vector([1, 2], dt=qd.i32))) == 2
 
 
 @test_utils.test()

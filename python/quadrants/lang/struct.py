@@ -103,11 +103,7 @@ _
                 v = Struct(v)
             self.__entries[k] = v if in_python_scope() else impl.expr_init(v)
         self._register_members()
-        # C++ DataTypeCxx representation of the struct type; None until a type is assigned.
         self.__dtype = None
-        # Python StructType instance (not a Python class) describing the declared struct type for runtime inference.
-        # None for structs created without a declared type.
-        self._qd_struct_type: "StructType | None" = None
 
     @property
     def keys(self) -> list[str]:
@@ -187,7 +183,6 @@ _
         for k in self.keys:
             self[k] = value[k]
         self.__dtype = value.__dtype
-        self._qd_struct_type = value._qd_struct_type
 
     @staticmethod
     def _make_getter(key: str) -> Callable[[Struct], Any]:
@@ -216,7 +211,6 @@ _
         for k, v in self.items:
             v._assign(other.__entries[k])
         self.__dtype = other.__dtype
-        self._qd_struct_type = other._qd_struct_type
         return self
 
     def __len__(self) -> int:
@@ -749,7 +743,6 @@ class StructType(CompoundType):
 
         struct = Struct(d)
         struct._Struct__dtype = self.dtype
-        struct._qd_struct_type = self
         return struct
 
     def from_kernel_struct_ret(self, launch_ctx: KernelLaunchContextCxx, ret_index: tuple[int, ...] = ()) -> Struct:
@@ -773,7 +766,6 @@ class StructType(CompoundType):
 
         struct = Struct(d)
         struct._Struct__dtype = self.dtype
-        struct._qd_struct_type = self
         return struct
 
     def set_kernel_struct_args(
@@ -817,9 +809,6 @@ class StructType(CompoundType):
         entries["__struct_methods"] = self.methods
         struct = Struct(entries)
         struct._Struct__dtype = self.dtype
-        # Keep the Python type description alongside the native dtype so a containing Python dataclass can infer
-        # this value's scalar/member types without consulting the container's annotations.
-        struct._qd_struct_type = self
         attach_unpacked_groups(struct, self._unpacked_groups)
         return struct
 

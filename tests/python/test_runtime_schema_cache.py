@@ -80,12 +80,6 @@ def _create_member_for_schema_reuse_test(member_kind: str) -> object:
         case "vector":
             return qd.Vector([1, 2])
 
-        case "undeclared_struct":
-            return qd.Struct(value=1)
-
-        case "declared_struct":
-            return qd.types.struct(value=qd.i32)(value=1)
-
         case "buffer_view":
             return qd.BufferView(qd.ndarray(qd.f32, shape=2), offset=0, size=2)
 
@@ -123,8 +117,6 @@ def _create_member_for_schema_reuse_test(member_kind: str) -> object:
         ("ndarray", False),
         ("matrix", False),
         ("vector", False),
-        ("undeclared_struct", True),
-        ("declared_struct", False),
         ("buffer_view", False),
         ("frozen_dataclass", False),
         ("unsafe_hash_dataclass", False),
@@ -155,8 +147,8 @@ def test_member_values_require_type_rechecks_for_schema_reuse(
     - If the candidate needs no recheck, the list must contain only `"mutable_child"`.
     - If the candidate needs a recheck, the list must contain `"candidate"` followed by `"mutable_child"`.
 
-    Candidates include scalars, arrays, Tensor wrappers, Matrix, Vector, Struct, BufferView, and dataclasses. Mutable
-    dataclasses and undeclared Structs need checks, as do frozen or `unsafe_hash` dataclasses with mutable children.
+    Cases include scalars, arrays, Tensor wrappers, Matrix, Vector, BufferView, and dataclasses. Mutable dataclasses need
+    checks, as do frozen or `unsafe_hash` dataclasses with mutable children.
     An unsupported list contributes a deferred error description rather than an additional member check.
 
     **This checks the member list actually stored in the cache, not just an inference flag.** It does not mutate
@@ -182,7 +174,7 @@ def test_member_values_require_type_rechecks_for_schema_reuse(
     assert [name for name, _ in entry.member_guards] == expected_members
 
 
-@pytest.mark.parametrize("member_kind", ["tensor_subclass", "declared_struct", "buffer_view"])
+@pytest.mark.parametrize("member_kind", ["tensor_subclass", "buffer_view"])
 @test_utils.test(arch=qd.cpu)
 def test_frozen_dataclass_reuses_schema_without_member_checks(member_kind: str) -> None:
     """It checks that **a frozen dataclass containing certain compound values reuses its schema without member checks**.
@@ -195,7 +187,7 @@ def test_frozen_dataclass_reuses_schema_without_member_checks(member_kind: str) 
         value: object
     ```
 
-    The test runs with a Tensor subclass, a declared Struct, and a BufferView. It infers the schema twice for the same
+    The test runs with a Tensor subclass and a BufferView. It infers the schema twice for the same
     instance and checks:
 
     - The schema says that no member checks are required.

@@ -41,7 +41,6 @@ from quadrants.lang.exception import QuadrantsRuntimeTypeError
 from quadrants.lang.field import Field
 from quadrants.lang.kernel_arguments import ArgMetadata
 from quadrants.lang.matrix import Matrix, MatrixType, VectorType
-from quadrants.lang.struct import Struct, StructType
 from quadrants.lang.util import is_data_oriented, to_quadrants_type
 from quadrants.types import buffer_view_type, ndarray_type, primitive_types
 from quadrants.types.annotations import RuntimeTyped
@@ -103,8 +102,6 @@ _schema_by_dataclass_type_and_member_types: dict[
 _field_names_and_finality_by_dataclass_type: dict[int, tuple[type, tuple[tuple[str, bool], ...], bool]] = {}
 # Matrix/vector type descriptions, keyed by rows, columns, dimensionality, and scalar dtype.
 _matrix_types: dict[tuple[int, int, int, DataTypeCxx], MatrixType] = {}
-# Inferred struct type descriptions, keyed by ordered member names and type identities.
-_struct_types: dict[tuple[tuple[str, int], ...], StructType] = {}
 # Shared buffer-view type description; contains no instance data.
 _buffer_annotation = buffer_view_type.BufferViewType()
 # Shared array type description; actual dtype and rank are checked during specialization.
@@ -119,7 +116,6 @@ def _clear_schema_caches() -> None:
     _schema_by_dataclass_type_and_member_types.clear()
     _field_names_and_finality_by_dataclass_type.clear()
     _matrix_types.clear()
-    _struct_types.clear()
 
 
 def _cached_get_field_names_and_finality(
@@ -231,17 +227,6 @@ def infer_member_type(
                 VectorType(py_obj.n, dtype) if py_obj.ndim == 1 else MatrixType(py_obj.n, py_obj.m, py_obj.ndim, dtype)
             )
         return _matrix_types[key], False
-
-    if isinstance(py_obj, Struct):
-        declared = py_obj._qd_struct_type
-        if declared is not None:
-            return declared, False
-
-        members = {name: infer_member_type(child, f"{path}.{name}", ancestor_ids)[0] for name, child in py_obj.items}
-        key = tuple((name, id(dtype)) for name, dtype in members.items())
-        if key not in _struct_types:
-            _struct_types[key] = StructType(**members)
-        return _struct_types[key], True
 
     return (
         create_deferred_member_type_for_invalid_dataclass_member(

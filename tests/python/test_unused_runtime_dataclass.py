@@ -128,6 +128,38 @@ def test_used_unsupported_runtime_member_reports_original_path(in_data_oriented:
         run(DataOriented(state) if in_data_oriented else state)
 
 
+@pytest.mark.parametrize("constructor", ["dataclass", "typed_struct", "struct"])
+@test_utils.test(arch=qd.cpu)
+def test_python_dataclass_rejects_quadrants_struct_member(constructor: str) -> None:
+    """Check that accessing a Quadrants Struct through a Python dataclass raises an unsupported-member error.
+
+    The restriction applies to values created by qd.dataclass, qd.types.struct, and qd.Struct.
+    """
+
+    @dataclass
+    class State:
+        member: object
+
+    if constructor == "dataclass":
+
+        @qd.dataclass
+        class Value:
+            value: qd.i32
+
+        member = Value(value=1)
+    elif constructor == "typed_struct":
+        member = qd.types.struct(value=qd.i32)(value=1)
+    else:
+        member = qd.Struct(value=1)
+
+    @qd.kernel
+    def read(state: qd.RuntimeTyped) -> qd.i32:
+        return state.member.value
+
+    with pytest.raises(qd.QuadrantsRuntimeTypeError, match=r"state\.member.*unsupported runtime type Struct"):
+        read(State(member))
+
+
 @pytest.mark.parametrize("nested", [False, True])
 @test_utils.test()
 def test_runtime_deferred_member_type_transitions(nested: bool) -> None:
