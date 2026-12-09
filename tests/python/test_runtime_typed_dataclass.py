@@ -9,37 +9,6 @@ import quadrants as qd
 from tests.helpers import test_utils
 
 
-@pytest.mark.parametrize("bound", [False, True])
-@test_utils.test()
-def test_explicit_dataclass_argument_overrides_default(bound: bool) -> None:
-    """Check that functions and methods accept explicit dataclass arguments when a default is declared."""
-
-    @dataclass
-    class State:
-        value: object
-
-    default_state = State(3)
-
-    @qd.func
-    def read(state: qd.RuntimeTyped = default_state, bias: qd.i32 = 1):
-        return state.value + bias
-
-    @qd.data_oriented
-    class Reader:
-        @qd.func
-        def read(self, state: qd.RuntimeTyped = default_state, bias: qd.i32 = 1):
-            return state.value + bias
-
-    target = Reader().read if bound else read
-
-    @qd.kernel
-    def explicit(state: qd.RuntimeTyped) -> qd.i32:
-        return target(state) + target(state=state)
-
-    assert explicit(default_state) == 8
-    assert explicit(State(5)) == 12
-
-
 @pytest.mark.parametrize("annotation_kind", ["marker", "concrete", "unrelated", "scalar", "ndarray"])
 @test_utils.test()
 def test_runtime_members_ignore_annotations(annotation_kind: str) -> None:

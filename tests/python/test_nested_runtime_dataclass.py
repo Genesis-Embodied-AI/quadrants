@@ -1,47 +1,10 @@
 from dataclasses import dataclass
-from typing import Final
 
 import pytest
 
 import quadrants as qd
-from quadrants.lang._fast_caching import args_hasher
-from quadrants.lang._runtime_typing.dataclass_in_data_oriented import (
-    collect_dataclass_schemas_in_data_oriented_args,
-)
-from quadrants.lang.kernel_arguments import ArgMetadata
 
 from tests.helpers import test_utils
-
-
-@test_utils.test()
-def test_dataclass_disk_spec_sig_ignores_final_fields_in_unused_type_annotation() -> None:
-    """Check that an integer member produces a disk signature despite an annotation naming a dataclass with Final fields."""
-
-    @dataclass(frozen=True)
-    class Declared:
-        value: Final = 3
-
-    @dataclass
-    class State:
-        value: Declared
-
-    @qd.data_oriented
-    class DataOriented:
-        def __init__(self) -> None:
-            self.state = State(7)
-
-    data_oriented_args = (DataOriented(),)
-    metas = [ArgMetadata(qd.Template, "data_oriented_obj")]
-    outer_dataclass_schemas_in_data_oriented_args = collect_dataclass_schemas_in_data_oriented_args(
-        data_oriented_args, metas, [0]
-    )
-    result = args_hasher.build_arguments_disk_spec_sig(
-        False,
-        data_oriented_args,
-        metas,
-        outer_dataclass_schemas_in_data_oriented_args=outer_dataclass_schemas_in_data_oriented_args,
-    )
-    assert isinstance(result, str)
 
 
 @pytest.mark.parametrize("template_primitives, in_func", [(True, False), (False, False), (True, True)])

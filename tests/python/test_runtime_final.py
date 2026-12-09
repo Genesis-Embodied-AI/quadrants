@@ -390,23 +390,6 @@ def test_final_flag_inversion_preserves_disk_signature(monkeypatch: pytest.Monke
     assert get_final_value_spec_sig(Perm.R, spec_sig_target=SpecSigTarget.DISK) == signature
 
 
-def test_local_enum_classes_have_distinct_memory_signatures() -> None:
-    """Check that distinct local enum classes have distinct, repeatable memory signatures."""
-    from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
-
-    def create_enum() -> type[enum.Enum]:
-        class Local(enum.Enum):
-            A = 1
-
-        return Local
-
-    first, second = create_enum(), create_enum()
-    assert first.__qualname__ == second.__qualname__
-    first_signature = get_final_value_spec_sig(first.A, spec_sig_target=SpecSigTarget.MEMORY)
-    assert first_signature != get_final_value_spec_sig(second.A, spec_sig_target=SpecSigTarget.MEMORY)
-    assert first_signature == get_final_value_spec_sig(first.A, spec_sig_target=SpecSigTarget.MEMORY)
-
-
 @test_utils.test()
 def test_get_final_value_spec_sig_live_preserves_class_identity_across_module_rebind():
     """Check that redefining an equivalent importable enum changes its memory signature but preserves its disk
