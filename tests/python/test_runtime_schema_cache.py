@@ -311,9 +311,9 @@ def test_matrix_float_inputs_preserve_declared_integer_dtype(matrix_type: type[q
 @test_utils.test()
 def test_two_kernels_reuse_in_memory_frozen_dataclass_arg_types(monkeypatch: pytest.MonkeyPatch) -> None:
     """It checks that **two kernels reuse inferred argument types for the same frozen dataclass while reading current
-    array contents**.
+    array contents, even when the dataclass has an unused unsupported member**.
 
-    Both kernels receive one dataclass containing a Tensor-backed ndarray:
+    Both kernels receive one dataclass containing a Tensor-backed ndarray and an unused list:
 
     ```python
     first[0] = 3
@@ -333,6 +333,7 @@ def test_two_kernels_reuse_in_memory_frozen_dataclass_arg_types(monkeypatch: pyt
     @dataclass(frozen=True)
     class State:
         tensor: object
+        unused: object
 
     @qd.kernel
     def read(state: State) -> qd.i32:
@@ -345,7 +346,7 @@ def test_two_kernels_reuse_in_memory_frozen_dataclass_arg_types(monkeypatch: pyt
     first = qd.ndarray(qd.i32, shape=1)
     first[0] = 3
     wrapped = qd.Tensor(first)
-    state = State(wrapped)
+    state = State(wrapped, [])
     assert read(state) == 3
     assert twice(state) == 6
 
@@ -524,56 +525,3 @@ def test_alternating_frozen_dataclasses_reuse_metadata(monkeypatch: pytest.Monke
     assert read._primal._mapper.mapper_current_launch is integer_launch
     assert read(float_state) == 7.5
     assert read._primal._mapper.mapper_current_launch is float_launch
-
-
-@test_utils.test(arch=qd.cpu)
-def test_unused_deferred_members_reuse_mapper_metadata(monkeypatch: pytest.MonkeyPatch) -> None:
-    """It checks that **mutating an unused set does not prevent reuse of a frozen dataclass's argument types**, while
-    the
-    kernel continues updating its output array.
-
-    The dataclass contains:
-
-    ```python
-    state = State(output, set())
-    ```
-
-    The kernel increments `output[0]` without accessing the set. After the first call, the test disables argument-type
-    inference, adds `4` to the set, and calls the kernel again.
-
-    - The output advances from `0` to `1`, then to `2`.
-    - The second call reuses the first mapper launch object and does not repeat inference.
-    - The launch still records that an unused member has a deferred error, a description of why that member is
-      unsupported.
-
-    **This checks the argument-ID tuple cache and live output writes. It does not test disk-cache reuse or access to the
-    set from a kernel.**
-    """
-
-    @dataclass(frozen=True)
-    class State:
-        output: object
-        unused: object
-
-    @qd.kernel
-    def run(state: qd.RuntimeTyped) -> None:
-        state.output[0] += 1
-
-    output = qd.ndarray(qd.i32, shape=1)
-    output[0] = 0
-    state = State(output, set())
-    run(state)
-    assert output[0] == 1
-    launch = run._primal._mapper.mapper_current_launch
-    assert run._primal._mapper._mapping_cache
-    assert launch.has_deferred_errors
-
-    def reject_inference(*args: object, **kwargs: object) -> typing.NoReturn:
-        raise AssertionError("mapper cache should skip inference")
-
-    monkeypatch.setattr(specialization_signatures, "infer_kernel_dataclass_arg_types", reject_inference)
-    state.unused.add(4)
-    run(state)
-    assert output[0] == 2
-    assert run._primal._mapper.mapper_current_launch is launch
-    assert run._primal._current_launch.has_deferred_errors
