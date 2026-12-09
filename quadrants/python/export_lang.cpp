@@ -190,7 +190,7 @@ void export_lang(nb::module_ &m) {
       .def_rw("print_ir_dbg_info", &CompileConfig::print_ir_dbg_info,
               "Include source-line debug info in the print_ir checkpoint output. Has no effect on other IR dumps such "
               "as print_preprocessed_ir.")
-      .def("freeze_debug", &CompileConfig::freeze_debug)
+      .def("_freeze_debug", &CompileConfig::freeze_debug)
       .def_prop_rw(
           "debug", [](const CompileConfig &config) { return config.debug; }, &CompileConfig::set_debug,
           "Turn on the full suite of correctness checks: field out-of-bounds (implies check_out_of_bound) and "

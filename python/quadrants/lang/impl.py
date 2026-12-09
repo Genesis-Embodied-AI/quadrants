@@ -533,8 +533,8 @@ class PyQuadrants:
     def create_program(self):
         if self._prog is None:
             self._prog = _qd_core.Program()
-            default_cfg().freeze_debug()
-            self._prog.config().freeze_debug()
+            default_cfg()._freeze_debug()
+            self._prog.config()._freeze_debug()
 
     @staticmethod
     def materialize_root_fb(is_first_call):
