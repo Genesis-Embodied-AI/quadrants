@@ -58,6 +58,7 @@ from quadrants.lang.ast.ast_transformer_utils import (
     ReturnStatus,
 )
 from quadrants.lang.exception import (
+    QuadrantsRuntimeError,
     QuadrantsRuntimeTypeError,
     QuadrantsSyntaxError,
     handle_exception_from_cpp,
@@ -1165,9 +1166,11 @@ class Kernel(FuncBase):
         if self.autodiff_mode in (_NONE, _VALIDATION) and self.runtime.target_tape and not self.runtime.grad_replaced:
             self.runtime.target_tape.insert(self, py_args)
 
-        if self.autodiff_mode != _NONE and impl.current_cfg().opt_level == 0:
-            _logging.warn("""opt_level = 1 is enforced to enable gradient computation.""")
-            impl.current_cfg().opt_level = 1
+        if self.autodiff_mode != _NONE and impl.current_cfg().opt_level < 1:
+            raise QuadrantsRuntimeError(
+                "Automatic differentiation requires opt_level >= 1. Initialize Quadrants with qd.init(opt_level=1)."
+            )
+
         key = self.ensure_compiled(*py_args)  # type: ignore[arg-type]
         self._current_launch.compiled_kernel_key = key
         kernel_cpp = self._materialized_kernels[key]

@@ -1,3 +1,4 @@
+from quadrants._lib.core.quadrants_python import CompileConfig
 from quadrants.lang import impl
 
 from .hash_utils import hash_iterable_strings
@@ -21,7 +22,7 @@ EXCLUDE_KEYS = {
 }
 
 
-def hash_compile_config() -> str:
+def hash_compile_config(config: CompileConfig) -> str:
     """
     Calculates a hash string for the current compiler config.
 
@@ -30,7 +31,6 @@ def hash_compile_config() -> str:
     spurious cache misses. The C++ IR-keyed cache key does not include them either, see
     serialize_compile_config_for_ir_keyed_cache in quadrants/analysis/ir_keyed_cache_util.cpp.
     """
-    config = impl.get_runtime().prog.config()
     config_l = []
     for k in dir(config):
         if k in EXCLUDE_KEYS:

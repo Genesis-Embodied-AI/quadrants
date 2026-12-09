@@ -4,6 +4,7 @@ import shutil
 import tempfile
 import warnings
 from copy import deepcopy as _deepcopy
+from types import SimpleNamespace
 
 from quadrants import _logging, _snode
 from quadrants._lib import core as _qd_core
@@ -12,6 +13,7 @@ from quadrants._lib.utils import get_os_name
 from quadrants.lang import impl, util
 from quadrants.lang._environment_configurator import _EnvironmentConfigurator
 from quadrants.lang.checkpoint import checkpoint
+from quadrants.lang.exception import QuadrantsSyntaxError
 from quadrants.lang.expr import Expr
 from quadrants.lang.graph_parallel import graph_parallel, graph_parallel_context
 from quadrants.lang.graph_status import GraphStatus
@@ -384,7 +386,8 @@ def init(
     kwargs = _deepcopy(kwargs)
     reset()
 
-    cfg = impl.default_cfg()
+    defaults = impl.default_cfg()
+    cfg = SimpleNamespace(**{name: getattr(defaults, name) for name in dir(defaults) if not name.startswith("_")})
     cfg.offline_cache = True  # Enable offline cache in frontend instead of C++ side
 
     spec_cfg = _SpecialConfig()
@@ -432,6 +435,11 @@ def init(
         impl.get_runtime().set_default_fp(default_fp)
     if default_ip is not None:
         impl.get_runtime().set_default_ip(default_ip)
+
+    runtime = impl.get_runtime()
+    cfg.default_fp = runtime.default_fp
+    cfg.default_ip = runtime.default_ip
+    cfg.default_up = runtime.default_up
 
     # submodule configurations (spec_cfg):
     env_spec.configure("log_level", str)
@@ -498,6 +506,7 @@ def init(
     if _test_mode:
         return spec_cfg
 
+    _qd_core._set_default_compile_config(_qd_core.CompileConfig(**vars(cfg)))
     get_default_kernel_profiler().set_kernel_profiler_mode(cfg.kernel_profiler)
 
     # Create a new program:
@@ -538,9 +547,11 @@ def block_local(*args):
     Args:
         *args (List[Field]): A list of sparse Quadrants fields.
     """
-    if impl.current_cfg().opt_level == 0:
-        _logging.warn("""opt_level = 1 is enforced to enable bls analysis.""")
-        impl.current_cfg().opt_level = 1
+    if impl.current_cfg().opt_level < 1:
+        raise QuadrantsSyntaxError(
+            "qd.block_local() requires opt_level >= 1. Initialize Quadrants with qd.init(opt_level=1)."
+        )
+
     for a in args:
         for v in a._get_field_members():
             get_runtime().compiling_callable.ast_builder().insert_snode_access_flag(
