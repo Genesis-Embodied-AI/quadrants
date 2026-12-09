@@ -865,8 +865,8 @@
     <span class="k">def</span><span class="w"> </span><span class="nf">create_program</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_prog</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_prog</span> <span class="o">=</span> <span class="n">_qd_core</span><span class="o">.</span><span class="n">Program</span><span class="p">()</span>
-            <span class="n">default_cfg</span><span class="p">()</span><span class="o">.</span><span class="n">freeze_debug</span><span class="p">()</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">_prog</span><span class="o">.</span><span class="n">config</span><span class="p">()</span><span class="o">.</span><span class="n">freeze_debug</span><span class="p">()</span>
+            <span class="n">default_cfg</span><span class="p">()</span><span class="o">.</span><span class="n">_freeze_debug</span><span class="p">()</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_prog</span><span class="o">.</span><span class="n">config</span><span class="p">()</span><span class="o">.</span><span class="n">_freeze_debug</span><span class="p">()</span>
 
     <span class="nd">@staticmethod</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">materialize_root_fb</span><span class="p">(</span><span class="n">is_first_call</span><span class="p">):</span>
