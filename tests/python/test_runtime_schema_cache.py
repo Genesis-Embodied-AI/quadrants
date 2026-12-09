@@ -74,6 +74,9 @@ def _create_member_for_schema_reuse_test(member_kind: str) -> object:
         case "ndarray":
             return qd.ndarray(qd.f32, shape=2)
 
+        case "matrix":
+            return qd.Matrix([[1, 2]], dt=qd.i32)
+
         case "vector":
             return qd.Vector([1, 2])
 
@@ -118,6 +121,7 @@ def _create_member_for_schema_reuse_test(member_kind: str) -> object:
         ("tensor", False),
         ("tensor_subclass", False),
         ("ndarray", False),
+        ("matrix", False),
         ("vector", False),
         ("undeclared_struct", True),
         ("declared_struct", False),
@@ -134,26 +138,48 @@ def _create_member_for_schema_reuse_test(member_kind: str) -> object:
 def test_member_values_require_type_rechecks_for_schema_reuse(
     member_kind: str, expected_needs_member_check: bool
 ) -> None:
-    """It checks **which member values require their inferred type to be checked again before schema reuse**.
+    """It checks **which members are recorded for type rechecks when a frozen dataclass's schema is cached**.
 
-    For each representative value, the test asks inference for its type and its check requirement:
+    Each case uses this structure:
 
     ```python
-    member = _create_member_for_schema_reuse_test(member_kind)
-    _, needs_member_check = infer_member_type(member, "state.value", frozenset())
+    @dataclass(frozen=True)
+    class State:
+        candidate: object
+        mutable_child: Mutable
     ```
 
-    - Mutable dataclasses and undeclared Struct values require checks.
-    - Frozen or `unsafe_hash` dataclasses containing mutable children also require checks.
-    - The tested scalars, arrays, Tensor wrappers, Vector, declared Struct, and BufferView do not require checks.
-    - An unsupported list produces a reusable deferred error description rather than a member-check requirement.
+    The test fills `candidate` with one representative value and `mutable_child` with a mutable dataclass. It infers
+    the schema and inspects the cached member-check list.
 
-    **This tests classification, not whether changing a member later produces the correct kernel result.** It runs no
-    kernel.
+    - If the candidate needs no recheck, the list must contain only `"mutable_child"`.
+    - If the candidate needs a recheck, the list must contain `"candidate"` followed by `"mutable_child"`.
+
+    Candidates include scalars, arrays, Tensor wrappers, Matrix, Vector, Struct, BufferView, and dataclasses. Mutable
+    dataclasses and undeclared Structs need checks, as do frozen or `unsafe_hash` dataclasses with mutable children.
+    An unsupported list contributes a deferred error description rather than an additional member check.
+
+    **This checks the member list actually stored in the cache, not just an inference flag.** It does not mutate
+    members or run a kernel.
     """
-    member = _create_member_for_schema_reuse_test(member_kind)
-    _, needs_member_check = infer_member_type(member, "state.value", frozenset())
-    assert needs_member_check is expected_needs_member_check
+
+    @dataclass
+    class Mutable:
+        value: object
+
+    @dataclass(frozen=True)
+    class State:
+        candidate: object
+        mutable_child: Mutable
+
+    state = State(_create_member_for_schema_reuse_test(member_kind), Mutable(1))
+    cached_infer_dataclass_schema(state, "state")
+    entries = _schema_by_dataclass_instance_then_compiler_settings_and_ancestor_path.get(state)
+    assert entries is not None
+    entry = next(iter(entries.values()))
+    assert isinstance(entry, SchemaNeedingMemberChecks)
+    expected_members = ["candidate", "mutable_child"] if expected_needs_member_check else ["mutable_child"]
+    assert [name for name, _ in entry.member_guards] == expected_members
 
 
 @pytest.mark.parametrize("member_kind", ["tensor_subclass", "declared_struct", "buffer_view"])
@@ -280,57 +306,6 @@ def test_matrix_float_inputs_preserve_declared_integer_dtype(matrix_type: type[q
     matrix.fill(3.5)
     schema = cached_infer_dataclass_schema(state, "state")
     assert schema.__dataclass_fields__["matrix"].type.dtype == qd.i32
-
-
-@pytest.mark.parametrize("matrix_type", [qd.Matrix, qd.Vector], ids=["matrix", "vector"])
-@test_utils.test(arch=qd.cpu)
-def test_schema_member_checks_only_include_mutable_dataclass_sibling(matrix_type: type[qd.Matrix]) -> None:
-    """It checks that **a frozen dataclass containing a Matrix/Vector and a mutable child dataclass only rechecks the
-    mutable child's member types**.
-
-    The structure is roughly:
-
-    ```python
-    @dataclass
-    class Mutable:
-        value: object
-
-    @dataclass(frozen=True)
-    class State:
-        matrix: object
-        other: Mutable
-    ```
-
-    The test infers and caches a schema for `State(matrix, Mutable(1))`. It then inspects the cached entry and asserts
-    that
-    its member-check list contains only `"other"`.
-
-    - `matrix` needs no check: its shape and dtype are treated as invariant.
-    - `other` needs checking: freezing `State` prevents replacing `state.other`, but `state.other.value` can still
-      change
-      type.
-
-    It runs once with a Matrix and once with a Vector. **It tests which checks are recorded, not whether a later type
-    change produces the correct kernel result.**
-    """
-
-    @dataclass
-    class Mutable:
-        value: object
-
-    @dataclass(frozen=True)
-    class State:
-        matrix: object
-        other: object
-
-    matrix = matrix_type([[1, 2]] if matrix_type is qd.Matrix else [1, 2], dt=qd.i32)
-    state = State(matrix, Mutable(1))
-    cached_infer_dataclass_schema(state, "state")
-    entries = _schema_by_dataclass_instance_then_compiler_settings_and_ancestor_path.get(state)
-    assert entries is not None
-    entry = next(iter(entries.values()))
-    assert isinstance(entry, SchemaNeedingMemberChecks)
-    assert [name for name, _ in entry.member_guards] == ["other"]
 
 
 @test_utils.test(arch=qd.cpu)
