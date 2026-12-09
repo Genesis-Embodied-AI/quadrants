@@ -12,6 +12,7 @@ from quadrants._lib.utils import get_os_name
 from quadrants.lang import impl, util
 from quadrants.lang._environment_configurator import _EnvironmentConfigurator
 from quadrants.lang.checkpoint import checkpoint
+from quadrants.lang.exception import QuadrantsSyntaxError
 from quadrants.lang.expr import Expr
 from quadrants.lang.graph_parallel import graph_parallel, graph_parallel_context
 from quadrants.lang.graph_status import GraphStatus
@@ -538,9 +539,11 @@ def block_local(*args):
     Args:
         *args (List[Field]): A list of sparse Quadrants fields.
     """
-    if impl.current_cfg().opt_level == 0:
-        _logging.warn("""opt_level = 1 is enforced to enable bls analysis.""")
-        impl.current_cfg().opt_level = 1
+    if impl.current_cfg().opt_level < 1:
+        raise QuadrantsSyntaxError(
+            "qd.block_local() requires opt_level >= 1. Initialize Quadrants with qd.init(opt_level=1)."
+        )
+
     for a in args:
         for v in a._get_field_members():
             get_runtime().compiling_callable.ast_builder().insert_snode_access_flag(
