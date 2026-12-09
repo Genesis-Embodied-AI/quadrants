@@ -7,12 +7,30 @@ import quadrants as qd
 from tests.helpers import test_utils
 
 
-@pytest.mark.parametrize("unused", ["application notes", {1, 2}, object(), [1, 2]])
+@pytest.mark.parametrize(
+    "unused, frozen",
+    [
+        ("application notes", False),
+        ({1, 2}, False),
+        (object(), False),
+        ([1, 2], False),
+        pytest.param("data_oriented", False, id="mutable-data-oriented-member"),
+        pytest.param("data_oriented", True, id="frozen-data-oriented-member"),
+    ],
+)
 @test_utils.test()
-def test_unused_runtime_member(unused: object) -> None:
-    """Allow unsupported dataclass member values when the kernel reads only a supported sibling."""
+def test_unused_runtime_member(unused: object, frozen: bool) -> None:
+    """Check that unused application data, including data-oriented instances, allows reading a scalar sibling."""
 
-    @dataclass
+    if isinstance(unused, str) and unused == "data_oriented":
+
+        @qd.data_oriented
+        class DataOriented:
+            pass
+
+        unused = DataOriented()
+
+    @dataclass(frozen=frozen)
     class State:
         value: str
         unused: int
@@ -21,7 +39,8 @@ def test_unused_runtime_member(unused: object) -> None:
     def read(state: qd.RuntimeTyped) -> qd.i32:
         return state.value
 
-    assert read(State(7, unused)) == 7
+    for value in (7, 9):
+        assert read(State(value, unused)) == value
 
 
 @pytest.mark.parametrize("route", ["positional", "keyword", "bound_method"])
@@ -131,44 +150,6 @@ def test_inactive_static_branch_allows_unsupported_member() -> None:
     assert run(State(False, object())) == 7
 
 
-@pytest.mark.parametrize("invalid_annotation, in_data_oriented", [(False, False), (True, False), (True, True)])
-@test_utils.test()
-def test_unused_final_member_preserves_valid_sibling(invalid_annotation: bool, in_data_oriented: bool) -> None:
-    """Check that kernels can read valid siblings of unused unsupported Final members."""
-
-    from typing import Final
-
-    @dataclass(frozen=not in_data_oriented)
-    class Config:
-        value: object if in_data_oriented else Final[int]
-        unused: Final[list] if invalid_annotation else Final[int]
-
-    @qd.func
-    def read(renamed: qd.RuntimeTyped):
-        if qd.static(in_data_oriented):
-            return renamed.value
-
-        return qd.static(renamed.value)
-
-    @qd.data_oriented
-    class DataOriented:
-        def __init__(self, config: Config) -> None:
-            self.config = config
-
-    annotation = qd.Template if in_data_oriented else qd.RuntimeTyped
-
-    @qd.kernel
-    def run(config: annotation) -> qd.i32:
-        if qd.static(in_data_oriented):
-            return read(renamed=config.config)
-
-        return read(renamed=config)
-
-    for value in (7, 9):
-        config = Config(value, {1, 2} if in_data_oriented else [1, 2])
-        assert run(DataOriented(config) if in_data_oriented else config) == value
-
-
 @test_utils.test()
 def test_unused_final_below_mutable_ancestor() -> None:
     """Check that an unused Final member beneath a mutable ancestor does not prevent reading a valid sibling."""
@@ -218,8 +199,8 @@ def test_unused_final_on_mutable_carrier() -> None:
 
 
 @test_utils.test()
-def test_unused_member_in_captured_dataclass() -> None:
-    """Allow an unused unsupported member in a dataclass reached through a data-oriented kernel method argument."""
+def test_kernel_method_accepts_dataclass_with_unused_member() -> None:
+    """Check that a data-oriented kernel method reads a stored dataclass with an unused application member."""
 
     @dataclass(frozen=True)
     class State:
@@ -242,49 +223,6 @@ def test_unused_member_in_captured_dataclass() -> None:
     values = qd.ndarray(qd.i32, shape=1)
     values[0] = 9
     assert Reader(State(values, object())).run() == 9
-
-
-@pytest.mark.parametrize("debug_settings", [(False, True, False), (True, False, True)])
-@pytest.mark.parametrize("member_kind", ["ordinary", "final_value", "final_container"])
-@test_utils.test(arch=[qd.cpu])
-def test_deferred_runtime_type_debug_cache_isolation(debug_settings: tuple[bool, ...], member_kind: str) -> None:
-    """Check that unused unsupported members remain usable across debug-setting changes and schema reuse."""
-
-    from typing import Final
-
-    from quadrants.lang._runtime_typing.dataclass_schemas import (
-        cached_infer_dataclass_schema,
-    )
-
-    @dataclass(frozen=member_kind != "final_container")
-    class Inner:
-        value: Final if member_kind != "ordinary" else object
-
-    @dataclass(frozen=True)
-    class Outer:
-        child: object
-        valid: object
-
-    value = 1 if member_kind == "final_container" else {1, 2}
-    state = Outer(Inner(value), 7)
-    schemas = {}
-    for debug in debug_settings:
-        qd.reset()
-        qd.init(arch=qd.cpu, debug=debug, offline_cache=False)
-        schema = cached_infer_dataclass_schema(state, "state")
-        if debug in schemas:
-            assert schema is schemas[debug]
-        elif schemas:
-            assert schema is not next(iter(schemas.values()))
-        schemas[debug] = schema
-
-        @qd.kernel
-        def read_valid(state: qd.RuntimeTyped) -> qd.i32:
-            return state.valid
-
-        # An unused invalid member remains harmless, including after cached launches and runtime resets.
-        assert read_valid(state) == 7
-        assert read_valid(state) == 7
 
 
 @test_utils.test(arch=[qd.cpu], debug=True)

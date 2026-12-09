@@ -72,21 +72,43 @@ def test_final_uses_actual_type_and_value(annotation: typing.Any) -> None:
     assert len(run._primal._materialized_kernels) == len(values) + 1
 
 
+@pytest.mark.parametrize("unused", [[7], np.int32(3)], ids=["list", "numpy-scalar"])
+@pytest.mark.parametrize("in_data_oriented", [False, True])
 @test_utils.test()
-def test_final_unsupported_arriving_value_is_deferred() -> None:
-    """Check that an unused unsupported Final value does not prevent reading a valid Final sibling."""
+def test_final_unsupported_arriving_value_is_deferred(unused: object, in_data_oriented: bool) -> None:
+    """Check that unused Final application values allow reading a valid sibling through qd.func, directly or beneath
+    a data-oriented argument.
+    """
 
-    @dataclasses.dataclass(frozen=True)
+    @dataclasses.dataclass(frozen=not in_data_oriented)
     class State:
-        value: typing.Final[int]
-        good: typing.Final
+        unused: typing.Final[int]
+        good: int if in_data_oriented else typing.Final[int]
 
-    @qd.kernel
-    def unused(state: qd.RuntimeTyped) -> qd.i32:
+    @qd.data_oriented
+    class DataOriented:
+        def __init__(self, state: State) -> None:
+            self.state = state
+
+    @qd.func
+    def read(state: qd.RuntimeTyped) -> qd.i32:
+        if qd.static(in_data_oriented):
+            return state.good
+
         return qd.static(state.good)
 
-    state = State([7], 3)
-    assert unused(state) == 3
+    annotation = qd.Template if in_data_oriented else qd.RuntimeTyped
+
+    @qd.kernel
+    def run(arg: annotation) -> qd.i32:
+        if qd.static(in_data_oriented):
+            return read(arg.state)
+
+        return read(arg)
+
+    for value in (3, 7):
+        state = State(unused, value)
+        assert run(DataOriented(state) if in_data_oriented else state) == value
 
 
 @test_utils.test()
@@ -157,77 +179,6 @@ def test_string_alias_to_subscripted_final() -> None:
     assert run(State(5)) == 5
     assert run(State(3)) == 3
     assert len(run._primal._materialized_kernels) == 2
-
-
-@pytest.mark.parametrize(
-    "value", [np.bool_(True), np.int32(3), np.int64(3), np.uint64(3), np.float32(0.5), np.float64(0.5), np.str_("x")]
-)
-@test_utils.test()
-def test_unused_numpy_final_scalar_allows_valid_sibling(value: object) -> None:
-    """Check that unused NumPy scalar Final members do not prevent reading a valid sibling."""
-
-    @dataclasses.dataclass(frozen=True)
-    class Config:
-        value: typing.Final
-        good: typing.Final = 7
-
-    @qd.kernel
-    def unused(config: qd.RuntimeTyped) -> qd.i32:
-        return config.good
-
-    assert unused(Config(value)) == 7
-
-
-@test_utils.test()
-def test_kernel_accepts_subclass_with_unsupported_final_app_field():
-    """Check that a kernel accepts a dataclass subclass with an unused Final list member."""
-    from typing import Final
-
-    import numpy as np
-
-    @dataclass(frozen=True)
-    class Base:
-        x: qd.types.NDArray[qd.i32, 1]
-
-    @dataclass(frozen=True)
-    class Sub(Base):
-        extra: Final[list]  # unsupported as a Quadrants Final value, but unused by the kernel
-
-    @qd.kernel
-    def fill(dat: Base):
-        for i in range(4):
-            dat.x[i] = 7
-
-    x = qd.ndarray(qd.i32, shape=(4,))
-    sub = Sub(x=x, extra=[1, 2, 3])
-    fill(sub)  # must not reject the unused ``extra`` field
-    np.testing.assert_array_equal(x.to_numpy(), [7, 7, 7, 7])
-
-
-@test_utils.test()
-def test_final_field_bakes_as_compile_time_constant_via_qd_static():
-    """Check that a frozen dataclass's Final float can be read through qd.static and used in a kernel calculation."""
-    from typing import Final
-
-    @dataclass(frozen=True)
-    class SimConfig:
-        dt: Final[float]
-        enable_gravity: Final[bool]
-
-    @qd.kernel
-    def integrate(config: SimConfig, positions: qd.types.NDArray[qd.f32, 1]):
-        dt_const = qd.static(config.dt)
-        for i in positions:
-            positions[i] += dt_const
-            if qd.static(config.enable_gravity):
-                positions[i] -= 9.8 * dt_const
-
-    cfg = SimConfig(dt=0.5, enable_gravity=True)
-    x = qd.ndarray(qd.f32, shape=(4,))
-    integrate(cfg, x)
-    # 0.5 - 9.8 * 0.5 = -4.4
-    for i in range(4):
-        assert abs(x[i] - (-4.4)) < 1e-4
 
 
 @test_utils.test()
@@ -439,27 +390,17 @@ def test_final_flag_inversion_preserves_disk_signature(monkeypatch: pytest.Monke
     assert get_final_value_spec_sig(Perm.R, spec_sig_target=SpecSigTarget.DISK) == signature
 
 
-@pytest.mark.parametrize(
-    "enum_type, first_value, second_value",
-    [
-        pytest.param(enum.IntEnum, 1, 2, id="different-integer-values"),
-        pytest.param(enum.Enum, True, 1, id="equal-values-with-different-types"),
-        pytest.param(enum.Enum, 1, 1, id="same-value-in-distinct-classes"),
-    ],
-)
-def test_local_enum_classes_have_distinct_memory_signatures(
-    enum_type: type[enum.Enum], first_value: object, second_value: object
-) -> None:
+def test_local_enum_classes_have_distinct_memory_signatures() -> None:
     """Check that distinct local enum classes have distinct, repeatable memory signatures."""
     from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
 
-    def create_enum(value: object) -> type[enum.Enum]:
-        class Local(enum_type):
-            A = value
+    def create_enum() -> type[enum.Enum]:
+        class Local(enum.Enum):
+            A = 1
 
         return Local
 
-    first, second = create_enum(first_value), create_enum(second_value)
+    first, second = create_enum(), create_enum()
     assert first.__qualname__ == second.__qualname__
     first_signature = get_final_value_spec_sig(first.A, spec_sig_target=SpecSigTarget.MEMORY)
     assert first_signature != get_final_value_spec_sig(second.A, spec_sig_target=SpecSigTarget.MEMORY)

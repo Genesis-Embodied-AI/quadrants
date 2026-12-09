@@ -152,26 +152,3 @@ def test_dataclass_discovery_guard_allows_nested_dataclass_fields() -> None:
     assert read(data_oriented_obj) == 3
     data_oriented_obj.middle.child.value = 7
     assert read(data_oriented_obj) == 7
-
-
-@pytest.mark.parametrize("frozen", [False, True])
-@test_utils.test()
-def test_unused_data_oriented_member_allows_dataclass_kernel_calls(frozen: bool) -> None:
-    """Check that an unused data-oriented member does not prevent reading a dataclass's scalar sibling."""
-
-    @qd.data_oriented
-    class DataOriented:
-        pass
-
-    @dataclass(frozen=frozen)
-    class Envelope:
-        data_oriented_obj: object
-        count: int
-
-    @qd.kernel(fastcache=True)
-    def read(arg: qd.RuntimeTyped) -> qd.i32:
-        return arg.count
-
-    for count in (3, 7):
-        arg = Envelope(DataOriented(), count)
-        assert read(arg) == count

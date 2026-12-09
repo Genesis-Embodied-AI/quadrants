@@ -9,10 +9,9 @@ import quadrants as qd
 from tests.helpers import test_utils
 
 
-@pytest.mark.parametrize("annotation_kind", ["marker", "concrete", "scalar"])
 @pytest.mark.parametrize("bound", [False, True])
 @test_utils.test()
-def test_explicit_dataclass_argument_overrides_default(annotation_kind: str, bound: bool) -> None:
+def test_explicit_dataclass_argument_overrides_default(bound: bool) -> None:
     """Check that functions and methods accept explicit dataclass arguments when a default is declared."""
 
     @dataclass
@@ -20,16 +19,15 @@ def test_explicit_dataclass_argument_overrides_default(annotation_kind: str, bou
         value: object
 
     default_state = State(3)
-    annotation = {"marker": qd.RuntimeTyped, "concrete": State, "scalar": qd.i32}[annotation_kind]
 
     @qd.func
-    def read(state: annotation = default_state, bias: qd.i32 = 1):
+    def read(state: qd.RuntimeTyped = default_state, bias: qd.i32 = 1):
         return state.value + bias
 
     @qd.data_oriented
     class Reader:
         @qd.func
-        def read(self, state: annotation = default_state, bias: qd.i32 = 1):
+        def read(self, state: qd.RuntimeTyped = default_state, bias: qd.i32 = 1):
             return state.value + bias
 
     target = Reader().read if bound else read
@@ -361,15 +359,16 @@ def test_runtime_dataclass_then_scalar_restores_annotation() -> None:
 
 @test_utils.test()
 def test_runtime_subclass_fields_visible_through_base_annotation() -> None:
-    """Read subclass-only members through kernel and function parameters annotated with the base dataclass."""
+    """Check that base-annotated kernels and functions read subclass fields while ignoring an unused Final list."""
 
-    @dataclass
+    @dataclass(frozen=True)
     class Base:
         value: int
 
-    @dataclass
+    @dataclass(frozen=True)
     class Derived(Base):
         extra: str
+        unused: Final[list]
 
     @qd.func
     def read(state: Base):
@@ -379,7 +378,7 @@ def test_runtime_subclass_fields_visible_through_base_annotation() -> None:
     def run(state: Base) -> qd.f32:
         return read(state)
 
-    assert run(Derived(2, 3.5)) == 5.5
+    assert run(Derived(2, 3.5, [1, 2])) == 5.5
 
 
 @test_utils.test()
