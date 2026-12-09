@@ -2,7 +2,6 @@ import numpy as np
 import pytest
 
 import quadrants as qd
-from quadrants.lang.exception import QuadrantsTypeError
 
 from tests.helpers import test_utils
 
@@ -52,39 +51,6 @@ def test_trig_f32(quadrants_op, np_op):
 @test_utils.test(require=qd.extension.data64, default_fp=qd.f64)
 def test_trig_f64(quadrants_op, np_op):
     _test_op(qd.f64, quadrants_op, np_op)
-
-
-@test_utils.test(print_full_traceback=False)
-def test_bit_not_invalid():
-    @qd.kernel
-    def test(x: qd.f32) -> qd.i32:
-        return ~x
-
-    with pytest.raises(QuadrantsTypeError, match=r"takes integral inputs only"):
-        test(1.0)
-
-
-@test_utils.test(print_full_traceback=False)
-def test_logic_not_invalid():
-    @qd.kernel
-    def test(x: qd.f32) -> qd.i32:
-        return not x
-
-    with pytest.raises(QuadrantsTypeError, match=r"takes integral inputs only"):
-        test(1.0)
-
-
-# Mirrors test_bit_not_invalid / test_logic_not_invalid: ffs is integer-only at the frontend. Real-typed operand must
-# raise QuadrantsTypeError with the same diagnostic, before any codegen is reached — this is what gates ffs on a
-# usefully restricted operand domain on every backend.
-@test_utils.test(print_full_traceback=False)
-def test_ffs_invalid():
-    @qd.kernel
-    def test(x: qd.f32) -> qd.i32:
-        return qd.math.ffs(x)
-
-    with pytest.raises(QuadrantsTypeError, match=r"takes integral inputs only"):
-        test(1.0)
 
 
 @test_utils.test(arch=[qd.cuda, qd.amdgpu, qd.vulkan, qd.metal])

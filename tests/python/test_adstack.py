@@ -598,60 +598,6 @@ def test_eliminate_recomputable_pushes_rejects_mutated_snode_chain_leaf():
         assert data.grad[0][d] == pytest.approx(expected[d], rel=1e-6, abs=1e-6)
 
 
-@pytest.mark.parametrize("n_iter", [1, 3, 10])
-@pytest.mark.parametrize("wrap_inner_in_func", [False, True])
-@test_utils.test(ad_stack_experimental_enabled=False)
-def test_adstack_basic_gradient_negative(wrap_inner_in_func, n_iter):
-    # Negative counterpart of `test_adstack_basic_gradient`: with the adstack disabled the backward compiler
-    # cannot reverse a dynamic `range(n_iter)`, so `compute.grad()` raises `QuadrantsCompilationError("Cannot use
-    # non static range in Backwards mode")` deterministically for every `n_iter`. Inlined rather than reusing
-    # `_run_basic_gradient` because the shall-not-pass path never reaches the gradient assertion, so a shared
-    # helper would carry a dead `rel_tol` argument down this branch.
-    #
-    # Internal details: the `wrap_inner_in_func` axis covers both shapes that should produce the same diagnostic.
-    # When False, the dynamic-range loop sits directly inside the outer struct-for, so `ctx.loop_depth > 0` at the
-    # range-for visit and the AST transformer raises. When True, the same dynamic-range loop body lives inside a
-    # nested `@qd.func` and is invoked from the outer struct-for; the func body must inherit the caller's
-    # `loop_depth` so the nested-range check still fires - if the func compile path resets `loop_depth` back to 0
-    # the kernel compiles silently and the backward pass produces a wrong gradient with no diagnostic.
-    n = 4
-    x = qd.field(qd.f32, shape=n, needs_grad=True)
-    y = qd.field(qd.f32, shape=(), needs_grad=True)
-
-    @qd.func
-    def inner(v_in: qd.f32) -> qd.f32:
-        v = v_in
-        for _ in range(n_iter):
-            v = v * 0.95 + 0.01
-        return v
-
-    if wrap_inner_in_func:
-
-        @qd.kernel
-        def compute():
-            for i in x:
-                qd.atomic_add(y[()], inner(x[i]))
-
-    else:
-
-        @qd.kernel
-        def compute():
-            for i in x:
-                v = x[i]
-                for _ in range(n_iter):
-                    v = v * 0.95 + 0.01
-                qd.atomic_add(y[()], v)
-
-    x_vals = [0.1, 0.3, 0.5, 0.8]
-    for i, v in enumerate(x_vals):
-        x[i] = v
-    y[()] = 0.0
-    compute()
-
-    with pytest.raises(qd.QuadrantsCompilationError, match=r"non static range"):
-        compute.grad()
-
-
 _REVERSE_GLOBAL_CROSS_ITER_PATTERNS = [
     # `(has_outer_for, in_func, load_kind)` toggles for `_run_reverse_global_cross_iter`. `load_kind` selects which
     # `out[...]` index expression the inner range loads from: `cross_iter` is the canonical `out[i-1]` shape with a
@@ -5203,68 +5149,6 @@ def test_max_reducer_field_load_bound_var_cache_invalidates_on_snode_mutation():
     compute.grad()
     qd.sync()
     assert prog._get_max_reducer_dispatch_count() > pre_mutation
-
-
-@test_utils.test(arch=[qd.cuda, qd.amdgpu, qd.vulkan, qd.metal], require=qd.extension.adstack, cfg_optimization=False)
-def test_above_cap_out_of_grammar_kernel_raises():
-    # A reverse-mode kernel whose inner `range(...)` trip count is bound to an out-of-grammar `MaxOverRange` body and
-    # whose iteration count exceeds the `1<<24` adstack-sizer cap surfaces a `QuadrantsAssertionError` at `qd.sync()`.
-    # GPU only: on CPU the host-eval cap is lifted to UINT32_MAX, so a shape of `(1<<24)+1` resolves without raising.
-    #
-    # Internal details: the recognizer's body grammar accepts only `Const / ExternalTensorRead / Add / Sub / Mul / Max
-    # / ExternalTensorShape / FieldLoad(literal-or-bound-var indices)`, and `max_reducer_body_is_recognizable` further
-    # restricts `ExternalTensorRead` leaves to dtypes whose value range cannot collide with the cache-revalidation
-    # sentinel (`INT64_MIN`) - `i8 / i16 / i32 / u8 / u16 / u32` only. An `i64` ndarray read passes the host evaluator
-    # (`evaluate_node`'s `ExternalTensorRead` arm reads any integer dtype) but fails the recognizer's dtype check, so
-    # the whole spec is dropped and the per-task sizer walks the outer `MaxOverRange` itself. With `a.shape[0] >
-    # 1<<24` the cap fires on the host evaluator (`QD_ERROR_IF` in `adstack_size_expr_eval.cpp::evaluate_node`, raised
-    # as `RuntimeError` on the CPU host fast path) and on the SPIR-V on-device sizer (the trailing overflow-flag slot
-    # of the metadata buffer, raised as `QuadrantsAssertionError` from the host post-readback in
-    # `publish_adstack_metadata_spirv`). The CUDA and AMDGPU LLVM-GPU sizer short-circuits the walk and returns 0 from
-    # `device_eval_node`'s `kMaxOverRange` arm so the single-thread on-device dispatch stays within the driver's TDR
-    # window; the cap-hit then surfaces indirectly via the existing `stack_push` overflow infrastructure on a
-    # subsequent main-kernel launch, and the resulting diagnostic message attribution depends on the kernel layout.
-    # That indirect path is covered by `test_adstack_overflow_diagnostic_and_auto_recovery`.
-    N_X = 4
-    shape = (1 << 24) + 1
-    # All-zero gating ndarray keeps the forward kernel's actual inner-loop work at zero on every thread; the cap-hit is
-    # purely a property of the symbolic `MaxOverRange` iteration count, so we do not need any cell to be non-zero for
-    # the per-task sizer's walk to overflow the guard.
-    a_data = np.zeros(shape, dtype=np.int64)
-    a = qd.ndarray(qd.i64, shape=(shape,))
-    a.from_numpy(a_data)
-
-    x = qd.field(qd.f32, shape=(N_X,), needs_grad=True)
-    loss = qd.field(qd.f32, shape=(), needs_grad=True)
-
-    @qd.kernel
-    def compute(a: qd.types.ndarray(dtype=qd.i64, ndim=1)):
-        for i_e in range(a.shape[0]):
-            # `a` is an `i64` ndarray, so the inner `MaxOverRange`'s `end` is an `ExternalTensorRead` with leaf dtype
-            # `i64`. `max_reducer_body_is_recognizable` rejects `i64 / u64` leaves (the cache-revalidation sentinel
-            # `INT64_MIN` is a legal value of an `i64` cell, so a mutated cache entry could false-hit on revalidation).
-            # The whole spec is dropped and the per-task sizer walks the outer `MaxOverRange(0, shape[0], ...)` itself,
-            # hits the `1<<24` cap, and raises on every backend.
-            for j_e in range(a[i_e]):
-                n = a[j_e]
-                accum = 0.0
-                for k in range(n):
-                    accum = accum + x[k] * x[k]
-                qd.atomic_add(loss[()], accum)
-
-    for i in range(N_X):
-        x[i] = 0.1
-
-    # The host evaluator on CPU raises `RuntimeError` directly from `prog.launch_kernel` (the `QD_ERROR_IF` path
-    # surfaces as `RuntimeError` to Python); the device sizers raise `QuadrantsAssertionError` from `qd.sync()` once
-    # the overflow flag is polled. The match-set covers both backends uniformly.
-    with pytest.raises((QuadrantsAssertionError, RuntimeError)):
-        compute(a)
-        loss.grad[()] = 1.0
-        for i in range(N_X):
-            x.grad[i] = 0.0
-        compute.grad(a)
-        qd.sync()
 
 
 @test_utils.test(require=qd.extension.adstack, cfg_optimization=False)

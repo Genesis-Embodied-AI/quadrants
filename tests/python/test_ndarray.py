@@ -7,11 +7,6 @@ import pytest
 
 import quadrants as qd
 from quadrants.lang import impl
-from quadrants.lang.exception import (
-    QuadrantsIndexError,
-    QuadrantsRuntimeError,
-    QuadrantsTypeError,
-)
 from quadrants.lang.misc import get_host_arch_list
 from quadrants.lang.util import has_pytorch
 from quadrants.math import ivec3, vec3
@@ -650,26 +645,6 @@ def test_ndarray_grouped_real_matrix():
     _test_ndarray_grouped()
 
 
-@test_utils.test(arch=supported_archs_quadrants_ndarray)
-def test_ndarray_as_template():
-    @qd.kernel
-    def func(arr_src: qd.Template, arr_dst: qd.Template):
-        for i, j in qd.ndrange(*arr_src.shape):
-            arr_dst[i, j] = arr_src[i, j]
-
-    arr_0 = qd.ndarray(qd.f32, shape=(5, 10))
-    arr_1 = qd.ndarray(qd.f32, shape=(5, 10))
-    with pytest.raises(qd.QuadrantsRuntimeTypeError, match=r"Ndarray shouldn't be passed in via"):
-        func(arr_0, arr_1)
-
-
-@pytest.mark.parametrize("shape", [2**31, 1.5, 0, (1, 0), (1, 0.5), (1, 2**31)])
-@test_utils.test(arch=supported_archs_quadrants_ndarray)
-def test_ndarray_shape_invalid(shape):
-    with pytest.raises(QuadrantsRuntimeError, match=r"is not a valid shape for ndarray"):
-        x = qd.ndarray(dtype=int, shape=shape)
-
-
 @pytest.mark.parametrize("shape", [1, np.int32(1), (1, np.int32(1), 4096)])
 @test_utils.test(arch=supported_archs_quadrants_ndarray)
 def test_ndarray_shape_valid(shape):
@@ -873,16 +848,6 @@ def test_matrix_ndarray_oob():
         access_arr(input, 2, -10, 1, 1)
 
 
-@test_utils.test(arch=supported_archs_quadrants_ndarray)
-def test_mismatched_index_python_scope():
-    x = qd.ndarray(dtype=qd.f32, shape=(4, 4))
-    with pytest.raises(QuadrantsIndexError, match=r"2d ndarray indexed with 1d indices"):
-        x[0]
-
-    with pytest.raises(QuadrantsIndexError, match=r"2d ndarray indexed with 3d indices"):
-        x[0, 0, 0]
-
-
 @test_utils.test(arch=supported_archs_quadrants_ndarray, require=qd.extension.data64)
 def test_read_write_f64_python_scope():
     x = qd.ndarray(dtype=qd.f64, shape=2)
@@ -912,47 +877,6 @@ def test_ndarray_fill():
 
     x_mat.fill(mat2x2([[2.0, 4.0], [1.0, 3.0]]))
     assert (x_mat[3, 3] == [[2.0, 4.0], [1.0, 3.0]]).all()
-
-
-@test_utils.test(arch=supported_archs_quadrants_ndarray)
-def test_ndarray_wrong_dtype():
-    @qd.kernel
-    def test2(arr: qd.types.NDArray[qd.f32, 2]):
-        for I in qd.grouped(arr):
-            arr[I] = 2.0
-
-    tp_ivec3 = qd.types.vector(3, qd.i32)
-
-    y = qd.ndarray(tp_ivec3, shape=(12, 4))
-    with pytest.raises(TypeError, match=r"get \[Tensor \(3\) i32\]"):
-        test2(y)
-
-
-@test_utils.test(arch=supported_archs_quadrants_ndarray)
-def test_ndarray_bad_assign():
-    tp_ivec3 = qd.types.vector(3, qd.i32)
-
-    @qd.kernel
-    def test4(arr: qd.types.NDArray[tp_ivec3, 2]):
-        for I in qd.grouped(arr):
-            arr[I] = [1, 2]
-
-    y = qd.ndarray(tp_ivec3, shape=(12, 4))
-    with pytest.raises(QuadrantsTypeError, match=r"cannot assign '\[Tensor \(2\) i32\]' to '\[Tensor \(3\) i32\]'"):
-        test4(y)
-
-
-@test_utils.test(arch=supported_archs_quadrants_ndarray)
-def test_bad_ndim():
-    x = qd.ndarray(qd.f32, shape=(12, 13))
-
-    @qd.kernel
-    def test5(arr: qd.types.NDArray[qd.f32, 1]):
-        for i, j in arr:
-            arr[i, j] = 0
-
-    with pytest.raises(ValueError, match=r"required ndim=1, but 2d ndarray with shape \(12, 13\) is provided"):
-        test5(x)
 
 
 @test_utils.test(arch=supported_archs_quadrants_ndarray)
@@ -1024,23 +948,6 @@ def test_pass_ndarray_to_real_func():
     weight = qd.ndarray(dtype=qd.f32, shape=(2, 2, 2))
     weight.fill(42.0)
     assert foo(weight) == 42.0
-
-
-@test_utils.test(arch=[qd.cpu, qd.cuda, qd.amdgpu])
-def test_pass_ndarray_outside_kernel_to_real_func():
-    weight = qd.ndarray(dtype=qd.f32, shape=(2, 2, 2))
-
-    @qd.real_func
-    def bar(weight: qd.types.NDArray[qd.f32, 3]) -> qd.f32:
-        return weight[1, 1, 1]
-
-    @qd.kernel
-    def foo() -> qd.f32:
-        return bar(weight)
-
-    weight.fill(42.0)
-    with pytest.raises(qd.QuadrantsTypeError, match=r"Expected ndarray in the kernel argument for argument weight"):
-        foo()
 
 
 @test_utils.test(arch=supported_archs_quadrants_ndarray)

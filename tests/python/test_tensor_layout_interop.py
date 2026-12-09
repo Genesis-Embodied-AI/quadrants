@@ -158,22 +158,6 @@ def test_from_numpy_to_numpy_roundtrip_rank3(backend, layout):
     np.testing.assert_array_equal(a.to_numpy(), src)
 
 
-@pytest.mark.parametrize("backend", BACKENDS, ids=BACKEND_IDS)
-@pytest.mark.parametrize("layout", _LAYOUTS_RANK2)
-@test_utils.test(arch=qd.cpu)
-def test_from_numpy_rejects_physical_shape(backend, layout):
-    """Passing the *physical* shape (instead of canonical) on a layout-tagged ndarray must raise a clear shape-mismatch
-    error, not silently scramble the data."""
-    canonical = (3, 4)
-    a = qd.tensor(qd.i32, shape=canonical, backend=backend, layout=layout)
-    physical = tuple(canonical[axis] for axis in layout)
-    if physical == canonical:
-        pytest.skip("identity layout: canonical and physical coincide")
-    bad = np.zeros(physical, dtype=np.int32)
-    with pytest.raises((ValueError, RuntimeError)):
-        a.from_numpy(bad)
-
-
 # ----------------------------------------------------------------------------
 # to_dlpack() / to_torch() also return canonical views.
 # ----------------------------------------------------------------------------

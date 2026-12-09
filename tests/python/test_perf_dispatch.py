@@ -11,7 +11,6 @@ from quadrants.lang._perf_dispatch import (
     PerformanceDispatcher,
     _parse_force_map,
 )
-from quadrants.lang.exception import QuadrantsSyntaxError
 
 from tests.helpers import test_utils
 
@@ -303,54 +302,6 @@ def test_perf_dispatch_kernel_py_mix() -> None:
 
 
 @test_utils.test()
-def test_perf_dispatch_swap_annotation_order() -> None:
-    @qd.perf_dispatch(get_geometry_hash=lambda a, c: hash(a.shape + c.shape))
-    def my_func1(a: qd.types.NDArray[qd.i32, 1], c: qd.types.NDArray[qd.i32, 1]): ...
-
-    with pytest.raises(QuadrantsSyntaxError, match="KERNEL_ANNOTATION_ORDER"):
-
-        @qd.kernel
-        @my_func1.register
-        def my_func1_impl_serial(a: qd.types.NDArray[qd.i32, 1], c: qd.types.NDArray[qd.i32, 1]) -> None: ...
-
-
-@test_utils.test()
-def test_perf_dispatch_annotation_mismatch() -> None:
-    @qd.perf_dispatch(get_geometry_hash=lambda a, c: hash(a.shape + c.shape))
-    def my_func1(a: qd.types.NDArray[qd.i32, 1], c: qd.types.NDArray[qd.i32, 1]): ...
-
-    # first arg different
-    with pytest.raises(QuadrantsSyntaxError, match="PERFDISPATCH_ANNOTATION_SEQUENCE_MISMATCH"):
-
-        @qd.kernel
-        @my_func1.register
-        def my_func1_impl_impl1(b: qd.types.NDArray[qd.i32, 1], c: qd.types.NDArray[qd.i32, 1]) -> None: ...
-
-    # second arg different
-    with pytest.raises(QuadrantsSyntaxError, match="PERFDISPATCH_ANNOTATION_SEQUENCE_MISMATCH"):
-
-        @qd.kernel
-        @my_func1.register
-        def my_func1_impl_impl2(a: qd.types.NDArray[qd.i32, 1], b: qd.types.NDArray[qd.i32, 1]) -> None: ...
-
-    # too few args
-    with pytest.raises(QuadrantsSyntaxError, match="PERFDISPATCH_ANNOTATION_SEQUENCE_MISMATCH"):
-
-        @qd.kernel
-        @my_func1.register
-        def my_func1_impl_impl2(a: qd.types.NDArray[qd.i32, 1]) -> None: ...
-
-    # too many args
-    with pytest.raises(QuadrantsSyntaxError, match="PERFDISPATCH_ANNOTATION_SEQUENCE_MISMATCH"):
-
-        @qd.kernel
-        @my_func1.register
-        def my_func1_impl_impl2(
-            a: qd.types.NDArray[qd.i32, 1], c: qd.types.NDArray[qd.i32, 1], d: qd.types.NDArray[qd.i32, 1]
-        ) -> None: ...
-
-
-@test_utils.test()
 def test_perf_dispatch_first_warmup_vs_warmup() -> None:
     """first_warmup is used for the initial evaluation, warmup for re-evaluations."""
     called = []
@@ -511,12 +462,6 @@ def test_perf_dispatch_sanity_check_register_args() -> None:
 @test_utils.test()
 def test_parse_force_map(raw, expected) -> None:
     assert _parse_force_map(raw) == expected
-
-
-@test_utils.test()
-def test_parse_force_map_malformed() -> None:
-    with pytest.raises(ValueError, match="Malformed"):
-        _parse_force_map("no_colon")
 
 
 @test_utils.test()

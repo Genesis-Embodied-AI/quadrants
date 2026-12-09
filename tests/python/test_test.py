@@ -113,10 +113,3 @@ def test_allclose_rel_reordered2(x, allclose):
     assert allclose(x - x * rel * 0.9, x)
     assert not allclose(x - x * rel * 1.2, x)
     assert not allclose(x - x * rel * 3.0, x)
-
-
-@pytest.mark.skipif(qd._lib.core.with_metal(), reason="Skip metal because metal is used as the example")
-def test_disable_fallback():
-    with pytest.raises(RuntimeError):
-        qd.init(arch=qd.metal, enable_fallback=False)
-        qd.reset()

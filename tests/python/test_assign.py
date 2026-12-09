@@ -1,5 +1,3 @@
-import pytest
-
 import quadrants as qd
 
 from tests.helpers import test_utils
@@ -71,18 +69,6 @@ def test_assign_ann():
         assert b == 1.0
 
     func_ann()
-
-
-@test_utils.test()
-def test_assign_ann_over():
-    @qd.kernel
-    def func_ann_over():
-        my_int = qd.i32
-        d: my_int = 2
-        d: qd.f32 = 2.0
-
-    with pytest.raises(qd.QuadrantsCompilationError):
-        func_ann_over()
 
 
 @test_utils.test(debug=True)

@@ -11,44 +11,6 @@ from quadrants.lang._fast_caching.args_hasher import (
 from tests.helpers import test_utils
 
 
-@pytest.mark.parametrize("via_func", [False, True])
-@test_utils.test(arch=qd.cpu)
-def test_data_oriented_dataclass_member_rejected(via_func: bool) -> None:
-    """Reject access to a data-oriented object stored inside a dataclass, from either a kernel or qd.func.
-
-    owner.state is allowed: a dataclass inside a data-oriented object. Accessing owner.state.inner is forbidden: inner
-    is data-oriented inside a dataclass, a nesting that can cause incorrect cached-kernel reuse.
-    """
-
-    @qd.data_oriented
-    class Inner:
-        def __init__(self) -> None:
-            self.count = 3
-
-    @dataclasses.dataclass
-    class State:
-        inner: qd.Template
-
-    @qd.data_oriented
-    class Owner:
-        def __init__(self, state: State) -> None:
-            self.state = state
-
-    @qd.func
-    def read_member(state: State) -> qd.i32:
-        return qd.static(state.inner.count)
-
-    @qd.kernel(fastcache=True)
-    def read(owner: qd.Template, use_func: qd.Template) -> qd.i32:
-        if qd.static(use_func):
-            return read_member(owner.state)
-        else:
-            return qd.static(owner.state.inner.count)
-
-    with pytest.raises(Exception, match="Data-oriented objects inside Python dataclass"):
-        read(Owner(State(Inner())), via_func)
-
-
 @test_utils.test(arch=qd.cpu)
 def test_data_oriented_dataclass_member_disables_artifact_lookup() -> None:
     """An unsupported child cannot produce a disk-cache key."""

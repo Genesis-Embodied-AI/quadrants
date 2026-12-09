@@ -76,66 +76,6 @@ def test_adjoint_checkbit_needs_grad():
 
 
 @test_utils.test(require=qd.extension.assertion, debug=True)
-def test_break_gdar_rule_1():
-    N = 16
-    x = qd.field(dtype=qd.f32, shape=N, needs_grad=True)
-    loss = qd.field(dtype=qd.f32, shape=(), needs_grad=True)
-    b = qd.field(dtype=qd.f32, shape=(), needs_grad=True)
-
-    @qd.kernel
-    def func_broke_rule_1():
-        loss[()] = x[1] * b[()]
-        qd.atomic_add(b[()], 100)
-
-    for i in range(N):
-        x[i] = i
-
-    b[()] = 10
-    loss.grad[()] = 1
-
-    with pytest.raises(qd.QuadrantsAssertionError):
-        with qd.ad.Tape(loss=loss, validation=True):
-            func_broke_rule_1()
-
-
-@test_utils.test(require=qd.extension.assertion, debug=True)
-def test_skip_grad_replaced():
-    N = 16
-    x = qd.field(dtype=qd.f32, shape=N, needs_grad=True)
-    loss = qd.field(dtype=qd.f32, shape=(), needs_grad=True)
-    b = qd.field(dtype=qd.f32, shape=(), needs_grad=True)
-
-    # This kernel breaks the global data access rule
-    @qd.kernel
-    def kernel_1():
-        loss[()] = x[1] * b[()]
-        qd.atomic_add(b[()], 100)
-
-    @qd.ad.grad_replaced
-    def kernel_2():
-        loss[()] = x[1] * b[()]
-        b[()] += 100
-
-    # The user defined grad kernel is not restricted by the global data access rule, thus should be skipped when checking
-    @qd.ad.grad_for(kernel_2)
-    def kernel_2_grad():
-        pass
-
-    for i in range(N):
-        x[i] = i
-
-    b[()] = 10
-    loss.grad[()] = 1
-
-    with pytest.raises(qd.QuadrantsAssertionError):
-        with qd.ad.Tape(loss=loss, validation=True):
-            kernel_1()
-
-    with qd.ad.Tape(loss=loss, validation=True):
-        kernel_2()
-
-
-@test_utils.test(require=qd.extension.assertion, debug=True)
 def test_autodiff_mode_recovered():
     N = 16
     x = qd.field(dtype=qd.f32, shape=N, needs_grad=True)

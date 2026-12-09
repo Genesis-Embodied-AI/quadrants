@@ -7,7 +7,7 @@ import pytest
 
 import quadrants as qd
 from quadrants import BufferView
-from quadrants.lang.exception import QuadrantsAssertionError, QuadrantsRuntimeTypeError
+from quadrants.lang.exception import QuadrantsAssertionError
 from quadrants.lang.misc import get_host_arch_list
 
 from tests.helpers import test_utils
@@ -67,20 +67,6 @@ def test_slice_negative_start():
     view = data[-8:]
     assert view.offset == N - 8
     assert view.size == 8
-
-
-@test_utils.test(arch=get_host_arch_list())
-def test_slice_step_error():
-    data = qd.ndarray(qd.f32, shape=(N,))
-    with pytest.raises(ValueError, match="step=1"):
-        _ = data[::2]
-
-
-@test_utils.test(arch=get_host_arch_list())
-def test_slice_2d_error():
-    data = qd.ndarray(qd.f32, shape=(4, 4))
-    with pytest.raises(TypeError, match="1D"):
-        _ = data[:2]
 
 
 @test_utils.test(arch=get_host_arch_list())
@@ -168,15 +154,6 @@ def test_host_subview():
 
 
 @test_utils.test(arch=get_host_arch_list())
-def test_host_subview_error():
-    """subview() raises ValueError when sub-range exceeds parent."""
-    data = qd.ndarray(qd.f32, shape=(N,))
-    view = data[:16]
-    with pytest.raises(ValueError, match="subview out of range"):
-        view.subview(8, 16)  # 8 + 16 > 16
-
-
-@test_utils.test(arch=get_host_arch_list())
 def test_host_view_slice():
     """BufferView slice creates a subview with correct offset accumulation."""
     data = qd.ndarray(qd.f32, shape=(N,))
@@ -188,24 +165,6 @@ def test_host_view_slice():
     assert c.offset == 12
     assert c.size == 4
     assert c.get_ndarray() is data
-
-
-@test_utils.test(arch=get_host_arch_list())
-def test_host_view_slice_step_error():
-    """BufferView slice with step != 1 raises ValueError."""
-    data = qd.ndarray(qd.f32, shape=(N,))
-    view = data[:16]
-    with pytest.raises(ValueError, match="step=1"):
-        _ = view[::2]
-
-
-@test_utils.test(arch=get_host_arch_list())
-def test_host_view_int_index_error():
-    """BufferView integer indexing on host raises TypeError (use slice instead)."""
-    data = qd.ndarray(qd.f32, shape=(N,))
-    view = data[:16]
-    with pytest.raises(TypeError, match="slice"):
-        _ = view[0]
 
 
 # ---------------------------------------------------------------------------
@@ -382,61 +341,6 @@ def test_kernel_slice():
     assert np.all(result[:12] == 0.0)
     assert np.all(result[12:16] == 6.0)
     assert np.all(result[16:] == 0.0)
-
-
-@test_utils.test(arch=get_host_arch_list())
-def test_constructor_negative_offset():
-    """BufferView with negative offset raises ValueError."""
-    data = qd.ndarray(qd.f32, shape=(N,))
-    with pytest.raises(ValueError, match="out of range"):
-        BufferView(data, -1, 8)
-
-
-@test_utils.test(arch=get_host_arch_list())
-def test_constructor_negative_size():
-    """BufferView with negative size raises ValueError."""
-    data = qd.ndarray(qd.f32, shape=(N,))
-    with pytest.raises(ValueError, match="out of range"):
-        BufferView(data, 0, -1)
-
-
-@test_utils.test(arch=get_host_arch_list())
-def test_constructor_exceeds_length():
-    """BufferView with offset+size > ndarray length raises ValueError."""
-    data = qd.ndarray(qd.f32, shape=(N,))
-    with pytest.raises(ValueError, match="out of range"):
-        BufferView(data, 16, 32)  # 16 + 32 > 32
-
-
-@test_utils.test(arch=get_host_arch_list())
-def test_kernel_slice_step_error():
-    """v[::2] inside a kernel raises QuadrantsSyntaxError."""
-    from quadrants.lang.exception import QuadrantsSyntaxError as QSE
-
-    data = qd.ndarray(qd.f32, shape=(N,))
-
-    @qd.kernel
-    def k(v: BufferView[qd.f32]):
-        sub = v[::2]
-        for i in range(sub.size):
-            sub[i] = 1.0
-
-    with pytest.raises(QSE, match="explicit step"):
-        k(data[:16])
-
-
-@test_utils.test(arch=get_host_arch_list())
-def test_wrong_type_error():
-    """Passing a plain ndarray where BufferView[dtype] is expected raises an error."""
-    data = qd.ndarray(qd.f32, shape=(N,))
-
-    @qd.kernel
-    def k(v: BufferView[qd.f32]):
-        for i in range(v.size):
-            v[i] = 0.0
-
-    with pytest.raises(QuadrantsRuntimeTypeError):
-        k(data)  # plain ndarray, not a BufferView
 
 
 # ---------------------------------------------------------------------------

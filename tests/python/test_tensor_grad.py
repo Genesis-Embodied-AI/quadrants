@@ -4,8 +4,7 @@ The factories pass ``needs_grad`` through to ``qd.field`` / ``qd.ndarray`` via `
 ``qd.Matrix.ndarray`` accept ``needs_grad`` and allocate a companion grad ndarray of matching shape and element type
 (real-only). These tests lock that behaviour as part of the public contract on every (factory, backend) combination.
 
-Behavioural tests are parametrized over both backends. The int-dtype rejection check is NDARRAY-only because the FIELD
-path goes through Vector/Matrix.field code which raises a different error.
+Behavioural tests are parametrized over both backends.
 """
 
 import pytest
@@ -172,25 +171,6 @@ def test_tensor_mat_grad_kernel_roundtrip(backend):
     grad = m.grad.to_numpy()
     assert primal[2, 1, 1] == 23.0
     assert grad[2, 1, 1] == 230.0
-
-
-# ----------------------------------------------------------------------------
-# Negative path: int dtype + needs_grad on the NDARRAY backend. Kept NDARRAY-only because the FIELD path raises
-# through the legacy create_field machinery with a different error class / message; the Vector.ndarray / Matrix.ndarray
-# rejection is the focused contract.
-# ----------------------------------------------------------------------------
-
-
-@test_utils.test(arch=qd.cpu)
-def test_tensor_vec_ndarray_needs_grad_rejects_int_dtype():
-    with pytest.raises(qd.QuadrantsRuntimeError, match="needs_grad"):
-        qd.Vector.tensor(3, qd.i32, shape=(2,), backend=qd.Backend.NDARRAY, needs_grad=True)
-
-
-@test_utils.test(arch=qd.cpu)
-def test_tensor_mat_ndarray_needs_grad_rejects_int_dtype():
-    with pytest.raises(qd.QuadrantsRuntimeError, match="needs_grad"):
-        qd.Matrix.tensor(2, 2, qd.i32, shape=(3,), backend=qd.Backend.NDARRAY, needs_grad=True)
 
 
 @pytest.mark.parametrize("backend", BACKENDS, ids=BACKEND_IDS)

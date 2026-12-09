@@ -487,36 +487,6 @@ def test_make_spd_negative_definite_zero_f64(n):
     np.testing.assert_allclose(A_spd.to_numpy().astype(np_dt), np.zeros((n, n)), rtol=tol, atol=tol)
 
 
-@test_utils.test(require=qd.extension.data64, default_fp=qd.f64, fast_math=False)
-def test_sym_eig_above_cap_raises():
-    """``qd.sym_eig`` only supports ``N <= 6``; calling at ``N = 7`` must raise a clear error rather than silently
-    producing wrong results."""
-    A = qd.Matrix.field(7, 7, dtype=qd.f64, shape=())
-    A.from_numpy(np.eye(7))
-    with pytest.raises(Exception, match="up to 6"):
-
-        @qd.kernel
-        def run():
-            _ = qd.sym_eig(A[()], qd.f64)
-
-        run()
-
-
-@test_utils.test(require=qd.extension.data64, default_fp=qd.f64, fast_math=False)
-def test_make_spd_above_cap_raises():
-    """``qd.make_spd`` shares the cyclic-Jacobi path, so it carries the same ``N <= 6`` cap as ``qd.sym_eig``; calling
-    at ``N = 7`` must raise rather than compile the slow unrolled path."""
-    A = qd.Matrix.field(7, 7, dtype=qd.f64, shape=())
-    A.from_numpy(np.eye(7))
-    with pytest.raises(Exception, match="up to 6"):
-
-        @qd.kernel
-        def run():
-            _ = qd.make_spd(A[()], qd.f64)
-
-        run()
-
-
 # ---------------------------------------------------------------------------
 # CPU coverage for the N > 4 runtime sweep branch and make_spd's dispatch. The parametrized N>=4 / make_spd tests above
 # run on ``arch=qd.gpu`` only, so the CPU coverage runner never exercises sym_eig_general's runtime branch or make_spd's

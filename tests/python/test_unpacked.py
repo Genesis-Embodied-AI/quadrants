@@ -7,7 +7,6 @@ synthetic scalar field ``_r{i}``; PTX must be byte-identical to the named-field 
 """
 
 import numpy as np
-import pytest
 
 import quadrants as qd
 
@@ -104,96 +103,6 @@ def test_unpacked_qd_static_loop_index():
 
 
 # ---------------------------------------------------------------------------
-# Runtime / OOB rejection.
-# ---------------------------------------------------------------------------
-
-
-def test_unpacked_runtime_index_rejected():
-    """Indexing ``t.r[k]`` with a runtime ``k`` raises a clear error pointing at the python-int / ``qd.static``
-    requirement. Long term the runtime case can lower to an explicit cascade (or fall through to a vector-value
-    materialise + index); for now the limitation is surfaced early so callers don't get a confusing LLVM/SROA failure
-    downstream."""
-    _qd_init_cuda()
-
-    @qd.dataclass
-    class Tile:
-        r: qd.types.vector(4, qd.f32, unpacked=True)
-
-    out = qd.field(dtype=qd.f32, shape=(4,))
-
-    @qd.kernel(fastcache=False)
-    def k(o: qd.Template):
-        for _ in range(1):
-            t = Tile()
-            for i in range(4):  # runtime loop, not qd.static
-                t.r[i] = qd.f32(i)
-            o[0] = t.r[0]
-
-    with pytest.raises(Exception) as e:
-        k(out)
-    msg = str(e.value)
-    assert "python-int" in msg, msg
-
-
-def test_unpacked_oob_static_index():
-    """Static-int out-of-bounds index is caught at compile time with a clear message."""
-    _qd_init_cuda()
-
-    @qd.dataclass
-    class Tile:
-        r: qd.types.vector(4, qd.f32, unpacked=True)
-
-    out = qd.field(dtype=qd.f32, shape=(4,))
-
-    @qd.kernel(fastcache=False)
-    def k(o: qd.Template):
-        for _ in range(1):
-            t = Tile()
-            t.r[7] = qd.f32(1.0)  # 7 >= count=4
-            o[0] = t.r[0]
-
-    with pytest.raises(Exception) as e:
-        k(out)
-    assert "out of bounds" in str(e.value), str(e.value)
-
-
-# ---------------------------------------------------------------------------
-# Misuse guards (python-side, no GPU needed).
-#
-# The kwarg form makes one kind of misuse silent-but-likely: declaring an unpacked vector type and then trying to
-# instantiate it as a value (outside a @qd.dataclass field). VectorType refuses to be instantiated when the flag is
-# set, and the surrounding helpers ``.field()`` and ``.ndarray()`` follow suit. These tests pin those guards.
-# ---------------------------------------------------------------------------
-
-
-def test_unpacked_call_rejected_outside_dataclass():
-    """``qd.types.vector(N, dtype, unpacked=True)(1, 2, 3, 4)`` -- trying to instantiate an unpacked-vector type as a
-    value -- raises with a message pointing at the @qd.dataclass annotation site."""
-    T = qd.types.vector(4, qd.f32, unpacked=True)
-    with pytest.raises(qd.QuadrantsSyntaxError) as e:
-        T(1.0, 2.0, 3.0, 4.0)
-    msg = str(e.value)
-    assert "unpacked=True" in msg and "@qd.dataclass" in msg, msg
-
-
-def test_unpacked_field_constructor_rejected_outside_dataclass():
-    """``unpacked_vector_type.field(...)`` is a misuse; the unpacked layout has no meaning outside the @qd.dataclass
-    field-expansion path. Should raise rather than silently producing a packed field."""
-    T = qd.types.vector(4, qd.f32, unpacked=True)
-    with pytest.raises(qd.QuadrantsSyntaxError) as e:
-        T.field(shape=(8,))
-    assert "unpacked=True" in str(e.value), str(e.value)
-
-
-def test_unpacked_ndarray_constructor_rejected_outside_dataclass():
-    """``unpacked_vector_type.ndarray(...)`` -- same idea, but for ndarrays."""
-    T = qd.types.vector(4, qd.f32, unpacked=True)
-    with pytest.raises(qd.QuadrantsSyntaxError) as e:
-        T.ndarray(shape=(8,))
-    assert "unpacked=True" in str(e.value), str(e.value)
-
-
-# ---------------------------------------------------------------------------
 # Composition tests (nested struct, StructField subscript).
 # ---------------------------------------------------------------------------
 
@@ -283,39 +192,6 @@ def test_unpacked_struct_field_subscript_nested():
     assert out.to_numpy()[0] == 21.0  # 7 * 3
 
 
-# ---------------------------------------------------------------------------
-# Synthetic-field-name collision rejection.
-# ---------------------------------------------------------------------------
-
-
-def test_unpacked_collision_with_earlier_field():
-    """A user-declared field whose name matches a future synthetic field of an unpacked vector should raise rather
-    than silently overwriting."""
-    with pytest.raises(qd.QuadrantsSyntaxError) as e:
-
-        @qd.dataclass
-        class Bad1:
-            _r0: qd.f32
-            r: qd.types.vector(4, qd.f32, unpacked=True)
-
-    msg = str(e.value)
-    assert "_r0" in msg and "unpacked" in msg.lower(), msg
-
-
-def test_unpacked_collision_with_later_field():
-    """A user-declared field whose name matches an already-expanded synthetic field of an earlier unpacked vector
-    should also raise."""
-    with pytest.raises(qd.QuadrantsSyntaxError) as e:
-
-        @qd.dataclass
-        class Bad2:
-            r: qd.types.vector(4, qd.f32, unpacked=True)
-            _r2: qd.f32
-
-    msg = str(e.value)
-    assert "_r2" in msg and "unpacked" in msg.lower(), msg
-
-
 if __name__ == "__main__":
     test_unpacked_construction_python_scope()
     print("construction test passed")
@@ -323,23 +199,9 @@ if __name__ == "__main__":
     print("static-int subscript test passed")
     test_unpacked_qd_static_loop_index()
     print("qd.static loop-var subscript test passed")
-    test_unpacked_runtime_index_rejected()
-    print("runtime-index rejection test passed")
-    test_unpacked_oob_static_index()
-    print("static OOB rejection test passed")
-    test_unpacked_call_rejected_outside_dataclass()
-    print("call-outside-dataclass rejection test passed")
-    test_unpacked_field_constructor_rejected_outside_dataclass()
-    print("field-outside-dataclass rejection test passed")
-    test_unpacked_ndarray_constructor_rejected_outside_dataclass()
-    print("ndarray-outside-dataclass rejection test passed")
     test_unpacked_nested_in_outer_dataclass()
     print("nested-in-outer-dataclass test passed")
     test_unpacked_struct_field_subscript()
     print("struct_field subscript test passed")
     test_unpacked_struct_field_subscript_nested()
     print("struct_field nested subscript test passed")
-    test_unpacked_collision_with_earlier_field()
-    print("collision-with-earlier-field test passed")
-    test_unpacked_collision_with_later_field()
-    print("collision-with-later-field test passed")

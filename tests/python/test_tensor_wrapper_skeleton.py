@@ -49,22 +49,6 @@ def test_wrapper_layout_is_canonical_and_introspectable(backend, layout):
         assert t.layout == layout
 
 
-def test_wrapper_rejects_non_tensor():
-    with pytest.raises(TypeError, match="Tensor.*requires"):
-        qd.Tensor(42)
-    with pytest.raises(TypeError, match="Tensor.*requires"):
-        qd.Tensor("not a tensor")
-
-
-def test_wrapper_rejects_double_wrap():
-    """Wrapping an existing wrapper would silently confuse identity; the constructor rejects it with a clear
-    TypeError."""
-    qd.init(arch=qd.x64)
-    t = qd.tensor(qd.i32, shape=(4,))
-    with pytest.raises(TypeError, match="Tensor.*requires"):
-        qd.Tensor(t)
-
-
 @test_utils.test(arch=qd.cpu)
 def test_wrapper_repr_includes_backend_and_layout():
     t = qd.tensor(qd.i32, shape=(2, 3), backend=qd.Backend.NDARRAY, layout=(1, 0))

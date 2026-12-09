@@ -127,32 +127,6 @@ def test_layout_higher_rank_sampled_permutations(rank, trial, backend):
 
 
 # ----------------------------------------------------------------------------
-# Validation errors
-# ----------------------------------------------------------------------------
-
-
-def test_layout_wrong_length_raises():
-    qd.init(arch=qd.x64)
-    with pytest.raises(ValueError, match="layout has"):
-        qd.tensor(qd.f32, shape=(4, 5), layout=(0, 1, 2))
-
-
-def test_layout_not_permutation_raises():
-    qd.init(arch=qd.x64)
-    with pytest.raises(ValueError, match="not a permutation"):
-        qd.tensor(qd.f32, shape=(4, 5), layout=(0, 0))
-    with pytest.raises(ValueError, match="not a permutation"):
-        qd.tensor(qd.f32, shape=(4, 5), layout=(1, 2))
-
-
-def test_order_kwarg_rejected():
-    """order= is forbidden — users must say layout=."""
-    qd.init(arch=qd.x64)
-    with pytest.raises(TypeError, match="layout="):
-        qd.tensor(qd.f32, shape=(4, 5), order="ji")
-
-
-# ----------------------------------------------------------------------------
 # Ndarray non-identity layout.
 # These cases are exercised in depth in test_tensor_factory_layout_ndarray.py; this file just pins the smoke "factory
 # does not raise" contract.

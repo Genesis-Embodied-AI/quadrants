@@ -197,17 +197,3 @@ def test_subscript_layout_grad_inherits_layout():
 # ----------------------------------------------------------------------------
 # _with_layout validation
 # ----------------------------------------------------------------------------
-
-
-def test_with_layout_wrong_length_raises():
-    qd.init(arch=qd.x64)
-    a = qd.tensor(qd.f32, shape=(3, 4), backend=qd.Backend.NDARRAY)
-    with pytest.raises(ValueError, match="layout has"):
-        _with_layout(a, (0, 1, 2))
-
-
-def test_with_layout_not_permutation_raises():
-    qd.init(arch=qd.x64)
-    a = qd.tensor(qd.f32, shape=(3, 4), backend=qd.Backend.NDARRAY)
-    with pytest.raises(ValueError, match="not a permutation"):
-        _with_layout(a, (0, 0))

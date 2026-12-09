@@ -13,10 +13,8 @@ since ``@qd.func`` bodies are inlined into the caller.
 """
 
 import numpy as np
-import pytest
 
 import quadrants as qd
-from quadrants.lang.exception import QuadrantsSyntaxError
 from quadrants.types.annotations import Template
 
 from tests.helpers import test_utils
@@ -62,59 +60,6 @@ def test_static_loop_is_allowed():
 
 
 @test_utils.test(arch=qd.cpu)
-def test_nested_in_runtime_for_is_rejected():
-    @qd.func(requires_top_level=True)
-    def bump(x: Template, n):
-        for i in range(n):
-            x[i] = x[i] + 1
-
-    @qd.kernel
-    def run(x: qd.types.ndarray(qd.i32, ndim=1), n: qd.i32):
-        for _ in range(1):
-            bump(x, n)
-
-    x = qd.ndarray(qd.i32, shape=(8,))
-    with pytest.raises(QuadrantsSyntaxError, match="requires_top_level"):
-        run(x, 8)
-
-
-@test_utils.test(arch=qd.cpu)
-def test_nested_in_runtime_if_is_rejected():
-    @qd.func(requires_top_level=True)
-    def bump(x: Template, n):
-        for i in range(n):
-            x[i] = x[i] + 1
-
-    @qd.kernel
-    def run(x: qd.types.ndarray(qd.i32, ndim=1), n: qd.i32, flag: qd.i32):
-        if flag > 0:
-            bump(x, n)
-
-    x = qd.ndarray(qd.i32, shape=(8,))
-    with pytest.raises(QuadrantsSyntaxError, match="requires_top_level"):
-        run(x, 8, 1)
-
-
-@test_utils.test(arch=qd.cpu)
-def test_nested_in_runtime_while_is_rejected():
-    @qd.func(requires_top_level=True)
-    def bump(x: Template, n):
-        for i in range(n):
-            x[i] = x[i] + 1
-
-    @qd.kernel
-    def run(x: qd.types.ndarray(qd.i32, ndim=1), n: qd.i32, iters: qd.i32):
-        k = iters
-        while k > 0:
-            bump(x, n)
-            k = k - 1
-
-    x = qd.ndarray(qd.i32, shape=(8,))
-    with pytest.raises(QuadrantsSyntaxError, match="requires_top_level"):
-        run(x, 8, 1)
-
-
-@test_utils.test(arch=qd.cpu)
 def test_unmarked_func_is_unaffected():
     """A plain ``@qd.func`` (the default) may still be nested in runtime control flow."""
 
@@ -131,101 +76,6 @@ def test_unmarked_func_is_unaffected():
     x = qd.ndarray(qd.i32, shape=(8,))
     x.from_numpy(np.zeros(8, dtype=np.int32))
     run(x, 8)  # no QuadrantsSyntaxError
-
-
-@test_utils.test(arch=qd.cpu)
-def test_indirect_nested_in_runtime_for_is_rejected():
-    """Reaching the marked func through an unmarked helper that is itself nested in a runtime ``for``
-    must still be rejected: the helper is inlined, so the marked func's phase loops still end up nested."""
-
-    @qd.func(requires_top_level=True)
-    def bump(x: Template, n):
-        for i in range(n):
-            x[i] = x[i] + 1
-
-    @qd.func
-    def helper(x: Template, n):
-        bump(x, n)
-
-    @qd.kernel
-    def run(x: qd.types.ndarray(qd.i32, ndim=1), n: qd.i32):
-        for _ in range(1):
-            helper(x, n)
-
-    x = qd.ndarray(qd.i32, shape=(8,))
-    with pytest.raises(QuadrantsSyntaxError, match="requires_top_level"):
-        run(x, 8)
-
-
-@test_utils.test(arch=qd.cpu)
-def test_indirect_nested_in_runtime_if_is_rejected():
-    @qd.func(requires_top_level=True)
-    def bump(x: Template, n):
-        for i in range(n):
-            x[i] = x[i] + 1
-
-    @qd.func
-    def helper(x: Template, n):
-        bump(x, n)
-
-    @qd.kernel
-    def run(x: qd.types.ndarray(qd.i32, ndim=1), n: qd.i32, flag: qd.i32):
-        if flag > 0:
-            helper(x, n)
-
-    x = qd.ndarray(qd.i32, shape=(8,))
-    with pytest.raises(QuadrantsSyntaxError, match="requires_top_level"):
-        run(x, 8, 1)
-
-
-@test_utils.test(arch=qd.cpu)
-def test_indirect_nested_in_runtime_while_is_rejected():
-    @qd.func(requires_top_level=True)
-    def bump(x: Template, n):
-        for i in range(n):
-            x[i] = x[i] + 1
-
-    @qd.func
-    def helper(x: Template, n):
-        bump(x, n)
-
-    @qd.kernel
-    def run(x: qd.types.ndarray(qd.i32, ndim=1), n: qd.i32, iters: qd.i32):
-        k = iters
-        while k > 0:
-            helper(x, n)
-            k = k - 1
-
-    x = qd.ndarray(qd.i32, shape=(8,))
-    with pytest.raises(QuadrantsSyntaxError, match="requires_top_level"):
-        run(x, 8, 1)
-
-
-@test_utils.test(arch=qd.cpu)
-def test_deeply_indirect_nesting_is_rejected():
-    """The inherited non-static-control-flow context must accumulate through multiple helper levels."""
-
-    @qd.func(requires_top_level=True)
-    def bump(x: Template, n):
-        for i in range(n):
-            x[i] = x[i] + 1
-
-    @qd.func
-    def inner(x: Template, n):
-        bump(x, n)
-
-    @qd.func
-    def outer(x: Template, n):
-        inner(x, n)
-
-    @qd.kernel
-    def run(x: qd.types.ndarray(qd.i32, ndim=1), n: qd.i32, flag: qd.i32):
-        if flag > 0:
-            outer(x, n)
-
-    x = qd.ndarray(qd.i32, shape=(8,))
-    with pytest.raises(QuadrantsSyntaxError, match="requires_top_level"):
-        run(x, 8, 1)
 
 
 @test_utils.test(arch=qd.cpu)

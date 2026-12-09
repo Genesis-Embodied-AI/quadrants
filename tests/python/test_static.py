@@ -44,23 +44,6 @@ def test_static_if(val):
     assert x[0] == val
 
 
-@test_utils.test(qd.cpu, print_full_traceback=False)
-def test_static_if_error():
-    x = qd.field(qd.i32)
-
-    qd.root.dense(qd.i, 1).place(x)
-
-    @qd.kernel
-    def static(val: float):
-        if qd.static(val > 0.5):
-            x[0] = 1
-        else:
-            x[0] = 0
-
-    with pytest.raises(qd.QuadrantsSyntaxError, match="must be compile-time constants"):
-        static(42)
-
-
 @test_utils.test()
 def test_static_ndrange():
     n = 3

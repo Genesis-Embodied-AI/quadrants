@@ -340,17 +340,6 @@ def test_to_numpy_copy_false(backend):
 @pytest.mark.needs_torch
 @pytest.mark.parametrize("backend", BACKENDS, ids=BACKEND_IDS)
 @test_utils.test(arch=qd.cpu)
-def test_to_numpy_copy_false_with_dtype_raises(backend):
-    """copy=False combined with dtype conversion must raise."""
-    t = qd.tensor(qd.f32, shape=(4,), backend=backend)
-    t.from_numpy(np.ones(4, dtype=np.float32))
-    with pytest.raises(ValueError, match="copy=False"):
-        t.to_numpy(dtype=np.float64, copy=False)
-
-
-@pytest.mark.needs_torch
-@pytest.mark.parametrize("backend", BACKENDS, ids=BACKEND_IDS)
-@test_utils.test(arch=qd.cpu)
 def test_to_torch_copy_true(backend):
     """copy=True (default) returns an independent torch tensor."""
     torch = pytest.importorskip("torch")

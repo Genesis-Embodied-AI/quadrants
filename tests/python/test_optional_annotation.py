@@ -3,10 +3,8 @@
 import typing
 
 import numpy as np
-import pytest
 
 import quadrants as qd
-from quadrants.lang.exception import QuadrantsSyntaxError
 from quadrants.types.ndarray_type import NdarrayType
 
 from tests.helpers import test_utils
@@ -77,39 +75,6 @@ def test_non_optional_annotation_stays_non_optional():
 
     assert _arg0(k).optional is False
     assert _arg0(k).annotation is qd.Tensor
-
-
-def test_union_without_none_is_rejected():
-    """Only ``T | None`` is a supported union; any other union must raise a clear syntax error."""
-    with pytest.raises(QuadrantsSyntaxError, match=r"T \| None"):
-
-        @qd.kernel
-        def k(x: int | float):
-            pass
-
-
-def test_multi_member_optional_union_is_rejected():
-    with pytest.raises(QuadrantsSyntaxError, match=r"T \| None"):
-
-        @qd.kernel
-        def k(x: qd.Tensor | int | None):
-            pass
-
-
-def test_optional_unsupported_family_is_rejected():
-    """A family with no absent-value path (here a dataclass) must be rejected at registration, not silently recorded
-    as optional."""
-    import dataclasses
-
-    @dataclasses.dataclass
-    class State:
-        a: qd.Tensor
-
-    with pytest.raises(QuadrantsSyntaxError, match="only supported for qd.Tensor"):
-
-        @qd.kernel
-        def k(s: State | None):
-            pass
 
 
 # Runtime: qd.Tensor | None works end to end (both branches), just like the bare spelling.

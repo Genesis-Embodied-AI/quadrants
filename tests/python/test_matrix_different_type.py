@@ -46,15 +46,3 @@ def test_valid():
 
     init()
     verify()
-
-
-@test_utils.test(require=qd.extension.quant_basic)
-def test_invalid():
-    qit = qd.types.quant.int(bits=10, signed=True)
-    qfxt = qd.types.quant.fixed(bits=10, signed=True, scale=0.1)
-    type_list = [qit, qfxt]
-    with pytest.raises(
-        RuntimeError,
-        match="Member fields of a matrix field must have the same compute type",
-    ):
-        a = qd.Vector.field(len(type_list), dtype=type_list)

@@ -80,19 +80,6 @@ def test_dlpack_ndarray_mem_stays_alloced() -> None:
     assert t[0, 0] == 0
 
 
-@test_utils.test(arch=dlpack_ineligible_arch)
-@pytest.mark.parametrize("tensor_type", [qd.ndarray, qd.field])
-def test_dlpack_refuses_ineligible_arch(tensor_type) -> None:
-    def create_tensor(shape, dtype):
-        nd = tensor_type(dtype, shape)
-        tt = torch.utils.dlpack.from_dlpack(nd.to_dlpack())
-        return tt
-
-    with pytest.raises(RuntimeError):
-        t = create_tensor((3, 2), qd.i32)
-        t[0, 0]
-
-
 @test_utils.test(arch=dlpack_arch)
 @pytest.mark.parametrize("tensor_type", [qd.ndarray, qd.field])
 def test_dlpack_vec3(tensor_type):

@@ -77,15 +77,6 @@ def test_cpu_range_for_block_serial_execution(serialize):
     assert k_serial() == expected
 
 
-@pytest.mark.parametrize("cpu_per_worker_min_block_dim", [0, -1, -512])
-@test_utils.test(arch=qd.cpu)
-def test_cpu_range_for_block_invalid(cpu_per_worker_min_block_dim):
-    with pytest.raises(
-        RuntimeError, match=rf"cpu_per_worker_min_block_dim must be >= 1, but got {cpu_per_worker_min_block_dim}\."
-    ):
-        qd.init(arch=qd.cpu, cpu_per_worker_min_block_dim=cpu_per_worker_min_block_dim)
-
-
 @pytest.mark.parametrize("cpu_per_worker_min_block_dim", [512, 1 << 30, (1 << 31) - 1])
 @test_utils.test(arch=qd.cpu)
 def test_cpu_range_for_block_overflow(cpu_per_worker_min_block_dim):

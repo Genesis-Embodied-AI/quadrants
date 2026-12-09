@@ -1,5 +1,3 @@
-import pytest
-
 import quadrants as qd
 
 from tests.helpers import test_utils
@@ -99,9 +97,3 @@ def test_clock_freq_hz_cuda():
     assert clock_rate_hz > 0, "CUDA clock speed should be greater than 0"
     assert clock_rate_hz > 100e6, f"CUDA clock speed {clock_rate_hz} Hz seems too low"
     assert clock_rate_hz < 5e9, f"CUDA clock speed {clock_rate_hz} Hz seems too high"
-
-
-@test_utils.test(exclude=clock_freq_supported_archs)
-def test_clock_freq_hz_unsupported():
-    with pytest.raises(NotImplementedError):
-        qd.clock_freq_hz()

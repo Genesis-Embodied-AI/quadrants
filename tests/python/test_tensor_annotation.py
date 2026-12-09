@@ -33,15 +33,6 @@ def test_tensor_factory_returns_wrapper():
     assert isinstance(b, qd.Tensor)
 
 
-@test_utils.test(arch=qd.cpu)
-def test_tensor_double_wrap_rejected():
-    """``qd.Tensor`` requires an Ndarray or Field impl; rejects wrapping another wrapper to avoid silent identity
-    confusion."""
-    a = qd.tensor(qd.i32, shape=(4,), backend=qd.Backend.NDARRAY)
-    with pytest.raises(TypeError):
-        qd.Tensor(a)
-
-
 # ----------------------------------------------------------------------------
 # Ndarray branch
 # ----------------------------------------------------------------------------

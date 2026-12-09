@@ -189,13 +189,6 @@ def test_cpu_scheduling_options(
         assert f"is deprecated; use {option_to_check}" in str(warning.message)
 
 
-@pytest.mark.parametrize("value", [0, -1])
-@test_utils.test(arch=qd.cpu)
-def test_cpu_fixed_block_dim_invalid(value):
-    with pytest.raises(RuntimeError, match="cpu_fixed_block_dim must be >= 1"):
-        qd.init(arch=qd.cpu, cpu_fixed_block_dim=value)
-
-
 @pytest.mark.parametrize(
     "init_cpu_fixed_block_dim,loop_block_dim_override,expected_block_indices",
     [

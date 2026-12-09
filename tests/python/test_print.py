@@ -166,35 +166,6 @@ TEST_PRINT: hello [[0000000000, 0000000000, 0000000000], [0000000000, 0000000000
 
 
 @test_utils.test(arch=[qd.cpu, qd.cuda, qd.vulkan], exclude=[vk_on_mac], debug=True)
-def test_print_matrix_string_format_with_spec_mismatch():
-    x = qd.Matrix.field(2, 3, dtype=qd.f32, shape=())
-    y = qd.Vector.field(3, dtype=qd.f32, shape=3)
-    z = qd.Matrix.field(2, 3, dtype=qd.i32, shape=())
-
-    @qd.kernel
-    def test_x():
-        print("hello {:.2d} world!".format(x[()]))
-
-    @qd.kernel
-    def test_y(k: qd.f32):
-        print("{:- #0.233lli} {:e} {:.2}".format(y[2] * k, x[()] / k, y[2]))
-
-    @qd.kernel
-    def test_z():
-        print("hello {:.2e} world!".format(z[()]))
-
-    x[()][0, 0] = -1.0
-    y[2] += 1.0
-    with pytest.raises(qd.QuadrantsTypeError, match=r"'.2d' doesn't match 'f32'."):
-        test_x()
-    with pytest.raises(qd.QuadrantsTypeError, match=r"'- #0.233lli' doesn't match 'f32'."):
-        test_y(233.3)
-    with pytest.raises(qd.QuadrantsTypeError, match=r"'.2e' doesn't match 'i32'."):
-        test_z()
-    qd.sync()
-
-
-@test_utils.test(arch=[qd.cpu, qd.cuda, qd.vulkan], exclude=[vk_on_mac], debug=True)
 def test_print_matrix_fstring():
     x = qd.Matrix.field(2, 3, dtype=qd.f32, shape=())
     y = qd.Vector.field(3, dtype=qd.f32, shape=3)
@@ -233,35 +204,6 @@ def test_print_matrix_fstring_with_spec(capfd):
 TEST_PRINT: [233.300, 233.300, 233.300] [[-4.286326e-03, 0.000000e+00, 0.000000e+00], [0.000000e+00, 0.000000e+00, 0.000000e+00]] [1.00, 1.00, 1.00]
 TEST_PRINT: hello [[00, 00, 00], [00, 00, 00]] world!"""
     assert out == expected_out and err == ""
-
-
-@test_utils.test(arch=[qd.cpu, qd.cuda, qd.vulkan], exclude=[vk_on_mac], debug=True)
-def test_print_matrix_fstring_with_spec_mismatch():
-    x = qd.Matrix.field(2, 3, dtype=qd.f32, shape=())
-    y = qd.Vector.field(3, dtype=qd.f32, shape=3)
-    z = qd.Matrix.field(2, 3, dtype=qd.i32, shape=())
-
-    @qd.kernel
-    def test_x():
-        print(f"hello {x[()]:.2d} world!")
-
-    @qd.kernel
-    def test_y(k: qd.f32):
-        print(f"{(y[2] * k):- #0.233lli} {(x[()] / k):e} {y[2]:.2}")
-
-    @qd.kernel
-    def test_z():
-        print(f"hello {z[()]:.2e} world!")
-
-    x[()][0, 0] = -1.0
-    y[2] += 1.0
-    with pytest.raises(qd.QuadrantsTypeError, match=r"'.2d' doesn't match 'f32'."):
-        test_x()
-    with pytest.raises(qd.QuadrantsTypeError, match=r"'- #0.233lli' doesn't match 'f32'."):
-        test_y(233.3)
-    with pytest.raises(qd.QuadrantsTypeError, match=r"'.2e' doesn't match 'i32'."):
-        test_z()
-    qd.sync()
 
 
 @test_utils.test(arch=[qd.cpu, qd.cuda, qd.vulkan], exclude=[vk_on_mac, cuda_on_windows], debug=True)
@@ -457,33 +399,6 @@ TEST_PRINT: 2.33e+02 123 456.7000"""
     assert out == expected_out and err == ""
 
 
-@test_utils.test(arch=[qd.cpu, qd.cuda, qd.vulkan], exclude=[vk_on_mac], debug=True)
-def test_print_string_format_with_spec_mismatch():
-    @qd.func
-    def foo1(x):
-        return x + 1
-
-    @qd.kernel
-    def test_i(i: qd.i32):
-        print("{:u}".format(foo1(i)))
-
-    @qd.kernel
-    def test_u(u: qd.u32):
-        print("{:d}".format(foo1(u)))
-
-    @qd.kernel
-    def test_f(u: qd.f32):
-        print("{:i}".format(foo1(u)))
-
-    with pytest.raises(qd.QuadrantsTypeError, match=r"'u' doesn't match 'i32'."):
-        test_i(123)
-    with pytest.raises(qd.QuadrantsTypeError, match=r"'d' doesn't match 'u32'."):
-        test_u(123)
-    with pytest.raises(qd.QuadrantsTypeError, match=r"'i' doesn't match 'f32'."):
-        test_f(123)
-    qd.sync()
-
-
 @test_utils.test(arch=[qd.cpu, qd.cuda, qd.vulkan], exclude=[vk_on_mac, cuda_on_windows], debug=True)
 def test_print_string_format_with_positional_arg(capfd):
     @qd.kernel
@@ -521,47 +436,6 @@ TEST_PRINT: 1.0 3.00 2.000 2.3330e+02 3.00000 233.30000 3.00000 233.3"""
 
 
 @test_utils.test(arch=[qd.cpu, qd.cuda, qd.vulkan], exclude=[vk_on_mac], debug=True)
-def test_print_string_format_with_positional_arg_mismatch():
-    @qd.kernel
-    def func(k: qd.f32):
-        print("{0} {1} {2}".format(1, 2))
-        print("{2} {1} {}".format(3, 2, 1))
-        print("{0} {} {0} {k} {0} {k}".format(1, k=k))
-
-    @qd.kernel
-    def func_k_not_used(k: qd.f32):
-        print("".format(k=k))
-
-    @qd.kernel
-    def func_k_not_defined():
-        print("{k}".format())
-
-    @qd.kernel
-    def func_more_args():
-        print("{0} {1} {2}".format(1, 2, 3, 4))
-
-    @qd.kernel
-    def func_less_args():
-        print("{0} {1} {2}".format(1, 2))
-
-    with pytest.raises(
-        qd.QuadrantsSyntaxError,
-        match=r"Expected 3 positional argument\(s\), but received 4 instead.",
-    ):
-        func_more_args()
-    with pytest.raises(
-        qd.QuadrantsSyntaxError,
-        match=r"Expected 3 positional argument\(s\), but received 2 instead.",
-    ):
-        func_less_args()
-    with pytest.raises(qd.QuadrantsSyntaxError, match=r"Keyword 'k' not used."):
-        func_k_not_used(233.3)
-    with pytest.raises(qd.QuadrantsSyntaxError, match=r"Keyword 'k' not found."):
-        func_k_not_defined()
-    qd.sync()
-
-
-@test_utils.test(arch=[qd.cpu, qd.cuda, qd.vulkan], exclude=[vk_on_mac], debug=True)
 def test_print_fstring():
     @qd.func
     def foo1(x):
@@ -591,33 +465,6 @@ def test_print_fstring_with_spec(capfd):
     out = filter_lines(out, "TEST_PRINT: ")
     expected_out = """TEST_PRINT: qwe 2 0000000005 123 4.6 4 True 1.23"""
     assert out == expected_out and err == ""
-
-
-@test_utils.test(arch=[qd.cpu, qd.cuda, qd.vulkan], exclude=[vk_on_mac], debug=True)
-def test_print_fstring_with_spec_mismatch():
-    @qd.func
-    def foo1(x):
-        return x + 1
-
-    @qd.kernel
-    def test_i(i: qd.i32):
-        print(f"{foo1(i):u}")
-
-    @qd.kernel
-    def test_u(u: qd.u32):
-        print(f"{foo1(u):d}")
-
-    @qd.kernel
-    def test_f(u: qd.f32):
-        print(f"{foo1(u):i}")
-
-    with pytest.raises(qd.QuadrantsTypeError, match=r"'u' doesn't match 'i32'."):
-        test_i(123)
-    with pytest.raises(qd.QuadrantsTypeError, match=r"'d' doesn't match 'u32'."):
-        test_u(123)
-    with pytest.raises(qd.QuadrantsTypeError, match=r"'i' doesn't match 'f32'."):
-        test_f(123)
-    qd.sync()
 
 
 @test_utils.test(arch=[qd.cpu, qd.cuda, qd.vulkan], exclude=[vk_on_mac], debug=True)

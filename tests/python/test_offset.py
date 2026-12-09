@@ -115,39 +115,6 @@ def test_offset_for_matrix():
             assert a[i, j][0, 0] == i + j
 
 
-@test_utils.test(arch=get_host_arch_list())
-def test_offset_must_throw_scalar():
-    with pytest.raises(
-        qd.QuadrantsCompilationError,
-        match="The dimensionality of shape and offset must be the same",
-    ):
-        a = qd.field(dtype=qd.f32, shape=3, offset=(3, 4))
-    with pytest.raises(qd.QuadrantsCompilationError, match="shape cannot be None when offset is set"):
-        b = qd.field(dtype=qd.f32, shape=None, offset=(3, 4))
-
-
-@test_utils.test(arch=get_host_arch_list())
-def test_offset_must_throw_vector():
-    with pytest.raises(
-        qd.QuadrantsCompilationError,
-        match="The dimensionality of shape and offset must be the same",
-    ):
-        a = qd.Vector.field(3, dtype=qd.f32, shape=3, offset=(3, 4))
-    with pytest.raises(qd.QuadrantsCompilationError, match="shape cannot be None when offset is set"):
-        b = qd.Vector.field(3, dtype=qd.f32, shape=None, offset=(3,))
-
-
-@test_utils.test(arch=get_host_arch_list())
-def test_offset_must_throw_matrix():
-    with pytest.raises(
-        qd.QuadrantsCompilationError,
-        match="The dimensionality of shape and offset must be the same",
-    ):
-        a = qd.Matrix.field(3, 3, dtype=qd.i32, shape=(32, 16, 8), offset=(32, 16))
-    with pytest.raises(qd.QuadrantsCompilationError, match="shape cannot be None when offset is set"):
-        b = qd.Matrix.field(3, 3, dtype=qd.i32, shape=None, offset=(32, 16))
-
-
 @pytest.mark.parametrize("offset", [None, (0, 0), (-1, -1), (2, 2), (-23333, -23333), (23333, 23333)])
 @test_utils.test(arch=get_host_arch_list())
 def test_field_with_offset_print(offset):

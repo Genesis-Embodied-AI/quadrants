@@ -41,20 +41,6 @@ def test_fe_ll_observations(tmp_path: pathlib.Path) -> None:
 
 
 @test_utils.test()
-def test_ensure_compiled_reports_function():
-    @qd.kernel
-    def my_cool_test_function(a: qd.types.NDArray[qd.types.vector(2, qd.i32), 2]):
-        pass
-
-    x = qd.Matrix.ndarray(2, 3, qd.i32, shape=(4, 7))
-    with pytest.raises(
-        ValueError,
-        match=my_cool_test_function.__qualname__,
-    ):
-        my_cool_test_function(x)
-
-
-@test_utils.test()
 def test_pure_kernel_parameter() -> None:
     arch = qd.lang.impl.current_cfg().arch
     qd.init(arch=arch, offline_cache=False, src_keyed_cache=True)

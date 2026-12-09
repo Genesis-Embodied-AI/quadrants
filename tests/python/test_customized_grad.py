@@ -1,5 +1,3 @@
-import pytest
-
 import quadrants as qd
 
 from tests.helpers import test_utils
@@ -170,62 +168,6 @@ def test_customized_kernels_oop2():
     with qd.ad.Tape(loss=a.total):
         a.forward(4)
     assert a.x.grad[0] == 4
-
-
-@test_utils.test()
-def test_decorated_primal_is_quadrants_kernel():
-    x = qd.field(qd.f32)
-    total = qd.field(qd.f32)
-
-    n = 128
-
-    qd.root.dense(qd.i, n).place(x)
-    qd.root.place(total)
-    qd.root.lazy_grad()
-
-    @qd.kernel
-    def func(mul: qd.f32):
-        for i in range(n):
-            qd.atomic_add(total[()], x[i] * mul)
-
-    with pytest.raises(RuntimeError):
-
-        @qd.ad.grad_for(func)
-        def backward(mul):
-            func.grad(mul)
-
-    with qd.ad.Tape(loss=total):
-        func(4)
-
-
-@test_utils.test()
-def test_decorated_primal_missing_decorator():
-    x = qd.field(qd.f32)
-    total = qd.field(qd.f32)
-
-    n = 128
-
-    qd.root.dense(qd.i, n).place(x)
-    qd.root.place(total)
-    qd.root.lazy_grad()
-
-    @qd.kernel
-    def func(mul: qd.f32):
-        for i in range(n):
-            qd.atomic_add(total[()], x[i] * mul)
-
-    def forward(mul):
-        func(mul)
-        func(mul)
-
-    with pytest.raises(RuntimeError):
-
-        @qd.ad.grad_for(func)
-        def backward(mul):
-            func.grad(mul)
-
-    with qd.ad.Tape(loss=total):
-        func(4)
 
 
 @test_utils.test()

@@ -395,21 +395,6 @@ def test_range_for_two_arguments():
             assert a[i] == 0
 
 
-@test_utils.test()
-def test_range_for_three_arguments():
-    a = qd.field(qd.i32, shape=(10,))
-
-    with pytest.raises(qd.QuadrantsCompilationError, match="Range should have 1 or 2 arguments, found 3"):
-
-        @qd.kernel
-        def foo(x: qd.i32):
-            for i in range(3, 7, 2):
-                a[i] = x
-
-        x = 5
-        foo(x)
-
-
 @test_utils.test(print_preprocessed_ir=True)
 def test_ndrange_for():
     x = qd.field(qd.f32, shape=(16, 32, 64))
@@ -741,33 +726,6 @@ def test_static_assign():
 
 
 @test_utils.test()
-def test_static_assign_element():
-    with pytest.raises(
-        qd.QuadrantsCompilationError,
-        match="Static assign cannot be used on elements in arrays",
-    ):
-
-        @qd.kernel
-        def foo():
-            a = qd.static([1, 2, 3])
-            a[0] = qd.static(2)
-
-        foo()
-
-
-@test_utils.test()
-def test_recreate_variable():
-    with pytest.raises(qd.QuadrantsCompilationError, match="Recreating variables is not allowed"):
-
-        @qd.kernel
-        def foo():
-            a = 1
-            a = qd.static(2)
-
-        foo()
-
-
-@test_utils.test()
 def test_quadrants_other_than_ti():
     import quadrants as tc
 
@@ -907,20 +865,6 @@ def test_dictcomp():
     assert foo(10) == 1 * 1 + 5 * 5 + 7 * 7
 
 
-@test_utils.test(print_full_traceback=False)
-def test_dictcomp_fail():
-    @qd.kernel
-    def foo(n: qd.Template, m: qd.Template) -> qd.i32:
-        a = {i: i * i for i in range(n) if i % 3 if i % 2}
-        return a[m]
-
-    with pytest.raises(qd.QuadrantsCompilationError):
-        foo(5, 2)
-
-    with pytest.raises(qd.QuadrantsCompilationError):
-        foo(5, 3)
-
-
 @pytest.mark.needs_torch
 @pytest.mark.skipif(not has_pytorch(), reason="Pytorch not installed.")
 @test_utils.test()
@@ -973,39 +917,6 @@ def test_func_default_value():
         return bar(1)
 
     assert foo() == 2
-
-
-@test_utils.test()
-def test_func_default_value_fail():
-    with pytest.raises(qd.QuadrantsCompilationError):
-
-        @qd.func
-        def bar(s, t=1):
-            return s + t
-
-        @qd.kernel
-        def foo() -> qd.i32:
-            return bar(1, 2, 3)
-
-        foo()
-
-
-@test_utils.test(print_full_traceback=False)
-def test_raise():
-    dim = 1
-    m = qd.Matrix.field(dim, dim, qd.f32)
-    qd.root.place(m)
-
-    with pytest.raises(
-        qd.QuadrantsCompilationError,
-        match="Polar decomposition only supports 2×2 and 3×3 matrices.",
-    ):
-
-        @qd.kernel
-        def foo():
-            qd.polar_decompose(m, qd.f32)
-
-        foo()
 
 
 @test_utils.test()

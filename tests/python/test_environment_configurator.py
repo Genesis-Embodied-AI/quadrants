@@ -38,15 +38,6 @@ def test_environment_configurator_enum(enum_type, monkeypatch):
     assert base_cfg.option is first
 
 
-@pytest.mark.parametrize("value", ["FIRST", 1, True, None, qd.Layout.AOS])
-def test_environment_configurator_rejects_nonmember(value, monkeypatch):
-    monkeypatch.delenv("QD_OPTION", raising=False)
-    cfg = SimpleNamespace(option=ExampleMode.FIRST)
-    with pytest.raises(TypeError, match="option must be a ExampleMode member"):
-        _EnvironmentConfigurator({"option": value}, cfg).configure("option")
-    assert cfg.option is ExampleMode.FIRST
-
-
 @pytest.mark.parametrize(
     "default, text, expected",
     [

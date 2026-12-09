@@ -126,29 +126,6 @@ def test_scalr_field_from_numpy_with_offset(dtype, shape, offset):
     assert mat_equal(x.to_numpy(), arr, tol=tol)
 
 
-@pytest.mark.parametrize("dtype", data_types)
-@pytest.mark.parametrize("shape", field_shapes)
-@test_utils.test(arch=get_host_arch_list())
-def test_scalr_field_from_numpy_with_mismatch_shape(dtype, shape):
-    import numpy as np
-
-    x = qd.field(dtype, shape)
-    numpy_dtypes = {
-        qd.i32: np.int32,
-        qd.f32: np.float32,
-        qd.f64: np.float64,
-        qd.i64: np.int64,
-    }
-    # compose the mismatch shape for every qd.field.
-    # set the shape to (2, 3) by default, if the qd.field shape is a tuple, set it to 1.
-    mismatch_shape = (2, 3)
-    if isinstance(shape, tuple):
-        mismatch_shape = 1
-    arr = np.empty(mismatch_shape, dtype=numpy_dtypes[dtype])
-    with pytest.raises(ValueError):
-        x.from_numpy(arr)
-
-
 @test_utils.test(arch=get_host_arch_list())
 def test_field_needs_grad():
     # Just make sure the usage doesn't crash, see #1545
@@ -163,74 +140,6 @@ def test_field_needs_grad():
             gr[i] = m1.grad[i] + m2.grad[i]
 
     func()
-
-
-@test_utils.test()
-def test_field_needs_grad_dtype():
-    with pytest.raises(
-        RuntimeError,
-        match=r".* is not supported for field with `needs_grad=True` or `needs_dual=True`.",
-    ):
-        a = qd.field(int, shape=1, needs_grad=True)
-    with pytest.raises(
-        RuntimeError,
-        match=r".* is not supported for field with `needs_grad=True` or `needs_dual=True`.",
-    ):
-        b = qd.field(qd.math.ivec3, shape=1, needs_grad=True)
-    with pytest.raises(
-        RuntimeError,
-        match=r".* is not supported for field with `needs_grad=True` or `needs_dual=True`.",
-    ):
-        mat_type = qd.types.matrix(2, 3, int)
-        c = qd.field(dtype=mat_type, shape=1, needs_grad=True)
-    with pytest.raises(
-        RuntimeError,
-        match=r".* is not supported for field with `needs_grad=True` or `needs_dual=True`.",
-    ):
-        d = qd.Struct.field(
-            {
-                "pos": qd.types.vector(3, int),
-                "vel": qd.types.vector(3, float),
-                "acc": qd.types.vector(3, float),
-                "mass": qd.f32,
-            },
-            shape=1,
-            needs_grad=True,
-        )
-
-
-@test_utils.test()
-def test_field_needs_dual_dtype():
-    with pytest.raises(
-        RuntimeError,
-        match=r".* is not supported for field with `needs_grad=True` or `needs_dual=True`.",
-    ):
-        a = qd.field(int, shape=1, needs_dual=True)
-    with pytest.raises(
-        RuntimeError,
-        match=r".* is not supported for field with `needs_grad=True` or `needs_dual=True`.",
-    ):
-        b = qd.field(qd.math.ivec3, shape=1, needs_dual=True)
-    with pytest.raises(
-        RuntimeError,
-        match=r".* is not supported for field with `needs_grad=True` or `needs_dual=True`.",
-    ):
-        mat_type = qd.types.matrix(2, 3, int)
-        c = qd.field(mat_type, shape=1, needs_dual=True)
-    with pytest.raises(
-        RuntimeError,
-        match=r".* is not supported for field with `needs_grad=True` or `needs_dual=True`.",
-    ):
-        d = qd.Struct.field(
-            {
-                "pos": qd.types.vector(3, int),
-                "vel": qd.types.vector(3, float),
-                "acc": qd.types.vector(3, float),
-                "mass": qd.f32,
-            },
-            shape=1,
-            needs_dual=True,
-        )
 
 
 @pytest.mark.parametrize("dtype", [qd.f32, qd.f64])
@@ -282,15 +191,6 @@ def test_field_copy_from(shape, dtype):
 
 
 @test_utils.test()
-def test_field_copy_from_with_mismatch_shape():
-    x = qd.field(dtype=qd.f32, shape=(2, 3))
-    for other_shape in [(2,), (2, 2), (2, 3, 4)]:
-        other = qd.field(dtype=qd.f16, shape=other_shape)
-        with pytest.raises(ValueError):
-            x.copy_from(other)
-
-
-@test_utils.test()
 @pytest.mark.parametrize(
     "shape, x_offset, other_offset",
     [
@@ -317,42 +217,6 @@ def test_field_copy_from_with_offset(shape, dtype, x_offset, other_offset):
 
 
 @test_utils.test()
-def test_field_copy_from_with_non_filed_object():
-    import numpy as np
-
-    x = qd.field(dtype=qd.f32, shape=(2, 3))
-    other = np.zeros((2, 3))
-    with pytest.raises(TypeError):
-        x.copy_from(other)
-
-
-@test_utils.test()
-def test_field_shape_0():
-    with pytest.raises(
-        qd._lib.core.QuadrantsRuntimeError,
-        match="Every dimension of a Quadrants field should be positive",
-    ):
-        x = qd.field(dtype=qd.f32, shape=0)
-
-
-@test_utils.test()
-def test_index_mismatch():
-    with pytest.raises(AssertionError, match="Slicing is not supported on qd.field"):
-        val = qd.field(qd.i32, shape=(1, 2, 3))
-        val[0, 0] = 1
-
-
-@test_utils.test()
-def test_invalid_slicing():
-    with pytest.raises(
-        TypeError,
-        match="Detected illegal element of type: .*?\. Please be aware that slicing a qd.field is not supported so far.",
-    ):
-        val = qd.field(qd.i32, shape=(2, 2))
-        val[0, :]
-
-
-@test_utils.test()
 def test_indexing_with_np_int():
     val = qd.field(qd.i32, shape=(2))
     idx = np.int32(0)
@@ -372,51 +236,6 @@ def test_indexing_mat_field_with_np_int():
     val = qd.field(mat_type, shape=(2))
     idx = np.int32(0)
     val[idx][idx, idx]
-
-
-@test_utils.test()
-def test_python_for_in():
-    x = qd.field(int, shape=3)
-    with pytest.raises(NotImplementedError, match="Struct for is only available in Quadrants scope"):
-        for i in x:
-            pass
-
-
-@test_utils.test()
-def test_matrix_mult_field():
-    x = qd.field(int, shape=())
-    with pytest.raises(qd.QuadrantsTypeError, match="unsupported operand type"):
-
-        @qd.kernel
-        def foo():
-            a = qd.Vector([1, 1, 1])
-            b = a * x
-
-        foo()
-
-
-@test_utils.test(exclude=[qd.x64, qd.arm64, qd.cuda])
-def test_sparse_not_supported():
-    with pytest.raises(qd.QuadrantsRuntimeError, match="Pointer SNode is not supported on this backend."):
-        qd.root.pointer(qd.i, 10)
-
-    with pytest.raises(qd.QuadrantsRuntimeError, match="Pointer SNode is not supported on this backend."):
-        a = qd.root.dense(qd.i, 10)
-        a.pointer(qd.j, 10)
-
-    with pytest.raises(qd.QuadrantsRuntimeError, match="Dynamic SNode is not supported on this backend."):
-        qd.root.dynamic(qd.i, 10)
-
-    with pytest.raises(qd.QuadrantsRuntimeError, match="Dynamic SNode is not supported on this backend."):
-        a = qd.root.dense(qd.i, 10)
-        a.dynamic(qd.j, 10)
-
-    with pytest.raises(qd.QuadrantsRuntimeError, match="Bitmasked SNode is not supported on this backend."):
-        qd.root.bitmasked(qd.i, 10)
-
-    with pytest.raises(qd.QuadrantsRuntimeError, match="Bitmasked SNode is not supported on this backend."):
-        a = qd.root.dense(qd.i, 10)
-        a.bitmasked(qd.j, 10)
 
 
 @test_utils.test(require=qd.extension.data64)

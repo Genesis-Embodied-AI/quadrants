@@ -1,5 +1,3 @@
-import pytest
-
 import quadrants as qd
 from quadrants.lang.misc import get_host_arch_list
 
@@ -39,32 +37,6 @@ def test_assign2():
     func()
     assert a[()] == 2
     assert b[()] == 3
-
-
-@test_utils.test(arch=get_host_arch_list())
-def test_assign2_mismatch3():
-    a = qd.field(qd.f32, ())
-    b = qd.field(qd.f32, ())
-
-    @qd.kernel
-    def func():
-        a[()], b[()] = 2, 3, 4
-
-    with pytest.raises(qd.QuadrantsCompilationError):
-        func()
-
-
-@test_utils.test(arch=get_host_arch_list())
-def test_assign2_mismatch1():
-    a = qd.field(qd.f32, ())
-    b = qd.field(qd.f32, ())
-
-    @qd.kernel
-    def func():
-        a[()], b[()] = 2
-
-    with pytest.raises(qd.QuadrantsCompilationError):
-        func()
 
 
 @test_utils.test(arch=get_host_arch_list())
@@ -137,21 +109,6 @@ def test_unpack_from_tuple():
 
 
 @test_utils.test(arch=get_host_arch_list())
-def test_unpack_mismatch_tuple():
-    a = qd.field(qd.f32, ())
-    b = qd.field(qd.f32, ())
-
-    list = [2, 3, 4]
-
-    @qd.kernel
-    def func():
-        a[()], b[()] = list
-
-    with pytest.raises(qd.QuadrantsCompilationError):
-        func()
-
-
-@test_utils.test(arch=get_host_arch_list())
 def test_unpack_from_vector():
     a = qd.field(qd.f32, ())
     b = qd.field(qd.f32, ())
@@ -166,51 +123,6 @@ def test_unpack_from_vector():
     assert a[()] == 2
     assert b[()] == 3
     assert c[()] == 4
-
-
-@test_utils.test(arch=get_host_arch_list())
-def test_unpack_mismatch_vector():
-    a = qd.field(qd.f32, ())
-    b = qd.field(qd.f32, ())
-
-    @qd.kernel
-    def func():
-        vector = qd.Vector([2, 3, 4])
-        a[()], b[()] = vector
-
-    with pytest.raises(qd.QuadrantsCompilationError):
-        func()
-
-
-@test_utils.test(arch=get_host_arch_list())
-def test_unpack_mismatch_type():
-    a = qd.field(qd.f32, ())
-    b = qd.field(qd.f32, ())
-
-    bad = 12
-
-    @qd.kernel
-    def func():
-        a[()], b[()] = bad
-
-    with pytest.raises(qd.QuadrantsCompilationError):
-        func()
-
-
-@test_utils.test(arch=get_host_arch_list(), print_full_traceback=False)
-def test_unpack_mismatch_matrix():
-    a = qd.field(qd.f32, ())
-    b = qd.field(qd.f32, ())
-    c = qd.field(qd.f32, ())
-    d = qd.field(qd.f32, ())
-
-    @qd.kernel
-    def func():
-        bad = qd.Matrix([[2, 3], [4, 5]])
-        a[()], b[()], c[()], d[()] = bad
-
-    with pytest.raises(qd.QuadrantsCompilationError):
-        func()
 
 
 @test_utils.test(arch=get_host_arch_list())

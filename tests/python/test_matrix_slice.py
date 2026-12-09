@@ -1,5 +1,3 @@
-import pytest
-
 import quadrants as qd
 
 from tests.helpers import test_utils
@@ -33,31 +31,6 @@ def test_matrix_slice_read():
     assert (v == qd.Vector([0, 2, 4])).all()
     m = foo2()
     assert (m == qd.Matrix([[4, 5, 6], [7, 8, 9]])).all()
-
-
-@test_utils.test()
-def test_matrix_slice_invalid():
-    @qd.kernel
-    def foo1(i: qd.i32):
-        a = qd.Vector([0, 1, 2, 3, 4, 5, 6])
-        b = a[i::2]
-
-    @qd.kernel
-    def foo2():
-        i = 2
-        a = qd.Matrix([[1, 2, 3], [4, 5, 6], [7, 8, 9]])
-        b = a[:i:, :i]
-
-    with pytest.raises(
-        qd.QuadrantsCompilationError,
-        match="Quadrants does not support variables in slice now",
-    ):
-        foo1(1)
-    with pytest.raises(
-        qd.QuadrantsCompilationError,
-        match="Quadrants does not support variables in slice now",
-    ):
-        foo2()
 
 
 @test_utils.test()

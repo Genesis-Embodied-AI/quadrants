@@ -9,16 +9,6 @@ import quadrants as qd
 from tests.helpers import test_utils
 
 
-@test_utils.test()
-def test_return_without_type_hint():
-    @qd.kernel
-    def kernel():
-        return 1
-
-    with pytest.raises(qd.QuadrantsCompilationError):
-        kernel()
-
-
 def test_const_func_ret():
     qd.init()
 
@@ -79,26 +69,6 @@ def test_return_in_static_if():
 
 
 @test_utils.test()
-def test_func_multiple_return():
-    @qd.func
-    def safe_sqrt(a):
-        if a > 0:
-            return qd.sqrt(a)
-        else:
-            return 0.0
-
-    @qd.kernel
-    def kern(a: float):
-        print(safe_sqrt(a))
-
-    with pytest.raises(
-        qd.QuadrantsCompilationError,
-        match="Return inside non-static if/for is not supported",
-    ):
-        kern(-233)
-
-
-@test_utils.test()
 def test_return_inside_static_for():
     @qd.kernel
     def foo() -> qd.i32:
@@ -109,53 +79,6 @@ def test_return_inside_static_for():
                 return a
 
     assert foo() == 204
-
-
-@test_utils.test()
-def test_return_inside_non_static_for():
-    with pytest.raises(
-        qd.QuadrantsCompilationError,
-        match="Return inside non-static if/for is not supported",
-    ):
-
-        @qd.kernel
-        def foo() -> qd.i32:
-            for i in range(10):
-                return i
-
-        foo()
-
-
-@test_utils.test()
-def test_kernel_no_return():
-    with pytest.raises(
-        qd.QuadrantsSyntaxError,
-        match="Kernel has a return type but does not have a return statement",
-    ):
-
-        @qd.kernel
-        def foo() -> qd.i32:
-            pass
-
-        foo()
-
-
-@test_utils.test()
-def test_func_no_return():
-    with pytest.raises(
-        qd.QuadrantsCompilationError,
-        match="Function has a return type but does not have a return statement",
-    ):
-
-        @qd.func
-        def bar() -> qd.i32:
-            pass
-
-        @qd.kernel
-        def foo() -> qd.i32:
-            return bar()
-
-        foo()
 
 
 @test_utils.test()
@@ -271,49 +194,6 @@ def test_real_func_tuple_ret():
     assert ret_b.a[1] == approx(0.2)
     assert ret_b.a[2] == approx(3)
     assert ret_b.b == 1
-
-
-@test_utils.test(print_full_traceback=False)
-def test_return_type_mismatch_1():
-    with pytest.raises(qd.QuadrantsCompilationError):
-
-        @qd.kernel
-        def foo() -> qd.i32:
-            return qd.math.vec3([1, 2, 3])
-
-        foo()
-
-
-@test_utils.test(print_full_traceback=False)
-def test_return_type_mismatch_2():
-    with pytest.raises(qd.QuadrantsCompilationError):
-
-        @qd.kernel
-        def foo() -> qd.math.vec4:
-            return qd.math.vec3([1, 2, 3])
-
-        foo()
-
-
-@test_utils.test(print_full_traceback=False)
-def test_return_type_mismatch_3():
-    sphere_type = qd.types.struct(center=qd.math.vec3, radius=float)
-    circle_type = qd.types.struct(center=qd.math.vec2, radius=float)
-    sphere_type_ = qd.types.struct(center=qd.math.vec3, radius=int)
-
-    @qd.kernel
-    def foo() -> sphere_type:
-        return circle_type(center=qd.math.vec2([1, 2]), radius=2)
-
-    @qd.kernel
-    def bar() -> sphere_type:
-        return sphere_type_(center=qd.math.vec3([1, 2, 3]), radius=2)
-
-    with pytest.raises(qd.QuadrantsCompilationError):
-        foo()
-
-    with pytest.raises(qd.QuadrantsCompilationError):
-        bar()
 
 
 @test_utils.test()

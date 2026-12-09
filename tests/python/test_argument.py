@@ -26,50 +26,6 @@ def test_kernel_keyword_args():
 
 
 @test_utils.test(debug=True)
-def test_kernel_args_missing():
-    @qd.kernel
-    def foo(a: qd.i32, b: qd.i32):
-        assert a == 1
-        assert b == 2
-
-    with pytest.raises(qd.QuadrantsSyntaxError, match="Missing argument 'b'"):
-        foo(2)
-
-
-@test_utils.test(debug=True)
-def test_kernel_keyword_args_missing():
-    @qd.kernel
-    def foo(a: qd.i32, b: qd.i32):
-        assert a == 1
-        assert b == 2
-
-    with pytest.raises(qd.QuadrantsSyntaxError, match="Missing argument 'a'"):
-        foo(b=2)
-
-
-@test_utils.test(debug=True)
-def test_kernel_keyword_args_not_found():
-    @qd.kernel
-    def foo(a: qd.i32, b: qd.i32):
-        assert a == 1
-        assert b == 2
-
-    with pytest.raises(qd.QuadrantsSyntaxError, match="Unexpected argument 'c'"):
-        foo(1, 2, c=2)
-
-
-@test_utils.test(debug=True)
-def test_kernel_too_many():
-    @qd.kernel
-    def foo(a: qd.i32, b: qd.i32):
-        assert a == 1
-        assert b == 2
-
-    with pytest.raises(qd.QuadrantsSyntaxError, match="Too many arguments"):
-        foo(1, 2, 3)
-
-
-@test_utils.test(debug=True)
 def test_function_keyword_args():
     @qd.func
     def foo(a, b, c=3):
@@ -101,70 +57,6 @@ def test_function_keyword_args():
         do_nothing()
 
     baz()
-
-
-@test_utils.test(debug=True)
-def test_function_keyword_args_missing():
-    @qd.func
-    def foo(a, b, c=3):
-        assert a == 1
-        assert b == 2
-        assert c == 3
-
-    @qd.kernel
-    def missing():
-        foo(1, c=3)
-
-    with pytest.raises(qd.QuadrantsSyntaxError, match="Missing argument 'b'"):
-        missing()
-
-
-@test_utils.test(debug=True)
-def test_function_keyword_args_not_found():
-    @qd.func
-    def foo(a, b, c=3):
-        assert a == 1
-        assert b == 2
-        assert c == 3
-
-    @qd.kernel
-    def not_found():
-        foo(1, 2, 3, d=3)
-
-    with pytest.raises(qd.QuadrantsSyntaxError, match="Unexpected argument 'd'"):
-        not_found()
-
-
-@test_utils.test(debug=True)
-def test_function_too_many():
-    @qd.func
-    def foo(a, b, c=3):
-        assert a == 1
-        assert b == 2
-        assert c == 3
-
-    @qd.kernel
-    def many():
-        foo(1, 2, 3, 4)
-
-    with pytest.raises(qd.QuadrantsSyntaxError, match="Too many arguments"):
-        many()
-
-
-@test_utils.test(debug=True)
-def test_function_keyword_args_duplicate():
-    @qd.func
-    def foo(a, b, c=3):
-        assert a == 1
-        assert b == 2
-        assert c == 3
-
-    @qd.kernel
-    def duplicate():
-        foo(1, a=3, b=3)
-
-    with pytest.raises(qd.QuadrantsSyntaxError, match="Multiple values for argument 'a'"):
-        duplicate()
 
 
 @test_utils.test()

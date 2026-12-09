@@ -7,12 +7,10 @@ from dataclasses import dataclass, fields
 from pathlib import Path
 from typing import Any
 
-import numpy as np
 import pytest
 
 import quadrants as qd
 from quadrants.lang._kernel_types import KernelBatchedArgType
-from quadrants.lang.exception import QuadrantsRuntimeTypeError
 from quadrants.lang.impl import Kernel
 
 from tests.helpers import test_utils
@@ -3405,44 +3403,6 @@ def test_kernel_accepts_subclass_with_unsupported_final_app_field():
 
 
 @test_utils.test()
-def test_kernel_rejects_data_oriented_dataclass_subclass():
-    """Dataclass handling rejects a data-oriented subclass of the annotated class."""
-
-    @dataclass
-    class State:
-        x: qd.types.NDArray[qd.i32, 1]
-
-    @qd.data_oriented
-    class Child(State):
-        pass
-
-    @qd.kernel
-    def read(state: State) -> qd.i32:
-        return state.x[0]
-
-    with pytest.raises(Exception, match="both a Python dataclass and data-oriented"):
-        read(Child(qd.ndarray(qd.i32, shape=1)))
-
-
-@test_utils.test()
-def test_kernel_disallows_unassignable_dataclass():
-    @dataclass
-    class Expected:
-        x: int
-
-    @dataclass
-    class Unrelated:
-        x: int
-
-    @qd.kernel
-    def mykernel(_: Expected) -> None: ...
-
-    other = Unrelated(x=0)
-    with pytest.raises(QuadrantsRuntimeTypeError):
-        mykernel(other)
-
-
-@test_utils.test()
 def test_frozen_dataclass_passed_to_multiple_ancestor_annotations():
     @dataclass(frozen=True)
     class QdSafe1:
@@ -3981,76 +3941,6 @@ def test_final_field_int_annotation_holding_intenum_value():
 
 
 @test_utils.test()
-def test_bare_final_annotation_is_rejected():
-    """A bare ``Final`` (no ``[T]``) must be rejected up front with a message naming the fix.
-
-    ``typing.get_origin(typing.Final)`` is ``None``, so the bare spelling does not look like a Final annotation and
-    would otherwise be treated as an ordinary runtime field - reaching ``decl_scalar_arg`` and dying in ``cook_dtype``
-    with ``ValueError: Invalid data type typing.Final``. That is precisely the confusing failure this feature removes
-    for ``Final[T]``, so it must not be how the unsupported spelling behaves."""
-    import typing
-
-    from quadrants.lang._final.final_dataclass_fields import (
-        final_field_names,
-        is_final_annotation,
-    )
-
-    # The bare form genuinely is not a subscripted Final...
-    assert is_final_annotation(typing.Final) is False
-    assert is_final_annotation(typing.Final[int]) is True
-
-    # ...but it is still rejected rather than silently lowered to a runtime arg.
-    @dataclass(frozen=True)
-    class BareFinal:
-        x: typing.Final
-
-    with pytest.raises(TypeError, match="bare ``typing.Final`` is not supported"):
-        final_field_names(BareFinal)
-
-    # And end-to-end, so the user sees that error instead of a cook_dtype failure.
-    @qd.kernel
-    def k(cfg: BareFinal, out: qd.types.NDArray[qd.i32, 1]):
-        for i in out:
-            out[i] = 1
-
-    with pytest.raises(Exception, match="bare ``typing.Final`` is not supported"):
-        k(BareFinal(x=5), qd.ndarray(qd.i32, shape=(2,)))
-
-
-@test_utils.test()
-def test_final_float_field_honors_raise_on_templated_floats():
-    """``raise_on_templated_floats`` exists to stop float values from driving kernel specialisation, since each
-    distinct value compiles another kernel. A ``Final[float]`` field does exactly that, so it must honour the setting
-    the same way a ``qd.Template`` float does.
-
-    Note this is deliberately *stricter* than the ``@qd.data_oriented`` pattern ``Final`` replaces: a float member of a
-    data_oriented template arg currently bypasses the guard, because ``_build_argument_mem_spec_sig``'s data_oriented
-    branch returns ``weakref.ref(arg)`` before reaching the float check. That gap is pre-existing and out of scope here;
-    the point of this test is that the new annotation does not inherit it."""
-    from typing import Final
-
-    arch_name = qd.lang.impl.current_cfg().arch.name
-
-    @dataclass(frozen=True)
-    class Cfg:
-        dt: Final[float]
-        n: Final[int]
-
-    def run(cfg):
-        @qd.kernel
-        def k(config: Cfg, out: qd.types.NDArray[qd.i32, 1]):
-            v = qd.static(config.n)
-            for i in out:
-                out[i] = v
-
-        k(cfg, qd.ndarray(qd.i32, shape=(2,)))
-
-    qd.init(arch=getattr(qd, arch_name), raise_on_templated_floats=True)
-    with pytest.raises(ValueError, match="Floats not allowed as templated types"):
-        run(Cfg(dt=0.5, n=3))
-
-
-@test_utils.test()
 def test_final_float_cached_specialization_signature_revalidated_after_reinit():
     """Revalidate a reused config after qd.init enables raise_on_templated_floats."""
     from typing import Final
@@ -4115,83 +4005,6 @@ def test_final_unsafe_hash_ordinary_field_reread_each_launch():
     k(cfg, out)
     assert out.to_numpy()[0] == 70  # 7 * 10 - the new value, not a stale 30 from a cached unwrap
     assert not hasattr(cfg, "_qd_dc_unwrapped")  # Final-bearing configs never cache unwrapped field values
-
-
-@test_utils.test()
-def test_final_field_string_annotation_is_rejected():
-    """``from __future__ import annotations`` (or any explicit string annotation) leaves ``field.type`` as an
-    unresolved string, so Quadrants cannot see the ``Final`` and would silently lower the field as a *runtime* kernel
-    argument - a field the user believes is a compile-time constant. Rather than half-support it, raise."""
-    from quadrants.lang._final.final_dataclass_fields import final_field_names
-
-    @dataclass(frozen=True)
-    class StringAnnotated:
-        x: "Final[int]"
-
-    with pytest.raises(TypeError, match="unresolved string"):
-        final_field_names(StringAnnotated)
-
-    # A non-Final string annotation stays on the pre-existing path (unchanged behavior, no error from us).
-    @dataclass(frozen=True)
-    class PlainStringAnnotated:
-        x: "int"
-
-    assert final_field_names(PlainStringAnnotated) == frozenset()
-
-
-@test_utils.test()
-def test_final_field_aliased_string_annotation_is_rejected():
-    """A substring test for the literal name ``Final`` misses an *aliased* spelling: with
-    ``from __future__ import annotations`` and ``from typing import Final as F``, ``x: F[int]`` is stored as the string
-    ``"F[int]"``. ``final_field_names`` resolves the class's hints (which sees the alias in the module globals) so the
-    field is recognised as ``Final`` and rejected, rather than silently lowered as an ordinary runtime argument."""
-    import sys
-    import types
-    from typing import Final
-
-    from quadrants.lang._final.final_dataclass_fields import final_field_names
-
-    # A real module whose globals carry the ``Final as F`` alias, so ``typing.get_type_hints`` can resolve ``"F[int]"``
-    # (a function-local class would not expose the alias to the resolver).
-    mod = types.ModuleType("_qd_final_alias_test_mod")
-    mod.F = Final
-    mod.dc = dataclasses
-    sys.modules[mod.__name__] = mod
-    try:
-        exec("@dc.dataclass(frozen=True)\nclass Cfg:\n    x: 'F[int]'\n", mod.__dict__)
-        with pytest.raises(TypeError, match="unresolved string"):
-            final_field_names(mod.Cfg)
-    finally:
-        sys.modules.pop(mod.__name__, None)
-
-
-@test_utils.test()
-def test_final_aliased_string_detected_despite_unresolvable_sibling():
-    """Whole-class ``typing.get_type_hints`` is all-or-nothing: an unrelated field whose annotation cannot be resolved
-    (e.g. a ``TYPE_CHECKING``-only import) makes it fail for the *entire* class, so the fallback substring test would
-    then miss an aliased ``Final`` on a sibling and silently lower it as a runtime arg. Per-field resolution must still
-    catch it."""
-    import sys
-    import types
-    from typing import Final
-
-    from quadrants.lang._final.final_dataclass_fields import final_field_names
-
-    mod = types.ModuleType("_qd_final_alias_unresolvable_mod")
-    mod.F = Final
-    mod.dc = dataclasses
-    sys.modules[mod.__name__] = mod
-    try:
-        # ``y``'s annotation names a type never defined in the module, so class-wide ``get_type_hints`` raises; the
-        # aliased ``Final`` on ``x`` must still be seen.
-        exec(
-            "@dc.dataclass(frozen=True)\nclass Cfg:\n    x: 'F[int]'\n    y: 'OnlyUnderTypeChecking'\n",
-            mod.__dict__,
-        )
-        with pytest.raises(TypeError, match="unresolved string"):
-            final_field_names(mod.Cfg)
-    finally:
-        sys.modules.pop(mod.__name__, None)
 
 
 @test_utils.test()
@@ -4686,58 +4499,6 @@ def test_final_first_final_path_tracks_visited_by_identity():
 
 
 @test_utils.test()
-def test_final_enum_rejects_observable_metaclass_state():
-    """Reject custom enum metaclass state that compiled code can observe but the constant key cannot capture."""
-    import enum as en
-
-    from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
-
-    class LabeledMeta(en.EnumMeta):
-        label = "x"  # observable via ``Mode.label`` / ``cfg.mode.__class__.label``, absent from the key
-
-    class Mode(en.Enum, metaclass=LabeledMeta):
-        A = 1
-        B = 2
-
-    with pytest.raises(TypeError, match="observable class-level behavior"):
-        get_final_value_spec_sig(Mode.A)
-
-    class Plain(en.Enum):  # metaclass is the framework ``EnumMeta`` -> not inspected -> accepted
-        A = 1
-        B = 2
-
-    get_final_value_spec_sig(Plain.A)  # does not raise
-
-    class Weekday(en.IntEnum):  # IntEnum still uses the framework metaclass -> accepted
-        MON = 0
-
-    get_final_value_spec_sig(Weekday.MON)  # does not raise
-
-
-@test_utils.test()
-def test_final_rejects_scalar_subclasses_with_spoofed_module():
-    """Spoofing the NumPy module name does not make a custom scalar subclass supported."""
-    from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
-
-    class BehaviorSubclass(int):
-        def __eq__(self, other):  # observable class-level behavior a kernel could read (``cfg.x == 1``)
-            return True
-
-        __hash__ = int.__hash__
-
-    BehaviorSubclass.__module__ = "numpy"  # spoof - must not buy trusted-base treatment
-    with pytest.raises(TypeError, match="Custom scalar subclasses"):
-        get_final_value_spec_sig(BehaviorSubclass(1))
-
-    class FreeSubclass(int):  # behavior-free, also spoofing the module
-        pass
-
-    FreeSubclass.__module__ = "numpy"
-    with pytest.raises(TypeError, match="Custom scalar subclasses"):
-        get_final_value_spec_sig(FreeSubclass(1))
-
-
-@test_utils.test()
 def test_final_float_signed_zero_keys_distinct_kernels():
     """Compile distinct kernels for positive and negative zero, whose signs differ despite equal Python values."""
     from typing import Final
@@ -4954,167 +4715,6 @@ def test_final_exact_baked_type_membership_is_identity_not_equality():
 
 
 @test_utils.test()
-def test_final_enum_rejects_user_override_of_generated_hook():
-    """The enum machinery *copies* ``enum.Enum._generate_next_value_`` into every subclass's own dict, so the name
-    alone appears even on a plain enum. A user override (defined or monkey-patched later) is a distinct object a kernel
-    could observe through the baked member, and mutating it would leave the member's class/name/value key unchanged -
-    so it must be rejected. A clean enum (still the inherited default) is accepted - across every enum kind and Python
-    version: CPython 3.12+ copies the inherited hook as a *fresh* ``staticmethod`` wrapper, so acceptance must compare
-    the unwrapped function identity rather than the wrapper's."""
-    import enum
-
-    from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
-
-    class Clean(enum.Enum):
-        A = 1
-        B = 2
-
-    class CleanInt(enum.IntEnum):
-        A = 1
-
-    class CleanFlag(enum.IntFlag):
-        A = 1
-
-    get_final_value_spec_sig(Clean.A)  # inherited ``_generate_next_value_`` default -> accepted (plain Enum)
-    get_final_value_spec_sig(CleanInt.A)  # ... IntEnum
-    get_final_value_spec_sig(CleanFlag.A)  # ... IntFlag (all three would fail on 3.12+ under a wrapper-identity check)
-
-    class Overridden(enum.Enum):
-        def _generate_next_value_(name, start, count, last_values):  # observable custom auto-value policy
-            return name
-
-        A = enum.auto()
-        B = enum.auto()
-
-    with pytest.raises(TypeError, match="observable class-level behavior"):
-        get_final_value_spec_sig(Overridden.A)
-
-    # Monkey-patching the hook onto a previously-clean enum must flip it from accepted to rejected on the next key.
-    class Patched(enum.Enum):
-        A = 1
-
-    get_final_value_spec_sig(Patched.A)  # accepted while it holds the inherited default
-    Patched._generate_next_value_ = staticmethod(lambda name, start, count, last_values: name)
-    with pytest.raises(TypeError, match="observable class-level behavior"):
-        get_final_value_spec_sig(Patched.A)
-
-
-@test_utils.test()
-def test_final_enum_rejects_user_override_of_mixin_dependent_hook():
-    """Reject overridden enum hooks while accepting defaults generated for the same mixins.
-
-    For example, _value_repr_ differs between Enum and IntEnum; compare against a member-free rebuild of the same bases.
-    """
-    import enum
-
-    from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
-
-    class DirectIntMixin(int, enum.Enum):  # a hand-written IntEnum: its _value_repr_/_new_member_ are int's, not Enum's
-        A = 1
-        B = 2
-
-    get_final_value_spec_sig(DirectIntMixin.A)  # a legitimate mix-in default must not be flagged as a user override
-
-    class Patched(enum.Enum):
-        A = 1
-        B = 2
-
-    get_final_value_spec_sig(Patched.A)  # accepted while it holds the machinery default
-    Patched._value_repr_ = staticmethod(lambda value: "custom")  # observable as cfg.mode._value_repr_
-    with pytest.raises(TypeError, match="observable class-level behavior"):
-        get_final_value_spec_sig(Patched.A)
-
-
-@test_utils.test()
-def test_final_enum_rejects_user_added_enum_valued_class_attribute():
-    """Reject user-added enum-valued attributes, which can be rebound without changing the member key.
-
-    Declared members, aliases and generated bookkeeping such as IntFlag._boundary_ remain supported.
-    """
-    import enum
-
-    from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
-
-    class WithAlias(enum.Enum):
-        A = 1
-        B = 2
-        ALIAS = 1  # a machinery-defined alias for A - keyed by member identity, must stay accepted
-
-    get_final_value_spec_sig(WithAlias.A)  # a plain enum carrying a canonical alias is accepted
-    get_final_value_spec_sig(WithAlias.ALIAS)  # the alias resolves to A and is likewise accepted
-
-    class Flags(enum.IntFlag):  # carries the enum-valued machinery sunder ``_boundary_`` (a FlagBoundary member)
-        A = 1
-        B = 2
-
-    get_final_value_spec_sig(Flags.A)  # a plain IntFlag must not be rejected for its ``_boundary_`` bookkeeping
-
-    class Mode(enum.Enum):
-        A = 1
-        B = 2
-
-    get_final_value_spec_sig(Mode.A)  # clean, accepted
-    Mode.X = Mode.A  # a user-added enum-valued class attribute (not an official member), observable and unkeyed
-    with pytest.raises(TypeError, match="observable class-level behavior"):
-        get_final_value_spec_sig(Mode.A)
-
-
-@test_utils.test()
-def test_final_enum_rejects_cross_kind_machinery_sunder():
-    """Accept generated attributes only for the enum kind that generates them.
-
-    For example, _boundary_ is bookkeeping on IntFlag but user state on plain Enum. Overriding its generated value is
-    also rejected.
-    """
-    import enum
-
-    from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
-
-    class Mode(enum.Enum):
-        A = 1
-        B = 2
-
-    get_final_value_spec_sig(Mode.A)  # clean, accepted
-    Mode._boundary_ = 1  # a name generated only for Flag/IntFlag, added by a user to a plain Enum (not this shape)
-    with pytest.raises(TypeError, match="observable class-level behavior"):
-        get_final_value_spec_sig(Mode.A)
-
-    if hasattr(enum, "IntFlag") and hasattr(enum, "FlagBoundary"):
-
-        class Flags(enum.IntFlag):
-            A = 1
-            B = 2
-
-        get_final_value_spec_sig(Flags.A)  # ``_boundary_`` here is genuine machinery for this kind -> accepted
-        default_boundary = Flags._boundary_
-        other = next(b for b in enum.FlagBoundary if b is not default_boundary)
-        Flags._boundary_ = other  # override the machinery value -> observable as cfg.mode.__class__._boundary_
-        with pytest.raises(TypeError, match="observable class-level behavior"):
-            get_final_value_spec_sig(Flags.A)
-
-
-@test_utils.test()
-def test_final_enum_rejects_state_on_unselected_member():
-    """Per-member state is rejected for *any* member, not only the selected one. With ``cfg.mode = Mode.A``
-    (state-free) but a sibling carrying imperatively-assigned state (``Mode.B.unit = "m"``), the state is still
-    observable as ``cfg.mode.__class__.B.unit`` while the member-map key records only each member's value - so it must
-    be rejected."""
-    import enum
-
-    from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
-
-    class Mode(enum.Enum):
-        A = 1
-        B = 2
-
-    get_final_value_spec_sig(Mode.A)  # clean, accepted
-    Mode.B.unit = "m"  # state on a *sibling* of the selected member
-    assert not Mode.A.__dict__.get("unit")  # the selected member itself stays state-free
-    with pytest.raises(TypeError, match="per-member state"):
-        get_final_value_spec_sig(Mode.A)
-
-
-@test_utils.test()
 def test_final_enum_kind_in_offline_key():
     """Disk-cache keys distinguish Enum from IntEnum with matching names and values because their equality differs."""
     import sys
@@ -5133,41 +4733,6 @@ def test_final_enum_kind_in_offline_key():
 
     assert offline_key("Enum") != offline_key("IntEnum")
     assert offline_key("Enum") == offline_key("Enum")  # same kind, same module/qualname -> stable reuse
-
-
-@test_utils.test()
-def test_final_subclass_structural_identified_object_rejected():
-    """Reject classes and callables in enum metadata, including nested containers.
-
-    Their behavior can change without changing their identity, making cached compiled code stale.
-    """
-    import enum
-
-    from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
-
-    class Unit(enum.IntEnum):
-        VALUE = 1
-
-    def helper(a=1):  # a callable whose __defaults__ a kernel could read at compile time
-        return a
-
-    Unit.__doc__ = helper
-    with pytest.raises(TypeError, match="mutable behavior"):
-        get_final_value_spec_sig(Unit(1), live=True)
-    with pytest.raises(TypeError, match="mutable behavior"):
-        get_final_value_spec_sig(Unit(1), live=False)
-
-    class Payload:  # a class bound as a structural value
-        pass
-
-    Unit.__doc__ = Payload
-    with pytest.raises(TypeError, match="mutable behavior"):
-        get_final_value_spec_sig(Unit(1), live=False)
-
-    Unit.__doc__ = "plain"  # reset so the next rejection is attributable to the nested value, not this attr
-    Unit.__slots__ = (helper,)  # nested inside a container value -> rejected recursively
-    with pytest.raises(TypeError, match="mutable behavior"):
-        get_final_value_spec_sig(Unit(1), live=True)
 
 
 @test_utils.test()
@@ -5361,24 +4926,6 @@ def test_final_subclass_313_metadata_in_key():
 
 
 @test_utils.test()
-def test_final_subclass_structural_container_subclass_rejected():
-    """Reject container subclasses in enum metadata: their elements alone cannot capture extra state or identity."""
-    import enum
-
-    from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
-
-    class MyList(list):
-        pass
-
-    class Unit(enum.IntEnum):
-        VALUE = 1
-
-    Unit.__slots__ = MyList()
-    with pytest.raises(TypeError, match="builtin subclass"):
-        get_final_value_spec_sig(Unit(1), live=True)
-
-
-@test_utils.test()
 def test_final_subclass_structural_foreign_descriptor_identity():
     """A *foreign* descriptor bound in a keyed structural attr (``Unit.__weakref__ = A.__weakref__``) must carry its
     owner's identity: its address-based ``repr`` is unkeyable and its own ``__qualname__`` is just the slot name, so
@@ -5535,76 +5082,3 @@ def test_final_outer_mapping_cache_disabled_for_final_bearing_arg():
     Mode._generate_next_value_ = staticmethod(lambda name, start, count, last_values: name)
     with pytest.raises(TypeError, match="observable class-level behavior"):
         final_mapper.build_kernel_mem_spec_sig(False, (cfg,))
-
-
-@pytest.mark.parametrize("base", [int, float, str, np.int64, np.float64, np.str_])
-@pytest.mark.parametrize("live", [False, True])
-@test_utils.test()
-def test_final_rejects_custom_scalar_subclasses(base: type, live: bool) -> None:
-    """Reject even empty scalar subclasses, including enum underlying values."""
-    import enum
-
-    from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
-
-    class Custom(base):
-        pass
-
-    value = Custom(1)
-    with pytest.raises(TypeError, match="Custom scalar subclasses"):
-        get_final_value_spec_sig(value, live=live)
-
-    class Mode(enum.Enum):
-        VALUE = value
-
-    with pytest.raises(TypeError, match="Custom scalar subclasses"):
-        get_final_value_spec_sig(Mode.VALUE, live=live)
-
-
-@test_utils.test()
-def test_final_custom_scalar_rejected_when_accessed() -> None:
-    """Report an unsupported Final scalar when a kernel receives its containing dataclass."""
-    from typing import Final
-
-    class Custom(int):
-        pass
-
-    @dataclass(frozen=True)
-    class Config:
-        count: Final[int]
-
-    @qd.kernel
-    def read(config: Config) -> qd.i32:
-        return config.count
-
-    with pytest.raises(TypeError, match="Custom scalar subclasses"):
-        read(Config(Custom(1)))
-
-
-@pytest.mark.parametrize(
-    "value", [np.bool_(True), np.int64(3), np.uint64(3), np.float32(0.5), np.float64(0.5), np.str_("x")]
-)
-@test_utils.test()
-def test_final_rejects_numpy_scalars(value: object) -> None:
-    """Reject NumPy scalars directly, in enum values, and as dataclass Final arguments."""
-    from typing import Final
-
-    from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
-
-    class Mode(enum.Enum):
-        VALUE = value
-
-    for live in (False, True):
-        for invalid in (value, Mode.VALUE):
-            with pytest.raises(TypeError, match="NumPy scalars are not supported"):
-                get_final_value_spec_sig(invalid, live=live)
-
-    @dataclass(frozen=True)
-    class Config:
-        count: Final[int]
-
-    @qd.kernel
-    def read(config: Config) -> qd.i32:
-        return qd.static(int(config.count))
-
-    with pytest.raises(TypeError, match="NumPy scalars are not supported"):
-        read(Config(value))

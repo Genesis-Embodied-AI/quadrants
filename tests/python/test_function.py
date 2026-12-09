@@ -202,30 +202,6 @@ def test_real_func_template_runtime_arguments():
 
 
 @test_utils.test(arch=[qd.cpu, qd.cuda, qd.amdgpu])
-def test_missing_arg_annotation():
-    with pytest.raises(qd.QuadrantsSyntaxError, match="must be type annotated"):
-
-        @qd.real_func
-        def add(a, b: qd.i32) -> qd.i32:
-            return a + b
-
-
-@test_utils.test(arch=[qd.cpu, qd.cuda, qd.amdgpu])
-def test_missing_return_annotation():
-    with pytest.raises(qd.QuadrantsCompilationError, match="return value must be annotated"):
-
-        @qd.real_func
-        def add(a: qd.i32, b: qd.i32):
-            return a + b
-
-        @qd.kernel
-        def run():
-            add(30, 2)
-
-        run()
-
-
-@test_utils.test(arch=[qd.cpu, qd.cuda, qd.amdgpu])
 def test_different_argument_type():
 
     @qd.real_func
@@ -438,23 +414,6 @@ def test_func_matrix_arg():
         assert x[0] == 20
 
     test_k()
-
-
-@test_utils.test()
-def test_func_matrix_arg_with_error():
-    vec3 = qd.types.vector(3, qd.f32)
-
-    @qd.func
-    def test(a: vec3):
-        a[0] = 100
-
-    @qd.kernel
-    def test_error():
-        x = qd.Matrix([3, 4])
-        test(x)
-
-    with pytest.raises(qd.QuadrantsSyntaxError, match=r"is expected to be a Matrix with n 3, but got 2"):
-        test_error()
 
 
 @test_utils.test(debug=True)

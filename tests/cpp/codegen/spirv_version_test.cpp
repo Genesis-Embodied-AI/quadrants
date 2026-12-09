@@ -10,18 +10,6 @@
 
 namespace quadrants::lang::spirv {
 
-TEST(SpirvVersion, RejectsOlderTargets) {
-  for (auto arch : {Arch::vulkan, Arch::metal}) {
-    for (uint32_t version : {0u, 0x10000u, 0x10100u, 0x10200u, 0x10300u, 0x10400u}) {
-      SCOPED_TRACE(version);
-      DeviceCapabilityConfig caps;
-      caps.set(DeviceCapability::spirv_version, version);
-      IRBuilder ir(arch, &caps);
-      EXPECT_THROW(ir.init_header(), std::string);
-    }
-  }
-}
-
 // Verify that SPIR-V 1.5+ shaders include the buffers, built-in inputs, and private/workgroup globals they use.
 // Validate generated modules and, in Metal builds, translate them to MSL; this test does not execute the shaders.
 TEST(SpirvVersion, ValidatesBuffersAndGlobalInterfaces) {

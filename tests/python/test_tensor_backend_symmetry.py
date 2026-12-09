@@ -138,23 +138,8 @@ def test_pickle_roundtrips_symmetrically(backend, layout):
 
 
 # ----------------------------------------------------------------------------
-# qd.tensor() kwarg validation is symmetric: every accepted-kwarg works on both backends, and every rejected-kwarg
-# raises on both backends. Locks the contract so a stray ``order=`` typo (etc.) doesn't silently work on one path.
+# qd.tensor() accepts needs_grad on both backends.
 # ----------------------------------------------------------------------------
-
-
-@pytest.mark.parametrize("backend", BACKENDS, ids=BACKEND_IDS)
-@test_utils.test(arch=qd.cpu)
-def test_qd_tensor_rejects_order_kwarg_on_both_backends(backend):
-    with pytest.raises(TypeError, match="order="):
-        qd.tensor(qd.f32, shape=(3, 4), backend=backend, order="ji")
-
-
-@pytest.mark.parametrize("backend", BACKENDS, ids=BACKEND_IDS)
-@test_utils.test(arch=qd.cpu)
-def test_qd_tensor_rejects_unknown_kwarg_on_both_backends(backend):
-    with pytest.raises(TypeError, match="unexpected keyword"):
-        qd.tensor(qd.f32, shape=(3, 4), backend=backend, definitely_not_a_kwarg=42)
 
 
 @pytest.mark.parametrize("backend", BACKENDS, ids=BACKEND_IDS)

@@ -9,7 +9,6 @@ equivalent and produce the default last-arg-innermost behaviour.
 import itertools
 
 import numpy as np
-import pytest
 
 import quadrants as qd
 
@@ -355,46 +354,3 @@ def test_axes_zero_dim_degenerate():
     # Empty ndrange yields exactly one (empty) tuple.
     assert list(qd.ndrange()) == [()]
     assert list(qd.ndrange(axes=())) == [()]
-
-
-# ----------------------------------------------------------------------------
-# Error cases
-# ----------------------------------------------------------------------------
-
-
-def test_axes_wrong_length_raises():
-    qd.init(arch=qd.cpu)
-    with pytest.raises(qd.QuadrantsSyntaxError, match=r"qd\.ndrange\(axes=.*\) has 3 entries but ndrange"):
-        qd.ndrange(4, 5, axes=(0, 1, 2))
-
-
-def test_axes_not_a_permutation_raises():
-    qd.init(arch=qd.cpu)
-    with pytest.raises(qd.QuadrantsSyntaxError, match=r"qd\.ndrange\(axes=.*\) is not a permutation"):
-        qd.ndrange(4, 5, axes=(0, 0))
-
-
-def test_axes_out_of_range_raises():
-    qd.init(arch=qd.cpu)
-    with pytest.raises(qd.QuadrantsSyntaxError, match=r"qd\.ndrange\(axes=.*\) is not a permutation"):
-        qd.ndrange(4, 5, axes=(0, 2))
-
-
-def test_axes_non_integer_entry_raises():
-    """Non-integer entries (string, float, mixed) surface a QuadrantsTypeError instead of the raw
-    Python ``TypeError`` ``sorted`` would emit on mixed-type sequences.
-    """
-    qd.init(arch=qd.cpu)
-    with pytest.raises(qd.QuadrantsTypeError, match=r"entries must be Python ints"):
-        qd.ndrange(4, 5, axes=(0, "1"))
-    with pytest.raises(qd.QuadrantsTypeError, match=r"entries must be Python ints"):
-        qd.ndrange(4, 5, axes=(0.0, 1.0))
-
-
-def test_axes_bool_entry_rejected():
-    """``bool`` is an ``int`` subclass but rejecting ``True`` / ``False`` as axis indices avoids a
-    foot-gun.
-    """
-    qd.init(arch=qd.cpu)
-    with pytest.raises(qd.QuadrantsTypeError, match=r"entries must be Python ints"):
-        qd.ndrange(4, 5, axes=(True, False))

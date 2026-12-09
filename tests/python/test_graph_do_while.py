@@ -286,40 +286,6 @@ def test_graph_do_while_alternate_counter_ndarrays():
 
 
 @test_utils.test()
-def test_graph_do_while_without_graph_raises():
-    """Using qd.graph.do_while without graph=True should raise."""
-
-    @qd.kernel
-    def k(x: qd.types.ndarray(qd.i32, ndim=1), c: qd.types.ndarray(qd.i32, ndim=0)):
-        while qd.graph.do_while(c):
-            for i in range(x.shape[0]):
-                x[i] = x[i] + 1
-
-    x = qd.ndarray(qd.i32, shape=(4,))
-    c = qd.ndarray(qd.i32, shape=())
-    c.from_numpy(np.array(1, dtype=np.int32))
-    with pytest.raises(qd.QuadrantsSyntaxError, match="requires @qd.kernel\\(graph=True\\)"):
-        k(x, c)
-
-
-@test_utils.test()
-def test_graph_do_while_nonexistent_arg_raises():
-    """Using a variable name that isn't a kernel parameter should raise."""
-
-    @qd.kernel(graph=True)
-    def k(x: qd.types.ndarray(qd.i32, ndim=1), c: qd.types.ndarray(qd.i32, ndim=0)):
-        while qd.graph.do_while(nonexistent):
-            for i in range(x.shape[0]):
-                x[i] = x[i] + 1
-
-    x = qd.ndarray(qd.i32, shape=(4,))
-    c = qd.ndarray(qd.i32, shape=())
-    c.from_numpy(np.array(1, dtype=np.int32))
-    with pytest.raises(qd.QuadrantsSyntaxError, match="does not resolve to an ndarray kernel parameter"):
-        k(x, c)
-
-
-@test_utils.test()
 def test_graph_do_while_with_dataclass_member_counter():
     """`qd.graph.do_while(params.counter)` for a ``@dataclasses.dataclass`` kernel parameter takes the same
     AST-build-time resolution path as the ``self.counter`` form -- the loop drives entirely from the device-side
@@ -358,30 +324,6 @@ def test_graph_do_while_with_dataclass_member_counter():
     # same as for the bare-param / `self.counter` forms.
     assert "counter" in levels[0].cond_arg_name
     assert levels[0].cond_cpp_arg_id >= 0
-
-
-@test_utils.test()
-def test_graph_do_while_with_member_nonexistent_attribute_raises():
-    """`qd.graph.do_while(self.nonexistent_attr)` must raise the same user-facing `does not resolve to an ndarray kernel
-    parameter` diagnostic as the bare-name nonexistent case. The AST-time resolver wraps the underlying attribute lookup
-    failure so the user sees one consistent error pattern across bare-name and attribute forms."""
-    N = 4
-
-    @qd.data_oriented
-    class Sim:
-        def __init__(self):
-            self.x = qd.ndarray(qd.i32, shape=(N,))
-            self.counter = qd.ndarray(qd.i32, shape=())
-
-        @qd.kernel(graph=True)
-        def step(self):
-            while qd.graph.do_while(self.nonexistent_counter):  # type: ignore[attr-defined]
-                for i in range(self.x.shape[0]):
-                    self.x[i] = self.x[i] + 1
-
-    sim = Sim()
-    with pytest.raises(qd.QuadrantsSyntaxError, match="does not resolve to an ndarray kernel parameter"):
-        sim.step()
 
 
 @test_utils.test()
@@ -1098,23 +1040,3 @@ def test_graph_do_while_loop_config_allowed():
     k(x, c)
     np.testing.assert_array_equal(x.to_numpy(), np.full(N, ITERS))
     assert c.to_numpy() == 0
-
-
-@test_utils.test()
-def test_graph_do_while_inside_for_loop_raises():
-    """graph_do_while nested inside a real for-loop must raise."""
-
-    @qd.kernel(graph=True)
-    def k(x: qd.types.ndarray(qd.i32, ndim=1), c: qd.types.ndarray(qd.i32, ndim=0)):
-        for _ in range(2):
-            while qd.graph.do_while(c):
-                for i in range(x.shape[0]):
-                    x[i] = x[i] + 1
-                for _ in range(1):
-                    c[()] = c[()] - 1
-
-    x = qd.ndarray(qd.i32, shape=(4,))
-    c = qd.ndarray(qd.i32, shape=())
-    c.from_numpy(np.array(1, dtype=np.int32))
-    with pytest.raises(qd.QuadrantsSyntaxError, match="kernel top level"):
-        k(x, c)

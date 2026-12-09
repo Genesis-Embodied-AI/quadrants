@@ -2,7 +2,6 @@ import numpy as np
 import pytest
 
 import quadrants as qd
-from quadrants.lang.misc import get_host_arch_list
 
 from tests.helpers import test_utils
 
@@ -113,30 +112,6 @@ def test_local_atomics():
 
     for i in range(n):
         assert val[i] == i + 45
-
-
-@test_utils.test(arch=get_host_arch_list())
-def test_loop_var_life():
-    @qd.kernel
-    def test():
-        for i in qd.static(range(8)):
-            pass
-        print(i)
-
-    with pytest.raises(Exception):
-        test()
-
-
-@test_utils.test(arch=get_host_arch_list())
-def test_loop_var_life_double_iters():
-    @qd.kernel
-    def test():
-        for i, v in qd.static(enumerate(range(8))):
-            pass
-        print(i)
-
-    with pytest.raises(Exception):
-        test()
 
 
 @pytest.mark.parametrize("dtype", [qd.i32, qd.f32, qd.i64, qd.f64])

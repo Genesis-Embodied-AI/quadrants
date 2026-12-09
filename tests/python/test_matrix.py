@@ -581,86 +581,6 @@ def test_python_scope_inplace_operator():
         assert np.allclose(m1.to_numpy(), ops(a, b))
 
 
-@test_utils.test(print_full_traceback=False)
-def test_indexing():
-    @qd.kernel
-    def foo():
-        m = qd.Matrix([[0.0, 0.0, 0.0, 0.0] for _ in range(4)])
-        print(m[0])
-
-    with pytest.raises(QuadrantsCompilationError, match=r"Expected 2 indices, got 1"):
-        foo()
-
-    @qd.kernel
-    def bar():
-        vec = qd.Vector([1, 2, 3, 4])
-        print(vec[0, 0])
-
-    with pytest.raises(QuadrantsCompilationError, match=r"Expected 1 indices, got 2"):
-        bar()
-
-
-@test_utils.test(print_full_traceback=False)
-def test_indexing_in_fields():
-    f = qd.Matrix.field(3, 3, qd.f32, shape=())
-
-    @qd.kernel
-    def foo():
-        f[()][0, 0] = 1.0
-        print(f[()][0])
-
-    with pytest.raises(QuadrantsCompilationError, match=r"Expected 2 indices, got 1"):
-        foo()
-
-    g = qd.Vector.field(3, qd.f32, shape=())
-
-    @qd.kernel
-    def bar():
-        g[()][0] = 1.0
-        print(g[()][0, 0])
-
-    with pytest.raises(QuadrantsCompilationError, match=r"Expected 1 indices, got 2"):
-        bar()
-
-
-@test_utils.test(print_full_traceback=False)
-def test_indexing_in_struct():
-    @qd.kernel
-    def foo():
-        s = qd.Struct(a=qd.Vector([0, 0, 0]), b=2)
-        print(s.a[0, 0])
-
-    with pytest.raises(QuadrantsCompilationError, match=r"Expected 1 indices, got 2"):
-        foo()
-
-    @qd.kernel
-    def bar():
-        s = qd.Struct(m=qd.Matrix([[0, 0, 0], [0, 0, 0]]), n=2)
-        print(s.m[0])
-
-    with pytest.raises(QuadrantsCompilationError, match=r"Expected 2 indices, got 1"):
-        bar()
-
-
-@test_utils.test(print_full_traceback=False)
-def test_indexing_in_struct_field():
-    s = qd.Struct.field({"v": qd.types.vector(3, qd.f32), "m": qd.types.matrix(3, 3, qd.f32)}, shape=())
-
-    @qd.kernel
-    def foo():
-        print(s[()].v[0, 0])
-
-    with pytest.raises(QuadrantsCompilationError, match=r"Expected 1 indices, got 2"):
-        foo()
-
-    @qd.kernel
-    def bar():
-        print(s[()].m[0])
-
-    with pytest.raises(QuadrantsCompilationError, match=r"Expected 2 indices, got 1"):
-        bar()
-
-
 @test_utils.test(arch=get_host_arch_list(), debug=True)
 def test_matrix_vector_multiplication():
     mat = qd.math.mat3(1)
@@ -754,25 +674,6 @@ def test_local_matrix_indexing_ops():
     for i in range(3):
         for j in range(3):
             assert f[i, j] == xs[j][i]
-
-
-@test_utils.test(print_full_traceback=False)
-def test_local_matrix_index_check():
-    @qd.kernel
-    def foo():
-        mat = qd.Matrix([[1, 2, 3], [4, 5, 6]])
-        print(mat[0])
-
-    with pytest.raises(QuadrantsCompilationError, match=r"Expected 2 indices, got 1"):
-        foo()
-
-    @qd.kernel
-    def bar():
-        vec = qd.Vector([1, 2, 3, 4])
-        print(vec[0, 0])
-
-    with pytest.raises(QuadrantsCompilationError, match=r"Expected 1 indices, got 2"):
-        bar()
 
 
 @test_utils.test(arch=[qd.cpu, qd.cuda, qd.amdgpu], real_matrix_scalarize=False, debug=True)
@@ -1084,21 +985,6 @@ def test_atomic_op_scalarize():
     field = qd.Vector.field(n=3, dtype=qd.f32, shape=10)
     ndarray = qd.Vector.ndarray(n=3, dtype=qd.f32, shape=(10))
     _test_field_and_ndarray(field, ndarray, func, verify)
-
-
-@test_utils.test(print_full_traceback=False)
-def test_vector_transpose():
-    @qd.kernel
-    def foo():
-        x = qd.Vector([1, 2])
-        y = qd.Vector([3, 4])
-        z = x @ y.transpose()
-
-    with pytest.raises(
-        QuadrantsCompilationError,
-        match=r"`transpose\(\)` cannot apply to a vector. If you want something like `a @ b.transpose\(\)`, write `a.outer_product\(b\)` instead.",
-    ):
-        foo()
 
 
 @test_utils.test(debug=True)

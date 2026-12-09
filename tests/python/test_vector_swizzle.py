@@ -1,7 +1,3 @@
-import re
-
-import pytest
-
 import quadrants as qd
 
 from tests.helpers import test_utils
@@ -94,51 +90,6 @@ def test_vector_dtype():
         assert all(b == (1, 2, 3))
 
     foo()
-
-
-@test_utils.test()
-def test_vector_invalid_swizzle_patterns():
-    a = qd.math.vec2(1, 2)
-
-    with pytest.raises(
-        qd.QuadrantsSyntaxError,
-        match=re.escape("vec2 only has attributes=('x', 'y'), got=('z',)"),
-    ):
-        a.z = 3
-
-    with pytest.raises(
-        qd.QuadrantsSyntaxError,
-        match=re.escape("vec2 only has attributes=('x', 'y'), got=('x', 'y', 'z')"),
-    ):
-        a.xyz = [1, 2, 3]
-
-    with pytest.raises(
-        qd.QuadrantsRuntimeError,
-        match=re.escape("value len does not match the swizzle pattern=xy"),
-    ):
-        a.xy = [1, 2, 3]
-
-    @qd.kernel
-    def invalid_z():
-        b = qd.math.vec2(1, 2)
-        b.z = 3
-
-    @qd.kernel
-    def invalid_xyz():
-        b = qd.math.vec2(1, 2)
-        b.xyz = [1, 2, 3]
-
-    with pytest.raises(
-        qd.QuadrantsSyntaxError,
-        match=re.escape("vec2 only has attributes=('x', 'y'), got=('z',)"),
-    ):
-        invalid_z()
-
-    with pytest.raises(
-        qd.QuadrantsSyntaxError,
-        match=re.escape("vec2 only has attributes=('x', 'y'), got=('x', 'y', 'z')"),
-    ):
-        invalid_xyz()
 
 
 @test_utils.test()

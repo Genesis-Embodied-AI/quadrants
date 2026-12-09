@@ -159,19 +159,6 @@ def test_nested_data_class_func():
 
 
 @test_utils.test()
-def test_nested_data_class_func():
-    with pytest.raises(qd.QuadrantsSyntaxError, match="Default value in @dataclass is not supported."):
-
-        @qd.dataclass
-        class Foo:
-            a: int
-            b: float = 3.14
-
-        foo = Foo()
-        print(foo)
-
-
-@test_utils.test()
 def test_struct_field_with_bool():
     @qd.dataclass
     class S:

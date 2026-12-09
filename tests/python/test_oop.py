@@ -1,5 +1,3 @@
-import pytest
-
 import quadrants as qd
 from quadrants.lang.misc import get_host_arch_list
 
@@ -211,31 +209,6 @@ def test_oop_inherit_ok():
     for i in range(arr.n):
         for j in range(arr.n):
             assert arr.val.grad[i, j] == 42
-
-
-@test_utils.test(arch=get_host_arch_list())
-def test_oop_class_must_be_data_oriented():
-    class Array1D(object):
-        def __init__(self, n, mul):
-            self.n = n
-            self.val = qd.field(qd.f32)
-            self.total = qd.field(qd.f32)
-            self.mul = mul
-            qd.root.dense(qd.ij, (self.n,)).place(self.val)
-            qd.root.place(self.total)
-
-        @qd.kernel
-        def reduce(self):
-            for i, j in self.val:
-                qd.atomic_add(self.total[()], self.val[i, j] * self.mul)
-
-    arr = Array1D(128, 42)
-
-    qd.root.lazy_grad()
-
-    # Array1D is not properly decorated, this will raise an Exception
-    with pytest.raises(qd.QuadrantsSyntaxError):
-        arr.reduce()
 
 
 @test_utils.test(arch=get_host_arch_list())

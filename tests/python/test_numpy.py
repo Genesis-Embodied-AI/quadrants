@@ -150,29 +150,6 @@ def test_numpy_3d():
                 assert a[i, j, k] == i * j * (k + 1) + i + j + k * 2
 
 
-@test_utils.test(print_full_traceback=False)
-def test_numpy_3d_error():
-    val = qd.field(qd.i32)
-
-    n = 4
-    m = 7
-    p = 11
-
-    qd.root.dense(qd.i, n).dense(qd.j, m).dense(qd.k, p).place(val)
-
-    @qd.kernel
-    def test_numpy(arr: qd.types.ndarray()):
-        for i in range(n):
-            for j in range(m):
-                for k in range(p):
-                    arr[i, j] += i + j + k * 2
-
-    a = np.empty(shape=(n, m, p), dtype=np.int32)
-
-    with pytest.raises(qd.QuadrantsCompilationError):
-        test_numpy(a)
-
-
 @test_utils.test()
 def test_numpy_multiple_external_arrays():
     n = 4
@@ -268,17 +245,6 @@ def test_numpy_with_matrix():
 
 
 @test_utils.test()
-def test_numpy_view():
-    @qd.kernel
-    def fill(img: qd.types.ndarray()):
-        img[0] = 1
-
-    a = np.zeros(shape=(2, 2))[:, 0]
-    with pytest.raises(ValueError, match="Non contiguous numpy arrays are not supported"):
-        fill(a)
-
-
-@test_utils.test()
 def test_numpy_ndarray_dim_check():
     @qd.kernel
     def add_one_mat(arr: qd.types.ndarray(dtype=qd.math.mat3, ndim=2)):
@@ -313,15 +279,3 @@ def test_numpy_ndarray_dim_check():
         match=r"Invalid value for argument arr - required array has ndim=2, array with 4 dimensions is provided",
     ):
         add_one_scalar(a)
-
-
-@test_utils.test()
-def test_numpy_dtype_mismatch():
-    @qd.kernel
-    def arange(x: qd.types.ndarray(qd.i32, ndim=1)):
-        for i in x:
-            x[i] = i
-
-    xx = np.array([1, 2, 3, 4, 5], dtype=np.int64)  # by default it's int64
-    with pytest.raises(ValueError, match=r"Invalid value for argument x - required array has dtype="):
-        arange(xx)

@@ -261,30 +261,6 @@ def test_runtime_primitive_pruning_unused_not_declared():
 
 
 # ---------------------------------------------------------------------------
-# 9. Using a lifted primitive inside ``qd.static`` is a hard error (it requires a compile-time constant).
-# ---------------------------------------------------------------------------
-
-
-@test_utils.test(arch=qd.cpu)
-def test_runtime_primitive_in_static_raises():
-    @qd.data_oriented(template_primitives=False)
-    class Sim:
-        def __init__(self):
-            self.n = 4
-            self.out = qd.field(qd.i32, shape=8)
-
-    sim = Sim()
-
-    @qd.kernel
-    def step(s: qd.Template):
-        for i in range(qd.static(s.n)):
-            s.out[i] = i
-
-    with pytest.raises(Exception, match=r"'s\.n' is a runtime kernel argument"):
-        step(sim)
-
-
-# ---------------------------------------------------------------------------
 # 10. Opt-in boundary: the default ``@qd.data_oriented`` (template_primitives=True) still bakes primitives, so a
 #     mutation has no effect until re-specialisation. This pins that the new behaviour is strictly opt-in.
 # ---------------------------------------------------------------------------

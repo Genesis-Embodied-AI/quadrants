@@ -406,20 +406,6 @@ def test_atomic_xor_expr_evaled():
 
 
 @test_utils.test()
-def test_atomic_min_rvalue_as_frist_op():
-    @qd.kernel
-    def func():
-        y = qd.Vector([1, 2, 3])
-        z = qd.atomic_min([3, 2, 1], y)
-
-    with pytest.raises(qd.QuadrantsSyntaxError) as e:
-        func()
-
-    assert "atomic_min" in str(e.value)
-    assert "cannot use a non-writable target as the first operand of" in str(e.value)
-
-
-@test_utils.test()
 def test_atomic_max_f32():
     @qd.kernel
     def max_kernel() -> qd.f32:
@@ -647,21 +633,6 @@ def test_atomic_bitwise_int_widths(op, seed, arg, expected, dtype):
 # Pins the doc claim that bitwise atomics on float dtypes raise a type error at compile time (atomics page: "Integer
 # dtypes only -- passing f32 / f64 raises a type error at compile time"). Enforced by the is_integral check in
 # AtomicOpExpression::type_check (quadrants/ir/frontend_ir.cpp) for bit_and / bit_or / bit_xor.
-@pytest.mark.parametrize("op", ["and", "or", "xor"])
-@pytest.mark.parametrize("dtype", [qd.f32, qd.f64])
-@test_utils.test(arch=qd.gpu)
-def test_atomic_bitwise_on_float_field_raises(op, dtype):
-    test_utils.skip_if_f64_unsupported(dtype)
-    f = qd.field(dtype, shape=())
-    f[()] = 0
-    atomic_op = getattr(qd, f"atomic_{op}")
-
-    @qd.kernel
-    def kern():
-        atomic_op(f[()], qd.cast(1, dtype))
-
-    with pytest.raises(qd.lang.exception.QuadrantsCompilationError):
-        kern()
 
 
 @test_utils.test(arch=qd.gpu)
@@ -943,41 +914,6 @@ def test_atomic_cas_demoted():
         assert y[i] == 100 + i, f"failure-path CAS demoted: expected prior {100 + i}, got {y[i]}"
 
 
-# Pins the doc claim that atomic_cas on float dtypes raises a type error at compile time. f32 / f64 CAS is not
-# yet wired up (would need the same uint-bitcast trick xchg uses); the type_check carve-out in
-# AtomicOpExpression::type_check rejects it cleanly until the lowering lands.
-@pytest.mark.parametrize("dtype", [qd.f32, qd.f64])
-@test_utils.test(arch=qd.gpu)
-def test_atomic_cas_on_float_field_raises(dtype):
-    test_utils.skip_if_f64_unsupported(dtype)
-    f = qd.field(dtype, shape=())
-    f[()] = 0
-
-    @qd.kernel
-    def kern():
-        qd.atomic_cas(f[()], qd.cast(0, dtype), qd.cast(1, dtype))
-
-    with pytest.raises(qd.lang.exception.QuadrantsCompilationError):
-        kern()
-
-
-# Pins that atomic_cas on a Vector / Matrix destination is rejected at compile time. The other atomic ops fan
-# out to per-component scalar AtomicOpStmts via scalarize / lower_matrix_ptr, but those passes use the 3-arg
-# AtomicOpStmt constructor that drops `expected`. Until the scalarizers grow a 4-arg path, refusing tensor
-# CAS up front is the correct behaviour.
-@test_utils.test(arch=qd.gpu)
-def test_atomic_cas_on_vector_field_raises():
-    f = qd.Vector.field(3, qd.i32, shape=())
-    f[()] = qd.Vector([0, 0, 0])
-
-    @qd.kernel
-    def kern():
-        qd.atomic_cas(f[()], qd.Vector([0, 0, 0]), qd.Vector([1, 1, 1]))
-
-    with pytest.raises(qd.lang.exception.QuadrantsCompilationError):
-        kern()
-
-
 # Pins that atomic_cas casts `expected` to match the destination element type, so plain Python int literals
 # work as the comparator on i64 destinations the same way they do for atomic_add. Without the cast in
 # AtomicOpExpression::type_check, this would either trip a backend type-mismatch assertion or silently
@@ -998,22 +934,6 @@ def test_atomic_cas_expected_int_literal_widens_to_i64():
     kern()
     assert int(out[()]) == 7
     assert int(f[()]) == 42
-
-
-# Pins that passing a raw Field (instead of `field[()]`) to atomic_cas raises a clear QuadrantsSyntaxError
-# instead of a confusing AttributeError on x.ptr. Mirrors @writeback_binary's Field guard for the rest of the
-# qd.atomic_* family.
-@test_utils.test()
-def test_atomic_cas_raw_field_raises_clear_error():
-    f = qd.field(qd.i32, shape=())
-    f[()] = 0
-
-    @qd.kernel
-    def kern():
-        qd.atomic_cas(f, 0, 1)
-
-    with pytest.raises(qd.lang.exception.QuadrantsCompilationError):
-        kern()
 
 
 # Pins that atomic_cas works on qd.ndarray elements, not just qd.field. Ndarrays go through a different

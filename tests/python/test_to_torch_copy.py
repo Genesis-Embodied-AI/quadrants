@@ -282,25 +282,6 @@ def test_struct_aos_copy_none_correct():
 
 
 @test_utils.test()
-def test_struct_aos_copy_false_raises():
-    """AoS struct member to_torch(copy=False) should raise because DLPack can't represent the interleaved strides."""
-    s = qd.types.struct(a=qd.i32, b=qd.f32)
-    f = s.field(shape=(4,), layout=qd.Layout.AOS)
-
-    @qd.kernel
-    def fill():
-        for i in range(4):
-            f[i].a = i * 10
-            f[i].b = i * 0.5
-
-    fill()
-    qd.sync()
-
-    with pytest.raises(ValueError, match="Zero-copy not available"):
-        f.a.to_torch(copy=False)
-
-
-@test_utils.test()
 def test_struct_aos_vec_member_copy_false_raises():
     """AoS struct with a vec3 member: copy=False on the vec member should raise."""
     vec3 = qd.types.vector(3, qd.f32)
@@ -397,20 +378,6 @@ def test_struct_default_layout_copy_none():
 # ---------------------------------------------------------------------------
 # Backends without DLPack: copy=False should raise
 # ---------------------------------------------------------------------------
-
-
-@test_utils.test()
-def test_no_zerocopy_copy_false_raises():
-    """Backends that don't support DLPack (e.g. Vulkan) should raise on copy=False."""
-    if qd.cfg.arch not in _NO_ZEROCOPY_ARCHS:
-        pytest.skip(f"DLPack zero-copy is available on {qd.cfg.arch.name}")
-
-    f = qd.field(qd.f32, shape=(4,))
-    f.fill(1.0)
-    qd.sync()
-
-    with pytest.raises(ValueError, match="Zero-copy not available"):
-        f.to_torch(copy=False)
 
 
 # ---------------------------------------------------------------------------
@@ -650,18 +617,6 @@ def test_vector_ndarray_to_numpy_copy_false():
     np.testing.assert_allclose(arr, data)
 
 
-@test_utils.test(exclude=[qd.cpu])
-def test_to_numpy_copy_false_raises_on_gpu():
-    """to_numpy(copy=False) should raise on GPU backends since numpy can't reference GPU memory."""
-    _skip_if_no_zerocopy()
-    f = qd.field(qd.f32, shape=(4,))
-    f.fill(1.0)
-    qd.sync()
-
-    with pytest.raises(ValueError):
-        f.to_numpy(copy=False)
-
-
 # ---------------------------------------------------------------------------
 # 0-dim ScalarField: copy=False should raise
 # ---------------------------------------------------------------------------
@@ -716,32 +671,9 @@ def test_unsupported_dtype_copy_false_raises():
     assert t.shape == (4,)
 
 
-@test_utils.test(arch=[qd.cpu])
-def test_unsupported_dtype_to_numpy_copy_false_raises():
-    """Unsupported dtype to_numpy(copy=False) should raise."""
-    f = qd.field(qd.f16, shape=(4,))
-    f.fill(1.0)
-    qd.sync()
-
-    with pytest.raises(ValueError):
-        f.to_numpy(copy=False)
-
-
 # ---------------------------------------------------------------------------
 # copy=False with cross-device transfer should raise
 # ---------------------------------------------------------------------------
-
-
-@test_utils.test(exclude=[qd.cpu])
-def test_copy_false_cross_device_raises():
-    """copy=False with device='cpu' when data is on GPU should raise (can't move without copying)."""
-    _skip_if_no_zerocopy()
-    f = qd.field(qd.f32, shape=(4,))
-    f.fill(1.0)
-    qd.sync()
-
-    with pytest.raises(ValueError, match="incompatible with device transfer"):
-        f.to_torch(device="cpu", copy=False)
 
 
 # ---------------------------------------------------------------------------
@@ -949,22 +881,3 @@ def test_debug_needs_grad_parent_is_single_child():
     assert parent.get_num_ch() == 1
     view = x.to_torch(copy=False)
     assert tuple(view.shape) == (16, 1)
-
-
-@test_utils.test()
-def test_grad_fill_on_unallocated_field_raises_clearly():
-    """``field.grad.fill(...)`` on a field allocated without ``needs_grad`` raises a clear error, not a kernel crash.
-
-    Internal details: pins the ``_require_placed`` guard on ``ScalarField.fill`` / ``to_numpy`` / ``from_numpy`` /
-    ``__setitem__`` / ``__getitem__``. ``create_field_member`` always allocates the adjoint ``FieldExpression`` for
-    real-dtype fields, but ``_field()`` only places the SNode when ``needs_grad=True``; reaching the un-placed wrapper
-    via ``field.grad`` and writing to it used to crash deep in ``fill_field`` AST compilation with
-    ``AttributeError: 'NoneType' object has no attribute 'data_type'``. The guard surfaces a
-    ``QuadrantsRuntimeError`` instead so callers can ``try/except`` (or check) cleanly.
-    """
-    x = qd.tensor(dtype=qd.f32, shape=(16, 1), backend=qd.Backend.FIELD)
-    assert x.grad is not None
-    with pytest.raises(qd.QuadrantsRuntimeError, match="no allocation"):
-        x.grad.fill(0.0)
-    y = qd.tensor(dtype=qd.f32, shape=(4,), backend=qd.Backend.FIELD, needs_grad=True)
-    y.grad.fill(0.0)

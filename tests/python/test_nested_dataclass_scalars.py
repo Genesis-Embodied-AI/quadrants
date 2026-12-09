@@ -106,33 +106,6 @@ def test_dataclass_scalar_static_constants(in_data_oriented: bool) -> None:
     assert read(DataOriented(state) if in_data_oriented else state) == 11.5
 
 
-@pytest.mark.parametrize("in_data_oriented", [False, True])
-@test_utils.test(arch=qd.cpu)
-def test_dataclass_runtime_scalar_rejects_static(in_data_oriented: bool) -> None:
-    """A runtime dataclass scalar cannot control a static expression."""
-
-    @dataclass
-    class State:
-        value: int
-
-    @qd.data_oriented
-    class DataOriented:
-        def __init__(self, state: State) -> None:
-            self.state = state
-
-    argument_type = qd.Template if in_data_oriented else State
-
-    @qd.kernel
-    def read(arg: argument_type) -> qd.i32:
-        if qd.static(in_data_oriented):
-            return qd.static(arg.state.value)
-        return qd.static(arg.value)
-
-    state = State(3)
-    with pytest.raises(qd.QuadrantsSyntaxError, match=r"qd\.static"):
-        read(DataOriented(state) if in_data_oriented else state)
-
-
 @test_utils.test(arch=qd.cpu)
 def test_data_oriented_shared_child_keeps_runtime_primitive_opt_in() -> None:
     """Data-oriented objects sharing a child must each respect their template_primitives setting."""

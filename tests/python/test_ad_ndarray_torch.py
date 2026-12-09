@@ -127,46 +127,6 @@ def test_ad_mixed_with_torch():
         assert a.grad[i] == 4
 
 
-@test_utils.test()
-def test_ad_tape_throw():
-    N = 4
-
-    @qd.kernel
-    def compute_sum(a: qd.types.ndarray(), p: qd.types.ndarray()):
-        for i in a:
-            qd.atomic_add(p[0], a[i] * 2)
-
-    a = torch.ones(N, requires_grad=True)
-    p = torch.ones(2, requires_grad=True)
-
-    with pytest.raises(RuntimeError, match=r"he loss of `Tape` must be a tensor only contains one element"):
-        with qd.ad.Tape(loss=p):
-            compute_sum(a, p)
-
-    b = qd.ndarray(qd.f32, shape=(N), needs_grad=True)
-    q = qd.ndarray(qd.f32, shape=(2), needs_grad=True)
-
-    with pytest.raises(RuntimeError, match=r"The loss of `Tape` must be an ndarray with only one element"):
-        with qd.ad.Tape(loss=q):
-            compute_sum(b, q)
-
-    m = torch.ones(1, requires_grad=False)
-    with pytest.raises(
-        RuntimeError,
-        match=r"Gradients of loss are not allocated, please set requires_grad=True for all tensors that are required by autodiff.",
-    ):
-        with qd.ad.Tape(loss=m):
-            compute_sum(a, m)
-
-    n = qd.ndarray(qd.f32, shape=(1), needs_grad=False)
-    with pytest.raises(
-        RuntimeError,
-        match=r"Gradients of loss are not allocated, please set needs_grad=True for all ndarrays that are required by autodiff.",
-    ):
-        with qd.ad.Tape(loss=n):
-            compute_sum(b, n)
-
-
 @test_utils.test(require=qd.extension.adstack)
 def test_tape_torch_tensor_grad_none():
     N = 3

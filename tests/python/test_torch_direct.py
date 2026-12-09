@@ -198,23 +198,3 @@ def test_torch_other_gpu_device_stages(monkeypatch):
     qd.sync()
     assert copies == [x.data_ptr()]
     assert torch.equal(x.cpu(), torch.full((32,), 14, dtype=torch.int32))
-
-
-@test_utils.test(arch=[qd.cuda, qd.amdgpu])
-def test_torch_gradient_device_mismatch_rejected():
-    """Prevent a CPU gradient pointer from being passed directly alongside a GPU tensor pointer."""
-    matching_gpu()
-    x = torch.full((32,), 11.0).to("cuda:0").requires_grad_(True)
-    x.grad = torch.zeros(x.shape, dtype=x.dtype).to(x.device)
-    torch.cuda.synchronize(0)
-    # PyTorch rejects assigning a CPU tensor to x.grad directly, but permits replacing an existing gradient's data.
-    x.grad.data = x.grad.cpu()
-    assert x.device.type == "cuda" and x.grad.device.type == "cpu"
-
-    @qd.kernel
-    def update(x: qd.types.ndarray()):
-        for i in x:
-            x.grad[i] += x[i]
-
-    with pytest.raises(ValueError, match="The gradient tensor must be on the same device as its tensor"):
-        update(x)

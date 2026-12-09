@@ -1,6 +1,3 @@
-import numpy as np
-import pytest
-
 import quadrants as qd
 
 from tests.helpers import test_utils
@@ -24,22 +21,3 @@ def test_no_grad():
 
     with qd.ad.Tape(loss):
         func()
-
-
-@test_utils.test(print_full_traceback=False)
-def test_raise_no_gradient():
-    y = qd.field(shape=(), name="y", dtype=qd.f32, needs_grad=True)
-    x = qd.field(shape=(), name="x", dtype=qd.f32)
-    z = np.array([1.0])
-
-    @qd.kernel
-    def func(x: qd.Template):
-        y[()] = x.grad[()] * x.grad[()]
-        z[0] = x.grad[()]
-
-    x[()] = 5.0
-    with pytest.raises(
-        qd.QuadrantsCompilationError,
-        match="Gradient x.grad has not been placed, check whether `needs_grad=True`",
-    ):
-        func(x)

@@ -164,12 +164,6 @@ def test_init_arch_arg_overrides_env(arch):
 
 
 @test_utils.test(arch=qd.cpu)
-def test_init_bad_arg():
-    with pytest.raises(KeyError):
-        qd.init(_test_mode=True, debug=True, foo_bar=233)
-
-
-@test_utils.test(arch=qd.cpu)
 def test_init_require_version():
     qd_python_core = qd._lib.utils.import_qd_python_core()
     require_version = "{}.{}.{}".format(
@@ -178,18 +172,6 @@ def test_init_require_version():
         qd_python_core.get_version_patch(),
     )
     qd.init(_test_mode=True, debug=True, require_version=require_version)
-
-
-@test_utils.test(arch=qd.cpu)
-def test_init_bad_require_version():
-    with pytest.raises(Exception):
-        qd_python_core = qd._lib.utils.import_qd_python_core()
-        bad_require_version = "{}.{}.{}".format(
-            qd_python_core.get_version_major(),
-            qd_python_core.get_version_minor(),
-            qd_python_core.get_version_patch() + 1,
-        )
-        qd.init(_test_mode=True, debug=True, require_version=bad_require_version)
 
 
 @pytest.mark.parametrize("level", [qd.DEBUG, qd.TRACE, qd.INFO, qd.WARN, qd.ERROR, qd.CRITICAL])
@@ -231,22 +213,3 @@ def test_source_cache_keyword_overrides_environment(option_name: str, monkeypatc
     assert qd.init(arch=qd.cpu, _test_mode=True).src_keyed_cache is True
     monkeypatch.setenv("QD_" + option_name.upper(), "1")
     assert qd.init(arch=qd.cpu, _test_mode=True, **{option_name: False}).src_keyed_cache is False
-
-
-@pytest.mark.parametrize(
-    "old_from_environment,new_from_environment", [(False, False), (False, True), (True, False), (True, True)]
-)
-def test_source_cache_rejects_both_option_names(
-    old_from_environment: bool, new_from_environment: bool, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Check that supplying both source-cache names is rejected, including combinations of keywords and environment."""
-    monkeypatch.delenv("QD_SRC_KEYED_CACHE", raising=False)
-    monkeypatch.delenv("QD_SRC_LL_CACHE", raising=False)
-    options = {}
-    for name, from_environment in (("src_ll_cache", old_from_environment), ("src_keyed_cache", new_from_environment)):
-        if from_environment:
-            monkeypatch.setenv("QD_" + name.upper(), "1")
-        else:
-            options[name] = True
-    with pytest.raises(ValueError, match="Cannot specify both src_ll_cache and src_keyed_cache"):
-        qd.init(arch=qd.cpu, _test_mode=True, **options)

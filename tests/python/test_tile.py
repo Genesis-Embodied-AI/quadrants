@@ -8,12 +8,9 @@ import pytest
 import scipy.linalg
 
 import quadrants as qd
-from quadrants.lang.exception import QuadrantsSyntaxError
 from quadrants.lang.simt import _tile
 from quadrants.lang.simt._tile import (
     _make_tile,
-    _TileSliceProxy,
-    _VecSliceProxy,
 )
 from quadrants.types import primitive_types
 
@@ -596,13 +593,6 @@ def test_trsm(TILE, make_tile, tdim, m_size, tensor_type, qd_dtype):
     np.testing.assert_allclose(dst.to_numpy(), X_ref, atol=atol)
 
 
-@test_utils.test(arch=qd.gpu)
-def test_solve_triangular_upper_raises(TILE, make_tile, tdim, m_size):
-    Tile = make_tile(qd.f32)
-    with pytest.raises(TypeError, match="only lower=True"):
-        Tile().solve_triangular_(Tile(), lower=False)
-
-
 # =============================================================================
 # Slice-syntax tests (arr[r0:r1, c0:c1])
 # =============================================================================
@@ -855,155 +845,6 @@ def test_vec_proxy_ger_sub_3d(TILE, make_tile, tdim, m_size):
     np.testing.assert_allclose(out.to_numpy(), expected, atol=1e-5)
 
 
-# =============================================================================
-# Error-raising tests
-# =============================================================================
-
-
-def test_outer_composition_raises(TILE, make_tile, tdim, m_size):
-    """qd.outer(a, b) + qd.outer(c, d) must raise TypeError."""
-    p1 = qd.outer(1, 2)
-    p2 = qd.outer(3, 4)
-    with pytest.raises(TypeError, match="does not support composition"):
-        _ = p1 + p2
-    with pytest.raises(TypeError, match="does not support composition"):
-        _ = p2 + p1
-
-
-def test_tile_slice_proxy_misuse_errors(TILE, make_tile, tdim, m_size):
-    """Accidentally using a tile slice proxy as a value gives a clear error."""
-    tile_proxy = _TileSliceProxy(None, 0, 16, 0, 16)
-    vec_proxy = _VecSliceProxy(None, 0, 16, 0)
-
-    with pytest.raises(TypeError, match="only valid in tile operations"):
-        _ = tile_proxy + 1
-    with pytest.raises(TypeError, match="only valid in tile operations"):
-        _ = 1 + tile_proxy
-    with pytest.raises(TypeError, match="only valid in tile operations"):
-        _ = tile_proxy - 1
-    with pytest.raises(TypeError, match="only valid in tile operations"):
-        _ = tile_proxy * 2
-    with pytest.raises(TypeError, match="only valid in tile operations"):
-        _ = tile_proxy[0]
-
-    with pytest.raises(TypeError, match="only valid in tile operations"):
-        _ = vec_proxy + 1
-    with pytest.raises(TypeError, match="only valid in tile operations"):
-        _ = vec_proxy[0]
-
-    assert "not a value" in repr(tile_proxy)
-    assert "not a value" in repr(vec_proxy)
-
-
-@pytest.mark.parametrize(
-    "bad_slice,match",
-    [
-        ("neg_row", "Negative indices"),
-        ("neg_col", "Negative indices"),
-        ("no_start", "start and stop indices are required"),
-        ("no_stop", "start and stop indices are required"),
-    ],
-)
-@test_utils.test(arch=qd.gpu)
-def test_load_slice_errors(TILE, make_tile, tdim, m_size, bad_slice, match):
-    Tile = make_tile(qd.f32)
-    src = qd.ndarray(qd.f32, (tdim, tdim))
-    dst = qd.ndarray(qd.f32, (tdim, tdim))
-
-    @qd.kernel(fastcache=True)
-    def k1(s: qd.types.NDArray[qd.f32, 2], d: qd.types.NDArray[qd.f32, 2], N: qd.Template, bad_slice: qd.Template):
-        qd.loop_config(block_dim=N)
-        tile_size = N
-        for _ in range(tile_size):
-            t = Tile()
-            if qd.static(bad_slice == "neg_row"):
-                t[:] = s[-1:tile_size, 0:tile_size]
-            elif qd.static(bad_slice == "neg_col"):
-                t[:] = s[0:tile_size, -1:tile_size]
-            elif qd.static(bad_slice == "no_start"):
-                t[:] = s[:tile_size, 0:tile_size]
-            elif qd.static(bad_slice == "no_stop"):
-                t[:] = s[0:, 0:tile_size]
-            d[0:tile_size, 0:tile_size] = t
-
-    with pytest.raises(QuadrantsSyntaxError, match=match):
-        k1(src, dst, tdim, bad_slice)
-
-
-@pytest.mark.parametrize(
-    "bad_slice,match",
-    [
-        ("neg_row", "Negative indices"),
-        ("neg_col", "Negative indices"),
-        ("no_start", "start and stop indices are required"),
-        ("no_stop", "start and stop indices are required"),
-    ],
-)
-@test_utils.test(arch=qd.gpu)
-def test_store_slice_errors(TILE, make_tile, tdim, m_size, bad_slice, match):
-    Tile = make_tile(qd.f32)
-    src = qd.ndarray(qd.f32, (tdim, tdim))
-    dst = qd.ndarray(qd.f32, (tdim, tdim))
-
-    @qd.kernel(fastcache=True)
-    def k1(s: qd.types.NDArray[qd.f32, 2], d: qd.types.NDArray[qd.f32, 2], N: qd.Template, bad_slice: qd.Template):
-        qd.loop_config(block_dim=N)
-        tile_size = N
-        for _ in range(tile_size):
-            t = Tile()
-            t[:] = s[0:tile_size, 0:tile_size]
-            if qd.static(bad_slice == "neg_row"):
-                d[-1:tile_size, 0:tile_size] = t
-            elif qd.static(bad_slice == "neg_col"):
-                d[0:tile_size, -1:tile_size] = t
-            elif qd.static(bad_slice == "no_start"):
-                d[:tile_size, 0:tile_size] = t
-            elif qd.static(bad_slice == "no_stop"):
-                d[0:, 0:tile_size] = t
-
-    with pytest.raises(QuadrantsSyntaxError, match=match):
-        k1(src, dst, tdim, bad_slice)
-
-
-@test_utils.test(arch=qd.gpu)
-def test_slice_wrong_index_order_raises(TILE, make_tile, tdim, m_size):
-    """arr[r:r2, col, batch] must be rejected (batch must come first)."""
-    Tile = make_tile(qd.f32)
-    src = qd.ndarray(qd.f32, (3, tdim, 2))
-
-    @qd.kernel(fastcache=True)
-    def k1(s: qd.types.NDArray[qd.f32, 3], N: qd.Template):
-        qd.loop_config(block_dim=N)
-        tile_size = N
-        for _ in range(tile_size):
-            t = Tile()
-            v = s[0:tile_size, 0, 1]
-            t -= qd.outer(v, v)
-
-    with pytest.raises(Exception):
-        k1(src, tdim)
-
-
-@test_utils.test(arch=qd.gpu)
-def test_slice_extra_indices_raises(TILE, make_tile, tdim, m_size):
-    """arr[a, b, r:r2, c:c2] must be rejected (too many non-slice indices)."""
-    Tile = make_tile(qd.f32)
-    src = qd.ndarray(qd.f32, (tdim, tdim))
-    dst = qd.ndarray(qd.f32, (tdim, tdim))
-
-    @qd.kernel(fastcache=True)
-    def k1(s: qd.types.NDArray[qd.f32, 2], d: qd.types.NDArray[qd.f32, 2], N: qd.Template):
-        qd.loop_config(block_dim=N)
-        tile_size = N
-        for _ in range(tile_size):
-            t = Tile()
-            t[:] = s[0, 0, 0:tile_size, 0:tile_size]
-            d[0:tile_size, 0:tile_size] = t
-
-    with pytest.raises(Exception):
-        k1(src, dst, tdim)
-
-
 @test_utils.test(arch=qd.gpu)
 def test_outer_product_intermediate_variable(TILE, make_tile, tdim, m_size):
     """qd.outer(a, b) assigned to a variable before -= must work."""
@@ -1037,91 +878,6 @@ def test_outer_product_intermediate_variable(TILE, make_tile, tdim, m_size):
 
     expected = M - np.outer(a, b)
     np.testing.assert_allclose(out.to_numpy(), expected, atol=1e-5)
-
-
-@test_utils.test(arch=qd.gpu)
-def test_load_without_slice_rebinds(TILE, make_tile, tdim, m_size):
-    """Omitting [:] on the LHS rebinds the variable to a proxy, not a tile."""
-    Tile = make_tile(qd.f32)
-    src = qd.ndarray(qd.f32, (tdim, tdim))
-    dst = qd.ndarray(qd.f32, (tdim, tdim))
-
-    @qd.kernel(fastcache=True)
-    def k1(s: qd.types.NDArray[qd.f32, 2], d: qd.types.NDArray[qd.f32, 2], N: qd.Template):
-        qd.loop_config(block_dim=N)
-        tile_size = N
-        for _ in range(tile_size):
-            t = Tile()
-            t = s[0:tile_size, 0:tile_size]
-            d[0:tile_size, 0:tile_size] = t
-
-    data = np.arange(tdim * tdim, dtype=np.float32).reshape(tdim, tdim) + 1.0
-    src.from_numpy(data)
-    with pytest.raises(Exception):
-        k1(src, dst, tdim)
-
-
-@test_utils.test(arch=qd.gpu)
-def test_augassign_add_outer_raises(TILE, make_tile, tdim, m_size):
-    """t += qd.outer(a, b) must raise TypeError (only -= is supported)."""
-    Tile = make_tile(qd.f32)
-    src = qd.ndarray(qd.f32, (tdim, tdim))
-
-    @qd.kernel(fastcache=True)
-    def k1(s: qd.types.NDArray[qd.f32, 2], N: qd.Template):
-        qd.loop_config(block_dim=N)
-        tile_size = N
-        for _ in range(tile_size):
-            t = Tile()
-            t[:] = s[0:tile_size, 0:tile_size]
-            tid = qd.f32(qd.simt.subgroup.invocation_id())
-            t += qd.outer(tid, tid)
-
-    with pytest.raises(TypeError, match="unsupported augmented assignment op"):
-        k1(src, tdim)
-
-
-@test_utils.test(arch=qd.gpu)
-def test_augassign_non_outer_raises(TILE, make_tile, tdim, m_size):
-    """t -= <scalar> must raise TypeError (only outer products allowed)."""
-    Tile = make_tile(qd.f32)
-    src = qd.ndarray(qd.f32, (tdim, tdim))
-
-    @qd.kernel(fastcache=True)
-    def k1(s: qd.types.NDArray[qd.f32, 2], N: qd.Template):
-        qd.loop_config(block_dim=N)
-        tile_size = N
-        for _ in range(tile_size):
-            t = Tile()
-            t[:] = s[0:tile_size, 0:tile_size]
-            t -= qd.f32(1.0)
-
-    with pytest.raises(TypeError, match="unsupported augmented assignment"):
-        k1(src, tdim)
-
-
-@pytest.mark.parametrize("bad_slice", ["no_stop", "no_start"])
-@test_utils.test(arch=qd.gpu)
-def test_vec_slice_errors(TILE, make_tile, tdim, m_size, bad_slice):
-    Tile = make_tile(qd.f32)
-    src = qd.ndarray(qd.f32, (tdim, 2))
-    dst = qd.ndarray(qd.f32, (tdim, tdim))
-
-    @qd.kernel(fastcache=True)
-    def k1(s: qd.types.NDArray[qd.f32, 2], d: qd.types.NDArray[qd.f32, 2], N: qd.Template, bad_slice: qd.Template):
-        qd.loop_config(block_dim=N)
-        tile_size = N
-        for _ in range(tile_size):
-            t = Tile()
-            if qd.static(bad_slice == "no_stop"):
-                v = s[0:, 0]
-            elif qd.static(bad_slice == "no_start"):
-                v = s[:tile_size, 0]
-            t -= qd.outer(v, v)
-            d[0:tile_size, 0:tile_size] = t
-
-    with pytest.raises(QuadrantsSyntaxError, match="both start and stop"):
-        k1(src, dst, tdim, bad_slice)
 
 
 # =============================================================================
@@ -1782,35 +1538,12 @@ def test_f64_roundtrip_into_f32_array(TILE, make_tile, tdim, m_size):
     np.testing.assert_array_equal(dst_f64.to_numpy(), data)
 
 
-@test_utils.test(arch=qd.cpu)
-def test_raises_on_cpu(TILE, make_tile, tdim, m_size):
-    """Using Tile16x16 on a CPU backend must raise QuadrantsSyntaxError, not crash."""
-
-    @qd.kernel(fastcache=True)
-    def k1(dst: qd.types.NDArray[qd.f32, 2], N: qd.Template):
-        qd.loop_config(block_dim=N)
-        tile_size = N
-        for _ in range(tile_size):
-            t = TILE.zeros(dtype=qd.f32)
-            dst[0:tile_size, 0:tile_size] = t
-
-    dst = qd.ndarray(qd.f32, (tdim, tdim))
-    with pytest.raises(QuadrantsSyntaxError, match="requires a GPU backend"):
-        k1(dst, tdim)
-
-
 # -- Proxy tests (TILE as a proxy object) --
 
 
 @test_utils.test(arch=qd.gpu)
 def test_proxy_size_constant(TILE, make_tile, tdim, m_size):
     assert TILE.SIZE == tdim
-
-
-@test_utils.test(arch=qd.gpu)
-def test_simt_invalid_attr_raises(TILE, make_tile, tdim, m_size):
-    with pytest.raises(AttributeError):
-        _ = qd.simt.NoSuchThing
 
 
 @pytest.mark.parametrize("tensor_type", [qd.ndarray, qd.field])

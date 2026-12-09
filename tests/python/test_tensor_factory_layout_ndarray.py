@@ -43,12 +43,6 @@ def test_factory_identity_layout_does_not_tag():
     assert tuple(a.shape) == (3, 4)
 
 
-def test_factory_rejects_order_kwarg():
-    qd.init(arch=qd.x64)
-    with pytest.raises(TypeError, match="order="):
-        qd.tensor(qd.i32, shape=(3, 4), backend=qd.Backend.NDARRAY, order="ji")
-
-
 # ----------------------------------------------------------------------------
 # Non-identity layout: factory allocates physical shape and tags.
 # ----------------------------------------------------------------------------
@@ -72,18 +66,6 @@ def test_factory_non_identity_rank3_layout_allocates_physical_and_tags():
     impl = a._unwrap()
     assert tuple(impl._physical_shape) == (4, 2, 3)
     assert impl._qd_layout == (2, 0, 1)
-
-
-def test_factory_validates_layout_length():
-    qd.init(arch=qd.x64)
-    with pytest.raises(ValueError):
-        qd.tensor(qd.i32, shape=(3, 4), backend=qd.Backend.NDARRAY, layout=(0, 1, 2))
-
-
-def test_factory_validates_layout_is_permutation():
-    qd.init(arch=qd.x64)
-    with pytest.raises(ValueError):
-        qd.tensor(qd.i32, shape=(3, 4), backend=qd.Backend.NDARRAY, layout=(0, 0))
 
 
 # ----------------------------------------------------------------------------

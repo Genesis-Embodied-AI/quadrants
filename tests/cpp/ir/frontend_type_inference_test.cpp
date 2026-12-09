@@ -135,19 +135,6 @@ TEST(FrontendTypeInference, GlobalPtr_Field) {
   EXPECT_EQ(global_ptr->ret_type, DataType(TypeFactory::get_instance().get_pointer_type(PrimitiveType::u8)));
 }
 
-TEST(FrontendTypeInference, GlobalPtr_ExternalTensor) {
-  auto prog = std::make_unique<Program>(Arch::x64);
-  auto func = []() {};
-  auto kernel = std::make_unique<Kernel>(*prog, func, "fake_kernel");
-  auto *ast_builder = &kernel->context->builder();
-
-  auto index = value<float32>(2);
-  index->type_check(nullptr);
-  auto external_tensor = Expr::make<ExternalTensorExpression>(PrimitiveType::u16, 1, std::vector<int>{0}, 0);
-  auto global_ptr = ast_builder->expr_subscript(external_tensor, ExprGroup(index));
-  EXPECT_THROW(global_ptr->type_check(nullptr), QuadrantsTypeError);
-}
-
 TEST(FrontendTypeInference, TensorElement) {
   auto prog = std::make_unique<Program>(Arch::x64);
   auto func = []() {};

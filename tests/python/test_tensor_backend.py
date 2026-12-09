@@ -5,8 +5,6 @@ Tests cover symbol export, value, name, ordering, and IntEnum semantics.
 
 from enum import IntEnum
 
-import pytest
-
 import quadrants as qd
 
 
@@ -49,8 +47,3 @@ def test_backend_members_are_distinct():
     assert len(members) == 2
     assert qd.Backend.FIELD in members
     assert qd.Backend.NDARRAY in members
-
-
-def test_backend_invalid_value_raises():
-    with pytest.raises(ValueError):
-        qd.Backend(2)

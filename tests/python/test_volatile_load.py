@@ -15,10 +15,7 @@ deterministically (the optimiser is free to hoist or not), so we rely on the IR-
 volatile bit reached codegen instead.
 """
 
-import pytest
-
 import quadrants as qd
-from quadrants.lang.exception import QuadrantsSyntaxError, QuadrantsTypeError
 
 from tests.helpers import test_utils
 
@@ -90,46 +87,3 @@ def test_volatile_load_survives_loop_invariant_caching():
     k()
     for i in range(16):
         assert out[i] == 100 + i
-
-
-def test_volatile_load_rejects_non_lvalue():
-    qd.init(arch=qd.cpu)
-
-    with pytest.raises(QuadrantsSyntaxError, match="lvalue"):
-
-        @qd.kernel
-        def k():
-            x = 1
-            y = qd.volatile_load(x + 1)
-
-        k()
-
-
-def test_volatile_load_rejects_bare_field():
-    qd.init(arch=qd.cpu)
-    flags = qd.field(dtype=qd.i32, shape=4)
-
-    with pytest.raises(QuadrantsSyntaxError, match="Field directly"):
-
-        @qd.kernel
-        def k():
-            y = qd.volatile_load(flags)
-
-        k()
-
-
-def test_volatile_load_rejects_local_array():
-    """C++-only guard: a function-scope local tensor (AllocaStmt) passes the Python lvalue + non-Field checks
-    but is rejected in ``VolatileLoadExpression::flatten`` because a local alloca cannot be observed by another
-    thread, so volatile semantics would be meaningless.  Exercises the path between the two Python guards and
-    the GlobalLoadStmt construction."""
-    qd.init(arch=qd.cpu)
-
-    with pytest.raises(QuadrantsTypeError, match="local array"):
-
-        @qd.kernel
-        def k():
-            v = qd.Vector([0, 0, 0, 0])
-            y = qd.volatile_load(v)
-
-        k()

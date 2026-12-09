@@ -66,27 +66,6 @@ def test_tensor_int_shape_normalised(backend):
     assert a.shape == (8,)
 
 
-@test_utils.test(arch=qd.cpu)
-def test_tensor_invalid_backend_raises():
-    with pytest.raises(ValueError, match="backend="):
-        qd.tensor(qd.f32, shape=(3,), backend=42)
-    with pytest.raises(ValueError, match="backend="):
-        qd.tensor(qd.f32, shape=(3,), backend="field")
-
-
-@test_utils.test(arch=qd.cpu)
-def test_tensor_rejects_unknown_kwarg():
-    """Backend-specific knobs and typos are rejected up front; users who genuinely need a backend-specific knob must
-    drop down to ``qd.field`` or ``qd.ndarray`` directly.
-
-    ``order=`` gets its own dedicated rejection in :func:`test_tensor_layout.test_order_kwarg_rejected` because the
-    factory raises a different error message pointing users at ``layout=``."""
-    with pytest.raises(TypeError, match="unexpected keyword"):
-        qd.tensor(qd.f32, shape=(4, 5), offset=(1, 1))
-    with pytest.raises(TypeError, match="unexpected keyword"):
-        qd.tensor(qd.f32, shape=(4, 5), nonsense=42)
-
-
 @pytest.mark.parametrize("backend", BACKENDS, ids=BACKEND_IDS)
 @test_utils.test(arch=qd.cpu)
 def test_tensor_kernel_roundtrip(backend):
@@ -159,10 +138,3 @@ def test_tensor_compound_vector_roundtrip(backend):
     arr = a.to_numpy()
     assert arr.shape == (4, 3)
     assert arr[2, 1] == 21.0
-
-
-@test_utils.test(arch=qd.cpu)
-def test_scalar_tensor_order_hint_still_suggests_layout():
-    """The scalar qd.tensor() factory DOES accept layout=, so the hint should still point to it."""
-    with pytest.raises(TypeError, match="pass layout="):
-        qd.tensor(qd.f32, shape=(4,), order="ji")

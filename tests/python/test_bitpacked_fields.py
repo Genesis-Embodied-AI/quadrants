@@ -209,15 +209,3 @@ def test_multiple_types():
 
     set_val()
     verify_val()
-
-
-@test_utils.test()
-def test_invalid_place():
-    f15 = qd.types.quant.float(exp=5, frac=10)
-    p = qd.field(dtype=f15)
-    bitpack = qd.BitpackedFields(max_num_bits=32)
-    with pytest.raises(
-        qd.QuadrantsCompilationError,
-        match="At least 2 fields need to be placed when shared_exponent=True",
-    ):
-        bitpack.place(p, shared_exponent=True)

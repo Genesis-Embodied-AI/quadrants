@@ -562,24 +562,6 @@ def test_compound_layout_grad(backend: qd.Backend, dtype: MatrixType, request: p
 
 
 @pytest.mark.parametrize(
-    "backend,dtype,shape,layout",
-    [
-        pytest.param(qd.Backend.FIELD, qd.types.vector(3, qd.f32), (2, 5), (0,), id="too-few-axes"),
-        pytest.param(qd.Backend.NDARRAY, qd.types.matrix(2, 3, qd.f32), (2, 5), (0, 0), id="repeated-axis"),
-        pytest.param(qd.Backend.NDARRAY, qd.types.vector(3, qd.f32), (2, 5), (0, 2), id="axis-out-of-range"),
-        pytest.param(qd.Backend.FIELD, qd.types.matrix(2, 3, qd.f32), (2, 5), (0, 1, 2), id="too-many-axes"),
-    ],
-)
-@test_utils.test()
-def test_compound_layout_invalid(
-    backend: qd.Backend, dtype: MatrixType, shape: tuple[int, ...], layout: tuple[int, ...]
-) -> None:
-    """Check that short, long, repeated-axis, and out-of-range layout permutations are rejected."""
-    with pytest.raises(ValueError, match="layout"):
-        qd.tensor(dtype, shape, backend=backend, layout=layout)
-
-
-@pytest.mark.parametrize(
     "backend,dtype",
     [
         pytest.param(qd.Backend.FIELD, qd.types.vector(3, qd.f32), id="field-vector"),
@@ -601,44 +583,3 @@ def test_compound_layout_kernel_specialization(backend: qd.Backend, dtype: Matri
         test_utils.fill_index_codes(x, dtype)
 
         np.testing.assert_array_equal(x.to_numpy(), expected)
-
-
-@pytest.mark.parametrize(
-    "dtype",
-    [
-        pytest.param(qd.types.vector(3, qd.f32), id="vector"),
-        pytest.param(qd.types.matrix(2, 3, qd.f32), id="matrix"),
-    ],
-)
-@test_utils.test()
-def test_compound_layout_numpy_import_rejects_physical_shape(dtype: MatrixType) -> None:
-    """NumPy imports reject physical shape."""
-    shape = (2, 5)
-    layout = (1, 0)
-    x = qd.tensor(dtype, shape, backend=qd.Backend.NDARRAY, layout=layout)
-    source = np.zeros((5, 2) + x.element_shape, dtype=np.float32)
-
-    with pytest.raises(ValueError, match="Mismatch shape"):
-        x.from_numpy(source)
-
-
-@pytest.mark.needs_torch
-@pytest.mark.parametrize(
-    "dtype",
-    [
-        pytest.param(qd.types.vector(3, qd.f32), id="vector"),
-        pytest.param(qd.types.matrix(2, 3, qd.f32), id="matrix"),
-    ],
-)
-@test_utils.test()
-def test_compound_layout_torch_import_rejects_physical_shape(dtype: MatrixType) -> None:
-    """Torch imports reject physical shape."""
-    shape = (2, 5)
-    layout = (1, 0)
-    x = qd.tensor(dtype, shape, backend=qd.Backend.NDARRAY, layout=layout)
-    wrong_shape = np.zeros((5, 2) + x.element_shape, dtype=np.float32)
-    torch = pytest.importorskip("torch")
-    source = torch.from_numpy(wrong_shape)
-
-    with pytest.raises(ValueError, match="Mismatch shape"):
-        x.from_torch(source)

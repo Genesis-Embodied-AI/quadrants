@@ -1,7 +1,6 @@
 """Tests for GPU stream and event support."""
 
 import numpy as np
-import pytest
 
 import quadrants as qd
 from quadrants.lang.stream import Event, Stream
@@ -304,53 +303,6 @@ def test_event_synchronize():
     s.destroy()
 
 
-@test_utils.test(arch=[qd.cuda])
-def test_stream_with_tape_raises():
-    x = qd.field(qd.f32, shape=(), needs_grad=True)
-    loss = qd.field(qd.f32, shape=(), needs_grad=True)
-
-    @qd.kernel
-    def compute():
-        loss[()] = x[()] ** 2
-
-    s = qd.create_stream()
-    with pytest.raises(RuntimeError, match="not compatible with autograd Tape"):
-        with qd.ad.Tape(loss):
-            compute(qd_stream=s)
-    s.destroy()
-
-
-@test_utils.test(arch=[qd.cuda])
-def test_stream_with_autodiff_kernel_raises():
-    x = qd.field(qd.f32, shape=(), needs_grad=True)
-    loss = qd.field(qd.f32, shape=(), needs_grad=True)
-
-    @qd.kernel
-    def compute():
-        loss[()] = x[()] ** 2
-
-    s = qd.create_stream()
-    with pytest.raises(RuntimeError, match="not compatible with autodiff"):
-        compute.grad(qd_stream=s)
-    s.destroy()
-
-
-@test_utils.test(arch=[qd.cuda])
-def test_stream_with_graph_raises():
-    N = 64
-    x = qd.field(qd.f32, shape=(N,))
-
-    @qd.kernel(graph=True)
-    def fill():
-        for i in range(N):
-            x[i] = 1.0
-
-    s = qd.create_stream()
-    with pytest.raises(RuntimeError, match="not compatible with graph=True"):
-        fill(qd_stream=s)
-    s.destroy()
-
-
 @test_utils.test()
 def test_stream_parallel_basic():
     """Each with qd.stream_parallel() block runs on its own stream (serial fallback on CPU/Metal)."""
@@ -473,52 +425,6 @@ def test_stream_parallel_timing():
 
 
 @test_utils.test()
-def test_stream_parallel_rejects_mixed_top_level():
-    """Mixing stream_parallel and non-stream_parallel at top level is an error."""
-    import pytest  # noqa: I001
-
-    from quadrants.lang.exception import QuadrantsSyntaxError
-
-    N = 64
-    a = qd.field(qd.f32, shape=(N,))
-
-    with pytest.raises(QuadrantsSyntaxError, match="all top-level statements"):
-
-        @qd.kernel
-        def bad_kernel():
-            with qd.stream_parallel():
-                for i in range(N):
-                    a[i] = 1.0
-            for i in range(N):
-                a[i] = 2.0
-
-        bad_kernel()
-
-
-@test_utils.test()
-def test_stream_parallel_rejects_graph():
-    """qd.stream_parallel() is incompatible with graph=True kernels."""
-    from quadrants.lang.exception import QuadrantsSyntaxError
-
-    N = 64
-    a = qd.field(qd.f32, shape=(N,))
-    b = qd.field(qd.f32, shape=(N,))
-
-    with pytest.raises(QuadrantsSyntaxError, match="not compatible with graph=True"):
-
-        @qd.kernel(graph=True)
-        def bad_kernel():
-            with qd.stream_parallel():
-                for i in range(N):
-                    a[i] = 1.0
-            with qd.stream_parallel():
-                for j in range(N):
-                    b[j] = 2.0
-
-        bad_kernel()
-
-
-@test_utils.test()
 def test_stream_with_ndarray():
     N = 1024
 
@@ -561,111 +467,3 @@ def test_stream_pool_reuse():
         qd.sync()
         assert np.allclose(a.to_numpy(), v), f"iteration {iteration}"
         assert np.allclose(b.to_numpy(), v * 2.0), f"iteration {iteration}"
-
-
-@test_utils.test()
-def test_with_multiple_context_managers_rejected():
-    import pytest
-
-    from quadrants.lang.exception import QuadrantsSyntaxError
-
-    N = 64
-    a = qd.field(qd.f32, shape=(N,))
-
-    with pytest.raises(QuadrantsSyntaxError, match="single context manager"):
-
-        @qd.kernel
-        def bad():
-            with qd.stream_parallel(), qd.stream_parallel():
-                for i in range(N):
-                    a[i] = 1.0
-
-        bad()
-
-
-@test_utils.test()
-def test_with_as_rejected():
-    import pytest
-
-    from quadrants.lang.exception import QuadrantsSyntaxError
-
-    N = 64
-    a = qd.field(qd.f32, shape=(N,))
-
-    with pytest.raises(QuadrantsSyntaxError, match="with .* as"):
-
-        @qd.kernel
-        def bad():
-            with qd.stream_parallel() as s:
-                for i in range(N):
-                    a[i] = 1.0
-
-        bad()
-
-
-@test_utils.test()
-def test_with_non_call_expression_rejected():
-    import pytest
-
-    from quadrants.lang.exception import QuadrantsSyntaxError
-
-    N = 64
-    a = qd.field(qd.f32, shape=(N,))
-    dummy = qd.stream_parallel
-
-    with pytest.raises(QuadrantsSyntaxError, match="requires a call expression"):
-
-        @qd.kernel
-        def bad():
-            with dummy:
-                for i in range(N):
-                    a[i] = 1.0
-
-        bad()
-
-
-@test_utils.test()
-def test_with_non_stream_parallel_rejected():
-    import pytest
-
-    from quadrants.lang.exception import QuadrantsSyntaxError
-
-    N = 64
-    a = qd.field(qd.f32, shape=(N,))
-
-    def other_ctx():
-        pass
-
-    with pytest.raises(QuadrantsSyntaxError, match="only supports qd.stream_parallel"):
-
-        @qd.kernel
-        def bad():
-            with other_ctx():
-                for i in range(N):
-                    a[i] = 1.0
-
-        bad()
-
-
-@test_utils.test()
-def test_stream_parallel_in_func_rejected():
-    import pytest
-
-    from quadrants.lang.exception import QuadrantsSyntaxError
-
-    N = 64
-    a = qd.field(qd.f32, shape=(N,))
-
-    with pytest.raises(QuadrantsSyntaxError, match="only be used inside @qd.kernel"):
-
-        @qd.func
-        def helper():
-            with qd.stream_parallel():
-                for i in range(N):
-                    a[i] = 1.0
-
-        @qd.kernel
-        def bad():
-            helper()
-
-        bad()

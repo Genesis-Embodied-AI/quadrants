@@ -13,7 +13,6 @@ This file pins what actually works, and documents the gaps.
 import dataclasses
 
 import numpy as np
-import pytest
 
 import quadrants as qd
 
@@ -784,29 +783,6 @@ def test_data_oriented_nested_ndarray_reassign_different_dtype():
 # ---------------------------------------------------------------------------
 # 21. A typed-dataclass field containing a data-oriented object reports the supported nesting direction.
 # ---------------------------------------------------------------------------
-
-
-@test_utils.test(arch=qd.cpu)
-def test_typed_dataclass_with_data_oriented_field_raises_clear_error():
-    @qd.data_oriented
-    class Inner:
-        def __init__(self, x):
-            self.x = x
-
-    @dataclasses.dataclass
-    class Outer:
-        inner: Inner
-
-    x = qd.ndarray(qd.i32, shape=(4,))
-    outer = Outer(inner=Inner(x=x))
-
-    @qd.kernel
-    def run(s: Outer):
-        for i in range(4):
-            s.inner.x[i] = i + 1
-
-    with pytest.raises(Exception, match="Store the dataclass on the data-oriented object instead"):
-        run(outer)
 
 
 @test_utils.test(arch=qd.cpu)

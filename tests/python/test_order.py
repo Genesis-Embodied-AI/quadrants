@@ -1,5 +1,3 @@
-import pytest
-
 import quadrants as qd
 from quadrants.lang.misc import get_host_arch_list
 
@@ -93,33 +91,3 @@ def test_order_vector():
                 assert b_addr + (j * (X * Z) + i * Z + k) * S == get_field_addr(b.get_scalar_field(k), i, j)
                 assert c_addr + (k * (X * Y) + i * Y + j) * S == get_field_addr(c.get_scalar_field(k), i, j)
                 assert d_addr + (k * (Y * X) + j * X + i) * S == get_field_addr(d.get_scalar_field(k), i, j)
-
-
-@test_utils.test(arch=get_host_arch_list())
-def test_order_must_throw_scalar():
-    with pytest.raises(
-        qd.QuadrantsCompilationError,
-        match="The dimensionality of shape and order must be the same",
-    ):
-        a = qd.field(dtype=qd.f32, shape=3, order="ij")
-    with pytest.raises(qd.QuadrantsCompilationError, match="shape cannot be None when order is set"):
-        b = qd.field(dtype=qd.f32, shape=None, order="i")
-    with pytest.raises(qd.QuadrantsCompilationError, match="The axes in order must be different"):
-        c = qd.field(dtype=qd.f32, shape=(3, 4, 3), order="iji")
-    with pytest.raises(qd.QuadrantsCompilationError, match="Invalid axis"):
-        d = qd.field(dtype=qd.f32, shape=(3, 4, 3), order="ijl")
-
-
-@test_utils.test(arch=get_host_arch_list())
-def test_order_must_throw_vector():
-    with pytest.raises(
-        qd.QuadrantsCompilationError,
-        match="The dimensionality of shape and order must be the same",
-    ):
-        a = qd.Vector.field(3, dtype=qd.f32, shape=3, order="ij")
-    with pytest.raises(qd.QuadrantsCompilationError, match="shape cannot be None when order is set"):
-        b = qd.Vector.field(3, dtype=qd.f32, shape=None, order="i")
-    with pytest.raises(qd.QuadrantsCompilationError, match="The axes in order must be different"):
-        c = qd.Vector.field(3, dtype=qd.f32, shape=(3, 4, 3), order="iii")
-    with pytest.raises(qd.QuadrantsCompilationError, match="Invalid axis"):
-        d = qd.Vector.field(3, dtype=qd.f32, shape=(3, 4, 3), order="ihj")

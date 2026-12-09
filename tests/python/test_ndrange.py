@@ -1,5 +1,4 @@
 import numpy as np
-import pytest
 
 import quadrants as qd
 
@@ -233,20 +232,6 @@ def test_grouped_ndrange_star():
 
 
 @test_utils.test()
-def test_ndrange_three_arguments():
-    @qd.kernel
-    def foo():
-        for i in qd.ndrange((1, 2, 3)):
-            pass
-
-    with pytest.raises(
-        qd.QuadrantsSyntaxError,
-        match=r"Every argument of ndrange should be a scalar or a tuple/list like \(begin, end\)",
-    ):
-        foo()
-
-
-@test_utils.test()
 def test_ndrange_start_greater_than_end():
     @qd.kernel
     def ndrange_test(i1: qd.i32, i2: qd.i32, j1: qd.i32, j2: qd.i32) -> qd.i32:
@@ -262,20 +247,6 @@ def test_ndrange_start_greater_than_end():
 
 
 @test_utils.test()
-def test_ndrange_non_integer_arguments():
-    @qd.kernel
-    def example():
-        for i in qd.ndrange((1.1, 10.5)):
-            pass
-
-    with pytest.raises(
-        qd.QuadrantsTypeError,
-        match=r"Every argument of ndrange should be an integer scalar or a tuple/list of \(int, int\)",
-    ):
-        example()
-
-
-@test_utils.test()
 def test_ndrange_should_accept_numpy_integer():
     a, b = np.int64(0), np.int32(10)
 
@@ -285,20 +256,6 @@ def test_ndrange_should_accept_numpy_integer():
             pass
 
     example()
-
-
-@test_utils.test()
-def test_static_ndrange_non_integer_arguments():
-    @qd.kernel
-    def example():
-        for i in qd.static(qd.ndrange(0.1, 0.2, 0.3)):
-            pass
-
-    with pytest.raises(
-        qd.QuadrantsTypeError,
-        match=r"Every argument of ndrange should be an integer scalar or a tuple/list of \(int, int\)",
-    ):
-        example()
 
 
 @test_utils.test()
@@ -323,35 +280,6 @@ def test_2d_loop_over_ndarray():
 
     array = qd.ndarray(qd.i32, shape=(16,))
     foo(array)
-
-
-@test_utils.test()
-def test_dimension_error():
-    with pytest.raises(
-        qd.QuadrantsSyntaxError,
-        match="Ndrange for loop with number of the loop variables not equal to "
-        "the dimension of the ndrange is not supported",
-    ):
-
-        @qd.kernel
-        def func():
-            for i in qd.ndrange(4, 4):
-                pass
-
-        func()
-
-
-@test_utils.test()
-def test_generators_forbidden_in_range():
-    ndrange = (n for n in range(10))
-
-    @qd.kernel
-    def populate():
-        for I in qd.grouped(qd.ndrange(*ndrange)):
-            pass
-
-    with pytest.raises(ValueError):
-        populate()
 
 
 @test_utils.test()

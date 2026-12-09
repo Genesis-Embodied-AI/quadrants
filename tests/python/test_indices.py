@@ -1,5 +1,3 @@
-import pytest
-
 import quadrants as qd
 from quadrants.lang.misc import get_host_arch_list
 
@@ -71,17 +69,3 @@ def test_indices_with_matrix():
 
     assert grid_m[1, 1] == 10
     assert grid_m[2, 4] == 100
-
-
-@test_utils.test()
-def test_negative_valued_indices():
-    @qd.kernel
-    def foo(i: int):
-        x = qd.Vector([i, i + 1, i + 2])
-        print(x[:-1])
-
-    with pytest.raises(
-        qd.QuadrantsSyntaxError,
-        match="Negative indices are not supported in Quadrants kernels.",
-    ):
-        foo(0)

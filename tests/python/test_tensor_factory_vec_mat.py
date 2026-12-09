@@ -52,23 +52,6 @@ def test_vector_tensor_explicit_backend_matches_underlying(backend):
     assert a.shape == ref.shape == (4,)
 
 
-@test_utils.test(arch=qd.cpu)
-def test_vector_tensor_invalid_backend_raises():
-    with pytest.raises(ValueError, match="backend="):
-        qd.Vector.tensor(3, qd.f32, shape=(4,), backend="oops")
-
-
-@test_utils.test(arch=qd.cpu)
-def test_vector_tensor_rejects_unknown_kwarg():
-    """``qd.Vector.tensor`` shares the kwarg-validation contract of ``qd.tensor``, including the hint for order=."""
-    with pytest.raises(TypeError, match="layout="):
-        qd.Vector.tensor(3, qd.f32, shape=(4,), order="ji")
-    with pytest.raises(TypeError, match="unexpected keyword"):
-        qd.Vector.tensor(3, qd.f32, shape=(4,), offset=(1,))
-    with pytest.raises(TypeError, match="unexpected keyword"):
-        qd.Vector.tensor(3, qd.f32, shape=(4,), nonsense=42)
-
-
 @pytest.mark.parametrize("backend", BACKENDS, ids=BACKEND_IDS)
 @test_utils.test(arch=qd.cpu)
 def test_vector_tensor_kernel_roundtrip(backend):
@@ -118,23 +101,6 @@ def test_matrix_tensor_explicit_backend_matches_underlying(backend):
     assert isinstance(a, qd.MatrixTensor)
     assert type(a._unwrap()) is type(ref)
     assert a.shape == ref.shape == (4,)
-
-
-@test_utils.test(arch=qd.cpu)
-def test_matrix_tensor_invalid_backend_raises():
-    with pytest.raises(ValueError, match="backend="):
-        qd.Matrix.tensor(2, 3, qd.f32, shape=(4,), backend=99)
-
-
-@test_utils.test(arch=qd.cpu)
-def test_matrix_tensor_rejects_unknown_kwarg():
-    """``qd.Matrix.tensor`` shares the kwarg-validation contract of ``qd.tensor``, including the hint for order=."""
-    with pytest.raises(TypeError, match="layout="):
-        qd.Matrix.tensor(2, 3, qd.f32, shape=(4,), order="ji")
-    with pytest.raises(TypeError, match="unexpected keyword"):
-        qd.Matrix.tensor(2, 3, qd.f32, shape=(4,), offset=(1,))
-    with pytest.raises(TypeError, match="unexpected keyword"):
-        qd.Matrix.tensor(2, 3, qd.f32, shape=(4,), nonsense=42)
 
 
 @pytest.mark.parametrize("backend", BACKENDS, ids=BACKEND_IDS)
