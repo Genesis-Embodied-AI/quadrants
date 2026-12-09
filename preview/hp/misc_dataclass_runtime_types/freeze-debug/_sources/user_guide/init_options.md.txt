@@ -6,6 +6,10 @@
 
 Choose the default floating-point and integer types with `qd.init(default_fp=qd.f64, default_ip=qd.i64)`. Assigning runtime `default_fp` or `default_ip`, or calling their internal setters, after initialization raises an error. To change them, call `qd.init(...)` again; this resets the runtime and invalidates existing allocations and compiled kernels.
 
+## Optimization level
+
+Automatic differentiation and `qd.block_local()` require `opt_level >= 1`, which the default `qd.init()` already provides. If you initialize with a lower level, using either feature raises an error. Select `qd.init(opt_level=1)` to enable them.
+
 ## Caching
 
 ### `offline_cache`
