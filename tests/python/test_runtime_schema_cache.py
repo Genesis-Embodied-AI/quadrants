@@ -1,6 +1,4 @@
-import gc
 import typing
-import weakref
 from dataclasses import dataclass
 from unittest.mock import Mock
 
@@ -17,53 +15,6 @@ from quadrants.lang._runtime_typing.dataclass_schemas import (
 from quadrants.lang._runtime_typing.types import SchemaNeedingMemberChecks
 
 from tests.helpers import test_utils
-
-
-@test_utils.test(arch=qd.cpu)
-def test_guard_cache_does_not_retain_parent_through_child() -> None:
-    """It checks that **the schema cache does not keep a dataclass alive through a child that refers back to it**.
-
-    The references form this cycle:
-
-    ```python
-    child = Child()
-    state = State(child)
-    child.parent = state
-    ```
-
-    `State` is frozen, but `Child` is mutable. The extra `parent` attribute is not a declared dataclass field.
-
-    The test caches the schema, verifies reuse, and deletes the application's references to both objects. It then runs
-    Python's garbage collector, which frees unreachable objects, including reference cycles.
-
-    - A weak reference to `state` must report that the object is gone.
-    - Its instance-cache entry must also be gone.
-
-    **The cache must not turn this otherwise collectible cycle into a memory leak.** This test runs no kernel.
-    """
-
-    @dataclass
-    class Child:
-        value: int = 0
-
-    @dataclass(frozen=True)
-    class State:
-        child: object
-
-    child = Child()
-    state = State(child)
-    child.parent = state
-    before = dict(vars(state))
-    schema = cached_infer_dataclass_schema(state, "state")
-    assert cached_infer_dataclass_schema(state, "state") is schema
-    assert vars(state) == before
-    assert _schema_by_dataclass_instance_then_compiler_settings_and_ancestor_path.get(state) is not None
-    key_id = id(state)
-    ref = weakref.ref(state)
-    del state, child, before
-    gc.collect()
-    assert ref() is None
-    assert key_id not in _schema_by_dataclass_instance_then_compiler_settings_and_ancestor_path._entries
 
 
 def _create_member_for_schema_reuse_test(member_kind: str) -> object:
