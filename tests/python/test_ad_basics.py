@@ -562,3 +562,26 @@ def test_ad_set_loss_grad():
 
     assert loss[()] == 4
     assert x.grad[()] == 4
+
+
+@pytest.mark.parametrize("mode", ["reverse", "forward", "validation"])
+@test_utils.test(arch=qd.cpu, opt_level=0, debug=True)
+def test_autodiff_requires_optimization(mode: str) -> None:
+    """Check that automatic differentiation rejects opt_level=0 without changing the configured level."""
+    x = qd.field(qd.f32, shape=(), needs_grad=True, needs_dual=True)
+    y = qd.field(qd.f32, shape=(), needs_grad=True, needs_dual=True)
+
+    @qd.kernel
+    def square():
+        y[None] = x[None] * x[None]
+
+    with pytest.raises(qd.QuadrantsRuntimeError, match="Automatic differentiation requires opt_level >= 1"):
+        if mode == "reverse":
+            square.grad()
+        elif mode == "forward":
+            with qd.ad.FwdMode(loss=y, param=x, seed=[1.0]):
+                square()
+        else:
+            with qd.ad.Tape(y, validation=True):
+                square()
+    assert qd.lang.impl.current_cfg().opt_level == 0
