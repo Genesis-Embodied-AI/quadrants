@@ -516,6 +516,7 @@ class PyQuadrants:
         # breaks id-based type recognition for anything that resolves a dtype via get_runtime().default_fp (e.g. the
         # simt tile proxies). Re-bind to the canonical singleton so identity is preserved.
         self._default_fp = {f16: f16, f32: f32, f64: f64}[fp]
+        default_cfg().default_fp = self.default_fp
 
     def set_default_ip(self, ip: DataTypeCxx) -> None:
         """Configure the signed and unsigned integer defaults before the program is created."""
@@ -526,6 +527,8 @@ class PyQuadrants:
         # See set_default_fp: canonicalize to the registered singleton so id-based type checks keep working.
         self._default_ip = {i32: i32, i64: i64}[ip]
         self.default_up = u32 if ip == i32 else u64
+        default_cfg().default_ip = self.default_ip
+        default_cfg().default_up = self.default_up
 
     def create_program(self):
         if self._prog is None:

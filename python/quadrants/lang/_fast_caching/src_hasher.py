@@ -50,7 +50,6 @@ from pydantic import BaseModel
 
 import quadrants
 from quadrants import _logging
-from quadrants.lang import impl
 
 from .._wrap_inspect import FunctionSourceInfo
 from ..kernel_arguments import ArgMetadata
@@ -137,7 +136,7 @@ def _resolve_intenum_member(qualname: str | None, fallback: int | None) -> int |
 def make_source_config_key(kernel_source_info: FunctionSourceInfo) -> str:
     """Build the L1 cache key: source + config + version, with no dependence on args."""
     kernel_hash = function_hasher.hash_kernel(kernel_source_info)
-    config_hash = config_hasher.hash_compile_config(impl.current_cfg())
+    config_hash = config_hasher.hash_compile_config()
     # In L1 rather than L2: caps change codegen without changing argument identity.
     device_caps_hash = config_hasher.hash_device_caps()
     return hash_iterable_strings(

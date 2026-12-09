@@ -255,7 +255,6 @@ if (DEFINED SKBUILD_PROJECT_NAME AND QD_WITH_PYTHON)
         OUTPUT ${QD_PY_INSTALL_ROOT}/_lib/core/quadrants_python.pyi
         MARKER_FILE ${QD_PY_INSTALL_ROOT}/_lib/core/py.typed
         PYTHON_PATH .
-        INCLUDE_PRIVATE
         VERBOSE
     )
 endif()

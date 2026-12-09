@@ -27,6 +27,7 @@ from quadrants.lang._runtime_typing.types import (
     DataclassInstance,
     DeferredMemberType,
     FinalValueMemorySpecializationSignatureCache,
+    InferenceContextKey,
     InferredMemberType,
     RuntimeDataclassSchema,
     SchemaNeedingMemberChecks,
@@ -51,7 +52,7 @@ if TYPE_CHECKING:
 
 
 # Schema lookup uses three cache layers:
-# - Dataclass instance, then ancestor path -> schema or SchemaNeedingMemberChecks.
+# - Dataclass instance, then compiler settings and ancestor path -> schema or SchemaNeedingMemberChecks.
 # - Dataclass type -> field names and Final flags.
 # - Dataclass type and inferred member types -> schema.
 #
@@ -61,7 +62,7 @@ if TYPE_CHECKING:
 # |   +-- Yes -> Raise cycle error
 # |   `-- No
 # |
-# +-- Look up instance and ancestor path
+# +-- Look up instance and context
 # |   +-- Schema -> Return it
 # |   +-- SchemaNeedingMemberChecks
 # |   |   +-- Checks pass -> Return its schema
@@ -78,7 +79,7 @@ if TYPE_CHECKING:
 # |   +-- Hit -> Use cached schema
 # |   `-- Miss -> Create schema; cache it
 # |
-# +-- Decide what to store for this instance and ancestor path
+# +-- Decide what to store for this instance and context
 # |   +-- No checks needed -> Store schema
 # |   +-- Checks needed and caching allowed
 # |   |   `-- Store SchemaNeedingMemberChecks
@@ -88,9 +89,9 @@ if TYPE_CHECKING:
 #
 # Instance-cache writes require weak-reference support; otherwise return the schema without storing it.
 #
-# Per-instance schemas, separated by ancestor validation path; keys are held weakly.
-_schema_by_dataclass_instance_then_ancestor_path: WeakIdentityCache[
-    dict[str | None, type[RuntimeDataclassSchema] | SchemaNeedingMemberChecks]
+# Per-instance schemas, separated by compiler settings and ancestor validation context; keys are held weakly.
+_schema_by_dataclass_instance_then_compiler_settings_and_ancestor_path: WeakIdentityCache[
+    dict[InferenceContextKey, type[RuntimeDataclassSchema] | SchemaNeedingMemberChecks]
 ] = WeakIdentityCache()
 
 # These caches retain dataclass classes, assuming applications define relatively few of them.
@@ -110,12 +111,13 @@ _buffer_annotation = buffer_view_type.BufferViewType()
 # Shared array type description; actual dtype and rank are checked during specialization.
 _array_annotation = ndarray_type.NdarrayType()
 
+
 _reset_hook_registered = False
 
 
 def _clear_schema_caches() -> None:
     """Discard inferred schemas and cached type descriptions when the runtime resets."""
-    _schema_by_dataclass_instance_then_ancestor_path.clear()
+    _schema_by_dataclass_instance_then_compiler_settings_and_ancestor_path.clear()
     _schema_by_dataclass_type_and_member_types.clear()
     _field_names_and_finality_by_dataclass_type.clear()
     _matrix_types.clear()
@@ -325,21 +327,25 @@ def _create_dataclass_field(
 
 def _store_schema_in_instance_cache(
     dataclass_instance: DataclassInstance,
-    schema_by_ancestor_path: dict[str | None, type[RuntimeDataclassSchema] | SchemaNeedingMemberChecks] | None,
-    non_frozen_ancestor_path: str | None,
+    schema_by_compiler_settings_and_ancestor_path: (
+        dict[InferenceContextKey, type[RuntimeDataclassSchema] | SchemaNeedingMemberChecks] | None
+    ),
+    compiler_settings_and_ancestor_path: InferenceContextKey,
     schema_entry: type[RuntimeDataclassSchema] | SchemaNeedingMemberChecks,
 ) -> None:
     """Cache a schema or its member-check wrapper when the instance supports weak references."""
-    if schema_by_ancestor_path is None:
-        schema_by_ancestor_path = {}
+    if schema_by_compiler_settings_and_ancestor_path is None:
+        schema_by_compiler_settings_and_ancestor_path = {}
         try:
-            _schema_by_dataclass_instance_then_ancestor_path[dataclass_instance] = schema_by_ancestor_path
+            _schema_by_dataclass_instance_then_compiler_settings_and_ancestor_path[dataclass_instance] = (
+                schema_by_compiler_settings_and_ancestor_path
+            )
         except TypeError as error:
             # Slotted dataclasses may lack weak-reference support; infer without an instance cache.
             _warnings.warn_uncacheable_weakref(error)
             return
 
-    schema_by_ancestor_path[non_frozen_ancestor_path] = schema_entry
+    schema_by_compiler_settings_and_ancestor_path[compiler_settings_and_ancestor_path] = schema_entry
 
 
 def cached_infer_dataclass_schema(
@@ -363,9 +369,22 @@ def cached_infer_dataclass_schema(
         impl.on_reset(_clear_schema_caches)
         _reset_hook_registered = True
 
-    schema_by_ancestor_path = _schema_by_dataclass_instance_then_ancestor_path.get(dataclass_instance)
+    runtime = impl.get_runtime()
+    schema_by_compiler_settings_and_ancestor_path = (
+        _schema_by_dataclass_instance_then_compiler_settings_and_ancestor_path.get(dataclass_instance)
+    )
+    # Numeric defaults affect member types, debug affects diagnostics, and ancestor paths affect Final validation.
+    # Including debug lets cached deferred errors retain the diagnostic detail appropriate to that setting.
+    compiler_settings_and_ancestor_path = (
+        id(runtime.default_ip),
+        id(runtime.default_fp),
+        impl.current_cfg().debug,
+        non_frozen_ancestor_path,
+    )
     cached_schema_entry = (
-        schema_by_ancestor_path.get(non_frozen_ancestor_path) if schema_by_ancestor_path is not None else None
+        schema_by_compiler_settings_and_ancestor_path.get(compiler_settings_and_ancestor_path)
+        if schema_by_compiler_settings_and_ancestor_path is not None
+        else None
     )
     if cached_schema_entry is not None and not isinstance(cached_schema_entry, SchemaNeedingMemberChecks):
         return cached_schema_entry
@@ -406,8 +425,8 @@ def cached_infer_dataclass_schema(
     if schema_to_cache is not None:
         _store_schema_in_instance_cache(
             dataclass_instance,
-            schema_by_ancestor_path,
-            non_frozen_ancestor_path,
+            schema_by_compiler_settings_and_ancestor_path,
+            compiler_settings_and_ancestor_path,
             schema_to_cache,
         )
     return schema

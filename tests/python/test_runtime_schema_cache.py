@@ -8,7 +8,7 @@ import pytest
 import quadrants as qd
 from quadrants.lang._runtime_typing import dataclass_schemas, specialization_signatures
 from quadrants.lang._runtime_typing.dataclass_schemas import (
-    _schema_by_dataclass_instance_then_ancestor_path,
+    _schema_by_dataclass_instance_then_compiler_settings_and_ancestor_path,
     cached_infer_dataclass_schema,
     infer_member_type,
 )
@@ -174,7 +174,7 @@ def test_member_values_require_type_rechecks_for_schema_reuse(
 
     state = State(_create_member_for_schema_reuse_test(member_kind), Mutable(1))
     cached_infer_dataclass_schema(state, "state")
-    entries = _schema_by_dataclass_instance_then_ancestor_path.get(state)
+    entries = _schema_by_dataclass_instance_then_compiler_settings_and_ancestor_path.get(state)
     assert entries is not None
     entry = next(iter(entries.values()))
     assert isinstance(entry, SchemaNeedingMemberChecks)
@@ -267,7 +267,7 @@ def test_array_members_do_not_need_schema_checks(backend: str) -> None:
 
     guarded = State(array, Mutable(1))
     cached_infer_dataclass_schema(guarded, "state")
-    entries = _schema_by_dataclass_instance_then_ancestor_path.get(guarded)
+    entries = _schema_by_dataclass_instance_then_compiler_settings_and_ancestor_path.get(guarded)
     assert entries is not None
     entry = next(iter(entries.values()))
     assert isinstance(entry, SchemaNeedingMemberChecks)
@@ -340,7 +340,7 @@ def test_deferred_error_schema_rechecks_mutable_child_type_changes() -> None:
     child = Mutable([])
     state = State([], child)
     first = cached_infer_dataclass_schema(state, "state")
-    entries = _schema_by_dataclass_instance_then_ancestor_path.get(state)
+    entries = _schema_by_dataclass_instance_then_compiler_settings_and_ancestor_path.get(state)
     assert entries is not None
     entry = next(iter(entries.values()))
     assert isinstance(entry, SchemaNeedingMemberChecks)

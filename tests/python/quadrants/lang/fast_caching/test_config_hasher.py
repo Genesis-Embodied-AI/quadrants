@@ -1,5 +1,4 @@
 import quadrants as qd
-from quadrants._lib.core.quadrants_python import CompileConfig
 from quadrants.lang import impl
 from quadrants.lang._fast_caching import config_hasher
 
@@ -12,32 +11,44 @@ def test_config_hasher():
     assert qd.cfg is not None
 
     qd_init_same_arch()
-    h_base = config_hasher.hash_compile_config(impl.current_cfg())
+    h_base = config_hasher.hash_compile_config()
 
     qd_init_same_arch()
-    h_same = config_hasher.hash_compile_config(impl.current_cfg())
+    h_same = config_hasher.hash_compile_config()
 
     qd_init_same_arch(random_seed=123)
-    h_diff = config_hasher.hash_compile_config(impl.current_cfg())
+    h_diff = config_hasher.hash_compile_config()
 
     assert h_base == h_same
     assert h_base != h_diff
 
 
-def test_config_hasher_ignores_debug_and_runtime_only_keys() -> None:
-    """Check that diagnostic destinations and runtime handles leave the compiler config hash unchanged."""
-    baseline = CompileConfig()
-    h_base = config_hasher.hash_compile_config(baseline)
-    for options in (
-        {"debug_dump_path": "/tmp/some-other-ir-dump-dir/"},
-        {"cuda_stack_limit": 32768},
-        {"external_metal_command_queue": 0x1234},
-        {"external_metal_command_queue": 0x5678},
-        {"external_metal_command_queue": 0},
-    ):
-        assert config_hasher.hash_compile_config(CompileConfig(**options)) == h_base
+@test_utils.test()
+def test_config_hasher_ignores_debug_and_runtime_only_keys():
+    assert qd.cfg is not None
 
-    assert config_hasher.hash_compile_config(CompileConfig(fast_math=not baseline.fast_math)) != h_base
+    qd_init_same_arch()
+    h_base = config_hasher.hash_compile_config()
+
+    # Only selects where IR dumps are written, and only when QD_DUMP_IR is set.
+    qd.cfg.debug_dump_path = "/tmp/some-other-ir-dump-dir/"
+    assert config_hasher.hash_compile_config() == h_base
+
+    # Only sets a CUDA context limit at runtime.
+    qd.cfg.cuda_stack_limit = 32768
+    assert config_hasher.hash_compile_config() == h_base
+
+    # A process-local queue handle, read live by the runtime. Two addresses, and no queue at all, all hash the same.
+    qd.cfg.external_metal_command_queue = 0x1234
+    assert config_hasher.hash_compile_config() == h_base
+    qd.cfg.external_metal_command_queue = 0x5678
+    assert config_hasher.hash_compile_config() == h_base
+    qd.cfg.external_metal_command_queue = 0
+    assert config_hasher.hash_compile_config() == h_base
+
+    # A genuine compiler input still changes the hash, so the exclusions above are not masking everything.
+    qd.cfg.fast_math = not qd.cfg.fast_math
+    assert config_hasher.hash_compile_config() != h_base
 
 
 @test_utils.test()
