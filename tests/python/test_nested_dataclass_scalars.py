@@ -248,6 +248,46 @@ def test_dataclass_launch_cache(in_data_oriented: bool, frozen: bool, unsafe_has
     assert read(arg) == (10 if immutable else 16)
 
 
+@pytest.mark.parametrize("route", ["closure", "module", "attribute", "index", "func", "class"])
+@test_utils.test(arch=qd.cpu, offline_cache=False)
+def test_captured_dataclass_is_rejected(route: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Check that a kernel rejects a dataclass captured from Python scope instead of passed as an argument."""
+    import sys
+    from types import SimpleNamespace
+
+    @dataclass
+    class State:
+        value: int = 3
+
+    state = State(3)
+    module = sys.modules[__name__]
+    monkeypatch.setattr(module, "captured_state", state, raising=False)
+    holder = SimpleNamespace(state=state)
+    states = (state,)
+
+    @qd.func
+    def read(state: State):
+        return state.value
+
+    @qd.kernel
+    def run() -> int:
+        if qd.static(route == "closure"):
+            return state.value
+        elif qd.static(route == "module"):
+            return module.captured_state.value
+        elif qd.static(route == "attribute"):
+            return holder.state.value
+        elif qd.static(route == "index"):
+            return states[0].value
+        elif qd.static(route == "class"):
+            return State.value
+        else:
+            return read(state)
+
+    with pytest.raises(qd.QuadrantsSyntaxError, match="Captured Python dataclasses are unsupported"):
+        run()
+
+
 @pytest.mark.parametrize("in_data_oriented", [False, True])
 @test_utils.test(arch=qd.cpu, offline_cache=False)
 def test_func_accepts_unused_dataclass_argument(in_data_oriented: bool) -> None:

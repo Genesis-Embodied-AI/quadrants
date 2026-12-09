@@ -2,6 +2,8 @@ import gc
 import weakref
 from dataclasses import dataclass
 
+import pytest
+
 from quadrants.lang._weak_identity_cache import WeakIdentityCache
 
 
@@ -44,3 +46,14 @@ def test_stale_identity_and_callback_do_not_alias_or_evict_new_entry() -> None:
     cache[first] = "replacement"
     old_ref.__callback__(old_ref)
     assert cache.get(first) == "replacement"
+
+
+def test_non_weak_referenceable_key_raises_without_retaining_it() -> None:
+    """Reject cache keys that cannot be weakly referenced without retaining them."""
+
+    cache = WeakIdentityCache()
+    key = []
+    with pytest.raises(TypeError, match="weak reference"):
+        cache[key] = "value"
+    assert cache.get(key) is None
+    assert not cache._entries

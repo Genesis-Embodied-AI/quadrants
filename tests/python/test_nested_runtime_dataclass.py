@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from typing import Final
 
 import pytest
 
@@ -70,6 +71,34 @@ def test_nested_dataclass_tensor_replacement() -> None:
     assert read(data_oriented_obj) == 2.5
 
 
+@pytest.mark.parametrize("alias_stored_member", [False, True])
+@test_utils.test()
+def test_nested_dataclass_property_is_rejected(alias_stored_member: bool) -> None:
+    """Check that a property returning a dataclass is rejected even when it returns an instance also stored in an
+    attribute.
+    """
+
+    @dataclass
+    class State:
+        value: int = 3
+
+    @qd.data_oriented
+    class DataOriented:
+        def __init__(self) -> None:
+            self.stored = State()
+
+        @property
+        def state(self) -> State:
+            return self.stored if alias_stored_member else State()
+
+    @qd.kernel
+    def read(data_oriented_obj: qd.Template) -> qd.i32:
+        return data_oriented_obj.state.value
+
+    with pytest.raises(Exception, match=r"DataOriented\.state.*not discovered"):
+        read(DataOriented())
+
+
 @test_utils.test()
 def test_unused_data_oriented_property_is_not_evaluated() -> None:
     """Check that a kernel call does not evaluate an unused property on its data-oriented argument."""
@@ -115,3 +144,73 @@ def test_dataclass_discovery_guard_allows_nested_dataclass_fields() -> None:
     assert read(data_oriented_obj) == 3
     data_oriented_obj.middle.child.value = 7
     assert read(data_oriented_obj) == 7
+
+
+@pytest.mark.parametrize("frozen", [False, True])
+@pytest.mark.parametrize("via_func", [False, True])
+@test_utils.test()
+def test_dataclass_rejects_used_data_oriented_member_with_fastcache(frozen: bool, via_func: bool) -> None:
+    """Check that accessing a data-oriented dataclass member raises before fastcache lookup, directly or via qd.func."""
+
+    @dataclass(frozen=True)
+    class Config:
+        enabled: Final[bool]
+
+    @qd.data_oriented
+    class DataOriented:
+        def __init__(self, enabled: bool) -> None:
+            self.config = Config(enabled)
+
+    @dataclass(frozen=frozen)
+    class Envelope:
+        data_oriented_obj: object
+        count: int = 3
+
+    @qd.func
+    def get_value(arg: qd.RuntimeTyped) -> qd.i32:
+        return 100 if qd.static(arg.data_oriented_obj.config.enabled) else 200
+
+    @qd.kernel(fastcache=True)
+    def read(arg: qd.RuntimeTyped, use_func: qd.Template) -> qd.i32:
+        if qd.static(use_func):
+            return get_value(arg)
+        else:
+            return 100 if qd.static(arg.data_oriented_obj.config.enabled) else 200
+
+    for enabled in (True, False):
+        arg = Envelope(DataOriented(enabled))
+        with pytest.raises(Exception, match="Data-oriented objects inside Python dataclass"):
+            read(arg, via_func)
+        assert read._primal._current_launch.fast_checksum is None
+
+
+@pytest.mark.parametrize("container_kind", ["dataclass", "data_oriented"])
+@pytest.mark.parametrize("already_bound", [False, True])
+@test_utils.test(arch=qd.cpu)
+def test_python_call_returning_container_is_rejected(container_kind: str, already_bound: bool) -> None:
+    """Reject Python function calls inside kernels that return dataclass or data-oriented instances."""
+
+    @dataclass
+    class State:
+        value: int
+
+    @qd.data_oriented
+    class DataOriented:
+        def __init__(self) -> None:
+            self.state = State(3)
+
+    result = State(3) if container_kind == "dataclass" else DataOriented()
+
+    def get_container() -> object:
+        """Return the container independently of the kernel argument."""
+        return result
+
+    annotation = qd.i32 if container_kind == "dataclass" else qd.Template
+
+    @qd.kernel
+    def read(arg: annotation) -> qd.i32:
+        get_container()
+        return 0
+
+    with pytest.raises(qd.QuadrantsRuntimeTypeError, match="Calls returning Python dataclass or data-oriented"):
+        read(result if already_bound else 0)

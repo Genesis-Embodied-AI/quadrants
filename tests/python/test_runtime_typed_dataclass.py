@@ -9,6 +9,65 @@ import quadrants as qd
 from tests.helpers import test_utils
 
 
+@pytest.mark.parametrize("annotation_kind", ["marker", "concrete", "scalar"])
+@pytest.mark.parametrize("bound", [False, True])
+@test_utils.test()
+def test_runtime_dataclass_default_requires_explicit_argument(annotation_kind: str, bound: bool) -> None:
+    """Check that omitting a dataclass argument with an instance default raises in functions and methods."""
+
+    @dataclass
+    class State:
+        value: object
+
+    default_state = State(3)
+    annotation = {"marker": qd.RuntimeTyped, "concrete": State, "scalar": qd.i32}[annotation_kind]
+
+    @qd.func
+    def read(state: annotation = default_state, bias: qd.i32 = 1):
+        return state.value + bias
+
+    @qd.data_oriented
+    class Reader:
+        @qd.func
+        def read(self, state: annotation = default_state, bias: qd.i32 = 1):
+            return state.value + bias
+
+    target = Reader().read if bound else read
+
+    @qd.kernel
+    def omitted() -> qd.i32:
+        return target()
+
+    with pytest.raises(
+        qd.QuadrantsTypeError,
+        match="Omitted dataclass defaults are not supported in @qd.func. Pass 'state' explicitly.",
+    ):
+        omitted()
+
+
+@pytest.mark.parametrize("annotation_kind", ["marker", "concrete"])
+@test_utils.test(arch=qd.cpu)
+def test_dataclass_annotation_rejects_none_default(annotation_kind: str) -> None:
+    """Check that omitting a qd.func dataclass argument raises an error when its default is None."""
+
+    @dataclass
+    class State:
+        value: int
+
+    annotation = qd.RuntimeTyped if annotation_kind == "marker" else State
+
+    @qd.func
+    def read(state: annotation = None):
+        return 1
+
+    @qd.kernel
+    def run() -> qd.i32:
+        return read()
+
+    with pytest.raises(qd.QuadrantsTypeError, match="requires a Python dataclass instance, got NoneType"):
+        run()
+
+
 @pytest.mark.parametrize("annotation_kind", ["marker", "concrete", "unrelated", "scalar", "ndarray"])
 @test_utils.test()
 def test_runtime_members_ignore_annotations(annotation_kind: str) -> None:
@@ -208,6 +267,42 @@ def test_runtime_scalar_precision() -> None:
     assert integer(State(np.int64(2**40))) == 2**40
     assert real(State(1.0 + 2**-40)) == 1.0 + 2**-40
     assert real(State(np.float64(1.0 + 2**-40))) == 1.0 + 2**-40
+
+
+@pytest.mark.parametrize("annotation_kind", ["marker", "concrete"])
+@test_utils.test()
+def test_runtime_bad_inputs(annotation_kind: str) -> None:
+    """Reject non-dataclass arguments, accessed unsupported members, and cycles while accepting valid dataclasses."""
+
+    @dataclass
+    class State:
+        value: object
+
+    annotation = qd.RuntimeTyped if annotation_kind == "marker" else State
+
+    @qd.kernel
+    def read(state: annotation) -> qd.i32:
+        return state.value
+
+    @qd.func
+    def from_func(state: annotation):
+        return state.value
+
+    @qd.kernel
+    def invalid_func_argument() -> qd.i32:
+        return from_func(1)
+
+    with pytest.raises(qd.QuadrantsRuntimeTypeError, match="Argument 'state' requires a Python dataclass instance"):
+        read(1)
+    with pytest.raises(qd.QuadrantsTypeError, match="Argument 'state' requires a Python dataclass instance"):
+        invalid_func_argument()
+    with pytest.raises(Exception, match="state.value.*unsupported runtime type"):
+        read(State(object()))
+    cyclic = State(None)
+    cyclic.value = cyclic
+    with pytest.raises(Exception, match="state.value.*cycle"):
+        read(cyclic)
+    assert read(State(2)) == 2
 
 
 @test_utils.test(require=qd.extension.data64)
