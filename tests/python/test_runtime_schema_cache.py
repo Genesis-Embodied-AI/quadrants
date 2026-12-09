@@ -138,30 +138,10 @@ def _create_member_for_schema_reuse_test(member_kind: str) -> object:
 def test_member_values_require_type_rechecks_for_schema_reuse(
     member_kind: str, expected_needs_member_check: bool
 ) -> None:
-    """It checks **which members are recorded for type rechecks when a frozen dataclass's schema is cached**.
+    """Check that cached schemas require rechecks only for members whose inferred types can change.
 
-    Each case uses this structure:
-
-    ```python
-    @dataclass(frozen=True)
-    class State:
-        candidate: object
-        mutable_child: Mutable
-    ```
-
-    The test fills `candidate` with one representative value and `mutable_child` with a mutable dataclass. It infers
-    the schema and inspects the cached member-check list.
-
-    - If the candidate needs no recheck, the list must contain only `"mutable_child"`.
-    - If the candidate needs a recheck, the list must contain `"candidate"` followed by `"mutable_child"`.
-
-    Candidates include scalars, arrays, Tensor wrappers, Matrix, Vector, Struct, BufferView, and dataclasses. Mutable
-    dataclasses and undeclared Structs need checks, as do frozen or `unsafe_hash` dataclasses with mutable children.
-    An unsupported list contributes a deferred error description rather than an additional member check.
-
-    **This checks the member list actually stored in the cache, not just an inference flag.** It does not mutate
-    members or run a kernel.
-    """
+    Mutable dataclasses and undeclared Structs require rechecks, including mutable dataclasses beneath frozen or
+    `unsafe_hash` dataclasses. Members with fixed types and unsupported lists must not add unnecessary checks."""
 
     @dataclass
     class Mutable:
@@ -185,24 +165,9 @@ def test_member_values_require_type_rechecks_for_schema_reuse(
 @pytest.mark.parametrize("member_kind", ["tensor_subclass", "declared_struct", "buffer_view"])
 @test_utils.test(arch=qd.cpu)
 def test_frozen_dataclass_reuses_schema_without_member_checks(member_kind: str) -> None:
-    """It checks that **a frozen dataclass containing certain compound values reuses its schema without member checks**.
+    """Check that frozen dataclasses with fixed-type compound members reuse their schemas without member checks.
 
-    The structure is:
-
-    ```python
-    @dataclass(frozen=True)
-    class State:
-        value: object
-    ```
-
-    The test runs with a Tensor subclass, a declared Struct, and a BufferView. It infers the schema twice for the same
-    instance and checks:
-
-    - The schema says that no member checks are required.
-    - Both requests return the same schema object.
-
-    **It does not mutate these values or run a kernel.** It checks the schema's reuse requirement and identity.
-    """
+    This covers Tensor subclasses, declared Structs, and BufferViews."""
 
     @dataclass(frozen=True)
     class State:
@@ -217,31 +182,9 @@ def test_frozen_dataclass_reuses_schema_without_member_checks(member_kind: str) 
 @pytest.mark.parametrize("backend", ["numpy", "torch"])
 @test_utils.test(arch=qd.cpu)
 def test_array_members_do_not_need_schema_checks(backend: str) -> None:
-    """It checks that **changing array contents does not invalidate a frozen dataclass's schema**, and that an array
-    does
-    not add checks when a mutable dataclass sibling does.
+    """Check that array value changes preserve schema reuse without requiring array member checks.
 
-    The test uses this structure:
-
-    ```python
-    @dataclass(frozen=True)
-    class State:
-        array: object
-        other: object
-    ```
-
-    It first caches the schema for `State(array, None)`, fills the array with sevens, and checks that the same schema is
-    returned without member checks.
-
-    It then infers a schema for `State(array, Mutable(1))` and inspects the cached entry:
-
-    - `array` is not in the member-check list.
-    - `other` is the only member in that list.
-
-    It runs with NumPy and Torch arrays, skipping Torch when unavailable. **It does not run a kernel or change the
-    array's
-    shape or dtype.**
-    """
+    NumPy and Torch arrays must remain exempt from checks even when a mutable dataclass sibling requires them."""
 
     @dataclass
     class Mutable:
@@ -277,23 +220,9 @@ def test_array_members_do_not_need_schema_checks(backend: str) -> None:
 @pytest.mark.parametrize("matrix_type", [qd.Matrix, qd.Vector], ids=["matrix", "vector"])
 @test_utils.test(arch=qd.cpu)
 def test_matrix_float_inputs_preserve_declared_integer_dtype(matrix_type: type[qd.Matrix]) -> None:
-    """It checks that **a Matrix or Vector declared as `i32` is still inferred as `i32` when supplied float values**.
+    """Check that Matrix and Vector member types follow their declared dtype despite changes to element values.
 
-    The test stores the Matrix or Vector in a frozen dataclass. For the Matrix case, the inputs are:
-
-    ```python
-    matrix = qd.Matrix([[1.5, 2.5]], dt=qd.i32)
-    state = State(matrix)
-    ```
-
-    It infers the dataclass schema, fills the same Matrix or Vector with `3.5`, and infers the schema again.
-
-    - The initial inferred member dtype must be `qd.i32`.
-    - After the update, the inferred member dtype must still be `qd.i32`.
-
-    Float inputs are converted to integers when stored. **The test checks the inferred dtype, not schema identity or
-    how inference obtains that dtype.** It runs once with a Matrix and once with a Vector.
-    """
+    Floating-point inputs must not override the declared integer dtype, either initially or after an update."""
 
     @dataclass(frozen=True)
     class State:
@@ -310,25 +239,10 @@ def test_matrix_float_inputs_preserve_declared_integer_dtype(matrix_type: type[q
 
 @test_utils.test()
 def test_two_kernels_reuse_in_memory_frozen_dataclass_arg_types(monkeypatch: pytest.MonkeyPatch) -> None:
-    """It checks that **two kernels reuse inferred argument types for the same frozen dataclass while reading current
-    array contents**.
+    """Check that each kernel reuses a frozen dataclass's inferred argument types while observing current array values.
 
-    Both kernels receive one dataclass containing a Tensor-backed ndarray:
-
-    ```python
-    first[0] = 3
-    assert read(state) == 3
-    assert twice(state) == 6
-    ```
-
-    After those calls, the test replaces argument-type inference with a function that raises if called. It changes the
-    array element to `9` and calls both kernels again.
-
-    - The results must be `9` and `18`.
-    - Neither call may repeat argument-type inference.
-
-    **This checks in-memory argument-type reuse and live array reads. It does not test disk-cache reuse.**
-    """
+    Reusing the same instance across two kernels must allow both to skip repeated argument-type inference without
+    freezing the array contents."""
 
     @dataclass(frozen=True)
     class State:
@@ -360,7 +274,7 @@ def test_two_kernels_reuse_in_memory_frozen_dataclass_arg_types(monkeypatch: pyt
 
 @test_utils.test(arch=qd.cpu, require=qd.extension.data64)
 def test_reinitialization_clears_cached_dataclass_schemas() -> None:
-    """Check that reinitialization clears cached dataclass schemas so the same instance uses the new numeric defaults."""
+    """Check that reinitialization applies new numeric defaults to previously cached dataclass instances."""
 
     @dataclass(frozen=True)
     class State:
@@ -380,25 +294,9 @@ def test_reinitialization_clears_cached_dataclass_schemas() -> None:
 @pytest.mark.parametrize("frozen", [False, True])
 @test_utils.test(arch=qd.cpu)
 def test_unchanged_dataclasses_reuse_schema(frozen: bool) -> None:
-    """It checks that **repeated kernel calls with an unchanged dataclass use the same inferred schema object**.
+    """Check that unchanged member types allow schema reuse for dataclasses beneath data-oriented arguments.
 
-    The dataclass is stored on a data-oriented argument:
-
-    ```python
-    state = State(3)
-    container = Container(state)
-    assert read(container) == 3
-    ```
-
-    The test records the schema attached to the first launch, then calls the kernel again.
-
-    - Both calls return `3`.
-    - Both locate the dataclass at argument index `0`, attribute path `("state",)`.
-    - Both use the same schema object.
-
-    It runs with frozen and mutable dataclasses. **Schema identity alone does not show whether member-type inference was
-    skipped; inference can rediscover the same types and return a shared schema.**
-    """
+    Both frozen and mutable dataclasses must reuse the same schema and retain their argument path across launches."""
 
     @dataclass(frozen=frozen)
     class State:
@@ -427,27 +325,9 @@ def test_unchanged_dataclasses_reuse_schema(frozen: bool) -> None:
 @pytest.mark.parametrize("frozen", [False, True])
 @test_utils.test(arch=qd.cpu)
 def test_frozen_dataclasses_skip_repeated_member_type_inference(frozen: bool, monkeypatch: pytest.MonkeyPatch) -> None:
-    """It checks that **a repeated call skips member-type inference for a frozen dataclass but repeats it for a mutable
-    one**.
+    """Check that freezing a dataclass avoids repeated member-type inference, while mutable dataclasses are rechecked.
 
-    The kernel reads a dataclass stored on a data-oriented argument:
-
-    ```python
-    state = State(3)
-    container = Container(state)
-    assert read(container) == 3
-    assert read(container) == 3
-    ```
-
-    A wrapper records calls to `infer_member_type` while allowing inference to run normally. The test clears that record
-    between the two kernel calls.
-
-    - The first call must infer the scalar member's type.
-    - The second call must make no member-type inference calls for a frozen dataclass.
-    - The second call must infer the scalar again for a mutable dataclass.
-
-    **Unlike checking schema identity alone, this directly checks whether inference work was skipped.**
-    """
+    This must hold for dataclasses beneath data-oriented kernel arguments."""
 
     @dataclass(frozen=frozen)
     class State:
@@ -479,27 +359,10 @@ def test_frozen_dataclasses_skip_repeated_member_type_inference(frozen: bool, mo
 
 @test_utils.test(arch=qd.cpu)
 def test_alternating_frozen_dataclasses_reuse_metadata(monkeypatch: pytest.MonkeyPatch) -> None:
-    """It checks that **alternating between two frozen dataclass arguments reuses each argument's inferred types**,
-    rather
-    than remembering only the most recent call.
+    """Check that the argument-ID tuple cache retains reusable results for multiple frozen dataclass arguments.
 
-    The sequence is:
-
-    ```python
-    read(integer_state)  # 3.0
-    read(float_state)    # 7.5
-    read(integer_state)  # 3.0
-    read(float_state)    # 7.5
-    ```
-
-    After the first two calls, the test makes argument-type inference raise if invoked again. It also saves each call's
-    mapper launch object, which holds the inferred argument types and other per-launch selection information.
-
-    - The later calls must return the correct values without repeating inference.
-    - Each later call must reuse its own earlier mapper launch object.
-
-    **This exercises the cache keyed by argument-ID tuples, not disk caching or just the most-recent-call case.**
-    """
+    Alternating between instances with different member types must reuse each instance's cached launch information
+    without repeating argument-type inference or changing the kernel results."""
 
     @dataclass(frozen=True)
     class State:
@@ -528,27 +391,10 @@ def test_alternating_frozen_dataclasses_reuse_metadata(monkeypatch: pytest.Monke
 
 @test_utils.test(arch=qd.cpu)
 def test_unused_deferred_members_reuse_mapper_metadata(monkeypatch: pytest.MonkeyPatch) -> None:
-    """It checks that **mutating an unused set does not prevent reuse of a frozen dataclass's argument types**, while
-    the
-    kernel continues updating its output array.
+    """Check that unused unsupported members do not prevent argument-ID tuple cache reuse.
 
-    The dataclass contains:
-
-    ```python
-    state = State(output, set())
-    ```
-
-    The kernel increments `output[0]` without accessing the set. After the first call, the test disables argument-type
-    inference, adds `4` to the set, and calls the kernel again.
-
-    - The output advances from `0` to `1`, then to `2`.
-    - The second call reuses the first mapper launch object and does not repeat inference.
-    - The launch still records that an unused member has a deferred error, a description of why that member is
-      unsupported.
-
-    **This checks the argument-ID tuple cache and live output writes. It does not test disk-cache reuse or access to the
-    set from a kernel.**
-    """
+    Cache hits must skip argument-type inference, preserve deferred-error information, and still execute the kernel
+    correctly when the unused member's contents change."""
 
     @dataclass(frozen=True)
     class State:
