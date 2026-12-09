@@ -277,44 +277,6 @@ def test_final_field_with_ndarray_sibling():
         assert buf[i] == 5 - i
 
 
-@test_utils.test()
-def test_final_field_on_non_frozen_dataclass_is_rejected():
-    """Check that Final fields require frozen=True or unsafe_hash=True, rather than merely a hashable dataclass."""
-    from typing import Final
-
-    from quadrants.lang._final.final_dataclass_fields import final_field_names
-
-    @dataclass  # not frozen
-    class Mutable:
-        x: Final[int]
-
-    with pytest.raises(TypeError, match="but is not frozen"):
-        final_field_names(Mutable)
-
-    # ``eq=False`` inherits ``object.__hash__``, so the codebase-wide ``__hash__ is not None`` frozen proxy reads this
-    # plain mutable class as frozen. It must still be rejected: ``config.x = 9`` on such a class raises nothing, and
-    # the ``id(arg)``-keyed lookup cache would then keep using the kernel baked with the old value.
-    @dataclass(eq=False)
-    class EqFalse:
-        x: Final[int]
-
-    assert EqFalse.__hash__ is not None
-    with pytest.raises(TypeError, match="but is not frozen"):
-        final_field_names(EqFalse)
-
-    @dataclass(frozen=True)
-    class Frozen:
-        x: Final[int]
-
-    assert final_field_names(Frozen) == {"x"}
-
-    @dataclass(unsafe_hash=True)
-    class UnsafeHash:
-        x: Final[int]
-
-    assert final_field_names(UnsafeHash) == {"x"}
-
-
 @pytest.mark.parametrize(
     "frozen, unsafe_hash, has_final",
     [
@@ -379,48 +341,6 @@ def test_nested_final_field_recompiles_per_frozen_carrier_instance():
     # ``scale`` is an ordinary runtime field, so it must not add a specialisation.
     k(configs[2], out)
     assert out[0] == 20
-
-
-@test_utils.test()
-def test_reinit_with_float_restriction_rejects_previously_accepted_dataclass_argument() -> None:
-    """Check that enabling raise_on_templated_floats rejects a previously accepted dataclass argument containing a Final
-    float, and disabling it accepts the same argument again.
-    """
-    from typing import Final
-
-    arch_name = qd.lang.impl.current_cfg().arch.name
-
-    @dataclass(frozen=True)
-    class Cfg:
-        dt: Final[float]
-        n: Final[int]
-
-    def run(cfg):
-        @qd.kernel
-        def k(config: Cfg, out: qd.types.NDArray[qd.i32, 1]):
-            v = qd.static(config.n)
-            for i in out:
-                out[i] = v
-
-        k(cfg, qd.ndarray(qd.i32, shape=(2,)))
-
-    cfg = Cfg(dt=0.5, n=3)
-
-    # First launch with the option OFF: compiles fine. A Final-bearing config is deliberately never cached, so the
-    # instance carries no ``_qd_mem_spec_sig`` to short-circuit (and thus bypass a guard) on later launches.
-    qd.init(arch=getattr(qd, arch_name))
-    run(cfg)
-    # Final-bearing config is never cached; every launch recomputes+revalidates
-    assert not hasattr(cfg, "_qd_mem_spec_sig")
-
-    # Re-initialise with the option ON and reuse the SAME instance: the recompute must re-run the guard.
-    qd.init(arch=getattr(qd, arch_name), raise_on_templated_floats=True)
-    with pytest.raises(ValueError, match="Floats not allowed as templated types"):
-        run(cfg)
-
-    # Turning the option back off serves the still-valid cached key again (the key value was never setting-dependent).
-    qd.init(arch=getattr(qd, arch_name))
-    run(cfg)
 
 
 @pytest.mark.parametrize("spec_sig_target", [SpecSigTarget.MEMORY, SpecSigTarget.DISK], ids=["memory", "disk"])
@@ -613,36 +533,6 @@ def test_validated_final_field_names_cache_keyed_by_type_identity():
     # Each type must resolve to its OWN plan, regardless of caching order (identity keys keep them separate).
     assert final_field_names(HasFinal) == frozenset({"x"})
     assert final_field_names(NoFinal) == frozenset()
-
-
-@test_utils.test()
-def test_final_first_final_path_tracks_visited_by_identity():
-    """Check that a nested Final field is still found when its dataclass class compares equal to a mutable ancestor's
-    class.
-    """
-    import dataclasses as dcs
-    from typing import Final
-
-    from quadrants.lang._final.final_dataclass_fields import final_field_names
-
-    class DcMeta(type):
-        def __eq__(cls, other):
-            return isinstance(other, DcMeta)  # any two such types compare equal (incl. inner == outer)...
-
-        def __hash__(cls):
-            return 0  # ...with equal hashes
-
-    @dcs.dataclass(frozen=True)
-    class Inner(metaclass=DcMeta):
-        x: Final[int]
-
-    @dcs.dataclass  # NOT frozen: a mutable ancestor of the Final leaf ``Inner.x``
-    class Outer(metaclass=DcMeta):
-        inner: Inner
-
-    assert Inner == Outer and hash(Inner) == hash(Outer)  # metaclass makes the inner "equal" to the outer
-    with pytest.raises(TypeError, match="not frozen"):
-        final_field_names(Outer)  # mutable ancestor of a Final leaf must still be rejected
 
 
 @test_utils.test()

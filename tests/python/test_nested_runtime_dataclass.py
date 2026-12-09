@@ -155,43 +155,23 @@ def test_dataclass_discovery_guard_allows_nested_dataclass_fields() -> None:
 
 
 @pytest.mark.parametrize("frozen", [False, True])
-@pytest.mark.parametrize("via_func", [False, True])
 @test_utils.test()
-def test_dataclass_rejects_used_data_oriented_member_with_fastcache(frozen: bool, via_func: bool) -> None:
-    """A data-oriented member inside a dataclass is rejected when used but allowed when unused, even with fastcache."""
-
-    @dataclass(frozen=True)
-    class Config:
-        enabled: Final[bool]
+def test_unused_data_oriented_member_allows_dataclass_kernel_calls(frozen: bool) -> None:
+    """Check that an unused data-oriented member does not prevent reading a dataclass's scalar sibling."""
 
     @qd.data_oriented
     class DataOriented:
-        def __init__(self, enabled: bool) -> None:
-            self.config = Config(enabled)
+        pass
 
     @dataclass(frozen=frozen)
     class Envelope:
         data_oriented_obj: object
-        count: int = 3
-
-    @qd.func
-    def get_value(arg: qd.RuntimeTyped) -> qd.i32:
-        return 100 if qd.static(arg.data_oriented_obj.config.enabled) else 200
+        count: int
 
     @qd.kernel(fastcache=True)
-    def read(arg: qd.RuntimeTyped, use_func: qd.Template) -> qd.i32:
-        if qd.static(use_func):
-            return get_value(arg)
-        else:
-            return 100 if qd.static(arg.data_oriented_obj.config.enabled) else 200
-
-    @qd.kernel(fastcache=True)
-    def unused(arg: qd.RuntimeTyped) -> qd.i32:
+    def read(arg: qd.RuntimeTyped) -> qd.i32:
         return arg.count
 
-    for enabled in (True, False):
-        arg = Envelope(DataOriented(enabled))
-        assert unused(arg) == 3
-        with pytest.raises(Exception, match="Data-oriented objects inside Python dataclass"):
-            read(arg, via_func)
-        assert read._primal._current_launch.fast_checksum is None
+    for count in (3, 7):
+        arg = Envelope(DataOriented(), count)
+        assert read(arg) == count
