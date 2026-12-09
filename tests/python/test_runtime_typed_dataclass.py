@@ -351,35 +351,45 @@ def test_runtime_dataclass_cycles_are_rejected() -> None:
         read(cyclic)
 
 
+@pytest.mark.parametrize(
+    "value, expected",
+    [
+        pytest.param(True, 1.0, id="python-true"),
+        pytest.param(False, 0.0, id="python-false"),
+        pytest.param(np.bool_(True), 1.0, id="numpy-true"),
+        pytest.param(np.bool_(False), 0.0, id="numpy-false"),
+        pytest.param(-3, -3.0, id="python-int"),
+        pytest.param(np.int32(7), 7.0, id="numpy-int"),
+        pytest.param(1.25, 1.25, id="python-float"),
+        pytest.param(np.float32(-2.5), -2.5, id="numpy-float"),
+        pytest.param((1, 2), 2.0, id="vector"),
+    ],
+)
 @test_utils.test()
-def test_runtime_vector_member() -> None:
-    """Check that runtime typing reads a Vector stored in a Python dataclass using its declared element type."""
+def test_runtime_dataclass_member_values(
+    value: bool | int | float | np.generic | tuple[int, int], expected: float
+) -> None:
+    """Check that a kernel reads Python and NumPy scalars and vector elements stored in a Python dataclass.
+
+    Boolean cases preserve both true and false. Fractional float values must not be truncated to integers.
+    """
 
     @dataclass
     class State:
-        vector: object
+        value: object
+
+    is_vector = isinstance(value, tuple)
+    member = qd.Vector(value, dt=qd.i32) if isinstance(value, tuple) else value
 
     @qd.kernel
-    def read(state: qd.RuntimeTyped) -> qd.i32:
-        return state.vector[1]
+    def read(state: qd.RuntimeTyped) -> qd.f32:
+        if qd.static(is_vector):
+            return qd.cast(state.value[1], qd.f32)
 
-    assert read(State(qd.Vector([1, 2], dt=qd.i32))) == 2
+        else:
+            return qd.cast(state.value, qd.f32)
 
-
-@test_utils.test()
-def test_runtime_bool_members() -> None:
-    """Check that runtime typing preserves true and false values for both Python and NumPy boolean dataclass members."""
-
-    @dataclass
-    class State:
-        enabled: object
-
-    @qd.kernel
-    def read(state: qd.RuntimeTyped) -> qd.i32:
-        return qd.cast(state.enabled, qd.i32)
-
-    for value in (True, False, np.bool_(True), np.bool_(False)):
-        assert read(State(value)) == int(value)
+    assert read(State(member)) == expected
 
 
 @test_utils.test()
