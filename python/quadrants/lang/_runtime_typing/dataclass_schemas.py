@@ -210,7 +210,7 @@ def infer_member_type(
     if isinstance(py_obj, (bool, np.bool_)):
         return primitive_types.u1, False
 
-    if isinstance(py_obj, np.generic):
+    if isinstance(py_obj, np.generic) and py_obj.dtype.kind in ("i", "u", "f") and py_obj.dtype.itemsize <= 8:
         return to_quadrants_type(py_obj.dtype), False
 
     if isinstance(py_obj, int):

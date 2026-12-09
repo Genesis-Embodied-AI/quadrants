@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 
+import numpy as np
 import pytest
 
 import quadrants as qd
@@ -14,6 +15,9 @@ from tests.helpers import test_utils
         ({1, 2}, False),
         (object(), False),
         ([1, 2], False),
+        pytest.param(np.complex64(1 + 2j), False, id="numpy-complex"),
+        pytest.param(np.datetime64("2026-01-01"), False, id="numpy-datetime"),
+        pytest.param(np.timedelta64(1, "D"), False, id="numpy-timedelta"),
         pytest.param("data_oriented", False, id="mutable-data-oriented-member"),
         pytest.param("data_oriented", True, id="frozen-data-oriented-member"),
     ],
@@ -93,9 +97,18 @@ def test_unused_runtime_member_through_nested_func(route: str) -> None:
     assert run(state) == 9
 
 
-@pytest.mark.parametrize("in_data_oriented", [False, True])
+@pytest.mark.parametrize(
+    "member, in_data_oriented",
+    [
+        pytest.param({1, 2}, False, id="direct-set"),
+        pytest.param({1, 2}, True, id="nested-set"),
+        pytest.param(np.complex64(1 + 2j), False, id="numpy-complex"),
+        pytest.param(np.datetime64("2026-01-01"), False, id="numpy-datetime"),
+        pytest.param(np.timedelta64(1, "D"), False, id="numpy-timedelta"),
+    ],
+)
 @test_utils.test()
-def test_used_unsupported_runtime_member_reports_original_path(in_data_oriented: bool) -> None:
+def test_used_unsupported_runtime_member_reports_original_path(member: object, in_data_oriented: bool) -> None:
     """Report the kernel argument member path for an unsupported direct or data-oriented dataclass member, including
     inlined access.
     """
@@ -122,9 +135,9 @@ def test_used_unsupported_runtime_member_reports_original_path(in_data_oriented:
 
         return read(renamed=state)
 
-    state = State({1, 2})
+    state = State(member)
     path = r"state\.state\.value" if in_data_oriented else r"state\.value"
-    with pytest.raises(Exception, match=path + ".*unsupported runtime type set"):
+    with pytest.raises(Exception, match=path + ".*unsupported runtime type " + type(member).__name__):
         run(DataOriented(state) if in_data_oriented else state)
 
 
