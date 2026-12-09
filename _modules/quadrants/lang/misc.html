@@ -798,10 +798,12 @@
     <span class="n">reset</span><span class="p">()</span>
 
     <span class="n">cfg</span> <span class="o">=</span> <span class="n">impl</span><span class="o">.</span><span class="n">default_cfg</span><span class="p">()</span>
-    <span class="n">cfg</span><span class="o">.</span><span class="n">offline_cache</span> <span class="o">=</span> <span class="kc">True</span>  <span class="c1"># Enable offline cache in frontend instead of C++ side</span>
 
     <span class="n">spec_cfg</span> <span class="o">=</span> <span class="n">_SpecialConfig</span><span class="p">()</span>
     <span class="n">env_comp</span> <span class="o">=</span> <span class="n">_EnvironmentConfigurator</span><span class="p">(</span><span class="n">kwargs</span><span class="p">,</span> <span class="n">cfg</span><span class="p">)</span>
+    <span class="n">debug</span> <span class="o">=</span> <span class="n">env_comp</span><span class="o">.</span><span class="n">read</span><span class="p">(</span><span class="s2">"debug"</span><span class="p">)</span> <span class="k">if</span> <span class="n">env_comp</span><span class="o">.</span><span class="n">is_supplied</span><span class="p">(</span><span class="s2">"debug"</span><span class="p">)</span> <span class="k">else</span> <span class="n">cfg</span><span class="o">.</span><span class="n">debug</span>
+    <span class="n">_qd_core</span><span class="o">.</span><span class="n">reset_default_compile_config</span><span class="p">(</span><span class="n">debug</span><span class="p">)</span>
+    <span class="n">cfg</span><span class="o">.</span><span class="n">offline_cache</span> <span class="o">=</span> <span class="kc">True</span>  <span class="c1"># Enable offline cache in frontend instead of C++ side</span>
     <span class="n">env_spec</span> <span class="o">=</span> <span class="n">_EnvironmentConfigurator</span><span class="p">(</span><span class="n">kwargs</span><span class="p">,</span> <span class="n">spec_cfg</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">src_keyed_cache</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">kwargs</span><span class="p">[</span><span class="s2">"src_keyed_cache"</span><span class="p">]</span> <span class="o">=</span> <span class="n">src_keyed_cache</span>
@@ -861,7 +863,7 @@
     <span class="c1"># compiler configurations (qd.cfg):</span>
     <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="nb">dir</span><span class="p">(</span><span class="n">cfg</span><span class="p">):</span>
         <span class="c1"># These options are handled separately above.</span>
-        <span class="k">if</span> <span class="n">key</span> <span class="ow">in</span> <span class="p">[</span><span class="s2">"arch"</span><span class="p">,</span> <span class="s2">"default_fp"</span><span class="p">,</span> <span class="s2">"default_ip"</span><span class="p">]:</span>
+        <span class="k">if</span> <span class="n">key</span> <span class="ow">in</span> <span class="p">[</span><span class="s2">"arch"</span><span class="p">,</span> <span class="s2">"default_fp"</span><span class="p">,</span> <span class="s2">"default_ip"</span><span class="p">,</span> <span class="s2">"debug"</span><span class="p">]:</span>
             <span class="k">continue</span>
         <span class="n">env_comp</span><span class="o">.</span><span class="n">configure</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
 
