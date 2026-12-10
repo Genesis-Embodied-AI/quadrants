@@ -340,7 +340,7 @@ def test_runtime_handler_tuple_final_field_and_tensor_wrapper():
         def __call__(self):
             return self.data.values[0] + self.data.bias
 
-    @qd.kernel
+    @qd.kernel(fastcache=True)
     def run(handlers: tuple) -> qd.f32:
         result = 0.0
         for handler in handlers:
@@ -352,6 +352,7 @@ def test_runtime_handler_tuple_final_field_and_tensor_wrapper():
     handler = Handler(Data(qd.wrap(field), 3))
     handlers = (handler,)
     assert run(handlers) == 5
+    assert run._primal._current_launch.fast_checksum is None
     count = len(run._primal._materialized_kernels)
     field[0] = 4
     assert run(handlers) == 7
@@ -363,6 +364,7 @@ def test_runtime_handler_tuple_final_field_and_tensor_wrapper():
     array[0] = 8
     handlers = (Handler(Data(array, 7)),)
     assert run(handlers) == 15
+    assert run._primal._current_launch.fast_checksum is not None
 
 
 @test_utils.test()

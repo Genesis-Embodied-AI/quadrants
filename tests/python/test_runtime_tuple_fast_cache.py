@@ -47,7 +47,7 @@ def check_tuple_cache_child(args: TupleCacheArgs) -> None:
         return value * 2
 
     @qd.kernel(fastcache=True)
-    def run(handlers) -> qd.f32:
+    def run(handlers: tuple) -> qd.f32:
         value = handlers[0](0) + handlers[1](0)
         return handlers[2][0](value) + handlers[2][1]
 

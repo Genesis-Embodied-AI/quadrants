@@ -345,9 +345,8 @@ def build_argument_disk_spec_sig(
         obj = obj._unwrap()  # pyright: ignore[reportAttributeAccessIssue]
     if arg_meta is not None and hasattr(arg_meta.annotation, "_qd_tuple_plan"):
         # Import lazily because tuple inference also uses argument hashing.
-        from .tuple_hasher import (
-            build_tuple_disk_spec_sig,  # pylint: disable=import-outside-toplevel
-        )
+        # pylint: disable=import-outside-toplevel
+        from .tuple_hasher import build_tuple_disk_spec_sig
 
         return build_tuple_disk_spec_sig(obj, arg_meta.name, raise_on_templated_floats)
 

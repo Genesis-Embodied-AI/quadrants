@@ -53,6 +53,7 @@ class _DiskTuplePlan(TuplePlan):
         return key
 
     def _constant_key(self, value: Any) -> tuple:
+        super()._constant_key(value)
         return get_final_value_spec_sig(value, spec_sig_target=SpecSigTarget.DISK)
 
 
