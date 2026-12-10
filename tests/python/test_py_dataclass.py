@@ -3405,3 +3405,110 @@ def test_template_rejects_dataclass_after_data_oriented_launch() -> None:
                 read(py_obj)
         else:
             assert read(py_obj) == expected
+
+
+@test_utils.test(arch=qd.cpu)
+def test_container_reference_changes_are_rejected() -> None:
+    """Check that scalar updates work but replacing, deleting, or adding container references raises an error."""
+
+    @dataclass
+    class State:
+        value: int
+
+    @qd.data_oriented
+    class Owner:
+        def __init__(self, shared: bool) -> None:
+            self.first = State(3)
+            self.second = self.first if shared else State(7)
+            self.states = ((self.second,),)
+
+    @qd.kernel
+    def read(owner: qd.Template) -> qd.i32:
+        return owner.first.value + owner.second.value + owner.states[0][0].value
+
+    distinct = Owner(False)
+    assert read(distinct) == 17
+    shared = Owner(True)
+    assert read(shared) == 9
+    shared.first.value = 5
+    assert read(shared) == 15
+    fresh = Owner(True)
+    assert read(fresh) == 9
+    with pytest.raises(Exception, match="frozen after first kernel use"):
+        shared.second = State(9)
+    with pytest.raises(Exception, match="frozen after first kernel use"):
+        del shared.states
+    with pytest.raises(Exception, match="Cannot add container reference"):
+        shared.new_state = State(9)
+
+
+@pytest.mark.parametrize("nested", [False, True])
+@test_utils.test(arch=qd.cpu)
+def test_mutable_container_rejected(nested: bool) -> None:
+    """Reject lists even when hidden inside tuples."""
+
+    @qd.data_oriented
+    class Owner:
+        def __init__(self) -> None:
+            self.items = (([],),) if nested else []
+
+    @qd.kernel
+    def read(owner: qd.Template) -> qd.i32:
+        return 3
+
+    with pytest.raises(Exception, match="Mutable Python collections"):
+        read(Owner())
+
+
+@test_utils.test(arch=qd.cpu)
+def test_nested_reference_guard_preserves_custom_setattr() -> None:
+    """Check that freezing nested dataclass references preserves custom setters and setup on fresh instances."""
+
+    @dataclass
+    class State:
+        value: int
+
+    @dataclass
+    class Pair:
+        state: State
+
+        def __setattr__(self, name: str, value: object) -> None:
+            object.__setattr__(self, name, value)
+
+    @qd.data_oriented
+    class Owner:
+        def __init__(self) -> None:
+            self.pair = Pair(State(3))
+
+    @qd.kernel
+    def read(owner: qd.Template) -> qd.i32:
+        return owner.pair.state.value
+
+    owner = Owner()
+    owner.pair = Pair(State(7))
+    assert read(owner) == 7
+    with pytest.raises(Exception, match="frozen after first kernel use"):
+        owner.pair.state = State(9)
+    fresh = Owner()
+    fresh.pair = Pair(State(11))
+    assert read(fresh) == 11
+
+
+@test_utils.test(arch=qd.cpu)
+def test_slotted_mutable_owner_requires_weak_references() -> None:
+    """Check that guarding nested container references requires a weak-referenceable dataclass."""
+
+    @dataclass
+    class Child:
+        value: int
+
+    @dataclass(slots=True)
+    class Owner:
+        child: Child
+
+    @qd.kernel
+    def read(owner: qd.RuntimeTyped) -> int:
+        return owner.child.value
+
+    with pytest.raises(Exception, match="must support weak references"):
+        read(Owner(Child(3)))

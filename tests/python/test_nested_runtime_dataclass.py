@@ -176,3 +176,55 @@ def test_python_call_returning_container_is_rejected(container_kind: str, alread
 
     with pytest.raises(qd.QuadrantsRuntimeTypeError, match="Calls returning Python dataclass or data-oriented"):
         read(result if already_bound else 0)
+
+
+@test_utils.test()
+def test_nested_dataclass_final_container_replacement_rejected() -> None:
+    """Check that a reference to a Final-bearing dataclass is frozen after first use."""
+
+    @dataclass(frozen=True)
+    class State:
+        bias: Final[str]
+        value: str
+
+    @qd.data_oriented
+    class Owner:
+        def __init__(self) -> None:
+            self.state = State(2, 3)
+
+    @qd.kernel
+    def read(owner: qd.Template) -> qd.i32:
+        return qd.static(owner.state.bias) + owner.state.value
+
+    owner = Owner()
+    assert read(owner) == 5
+    with pytest.raises(Exception, match="frozen after first kernel use"):
+        owner.state = State(7, 4)
+
+
+@pytest.mark.parametrize("template_primitives", [True, False])
+@test_utils.test()
+def test_dataclass_added_after_discovery_is_rejected(template_primitives: bool) -> None:
+    """Compiling a new kernel must not silently bake a dataclass absent from cached discovery paths."""
+
+    @dataclass
+    class State:
+        value: int = 3
+
+    @qd.data_oriented(template_primitives=template_primitives)
+    class Owner:
+        def __init__(self) -> None:
+            self.value = 1
+
+    @qd.kernel
+    def initial(owner: qd.Template) -> qd.i32:
+        return owner.value
+
+    @qd.kernel
+    def read(owner: qd.Template) -> qd.i32:
+        return owner.added.value
+
+    owner = Owner()
+    assert initial(owner) == 1
+    with pytest.raises(Exception, match=r"Cannot add container reference Owner\.added"):
+        owner.added = State()
