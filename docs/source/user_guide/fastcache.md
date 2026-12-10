@@ -144,8 +144,6 @@ When any of these change, the resulting key is different, so a new compilation o
 
 ### Diagnostics
 
-The old name `src_ll_cache_observations` remains available as a deprecated alias for `src_keyed_cache_observations`.
-
 You can inspect whether fastcache was used for a specific kernel via the `src_keyed_cache_observations` attribute on the kernel's primal:
 
 ```python
