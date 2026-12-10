@@ -389,6 +389,24 @@
 <span class="sd">"""</span>
 
 
+<div class="viewcode-block" id="RuntimeTyped">
+<a class="viewcode-back" href="../../../autoapi/quadrants/types/annotations/index.html#quadrants.types.annotations.RuntimeTyped">[docs]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">RuntimeTyped</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""A Python dataclass argument whose member types are inferred from the arriving instance.</span>
+
+<span class="sd">    Use the class itself as a kernel or function parameter annotation: `state: qd.RuntimeTyped`.</span>
+<span class="sd">    """</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__getattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Static type checkers see only RuntimeTyped, so they would otherwise reject accesses like state.velocity.</span>
+
+<span class="sd">        The Any return annotation allows arbitrary members without claiming to know their types.</span>
+<span class="sd">        The marker itself has no such members, so access raises AttributeError; callers supply dataclass instances.</span>
+<span class="sd">        """</span>
+        <span class="k">raise</span> <span class="ne">AttributeError</span><span class="p">(</span><span class="n">name</span><span class="p">)</span></div>
+
+
+
 <div class="viewcode-block" id="sparse_matrix_builder">
 <a class="viewcode-back" href="../../../autoapi/quadrants/types/annotations/index.html#quadrants.types.annotations.sparse_matrix_builder">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">sparse_matrix_builder</span><span class="p">:</span>
@@ -396,7 +414,7 @@
 
 
 
-<span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"template"</span><span class="p">,</span> <span class="s2">"sparse_matrix_builder"</span><span class="p">,</span> <span class="s2">"Template"</span><span class="p">]</span>
+<span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"template"</span><span class="p">,</span> <span class="s2">"sparse_matrix_builder"</span><span class="p">,</span> <span class="s2">"Template"</span><span class="p">,</span> <span class="s2">"RuntimeTyped"</span><span class="p">]</span>
 </pre></div>
 
                 </article>

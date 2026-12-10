@@ -380,7 +380,10 @@
 <tr class="row-odd"><td><p><a class="reference internal" href="#quadrants.types.annotations.Template" title="quadrants.types.annotations.Template"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Template</span></code></a></p></td>
 <td><p>Type annotation for template kernel parameter.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#quadrants.types.annotations.sparse_matrix_builder" title="quadrants.types.annotations.sparse_matrix_builder"><code class="xref py py-obj docutils literal notranslate"><span class="pre">sparse_matrix_builder</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#quadrants.types.annotations.RuntimeTyped" title="quadrants.types.annotations.RuntimeTyped"><code class="xref py py-obj docutils literal notranslate"><span class="pre">RuntimeTyped</span></code></a></p></td>
+<td><p>A Python dataclass argument whose member types are inferred from the arriving instance.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#quadrants.types.annotations.sparse_matrix_builder" title="quadrants.types.annotations.sparse_matrix_builder"><code class="xref py py-obj docutils literal notranslate"><span class="pre">sparse_matrix_builder</span></code></a></p></td>
 <td><p></p></td>
 </tr>
 </tbody>
@@ -438,6 +441,13 @@ Useful for passing parameters to kernels by reference.</p>
 <dt class="sig sig-object py" id="quadrants.types.annotations.template">
 <span class="sig-prename descclassname"><span class="pre">quadrants.types.annotations.</span></span><span class="sig-name descname"><span class="pre">template</span></span><a class="reference internal" href="../../../../_modules/quadrants/types/annotations.html#template"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.types.annotations.template" title="Link to this definition">#</a></dt>
 <dd><p>Alias for <a class="reference internal" href="#quadrants.types.annotations.Template" title="quadrants.types.annotations.Template"><code class="xref py py-class docutils literal notranslate"><span class="pre">Template</span></code></a>.</p>
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="quadrants.types.annotations.RuntimeTyped">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">quadrants.types.annotations.</span></span><span class="sig-name descname"><span class="pre">RuntimeTyped</span></span><a class="reference internal" href="../../../../_modules/quadrants/types/annotations.html#RuntimeTyped"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.types.annotations.RuntimeTyped" title="Link to this definition">#</a></dt>
+<dd><p>A Python dataclass argument whose member types are inferred from the arriving instance.</p>
+<p>Use the class itself as a kernel or function parameter annotation: <cite>state: qd.RuntimeTyped</cite>.</p>
 </dd></dl>
 
 <dl class="py class">
@@ -504,6 +514,7 @@ Useful for passing parameters to kernels by reference.</p>
 </ul>
 </li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#quadrants.types.annotations.template"><code class="docutils literal notranslate"><span class="pre">template</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#quadrants.types.annotations.RuntimeTyped"><code class="docutils literal notranslate"><span class="pre">RuntimeTyped</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#quadrants.types.annotations.sparse_matrix_builder"><code class="docutils literal notranslate"><span class="pre">sparse_matrix_builder</span></code></a></li>
 </ul>
 </li>
