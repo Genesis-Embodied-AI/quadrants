@@ -174,7 +174,9 @@ Note: assigning a sub-struct to a local variable and then passing it (`t = s.inn
 
 A `dataclasses.dataclass` may be either non-frozen (the default) or frozen (`@dataclass(frozen=True)`). Both work as kernel arguments. Quadrants can cache inferred types and launch arguments for frozen containers when their members retain the same types and references. A frozen outer container does not freeze its children: if a nested dataclass is not frozen, Quadrants re-reads its members on each launch. It is strongly recommended to make all dataclasses frozen for best performance.
 
-**Important.** Once a dataclass or `@qd.data_oriented` object has been used in a kernel call, keep its references to nested dataclass and data-oriented objects fixed. For example, if `state.grid` holds a dataclass, assigning `state.grid = another_grid` between launches is unsupported and can give incorrect results. You can pass a different `state` instance on the next call, or update an ordinary runtime scalar such as `state.grid.n` on a mutable dataclass.
+**Container terminology.** A structured object groups named members that can have different types, such as a Python dataclass, a data-oriented object, or a Quadrants struct. A container means either a structured object or a Python collection, such as a tuple, list, dictionary, or set. A container reference is a reference to one of these objects. Freezing a container reference prevents replacing or deleting it; it does not freeze the contents of the referenced object.
+
+**Important.** After first kernel use, references to nested dataclass and data-oriented objects are frozen. For example, if `state.grid` holds a dataclass, ordinary assignment of `state.grid = another_grid` raises an error. You can pass a different `state` instance on the next call, or update an ordinary runtime scalar such as `state.grid.n` on a mutable dataclass. These reference guards cover Python dataclass and data-oriented instances, not Quadrants structs.
 
 When these objects are used as dataclass members, Quadrants assumes:
 
@@ -363,7 +365,7 @@ data_oriented_obj.state.count = 7
 print(read(data_oriented_obj))  # 7, using the same compiled kernel
 ```
 
-Stored aliases are supported. The first kernel use fixes the references between containers. Replacing or deleting these references, or adding a container attribute, raises on ordinary assignment to a tracked object. Runtime scalar values may change. Mutable owners with stored container references must support weak references. Lists, dictionaries, and sets under data-oriented attributes are unsupported.
+Stored aliases are supported. The first kernel use freezes the tracked container references. Replacing or deleting these references, or adding a container attribute, raises on ordinary assignment to a tracked object. Runtime scalar values may change. Mutable owners with stored container references must support weak references. For a data-oriented owner, references to Python collections are also frozen. This collection-reference rule does not apply to dataclass owners. Lists, dictionaries, and sets under data-oriented attributes are unsupported.
 
 Calls evaluated while compiling a kernel or its `@qd.func` helpers must not return Python dataclass or data-oriented instances. Create these objects outside kernels and pass them as arguments or through stored attributes.
 

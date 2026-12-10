@@ -180,7 +180,7 @@ def test_python_call_returning_container_is_rejected(container_kind: str, alread
 
 @test_utils.test()
 def test_nested_dataclass_final_container_replacement_rejected() -> None:
-    """A Final-bearing dataclass keeps its container reference after first use."""
+    """Check that a reference to a Final-bearing dataclass is frozen after first use."""
 
     @dataclass(frozen=True)
     class State:
@@ -198,7 +198,7 @@ def test_nested_dataclass_final_container_replacement_rejected() -> None:
 
     owner = Owner()
     assert read(owner) == 5
-    with pytest.raises(Exception, match="fixed after first kernel use"):
+    with pytest.raises(Exception, match="frozen after first kernel use"):
         owner.state = State(7, 4)
 
 

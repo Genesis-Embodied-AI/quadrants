@@ -9,10 +9,10 @@ from weakref import ReferenceType, ref
 
 from quadrants import _logging, _warnings
 from quadrants.lang import impl
-from quadrants.lang._runtime_typing.fixed_containers import (
-    fix_container_references,
-    is_fixed_container_reference,
-    validate_immutable_container,
+from quadrants.lang._runtime_typing.frozen_container_references import (
+    check_requires_frozen_container_reference,
+    freeze_container_references,
+    reject_mutable_collections,
 )
 from quadrants.lang._weak_identity_cache import WeakIdentityCache
 from quadrants.lang.util import is_data_oriented, is_dataclass_instance
@@ -25,7 +25,7 @@ _cache_capacity: int | None = None
 _num_cache_evictions = 0
 _cleanup_hooks_registered = False
 
-# Container references are fixed after first use; scalar values do not affect these identities.
+# Container references are frozen after first use; scalar values do not affect these identities.
 _graph_ids_by_instance: WeakIdentityCache[tuple[int, ...]] = WeakIdentityCache()
 
 
@@ -53,23 +53,23 @@ def _collect_container_ids_for_alias_detection(py_obj: Any) -> tuple[int, ...]:
             asdict = getattr(child, "_asdict", None)
             attrs = asdict() if asdict is not None else vars(child)
             members = ((name, value) for name, value in attrs.items() if not name.startswith("_qd_"))
-        fixed = set()
+        frozen_names = set()
         for name, value in members:
             if not is_dataclass:
-                validate_immutable_container(value)
-            if is_fixed_container_reference(child, value):
-                fixed.add(name)
+                reject_mutable_collections(value)
+            if check_requires_frozen_container_reference(child, value):
+                frozen_names.add(name)
                 pending.append(value)
-        owners.append((child, frozenset(fixed)))
-    for owner, fixed_names in owners:
-        fix_container_references(owner, fixed_names)
+        owners.append((child, frozenset(frozen_names)))
+    for owner, frozen_names in owners:
+        freeze_container_references(owner, frozen_names)
     return tuple(identities)
 
 
 def get_container_alias_key(py_args: Sequence[Any]) -> AliasKey:
     """Describe sharing across arguments, reusing each container's cached graph.
 
-    Container references must remain fixed after first use. Weak keys release graphs when their owners die.
+    Container references must remain frozen after first use. Weak keys release graphs when their owners die.
 
     See :func:`cached_get_container_alias_key` for example arguments and their resulting key.
     """

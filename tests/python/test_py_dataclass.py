@@ -3434,9 +3434,9 @@ def test_container_reference_changes_are_rejected() -> None:
     assert read(shared) == 15
     fresh = Owner(True)
     assert read(fresh) == 9
-    with pytest.raises(Exception, match="fixed after first kernel use"):
+    with pytest.raises(Exception, match="frozen after first kernel use"):
         shared.second = State(9)
-    with pytest.raises(Exception, match="fixed after first kernel use"):
+    with pytest.raises(Exception, match="frozen after first kernel use"):
         del shared.states
     with pytest.raises(Exception, match="Cannot add container reference"):
         shared.new_state = State(9)
@@ -3456,13 +3456,13 @@ def test_mutable_container_rejected(nested: bool) -> None:
     def read(owner: qd.Template) -> qd.i32:
         return 3
 
-    with pytest.raises(Exception, match="Mutable Python containers"):
+    with pytest.raises(Exception, match="Mutable Python collections"):
         read(Owner())
 
 
 @test_utils.test(arch=qd.cpu)
 def test_nested_reference_guard_preserves_custom_setattr() -> None:
-    """Lock nested dataclass references while preserving ordinary setters and setup on fresh instances."""
+    """Check that freezing nested dataclass references preserves custom setters and setup on fresh instances."""
 
     @dataclass
     class State:
@@ -3487,7 +3487,7 @@ def test_nested_reference_guard_preserves_custom_setattr() -> None:
     owner = Owner()
     owner.pair = Pair(State(7))
     assert read(owner) == 7
-    with pytest.raises(Exception, match="fixed after first kernel use"):
+    with pytest.raises(Exception, match="frozen after first kernel use"):
         owner.pair.state = State(9)
     fresh = Owner()
     fresh.pair = Pair(State(11))
