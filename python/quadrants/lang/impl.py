@@ -1321,6 +1321,7 @@ def static(x, *xs) -> Any:
                 range,
                 list,
                 tuple,
+                Tuple,
                 enumerate,
                 GroupedNDRange,
                 _Ndrange,
