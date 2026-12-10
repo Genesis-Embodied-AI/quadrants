@@ -37,7 +37,7 @@ def apply(values: qd.Tensor, handlers: tuple):
 
 Pass a tuple such as `(Bound(add, first_data), Bound(add, second_data))` to `apply`. The handler loop is unrolled: the compiler emits each handler body in order, while the outer element loop runs on the selected backend. An empty tuple applies no handlers. Nested tuple loops and tuples of bare `qd.func` functions are also supported. Ordinary range and field loops retain their existing behavior.
 
-The tuple determines its argument handling at runtime, even when its kernel parameter has another supported annotation. `tuple`, `tuple[Handler, ...]`, `qd.Template`, and `qd.RuntimeTyped` are accepted spellings. This does not enable arbitrary Python objects or callbacks on the device: callable objects must expose a `qd.func __call__` method.
+The tuple determines its argument handling at runtime, regardless of its kernel parameter annotation, including unrelated types, unions, or unresolved annotation strings. `qd.RuntimeTyped` expresses this intent directly; `tuple`, `tuple[Handler, ...]`, and `qd.Template` also work. Parameter-annotation validation is deferred until the arriving value is known. Non-tuple, non-dataclass arguments still require a supported annotation. This does not enable arbitrary Python objects or callbacks on the device: callable objects must expose a `qd.func __call__` method.
 
 ## Captured values and changes between launches
 

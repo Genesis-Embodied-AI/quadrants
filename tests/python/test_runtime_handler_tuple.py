@@ -257,8 +257,11 @@ def test_runtime_handler_tuple_keyword_and_optional_capture():
     assert run(handlers) == 6
 
 
+@pytest.mark.parametrize("annotation", [object, int | str, tuple | None, "UnknownHandlerAnnotation"])
 @test_utils.test()
-def test_runtime_tuple_unrolling_and_calls():
+def test_runtime_tuple_unrolling_and_calls(annotation: object) -> None:
+    """Check that arriving tuples select their functions regardless of the declared parameter annotation."""
+
     @qd.func
     def add(value):
         return value + 1
@@ -268,7 +271,7 @@ def test_runtime_tuple_unrolling_and_calls():
         return value * 2
 
     @qd.kernel
-    def run(handlers: tuple) -> qd.i32:
+    def run(handlers: annotation) -> qd.i32:
         value = 1
         for handler in handlers:
             value = handler(value)

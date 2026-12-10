@@ -425,6 +425,9 @@ def infer_kernel_dataclass_arg_types(
                 arg_meta.default,
                 optional=arg_meta.optional,
             )
+        elif arg_meta.annotation_error is not None:
+            raise arg_meta.annotation_error
+
         elif is_dataclass_annotation(arg_meta.annotation):
             raise QuadrantsRuntimeTypeError(
                 f"Argument {arg_meta.name!r} requires a Python dataclass instance, got {type(py_obj).__name__}"
