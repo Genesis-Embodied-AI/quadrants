@@ -195,8 +195,8 @@ def test_frozen_dataclass_reuses_schema_without_member_checks(member_kind: str) 
 @pytest.mark.parametrize("backend", ["numpy", "torch"])
 @test_utils.test(arch=qd.cpu)
 def test_array_members_do_not_need_schema_checks(backend: str) -> None:
-    """It checks that **changing array contents does not invalidate a frozen dataclass's schema**, and that an array does
-    not add checks when a mutable dataclass sibling does.
+    """It checks that **changing array contents does not invalidate a frozen dataclass's schema**, and that an array
+    does not add checks when a mutable dataclass sibling does.
 
     The test uses this structure:
 
@@ -213,8 +213,8 @@ def test_array_members_do_not_need_schema_checks(backend: str) -> None:
     - `array` is not in the member-check list.
     - `other` is the only member in that list.
 
-    It runs with NumPy and Torch arrays, skipping Torch when unavailable. **It does not run a kernel or change the array's
-    shape or dtype.**
+    It runs with NumPy and Torch arrays, skipping Torch when unavailable. **It does not run a kernel or change the
+    array's shape or dtype.**
     """
 
     @dataclass
