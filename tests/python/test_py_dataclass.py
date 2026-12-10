@@ -1088,7 +1088,7 @@ def test_substruct_inside_func() -> None:
 
 @test_utils.test()
 def test_substruct_scalar_leaf() -> None:
-    """Check that a kernel reads nested dataclass scalars and omits an unused ndarray member from its array parameters."""
+    """Check that a kernel reads nested dataclass scalars and omits an unused ndarray from its array parameters."""
     out = qd.ndarray(qd.i32, shape=(8,))
     extra_ab = qd.ndarray(qd.i32, shape=(8,))
 

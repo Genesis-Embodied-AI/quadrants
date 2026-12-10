@@ -143,9 +143,9 @@ def test_member_values_require_type_rechecks_for_schema_reuse(
     - If the candidate needs no recheck, the list must contain only `"mutable_child"`.
     - If the candidate needs a recheck, the list must contain `"candidate"` followed by `"mutable_child"`.
 
-    Cases include scalars, arrays, Tensor wrappers, Matrix, Vector, BufferView, and dataclasses. Mutable dataclasses need
-    checks, as do frozen or `unsafe_hash` dataclasses with mutable children.
-    An unsupported list contributes a deferred error description rather than an additional member check.
+    Cases include scalars, arrays, Tensor wrappers, Matrix, Vector, BufferView, and dataclasses. Mutable dataclasses
+    need checks, as do frozen or `unsafe_hash` dataclasses with mutable children. An unsupported list contributes a
+    deferred error description rather than an additional member check.
 
     **This checks the member list actually stored in the cache, not just an inference flag.** It does not mutate
     members or run a kernel.
@@ -341,7 +341,7 @@ def test_two_kernels_reuse_in_memory_frozen_dataclass_arg_types(monkeypatch: pyt
 
 @test_utils.test(arch=qd.cpu, require=qd.extension.data64)
 def test_reinitialization_clears_cached_dataclass_schemas() -> None:
-    """Check that reinitialization clears cached dataclass schemas so the same instance uses the new numeric defaults."""
+    """Check that reinitialization clears cached schemas so the same dataclass instance uses new numeric defaults."""
 
     @dataclass(frozen=True)
     class State:
