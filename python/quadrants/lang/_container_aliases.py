@@ -8,6 +8,7 @@ from typing import Any, TypeAlias
 from weakref import ReferenceType, ref
 
 from quadrants import _logging, _warnings
+from quadrants._tuple import Tuple
 from quadrants.lang import impl
 from quadrants.lang._weak_identity_cache import WeakIdentityCache
 from quadrants.lang.util import is_data_oriented, is_dataclass_instance
@@ -32,7 +33,7 @@ def _collect_container_ids_for_alias_detection(py_obj: Any) -> tuple[int, ...]:
     while pending:
         child = pending.pop()
         is_dataclass = is_dataclass_instance(child)
-        if not is_dataclass and not is_data_oriented(child) and not isinstance(child, tuple):
+        if not is_dataclass and not is_data_oriented(child) and not isinstance(child, (tuple, Tuple)):
             continue
 
         identity = id(child)
@@ -41,7 +42,7 @@ def _collect_container_ids_for_alias_detection(py_obj: Any) -> tuple[int, ...]:
             continue
 
         seen_ids.add(identity)
-        if isinstance(child, tuple) and not is_data_oriented(child):
+        if isinstance(child, (tuple, Tuple)) and not is_data_oriented(child):
             pending.extend(child)
         elif is_dataclass:
             pending.extend(getattr(child, field.name) for field in dataclasses.fields(child))
@@ -68,7 +69,7 @@ def get_container_alias_key(py_args: Sequence[Any]) -> AliasKey:
     serials: dict[int, int] = {}
     result: list[tuple[int, ...]] = []
     for py_arg in py_args:
-        if not (is_dataclass_instance(py_arg) or is_data_oriented(py_arg)):
+        if not (isinstance(py_arg, Tuple) or is_dataclass_instance(py_arg) or is_data_oriented(py_arg)):
             result.append(())
             continue
 
@@ -117,7 +118,7 @@ def cached_get_container_alias_key(py_args: tuple[Any, ...]) -> AliasKey:
     Reuse the cached key when the same container objects occupy the same argument positions.
     """
     global _cache_capacity, _num_cache_evictions
-    if any(isinstance(arg, tuple) for arg in py_args):
+    if any(isinstance(arg, Tuple) for arg in py_args):
         # Tuple captures may be replaced between launches, so their alias graph is not cached.
         serials: dict[int, int] = {}
         return tuple(

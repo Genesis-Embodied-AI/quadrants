@@ -4,6 +4,7 @@ import ast
 from collections.abc import Callable
 from typing import Any
 
+from quadrants._tuple import Tuple
 from quadrants.lang._quadrants_callable import BoundQuadrantsCallable, QuadrantsCallable
 from quadrants.lang.util import is_data_oriented
 
@@ -28,7 +29,7 @@ def build_tuple_for(
     if decorator or is_range or isinstance(node.iter, ast.IfExp):
         return False, False
     build_stmt(ctx, node.iter)
-    if not isinstance(getattr(node.iter, "ptr", None), tuple):
+    if not isinstance(getattr(node.iter, "ptr", None), Tuple):
         return True, False
     with ctx.loop_scope_guard(is_static=True):
         build_static_for(ctx, node, False, iter_built=True)

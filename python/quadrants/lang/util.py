@@ -10,6 +10,7 @@ from colorama import Fore, Style
 
 from quadrants._lib import core as _qd_core
 from quadrants._logging import is_logging_effective
+from quadrants._tuple import Tuple
 from quadrants.lang import impl
 from quadrants.types import Template
 from quadrants.types.primitive_types import (
@@ -371,6 +372,9 @@ def is_dataclass_instance(obj: Any) -> TypeGuard["DataclassInstance"]:
 
     Direct class-dictionary lookup avoids the metaclass recursion that dataclasses.is_dataclass can trigger.
     """
+    if isinstance(obj, Tuple):
+        return False
+
     if isinstance(obj, type):
         return False
     for klass in type(obj).__mro__:
