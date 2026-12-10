@@ -403,6 +403,13 @@ class Kernel(FuncBase):
         return self._kernel_cpp.ast_builder()
 
     @property
+    def current_launch(self) -> KernelLaunchContext:
+        """Return the current launch state for legacy Genesis integrations."""
+        # FIXME: Remove this shim once Genesis uses _current_launch.
+        warnings.warn("Kernel.current_launch is deprecated; use _current_launch.", DeprecationWarning, stacklevel=2)
+        return self._current_launch
+
+    @property
     def src_ll_cache_observations(self) -> SrcKeyedCacheObservations:
         """Return source-keyed cache observations for legacy Genesis integrations."""
         # FIXME: Remove this shim once Genesis uses src_keyed_cache_observations.
