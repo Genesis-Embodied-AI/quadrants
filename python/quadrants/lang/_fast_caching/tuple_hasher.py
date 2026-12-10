@@ -5,7 +5,6 @@ from typing import Any
 from quadrants._tensor_wrapper import Tensor
 from quadrants._tuple import Tuple
 from quadrants.lang._final.final_class_identity import UncacheableFinalValueError
-from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
 from quadrants.lang._kernel_types import SpecSigTarget
 from quadrants.lang._runtime_tuple_plan import TuplePlan
 from quadrants.lang._wrap_inspect import get_source_info_and_src
@@ -18,6 +17,8 @@ from .function_hasher import hash_kernel
 
 class _DiskTuplePlan(TuplePlan):
     """Keep the tuple traversal and alias numbering, replacing process-local key components."""
+
+    _spec_sig_target = SpecSigTarget.DISK
 
     def _describe(self, value: Any, path: tuple[str | int, ...], runtime_scalar: bool = False) -> tuple:
         if isinstance(value, Tensor):
@@ -52,10 +53,6 @@ class _DiskTuplePlan(TuplePlan):
             return (kind, str(key[1]))
 
         return key
-
-    def _constant_key(self, value: Any) -> tuple:
-        super()._constant_key(value)
-        return get_final_value_spec_sig(value, spec_sig_target=SpecSigTarget.DISK)
 
 
 def build_tuple_disk_spec_sig(value: Tuple, name: str, raise_on_templated_floats: bool) -> str | _FailFastcache:
