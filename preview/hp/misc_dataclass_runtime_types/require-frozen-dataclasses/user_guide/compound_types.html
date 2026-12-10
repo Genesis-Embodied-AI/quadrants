@@ -662,7 +662,7 @@ my_struct.b[37] 5
         <span class="n">update_position</span><span class="p">(</span><span class="n">pos</span><span class="o">.</span><span class="n">x</span><span class="p">,</span> <span class="n">i</span><span class="p">)</span>
 </pre></div>
 </div>
-<p>Do not bypass a frozen dataclass’s assignment restrictions with <code class="docutils literal notranslate"><span class="pre">object.__setattr__</span></code> after its first launch: cached type descriptions and launch arguments assume those member bindings remain fixed. <code class="docutils literal notranslate"><span class="pre">Final</span></code>-bearing containers are re-read on each launch.</p>
+<p>Do not bypass a frozen dataclass’s assignment restrictions with <code class="docutils literal notranslate"><span class="pre">object.__setattr__</span></code> after its first launch: cached type descriptions and launch arguments assume those member bindings remain fixed. This also applies to containers with <code class="docutils literal notranslate"><span class="pre">Final</span></code> fields; their schemas and specialization results can be reused between launches.</p>
 </section>
 <section id="compile-time-constant-fields-typing-final">
 <span id="compile-time-constant-fields-typingfinal"></span><h3>Compile-time constant fields: <code class="docutils literal notranslate"><span class="pre">typing.Final</span></code><a class="headerlink" href="#compile-time-constant-fields-typing-final" title="Link to this heading">#</a></h3>
