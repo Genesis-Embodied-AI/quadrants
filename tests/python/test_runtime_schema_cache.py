@@ -62,13 +62,6 @@ def _create_member_for_schema_reuse_test(member_kind: str) -> object:
         case "tensor":
             return qd.tensor(qd.f32, shape=2, backend=qd.Backend.NDARRAY)
 
-        case "tensor_subclass":
-
-            class CustomTensor(qd.Tensor):
-                pass
-
-            return CustomTensor(qd.ndarray(qd.f32, shape=2))
-
         case "ndarray":
             return qd.ndarray(qd.f32, shape=2)
 
@@ -111,7 +104,6 @@ def _create_member_for_schema_reuse_test(member_kind: str) -> object:
         ("numpy_scalar", False),
         ("numpy_array", False),
         ("tensor", False),
-        ("tensor_subclass", False),
         ("ndarray", False),
         ("matrix", False),
         ("vector", False),
@@ -170,7 +162,7 @@ def test_member_values_require_type_rechecks_for_schema_reuse(
     assert [name for name, _ in entry.member_guards] == expected_members
 
 
-@pytest.mark.parametrize("member_kind", ["tensor_subclass", "buffer_view"])
+@pytest.mark.parametrize("member_kind", ["tensor", "buffer_view"])
 @test_utils.test(arch=qd.cpu)
 def test_frozen_dataclass_reuses_schema_without_member_checks(member_kind: str) -> None:
     """It checks that **a frozen dataclass containing certain compound values reuses its schema without member checks**.
@@ -181,8 +173,8 @@ def test_frozen_dataclass_reuses_schema_without_member_checks(member_kind: str) 
         class State:
             value: object
 
-    The test runs with a Tensor subclass and a BufferView. It infers the schema twice for the same
-    instance and checks:
+    The test runs with a built-in Tensor wrapper and a BufferView. It infers the schema twice for the same instance
+    and checks:
 
     - The schema says that no member checks are required.
     - Both requests return the same schema object.

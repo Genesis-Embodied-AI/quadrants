@@ -493,3 +493,33 @@ def test_cached_metadata_preserves_unsupported_member_error() -> None:
         with pytest.raises(Exception, match="unused"):
             invalid(state)
         assert invalid._primal._mapper._mapping_cache
+
+
+@pytest.mark.parametrize("frozen", [False, True])
+@test_utils.test(arch=qd.cpu)
+def test_custom_tensor_subclass_member_is_rejected(frozen: bool) -> None:
+    """Check that kernels reject custom Tensor subclass members, but allow leaving them unused.
+
+    This applies to both frozen and non-frozen Python dataclasses.
+    """
+
+    class CustomTensor(qd.Tensor):
+        pass
+
+    @dataclass(frozen=frozen)
+    class State:
+        array: object
+        value: int
+
+    @qd.kernel
+    def read_value(state: qd.RuntimeTyped) -> qd.i32:
+        return state.value
+
+    @qd.kernel
+    def read_array(state: qd.RuntimeTyped) -> qd.f32:
+        return state.array[0]
+
+    state = State(CustomTensor(qd.ndarray(qd.f32, shape=1)), 7)
+    assert read_value(state) == 7
+    with pytest.raises(qd.QuadrantsRuntimeTypeError, match=r"state\.array.*Custom qd.Tensor subclasses"):
+        read_array(state)
