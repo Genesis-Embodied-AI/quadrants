@@ -1,5 +1,3 @@
-import inspect
-
 """Differentiation through ``dataclasses.dataclass`` containers.
 
 These tests pin that gradients flow correctly when kernel arguments are wrapped in plain Python dataclasses, across the
@@ -18,6 +16,7 @@ Pattern mirrors ``test_ad_ndarray.py`` (ndarray) and ``test_ad_basics.py`` (fiel
 """
 
 import dataclasses
+import inspect
 
 import numpy as np
 import pytest

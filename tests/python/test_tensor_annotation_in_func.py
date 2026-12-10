@@ -1,5 +1,3 @@
-import inspect
-
 """Tests for ``qd.Tensor`` as an annotation in ``@qd.func`` parameters and struct fields.
 
 ``_transform_func_arg`` must dispatch ``Tensor`` annotations in ``@qd.func`` parameters and struct fields,
@@ -7,6 +5,7 @@ matching the top-level ``@qd.kernel`` parameter support in ``_kernel_specializat
 """
 
 import dataclasses
+import inspect
 
 import numpy as np
 import pytest
