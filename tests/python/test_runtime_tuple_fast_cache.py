@@ -44,8 +44,7 @@ def check_tuple_cache_child(args: TupleCacheArgs) -> None:
 
     @qd.kernel(fastcache=True)
     def run(handlers: tuple) -> qd.f32:
-        handlers[0].child.value += 1
-        value = handlers[0].values[0] * handlers[0].scale + handlers[2].value
+        value = handlers[0].values[0] * handlers[0].scale + handlers[0].child.value + handlers[2].value
         return handlers[1][0](value) + handlers[1][1]
 
     values = qd.ndarray(qd.i32 if args.integer_array else qd.f32, shape=1)
@@ -53,9 +52,11 @@ def check_tuple_cache_child(args: TupleCacheArgs) -> None:
     child = Child(args.value)
     state = State(values, args.value + 1, child)
     handlers = qd.Tuple(
-        state, qd.Tuple(multiply if args.multiply else add, args.constant), child if args.shared else Child(args.value)
+        state,
+        qd.Tuple(multiply if args.multiply else add, args.constant),
+        child if args.shared else Child(args.value + 10),
     )
-    value = args.value * state.scale + args.value + int(args.shared)
+    value = args.value * state.scale + 2 * args.value + (0 if args.shared else 10)
     expected = (value * 2 if args.multiply else value + 1) + args.constant
     assert run(handlers) == expected
     assert run(handlers) == expected
