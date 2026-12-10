@@ -53,7 +53,7 @@ Compiled specializations are reused within the current runtime. Handler tuple ar
 
 ## Detecting repeated tuple allocation
 
-Set `QD_WARN_RECREATED_TUPLES=1` before defining your kernels to enable an optional warning. It detects consecutive calls that pass different tuples containing the same objects, in the same order, to the same parameter. Reusing the same tuple does not warn. The diagnostic stops tracking after its first warning for a kernel.
+Quadrants warns when consecutive calls pass different tuples containing the same objects, in the same order, to the same parameter. Reusing the same tuple does not warn. The diagnostic stops tracking after its first warning for a kernel.
 
 ```python
 handlers = (first_handler, second_handler)
@@ -61,4 +61,4 @@ for step in range(100):
     apply(values, handlers)
 ```
 
-Tracking retains the previous tuple for each tuple parameter until it is replaced, the runtime resets, or a warning is emitted. With diagnostics disabled, calls only check whether tracking is enabled; they do not compare tuple members. This diagnostic does not add a tuple-identity cache or remove the existing capture traversal.
+Tracking retains the previous tuple for each tuple parameter until it is replaced, the runtime resets, or a warning is emitted. Reusing the same tuple skips the member comparison. After warning, calls skip tracking entirely. This diagnostic does not add a tuple-identity cache or remove the existing capture traversal.

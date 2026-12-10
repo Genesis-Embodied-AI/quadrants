@@ -504,9 +504,7 @@ class Kernel(FuncBase):
         self._used_py_dataclass_parameters_by_key_enforcing = value
 
     def reset(self) -> None:
-        self._previous_tuple_args: dict[int, tuple] | None = (
-            {} if os.environ.get("QD_WARN_RECREATED_TUPLES") == "1" else None
-        )
+        self._previous_tuple_args: dict[int, tuple] | None = {}
         self.runtime = impl.get_runtime()
         self._materialized_kernels = {}
         self._compiled_kernel_data_by_key = {}

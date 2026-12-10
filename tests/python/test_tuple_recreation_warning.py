@@ -1,20 +1,16 @@
-"""Check the optional warning for repeated tuple allocation."""
+"""Check the warning for repeated tuple allocation."""
 
 import warnings
 from dataclasses import dataclass
-
-import pytest
 
 import quadrants as qd
 
 from tests.helpers import test_utils
 
 
-@pytest.mark.parametrize("enabled", [False, True])
 @test_utils.test(arch=qd.cpu)
-def test_tuple_recreation_warning(enabled: bool, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Check that only new tuples of identical members warn, once per kernel, when diagnostics are enabled."""
-    monkeypatch.setenv("QD_WARN_RECREATED_TUPLES", str(int(enabled)))
+def test_tuple_recreation_warning() -> None:
+    """Check that new tuples of identical members warn once, while reused tuples and equal but distinct members do not."""
 
     @dataclass(frozen=True)
     class State:
@@ -34,8 +30,7 @@ def test_tuple_recreation_warning(enabled: bool, monkeypatch: pytest.MonkeyPatch
         assert run(tuple(members)) == 3
         assert not recorded
         assert run(tuple(members)) == 3
-        assert len(recorded) == int(enabled)
-        if enabled:
-            assert "new tuple for 'values' containing the same objects" in str(recorded[0].message)
+        assert len(recorded) == 1
+        assert "new tuple for 'values' containing the same objects" in str(recorded[0].message)
         assert run(tuple(members)) == 3
-        assert len(recorded) == int(enabled)
+        assert len(recorded) == 1
