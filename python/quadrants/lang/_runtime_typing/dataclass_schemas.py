@@ -50,7 +50,7 @@ if TYPE_CHECKING:
 
 
 # Schema lookup uses three cache layers:
-# - Dataclass instance, then ancestor path -> schema or SchemaNeedingMemberChecks.
+# - Dataclass instance -> schema or SchemaNeedingMemberChecks.
 # - Dataclass type -> field names and Final flags.
 # - Dataclass type and inferred member types -> schema.
 #
@@ -60,7 +60,7 @@ if TYPE_CHECKING:
 # |   +-- Yes -> Raise cycle error
 # |   `-- No
 # |
-# +-- Look up instance and ancestor path
+# +-- Look up instance
 # |   +-- Schema -> Return it
 # |   +-- SchemaNeedingMemberChecks
 # |   |   +-- Checks pass -> Return its schema
@@ -77,7 +77,7 @@ if TYPE_CHECKING:
 # |   +-- Hit -> Use cached schema
 # |   `-- Miss -> Create schema; cache it
 # |
-# +-- Decide what to store for this instance and ancestor path
+# +-- Decide what to store for this instance
 # |   +-- No checks needed -> Store schema
 # |   +-- Checks needed and caching allowed
 # |   |   `-- Store SchemaNeedingMemberChecks
@@ -87,10 +87,10 @@ if TYPE_CHECKING:
 #
 # Instance-cache writes require weak-reference support; otherwise return the schema without storing it.
 #
-# Per-instance schemas, separated by ancestor validation path; keys are held weakly.
-_schema_by_dataclass_instance_then_ancestor_path: WeakIdentityCache[
-    dict[str | None, type[RuntimeDataclassSchema] | SchemaNeedingMemberChecks]
-] = WeakIdentityCache()
+# Per-instance schemas; keys are held weakly.
+_schema_by_dataclass_instance: WeakIdentityCache[type[RuntimeDataclassSchema] | SchemaNeedingMemberChecks] = (
+    WeakIdentityCache()
+)
 
 # These caches retain dataclass classes, assuming applications define relatively few of them.
 # Repeatedly generating new dataclass classes will grow these caches until the runtime is reset.
@@ -112,7 +112,7 @@ _reset_hook_registered = False
 
 def _clear_schema_caches() -> None:
     """Discard inferred schemas and cached type descriptions when the runtime resets."""
-    _schema_by_dataclass_instance_then_ancestor_path.clear()
+    _schema_by_dataclass_instance.clear()
     _schema_by_dataclass_type_and_member_types.clear()
     _field_names_and_finality_by_dataclass_type.clear()
     _matrix_types.clear()
@@ -148,7 +148,6 @@ def infer_member_type(
     py_obj: Any,
     path: str,
     ancestor_ids: frozenset[int],
-    non_frozen_ancestor_path: str | None = None,
     final_value_mem_spec_sig_by_value_id: FinalValueMemorySpecializationSignatureCache | None = None,
 ) -> tuple[InferredMemberType | DeferredMemberType, bool]:
     """Return (member_type, needs_member_check) inferred from the arriving value.
@@ -162,7 +161,6 @@ def infer_member_type(
             py_obj._unwrap(),
             path,
             ancestor_ids,
-            non_frozen_ancestor_path,
             final_value_mem_spec_sig_by_value_id,
         )
         if is_runtime_dataclass_schema(member_type):
@@ -171,9 +169,7 @@ def infer_member_type(
         return member_type, False
 
     if hasattr(type(py_obj), "__dataclass_fields__"):
-        schema = cached_infer_dataclass_schema(
-            py_obj, path, ancestor_ids, non_frozen_ancestor_path, final_value_mem_spec_sig_by_value_id
-        )
+        schema = cached_infer_dataclass_schema(py_obj, path, ancestor_ids, final_value_mem_spec_sig_by_value_id)
         return schema, schema._qd_needs_member_check
 
     if is_data_oriented(py_obj):
@@ -240,7 +236,6 @@ def _infer_dataclass_runtime_member_types(
     field_names_and_final: tuple[tuple[str, bool], ...],
     path: str,
     ancestor_ids: frozenset[int],
-    non_frozen_ancestor_path: str | None,
     final_value_mem_spec_sig_by_value_id: FinalValueMemorySpecializationSignatureCache | None,
 ) -> tuple[
     "list[InferredMemberType | DeferredMemberType | _SpecialForm]",
@@ -253,12 +248,7 @@ def _infer_dataclass_runtime_member_types(
     needs_member_check means inferred types may need checking before reuse. has_deferred_error marks errors raised only
     if a member is used during compilation. member_guards records names and inferred types needing checks.
     """
-    dataclass_type = type(dataclass_instance)
-    frozen = is_frozen_dataclass(dataclass_type)
-    final_non_frozen_path = non_frozen_ancestor_path
-    if not frozen:
-        final_non_frozen_path = dataclass_type.__name__
-    needs_member_check = not frozen
+    needs_member_check = False
     member_types: list[InferredMemberType | DeferredMemberType | _SpecialForm] = []
     has_deferred_error = False
     member_guards: list[tuple[str, InferredMemberType | DeferredMemberType]] = []
@@ -267,20 +257,12 @@ def _infer_dataclass_runtime_member_types(
         if is_final:
             # Final fields need validation on each inference call, so their schemas cannot be reused unconditionally.
             needs_member_check = True
-            member_type = validate_final_field_and_cache_mem_spec_sig(
-                member, final_non_frozen_path, name, final_value_mem_spec_sig_by_value_id
-            )
+            member_type = validate_final_field_and_cache_mem_spec_sig(member, final_value_mem_spec_sig_by_value_id)
         else:
-            member_non_frozen_ancestor_path = None
-            if not frozen:
-                member_non_frozen_ancestor_path = f"{dataclass_type.__name__}.{name}"
-            elif non_frozen_ancestor_path is not None:
-                member_non_frozen_ancestor_path = f"{non_frozen_ancestor_path}.{name}"
             member_type, _needs_member_check = infer_member_type(
                 member,
                 f"{path}.{name}",
                 ancestor_ids,
-                member_non_frozen_ancestor_path,
                 final_value_mem_spec_sig_by_value_id,
             )
             needs_member_check |= _needs_member_check
@@ -309,28 +291,20 @@ def _create_dataclass_field(
 
 def _store_schema_in_instance_cache(
     dataclass_instance: DataclassInstance,
-    schema_by_ancestor_path: dict[str | None, type[RuntimeDataclassSchema] | SchemaNeedingMemberChecks] | None,
-    non_frozen_ancestor_path: str | None,
     schema_entry: type[RuntimeDataclassSchema] | SchemaNeedingMemberChecks,
 ) -> None:
     """Cache a schema or its member-check wrapper when the instance supports weak references."""
-    if schema_by_ancestor_path is None:
-        schema_by_ancestor_path = {}
-        try:
-            _schema_by_dataclass_instance_then_ancestor_path[dataclass_instance] = schema_by_ancestor_path
-        except TypeError as error:
-            # Slotted dataclasses may lack weak-reference support; infer without an instance cache.
-            _warnings.warn_uncacheable_weakref(error)
-            return
-
-    schema_by_ancestor_path[non_frozen_ancestor_path] = schema_entry
+    try:
+        _schema_by_dataclass_instance[dataclass_instance] = schema_entry
+    except TypeError as error:
+        # Slotted dataclasses may lack weak-reference support; infer without an instance cache.
+        _warnings.warn_uncacheable_weakref(error)
 
 
 def cached_infer_dataclass_schema(
     dataclass_instance: DataclassInstance,
     path: str,
     ancestor_ids: frozenset[int] = frozenset(),
-    non_frozen_ancestor_path: str | None = None,
     final_value_mem_spec_sig_by_value_id: FinalValueMemorySpecializationSignatureCache | None = None,
 ) -> type[RuntimeDataclassSchema]:
     """Build or reuse a private schema class, validating mutable members before cache reuse when needed.
@@ -347,10 +321,7 @@ def cached_infer_dataclass_schema(
         impl.on_reset(_clear_schema_caches)
         _reset_hook_registered = True
 
-    schema_by_ancestor_path = _schema_by_dataclass_instance_then_ancestor_path.get(dataclass_instance)
-    cached_schema_entry = (
-        schema_by_ancestor_path.get(non_frozen_ancestor_path) if schema_by_ancestor_path is not None else None
-    )
+    cached_schema_entry = _schema_by_dataclass_instance.get(dataclass_instance)
     if cached_schema_entry is not None and not isinstance(cached_schema_entry, SchemaNeedingMemberChecks):
         return cached_schema_entry
 
@@ -370,7 +341,6 @@ def cached_infer_dataclass_schema(
         field_names_and_final,
         path,
         ancestor_ids,
-        non_frozen_ancestor_path,
         final_value_mem_spec_sig_by_value_id,
     )
     dataclass_type_and_member_types = (
@@ -389,14 +359,12 @@ def cached_infer_dataclass_schema(
     schema_to_cache = None
     if not needs_member_check:
         schema_to_cache = schema
-    elif is_frozen_dataclass(dataclass_type) and not has_final_fields and non_frozen_ancestor_path is None:
+    elif not has_final_fields:
         schema_to_cache = SchemaNeedingMemberChecks(schema, member_guards)
 
     if schema_to_cache is not None:
         _store_schema_in_instance_cache(
             dataclass_instance,
-            schema_by_ancestor_path,
-            non_frozen_ancestor_path,
             schema_to_cache,
         )
     return schema
