@@ -526,7 +526,6 @@
         <span class="n">argument_type</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
         <span class="n">this_arg_mem_spec_sig</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Any</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">arg_value</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-        <span class="n">reject_in_static_scope</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""Bind a dataclass and its nested members to compiler values."""</span>
         <span class="n">pruning</span> <span class="o">=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">kernel_compile_context</span><span class="o">.</span><span class="n">pruning</span>
@@ -564,7 +563,6 @@
                     <span class="n">field</span><span class="o">.</span><span class="n">type</span><span class="p">,</span>
                     <span class="n">this_arg_mem_spec_sig</span><span class="p">[</span><span class="n">field_idx</span><span class="p">]</span> <span class="k">if</span> <span class="n">this_arg_mem_spec_sig</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
                     <span class="n">child</span><span class="p">,</span>
-                    <span class="n">reject_in_static_scope</span><span class="p">,</span>
                 <span class="p">)</span>
                 <span class="n">value</span> <span class="o">=</span> <span class="n">child</span>
             <span class="k">elif</span> <span class="n">is_data_oriented</span><span class="p">(</span><span class="n">child</span><span class="p">):</span>
@@ -582,8 +580,7 @@
                 <span class="k">if</span> <span class="n">needs_declaration_call</span><span class="p">:</span>
                     <span class="n">decl_type_func</span><span class="p">,</span> <span class="n">type_args</span> <span class="o">=</span> <span class="n">value</span>
                     <span class="n">value</span> <span class="o">=</span> <span class="n">decl_type_func</span><span class="p">(</span><span class="o">*</span><span class="n">type_args</span><span class="p">)</span>
-            <span class="n">is_scalar</span> <span class="o">=</span> <span class="nb">id</span><span class="p">(</span><span class="n">field</span><span class="o">.</span><span class="n">type</span><span class="p">)</span> <span class="ow">in</span> <span class="n">primitive_types</span><span class="o">.</span><span class="n">type_ids</span> <span class="ow">or</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">field</span><span class="o">.</span><span class="n">type</span><span class="p">,</span> <span class="n">DataTypeCxx</span><span class="p">)</span>
-            <span class="n">bindings</span><span class="p">[</span><span class="n">member_key</span><span class="p">]</span> <span class="o">=</span> <span class="n">MemberBinding</span><span class="p">(</span><span class="n">flat_name</span><span class="p">,</span> <span class="n">field</span><span class="o">.</span><span class="n">type</span><span class="p">,</span> <span class="n">value</span><span class="p">,</span> <span class="n">reject_in_static_scope</span> <span class="ow">and</span> <span class="n">is_scalar</span><span class="p">)</span>
+            <span class="n">bindings</span><span class="p">[</span><span class="n">member_key</span><span class="p">]</span> <span class="o">=</span> <span class="n">MemberBinding</span><span class="p">(</span><span class="n">flat_name</span><span class="p">,</span> <span class="n">field</span><span class="o">.</span><span class="n">type</span><span class="p">,</span> <span class="n">value</span><span class="p">)</span>
 
     <span class="nd">@staticmethod</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">_transform_as_kernel</span><span class="p">(</span><span class="n">ctx</span><span class="p">:</span> <span class="n">FuncCompilePassContext</span><span class="p">,</span> <span class="n">node</span><span class="p">:</span> <span class="n">ast</span><span class="o">.</span><span class="n">FunctionDef</span><span class="p">,</span> <span class="n">args</span><span class="p">:</span> <span class="n">ast</span><span class="o">.</span><span class="n">arguments</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
@@ -628,9 +625,7 @@
                 <span class="c1"># Discovery also visits unused dataclasses, so skip binding here and reject only if accessed.</span>
                 <span class="k">continue</span>
             <span class="n">schema</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">schema_entry</span>
-            <span class="n">FunctionDefTransformer</span><span class="o">.</span><span class="n">_bind_dataclass</span><span class="p">(</span>
-                <span class="n">ctx</span><span class="p">,</span> <span class="n">flat_name</span><span class="p">,</span> <span class="n">schema</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="n">dataclass_instance</span><span class="p">,</span> <span class="n">reject_in_static_scope</span><span class="o">=</span><span class="kc">True</span>
-            <span class="p">)</span>
+            <span class="n">FunctionDefTransformer</span><span class="o">.</span><span class="n">_bind_dataclass</span><span class="p">(</span><span class="n">ctx</span><span class="p">,</span> <span class="n">flat_name</span><span class="p">,</span> <span class="n">schema</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="n">dataclass_instance</span><span class="p">)</span>
             <span class="n">ctx</span><span class="o">.</span><span class="n">kernel_compile_context</span><span class="o">.</span><span class="n">current_pass</span><span class="o">.</span><span class="n">launch_infos_for_root_dataclasses_in_data_oriented</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
                 <span class="p">(</span><span class="n">arg_idx</span><span class="p">,</span> <span class="n">path</span><span class="p">,</span> <span class="n">flat_name</span><span class="p">,</span> <span class="n">schema</span><span class="p">)</span>
             <span class="p">)</span>
