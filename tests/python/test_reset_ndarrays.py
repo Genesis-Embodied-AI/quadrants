@@ -199,6 +199,7 @@ def test_legacy_kernel_metadata_warns_and_forwards() -> None:
 
     kernel = noop._primal
     for name, expected in (
+        ("src_ll_cache_observations", kernel.src_keyed_cache_observations),
         ("materialized_kernels", kernel._materialized_kernels),
         ("arg_metas", kernel._declared_arg_metas),
         ("template_slot_locations", kernel._declared_template_slot_locations),

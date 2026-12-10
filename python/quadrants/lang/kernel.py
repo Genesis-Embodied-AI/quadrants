@@ -403,6 +403,17 @@ class Kernel(FuncBase):
         return self._kernel_cpp.ast_builder()
 
     @property
+    def src_ll_cache_observations(self) -> SrcKeyedCacheObservations:
+        """Return source-keyed cache observations for legacy Genesis integrations."""
+        # FIXME: Remove this shim once Genesis uses src_keyed_cache_observations.
+        warnings.warn(
+            "Kernel.src_ll_cache_observations is deprecated; use src_keyed_cache_observations.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        return self.src_keyed_cache_observations
+
+    @property
     def materialized_kernels(self) -> dict[CompiledKernelKeyType, KernelCxx]:
         """Return compiled kernels for legacy Genesis integrations."""
         # FIXME: Remove this shim once Genesis uses _materialized_kernels.
