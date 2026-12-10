@@ -2,6 +2,7 @@
 
 from typing import TYPE_CHECKING, Any
 
+from quadrants.lang._final.final_dataclass_fields import subtree_has_final_fields
 from quadrants.lang._kernel_specialization_mapper_hotpath import (
     _build_argument_mem_spec_sig,
 )
@@ -40,7 +41,7 @@ def update_kernel_dataclass_metadata(
         schema = arg_meta.annotation
         if is_runtime_dataclass_schema(schema):
             has_deferred_error |= schema._qd_has_deferred_errors
-            unstable |= schema._qd_needs_member_check
+            unstable |= subtree_has_final_fields(schema)
     kernel._current_launch.has_deferred_errors = has_deferred_error
     kernel._current_launch.runtime_template_slot_locations = [
         i

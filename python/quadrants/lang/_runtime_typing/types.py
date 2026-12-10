@@ -1,7 +1,6 @@
 """Types shared by runtime dataclass processing."""
 
 import dataclasses
-from collections.abc import Callable
 from types import SimpleNamespace
 from typing import (
     Any,
@@ -38,8 +37,6 @@ class RuntimeDataclassSchema(DataclassInstance, Protocol):
 
     # Original dataclass class described by this generated schema.
     _qd_underlying_dataclass: ClassVar[type[DataclassInstance]]
-    # Inferred member types need checking before reuse; a frozen dataclass can still contain mutable members.
-    _qd_needs_member_check: ClassVar[bool]
     # This schema or a nested schema contains errors raised only if compilation uses the affected members.
     _qd_has_deferred_errors: ClassVar[bool]
     # Original class identity and ordered member type signatures, used to select a compiled kernel.
@@ -59,7 +56,6 @@ def is_runtime_dataclass_schema(py_obj: object) -> TypeGuard[type[RuntimeDatacla
 def create_dataclass_schema(
     dataclass_type: type[DataclassInstance],
     fields: dict[str, dataclasses.Field[Any]],
-    needs_member_check: bool,
     has_deferred_error: bool,
 ) -> type[RuntimeDataclassSchema]:
     """Create a schema class from inferred fields and cache-reuse flags."""
@@ -80,7 +76,6 @@ def create_dataclass_schema(
                 ),
                 "__hash__": dataclass_type.__hash__,
                 "_qd_underlying_dataclass": dataclass_type,
-                "_qd_needs_member_check": needs_member_check,
                 "_qd_has_deferred_errors": has_deferred_error,
                 "_qd_type_signature": (
                     id(dataclass_type),
@@ -148,36 +143,6 @@ class DeferredMemberError(NamedTuple):
             module, qualname = self.member_type.runtime_type_names
             message += f" (runtime type: {module}.{qualname})"
         raise self.member_type.error_type(message)
-
-
-class SchemaNeedingMemberChecks:
-    """Store member names and types, never child objects that could retain the owning dataclass."""
-
-    __slots__ = ("schema", "member_guards")
-
-    def __init__(
-        self,
-        schema: "type[RuntimeDataclassSchema]",
-        member_guards: "list[tuple[str, InferredMemberType | DeferredMemberType]]",
-    ) -> None:
-        """Store the member checks selected during runtime type inference."""
-        self.schema = schema
-        self.member_guards = member_guards
-
-    def do_member_check(
-        self,
-        dataclass_instance: "DataclassInstance",
-        path: str,
-        ancestor_ids: frozenset[int],
-        infer_member_type: "Callable[[Any, str, frozenset[int]], tuple[InferredMemberType | DeferredMemberType, bool]]",
-    ) -> bool:
-        """Check whether the current member types still match the cached schema."""
-        for name, member_type in self.member_guards:
-            child = getattr(dataclass_instance, name)
-            current_member_type, _ = infer_member_type(child, f"{path}.{name}", ancestor_ids)
-            if current_member_type is not member_type:
-                return False
-        return True
 
 
 class RuntimeDataclassMemorySpecializationSignature(tuple[Any, ...]):

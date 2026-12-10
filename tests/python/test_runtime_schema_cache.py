@@ -9,7 +9,6 @@ import quadrants as qd
 from quadrants.lang._runtime_typing import dataclass_schemas, specialization_signatures
 from quadrants.lang._runtime_typing.dataclass_schemas import (
     cached_infer_dataclass_schema,
-    infer_member_type,
 )
 
 from tests.helpers import test_utils
@@ -108,7 +107,6 @@ def test_supported_frozen_dataclass_members_reuse_schema(member_kind: str) -> No
 
     state = State(_create_member_for_schema_reuse_test(member_kind))
     schema = cached_infer_dataclass_schema(state, "state")
-    assert not schema._qd_needs_member_check
     assert cached_infer_dataclass_schema(state, "state") is schema
 
 
@@ -138,7 +136,6 @@ def test_frozen_dataclass_reuses_schema_without_member_checks(member_kind: str) 
 
     state = State(_create_member_for_schema_reuse_test(member_kind))
     schema = cached_infer_dataclass_schema(state, "state")
-    assert not schema._qd_needs_member_check
     assert cached_infer_dataclass_schema(state, "state") is schema
 
 
@@ -157,11 +154,8 @@ def test_array_members_do_not_need_schema_checks(backend: str) -> None:
         array = torch.zeros(4)
     else:
         array = np.zeros(4, dtype=np.float32)
-    _, needs_member_check = infer_member_type(array, "state.array", frozenset())
-    assert not needs_member_check
     state = State(array, None)
     schema = cached_infer_dataclass_schema(state, "state")
-    assert not schema._qd_needs_member_check
     array[:] = 7
     assert cached_infer_dataclass_schema(state, "state") is schema
 

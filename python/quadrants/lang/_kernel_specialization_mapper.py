@@ -3,6 +3,7 @@ from typing import TYPE_CHECKING, Any, TypeAlias
 from weakref import ReferenceType, WeakKeyDictionary
 
 from quadrants.lang import impl
+from quadrants.lang._final.final_dataclass_fields import subtree_has_final_fields
 from quadrants.lang._runtime_typing.specialization_signatures import (
     build_nested_dataclass_mem_spec_sigs,
     update_kernel_dataclass_metadata,
@@ -207,7 +208,7 @@ class KernelSpecializationMapper:
         )
         # Reuse nested schemas only when their member types need no checks between launches.
         cache_disabled |= any(
-            schema._qd_needs_member_check for _, _, schema in outer_dataclass_schemas_in_data_oriented_args
+            subtree_has_final_fields(schema) for _, _, schema in outer_dataclass_schemas_in_data_oriented_args
         )
         if self.is_kernel:
             assert kernel is not None

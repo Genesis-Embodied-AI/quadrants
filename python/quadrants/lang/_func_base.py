@@ -642,7 +642,7 @@ class FuncBase:
             expected_type = needed_arg_type._qd_underlying_dataclass
             assert provided_arg_type is expected_type
             idx = 0
-            if not needed_arg_type._qd_needs_member_check:
+            if not subtree_has_final_fields(needed_arg_type):
                 # PERF: Frozen-dataclass fast path. Uses the pre-computed field plan (which fields are active for this
                 # kernel) and the per-instance unwrapped-value cache (which eliminates getattr + _unwrap per field).
                 # Together these reduce per-launch cost from O(all_fields) with getattr/unwrap to O(active_fields) with
