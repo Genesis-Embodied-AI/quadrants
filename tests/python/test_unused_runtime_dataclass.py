@@ -521,5 +521,5 @@ def test_custom_tensor_subclass_member_is_rejected(frozen: bool) -> None:
 
     state = State(CustomTensor(qd.ndarray(qd.f32, shape=1)), 7)
     assert read_value(state) == 7
-    with pytest.raises(qd.QuadrantsRuntimeTypeError, match=r"state\.array.*Custom qd.Tensor subclasses"):
+    with pytest.raises(qd.QuadrantsRuntimeTypeError, match=r"state\.array.*unsupported runtime type CustomTensor"):
         read_array(state)

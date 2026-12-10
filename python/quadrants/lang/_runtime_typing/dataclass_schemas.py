@@ -157,18 +157,7 @@ def infer_member_type(
     indicates whether the member must be rechecked before reusing its containing dataclass's schema.
     """
     # FIXME: Generalize runtime type inference to all kernel arguments, not just dataclass members.
-    if isinstance(py_obj, Tensor):
-        if type(py_obj) not in _TENSOR_WRAPPER_TYPES:
-            return (
-                create_deferred_member_type_for_invalid_dataclass_member(
-                    QuadrantsRuntimeTypeError,
-                    "Custom qd.Tensor subclasses are unsupported as Python dataclass members. "
-                    "Use a built-in Tensor wrapper instead.",
-                    py_obj,
-                ),
-                False,
-            )
-
+    if type(py_obj) in _TENSOR_WRAPPER_TYPES:
         member_type, _ = infer_member_type(
             py_obj._unwrap(),
             path,
