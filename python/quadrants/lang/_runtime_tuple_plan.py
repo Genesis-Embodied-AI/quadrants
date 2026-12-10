@@ -47,6 +47,11 @@ class TuplePlan:
         del self._seen, self._visiting
 
     def _describe(self, value: Any, path: tuple[str | int, ...], runtime_scalar: bool = False) -> tuple:
+        if runtime_scalar and isinstance(value, Tuple):
+            raise QuadrantsRuntimeTypeError(
+                f"Tuple member {self.name}{path}: qd.Tuple inside a dataclass field is unsupported"
+            )
+
         if isinstance(value, tuple):
             raise QuadrantsRuntimeTypeError(f"Tuple member {self.name}{path}: use qd.Tuple(*value), not a Python tuple")
 

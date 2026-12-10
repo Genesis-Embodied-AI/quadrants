@@ -172,6 +172,14 @@ def infer_member_type(
 
         return member_type, False
 
+    if isinstance(py_obj, Tuple):
+        return (
+            create_deferred_member_type_for_invalid_dataclass_member(
+                QuadrantsRuntimeTypeError, "qd.Tuple inside a dataclass field is unsupported", py_obj
+            ),
+            False,
+        )
+
     if hasattr(type(py_obj), "__dataclass_fields__"):
         schema = cached_infer_dataclass_schema(
             py_obj, path, ancestor_ids, non_frozen_ancestor_path, final_value_mem_spec_sig_by_value_id
