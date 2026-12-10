@@ -55,7 +55,7 @@ class TuplePlan:
                 raise ValueError("Floats not allowed as templated types.")
             return (
                 "constant",
-                get_final_value_spec_sig(value, spec_sig_target=SpecSigTarget.MEMORY),
+                self._constant_key(value),
             )
         if isinstance(value, (str, bytes)):
             return ("constant", type(value), value)

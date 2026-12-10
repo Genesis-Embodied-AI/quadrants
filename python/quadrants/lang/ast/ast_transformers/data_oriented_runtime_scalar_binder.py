@@ -136,7 +136,7 @@ def bind_data_oriented_runtime_scalars(func_ctx: FuncCompilePassContext, scalar_
             dtype, kind = runtime.default_fp, "f"
         else:
             continue
-        flat_name = f"__qd_doprim_{arg_idx}__{'__'.join(attr_chain)}"
+        flat_name = f"__qd_doprim_{arg_idx}__{'__'.join(map(str, attr_chain))}"
         # Add only members marked used during discovery, avoiding MAX_ARG_NUM for large containers.
         if not pruning.enforcing or not pruning.is_used(func_id, flat_name):
             # Discovery reads the Python scalar, while enforcement reads an Expr. Reject static reads so the two passes

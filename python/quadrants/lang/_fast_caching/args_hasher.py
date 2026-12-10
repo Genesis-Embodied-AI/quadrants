@@ -75,7 +75,6 @@ _FAIL_FASTCACHE = _FailFastcache()
 
 
 class FastcacheSkip(enum.Enum):
-    RUNTIME_TUPLE = "runtime_tuple"
     """Why fastcache does not apply to this call."""
 
     FIELD_VIA_TENSOR = "field_via_tensor"
@@ -344,6 +343,14 @@ def build_argument_disk_spec_sig(
         _tensor_wrapper._any_tensor_constructed and type(obj) in _TENSOR_WRAPPER_TYPES
     ):  # pyright: ignore[reportOptionalMemberAccess]
         obj = obj._unwrap()  # pyright: ignore[reportAttributeAccessIssue]
+    if arg_meta is not None and hasattr(arg_meta.annotation, "_qd_tuple_plan"):
+        # Import lazily because tuple inference also uses argument hashing.
+        from .tuple_hasher import (
+            build_tuple_disk_spec_sig,  # pylint: disable=import-outside-toplevel
+        )
+
+        return build_tuple_disk_spec_sig(obj, arg_meta.name, raise_on_templated_floats)
+
     arg_type = type(obj)
     _layout = getattr(obj, "_qd_layout", None)
     _layout_tag = "" if _layout is None else f"-L{_layout!r}"
@@ -492,9 +499,6 @@ def build_arguments_disk_spec_sig(
     launch_arg_schema_by_index_and_path = {
         (str(index), *path): schema for index, path, schema in outer_dataclass_schemas_in_data_oriented_args
     }
-    if any(meta is not None and hasattr(meta.annotation, "_qd_tuple_plan") for meta in arg_metas):
-        return FastcacheSkip.RUNTIME_TUPLE
-
     arg_disk_spec_sigs = [repr(get_container_alias_key(args))]
     if len(args) != len(arg_metas):
         raise RuntimeError(

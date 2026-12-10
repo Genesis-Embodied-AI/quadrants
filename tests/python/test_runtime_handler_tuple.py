@@ -165,7 +165,7 @@ def test_runtime_handler_tuple_mutation_and_specialization():
     assert len(run._primal._materialized_kernels) == count + 2
     run((), output)
     assert output[0] == 1
-    assert run._primal._current_launch.fast_checksum is None
+    assert run._primal._current_launch.fast_checksum is not None
 
 
 @test_utils.test()
