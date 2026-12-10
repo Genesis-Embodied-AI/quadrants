@@ -36,6 +36,10 @@ def _create_member_for_schema_reuse_test(member_kind: str) -> object:
     class UnsafeHash:
         value: object
 
+    @dataclass(frozen=True)
+    class FinalChild:
+        value: typing.Final[int]
+
     match member_kind:
         case "none":
             return None
@@ -73,6 +77,9 @@ def _create_member_for_schema_reuse_test(member_kind: str) -> object:
         case "unsafe_hash_dataclass":
             return UnsafeHash(1)
 
+        case "final_dataclass":
+            return FinalChild(1)
+
         case "unsupported_list":
             return []
 
@@ -94,11 +101,12 @@ def _create_member_for_schema_reuse_test(member_kind: str) -> object:
         "buffer_view",
         "frozen_dataclass",
         "unsafe_hash_dataclass",
+        "final_dataclass",
         "unsupported_list",
     ],
 )
 @test_utils.test(arch=qd.cpu)
-def test_supported_frozen_dataclass_members_reuse_schema(member_kind: str) -> None:
+def test_supported_frozen_dataclass_members_reuse_schema(member_kind: str, monkeypatch: pytest.MonkeyPatch) -> None:
     """Check that supported members and unused unsupported values permit frozen dataclass schema reuse."""
 
     @dataclass(frozen=True)
@@ -106,8 +114,12 @@ def test_supported_frozen_dataclass_members_reuse_schema(member_kind: str) -> No
         value: object
 
     state = State(_create_member_for_schema_reuse_test(member_kind))
+    infer_members = Mock(wraps=dataclass_schemas._infer_dataclass_runtime_member_types)
+    monkeypatch.setattr(dataclass_schemas, "_infer_dataclass_runtime_member_types", infer_members)
     schema = cached_infer_dataclass_schema(state, "state")
+    infer_members.reset_mock()
     assert cached_infer_dataclass_schema(state, "state") is schema
+    infer_members.assert_not_called()
 
 
 @pytest.mark.parametrize("member_kind", ["tensor", "buffer_view"])

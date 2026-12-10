@@ -3,7 +3,6 @@ from typing import TYPE_CHECKING, Any, TypeAlias
 from weakref import ReferenceType, WeakKeyDictionary
 
 from quadrants.lang import impl
-from quadrants.lang._final.final_dataclass_fields import subtree_has_final_fields
 from quadrants.lang._runtime_typing.specialization_signatures import (
     build_nested_dataclass_mem_spec_sigs,
     update_kernel_dataclass_metadata,
@@ -22,7 +21,6 @@ from ._kernel_specialization_mapper_hotpath import (
     _build_argument_mem_spec_sig,
     _primitive_types,
     _struct_nd_paths_for,
-    annotation_has_final_subtree,
 )
 from ._kernel_types import ArgsHash, KernelSpecializationLaunchContext
 from ._optional_annotation import OPTIONAL_ABSENT
@@ -81,7 +79,6 @@ class KernelSpecializationMapper:
             tuple[tuple[int, MemSpecSig], KernelSpecializationLaunchContext, list[ReferenceType]],
         ] = {}
         self._prog_weakref: ReferenceType[Program] | None = None
-        self._args_have_final_fields: bool | None = None
         self.mapper_current_launch: KernelSpecializationLaunchContext
 
     def _build_argument_mem_spec_sigs(
@@ -166,7 +163,8 @@ class KernelSpecializationMapper:
         if nd_ids:
             args_hash = args_hash + tuple(nd_ids)
         cached_entry = self._mapping_cache.get(args_hash)
-        if cached_entry is not None:
+        # A strict call can reuse only an entry that has passed strict floating-point validation.
+        if cached_entry is not None and (not raise_on_templated_floats or cached_entry[1].raise_on_templated_floats):
             result, mapper_current_launch, _ = cached_entry
             self.mapper_current_launch = mapper_current_launch
             if self.is_kernel:
@@ -183,19 +181,11 @@ class KernelSpecializationMapper:
 
         arg_metas = self._declared_arg_metas
         runtime_template_slot_locations = self._declared_template_slot_locations
-        cache_disabled = self._args_have_final_fields
         if self.is_kernel:
             assert kernel is not None
-            final_value_mem_spec_sig_by_value_id, cache_disabled = update_kernel_dataclass_metadata(kernel, args)
+            final_value_mem_spec_sig_by_value_id = update_kernel_dataclass_metadata(kernel, args)
             arg_metas = kernel._current_launch.runtime_arg_metas
             runtime_template_slot_locations = kernel._current_launch.runtime_template_slot_locations
-
-        # Final values need validation on every launch; a cache hit would skip it.
-        if cache_disabled is None:
-            args_have_final_fields = any(annotation_has_final_subtree(arg_meta.annotation) for arg_meta in arg_metas)
-            if arg_metas is self._declared_arg_metas:
-                self._args_have_final_fields = args_have_final_fields
-            cache_disabled = args_have_final_fields
 
         nested_signatures, outer_dataclass_schemas_in_data_oriented_args, has_deferred_errors = (
             build_nested_dataclass_mem_spec_sigs(
@@ -205,10 +195,6 @@ class KernelSpecializationMapper:
                 runtime_template_slot_locations,
                 final_value_mem_spec_sig_by_value_id,
             )
-        )
-        # Reuse nested schemas only when their member types need no checks between launches.
-        cache_disabled |= any(
-            subtree_has_final_fields(schema) for _, _, schema in outer_dataclass_schemas_in_data_oriented_args
         )
         if self.is_kernel:
             assert kernel is not None
@@ -220,7 +206,7 @@ class KernelSpecializationMapper:
         self.mapper_current_launch = mapper_current_launch = KernelSpecializationLaunchContext(
             arg_metas,
             runtime_template_slot_locations,
-            cache_disabled,
+            raise_on_templated_floats,
             has_deferred_errors,
             outer_dataclass_schemas_in_data_oriented_args,
         )
@@ -234,26 +220,23 @@ class KernelSpecializationMapper:
         except KeyError:
             specialization_id = self.mapping[specialization_signature] = len(self.mapping)
 
-        # Skip the store too when disabled, so the read above always misses and every launch revalidates.
-        if not cache_disabled:
+        def _evict_callback(ref: ReferenceType) -> None:
+            """Remove the cache entry when a tracked argument is destroyed."""
+            self._mapping_cache.pop(args_hash, None)
 
-            def _evict_callback(ref: ReferenceType) -> None:
-                """Remove the cache entry when a tracked argument is destroyed."""
-                self._mapping_cache.pop(args_hash, None)
-
-            try:
-                # Note that it is necessary to handle primitive types separately because it does not make sense to use
-                # these arguments to track the lifetime of the corresponding cache entry and taking weakref of primitive
-                # types if forbidden anyway.
-                argument_weak_refs = [
-                    ReferenceType(arg, _evict_callback) for arg in args if type(arg) not in _primitive_types
-                ]
-                self._mapping_cache[args_hash] = (
-                    (specialization_id, specialization_signature),
-                    mapper_current_launch,
-                    argument_weak_refs,
-                )
-            except TypeError as e:
-                _warnings.warn_uncacheable_weakref(e)
+        try:
+            # Note that it is necessary to handle primitive types separately because it does not make sense to use
+            # these arguments to track the lifetime of the corresponding cache entry and taking weakref of primitive
+            # types if forbidden anyway.
+            argument_weak_refs = [
+                ReferenceType(arg, _evict_callback) for arg in args if type(arg) not in _primitive_types
+            ]
+            self._mapping_cache[args_hash] = (
+                (specialization_id, specialization_signature),
+                mapper_current_launch,
+                argument_weak_refs,
+            )
+        except TypeError as e:
+            _warnings.warn_uncacheable_weakref(e)
 
         return (specialization_id, specialization_signature)

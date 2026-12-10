@@ -5,6 +5,7 @@ import sys
 import types
 import typing
 from dataclasses import dataclass
+from unittest.mock import Mock
 
 import numpy as np
 import pytest
@@ -412,12 +413,10 @@ def test_reinit_with_float_restriction_rejects_previously_accepted_dataclass_arg
 
     cfg = Cfg(dt=0.5, n=3)
 
-    # First launch with the option OFF: compiles fine. A Final-bearing config is deliberately never cached, so the
-    # instance carries no ``_qd_mem_spec_sig`` to short-circuit (and thus bypass a guard) on later launches.
+    # Cache the permissive signature before checking the same object under strict settings.
     qd.init(arch=getattr(qd, arch_name))
     run(cfg)
-    # Final-bearing config is never cached; every launch recomputes+revalidates
-    assert not hasattr(cfg, "_qd_mem_spec_sig")
+    assert hasattr(cfg, "_qd_mem_spec_sig")
 
     # Re-initialise with the option ON and reuse the SAME instance: the recompute must re-run the guard.
     qd.init(arch=getattr(qd, arch_name), raise_on_templated_floats=True)
@@ -786,7 +785,7 @@ def test_final_subtree_has_final_fields_predicate():
     assert not shf(PlainLeaf)
     assert shf(DirectFinal)
     assert shf(Inner)
-    assert shf(OuterViaInner), "a Final leaf nested under a Final-free ancestor must still disable the ancestor's cache"
+    assert shf(OuterViaInner)
     assert not shf(OuterPlain)
 
 
@@ -803,39 +802,81 @@ def test_final_enum_accepts_declared_alias() -> None:
     )
 
 
-@test_utils.test()
-def test_final_arguments_bypass_cache_keyed_by_argument_id_tuple() -> None:
-    """Check that arguments containing Final fields bypass the cache keyed by the tuple of argument IDs, while
-    arguments without Final fields populate it. This test does not check the schema caches.
-    """
-    import enum
-    from typing import Final
+@pytest.mark.parametrize("location", ["direct", "dataclass", "data_oriented"])
+@test_utils.test(arch=qd.cpu, raise_on_templated_floats=True)
+def test_final_arguments_reuse_cache_keyed_by_argument_id_tuple(location: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Check that Final-bearing arguments reuse their argument-ID cache entry and retain live array contents.
 
+    New frozen instances with different Final values still select different compiled kernels. Repeated calls also
+    reuse the mapper cache with strict floating-point checks enabled.
+    """
+
+    @dataclass(frozen=True)
+    class Config:
+        bias: typing.Final[int]
+        values: object
+
+    @dataclass(frozen=True)
+    class Parent:
+        config: Config
+
+    @qd.data_oriented
+    class Container:
+        def __init__(self, config: Config) -> None:
+            self.config = config
+
+    @qd.kernel
+    def read(arg: qd.Template if location == "data_oriented" else qd.RuntimeTyped) -> qd.i32:
+        if qd.static(location == "direct"):
+            return arg.bias + arg.values[0]
+        else:
+            return arg.config.bias + arg.config.values[0]
+
+    values = qd.ndarray(qd.i32, 1)
+    arguments = []
+    for bias in (3, 7):
+        config = Config(bias, values)
+        arguments.append(
+            config if location == "direct" else Parent(config) if location == "dataclass" else Container(config)
+        )
+    for arg, bias in zip(arguments, (3, 7)):
+        values[0] = 1
+        assert read(arg) == bias + 1
+        mapper = read._primal._mapper
+        assert mapper._mapping_cache
+        with monkeypatch.context() as patch:
+            patch.setattr(
+                mapper,
+                "_build_argument_mem_spec_sigs",
+                Mock(side_effect=AssertionError("Repeated frozen arguments must reuse the mapper entry")),
+            )
+            values[0] = 9
+            assert read(arg) == bias + 9
+    assert len(read._primal._materialized_kernels) == 2
+
+
+@pytest.mark.parametrize("nested", [False, True])
+@test_utils.test(arch=qd.cpu)
+def test_strict_float_check_bypasses_cached_final_signature(nested: bool) -> None:
+    """Check that strict mode rejects Final floats even after a permissive call caches the same arguments."""
     from quadrants.lang._kernel_specialization_mapper import KernelSpecializationMapper
     from quadrants.lang.kernel_arguments import ArgMetadata
 
     @dataclass(frozen=True)
-    class Plain:
-        a: int
-
-    plain_mapper = KernelSpecializationMapper([ArgMetadata(Plain, "p")], [])
-    p = Plain(a=1)
-    plain_mapper.build_kernel_mem_spec_sig(False, (p,))
-    plain_mapper.build_kernel_mem_spec_sig(False, (p,))
-    assert plain_mapper._mapping_cache, "a Final-free mapper must keep its instance-keyed (count, key) cache"
-
-    class Mode(enum.Enum):
-        A = 0
-        B = 1
+    class Config:
+        value: typing.Final[float]
 
     @dataclass(frozen=True)
-    class Cfg:
-        mode: Final[Mode]
+    class Parent:
+        config: Config
 
-    final_mapper = KernelSpecializationMapper([ArgMetadata(Cfg, "cfg")], [])
-    cfg = Cfg(mode=Mode.A)
-    final_mapper.build_kernel_mem_spec_sig(False, (cfg,))  # clean enum accepted on the first launch
-    assert not final_mapper._mapping_cache, "a Final-bearing mapper must not populate the instance-keyed cache"
+    config = Config(0.5)
+    arg = Parent(config) if nested else config
+    mapper = KernelSpecializationMapper([ArgMetadata(type(arg), "arg")], [])
+    mapper.build_kernel_mem_spec_sig(False, (arg,))
+    assert mapper._mapping_cache
+    with pytest.raises(ValueError, match="Floats not allowed as templated types"):
+        mapper.build_kernel_mem_spec_sig(True, (arg,))
 
 
 @pytest.mark.parametrize(
