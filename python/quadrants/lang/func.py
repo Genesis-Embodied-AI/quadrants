@@ -7,6 +7,7 @@ from quadrants._lib.core.quadrants_python import (
     Function as FunctionCxx,
 )
 from quadrants._lib.core.quadrants_python import FunctionKey
+from quadrants._tuple import Tuple
 from quadrants.lang import impl, ops
 from quadrants.lang._runtime_typing.dataclass_schemas import (
     cached_infer_dataclass_schema,
@@ -128,9 +129,12 @@ class Func(FuncBase):
                     )
                 continue
             py_arg = py_arg_by_name[meta.name]
+            if isinstance(py_arg, tuple):
+                raise QuadrantsRuntimeTypeError(f"Argument {meta.name!r}: use qd.Tuple(*value), not a Python tuple")
+
             if is_dataclass_instance(py_arg):
                 runtime_annotation: Any = cached_infer_dataclass_schema(py_arg, meta.name)
-            elif isinstance(py_arg, tuple) and not self.is_real_function:
+            elif isinstance(py_arg, Tuple) and not self.is_real_function:
                 # The outer kernel already planned captures; inline calls only need the tuple itself.
                 runtime_annotation = template()
             elif meta.annotation_error is not None:

@@ -13,6 +13,7 @@ from quadrants._tensor import (
     _TENSOR_T_NDARRAY_MARKER,
 )
 from quadrants._tensor_wrapper import Tensor as _TensorClass
+from quadrants._tuple import Tuple
 from quadrants.lang import (
     _ndarray,
     any_array,
@@ -381,14 +382,14 @@ class FunctionDefTransformer:
             if id(obj) in ctx.kernel_compile_context.current_pass.bound_dataclass_ids:
                 return
 
-            if isinstance(obj, tuple) and not is_data_oriented(obj):
+            if isinstance(obj, Tuple) and not is_data_oriented(obj):
                 for index, child in enumerate(obj):
                     if isinstance(child, _TensorClass):
                         child = child._unwrap()
                     if isinstance(child, _ndarray.Ndarray):
                         _register_ndarray(child, arg_idx, (*path, index))
                     elif (
-                        isinstance(child, (tuple, BoundQuadrantsCallable))
+                        isinstance(child, (Tuple, BoundQuadrantsCallable))
                         or is_dataclass_instance(child)
                         or is_data_oriented(child)
                     ):
@@ -414,7 +415,7 @@ class FunctionDefTransformer:
                         attr_val = attr_val._unwrap()
                     if isinstance(attr_val, _ndarray.Ndarray):
                         _register_ndarray(attr_val, arg_idx, (*path, attr_name))
-                    elif is_dataclass_instance(attr_val) or is_data_oriented(attr_val) or isinstance(attr_val, tuple):
+                    elif is_dataclass_instance(attr_val) or is_data_oriented(attr_val) or isinstance(attr_val, Tuple):
                         attr_id = id(attr_val)
                         if attr_id in seen:
                             continue
@@ -474,7 +475,7 @@ class FunctionDefTransformer:
                 val = val._unwrap()
             if isinstance(val, _ndarray.Ndarray):
                 continue
-            if isinstance(val, tuple) or is_dataclass_instance(val):
+            if isinstance(val, Tuple) or is_dataclass_instance(val):
                 _walk_obj(val, i, (), {id(val)})
             elif hasattr(val, "__dict__"):
                 _walk_obj(val, i, (), {id(val)})

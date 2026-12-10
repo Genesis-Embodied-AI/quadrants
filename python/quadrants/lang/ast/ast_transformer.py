@@ -14,6 +14,7 @@ from typing import Any, Generator, Sequence, Type, TypeAlias
 import numpy as np
 
 from quadrants._lib import core as _qd_core
+from quadrants._tuple import Tuple
 from quadrants.lang import exception, expr, impl, matrix, mesh
 from quadrants.lang import ops as qd_ops
 from quadrants.lang._name_utils import create_flat_name
@@ -312,9 +313,9 @@ class ASTTransformer(Builder):
     def is_tuple(node):
         if isinstance(node, ast.Tuple):
             return True
-        if isinstance(node, ast.Index) and isinstance(node.value.ptr, tuple):
+        if isinstance(node, ast.Index) and isinstance(node.value.ptr, (tuple, Tuple)):
             return True
-        if isinstance(node.ptr, tuple):
+        if isinstance(node.ptr, (tuple, Tuple)):
             return True
         return False
 
@@ -813,7 +814,7 @@ class ASTTransformer(Builder):
 
                 node.ptr = getattr(tensor_ops, node.attr)
                 setattr(node, "caller", node.value.ptr)
-        elif dataclasses.is_dataclass(node.value.ptr):
+        elif dataclasses.is_dataclass(node.value.ptr) and not isinstance(node.value.ptr, Tuple):
             schema_entry = ctx.kernel_compile_context.current_pass.runtime_schema_by_id.get(id(node.value.ptr))
             assert schema_entry is not None
             schema, path = schema_entry

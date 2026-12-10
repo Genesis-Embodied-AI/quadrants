@@ -14,6 +14,7 @@ import numpy as np
 from quadrants import _warnings
 from quadrants._lib.core.quadrants_python import DataTypeCxx
 from quadrants._tensor_wrapper import _TENSOR_WRAPPER_TYPES, Tensor
+from quadrants._tuple import Tuple
 from quadrants.lang import impl
 from quadrants.lang._final.final_annotation import dataclass_field_is_final
 from quadrants.lang._final.final_dataclass_fields import (
@@ -407,20 +408,23 @@ def infer_kernel_dataclass_arg_types(
     """Replace kernel dataclass parameter annotations with schemas inferred from their arriving values."""
     resolved_arg_metas = []
     for arg_meta, py_obj in zip(arg_metas, py_objs):
-        if hasattr(type(py_obj), "__dataclass_fields__"):
+        if isinstance(py_obj, tuple):
+            raise QuadrantsRuntimeTypeError(f"Argument {arg_meta.name!r}: use qd.Tuple(*value), not a Python tuple")
+
+        if isinstance(py_obj, Tuple):
+            arg_meta = ArgMetadata(
+                create_tuple_annotation(py_obj, arg_meta.name, raise_on_templated_floats),
+                arg_meta.name,
+                arg_meta.default,
+                optional=arg_meta.optional,
+            )
+        elif hasattr(type(py_obj), "__dataclass_fields__"):
             arg_meta = ArgMetadata(
                 cached_infer_dataclass_schema(
                     py_obj,
                     arg_meta.name,
                     final_value_mem_spec_sig_by_value_id=final_value_mem_spec_sig_by_value_id,
                 ),
-                arg_meta.name,
-                arg_meta.default,
-                optional=arg_meta.optional,
-            )
-        elif isinstance(py_obj, tuple):
-            arg_meta = ArgMetadata(
-                create_tuple_annotation(py_obj, arg_meta.name, raise_on_templated_floats),
                 arg_meta.name,
                 arg_meta.default,
                 optional=arg_meta.optional,

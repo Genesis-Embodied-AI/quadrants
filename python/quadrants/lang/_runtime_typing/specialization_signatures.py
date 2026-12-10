@@ -58,7 +58,9 @@ def update_kernel_dataclass_metadata(
     for i in tuple_slots:
         if i not in kernel._current_launch.runtime_template_slot_locations:
             kernel._current_launch.runtime_template_slot_locations.append(i)
-    unstable |= bool(tuple_slots)
+    unstable |= any(
+        kernel._current_launch.runtime_arg_metas[i].annotation._qd_tuple_plan.needs_member_check for i in tuple_slots
+    )
     # A dataclass's member types can change without changing the identity of the outer object.
     return final_value_mem_spec_sig_by_value_id, unstable or None
 

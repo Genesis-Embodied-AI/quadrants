@@ -94,6 +94,7 @@ user_api[qd] = [
     "QuadrantsSyntaxError",
     "QuadrantsTypeError",
     "Template",
+    "Tuple",
     "Tensor",
     "MatrixTensor",
     "VectorTensor",
