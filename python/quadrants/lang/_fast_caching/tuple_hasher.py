@@ -1,5 +1,6 @@
 """Build process-independent signatures using the runtime tuple traversal."""
 
+import dataclasses
 from typing import Any
 
 from quadrants._tensor_wrapper import Tensor
@@ -7,11 +8,19 @@ from quadrants._tuple import Tuple
 from quadrants.lang._final.final_class_identity import UncacheableFinalValueError
 from quadrants.lang._kernel_types import SpecSigTarget
 from quadrants.lang._runtime_tuple_plan import TuplePlan
+from quadrants.lang._runtime_typing.types import (
+    RuntimeDataclassSchema,
+    is_runtime_dataclass_schema,
+)
 from quadrants.lang._wrap_inspect import get_source_info_and_src
 from quadrants.lang.kernel_arguments import ArgMetadata
 from quadrants.types.ndarray_type import NdarrayType
 
-from .args_hasher import _FailFastcache, build_argument_disk_spec_sig
+from .args_hasher import (
+    _FailFastcache,
+    build_argument_disk_spec_sig,
+    build_dataclass_disk_spec_sig,
+)
 from .function_hasher import hash_kernel
 
 
@@ -20,10 +29,10 @@ class _DiskTuplePlan(TuplePlan):
 
     _spec_sig_target = SpecSigTarget.DISK
 
-    def _describe(self, value: Any, path: tuple[str | int, ...], runtime_scalar: bool = False) -> tuple:
+    def _describe(self, value: Any, path: tuple[str | int, ...]) -> tuple:
         if isinstance(value, Tensor):
             value = value._unwrap()
-        key = super()._describe(value, path, runtime_scalar)
+        key = super()._describe(value, path)
         kind = key[0]
         if kind in ("field", "native"):
             raise UncacheableFinalValueError("Tuple captures contain a field or native compiler object")
@@ -49,10 +58,30 @@ class _DiskTuplePlan(TuplePlan):
             cls = key[1]
             return (kind, (cls.__module__, cls.__qualname__), *key[2:])
 
-        if kind == "scalar":
-            return (kind, str(key[1]))
-
         return key
+
+    def _build_dataclass_signature(
+        self, value: Any, schema: type[RuntimeDataclassSchema], path: tuple[str | int, ...]
+    ) -> tuple:
+        if self.raise_on_templated_floats:
+            # The memory builder enforces the Final-float policy throughout nested dataclasses.
+            super()._build_dataclass_signature(value, schema, path)
+        signature = build_dataclass_disk_spec_sig(self.raise_on_templated_floats, tuple(map(str, path)), value, schema)
+        if isinstance(signature, _FailFastcache):
+            raise UncacheableFinalValueError("Tuple dataclass cannot be disk cached")
+
+        return self._build_dataclass_type_key(schema), signature
+
+    def _build_dataclass_type_key(self, schema: type[RuntimeDataclassSchema]) -> tuple:
+        return (
+            schema.__module__,
+            schema.__qualname__,
+            tuple(
+                (field.name, self._build_dataclass_type_key(field.type))
+                for field in dataclasses.fields(schema)
+                if is_runtime_dataclass_schema(field.type)
+            ),
+        )
 
 
 def build_tuple_disk_spec_sig(value: Tuple, name: str, raise_on_templated_floats: bool) -> str | _FailFastcache:
