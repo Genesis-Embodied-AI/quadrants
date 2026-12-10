@@ -118,6 +118,7 @@ class Func(FuncBase):
                     raise QuadrantsRuntimeTypeError(
                         f"Omitted dataclass defaults are not supported in @qd.func. Pass {meta.name!r} explicitly."
                     )
+                # Defaults do not undergo runtime type inference, so raise any saved annotation error.
                 if meta.annotation_error is not None and meta.default is not Parameter.empty:
                     raise meta.annotation_error
 
