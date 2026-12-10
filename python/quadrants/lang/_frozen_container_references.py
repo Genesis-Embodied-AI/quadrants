@@ -169,3 +169,28 @@ def rebase_used_alias_paths(
         rewritten.add(replacement)
     used_paths.clear()
     used_paths.update(rewritten)
+
+
+def canonicalize_bound_member_paths(
+    args: tuple[Any, ...],
+    arg_metas: Sequence[ArgMetadata],
+    source_paths: set[str],
+    bindings: dict[tuple[int, str], Any],
+) -> None:
+    """Keep source container routes while mapping shared scalar leaves to their declared kernel input."""
+    args_by_name = {meta.name: arg for meta, arg in zip(arg_metas, args)}
+    canonical = set()
+    for flat in source_paths:
+        parts = flat.split("__qd_")
+        binding = None
+        if len(parts) > 2 and parts[1] in args_by_name:
+            owner = args_by_name[parts[1]]
+            for name in parts[2:]:
+                if not (is_dataclass_instance(owner) or is_data_oriented(owner)):
+                    binding = None
+                    break
+                binding = bindings.get((id(owner), name))
+                owner = getattr(owner, name)
+        canonical.add(binding.name if binding is not None else flat)
+    source_paths.clear()
+    source_paths.update(canonical)

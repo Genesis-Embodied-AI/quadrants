@@ -144,7 +144,7 @@ Note: assigning a sub-struct to a local variable and then passing it (`t = s.inn
 
 A `dataclasses.dataclass` may be either non-frozen (the default) or frozen (`@dataclass(frozen=True)`). Both work as kernel arguments, but **kernel launch is faster with `frozen=True`** (because it enables some optimizations that would otherwise not be possible). Recommend `frozen=True` unless you specifically need to rebind members after construction. Note that rebinding members after construction contradicts certain best practices; for example, it is typically incompatible with type linters such as pyright and mypy.
 
-**Important.** Once a dataclass or `@qd.data_oriented` object has been used in a kernel call, keep its references to nested dataclass and data-oriented objects fixed. For example, if `state.grid` holds a dataclass, assigning `state.grid = another_grid` between launches is unsupported and can give incorrect results. You can pass a different `state` instance on the next call, or update an ordinary runtime scalar such as `state.grid.n` on a mutable dataclass.
+**Important.** References to nested dataclass and data-oriented objects are frozen once a kernel uses those paths. For example, after a kernel reads `state.grid.n`, ordinary assignment of `state.grid = another_grid` raises an error. You can still replace an unused reference, pass a different `state` instance on the next call, or update an ordinary runtime scalar such as `state.grid.n` on a mutable dataclass.
 
 ### Frozen container references
 
@@ -152,7 +152,7 @@ References to containers on paths used by a kernel are frozen after that call. O
 
 A container here is a structured object, such as a Python dataclass or data-oriented instance, or a Python collection. Freezing a reference does not freeze the referenced object: after reading `owner.state.value`, `owner.state.value = 7` remains allowed, but replacing `owner.state` raises. Arrays, fields, and Quadrants structs retain their existing rules. Used lists, dictionaries, and sets are rejected, including inside tuples; unused collections are not rejected by these guards. A mutable owner of a used container reference must support weak references; slotted dataclasses can enable this with `weakref_slot=True`.
 
-## Container alias cache
+### Container alias cache
 
 To speed up repeated kernel calls, Quadrants caches which arguments share the same dataclass or data-oriented object, including objects nested inside those arguments. If you repeatedly create new containers to pass to kernels and keep many different argument combinations alive, the cache can fill up. Quadrants then reports a warning at reset or process exit. Your kernels still run correctly, but recomputing entries can slow down later calls. Where practical, create these containers during setup and reuse them across calls. You can raise the default limit of 1,024 entries with `qd.init(container_alias_cache_size=4096)`.
 

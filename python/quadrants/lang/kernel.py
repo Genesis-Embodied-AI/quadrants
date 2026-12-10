@@ -45,6 +45,7 @@ from quadrants.lang import impl, runtime_ops
 from quadrants.lang import kernel_checkpoint as _checkpoint_helpers
 from quadrants.lang._fast_caching import src_hasher
 from quadrants.lang._frozen_container_references import (
+    canonicalize_bound_member_paths,
     freeze_used_container_references,
     rebase_used_alias_paths,
 )
@@ -719,6 +720,12 @@ class Kernel(FuncBase):
                     # entry.
                     pruning.fold_struct_nd_paths(
                         self._struct_ndarray_launch_info_by_key.get(key, []), self._declared_arg_metas
+                    )
+                    canonicalize_bound_member_paths(
+                        py_args,
+                        self._declared_arg_metas,
+                        pruning.kernel_arg_chain_paths_by_func_id[Pruning.KERNEL_FUNC_ID],
+                        kernel_ctx.current_pass.binding_by_member,
                     )
                     pruning.fold_kernel_arg_chain_paths()
                     # Keep these maps empty for kernels without member inputs, avoiding per-key lookups at launch.

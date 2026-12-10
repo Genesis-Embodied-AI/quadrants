@@ -99,3 +99,36 @@ def test_freeze_used_tuple_reference() -> None:
     for _ in range(2):
         with pytest.raises(qd.QuadrantsRuntimeTypeError, match="Mutable Python collections"):
             read(mutable)
+
+
+@test_utils.test(arch=qd.cpu)
+def test_used_data_oriented_alias_with_array() -> None:
+    """Check that nested scalar and array inputs use the accessed alias while another alias remains replaceable."""
+
+    @qd.data_oriented(template_primitives=False)
+    class Child:
+        def __init__(self, value: int) -> None:
+            self.value = value
+            self.array = qd.ndarray(qd.i32, shape=1)
+            self.array[0] = value
+
+    @qd.data_oriented(template_primitives=False)
+    class Owner:
+        def __init__(self) -> None:
+            self.first = Child(3)
+            self.second = self.first
+
+    @qd.kernel
+    def read(owner: qd.Template) -> int:
+        return owner.second.value + owner.second.array[0]
+
+    owner = Owner()
+    assert read(owner) == 6
+    owner.first = Child(9)
+    owner.second.value = 4
+    assert read(owner) == 7
+    owner.second.array = qd.ndarray(qd.i32, shape=1)
+    owner.second.array[0] = 5
+    assert read(owner) == 9
+    with pytest.raises(qd.QuadrantsRuntimeTypeError, match="second.*frozen"):
+        owner.second = Child(12)
