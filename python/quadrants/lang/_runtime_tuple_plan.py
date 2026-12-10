@@ -91,7 +91,8 @@ class TuplePlan:
                 _build_argument_mem_spec_sig(False, value, template, self.name),
             )
         if dataclasses.is_dataclass(value) and not isinstance(value, Tuple):
-            self.dataclass_paths.append(path)
+            if not runtime_scalar:
+                self.dataclass_paths.append(path)
             schema = cached_infer_dataclass_schema(value, f"{self.name}{path}")
             self.needs_member_check |= schema._qd_needs_member_check or bool(final_field_names(type(value)))
         identity = id(value)
