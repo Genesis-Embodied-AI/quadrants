@@ -33,7 +33,7 @@ def _collect_container_ids_for_alias_detection(py_obj: Any) -> tuple[int, ...]:
     while pending:
         child = pending.pop()
         is_dataclass = is_dataclass_instance(child)
-        if not is_dataclass and not is_data_oriented(child) and not isinstance(child, (tuple, Tuple)):
+        if not is_dataclass and not is_data_oriented(child) and not isinstance(child, Tuple):
             continue
 
         identity = id(child)
@@ -42,7 +42,7 @@ def _collect_container_ids_for_alias_detection(py_obj: Any) -> tuple[int, ...]:
             continue
 
         seen_ids.add(identity)
-        if isinstance(child, (tuple, Tuple)) and not is_data_oriented(child):
+        if isinstance(child, Tuple) and not is_data_oriented(child):
             pending.extend(child)
         elif is_dataclass:
             pending.extend(getattr(child, field.name) for field in dataclasses.fields(child))

@@ -1,26 +1,16 @@
-"""Lower host-tuple iteration, callable objects, and starred captures before dataclass flattening."""
+"""Lower qd.Tuple iteration into a static loop."""
 
 import ast
 from collections.abc import Callable
 from typing import Any
 
 from quadrants._tuple import Tuple
-from quadrants.lang._quadrants_callable import BoundQuadrantsCallable, QuadrantsCallable
-from quadrants.lang.util import is_data_oriented
-
-
-def resolve_callable(func: Any) -> Any:
-    if is_data_oriented(func):
-        method = getattr(func, "__call__", None)
-        if isinstance(method, (QuadrantsCallable, BoundQuadrantsCallable)) and method._is_quadrants_function:
-            return method
-    return func
 
 
 def build_tuple_for(
     ctx: Any, node: ast.For, decorator: Any, build_stmt: Callable, build_static_for: Callable
 ) -> tuple[bool, bool]:
-    """Evaluate an ordinary iterable once, and use static-loop lowering when it is a host tuple.
+    """Evaluate an ordinary iterable once, and use static-loop lowering when it is a qd.Tuple.
 
     Return whether the iterable was evaluated and whether the complete loop was handled. Range, explicitly
     decorated loops, and conditional iterables continue through their existing specialized transformations.

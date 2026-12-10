@@ -44,7 +44,7 @@ class _DiskTuplePlan(TuplePlan):
             function_key = (source_info.filepath, source_info.start_lineno, hash_kernel(source_info))
             return (kind, function_key, *key[2:])
 
-        if kind in ("tuple", "dataclass", "object") or (kind == "constant" and isinstance(key[1], type)):
+        if kind in ("tuple", "dataclass") or (kind == "constant" and isinstance(key[1], type)):
             cls = key[1]
             return (kind, (cls.__module__, cls.__qualname__), *key[2:])
 
