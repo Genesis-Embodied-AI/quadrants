@@ -20,6 +20,7 @@ from quadrants.lang._final.final_dataclass_fields import (
     validate_final_field_and_cache_mem_spec_sig,
 )
 from quadrants.lang._ndarray import Ndarray
+from quadrants.lang._runtime_tuple import create_tuple_annotation
 from quadrants.lang._runtime_typing.deferred_errors import (
     create_deferred_member_type_for_invalid_dataclass_member,
 )
@@ -404,10 +405,6 @@ def infer_kernel_dataclass_arg_types(
     raise_on_templated_floats: bool = False,
 ) -> list[ArgMetadata]:
     """Replace kernel dataclass parameter annotations with schemas inferred from their arriving values."""
-    from quadrants.lang._runtime_tuple import (
-        create_tuple_annotation,  # pylint: disable=import-outside-toplevel
-    )
-
     resolved_arg_metas = []
     for arg_meta, py_obj in zip(arg_metas, py_objs):
         if hasattr(type(py_obj), "__dataclass_fields__"):

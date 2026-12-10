@@ -35,6 +35,8 @@ from quadrants.lang._name_utils import (
     dotted_argument_path_from_flat_name,
 )
 from quadrants.lang._optional_annotation import OPTIONAL_ABSENT
+from quadrants.lang._quadrants_callable import BoundQuadrantsCallable
+from quadrants.lang._runtime_tuple import bind_tuple_members
 from quadrants.lang._runtime_typing.types import (
     DeferredMemberError,
     DeferredMemberType,
@@ -108,7 +110,7 @@ class FunctionDefTransformer:
                 )
             if marker == _TENSOR_T_FIELD_MARKER:
                 # Field branch: behave exactly like a template arg.
-                return False, (py_value._unwrap() if isinstance(py_value, _TensorClass) else py_value)
+                return False, py_value._unwrap() if isinstance(py_value, _TensorClass) else py_value
             raise AssertionError(f"unknown qd.Tensor marker: {marker!r}")
         if annotation == annotations.template or isinstance(annotation, annotations.template):
             return False, py_value
@@ -227,7 +229,7 @@ class FunctionDefTransformer:
                     ctx,
                     flat_name,
                     field.type,
-                    (this_arg_mem_spec_sig[field_idx] if this_arg_mem_spec_sig is not None else None),
+                    this_arg_mem_spec_sig[field_idx] if this_arg_mem_spec_sig is not None else None,
                     child,
                 )
                 value = child
@@ -295,10 +297,6 @@ class FunctionDefTransformer:
             ctx.kernel_compile_context.current_pass.launch_infos_for_root_dataclasses_in_data_oriented.append(
                 (arg_idx, path, flat_name, schema)
             )
-        from quadrants.lang._runtime_tuple import (
-            bind_tuple_members,  # pylint: disable=import-outside-toplevel
-        )
-
         bind_tuple_members(ctx)
         FunctionDefTransformer._predeclare_struct_ndarrays(ctx)
         bind_data_oriented_runtime_scalars(ctx, scalar_members)
@@ -340,10 +338,6 @@ class FunctionDefTransformer:
         # Sharing it across the whole arg is safe because the ndarray set rooted at a node does not depend on the path
         # taken to reach it.
         def _walk_obj(obj, arg_idx, path, seen):
-            from quadrants.lang._quadrants_callable import (
-                BoundQuadrantsCallable,  # pylint: disable=C0415
-            )
-
             if isinstance(obj, BoundQuadrantsCallable):
                 _walk_obj(obj.instance, arg_idx, (*path, "instance"), seen)
                 return
@@ -678,8 +672,7 @@ class FunctionDefTransformer:
     @staticmethod
     def _is_checkpoint_with(stmt: ast.With) -> bool:
         """Syntactic check matching CheckpointTransformer: a ``with qd.checkpoint(...):`` block. Accepted as a
-        well-formed statement inside a graph_do_while body (the checkpoint itself enforces its own restrictions).
-        """
+        well-formed statement inside a graph_do_while body (the checkpoint itself enforces its own restrictions)."""
         if not isinstance(stmt, ast.With) or len(stmt.items) != 1:
             return False
         ctx = stmt.items[0].context_expr
@@ -709,8 +702,7 @@ class FunctionDefTransformer:
     @staticmethod
     def _is_graph_parallel_context_with(stmt: ast.stmt) -> bool:
         """Syntactic check matching GraphParallelTransformer.is_graph_parallel_context_call: a
-        ``with qd.graph.parallel_context():`` fork/join region (or the deprecated ``qd.graph_parallel_context()``).
-        """
+        ``with qd.graph.parallel_context():`` fork/join region (or the deprecated ``qd.graph_parallel_context()``)."""
         if not isinstance(stmt, ast.With) or len(stmt.items) != 1:
             return False
         ctx_expr = stmt.items[0].context_expr
@@ -721,8 +713,7 @@ class FunctionDefTransformer:
     @staticmethod
     def _is_parallel_section_with(stmt: ast.stmt) -> bool:
         """Syntactic check matching GraphParallelTransformer.is_parallel_section_call: a ``with qd.graph.parallel():``
-        section of a ``qd.graph.parallel_context()`` region (or the deprecated ``qd.graph_parallel()``).
-        """
+        section of a ``qd.graph.parallel_context()`` region (or the deprecated ``qd.graph_parallel()``)."""
         if not isinstance(stmt, ast.With) or len(stmt.items) != 1:
             return False
         ctx_expr = stmt.items[0].context_expr
