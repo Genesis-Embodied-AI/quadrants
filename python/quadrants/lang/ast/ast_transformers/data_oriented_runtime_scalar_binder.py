@@ -6,6 +6,8 @@ from typing import Any, NamedTuple
 from quadrants._lib import core as _qd_core
 from quadrants._tensor_wrapper import Tensor as _TensorClass
 from quadrants.lang import expr, impl
+from quadrants.lang._frozen_container_references import get_used_attribute_prefixes
+from quadrants.lang._name_utils import create_flat_name_from_parts
 from quadrants.lang.ast.ast_transformer_utils import (
     FuncCompilePassContext,
     MemberBinding,
@@ -39,6 +41,8 @@ def _collect_runtime_members_in_data_oriented(
     scalar_members: list[_ScalarMember],
     data_oriented_template_primitives: bool,
     dataclass_members: list[tuple[int, tuple[str, ...], Any]],
+    used_paths: set[str] | None,
+    arg_name: str,
 ) -> None:
     """Walk stored data-oriented attributes, collecting runtime scalars and stopping at dataclass roots."""
     obj_id = id(py_obj)
@@ -64,10 +68,16 @@ def _collect_runtime_members_in_data_oriented(
         if not data_oriented_template_primitives and attr_type in (bool, int, float):
             scalar_members.append(_ScalarMember(py_obj, attr_name, attr_val, arg_idx, (*path, attr_name)))
         elif is_dataclass_instance(attr_val):
+            flat_name = create_flat_name_from_parts([arg_name, *path, attr_name])
+            if used_paths is not None and flat_name not in used_paths:
+                continue
             if id(attr_val) not in seen_ids:
                 seen_ids.add(id(attr_val))
                 dataclass_members.append((arg_idx, (*path, attr_name), attr_val))
         elif is_data_oriented(attr_val):
+            flat_name = create_flat_name_from_parts([arg_name, *path, attr_name])
+            if used_paths is not None and flat_name not in used_paths:
+                continue
             _collect_runtime_members_in_data_oriented(
                 attr_val,
                 arg_idx,
@@ -76,13 +86,17 @@ def _collect_runtime_members_in_data_oriented(
                 scalar_members,
                 data_oriented_template_primitives,
                 dataclass_members,
+                used_paths,
+                arg_name,
             )
 
 
 def collect_runtime_members_from_data_oriented_args(
-    py_args: tuple[Any, ...], arg_metas: list[ArgMetadata]
+    py_args: tuple[Any, ...], arg_metas: list[ArgMetadata], used_paths: set[str] | None = None
 ) -> tuple[list[_ScalarMember], list[tuple[int, tuple[str, ...], Any]]]:
     """Return runtime scalars and dataclass roots found beneath data-oriented arguments."""
+    if used_paths is not None:
+        used_paths = get_used_attribute_prefixes(used_paths, arg_metas)
     owners: list[tuple[int, Any]] = []
     for i, arg_meta in enumerate(arg_metas):
         anno = arg_meta.annotation
@@ -100,7 +114,15 @@ def collect_runtime_members_from_data_oriented_args(
     dataclass_members: list[tuple[int, tuple[str, ...], Any]] = []
     for arg_idx, val in owners:
         _collect_runtime_members_in_data_oriented(
-            val, arg_idx, (), set(), scalar_members, uses_template_primitives(val), dataclass_members
+            val,
+            arg_idx,
+            (),
+            set(),
+            scalar_members,
+            uses_template_primitives(val),
+            dataclass_members,
+            used_paths,
+            arg_metas[arg_idx].name,
         )
     return scalar_members, dataclass_members
 

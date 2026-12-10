@@ -44,6 +44,11 @@ from quadrants.lang import impl, runtime_ops
 # construction to those free functions so this hot file doesn't accrete checkpoint-feature-specific blocks.
 from quadrants.lang import kernel_checkpoint as _checkpoint_helpers
 from quadrants.lang._fast_caching import src_hasher
+from quadrants.lang._frozen_container_references import (
+    canonicalize_bound_member_paths,
+    freeze_used_container_references,
+    rebase_used_alias_paths,
+)
 from quadrants.lang._kernel_specialization_mapper import KernelSpecializationMapper
 from quadrants.lang._kernel_specialization_mapper_hotpath import (
     chain_has_mutable_container,
@@ -716,6 +721,12 @@ class Kernel(FuncBase):
                     pruning.fold_struct_nd_paths(
                         self._struct_ndarray_launch_info_by_key.get(key, []), self._declared_arg_metas
                     )
+                    canonicalize_bound_member_paths(
+                        py_args,
+                        self._declared_arg_metas,
+                        pruning.kernel_arg_chain_paths_by_func_id[Pruning.KERNEL_FUNC_ID],
+                        kernel_ctx.current_pass.binding_by_member,
+                    )
                     pruning.fold_kernel_arg_chain_paths()
                     # Keep these maps empty for kernels without member inputs, avoiding per-key lookups at launch.
                     if kernel_ctx.current_pass.launch_infos_for_root_dataclasses_in_data_oriented:
@@ -729,6 +740,12 @@ class Kernel(FuncBase):
                     # Propagate used-sets across call edges to a fixpoint (order-independent) before
                     # collapsing flat names to their used prefixes below.
                     pruning.propagate_fixpoint()
+                    rebase_used_alias_paths(
+                        py_args,
+                        self._declared_arg_metas,
+                        pruning.used_vars_by_func_id[Pruning.KERNEL_FUNC_ID],
+                        pruning.kernel_arg_chain_paths_by_func_id[Pruning.KERNEL_FUNC_ID],
+                    )
                     for used_parameters in pruning.used_vars_by_func_id.values():
                         new_used_parameters = set()
                         for param in used_parameters:
@@ -1101,6 +1118,16 @@ class Kernel(FuncBase):
             raise type(e)(f"exception while trying to ensure compiled {self.func}:\n{e}") from e
         key = (self.func, instance_id, self.autodiff_mode)
         self.materialize(key=key, py_args=py_args, arg_mem_spec_sigs=arg_mem_spec_sigs)
+        mapping_entry = self._mapper._current_mapping_entry
+        if mapping_entry is None or not mapping_entry.references_frozen:
+            freeze_used_container_references(
+                py_args,
+                self._declared_arg_metas,
+                self._used_py_dataclass_parameters_by_key_enforcing[key],
+                self._runtime_scalar_launch_infos_by_compiled_kernel_key.get(key, ()),
+            )
+            if mapping_entry is not None:
+                mapping_entry.references_frozen = True
         return key
 
     # For small kernels (< 3us), the performance can be pretty sensitive to overhead in __call__

@@ -144,7 +144,13 @@ Note: assigning a sub-struct to a local variable and then passing it (`t = s.inn
 
 A `dataclasses.dataclass` may be either non-frozen (the default) or frozen (`@dataclass(frozen=True)`). Both work as kernel arguments, but **kernel launch is faster with `frozen=True`** (because it enables some optimizations that would otherwise not be possible). Recommend `frozen=True` unless you specifically need to rebind members after construction. Note that rebinding members after construction contradicts certain best practices; for example, it is typically incompatible with type linters such as pyright and mypy.
 
-**Important.** Once a dataclass or `@qd.data_oriented` object has been used in a kernel call, keep its references to nested dataclass and data-oriented objects fixed. For example, if `state.grid` holds a dataclass, assigning `state.grid = another_grid` between launches is unsupported and can give incorrect results. You can pass a different `state` instance on the next call, or update an ordinary runtime scalar such as `state.grid.n` on a mutable dataclass.
+**Important.** References to nested dataclass and data-oriented objects are frozen once a kernel uses those paths. For example, after a kernel reads `state.grid.n`, ordinary assignment of `state.grid = another_grid` raises an error. You can still replace an unused reference, pass a different `state` instance on the next call, or update an ordinary runtime scalar such as `state.grid.n` on a mutable dataclass.
+
+### Frozen container references
+
+References to containers on paths used by a kernel are frozen after that call. Ordinary assignment or deletion cannot replace or remove those references. Unused references remain replaceable, and a later kernel freezes them only if it uses them.
+
+A container here is a structured object, such as a Python dataclass or data-oriented instance, or a Python collection. Freezing a reference does not freeze the referenced object: after reading `owner.state.value`, `owner.state.value = 7` remains allowed, but replacing `owner.state` raises. Arrays, fields, and Quadrants structs retain their existing rules. Used lists, dictionaries, and sets are rejected, including inside tuples; unused collections are not rejected by these guards. A mutable owner of a used container reference must support weak references; slotted dataclasses can enable this with `weakref_slot=True`.
 
 ### Container alias cache
 

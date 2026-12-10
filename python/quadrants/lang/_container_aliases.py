@@ -49,10 +49,11 @@ def _collect_container_ids_for_alias_detection(py_obj: Any) -> tuple[int, ...]:
     return tuple(identities)
 
 
-def get_container_alias_key(py_args: Sequence[Any]) -> AliasKey:
+def get_container_alias_key(py_args: Sequence[Any], *, refresh: bool = False) -> AliasKey:
     """Describe sharing across arguments, reusing each container's cached graph.
 
-    Container references must remain fixed after first use. Weak keys release graphs when their owners die.
+    Refresh graphs before a new argument mapping: unused references may have changed since another kernel used them.
+    Weak keys release graphs when their owners die.
 
     See :func:`cached_get_container_alias_key` for example arguments and their resulting key.
     """
@@ -69,7 +70,7 @@ def get_container_alias_key(py_args: Sequence[Any]) -> AliasKey:
             result.append(())
             continue
 
-        identities = _graph_ids_by_instance.get(py_arg)
+        identities = None if refresh else _graph_ids_by_instance.get(py_arg)
         if identities is None:
             identities = _collect_container_ids_for_alias_detection(py_arg)
             try:
