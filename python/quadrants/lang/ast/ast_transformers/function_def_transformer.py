@@ -338,6 +338,12 @@ class FunctionDefTransformer:
         # Sharing it across the whole arg is safe because the ndarray set rooted at a node does not depend on the path
         # taken to reach it.
         def _walk_obj(obj, arg_idx, path, seen):
+            from quadrants.lang._quadrants_callable import BoundQuadrantsCallable  # pylint: disable=C0415
+
+            if isinstance(obj, BoundQuadrantsCallable):
+                _walk_obj(obj.instance, arg_idx, (*path, "instance"), seen)
+                return
+
             # Already handled by _bind_dataclass.
             if id(obj) in ctx.kernel_compile_context.current_pass.bound_dataclass_ids:
                 return
@@ -348,7 +354,11 @@ class FunctionDefTransformer:
                         child = child._unwrap()
                     if isinstance(child, _ndarray.Ndarray):
                         _register_ndarray(child, arg_idx, (*path, index))
-                    elif isinstance(child, tuple) or is_dataclass_instance(child) or is_data_oriented(child):
+                    elif (
+                        isinstance(child, (tuple, BoundQuadrantsCallable))
+                        or is_dataclass_instance(child)
+                        or is_data_oriented(child)
+                    ):
                         _walk_obj(child, arg_idx, (*path, index), seen)
                 return
 

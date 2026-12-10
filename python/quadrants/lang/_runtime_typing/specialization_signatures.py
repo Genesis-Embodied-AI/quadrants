@@ -69,17 +69,10 @@ def build_nested_dataclass_mem_spec_sigs(
     arg_metas: list[ArgMetadata],
     runtime_template_slot_locations: list[int],
     final_value_mem_spec_sig_by_value_id: FinalValueMemorySpecializationSignatureCache | None,
-) -> tuple[
-    tuple[tuple[int, tuple[str, ...], Any], ...],
-    "OuterDataclassSchemasInDataOrientedArgs",
-    bool,
-]:
+) -> tuple[tuple[tuple[int, tuple[str, ...], Any], ...], "OuterDataclassSchemasInDataOrientedArgs", bool]:
     """Return nested dataclass specialization signatures, their schemas, and whether any schema has deferred errors."""
     outer_dataclass_schemas_in_data_oriented_args = collect_dataclass_schemas_in_data_oriented_args(
-        py_args,
-        arg_metas,
-        runtime_template_slot_locations,
-        final_value_mem_spec_sig_by_value_id,
+        py_args, arg_metas, runtime_template_slot_locations, final_value_mem_spec_sig_by_value_id
     )
     has_deferred_errors = any(
         schema._qd_has_deferred_errors for _, _, schema in outer_dataclass_schemas_in_data_oriented_args
@@ -98,8 +91,4 @@ def build_nested_dataclass_mem_spec_sigs(
         )
         for index, path, schema in outer_dataclass_schemas_in_data_oriented_args
     )
-    return (
-        nested_signatures,
-        outer_dataclass_schemas_in_data_oriented_args,
-        has_deferred_errors,
-    )
+    return nested_signatures, outer_dataclass_schemas_in_data_oriented_args, has_deferred_errors

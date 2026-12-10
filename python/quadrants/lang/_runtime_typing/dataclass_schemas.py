@@ -127,10 +127,7 @@ def _cached_get_field_names_and_finality(
     )
     if field_names_and_final is None:
         field_names_and_final = tuple(
-            (
-                field.name,
-                dataclass_field_is_final(dataclass_type, field.name, field.type),
-            )
+            (field.name, dataclass_field_is_final(dataclass_type, field.name, field.type))
             for field in dataclasses.fields(dataclass_type)
         )
         has_final_fields = any(is_final for _, is_final in field_names_and_final)
@@ -175,11 +172,7 @@ def infer_member_type(
 
     if hasattr(type(py_obj), "__dataclass_fields__"):
         schema = cached_infer_dataclass_schema(
-            py_obj,
-            path,
-            ancestor_ids,
-            non_frozen_ancestor_path,
-            final_value_mem_spec_sig_by_value_id,
+            py_obj, path, ancestor_ids, non_frozen_ancestor_path, final_value_mem_spec_sig_by_value_id
         )
         return schema, schema._qd_needs_member_check
 
@@ -236,9 +229,7 @@ def infer_member_type(
 
     return (
         create_deferred_member_type_for_invalid_dataclass_member(
-            QuadrantsRuntimeTypeError,
-            f"unsupported runtime type {type(py_obj).__name__}",
-            py_obj,
+            QuadrantsRuntimeTypeError, f"unsupported runtime type {type(py_obj).__name__}", py_obj
         ),
         False,
     )
@@ -277,10 +268,7 @@ def _infer_dataclass_runtime_member_types(
             # Final fields need validation on each inference call, so their schemas cannot be reused unconditionally.
             needs_member_check = True
             member_type = validate_final_field_and_cache_mem_spec_sig(
-                member,
-                final_non_frozen_path,
-                name,
-                final_value_mem_spec_sig_by_value_id,
+                member, final_non_frozen_path, name, final_value_mem_spec_sig_by_value_id
             )
         else:
             member_non_frozen_ancestor_path = None
