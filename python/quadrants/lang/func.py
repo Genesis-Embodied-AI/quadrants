@@ -108,7 +108,7 @@ class Func(FuncBase):
         return ret
 
     def _infer_dataclass_runtime_arg_metas(self, py_args: Sequence[Any], keywords: dict[str, Any]) -> list[ArgMetadata]:
-        """Return runtime arg metas, given declared arg metas and incoming py_args."""
+        """Infer dataclass schemas and inline tuple metadata from arriving values."""
         runtime_arg_metas = list(self._declared_arg_metas)
         py_arg_by_name = {meta.name: py_arg for meta, py_arg in zip(runtime_arg_metas, py_args)}
         py_arg_by_name.update(keywords)
@@ -128,10 +128,10 @@ class Func(FuncBase):
                 continue
             py_arg = py_arg_by_name[meta.name]
             if is_dataclass_instance(py_arg):
-                schema = cached_infer_dataclass_schema(py_arg, meta.name)
+                runtime_annotation: Any = cached_infer_dataclass_schema(py_arg, meta.name)
             elif isinstance(py_arg, tuple) and not self.is_real_function:
                 # The outer kernel already planned captures; inline calls only need the tuple itself.
-                schema = template()
+                runtime_annotation = template()
             elif meta.annotation_error is not None:
                 raise meta.annotation_error
 
@@ -141,7 +141,7 @@ class Func(FuncBase):
                 )
             else:
                 continue
-            runtime_arg_metas[i] = ArgMetadata(schema, meta.name, meta.default, optional=meta.optional)
+            runtime_arg_metas[i] = ArgMetadata(runtime_annotation, meta.name, meta.default, optional=meta.optional)
         return runtime_arg_metas
 
     def func_call_rvalue(self, key: FunctionKey, args: tuple[Any, ...], runtime_arg_metas: list[ArgMetadata]) -> Any:
