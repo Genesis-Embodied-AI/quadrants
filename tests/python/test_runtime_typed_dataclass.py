@@ -497,3 +497,55 @@ def test_runtime_subclass_fields_visible_through_base_annotation() -> None:
         return read(state)
 
     assert run(Derived(2, 3.5, [1, 2])) == 5.5
+
+
+@pytest.mark.parametrize("in_data_oriented", [False, True])
+@pytest.mark.parametrize("value", [3, 2.5])
+@test_utils.test()
+def test_dataclass_scalar_presence_checks(in_data_oriented: bool, value: int | float) -> None:
+    """Check that direct and data-oriented-nested dataclasses support scalar presence checks in static scope.
+
+    Kernel and qd.func accesses handle None, a scalar, then None again. Both operand orders and both identity
+    operators select the same branches, including a chained presence comparison.
+    """
+
+    @dataclass
+    class State:
+        value: object
+
+    @qd.data_oriented
+    class Container:
+        def __init__(self, state: State) -> None:
+            self.state = state
+
+    @qd.func
+    def check(state: qd.RuntimeTyped):
+        result = 0
+        if qd.static(state.value is not None):
+            result += 1
+        if qd.static(None is not state.value):
+            result += 2
+        if qd.static(None is state.value is None):
+            result += 4
+        return result
+
+    @qd.kernel
+    def read(arg: qd.Template if in_data_oriented else qd.RuntimeTyped) -> qd.i32:
+        result = 0
+        if qd.static(in_data_oriented):
+            result = check(arg.state)
+            if qd.static(arg.state.value is None):
+                result += 8
+        else:
+            result = check(arg)
+            if qd.static(arg.value is None):
+                result += 8
+        return result
+
+    state = State(None)
+    arg = Container(state) if in_data_oriented else state
+    assert read(arg) == 12
+    state.value = value
+    assert read(arg) == 3
+    state.value = None
+    assert read(arg) == 12
