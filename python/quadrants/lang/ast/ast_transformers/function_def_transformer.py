@@ -192,7 +192,6 @@ class FunctionDefTransformer:
         argument_type: Any,
         this_arg_mem_spec_sig: tuple[Any, ...] | None,
         arg_value: Any = None,
-        reject_in_static_scope: bool = False,
     ) -> None:
         """Bind a dataclass and its nested members to compiler values."""
         pruning = ctx.kernel_compile_context.pruning
@@ -230,7 +229,6 @@ class FunctionDefTransformer:
                     field.type,
                     this_arg_mem_spec_sig[field_idx] if this_arg_mem_spec_sig is not None else None,
                     child,
-                    reject_in_static_scope,
                 )
                 value = child
             elif is_data_oriented(child):
@@ -248,8 +246,7 @@ class FunctionDefTransformer:
                 if needs_declaration_call:
                     decl_type_func, type_args = value
                     value = decl_type_func(*type_args)
-            is_scalar = id(field.type) in primitive_types.type_ids or isinstance(field.type, DataTypeCxx)
-            bindings[member_key] = MemberBinding(flat_name, field.type, value, reject_in_static_scope and is_scalar)
+            bindings[member_key] = MemberBinding(flat_name, field.type, value)
 
     @staticmethod
     def _transform_as_kernel(ctx: FuncCompilePassContext, node: ast.FunctionDef, args: ast.arguments) -> None:
@@ -294,9 +291,7 @@ class FunctionDefTransformer:
                 # Discovery also visits unused dataclasses, so skip binding here and reject only if accessed.
                 continue
             schema, _ = schema_entry
-            FunctionDefTransformer._bind_dataclass(
-                ctx, flat_name, schema, None, dataclass_instance, reject_in_static_scope=True
-            )
+            FunctionDefTransformer._bind_dataclass(ctx, flat_name, schema, None, dataclass_instance)
             ctx.kernel_compile_context.current_pass.launch_infos_for_root_dataclasses_in_data_oriented.append(
                 (arg_idx, path, flat_name, schema)
             )
