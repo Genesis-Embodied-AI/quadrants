@@ -538,4 +538,4 @@ This support is only available on `@qd.data_oriented` classes *without* the [`st
     - **Deleting an ndarray attribute** that was present on an `@qd.data_oriented` instance's first launch raises `AttributeError` on the next launch on that instance.
     - **Adding a new ndarray attribute after first launch** on a given `@qd.data_oriented` instance will cause incorrect undefined behavior.
 
-For ordered sequences of callable objects with captured dataclass data, see [tuples of handlers](handler_tuples.md).
+For ordered sequences of functions and captured dataclass data, see [qd.Tuple](handler_tuples.md).

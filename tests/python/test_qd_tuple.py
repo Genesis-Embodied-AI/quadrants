@@ -87,7 +87,7 @@ def test_tuple_functions_dataclasses_and_arrays() -> None:
         return state.values[0] * state.scale
 
     @qd.func
-    def forward(function, state):
+    def forward(function: qd.Template, state):
         return function(state)
 
     @qd.kernel

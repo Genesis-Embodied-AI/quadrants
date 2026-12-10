@@ -1,52 +1,48 @@
-# Tuples of handlers
+# Runtime-typed sequences with qd.Tuple
 
-A kernel can accept a Python tuple of handlers whose `__call__` methods are [`@qd.func`](sub_functions.md) functions. Quadrants discovers the functions and their captured data from the arriving objects. Python annotations such as `Protocol`, `Callable`, and `tuple[Handler, ...]` do not select the implementation.
-
-The example uses [`qd.Tensor`](tensor.md), a common wrapper for Quadrants ndarrays and fields.
+Use `qd.Tuple(a, b, ...)` to pass a fixed sequence of functions, dataclasses, scalars, or Quadrants arrays into a kernel. Each positional argument is one element. The arriving values determine their types; kernel and inline `qd.func` parameters may omit their annotations.
 
 ```python
-import dataclasses
+from dataclasses import dataclass
 import quadrants as qd
 
-@dataclasses.dataclass(frozen=True)
-class Data:
-    increments: qd.Tensor
+@dataclass(frozen=True)
+class State:
+    values: object
+    scale: float
 
 @qd.func
-def add(i: int, value: float, data: Data) -> float:
-    return value + data.increments[i]
-
-@qd.data_oriented
-class Bound:
-    def __init__(self, func, *data):
-        self.func = func
-        self.data = data
-
-    @qd.func
-    def __call__(self, i: int, value: float) -> float:
-        return self.func(i, value, *self.data)
+def evaluate(state):
+    return state.values[0] * state.scale
 
 @qd.kernel
-def apply(values: qd.Tensor, handlers: tuple):
-    for i in range(values.shape[0]):
-        value = values[i]
-        for handler in handlers:
-            value = handler(i, value)
-        values[i] = value
+def sum_groups(groups) -> qd.f32:
+    result = 0.0
+    for group in groups:
+        function, state = group
+        result += function(state)
+    return result
+
+values = qd.ndarray(qd.f32, shape=1)
+values[0] = 2.0
+groups = qd.Tuple(qd.Tuple(evaluate, State(values, 3.0)))
+assert sum_groups(groups) == 6.0
 ```
 
-Pass a tuple such as `(Bound(add, first_data), Bound(add, second_data))` to `apply`. The handler loop is unrolled: the compiler emits each handler body in order, while the outer element loop runs on the selected backend. An empty tuple applies no handlers. Nested tuple loops and tuples of bare `qd.func` functions are also supported. Ordinary range and field loops retain their existing behavior.
+Tuple loops are unrolled during compilation. Indexing must select an element at compile time. Python indexing, slicing, length, iteration, and unpacking are supported; slices return `qd.Tuple`. Empty and nested `qd.Tuple` values are supported. A tuple's elements cannot be replaced, but objects referenced by those elements may remain mutable.
 
-The tuple determines its argument handling at runtime, regardless of its kernel parameter annotation, including unrelated types, unions, or unresolved annotation strings. Dataclass and tuple parameters of kernels and inlined `qd.func` functions may omit their annotations entirely. Passing a tuple through `qd.func` also uses the arriving tuple regardless of its parameter annotation; no `qd.Template` annotation is needed. For Python type checking, you can still write annotations such as `tuple` or `tuple[Handler, ...]`. Parameter-annotation validation is deferred until the arriving value is known. Other kernel arguments still require a supported annotation. Inlined `qd.func` functions retain their existing support for unannotated scalar arguments. This does not change the annotation requirements for `qd.real_func`. This does not enable arbitrary Python objects or callbacks on the device: callable objects must expose a `qd.func __call__` method.
+## Migration from Python tuples
 
-## Captured values and changes between launches
+Ordinary Python tuples, including tuple subclasses, are rejected as explicit kernel and inline-function inputs. Use `qd.Tuple(*existing_values)` to convert a Python sequence. Nested sequences must also use `qd.Tuple`. `qd.Tuple((a, b))` contains one unsupported Python tuple; use `qd.Tuple(a, b)` instead.
 
-Captured data may contain tuples, Python dataclasses, data-oriented objects, Quadrants ndarrays, Fields, and `qd.Tensor` wrappers around those arrays or Fields. Ordinary scalar dataclass members are runtime arguments, using the same [runtime type inference](compound_types.md#runtime-member-types) as direct dataclass arguments. `Final` members remain compile-time constants. Data-oriented configuration members are compile-time constants by default: changing their values can select a different compiled version.
+Data-oriented objects are not supported inside `qd.Tuple`. This includes bound methods whose instance is data-oriented and data-oriented objects reached through nested captures. Pass bare `qd.func` functions and their dataclass arguments as separate tuple elements, as in the example. External NumPy/PyTorch arrays, lists, dictionaries, and opaque objects remain unsupported tuple captures; use Quadrants arrays or tensors.
 
-Changing tensor contents or an ordinary scalar dataclass value updates the next launch without requiring another compilation. Rebinding a tensor with the same element type, rank, and layout also reuses compiled code. Changing a selected function, handler order, tuple structure, captured runtime type, or compile-time constant selects a matching specialization. Equivalent fresh handler objects can reuse compiled code; object identity alone is not the specialization key. Sharing captured objects is tracked because it affects which kernel arguments can be shared.
+This restriction does not change Python's internal argument packet: `kernel(a, b)` still supplies two separate arguments. Existing multiple-return syntax and array-shape tuples are unaffected. Existing `qd.real_func` restrictions remain.
 
-You can reassign `Bound.func` or replace the captured `Bound.data` tuple between launches. Quadrants checks the captured structure on each launch, so this flexibility has Python dispatch cost proportional to the captured structure. Keep handler sequences small when launch overhead matters. Cycles and unsupported capture types produce an error identifying the capture path. Mutation during an active launch is not supported.
+## Reuse and caching
 
-## Caching and limitations
+Construct `qd.Tuple` once when possible. A stable tuple can reuse its inferred schema and specialization by identity, even after other tuples have been passed to the same kernel. Frozen dataclasses reuse the existing dataclass schema checks. A mutable descendant or a `Final` member requiring validation keeps its required checks. Changing array contents updates the next launch without changing the structural cache key.
 
-Compiled specializations are reused within the current runtime. Handler tuple arguments currently disable [offline caching](fastcache.md): the disk cache does not yet record enough information about the selected functions and where their captured values occur in the tuple. Other kernel arguments retain their existing caching behavior. Captured external NumPy/PyTorch arrays, arbitrary lists/dictionaries, and opaque application objects are not supported by this tuple path; use Quadrants tensors and supported containers.
+A fresh equivalent `qd.Tuple` can reuse compiled code, but must first establish its structure. Weak references let identity-cache entries disappear when the wrapper is collected. The wrapper has identity-based equality and hashing, rather than element-by-element equality. The schema cache does not retain the wrapper or its captured arrays.
+
+Use `@qd.kernel(fastcache=True)` for cross-process disk caching. Disk signatures describe structure, shared captures, function sources, runtime types, and compile-time constants. Captured fields and native compiler objects still disable disk fastcache for that call. The tuple signature currently describes all captured members, including unused ones.
