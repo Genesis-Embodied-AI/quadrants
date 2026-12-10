@@ -297,7 +297,7 @@ def test_args_hasher_field_vs_ndarray() -> None:
 
 @test_utils.test()
 def test_cache_values_unchecked() -> None:
-    """Check that dataclass disk signatures ignore class names and ordinary scalar values but distinguish member names."""
+    """Check that dataclass disk signatures ignore class names and scalar values but distinguish member names."""
 
     @dataclasses.dataclass
     class MyConfigNoChecked:
