@@ -35,6 +35,8 @@ _ARRAY_ANNOTATION = NdarrayType()
 
 
 class TuplePlan:
+    _spec_sig_target = SpecSigTarget.MEMORY
+
     def __init__(self, value: Any, name: str, raise_on_templated_floats: bool = False) -> None:
         self.needs_member_check = False
         self.dataclass_paths = []
@@ -65,8 +67,6 @@ class TuplePlan:
             if runtime_scalar:
                 dtype, _ = infer_member_type(value, self.name, frozenset())
                 return ("scalar", dtype)
-            if self.raise_on_templated_floats and isinstance(value, (float, np.floating)):
-                raise ValueError("Floats not allowed as templated types.")
             return (
                 "constant",
                 self._constant_key(value),
@@ -97,7 +97,7 @@ class TuplePlan:
             if not runtime_scalar:
                 self.dataclass_paths.append(path)
             schema = cached_infer_dataclass_schema(value, f"{self.name}{path}")
-            self.needs_member_check |= schema._qd_needs_member_check or bool(final_field_names(type(value)))
+            self.needs_member_check |= schema._qd_needs_member_check
         identity = id(value)
         if identity in self._visiting:
             raise QuadrantsRuntimeTypeError(f"Tuple member {self.name}{path} contains a cycle")
@@ -148,4 +148,5 @@ class TuplePlan:
         self.needs_member_check |= type(value) not in (bool, int, float, str)
         if self.raise_on_templated_floats and isinstance(value, (float, np.floating)):
             raise ValueError("Floats not allowed as templated types.")
-        return get_final_value_spec_sig(value, spec_sig_target=SpecSigTarget.MEMORY)
+
+        return get_final_value_spec_sig(value, spec_sig_target=self._spec_sig_target)
