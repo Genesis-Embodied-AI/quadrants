@@ -468,3 +468,10 @@ This support is only available on `@qd.data_oriented` classes *without* the [`st
 - **Declare all ndarray members on a `@qd.data_oriented` class in `__init__`.**
     - **Deleting an ndarray attribute** that was present on an `@qd.data_oriented` instance's first launch raises `AttributeError` on the next launch on that instance.
     - **Adding a new ndarray attribute after first launch** on a given `@qd.data_oriented` instance will cause incorrect undefined behavior.
+
+
+## Frozen container references
+
+References to containers on paths used by a kernel are frozen after that call. Ordinary assignment or deletion cannot replace or remove those references. Unused references remain replaceable, and a later kernel freezes them only if it uses them.
+
+A container here is a structured object, such as a Python dataclass or data-oriented instance, or a Python collection. Freezing a reference does not freeze the referenced object: after reading `owner.state.value`, `owner.state.value = 7` remains allowed, but replacing `owner.state` raises. Arrays, fields, and Quadrants structs retain their existing rules. Used lists, dictionaries, and sets are rejected, including inside tuples; unused collections are not rejected by these guards. A mutable owner of a used container reference must support weak references; slotted dataclasses can enable this with `weakref_slot=True`.

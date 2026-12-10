@@ -44,6 +44,7 @@ from quadrants.lang import impl, runtime_ops
 # construction to those free functions so this hot file doesn't accrete checkpoint-feature-specific blocks.
 from quadrants.lang import kernel_checkpoint as _checkpoint_helpers
 from quadrants.lang._fast_caching import src_hasher
+from quadrants.lang._frozen_container_references import freeze_used_container_references
 from quadrants.lang._kernel_specialization_mapper import KernelSpecializationMapper
 from quadrants.lang._kernel_specialization_mapper_hotpath import (
     chain_has_mutable_container,
@@ -1101,6 +1102,12 @@ class Kernel(FuncBase):
             raise type(e)(f"exception while trying to ensure compiled {self.func}:\n{e}") from e
         key = (self.func, instance_id, self.autodiff_mode)
         self.materialize(key=key, py_args=py_args, arg_mem_spec_sigs=arg_mem_spec_sigs)
+        freeze_used_container_references(
+            py_args,
+            self._declared_arg_metas,
+            self._used_py_dataclass_parameters_by_key_enforcing[key],
+            self._runtime_scalar_launch_infos_by_compiled_kernel_key.get(key, ()),
+        )
         return key
 
     # For small kernels (< 3us), the performance can be pretty sensitive to overhead in __call__

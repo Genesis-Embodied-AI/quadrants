@@ -9,7 +9,7 @@ from quadrants.lang.util import is_data_oriented
 from quadrants.types import ndarray_type
 
 from .. import _warnings
-from ._container_aliases import cached_get_container_alias_key
+from ._container_aliases import get_container_alias_key
 from ._kernel_specialization_mapper_hotpath import (
     _build_argument_mem_spec_sig,
     _primitive_types,
@@ -139,7 +139,8 @@ class KernelSpecializationMapper:
                 result, _ = cached_entry
                 return result
 
-        alias_key = cached_get_container_alias_key(args)
+        # A new mapping can use references that earlier kernels left unused and therefore unfrozen.
+        alias_key = get_container_alias_key(args, refresh=True)
         specialization_signature = self._build_argument_mem_spec_sigs(raise_on_templated_floats, args) + (alias_key,)
         try:
             specialization_id = self.mapping[specialization_signature]
