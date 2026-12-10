@@ -170,6 +170,27 @@ Module Contents
    .. py:method:: ast_builder() -> quadrants._lib.core.quadrants_python.ASTBuilder
 
 
+   .. py:property:: compiled_kernel_data_by_key
+      :type: dict[quadrants.lang._kernel_types.CompiledKernelKeyType, quadrants._lib.core.quadrants_python.CompiledKernelData]
+
+
+      Return compiled kernel data for legacy Genesis launch shortcuts.
+
+
+   .. py:property:: launch_context_buffer_cache
+      :type: LaunchContextBufferCache
+
+
+      Return cached launch buffers for legacy Genesis launch shortcuts.
+
+
+   .. py:property:: current_launch
+      :type: quadrants.lang._kernel_types.KernelLaunchContext
+
+
+      Return the current launch state for legacy Genesis integrations.
+
+
    .. py:property:: src_ll_cache_observations
       :type: quadrants.lang._kernel_types.SrcKeyedCacheObservations
 
