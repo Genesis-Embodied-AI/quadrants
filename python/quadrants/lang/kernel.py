@@ -405,7 +405,7 @@ class Kernel(FuncBase):
     @property
     def compiled_kernel_data_by_key(self) -> dict[CompiledKernelKeyType, CompiledKernelData]:
         """Return compiled kernel data for legacy Genesis launch shortcuts."""
-        # FIXME: Remove this shim once Genesis uses _compiled_kernel_data_by_key.
+        # FIXME: Remove this shim once Genesis-world has migrated to _compiled_kernel_data_by_key.
         warnings.warn(
             "Kernel.compiled_kernel_data_by_key is deprecated; use _compiled_kernel_data_by_key.",
             DeprecationWarning,
@@ -416,7 +416,7 @@ class Kernel(FuncBase):
     @property
     def launch_context_buffer_cache(self) -> LaunchContextBufferCache:
         """Return cached launch buffers for legacy Genesis launch shortcuts."""
-        # FIXME: Remove this shim once Genesis uses _launch_context_buffer_cache.
+        # FIXME: Remove this shim once Genesis-world has migrated to _launch_context_buffer_cache.
         warnings.warn(
             "Kernel.launch_context_buffer_cache is deprecated; use _launch_context_buffer_cache.",
             DeprecationWarning,
@@ -427,14 +427,14 @@ class Kernel(FuncBase):
     @property
     def current_launch(self) -> KernelLaunchContext:
         """Return the current launch state for legacy Genesis integrations."""
-        # FIXME: Remove this shim once Genesis uses _current_launch.
+        # FIXME: Remove this shim once Genesis-world has migrated to _current_launch.
         warnings.warn("Kernel.current_launch is deprecated; use _current_launch.", DeprecationWarning, stacklevel=2)
         return self._current_launch
 
     @property
     def src_ll_cache_observations(self) -> SrcKeyedCacheObservations:
         """Return source-keyed cache observations for legacy Genesis integrations."""
-        # FIXME: Remove this shim once Genesis uses src_keyed_cache_observations.
+        # FIXME: Remove this shim once Genesis-world has migrated to src_keyed_cache_observations.
         warnings.warn(
             "Kernel.src_ll_cache_observations is deprecated; use src_keyed_cache_observations.",
             DeprecationWarning,
