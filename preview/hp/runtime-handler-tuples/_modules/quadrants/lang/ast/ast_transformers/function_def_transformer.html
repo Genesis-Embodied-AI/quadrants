@@ -368,7 +368,6 @@
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">quadrants.lang._optional_annotation</span><span class="w"> </span><span class="kn">import</span> <span class="n">OPTIONAL_ABSENT</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">quadrants.lang._quadrants_callable</span><span class="w"> </span><span class="kn">import</span> <span class="n">BoundQuadrantsCallable</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">quadrants.lang._runtime_tuple</span><span class="w"> </span><span class="kn">import</span> <span class="n">bind_tuple_members</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">quadrants.lang._runtime_typing.types</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">DeferredMemberError</span><span class="p">,</span>
     <span class="n">DeferredMemberType</span><span class="p">,</span>
@@ -383,6 +382,7 @@
     <span class="n">CheckpointTransformer</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">quadrants.lang.ast.ast_transformers.data_oriented_runtime_scalar_binder</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">_ScalarMember</span><span class="p">,</span>
     <span class="n">bind_data_oriented_runtime_scalars</span><span class="p">,</span>
     <span class="n">collect_runtime_members_from_data_oriented_args</span><span class="p">,</span>
 <span class="p">)</span>
@@ -395,6 +395,7 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">quadrants.lang.stream</span><span class="w"> </span><span class="kn">import</span> <span class="n">stream_parallel</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">quadrants.lang.struct</span><span class="w"> </span><span class="kn">import</span> <span class="n">StructType</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">quadrants.lang.util</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">get_member_at_path</span><span class="p">,</span>
     <span class="n">is_data_oriented</span><span class="p">,</span>
     <span class="n">is_dataclass_instance</span><span class="p">,</span>
     <span class="n">to_quadrants_type</span><span class="p">,</span>
@@ -585,6 +586,40 @@
             <span class="n">bindings</span><span class="p">[</span><span class="n">member_key</span><span class="p">]</span> <span class="o">=</span> <span class="n">MemberBinding</span><span class="p">(</span><span class="n">flat_name</span><span class="p">,</span> <span class="n">field</span><span class="o">.</span><span class="n">type</span><span class="p">,</span> <span class="n">value</span><span class="p">)</span>
 
     <span class="nd">@staticmethod</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_bind_tuple_members</span><span class="p">(</span><span class="n">ctx</span><span class="p">:</span> <span class="n">FuncCompilePassContext</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="c1"># pylint: disable=import-outside-toplevel</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">quadrants.lang._runtime_typing.dataclass_schemas</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+            <span class="n">cached_infer_dataclass_schema</span><span class="p">,</span>
+        <span class="p">)</span>
+
+        <span class="n">pass_ctx</span> <span class="o">=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">kernel_compile_context</span><span class="o">.</span><span class="n">current_pass</span>
+        <span class="n">members</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="k">for</span> <span class="n">arg_idx</span><span class="p">,</span> <span class="n">meta</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">ctx</span><span class="o">.</span><span class="n">runtime_arg_metas</span><span class="p">):</span>
+            <span class="n">plan</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">meta</span><span class="o">.</span><span class="n">annotation</span><span class="p">,</span> <span class="s2">"_qd_tuple_plan"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">plan</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="k">continue</span>
+
+            <span class="k">for</span> <span class="n">path</span> <span class="ow">in</span> <span class="n">plan</span><span class="o">.</span><span class="n">dataclass_paths</span><span class="p">:</span>
+                <span class="n">parent</span> <span class="o">=</span> <span class="n">get_member_at_path</span><span class="p">(</span><span class="n">ctx</span><span class="o">.</span><span class="n">py_args</span><span class="p">[</span><span class="n">arg_idx</span><span class="p">],</span> <span class="n">path</span><span class="p">[:</span><span class="o">-</span><span class="mi">1</span><span class="p">])</span>
+                <span class="n">pass_ctx</span><span class="o">.</span><span class="n">discovered_outer_dataclass_parent_id_attribute_name_pair_set</span><span class="o">.</span><span class="n">add</span><span class="p">((</span><span class="nb">id</span><span class="p">(</span><span class="n">parent</span><span class="p">),</span> <span class="n">path</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]))</span>
+                <span class="n">obj</span> <span class="o">=</span> <span class="n">get_member_at_path</span><span class="p">(</span><span class="n">ctx</span><span class="o">.</span><span class="n">py_args</span><span class="p">[</span><span class="n">arg_idx</span><span class="p">],</span> <span class="n">path</span><span class="p">)</span>
+                <span class="n">name</span> <span class="o">=</span> <span class="s2">"."</span><span class="o">.</span><span class="n">join</span><span class="p">((</span><span class="n">meta</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="o">*</span><span class="nb">map</span><span class="p">(</span><span class="nb">str</span><span class="p">,</span> <span class="n">path</span><span class="p">)))</span>
+                <span class="n">schema</span> <span class="o">=</span> <span class="n">cached_infer_dataclass_schema</span><span class="p">(</span><span class="n">obj</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span>
+                <span class="n">pass_ctx</span><span class="o">.</span><span class="n">register_runtime_dataclass_schema_tree</span><span class="p">(</span><span class="n">obj</span><span class="p">,</span> <span class="n">schema</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span>
+                <span class="n">flat_name</span> <span class="o">=</span> <span class="n">create_flat_name_from_parts</span><span class="p">([</span><span class="n">meta</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="o">*</span><span class="nb">map</span><span class="p">(</span><span class="nb">str</span><span class="p">,</span> <span class="n">path</span><span class="p">)])</span>
+                <span class="k">if</span> <span class="n">ctx</span><span class="o">.</span><span class="n">kernel_compile_context</span><span class="o">.</span><span class="n">pruning</span><span class="o">.</span><span class="n">enforcing</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">ctx</span><span class="o">.</span><span class="n">kernel_compile_context</span><span class="o">.</span><span class="n">pruning</span><span class="o">.</span><span class="n">is_used</span><span class="p">(</span>
+                    <span class="n">ctx</span><span class="o">.</span><span class="n">func</span><span class="o">.</span><span class="n">func_id</span><span class="p">,</span> <span class="n">flat_name</span>
+                <span class="p">):</span>
+                    <span class="k">continue</span>
+
+                <span class="n">FunctionDefTransformer</span><span class="o">.</span><span class="n">_bind_dataclass</span><span class="p">(</span><span class="n">ctx</span><span class="p">,</span> <span class="n">flat_name</span><span class="p">,</span> <span class="n">schema</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="n">obj</span><span class="p">)</span>
+                <span class="n">pass_ctx</span><span class="o">.</span><span class="n">launch_infos_for_root_dataclasses_in_data_oriented</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">arg_idx</span><span class="p">,</span> <span class="n">path</span><span class="p">,</span> <span class="n">flat_name</span><span class="p">,</span> <span class="n">schema</span><span class="p">))</span>
+            <span class="k">for</span> <span class="n">path</span><span class="p">,</span> <span class="n">_dtype</span> <span class="ow">in</span> <span class="n">plan</span><span class="o">.</span><span class="n">scalars</span><span class="p">:</span>
+                <span class="n">parent</span> <span class="o">=</span> <span class="n">get_member_at_path</span><span class="p">(</span><span class="n">ctx</span><span class="o">.</span><span class="n">py_args</span><span class="p">[</span><span class="n">arg_idx</span><span class="p">],</span> <span class="n">path</span><span class="p">[:</span><span class="o">-</span><span class="mi">1</span><span class="p">])</span>
+                <span class="n">members</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">_ScalarMember</span><span class="p">(</span><span class="n">parent</span><span class="p">,</span> <span class="n">path</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">],</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">parent</span><span class="p">,</span> <span class="n">path</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]),</span> <span class="n">arg_idx</span><span class="p">,</span> <span class="n">path</span><span class="p">))</span>
+        <span class="n">bind_data_oriented_runtime_scalars</span><span class="p">(</span><span class="n">ctx</span><span class="p">,</span> <span class="n">members</span><span class="p">)</span>
+
+    <span class="nd">@staticmethod</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">_transform_as_kernel</span><span class="p">(</span><span class="n">ctx</span><span class="p">:</span> <span class="n">FuncCompilePassContext</span><span class="p">,</span> <span class="n">node</span><span class="p">:</span> <span class="n">ast</span><span class="o">.</span><span class="n">FunctionDef</span><span class="p">,</span> <span class="n">args</span><span class="p">:</span> <span class="n">ast</span><span class="o">.</span><span class="n">arguments</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">runtime_arg_metas</span> <span class="o">=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">runtime_arg_metas</span>
         <span class="k">assert</span> <span class="n">ctx</span><span class="o">.</span><span class="n">func</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
@@ -631,7 +666,7 @@
             <span class="n">ctx</span><span class="o">.</span><span class="n">kernel_compile_context</span><span class="o">.</span><span class="n">current_pass</span><span class="o">.</span><span class="n">launch_infos_for_root_dataclasses_in_data_oriented</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
                 <span class="p">(</span><span class="n">arg_idx</span><span class="p">,</span> <span class="n">path</span><span class="p">,</span> <span class="n">flat_name</span><span class="p">,</span> <span class="n">schema</span><span class="p">)</span>
             <span class="p">)</span>
-        <span class="n">bind_tuple_members</span><span class="p">(</span><span class="n">ctx</span><span class="p">)</span>
+        <span class="n">FunctionDefTransformer</span><span class="o">.</span><span class="n">_bind_tuple_members</span><span class="p">(</span><span class="n">ctx</span><span class="p">)</span>
         <span class="n">FunctionDefTransformer</span><span class="o">.</span><span class="n">_predeclare_struct_ndarrays</span><span class="p">(</span><span class="n">ctx</span><span class="p">)</span>
         <span class="n">bind_data_oriented_runtime_scalars</span><span class="p">(</span><span class="n">ctx</span><span class="p">,</span> <span class="n">scalar_members</span><span class="p">)</span>
         <span class="n">compiling_callable</span><span class="o">.</span><span class="n">finalize_params</span><span class="p">()</span>
