@@ -836,11 +836,49 @@
 
 
     <span class="nd">@property</span>
+<div class="viewcode-block" id="Kernel.compiled_kernel_data_by_key">
+<a class="viewcode-back" href="../../../autoapi/quadrants/lang/kernel/index.html#quadrants.lang.kernel.Kernel.compiled_kernel_data_by_key">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">compiled_kernel_data_by_key</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="n">CompiledKernelKeyType</span><span class="p">,</span> <span class="n">CompiledKernelData</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""Return compiled kernel data for legacy Genesis launch shortcuts."""</span>
+        <span class="c1"># FIXME: Remove this shim once Genesis-world has migrated to _compiled_kernel_data_by_key.</span>
+        <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span>
+            <span class="s2">"Kernel.compiled_kernel_data_by_key is deprecated; use _compiled_kernel_data_by_key."</span><span class="p">,</span>
+            <span class="ne">DeprecationWarning</span><span class="p">,</span>
+            <span class="n">stacklevel</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_compiled_kernel_data_by_key</span></div>
+
+
+    <span class="nd">@property</span>
+<div class="viewcode-block" id="Kernel.launch_context_buffer_cache">
+<a class="viewcode-back" href="../../../autoapi/quadrants/lang/kernel/index.html#quadrants.lang.kernel.Kernel.launch_context_buffer_cache">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">launch_context_buffer_cache</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">LaunchContextBufferCache</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Return cached launch buffers for legacy Genesis launch shortcuts."""</span>
+        <span class="c1"># FIXME: Remove this shim once Genesis-world has migrated to _launch_context_buffer_cache.</span>
+        <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span>
+            <span class="s2">"Kernel.launch_context_buffer_cache is deprecated; use _launch_context_buffer_cache."</span><span class="p">,</span>
+            <span class="ne">DeprecationWarning</span><span class="p">,</span>
+            <span class="n">stacklevel</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_launch_context_buffer_cache</span></div>
+
+
+    <span class="nd">@property</span>
+<div class="viewcode-block" id="Kernel.current_launch">
+<a class="viewcode-back" href="../../../autoapi/quadrants/lang/kernel/index.html#quadrants.lang.kernel.Kernel.current_launch">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">current_launch</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">KernelLaunchContext</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Return the current launch state for legacy Genesis integrations."""</span>
+        <span class="c1"># FIXME: Remove this shim once Genesis-world has migrated to _current_launch.</span>
+        <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span><span class="s2">"Kernel.current_launch is deprecated; use _current_launch."</span><span class="p">,</span> <span class="ne">DeprecationWarning</span><span class="p">,</span> <span class="n">stacklevel</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_current_launch</span></div>
+
+
+    <span class="nd">@property</span>
 <div class="viewcode-block" id="Kernel.src_ll_cache_observations">
 <a class="viewcode-back" href="../../../autoapi/quadrants/lang/kernel/index.html#quadrants.lang.kernel.Kernel.src_ll_cache_observations">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">src_ll_cache_observations</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">SrcKeyedCacheObservations</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""Return source-keyed cache observations for legacy Genesis integrations."""</span>
-        <span class="c1"># FIXME: Remove this shim once Genesis uses src_keyed_cache_observations.</span>
+        <span class="c1"># FIXME: Remove this shim once Genesis-world has migrated to src_keyed_cache_observations.</span>
         <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span>
             <span class="s2">"Kernel.src_ll_cache_observations is deprecated; use src_keyed_cache_observations."</span><span class="p">,</span>
             <span class="ne">DeprecationWarning</span><span class="p">,</span>
