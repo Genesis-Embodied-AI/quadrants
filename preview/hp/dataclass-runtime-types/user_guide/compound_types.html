@@ -635,7 +635,7 @@ my_struct.b[37] 5
 <p>When these objects are used as dataclass members, Quadrants assumes:</p>
 <ul class="simple">
 <li><p><strong>Subclasses of <a class="reference internal" href="tensor.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">qd.Tensor</span></code></span></a>:</strong> the backing object and its type remain fixed; element values may change.</p></li>
-<li><p><strong>Matrix/Vector:</strong> shape and dtype remain fixed; element values may change.</p></li>
+<li><p><strong><a class="reference internal" href="matrix_vector_per_thread.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">qd.Matrix</span></code> and <code class="docutils literal notranslate"><span class="pre">qd.Vector</span></code></span></a>:</strong> shape and dtype remain fixed; element values may change.</p></li>
 <li><p><strong><code class="docutils literal notranslate"><span class="pre">unsafe_hash=True</span></code>:</strong> the caller preserves frozen-style bindings: do not reassign fields after first use in a kernel.</p></li>
 </ul>
 </section>

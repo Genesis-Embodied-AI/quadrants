@@ -179,7 +179,7 @@ A `dataclasses.dataclass` may be either non-frozen (the default) or frozen (`@da
 When these objects are used as dataclass members, Quadrants assumes:
 
 - **Subclasses of [`qd.Tensor`](tensor.md):** the backing object and its type remain fixed; element values may change.
-- **Matrix/Vector:** shape and dtype remain fixed; element values may change.
+- **[`qd.Matrix` and `qd.Vector`](matrix_vector_per_thread.md):** shape and dtype remain fixed; element values may change.
 - **`unsafe_hash=True`:** the caller preserves frozen-style bindings: do not reassign fields after first use in a kernel.
 
 ### Container alias cache
