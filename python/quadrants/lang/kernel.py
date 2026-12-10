@@ -1102,12 +1102,16 @@ class Kernel(FuncBase):
             raise type(e)(f"exception while trying to ensure compiled {self.func}:\n{e}") from e
         key = (self.func, instance_id, self.autodiff_mode)
         self.materialize(key=key, py_args=py_args, arg_mem_spec_sigs=arg_mem_spec_sigs)
-        freeze_used_container_references(
-            py_args,
-            self._declared_arg_metas,
-            self._used_py_dataclass_parameters_by_key_enforcing[key],
-            self._runtime_scalar_launch_infos_by_compiled_kernel_key.get(key, ()),
-        )
+        mapping_entry = self._mapper._current_mapping_entry
+        if mapping_entry is None or not mapping_entry.references_frozen:
+            freeze_used_container_references(
+                py_args,
+                self._declared_arg_metas,
+                self._used_py_dataclass_parameters_by_key_enforcing[key],
+                self._runtime_scalar_launch_infos_by_compiled_kernel_key.get(key, ()),
+            )
+            if mapping_entry is not None:
+                mapping_entry.references_frozen = True
         return key
 
     # For small kernels (< 3us), the performance can be pretty sensitive to overhead in __call__

@@ -1,3 +1,4 @@
+from dataclasses import dataclass
 from functools import partial
 from typing import Any, TypeAlias
 from weakref import ReferenceType, WeakKeyDictionary
@@ -44,6 +45,15 @@ def _classify_disposition(arg: Any) -> object:
 MemSpecSig: TypeAlias = tuple[Any, ...]
 
 
+@dataclass
+class _MappingCacheEntry:
+    """Keep argument-lifetime tracking and used-reference registration with the existing mapping result."""
+
+    result: tuple[int, MemSpecSig]
+    argument_weak_refs: list[ReferenceType]
+    references_frozen: bool = False
+
+
 def _destroy_callback(specialization_mapper_ref: ReferenceType["KernelSpecializationMapper"], ref: ReferenceType):
     maybe_kernel_specialization_mapper = specialization_mapper_ref()
     if maybe_kernel_specialization_mapper is not None:
@@ -59,7 +69,8 @@ class KernelSpecializationMapper:
         self.num_args: int = len(declared_arg_metas)
         self._declared_template_slot_locations: list[int] = declared_template_slot_locations
         self.mapping: dict[MemSpecSig, int] = {}
-        self._mapping_cache: dict[ArgsHash, tuple[tuple[int, MemSpecSig], list[ReferenceType]]] = {}
+        self._mapping_cache: dict[ArgsHash, _MappingCacheEntry] = {}
+        self._current_mapping_entry: _MappingCacheEntry | None = None
         self._prog_weakref: ReferenceType[Program] | None = None
         self._args_have_final_fields: bool | None = None
 
@@ -84,6 +95,7 @@ class KernelSpecializationMapper:
     def build_kernel_mem_spec_sig(
         self, raise_on_templated_floats: bool, args: tuple[Any, ...]
     ) -> tuple[int, MemSpecSig]:
+        self._current_mapping_entry = None
         if len(args) != self.num_args:
             raise TypeError(f"{self.num_args} argument(s) needed but {len(args)} provided.")
 
@@ -136,8 +148,8 @@ class KernelSpecializationMapper:
         if not cache_disabled:
             cached_entry = self._mapping_cache.get(args_hash)
             if cached_entry is not None:
-                result, _ = cached_entry
-                return result
+                self._current_mapping_entry = cached_entry
+                return cached_entry.result
 
         # A new mapping can use references that earlier kernels left unused and therefore unfrozen.
         alias_key = get_container_alias_key(args, refresh=True)
@@ -161,7 +173,9 @@ class KernelSpecializationMapper:
                 argument_weak_refs = [
                     ReferenceType(arg, _evict_callback) for arg in args if type(arg) not in _primitive_types
                 ]
-                self._mapping_cache[args_hash] = ((specialization_id, specialization_signature), argument_weak_refs)
+                entry = _MappingCacheEntry((specialization_id, specialization_signature), argument_weak_refs)
+                self._mapping_cache[args_hash] = entry
+                self._current_mapping_entry = entry
             except TypeError as e:
                 _warnings.warn_uncacheable_weakref(e)
 
