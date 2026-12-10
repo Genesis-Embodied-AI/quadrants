@@ -193,7 +193,7 @@ You are able to pass any subclass of the annotated dataclass type. This is espec
 ```python
 @dataclass(frozen=True)  # the base need not be frozen for subclassing to work
 class Position:
-    x: qd.types.NDArray[qd.math.vec3, 1]
+    x: qd.types.NDArray[qd.math.vec3, 1]  # qd.math.vec3 is a three-component floating-point vector type.
 
 # A dataclass subclass of a frozen base must itself be frozen (Python forbids inheriting a non-frozen dataclass from a
 # frozen one). A plain, non-dataclass subclass also works and needs no decorator.
