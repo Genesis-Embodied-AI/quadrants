@@ -461,7 +461,9 @@ def test_unannotated_dataclass_and_tuple_arguments() -> None:
         run(state, 3)
 
 
-@pytest.mark.parametrize("annotation", [inspect.Parameter.empty, qd.RuntimeTyped, object, "UnknownHandlers"])
+@pytest.mark.parametrize(
+    "annotation", [inspect.Parameter.empty, qd.RuntimeTyped, tuple, tuple[object, ...], object, "UnknownHandlers"]
+)
 @test_utils.test()
 def test_tuple_forwarded_to_func_ignores_annotation(annotation: object) -> None:
     """Check that inline tuple forwarding ignores annotations and reads current captured dataclass values."""
