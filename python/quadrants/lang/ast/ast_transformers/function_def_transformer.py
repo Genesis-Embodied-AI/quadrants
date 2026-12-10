@@ -257,8 +257,11 @@ class FunctionDefTransformer:
                 ctx.py_args[i] if ctx.py_args is not None else None,
             )
 
+        pruning = ctx.kernel_compile_context.pruning
         scalar_members, dataclass_members = collect_runtime_members_from_data_oriented_args(
-            ctx.py_args, ctx.func._declared_arg_metas
+            ctx.py_args,
+            ctx.func._declared_arg_metas,
+            pruning.used_vars_by_func_id[ctx.func.func_id] if pruning.enforcing else None,
         )
         for arg_idx, path, dataclass_instance in dataclass_members:
             flat_name = create_flat_name_from_parts([ctx.func._declared_arg_metas[arg_idx].name, *path])

@@ -95,7 +95,7 @@ def test_freeze_used_tuple_reference() -> None:
         owner.used = (4, 5)
 
     mutable = Owner()
-    mutable.used = ([2],)
+    mutable.used = (2, [])
     for _ in range(2):
         with pytest.raises(qd.QuadrantsRuntimeTypeError, match="Mutable Python collections"):
             read(mutable)

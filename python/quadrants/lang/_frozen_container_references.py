@@ -114,3 +114,58 @@ def freeze_used_container_references(
                     reject_mutable_collections(value)
                     _freeze_reference(owner, name)
             owner = value
+
+
+def rebase_used_alias_paths(
+    args: tuple[Any, ...], arg_metas: Sequence[ArgMetadata], used_paths: set[str], source_paths: set[str]
+) -> None:
+    """Route shared members through source-used aliases before declaring the final kernel arguments.
+
+    Discovery binds a shared object through its first stored route. If source code only uses another route, retaining
+    the first route would freeze an unused reference and read from it at launch. Rebase that binding onto a used route.
+    """
+    args_by_name = {meta.name: arg for meta, arg in zip(arg_metas, args)}
+    routes_by_identity: dict[int, str] = {}
+    source_prefixes: set[str] = set()
+    for flat in sorted(source_paths):
+        parts = flat.split("__qd_")
+        if len(parts) < 3 or parts[1] not in args_by_name:
+            continue
+        value = args_by_name[parts[1]]
+        prefix = f"__qd_{parts[1]}"
+        for name in parts[2:]:
+            source_prefixes.add(prefix)
+            if not (is_dataclass_instance(value) or is_data_oriented(value)):
+                break
+            routes_by_identity.setdefault(id(value), prefix)
+            value = getattr(value, name)
+            prefix += f"__qd_{name}"
+        if is_dataclass_instance(value) or is_data_oriented(value):
+            source_prefixes.add(prefix)
+            routes_by_identity.setdefault(id(value), prefix)
+
+    rewritten = set()
+    for flat in used_paths:
+        parts = flat.split("__qd_")
+        if len(parts) < 3 or parts[1] not in args_by_name:
+            rewritten.add(flat)
+            continue
+        value = args_by_name[parts[1]]
+        prefix = f"__qd_{parts[1]}"
+        replacement = flat
+        for index, name in enumerate(parts[2:], 2):
+            candidate = routes_by_identity.get(id(value))
+            if prefix not in source_prefixes and candidate is not None:
+                replacement = candidate + "__qd_" + "__qd_".join(parts[index:])
+                break
+            if not (is_dataclass_instance(value) or is_data_oriented(value)):
+                break
+            value = getattr(value, name)
+            prefix += f"__qd_{name}"
+        else:
+            candidate = routes_by_identity.get(id(value))
+            if flat not in source_prefixes and candidate is not None:
+                replacement = candidate
+        rewritten.add(replacement)
+    used_paths.clear()
+    used_paths.update(rewritten)

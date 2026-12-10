@@ -44,7 +44,10 @@ from quadrants.lang import impl, runtime_ops
 # construction to those free functions so this hot file doesn't accrete checkpoint-feature-specific blocks.
 from quadrants.lang import kernel_checkpoint as _checkpoint_helpers
 from quadrants.lang._fast_caching import src_hasher
-from quadrants.lang._frozen_container_references import freeze_used_container_references
+from quadrants.lang._frozen_container_references import (
+    freeze_used_container_references,
+    rebase_used_alias_paths,
+)
 from quadrants.lang._kernel_specialization_mapper import KernelSpecializationMapper
 from quadrants.lang._kernel_specialization_mapper_hotpath import (
     chain_has_mutable_container,
@@ -730,6 +733,12 @@ class Kernel(FuncBase):
                     # Propagate used-sets across call edges to a fixpoint (order-independent) before
                     # collapsing flat names to their used prefixes below.
                     pruning.propagate_fixpoint()
+                    rebase_used_alias_paths(
+                        py_args,
+                        self._declared_arg_metas,
+                        pruning.used_vars_by_func_id[Pruning.KERNEL_FUNC_ID],
+                        pruning.kernel_arg_chain_paths_by_func_id[Pruning.KERNEL_FUNC_ID],
+                    )
                     for used_parameters in pruning.used_vars_by_func_id.values():
                         new_used_parameters = set()
                         for param in used_parameters:
