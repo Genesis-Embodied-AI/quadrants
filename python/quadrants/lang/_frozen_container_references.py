@@ -104,6 +104,8 @@ def freeze_used_container_references(
         for name in chain:
             if type(owner) in _TENSOR_WRAPPER_TYPES:
                 owner = owner._unwrap()
+            if not (is_dataclass_instance(owner) or is_data_oriented(owner)):
+                break
             value = getattr(owner, name)
             identity = (id(owner), name)
             if identity not in visited:
