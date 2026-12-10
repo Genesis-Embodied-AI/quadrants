@@ -14,12 +14,14 @@ import numpy as np
 from quadrants import _warnings
 from quadrants._lib.core.quadrants_python import DataTypeCxx
 from quadrants._tensor_wrapper import _TENSOR_WRAPPER_TYPES, Tensor
+from quadrants._tuple import Tuple
 from quadrants.lang import impl
 from quadrants.lang._final.final_annotation import dataclass_field_is_final
 from quadrants.lang._final.final_dataclass_fields import (
     validate_final_field_and_cache_mem_spec_sig,
 )
 from quadrants.lang._ndarray import Ndarray
+from quadrants.lang._runtime_tuple import create_tuple_annotation
 from quadrants.lang._runtime_typing.deferred_errors import (
     create_deferred_member_type_for_invalid_dataclass_member,
 )
@@ -169,6 +171,14 @@ def infer_member_type(
             return member_type, member_type._qd_needs_member_check
 
         return member_type, False
+
+    if isinstance(py_obj, Tuple):
+        return (
+            create_deferred_member_type_for_invalid_dataclass_member(
+                QuadrantsRuntimeTypeError, "qd.Tuple inside a dataclass field is unsupported", py_obj
+            ),
+            False,
+        )
 
     if hasattr(type(py_obj), "__dataclass_fields__"):
         schema = cached_infer_dataclass_schema(
@@ -401,11 +411,22 @@ def infer_kernel_dataclass_arg_types(
     arg_metas: list[ArgMetadata],
     py_objs: tuple[Any, ...],
     final_value_mem_spec_sig_by_value_id: FinalValueMemorySpecializationSignatureCache | None = None,
+    raise_on_templated_floats: bool = False,
 ) -> list[ArgMetadata]:
     """Replace kernel dataclass parameter annotations with schemas inferred from their arriving values."""
     resolved_arg_metas = []
     for arg_meta, py_obj in zip(arg_metas, py_objs):
-        if hasattr(type(py_obj), "__dataclass_fields__"):
+        if isinstance(py_obj, tuple):
+            raise QuadrantsRuntimeTypeError(f"Argument {arg_meta.name!r}: use qd.Tuple(*value), not a Python tuple")
+
+        if isinstance(py_obj, Tuple):
+            arg_meta = ArgMetadata(
+                create_tuple_annotation(py_obj, arg_meta.name, raise_on_templated_floats),
+                arg_meta.name,
+                arg_meta.default,
+                optional=arg_meta.optional,
+            )
+        elif hasattr(type(py_obj), "__dataclass_fields__"):
             arg_meta = ArgMetadata(
                 cached_infer_dataclass_schema(
                     py_obj,
@@ -416,6 +437,9 @@ def infer_kernel_dataclass_arg_types(
                 arg_meta.default,
                 optional=arg_meta.optional,
             )
+        elif arg_meta.annotation_error is not None:
+            raise arg_meta.annotation_error
+
         elif is_dataclass_annotation(arg_meta.annotation):
             raise QuadrantsRuntimeTypeError(
                 f"Argument {arg_meta.name!r} requires a Python dataclass instance, got {type(py_obj).__name__}"

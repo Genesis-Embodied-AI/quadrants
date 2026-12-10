@@ -14,6 +14,7 @@ from quadrants._lib.core.quadrants_python import (
     Program,
 )
 from quadrants._snode import fields_builder
+from quadrants._tuple import Tuple
 from quadrants.lang._fill_initializer import (
     FieldInitializers,
     _FillValue,
@@ -122,6 +123,9 @@ def expr_init(rhs):
         if groups is not None:
             setattr(new_struct, "_qd_unpacked_groups", groups)
         return new_struct
+    if isinstance(rhs, Tuple):
+        return rhs
+
     if isinstance(rhs, list):
         return [expr_init(e) for e in rhs]
     if isinstance(rhs, tuple):
@@ -1317,6 +1321,7 @@ def static(x, *xs) -> Any:
                 range,
                 list,
                 tuple,
+                Tuple,
                 enumerate,
                 GroupedNDRange,
                 _Ndrange,

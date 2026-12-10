@@ -343,6 +343,12 @@ def build_argument_disk_spec_sig(
         _tensor_wrapper._any_tensor_constructed and type(obj) in _TENSOR_WRAPPER_TYPES
     ):  # pyright: ignore[reportOptionalMemberAccess]
         obj = obj._unwrap()  # pyright: ignore[reportAttributeAccessIssue]
+    if arg_meta is not None and hasattr(arg_meta.annotation, "_qd_tuple_plan"):
+        # pylint: disable=import-outside-toplevel
+        from .tuple_hasher import build_tuple_disk_spec_sig
+
+        return build_tuple_disk_spec_sig(obj, arg_meta.name, raise_on_templated_floats)
+
     arg_type = type(obj)
     _layout = getattr(obj, "_qd_layout", None)
     _layout_tag = "" if _layout is None else f"-L{_layout!r}"

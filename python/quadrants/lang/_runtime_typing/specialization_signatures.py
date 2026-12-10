@@ -32,21 +32,28 @@ def update_kernel_dataclass_metadata(
     # Per-launch cache: id(value) -> (value, specialization signature); retain the value to verify its identity.
     final_value_mem_spec_sig_by_value_id: FinalValueMemorySpecializationSignatureCache = {}
     kernel._current_launch.runtime_arg_metas = infer_kernel_dataclass_arg_types(
-        kernel._declared_arg_metas, py_objs, final_value_mem_spec_sig_by_value_id
+        kernel._declared_arg_metas,
+        py_objs,
+        final_value_mem_spec_sig_by_value_id,
+        kernel._current_launch.raise_on_templated_floats,
     )
-    has_deferred_error = False
-    unstable = False
-    for arg_meta in kernel._current_launch.runtime_arg_metas:
-        schema = arg_meta.annotation
-        if is_runtime_dataclass_schema(schema):
-            has_deferred_error |= schema._qd_has_deferred_errors
-            unstable |= schema._qd_needs_member_check
-    kernel._current_launch.has_deferred_errors = has_deferred_error
     kernel._current_launch.runtime_template_slot_locations = [
         i
         for i in kernel._declared_template_slot_locations
         if not is_runtime_dataclass_schema(kernel._current_launch.runtime_arg_metas[i].annotation)
     ]
+    has_deferred_error = False
+    unstable = False
+    for i, arg_meta in enumerate(kernel._current_launch.runtime_arg_metas):
+        schema = arg_meta.annotation
+        if is_runtime_dataclass_schema(schema):
+            has_deferred_error |= schema._qd_has_deferred_errors
+            unstable |= schema._qd_needs_member_check
+        elif (plan := getattr(schema, "_qd_tuple_plan", None)) is not None:
+            if i not in kernel._current_launch.runtime_template_slot_locations:
+                kernel._current_launch.runtime_template_slot_locations.append(i)
+            unstable |= plan.needs_member_check
+    kernel._current_launch.has_deferred_errors = has_deferred_error
     # A dataclass's member types can change without changing the identity of the outer object.
     return final_value_mem_spec_sig_by_value_id, unstable or None
 

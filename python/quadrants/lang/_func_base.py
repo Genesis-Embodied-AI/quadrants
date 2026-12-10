@@ -249,7 +249,7 @@ class FuncBase:
 
         Note: NOT in the hot path. Just run once, on function registration
         """
-        sig = get_func_signature(self.func)
+        sig = get_func_signature(self.func, defer_parameter_errors=not self.is_real_function)
         if hasattr(self.func, "__wrapped__"):
             raise_exception(
                 QuadrantsSyntaxError,
@@ -288,50 +288,64 @@ class FuncBase:
                 raise QuadrantsSyntaxError('Quadrants kernels only support "positional or keyword" parameters')
             annotation = param.annotation
             optional = False
+            annotation_error = None
             if param.annotation is inspect.Parameter.empty:
                 if i == 0 and (self.is_classkernel or self.is_classfunc):  # The |self| parameter
                     annotation = template()
-                elif self.is_kernel or self.is_real_function:
+                elif self.is_kernel:
+                    annotation_error = QuadrantsSyntaxError("Quadrants kernels parameters must be type annotated")
+                elif self.is_real_function:
                     raise QuadrantsSyntaxError("Quadrants kernels parameters must be type annotated")
             else:
-                annotation, optional = split_optional(annotation)
-                annotation_type = type(annotation)
-                if annotation_type is ndarray_type.NdarrayType:
-                    pass
-                elif annotation is ndarray_type.NdarrayType:
-                    # convert from qd.types.NDArray into qd.types.NDArray()
-                    annotation = annotation()
-                elif id(annotation) in primitive_types.type_ids:
-                    pass
-                elif issubclass(annotation_type, MatrixType):
-                    pass
-                elif not self.is_kernel and annotation_type is primitive_types.RefType:
-                    pass
-                elif annotation_type is StructType:
-                    pass
-                elif annotation_type is template or annotation is template:
-                    pass
-                elif isinstance(annotation, template):
-                    # Catch Template subclasses.
-                    pass
-                elif annotation is _TensorClass:
-                    # ``qd.Tensor`` (the wrapper class) used as the polymorphic kernel-arg annotation. Behaves like a
-                    # template slot upfront; the actual dispatch happens at extract-time / AST-build-time.
-                    pass
-                elif is_dataclass_annotation(annotation):
-                    pass
-                elif self.is_kernel and isinstance(annotation, sparse_matrix_builder):
-                    pass
-                elif annotation_type is buffer_view_type.BufferViewType:
-                    pass
-                elif annotation is BufferViewInstance:
-                    # v: BufferView (no dtype) — infer dtype from the passed argument
-                    annotation = buffer_view_type.BufferViewType()
-                else:
-                    raise QuadrantsSyntaxError(
-                        f"Invalid type annotation (argument {i}) of Quadrants kernel: {annotation}"
-                    )
-            self._declared_arg_metas.append(ArgMetadata(annotation, param.name, param.default, optional=optional))
+                try:
+                    annotation, optional = split_optional(annotation)
+                    annotation_type = type(annotation)
+                    if annotation_type is ndarray_type.NdarrayType:
+                        pass
+                    elif annotation is ndarray_type.NdarrayType:
+                        # convert from qd.types.NDArray into qd.types.NDArray()
+                        annotation = annotation()
+                    elif id(annotation) in primitive_types.type_ids:
+                        pass
+                    elif issubclass(annotation_type, MatrixType):
+                        pass
+                    elif not self.is_kernel and annotation_type is primitive_types.RefType:
+                        pass
+                    elif annotation_type is StructType:
+                        pass
+                    elif annotation_type is template or annotation is template:
+                        pass
+                    elif isinstance(annotation, template):
+                        # Catch Template subclasses.
+                        pass
+                    elif annotation is _TensorClass:
+                        # ``qd.Tensor`` (the wrapper class) used as the polymorphic kernel-arg annotation. Behaves like a
+                        # template slot upfront; the actual dispatch happens at extract-time / AST-build-time.
+                        pass
+                    elif is_dataclass_annotation(annotation):
+                        pass
+                    elif self.is_kernel and isinstance(annotation, sparse_matrix_builder):
+                        pass
+                    elif annotation_type is buffer_view_type.BufferViewType:
+                        pass
+                    elif annotation is BufferViewInstance:
+                        # v: BufferView (no dtype) — infer dtype from the passed argument
+                        annotation = buffer_view_type.BufferViewType()
+                    else:
+                        raise QuadrantsSyntaxError(
+                            f"Invalid type annotation (argument {i}) of Quadrants kernel: {annotation}"
+                        )
+                except QuadrantsSyntaxError as error:
+                    if self.is_real_function:
+                        raise
+
+                    # Runtime tuples and dataclasses replace the declared annotation before validation.
+                    annotation = param.annotation
+                    optional = False
+                    annotation_error = error
+            self._declared_arg_metas.append(
+                ArgMetadata(annotation, param.name, param.default, optional=optional, annotation_error=annotation_error)
+            )
 
         self._declared_template_slot_locations: list[int] = []
         for i, arg in enumerate(self._declared_arg_metas):

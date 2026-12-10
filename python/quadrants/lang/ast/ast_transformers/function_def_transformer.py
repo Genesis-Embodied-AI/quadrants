@@ -13,6 +13,7 @@ from quadrants._tensor import (
     _TENSOR_T_NDARRAY_MARKER,
 )
 from quadrants._tensor_wrapper import Tensor as _TensorClass
+from quadrants._tuple import Tuple
 from quadrants.lang import (
     _ndarray,
     any_array,
@@ -35,6 +36,7 @@ from quadrants.lang._name_utils import (
     dotted_argument_path_from_flat_name,
 )
 from quadrants.lang._optional_annotation import OPTIONAL_ABSENT
+from quadrants.lang._quadrants_callable import BoundQuadrantsCallable
 from quadrants.lang._runtime_typing.types import (
     DeferredMemberError,
     DeferredMemberType,
@@ -61,6 +63,7 @@ from quadrants.lang.matrix import MatrixType
 from quadrants.lang.stream import stream_parallel
 from quadrants.lang.struct import StructType
 from quadrants.lang.util import (
+    get_member_at_path,
     is_data_oriented,
     is_dataclass_instance,
     to_quadrants_type,
@@ -249,6 +252,35 @@ class FunctionDefTransformer:
             bindings[member_key] = MemberBinding(flat_name, field.type, value)
 
     @staticmethod
+    def _bind_tuple_members(ctx: FuncCompilePassContext) -> None:
+        # pylint: disable=import-outside-toplevel
+        from quadrants.lang._runtime_typing.dataclass_schemas import (
+            cached_infer_dataclass_schema,
+        )
+
+        pass_ctx = ctx.kernel_compile_context.current_pass
+        for arg_idx, meta in enumerate(ctx.runtime_arg_metas):
+            plan = getattr(meta.annotation, "_qd_tuple_plan", None)
+            if plan is None:
+                continue
+
+            for path in plan.dataclass_paths:
+                parent = get_member_at_path(ctx.py_args[arg_idx], path[:-1])
+                pass_ctx.discovered_outer_dataclass_parent_id_attribute_name_pair_set.add((id(parent), path[-1]))
+                obj = get_member_at_path(ctx.py_args[arg_idx], path)
+                name = ".".join((meta.name, *map(str, path)))
+                schema = cached_infer_dataclass_schema(obj, name)
+                pass_ctx.register_runtime_dataclass_schema_tree(obj, schema, name)
+                flat_name = create_flat_name_from_parts([meta.name, *map(str, path)])
+                if ctx.kernel_compile_context.pruning.enforcing and not ctx.kernel_compile_context.pruning.is_used(
+                    ctx.func.func_id, flat_name
+                ):
+                    continue
+
+                FunctionDefTransformer._bind_dataclass(ctx, flat_name, schema, None, obj)
+                pass_ctx.launch_infos_for_root_dataclasses_in_data_oriented.append((arg_idx, path, flat_name, schema))
+
+    @staticmethod
     def _transform_as_kernel(ctx: FuncCompilePassContext, node: ast.FunctionDef, args: ast.arguments) -> None:
         runtime_arg_metas = ctx.runtime_arg_metas
         assert ctx.func is not None
@@ -295,6 +327,7 @@ class FunctionDefTransformer:
             ctx.kernel_compile_context.current_pass.launch_infos_for_root_dataclasses_in_data_oriented.append(
                 (arg_idx, path, flat_name, schema)
             )
+        FunctionDefTransformer._bind_tuple_members(ctx)
         FunctionDefTransformer._predeclare_struct_ndarrays(ctx)
         bind_data_oriented_runtime_scalars(ctx, scalar_members)
         compiling_callable.finalize_params()
@@ -335,8 +368,26 @@ class FunctionDefTransformer:
         # Sharing it across the whole arg is safe because the ndarray set rooted at a node does not depend on the path
         # taken to reach it.
         def _walk_obj(obj, arg_idx, path, seen):
+            if isinstance(obj, BoundQuadrantsCallable):
+                _walk_obj(obj.instance, arg_idx, (*path, "instance"), seen)
+                return
+
             # Already handled by _bind_dataclass.
             if id(obj) in ctx.kernel_compile_context.current_pass.bound_dataclass_ids:
+                return
+
+            if isinstance(obj, Tuple) and not is_data_oriented(obj):
+                for index, child in enumerate(obj):
+                    if isinstance(child, _TensorClass):
+                        child = child._unwrap()
+                    if isinstance(child, _ndarray.Ndarray):
+                        _register_ndarray(child, arg_idx, (*path, index))
+                    elif (
+                        isinstance(child, (Tuple, BoundQuadrantsCallable))
+                        or is_dataclass_instance(child)
+                        or is_data_oriented(child)
+                    ):
+                        _walk_obj(child, arg_idx, (*path, index), seen)
                 return
 
             if is_dataclass_instance(obj):
@@ -358,7 +409,7 @@ class FunctionDefTransformer:
                         attr_val = attr_val._unwrap()
                     if isinstance(attr_val, _ndarray.Ndarray):
                         _register_ndarray(attr_val, arg_idx, (*path, attr_name))
-                    elif is_dataclass_instance(attr_val) or is_data_oriented(attr_val):
+                    elif is_dataclass_instance(attr_val) or is_data_oriented(attr_val) or isinstance(attr_val, Tuple):
                         attr_id = id(attr_val)
                         if attr_id in seen:
                             continue
@@ -379,7 +430,7 @@ class FunctionDefTransformer:
                     return
                 flat = arg_name
                 for attr in attr_chain:
-                    flat = create_flat_name(flat, attr)
+                    flat = create_flat_name(flat, str(attr))
                 if flat not in kernel_used_flat_names:
                     return
             from quadrants._lib import core as _qd_core  # pylint: disable=C0415
@@ -418,7 +469,7 @@ class FunctionDefTransformer:
                 val = val._unwrap()
             if isinstance(val, _ndarray.Ndarray):
                 continue
-            if is_dataclass_instance(val):
+            if isinstance(val, Tuple) or is_dataclass_instance(val):
                 _walk_obj(val, i, (), {id(val)})
             elif hasattr(val, "__dict__"):
                 _walk_obj(val, i, (), {id(val)})
