@@ -26,6 +26,7 @@ from quadrants.lang._final.final_dataclass_fields import (
     final_field_names,
     is_final_annotation,
 )
+from quadrants.lang._frozen_container_references import get_used_attribute_prefixes
 from quadrants.lang._kernel_specialization_mapper_hotpath import (
     _build_argument_mem_spec_sig,
 )
@@ -261,7 +262,12 @@ class FunctionDefTransformer:
         scalar_members, dataclass_members = collect_runtime_members_from_data_oriented_args(
             ctx.py_args,
             ctx.func._declared_arg_metas,
-            pruning.used_vars_by_func_id[ctx.func.func_id] if pruning.enforcing else None,
+            (
+                pruning.used_vars_by_func_id[ctx.func.func_id]
+                | pruning.kernel_arg_chain_paths_by_func_id[ctx.func.func_id]
+                if pruning.enforcing
+                else None
+            ),
         )
         for arg_idx, path, dataclass_instance in dataclass_members:
             flat_name = create_flat_name_from_parts([ctx.func._declared_arg_metas[arg_idx].name, *path])
@@ -302,17 +308,23 @@ class FunctionDefTransformer:
         pruning = ctx.kernel_compile_context.pruning
         used_ids = getattr(pruning, "used_struct_ndarray_ids", None)
         prune = pruning.enforcing and used_ids is not None and getattr(pruning, "pass_0_ran", False)
-        # A fastcache hit skips pass 0, so there are no ids to prune by - but the cached flat-name set describes the
-        # same ndarrays, and must be used: registering every reachable ndarray instead would bind the kernel's arg slots
-        # to different ndarrays than the compile that produced the artifact.
-        prune_from_flat_names = pruning.enforcing and not getattr(pruning, "pass_0_ran", False)
-        kernel_used_flat_names = (
-            pruning.used_vars_by_func_id.get(Pruning.KERNEL_FUNC_ID, set()) if prune_from_flat_names else None
+        # Attribute paths distinguish a used alias from another route to the same ndarray.
+        prune_from_flat_names = pruning.enforcing
+        kernel_used_flat_names = get_used_attribute_prefixes(
+            pruning.used_vars_by_func_id[Pruning.KERNEL_FUNC_ID]
+            | pruning.kernel_arg_chain_paths_by_func_id[Pruning.KERNEL_FUNC_ID],
+            ctx.func._declared_arg_metas,
         )
 
-        # ``seen`` is required, not defensive: Genesis object graphs have cross-references (solver <-> scene <-> sim).
-        # Sharing it across the whole arg is safe because the ndarray set rooted at a node does not depend on the path
-        # taken to reach it.
+        def check_used_path(arg_idx: int, path: tuple[str, ...]) -> bool:
+            """Keep discovery broad and restrict enforcement to recorded attribute routes."""
+            return (
+                not pruning.enforcing
+                or create_flat_name_from_parts([ctx.func._declared_arg_metas[arg_idx].name, *path])
+                in kernel_used_flat_names
+            )
+
+        # Track visited objects after filtering paths so an unused alias cannot hide a used one.
         def _walk_obj(obj, arg_idx, path, seen):
             # Already handled by _bind_dataclass.
             if id(obj) in ctx.kernel_compile_context.current_pass.bound_dataclass_ids:
@@ -326,6 +338,8 @@ class FunctionDefTransformer:
                     if isinstance(child, _ndarray.Ndarray):
                         _register_ndarray(child, arg_idx, (*path, field.name))
                     elif is_dataclass_instance(child) or is_data_oriented(child):
+                        if not check_used_path(arg_idx, (*path, field.name)):
+                            continue
                         child_id = id(child)
                         if child_id in seen:
                             continue
@@ -338,6 +352,8 @@ class FunctionDefTransformer:
                     if isinstance(attr_val, _ndarray.Ndarray):
                         _register_ndarray(attr_val, arg_idx, (*path, attr_name))
                     elif is_dataclass_instance(attr_val) or is_data_oriented(attr_val):
+                        if not check_used_path(arg_idx, (*path, attr_name)):
+                            continue
                         attr_id = id(attr_val)
                         if attr_id in seen:
                             continue

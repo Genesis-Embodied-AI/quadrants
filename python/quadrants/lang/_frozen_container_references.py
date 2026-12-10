@@ -32,8 +32,8 @@ def _install_assignment_guards(cls: type) -> None:
     if vars(cls).get("_qd_frozen_reference_guards", False):
         return
 
-    original_setattr = cls.__setattr__
-    original_delattr = cls.__delattr__
+    original_setattr = getattr(cls, "__setattr__")
+    original_delattr = getattr(cls, "__delattr__")
 
     def guarded_setattr(self: Any, name: str, value: Any) -> None:
         """Reject replacement of a reference already used by a kernel."""
@@ -55,9 +55,9 @@ def _install_assignment_guards(cls: type) -> None:
 
         original_delattr(self, name)
 
-    cls.__setattr__ = guarded_setattr
-    cls.__delattr__ = guarded_delattr
-    cls._qd_frozen_reference_guards = True
+    setattr(cls, "__setattr__", guarded_setattr)
+    setattr(cls, "__delattr__", guarded_delattr)
+    setattr(cls, "_qd_frozen_reference_guards", True)
 
 
 def _freeze_reference(owner: Any, name: str) -> None:
@@ -145,7 +145,8 @@ def rebase_used_alias_paths(
             routes_by_identity.setdefault(id(value), prefix)
 
     rewritten = set()
-    for flat in used_paths:
+    for original_flat in used_paths:
+        flat = _normalize_member_path(original_flat, arg_metas)
         parts = flat.split("__qd_")
         if len(parts) < 3 or parts[1] not in args_by_name:
             rewritten.add(flat)
@@ -166,6 +167,10 @@ def rebase_used_alias_paths(
             candidate = routes_by_identity.get(id(value))
             if flat not in source_prefixes and candidate is not None:
                 replacement = candidate
+        if original_flat.startswith("__qd_doprim_"):
+            parts = replacement.split("__qd_")
+            arg_idx = next(i for i, meta in enumerate(arg_metas) if meta.name == parts[1])
+            replacement = f"__qd_doprim_{arg_idx}__{'__'.join(parts[2:])}"
         rewritten.add(replacement)
     used_paths.clear()
     used_paths.update(rewritten)
@@ -194,3 +199,22 @@ def canonicalize_bound_member_paths(
         canonical.add(binding.name if binding is not None else flat)
     source_paths.clear()
     source_paths.update(canonical)
+
+
+def _normalize_member_path(flat: str, arg_metas: Sequence[ArgMetadata]) -> str:
+    """Translate a runtime-scalar parameter name to the normal attribute-path spelling."""
+    if flat.startswith("__qd_doprim_"):
+        arg_idx, *chain = flat[len("__qd_doprim_") :].split("__")
+        return "__qd_" + "__qd_".join([arg_metas[int(arg_idx)].name, *chain])
+
+    return flat
+
+
+def get_used_attribute_prefixes(used_paths: set[str], arg_metas: Sequence[ArgMetadata]) -> set[str]:
+    """Expand recorded member paths into their attribute prefixes for enforcing-pass discovery."""
+    prefixes = set()
+    for path in used_paths:
+        parts = _normalize_member_path(path, arg_metas).split("__qd_")
+        for end in range(2, len(parts) + 1):
+            prefixes.add("__qd_".join(parts[:end]))
+    return prefixes
