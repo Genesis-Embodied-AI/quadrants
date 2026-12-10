@@ -403,6 +403,28 @@ class Kernel(FuncBase):
         return self._kernel_cpp.ast_builder()
 
     @property
+    def compiled_kernel_data_by_key(self) -> dict[CompiledKernelKeyType, CompiledKernelData]:
+        """Return compiled kernel data for legacy Genesis launch shortcuts."""
+        # FIXME: Remove this shim once Genesis uses _compiled_kernel_data_by_key.
+        warnings.warn(
+            "Kernel.compiled_kernel_data_by_key is deprecated; use _compiled_kernel_data_by_key.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        return self._compiled_kernel_data_by_key
+
+    @property
+    def launch_context_buffer_cache(self) -> LaunchContextBufferCache:
+        """Return cached launch buffers for legacy Genesis launch shortcuts."""
+        # FIXME: Remove this shim once Genesis uses _launch_context_buffer_cache.
+        warnings.warn(
+            "Kernel.launch_context_buffer_cache is deprecated; use _launch_context_buffer_cache.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        return self._launch_context_buffer_cache
+
+    @property
     def current_launch(self) -> KernelLaunchContext:
         """Return the current launch state for legacy Genesis integrations."""
         # FIXME: Remove this shim once Genesis uses _current_launch.
