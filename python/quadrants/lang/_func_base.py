@@ -249,7 +249,7 @@ class FuncBase:
 
         Note: NOT in the hot path. Just run once, on function registration
         """
-        sig = get_func_signature(self.func, defer_parameter_errors=self.is_kernel)
+        sig = get_func_signature(self.func, defer_parameter_errors=not self.is_real_function)
         if hasattr(self.func, "__wrapped__"):
             raise_exception(
                 QuadrantsSyntaxError,
@@ -338,7 +338,7 @@ class FuncBase:
                             f"Invalid type annotation (argument {i}) of Quadrants kernel: {annotation}"
                         )
                 except QuadrantsSyntaxError as error:
-                    if not self.is_kernel:
+                    if self.is_real_function:
                         raise
 
                     # Runtime tuples and dataclasses replace the declared annotation before validation.

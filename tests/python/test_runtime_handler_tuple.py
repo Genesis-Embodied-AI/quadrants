@@ -1,4 +1,5 @@
 import dataclasses
+import inspect
 from collections.abc import Callable
 from typing import Generic, Protocol
 
@@ -458,3 +459,40 @@ def test_unannotated_dataclass_and_tuple_arguments() -> None:
         run(3, (double,))
     with pytest.raises(qd.QuadrantsSyntaxError, match="must be type annotated"):
         run(state, 3)
+
+
+@pytest.mark.parametrize("annotation", [inspect.Parameter.empty, qd.RuntimeTyped, object, "UnknownHandlers"])
+@test_utils.test()
+def test_tuple_forwarded_to_func_ignores_annotation(annotation: object) -> None:
+    """Check that inline tuple forwarding ignores annotations and reads current captured dataclass values."""
+
+    @dataclasses.dataclass
+    class State:
+        value: int
+
+    @qd.data_oriented
+    class Handler:
+        def __init__(self, state: State) -> None:
+            self.state = state
+
+        @qd.func
+        def __call__(self) -> qd.i32:
+            return self.state.value
+
+    @qd.func
+    def forward(handlers: annotation) -> qd.i32:
+        result = 0
+        for handler in handlers:
+            result += handler()
+        return result
+
+    @qd.kernel
+    def run(handlers) -> qd.i32:
+        return forward(handlers=handlers)
+
+    state = State(3)
+    handlers = (Handler(state),)
+    assert run(handlers) == 3
+    state.value = 7
+    assert run(handlers) == 7
+    assert run(()) == 0

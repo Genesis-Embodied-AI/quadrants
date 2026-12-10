@@ -118,6 +118,9 @@ class Func(FuncBase):
                     raise QuadrantsRuntimeTypeError(
                         f"Omitted dataclass defaults are not supported in @qd.func. Pass {meta.name!r} explicitly."
                     )
+                if meta.annotation_error is not None and meta.default is not Parameter.empty:
+                    raise meta.annotation_error
+
                 if is_dataclass_annotation(meta.annotation) and meta.default is not Parameter.empty:
                     raise QuadrantsRuntimeTypeError(
                         f"Argument {meta.name!r} requires a Python dataclass instance, got {type(meta.default).__name__}"
@@ -126,6 +129,12 @@ class Func(FuncBase):
             py_arg = py_arg_by_name[meta.name]
             if is_dataclass_instance(py_arg):
                 schema = cached_infer_dataclass_schema(py_arg, meta.name)
+            elif isinstance(py_arg, tuple) and not self.is_real_function:
+                # The outer kernel already planned captures; inline calls only need the tuple itself.
+                schema = template()
+            elif meta.annotation_error is not None:
+                raise meta.annotation_error
+
             elif is_dataclass_annotation(meta.annotation):
                 raise QuadrantsRuntimeTypeError(
                     f"Argument {meta.name!r} requires a Python dataclass instance, got {type(py_arg).__name__}"
