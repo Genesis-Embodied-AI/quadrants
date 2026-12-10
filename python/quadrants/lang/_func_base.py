@@ -297,6 +297,8 @@ class FuncBase:
             else:
                 try:
                     annotation, optional = split_optional(annotation)
+                    if not self.is_kernel and (annotation is tuple or typing.get_origin(annotation) is tuple):
+                        annotation = template()
                     annotation_type = type(annotation)
                     if annotation_type is ndarray_type.NdarrayType:
                         pass
