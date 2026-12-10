@@ -124,7 +124,7 @@ def test_reset_releases_template_arguments() -> None:
 def test_reset_clears_nested_dataclass_launch_metadata() -> None:
     """Check that reset clears nested dataclass launch metadata and reinitialization rebuilds it."""
 
-    @dataclasses.dataclass
+    @dataclasses.dataclass(frozen=True)
     class State:
         count: int
         values: qd.types.NDArray[qd.i32, 1]
@@ -160,7 +160,7 @@ def test_reset_clears_nested_dataclass_launch_metadata() -> None:
     qd.init(arch=qd.cpu)
     data = Data(7)
     assert read(data) == 21
-    data.state.count = 11
+    data.state.values[0] = 11
     assert read(data) == 25
 
 

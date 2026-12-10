@@ -299,15 +299,15 @@ def test_args_hasher_field_vs_ndarray() -> None:
 def test_cache_values_unchecked() -> None:
     """Check that dataclass disk signatures ignore class names and scalar values but distinguish member names."""
 
-    @dataclasses.dataclass
+    @dataclasses.dataclass(frozen=True)
     class MyConfigNoChecked:
         some_int_unchecked: int
 
-    @dataclasses.dataclass
+    @dataclasses.dataclass(frozen=True)
     class MyConfigNoCheckedSame:
         some_int_unchecked: int
 
-    @dataclasses.dataclass
+    @dataclasses.dataclass(frozen=True)
     class MyConfigNoCheckedDiff:
         some_int_new: int
 
@@ -433,7 +433,7 @@ def test_discovered_schemas_follow_argument_indices_and_member_paths() -> None:
         collect_dataclass_schemas_in_data_oriented_args,
     )
 
-    @dataclasses.dataclass
+    @dataclasses.dataclass(frozen=True)
     class State:
         value: object
 
@@ -457,7 +457,7 @@ def test_discovered_schemas_follow_argument_indices_and_member_paths() -> None:
         == expected
     )
 
-    data_oriented_args[0].child.child.value = 1.5
+    data_oriented_args = (DataOriented(DataOriented(State(1.5))), data_oriented_args[1])
     replacement_schemas = collect_dataclass_schemas_in_data_oriented_args(data_oriented_args, metas, [0, 1])
     assert (
         args_hasher.build_arguments_disk_spec_sig(
@@ -471,7 +471,7 @@ def test_discovered_schemas_follow_argument_indices_and_member_paths() -> None:
 def test_property_returning_dataclass_skips_fastcache() -> None:
     """Skip fastcache for a property returning a dataclass; kernel compilation would also reject this access."""
 
-    @dataclasses.dataclass
+    @dataclasses.dataclass(frozen=True)
     class State:
         value: int
 

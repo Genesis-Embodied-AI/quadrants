@@ -359,6 +359,11 @@ def cached_infer_dataclass_schema(
     ):
         return cached_schema_entry.schema
 
+    if not is_frozen_dataclass(dataclass_type):
+        raise QuadrantsRuntimeTypeError(
+            f"Dataclass {path!r} must use frozen=True or unsafe_hash=True to be used in a kernel."
+        )
+
     field_names_and_final, has_final_fields = _cached_get_field_names_and_finality(dataclass_type)
     member_types, needs_member_check, has_deferred_error, member_guards = _infer_dataclass_runtime_member_types(
         dataclass_instance,

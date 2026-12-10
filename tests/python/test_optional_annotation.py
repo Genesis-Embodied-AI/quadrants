@@ -101,7 +101,7 @@ def test_optional_unsupported_family_is_rejected():
     as optional."""
     import dataclasses
 
-    @dataclasses.dataclass
+    @dataclasses.dataclass(frozen=True)
     class State:
         a: qd.Tensor
 

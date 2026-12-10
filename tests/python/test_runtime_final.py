@@ -80,7 +80,7 @@ def test_final_unsupported_arriving_value_is_deferred(unused: object, in_data_or
     a data-oriented argument.
     """
 
-    @dataclasses.dataclass(frozen=not in_data_oriented)
+    @dataclasses.dataclass(frozen=True)
     class State:
         unused: typing.Final[int]
         good: int if in_data_oriented else typing.Final[int]
@@ -127,39 +127,6 @@ def test_used_unsupported_final_value_is_rejected() -> None:
     state = State([7], 3)
     with pytest.raises(Exception, match="state.value.*not a supported compile-time constant"):
         used(state)
-
-
-@pytest.mark.parametrize("in_data_oriented", [False, True])
-@test_utils.test()
-def test_bare_final_requires_frozen_container_path(in_data_oriented: bool) -> None:
-    """Reject a used bare Final member in a frozen dataclass beneath a mutable dataclass ancestor."""
-
-    @dataclasses.dataclass(frozen=True)
-    class Inner:
-        value: typing.Final
-
-    @dataclasses.dataclass
-    class Outer:
-        inner: object
-
-    @qd.data_oriented
-    class DataOriented:
-        def __init__(self, state: Outer) -> None:
-            self.state = state
-
-    annotation = qd.Template if in_data_oriented else qd.RuntimeTyped
-
-    @qd.kernel
-    def run(state: annotation) -> qd.i32:
-        if qd.static(in_data_oriented):
-            return qd.static(state.state.inner.value)
-
-        return qd.static(state.inner.value)
-
-    state = Outer(Inner(3))
-    path = r"state\.state\.inner\.value" if in_data_oriented else r"state\.inner\.value"
-    with pytest.raises(Exception, match=path + ".*not frozen but reaches"):
-        run(DataOriented(state) if in_data_oriented else state)
 
 
 @test_utils.test(raise_on_templated_floats=True)
@@ -352,37 +319,6 @@ def test_final_field_on_non_frozen_dataclass_is_rejected():
         x: Final[int]
 
     assert final_field_names(UnsafeHash) == {"x"}
-
-
-@pytest.mark.parametrize("nested", [False, True], ids=["mutable-root", "mutable-middle"])
-@test_utils.test()
-def test_kernel_rejects_final_beneath_mutable_ancestor(nested: bool) -> None:
-    """Check that accessing Final beneath a mutable root or middle dataclass raises and names the mutable ancestor."""
-
-    @dataclass(frozen=True)
-    class Inner:
-        n: typing.Final[int]
-
-    @dataclass
-    class Mutable:
-        child: Inner
-
-    @dataclass(frozen=True)
-    class FrozenTop:
-        mid: Mutable
-
-    annotation = FrozenTop if nested else Mutable
-
-    @qd.kernel
-    def read(state: annotation) -> qd.i32:
-        if qd.static(nested):
-            return qd.static(state.mid.child.n)
-
-        return qd.static(state.child.n)
-
-    mutable = Mutable(Inner(1))
-    with pytest.raises(Exception, match=r"Mutable is not frozen but reaches .*Mutable\.child\.n"):
-        read(FrozenTop(mutable) if nested else mutable)
 
 
 @pytest.mark.parametrize(

@@ -408,7 +408,7 @@ def test_src_keyed_cache_self_arg_checked(tmp_path: pathlib.Path) -> None:
 def test_prune_used_parameters_fastcache_forward_same_name_same_call_two_slots(tmp_path: pathlib.Path) -> None:
     """Passing one dataclass twice to a function needs one ndarray slot on both a cold compile and a disk hit."""
 
-    @dataclasses.dataclass
+    @dataclasses.dataclass(frozen=True)
     class MyDataclass:
         x: qd.types.NDArray[qd.i32, 1]
 
@@ -438,7 +438,7 @@ def test_prune_used_parameters_fastcache_forward_same_name_same_call_two_slots(t
 def test_nested_scalar_disk_cache(tmp_path: pathlib.Path) -> None:
     """Disk reuse distinguishes alias layouts but accepts new scalar values in the same layout."""
 
-    @dataclasses.dataclass
+    @dataclasses.dataclass(frozen=True)
     class State:
         value: int
 
@@ -461,9 +461,9 @@ def test_nested_scalar_disk_cache(tmp_path: pathlib.Path) -> None:
 @pytest.mark.parametrize("in_data_oriented", [False, True])
 @test_utils.test(arch=qd.cpu)
 def test_nested_scalar_cross_argument_alias(tmp_path: pathlib.Path, in_data_oriented: bool) -> None:
-    """Shared dataclasses survive disk reuse and live scalar updates through either argument route."""
+    """Check that shared dataclasses survive disk reuse with different scalar values through either argument route."""
 
-    @dataclasses.dataclass
+    @dataclasses.dataclass(frozen=True)
     class State:
         value: int
 
@@ -491,7 +491,6 @@ def test_nested_scalar_cross_argument_alias(tmp_path: pathlib.Path, in_data_orie
         args = (DataOriented(first), DataOriented(second)) if in_data_oriented else (first, second)
         assert read(*args) == (2 * value if shared else 2 * value + 1)
         assert read._primal.src_keyed_cache_observations.cache_loaded == expect_hit
-        first.value += 1
         assert read(*args) == first.value + second.value
 
 
@@ -499,7 +498,7 @@ def test_nested_scalar_cross_argument_alias(tmp_path: pathlib.Path, in_data_orie
 def test_src_keyed_cache_distinguishes_dataclass_alias_layouts(tmp_path: pathlib.Path) -> None:
     """A shared pair and a separate pair each need their own disk entry."""
 
-    @dataclasses.dataclass
+    @dataclasses.dataclass(frozen=True)
     class State:
         value: int
 

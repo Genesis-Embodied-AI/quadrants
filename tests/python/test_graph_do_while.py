@@ -328,7 +328,7 @@ def test_graph_do_while_with_dataclass_member_counter():
 
     N = 4
 
-    @dataclasses.dataclass
+    @dataclasses.dataclass(frozen=True)
     class Params:
         x: qd.types.NDArray[qd.i32, 1]
         counter: qd.types.NDArray[qd.i32, 0]
