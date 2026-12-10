@@ -835,6 +835,20 @@
 
 
     <span class="nd">@property</span>
+<div class="viewcode-block" id="Kernel.src_ll_cache_observations">
+<a class="viewcode-back" href="../../../autoapi/quadrants/lang/kernel/index.html#quadrants.lang.kernel.Kernel.src_ll_cache_observations">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">src_ll_cache_observations</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">SrcKeyedCacheObservations</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Return source-keyed cache observations for legacy Genesis integrations."""</span>
+        <span class="c1"># FIXME: Remove this shim once Genesis uses src_keyed_cache_observations.</span>
+        <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span>
+            <span class="s2">"Kernel.src_ll_cache_observations is deprecated; use src_keyed_cache_observations."</span><span class="p">,</span>
+            <span class="ne">DeprecationWarning</span><span class="p">,</span>
+            <span class="n">stacklevel</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">src_keyed_cache_observations</span></div>
+
+
+    <span class="nd">@property</span>
 <div class="viewcode-block" id="Kernel.materialized_kernels">
 <a class="viewcode-back" href="../../../autoapi/quadrants/lang/kernel/index.html#quadrants.lang.kernel.Kernel.materialized_kernels">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">materialized_kernels</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="n">CompiledKernelKeyType</span><span class="p">,</span> <span class="n">KernelCxx</span><span class="p">]:</span>
