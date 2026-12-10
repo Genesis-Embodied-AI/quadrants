@@ -646,8 +646,8 @@ class Kernel(FuncBase):
             if is_dataclass_instance(py_arg):
                 raise QuadrantsRuntimeTypeError(
                     f"Kernel {self.func.__qualname__!r} parameter {arg_meta.name!r}: passing a dataclass to a "
-                    "qd.Template-annotated parameter is unsupported. Use qd.RuntimeTyped or the dataclass type "
-                    "as the annotation instead. Dataclass member types are inferred from the arriving values."
+                    "qd.Template-annotated parameter is unsupported. Omit the parameter annotation or use a non-template "
+                    "annotation instead. Dataclass member types are inferred from the arriving values."
                 )
 
         if _kernel_coverage_enabled():

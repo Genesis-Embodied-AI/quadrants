@@ -1,3 +1,4 @@
+import inspect
 from dataclasses import dataclass
 
 import numpy as np
@@ -40,7 +41,7 @@ def test_unused_runtime_member(unused: object, frozen: bool) -> None:
         unused: int
 
     @qd.kernel
-    def read(state: qd.RuntimeTyped) -> qd.i32:
+    def read(state) -> qd.i32:
         return state.value
 
     for value in (7, 9):
@@ -64,19 +65,19 @@ def test_unused_runtime_member_through_nested_func(route: str) -> None:
         inner: object
 
     @qd.func
-    def read(renamed: qd.RuntimeTyped):
+    def read(renamed):
         return renamed.value
 
     @qd.data_oriented
     class Reader:
         @qd.func
-        def read(self, renamed: qd.RuntimeTyped):
+        def read(self, renamed):
             return renamed.value
 
     reader = Reader()
 
     @qd.func
-    def forward(container: qd.RuntimeTyped):
+    def forward(container):
         if qd.static(route == "bound_method"):
             return reader.read(renamed=container.inner)
 
@@ -86,7 +87,7 @@ def test_unused_runtime_member_through_nested_func(route: str) -> None:
             return read(container.inner)
 
     @qd.kernel
-    def run(state: qd.RuntimeTyped) -> qd.i32:
+    def run(state) -> qd.i32:
         return forward(state)
 
     child = Inner(7, object())
@@ -118,7 +119,7 @@ def test_used_unsupported_runtime_member_reports_original_path(member: object, i
         value: object
 
     @qd.func
-    def read(renamed: qd.RuntimeTyped):
+    def read(renamed):
         return renamed.value
 
     @qd.data_oriented
@@ -126,7 +127,7 @@ def test_used_unsupported_runtime_member_reports_original_path(member: object, i
         def __init__(self, state: State) -> None:
             self.state = state
 
-    annotation = qd.Template if in_data_oriented else qd.RuntimeTyped
+    annotation = qd.Template if in_data_oriented else inspect.Parameter.empty
 
     @qd.kernel
     def run(state: annotation) -> qd.i32:
@@ -166,7 +167,7 @@ def test_python_dataclass_rejects_quadrants_struct_member(constructor: str) -> N
         member = qd.Struct(value=1)
 
     @qd.kernel
-    def read(state: qd.RuntimeTyped) -> qd.i32:
+    def read(state) -> qd.i32:
         return state.member.value
 
     with pytest.raises(qd.QuadrantsRuntimeTypeError, match=r"state\.member.*unsupported runtime type Struct"):
@@ -188,7 +189,7 @@ def test_runtime_deferred_member_type_transitions(nested: bool) -> None:
         inner: object
 
     @qd.kernel
-    def read(state: qd.RuntimeTyped) -> qd.f32:
+    def read(state) -> qd.f32:
         if qd.static(nested):
             return state.inner.value
 
@@ -222,14 +223,14 @@ def test_runtime_deferred_static_and_runtime_branches() -> None:
         unused: object
 
     @qd.func
-    def conditional(renamed: qd.RuntimeTyped):
+    def conditional(renamed):
         result = 7
         if qd.static(renamed.enabled):
             result = renamed.unused
         return result
 
     @qd.kernel
-    def run(state: qd.RuntimeTyped) -> qd.i32:
+    def run(state) -> qd.i32:
         return conditional(state)
 
     assert run(State(False, object())) == 7
@@ -238,7 +239,7 @@ def test_runtime_deferred_static_and_runtime_branches() -> None:
     assert run(State(False, object())) == 7
 
     @qd.kernel
-    def runtime_branch(state: qd.RuntimeTyped, enabled: qd.i32) -> qd.i32:
+    def runtime_branch(state, enabled: qd.i32) -> qd.i32:
         result = 7
         if enabled:
             result = state.unused
@@ -265,7 +266,7 @@ def test_used_unsupported_final_member_is_rejected(invalid_annotation: bool, in_
         def __init__(self, config: Config) -> None:
             self.config = config
 
-    annotation = qd.Template if in_data_oriented else qd.RuntimeTyped
+    annotation = qd.Template if in_data_oriented else inspect.Parameter.empty
 
     @qd.kernel
     def use_invalid(config: annotation) -> qd.i32:
@@ -295,18 +296,18 @@ def test_unused_final_below_mutable_ancestor() -> None:
         child: object
 
     @qd.func
-    def read(renamed: qd.RuntimeTyped):
+    def read(renamed):
         return renamed.value
 
     @qd.kernel
-    def run(state: qd.RuntimeTyped) -> qd.i32:
+    def run(state) -> qd.i32:
         return read(state.child)
 
     state = Outer(Inner(7, 1))
     assert run(state) == 7
 
     @qd.kernel
-    def use_invalid(state: qd.RuntimeTyped) -> qd.i32:
+    def use_invalid(state) -> qd.i32:
         return qd.static(state.child.unused)
 
     with pytest.raises(Exception, match=r"state.child.unused.*not frozen but reaches"):
@@ -323,7 +324,7 @@ def test_kernel_method_accepts_dataclass_with_unused_member() -> None:
         unused: object
 
     @qd.func
-    def read(state: qd.RuntimeTyped):
+    def read(state):
         return state.value[0]
 
     @qd.data_oriented
@@ -352,7 +353,7 @@ def test_unused_final_on_mutable_carrier() -> None:
         unused: Final[int]
 
     @qd.kernel
-    def run(state: qd.RuntimeTyped) -> qd.i32:
+    def run(state) -> qd.i32:
         return state.value
 
     state = State(7, 1)
@@ -361,7 +362,7 @@ def test_unused_final_on_mutable_carrier() -> None:
     assert run(state) == 7
 
     @qd.kernel
-    def use_invalid(state: qd.RuntimeTyped) -> qd.i32:
+    def use_invalid(state) -> qd.i32:
         return qd.static(state.unused)
 
     with pytest.raises(Exception, match=r"state.unused.*not frozen"):
@@ -391,11 +392,11 @@ def test_deferred_runtime_type_debug_cache_isolation(debug_settings: tuple[bool,
         qd.init(arch=qd.cpu, debug=debug, offline_cache=False)
 
         @qd.kernel
-        def read_valid(state: qd.RuntimeTyped) -> qd.i32:
+        def read_valid(state) -> qd.i32:
             return state.valid
 
         @qd.kernel
-        def read_invalid(state: qd.RuntimeTyped) -> qd.i32:
+        def read_invalid(state) -> qd.i32:
             return state.child.value
 
         # An unused invalid member remains harmless, including after cached launches and runtime resets.
@@ -485,7 +486,7 @@ def test_cached_metadata_preserves_unsupported_member_error() -> None:
         unused: object
 
     @qd.kernel
-    def invalid(state: qd.RuntimeTyped) -> None:
+    def invalid(state) -> None:
         print(state.unused)
 
     state = State(3, set())
@@ -512,11 +513,11 @@ def test_custom_tensor_subclass_member_is_rejected(frozen: bool) -> None:
         value: int
 
     @qd.kernel
-    def read_value(state: qd.RuntimeTyped) -> qd.i32:
+    def read_value(state) -> qd.i32:
         return state.value
 
     @qd.kernel
-    def read_array(state: qd.RuntimeTyped) -> qd.f32:
+    def read_array(state) -> qd.f32:
         return state.array[0]
 
     state = State(CustomTensor(qd.ndarray(qd.f32, shape=1)), 7)

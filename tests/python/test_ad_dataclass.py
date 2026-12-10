@@ -1,3 +1,5 @@
+import inspect
+
 """Differentiation through ``dataclasses.dataclass`` containers.
 
 These tests pin that gradients flow correctly when kernel arguments are wrapped in plain Python dataclasses, across the
@@ -32,11 +34,11 @@ archs_support_ndarray_ad = [qd.cpu, qd.cuda, qd.amdgpu, qd.metal]
 # ----------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("runtime_typed", [False, True])
+@pytest.mark.parametrize("unannotated", [False, True])
 @test_utils.test(arch=archs_support_ndarray_ad, require=qd.extension.adstack)
-def test_ad_dataclass_ndarray_annotations(runtime_typed: bool) -> None:
-    """Check that kernel.grad() computes gradients for ndarray members of a dataclass passed with either a class or
-    qd.RuntimeTyped annotation.
+def test_ad_dataclass_ndarray_annotations(unannotated: bool) -> None:
+    """Check that kernel.grad() computes gradients for ndarray members of a dataclass passed with a class annotation or no
+    parameter annotation.
     """
     N = 5
 
@@ -46,7 +48,7 @@ def test_ad_dataclass_ndarray_annotations(runtime_typed: bool) -> None:
         b: qd.types.NDArray[qd.f32, 1]
         p: qd.types.NDArray[qd.f32, 1]
 
-    annotation = qd.RuntimeTyped if runtime_typed else State
+    annotation = inspect.Parameter.empty if unannotated else State
 
     @qd.kernel
     def compute(s: annotation):
@@ -100,7 +102,7 @@ def test_ad_dataclass_field_gradients(wrapped: bool) -> None:
     state = State(a=a, b=b, loss=loss)
 
     @qd.kernel
-    def compute(s: qd.RuntimeTyped):
+    def compute(s):
         for i in range(N):
             qd.atomic_add(s.loss[()], s.a[i] * s.b[i])
 
@@ -212,7 +214,7 @@ def test_ad_dataclass_mixed_ndarray_and_field_in_same_class():
         p: qd.types.NDArray[qd.f32, 1]
 
     @qd.kernel
-    def compute(s: qd.RuntimeTyped):
+    def compute(s):
         for i in range(N):
             s.p[i] = s.a_nd[i] * s.b[i]
             s.out_field[i] = s.a_nd[i] + s.b[i]

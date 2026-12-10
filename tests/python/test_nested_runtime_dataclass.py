@@ -129,11 +129,11 @@ def test_dataclass_rejects_used_data_oriented_member_with_fastcache(frozen: bool
         count: int = 3
 
     @qd.func
-    def get_value(arg: qd.RuntimeTyped) -> qd.i32:
+    def get_value(arg) -> qd.i32:
         return 100 if qd.static(arg.data_oriented_obj.config.enabled) else 200
 
     @qd.kernel(fastcache=True)
-    def read(arg: qd.RuntimeTyped, use_func: qd.Template) -> qd.i32:
+    def read(arg, use_func: qd.Template) -> qd.i32:
         if qd.static(use_func):
             return get_value(arg)
         else:

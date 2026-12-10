@@ -471,7 +471,7 @@ def test_alternating_frozen_dataclasses_reuse_metadata(monkeypatch: pytest.Monke
         value: object
 
     @qd.kernel
-    def read(state: qd.RuntimeTyped) -> qd.f32:
+    def read(state) -> qd.f32:
         return state.value
 
     integer_state = State(3)

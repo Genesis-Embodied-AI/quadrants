@@ -1,3 +1,4 @@
+import inspect
 from dataclasses import dataclass
 from typing import Final
 
@@ -9,7 +10,7 @@ import quadrants as qd
 from tests.helpers import test_utils
 
 
-@pytest.mark.parametrize("annotation_kind", ["marker", "concrete", "scalar"])
+@pytest.mark.parametrize("annotation_kind", ["unannotated", "concrete", "scalar"])
 @pytest.mark.parametrize("bound", [False, True])
 @test_utils.test()
 def test_runtime_dataclass_default_requires_explicit_argument(annotation_kind: str, bound: bool) -> None:
@@ -23,7 +24,7 @@ def test_runtime_dataclass_default_requires_explicit_argument(annotation_kind: s
         value: object
 
     default_state = State(3)
-    annotation = {"marker": qd.RuntimeTyped, "concrete": State, "scalar": qd.i32}[annotation_kind]
+    annotation = {"unannotated": inspect.Parameter.empty, "concrete": State, "scalar": qd.i32}[annotation_kind]
 
     @qd.func
     def read(state: annotation = default_state, bias: qd.i32 = 1):
@@ -48,19 +49,18 @@ def test_runtime_dataclass_default_requires_explicit_argument(annotation_kind: s
         omitted()
 
 
-@pytest.mark.parametrize("annotation_kind", ["marker", "concrete"])
 @test_utils.test(arch=qd.cpu)
-def test_dataclass_annotation_rejects_none_default(annotation_kind: str) -> None:
+def test_dataclass_annotation_rejects_none_default() -> None:
     """Check that a parameter requiring a dataclass rejects None even when it comes from an omitted default argument.
 
-    Both qd.RuntimeTyped and concrete dataclass annotations require an arriving dataclass instance.
+    A concrete dataclass annotation requires an arriving dataclass instance.
     """
 
     @dataclass
     class State:
         value: int
 
-    annotation = qd.RuntimeTyped if annotation_kind == "marker" else State
+    annotation = State
 
     @qd.func
     def read(state: annotation = None):
@@ -77,17 +77,17 @@ def test_dataclass_annotation_rejects_none_default(annotation_kind: str) -> None
 @pytest.mark.parametrize(
     "location, in_func, annotation_kind, template_primitives",
     [
-        pytest.param("direct", False, "marker", True, id="direct-kernel"),
-        pytest.param("direct", True, "marker", True, id="direct-func-runtime-typed"),
+        pytest.param("direct", False, "unannotated", True, id="direct-kernel"),
+        pytest.param("direct", True, "unannotated", True, id="direct-func-unannotated"),
         pytest.param("direct", True, "concrete", True, id="direct-func-concrete"),
         pytest.param("direct", True, "unrelated", True, id="direct-func-unrelated"),
         pytest.param("direct", True, "scalar", True, id="direct-func-scalar-annotation"),
         pytest.param("direct", True, "ndarray", True, id="direct-func-ndarray-annotation"),
-        pytest.param("frozen_dataclass", False, "marker", True, id="frozen-parent-kernel"),
-        pytest.param("frozen_dataclass", True, "marker", True, id="frozen-parent-func"),
-        pytest.param("data_oriented", False, "marker", True, id="data-oriented-kernel"),
-        pytest.param("data_oriented", False, "marker", False, id="data-oriented-runtime-primitives"),
-        pytest.param("data_oriented", True, "marker", True, id="data-oriented-func"),
+        pytest.param("frozen_dataclass", False, "unannotated", True, id="frozen-parent-kernel"),
+        pytest.param("frozen_dataclass", True, "unannotated", True, id="frozen-parent-func"),
+        pytest.param("data_oriented", False, "unannotated", True, id="data-oriented-kernel"),
+        pytest.param("data_oriented", False, "unannotated", False, id="data-oriented-runtime-primitives"),
+        pytest.param("data_oriented", True, "unannotated", True, id="data-oriented-func"),
     ],
 )
 @test_utils.test()
@@ -126,7 +126,7 @@ def test_dataclass_scalar_updates_select_and_reuse_compiled_kernels(
             self.state = state
 
     dataclass_annotation = {
-        "marker": qd.RuntimeTyped,
+        "unannotated": inspect.Parameter.empty,
         "concrete": State,
         "unrelated": Unrelated,
         "scalar": qd.f32,
@@ -184,7 +184,7 @@ def test_runtime_unrelated_dataclass_classes() -> None:
         value: float
 
     @qd.kernel
-    def read(state: qd.RuntimeTyped) -> qd.f32:
+    def read(state) -> qd.f32:
         return state.value
 
     assert read(First(1.5)) == 1.5
@@ -204,7 +204,7 @@ def test_runtime_array_dtype_and_rank_changes() -> None:
         array: object
 
     @qd.kernel
-    def fill(state: qd.RuntimeTyped):
+    def fill(state):
         for i in qd.grouped(state.array):
             state.array[i] = 7
 
@@ -233,7 +233,7 @@ def test_runtime_external_array_and_field() -> None:
         array: object
 
     @qd.kernel
-    def write(state: qd.RuntimeTyped):
+    def write(state):
         state.array[0] = 9
 
     array = np.zeros(2, dtype=np.float32)
@@ -261,14 +261,14 @@ def test_runtime_final_through_nested_func() -> None:
         config: object
 
     @qd.func
-    def apply(config: qd.RuntimeTyped):
+    def apply(config):
         result = 0.0
         if qd.static(config.enabled):
             result = config.scale
         return result
 
     @qd.kernel
-    def run(state: qd.RuntimeTyped) -> qd.f32:
+    def run(state) -> qd.f32:
         return apply(state.config)
 
     assert run(State(Config(True, 2.5))) == 2.5
@@ -288,11 +288,11 @@ def test_runtime_scalar_precision() -> None:
         value: qd.i32
 
     @qd.kernel
-    def integer(state: qd.RuntimeTyped) -> qd.i64:
+    def integer(state) -> qd.i64:
         return state.value
 
     @qd.kernel
-    def real(state: qd.RuntimeTyped) -> qd.f64:
+    def real(state) -> qd.f64:
         return state.value
 
     assert integer(State(2**40)) == 2**40
@@ -301,19 +301,18 @@ def test_runtime_scalar_precision() -> None:
     assert real(State(np.float64(1.0 + 2**-40))) == 1.0 + 2**-40
 
 
-@pytest.mark.parametrize("annotation_kind", ["marker", "concrete"])
 @test_utils.test()
-def test_dataclass_parameters_reject_non_dataclass_arguments(annotation_kind: str) -> None:
+def test_dataclass_parameters_reject_non_dataclass_arguments() -> None:
     """Check that dataclass parameters reject non-dataclass arguments in kernels and qd.func calls.
 
-    Both qd.RuntimeTyped and concrete dataclass annotations require a dataclass instance.
+    A concrete dataclass annotation requires a dataclass instance.
     """
 
     @dataclass
     class State:
         value: object
 
-    annotation = qd.RuntimeTyped if annotation_kind == "marker" else State
+    annotation = State
 
     @qd.kernel
     def read(state: annotation) -> qd.i32:
@@ -342,7 +341,7 @@ def test_runtime_dataclass_cycles_are_rejected() -> None:
         value: object
 
     @qd.kernel
-    def read(state: qd.RuntimeTyped) -> qd.i32:
+    def read(state) -> qd.i32:
         return state.value
 
     cyclic = State(None)
@@ -382,7 +381,7 @@ def test_runtime_dataclass_member_values(
     member = qd.Vector(value, dt=qd.i32) if isinstance(value, tuple) else value
 
     @qd.kernel
-    def read(state: qd.RuntimeTyped) -> qd.f32:
+    def read(state) -> qd.f32:
         if qd.static(is_vector):
             return qd.cast(state.value[1], qd.f32)
 
@@ -408,7 +407,7 @@ def test_runtime_unresolved_member_annotations() -> None:
         inner: "AlsoNotImported"
 
     @qd.kernel
-    def read(state: qd.RuntimeTyped) -> qd.f32:
+    def read(state) -> qd.f32:
         return state.inner.value
 
     assert read(Outer(Inner(2.5))) == 2.5
@@ -426,14 +425,14 @@ def test_runtime_optional_member() -> None:
         value: object
 
     @qd.func
-    def from_func(state: qd.RuntimeTyped):
+    def from_func(state):
         result = 7
         if qd.static(state.value is not None):
             result = state.value[0]
         return result
 
     @qd.kernel
-    def read(state: qd.RuntimeTyped) -> qd.i32:
+    def read(state) -> qd.i32:
         result = 7
         if qd.static(state.value is not None):
             result = state.value[0]
@@ -519,7 +518,7 @@ def test_dataclass_scalar_presence_checks(in_data_oriented: bool, value: int | f
             self.state = state
 
     @qd.func
-    def check(state: qd.RuntimeTyped):
+    def check(state):
         result = 0
         if qd.static(state.value is not None):
             result += 1
@@ -530,7 +529,7 @@ def test_dataclass_scalar_presence_checks(in_data_oriented: bool, value: int | f
         return result
 
     @qd.kernel
-    def read(arg: qd.Template if in_data_oriented else qd.RuntimeTyped) -> qd.i32:
+    def read(arg: qd.Template if in_data_oriented else inspect.Parameter.empty) -> qd.i32:
         result = 0
         if qd.static(in_data_oriented):
             result = check(arg.state)

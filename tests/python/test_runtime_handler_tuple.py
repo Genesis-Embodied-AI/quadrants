@@ -113,11 +113,11 @@ def test_runtime_handler_tuple_mutation_and_specialization():
             return self.func(i, value, *self.data)
 
     @qd.func
-    def add(i, value, data: qd.RuntimeTyped):
+    def add(i, value, data):
         return value + data.values[i] * data.scale
 
     @qd.func
-    def multiply(i, value, data: qd.RuntimeTyped):
+    def multiply(i, value, data):
         return value * data.values[i] * data.scale
 
     # The actual tuple overrides this unrelated annotation.
@@ -223,7 +223,7 @@ def test_runtime_handler_tuple_keyword_and_optional_capture():
         optional: object
 
     @qd.func
-    def read(data: qd.RuntimeTyped):
+    def read(data):
         result = data.value
         if qd.static(data.optional is not None):
             result += data.optional[0]
@@ -239,7 +239,7 @@ def test_runtime_handler_tuple_keyword_and_optional_capture():
             return read(data=self.data)
 
     @qd.kernel
-    def run(handlers: qd.RuntimeTyped) -> qd.f32:
+    def run(handlers) -> qd.f32:
         result = 0.0
         for handler in handlers:
             result += handler()
@@ -461,7 +461,7 @@ def test_unannotated_dataclass_and_tuple_arguments() -> None:
         run(state, 3)
 
 
-@pytest.mark.parametrize("annotation", [inspect.Parameter.empty, qd.RuntimeTyped, object, "UnknownHandlers"])
+@pytest.mark.parametrize("annotation", [inspect.Parameter.empty, object, "UnknownHandlers"])
 @test_utils.test()
 def test_tuple_forwarded_to_func_ignores_annotation(annotation: object) -> None:
     """Check that inline tuple forwarding ignores annotations and reads current captured dataclass values."""

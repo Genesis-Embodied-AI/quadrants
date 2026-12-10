@@ -44,7 +44,6 @@ from quadrants.lang.kernel_arguments import ArgMetadata
 from quadrants.lang.matrix import Matrix, MatrixType, VectorType
 from quadrants.lang.util import is_data_oriented, to_quadrants_type
 from quadrants.types import buffer_view_type, ndarray_type, primitive_types
-from quadrants.types.annotations import RuntimeTyped
 
 if TYPE_CHECKING:
     from typing import _SpecialForm
@@ -141,8 +140,8 @@ def _cached_get_field_names_and_finality(
 
 
 def is_dataclass_annotation(annotation: Any) -> bool:
-    """Recognize RuntimeTyped and concrete dataclass annotations without inferring member types from them."""
-    return annotation is RuntimeTyped or isinstance(annotation, type) and dataclasses.is_dataclass(annotation)
+    """Recognize concrete dataclass annotations without inferring member types from them."""
+    return isinstance(annotation, type) and dataclasses.is_dataclass(annotation)
 
 
 def infer_member_type(

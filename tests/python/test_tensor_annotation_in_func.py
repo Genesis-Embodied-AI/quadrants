@@ -1,3 +1,5 @@
+import inspect
+
 """Tests for ``qd.Tensor`` as an annotation in ``@qd.func`` parameters and struct fields.
 
 ``_transform_func_arg`` must dispatch ``Tensor`` annotations in ``@qd.func`` parameters and struct fields,
@@ -73,7 +75,7 @@ def test_tensor_struct_field_kernel_data_oriented(backend):
 
         s = S(vals=t)
 
-    annotation = qd.Template if backend == qd.Backend.FIELD else qd.RuntimeTyped
+    annotation = qd.Template if backend == qd.Backend.FIELD else inspect.Parameter.empty
 
     @qd.kernel
     def fill(st: annotation):
@@ -246,7 +248,7 @@ def test_tensor_struct_vector_field_roundtrip(backend):
 
         s = S(vals=t)
 
-    annotation = qd.Template if backend == qd.Backend.FIELD else qd.RuntimeTyped
+    annotation = qd.Template if backend == qd.Backend.FIELD else inspect.Parameter.empty
 
     @qd.kernel
     def fill(st: annotation):

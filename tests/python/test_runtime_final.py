@@ -1,5 +1,6 @@
 import dataclasses
 import enum
+import inspect
 import struct
 import sys
 import types
@@ -54,11 +55,11 @@ def test_final_uses_actual_type_and_value(annotation: typing.Any) -> None:
         _key: int = 0
 
     @qd.func
-    def inner(state: qd.RuntimeTyped):
+    def inner(state):
         return qd.static(encode(state.value))
 
     @qd.kernel
-    def run(state: qd.RuntimeTyped) -> qd.i32:
+    def run(state) -> qd.i32:
         return inner(state)
 
     values = [True, 1, 1.0, "one", Mode.A]
@@ -91,13 +92,13 @@ def test_final_unsupported_arriving_value_is_deferred(unused: object, in_data_or
             self.state = state
 
     @qd.func
-    def read(state: qd.RuntimeTyped) -> qd.i32:
+    def read(state) -> qd.i32:
         if qd.static(in_data_oriented):
             return state.good
 
         return qd.static(state.good)
 
-    annotation = qd.Template if in_data_oriented else qd.RuntimeTyped
+    annotation = qd.Template if in_data_oriented else inspect.Parameter.empty
 
     @qd.kernel
     def run(arg: annotation) -> qd.i32:
@@ -121,7 +122,7 @@ def test_used_unsupported_final_value_is_rejected() -> None:
         good: typing.Final
 
     @qd.kernel
-    def used(state: qd.RuntimeTyped) -> qd.i32:
+    def used(state) -> qd.i32:
         return qd.static(state.value[0])
 
     state = State([7], 3)
@@ -147,7 +148,7 @@ def test_bare_final_requires_frozen_container_path(in_data_oriented: bool) -> No
         def __init__(self, state: Outer) -> None:
             self.state = state
 
-    annotation = qd.Template if in_data_oriented else qd.RuntimeTyped
+    annotation = qd.Template if in_data_oriented else inspect.Parameter.empty
 
     @qd.kernel
     def run(state: annotation) -> qd.i32:
@@ -171,7 +172,7 @@ def test_final_float_policy_uses_arriving_value() -> None:
         value: typing.Final[int]
 
     @qd.kernel
-    def run(state: qd.RuntimeTyped) -> qd.i32:
+    def run(state) -> qd.i32:
         return qd.static(int(state.value))
 
     assert run(State(3)) == 3
@@ -201,7 +202,7 @@ def test_string_final_resolves_only_marker_in_defining_scope() -> None:
         )
 
         @qd.kernel
-        def run(state: qd.RuntimeTyped) -> qd.i32:
+        def run(state) -> qd.i32:
             return qd.static(state.value) + state.other
 
         assert run(module.Child(7, 2)) == 9
@@ -222,7 +223,7 @@ def test_nonfinal_string_annotation_is_not_a_marker() -> None:
         c: "list[typing.Final[int]]"
 
     @qd.kernel
-    def run(state: qd.RuntimeTyped) -> qd.i32:
+    def run(state) -> qd.i32:
         return state.a + state.b + state.c
 
     assert run(State(1, 2, 3)) == 6
@@ -240,7 +241,7 @@ def test_string_alias_to_subscripted_final() -> None:
         value: "Constant"
 
     @qd.kernel
-    def run(state: qd.RuntimeTyped) -> qd.i32:
+    def run(state) -> qd.i32:
         return qd.static(state.value)
 
     assert run(State(3)) == 3
@@ -262,7 +263,7 @@ def test_numpy_final_scalar_is_rejected_when_used(value: object) -> None:
         good: typing.Final = 7
 
     @qd.kernel
-    def used(config: qd.RuntimeTyped) -> qd.i32:
+    def used(config) -> qd.i32:
         return qd.static(int(config.value))
 
     with pytest.raises(TypeError, match="config.value.*NumPy scalars are not supported"):
@@ -966,7 +967,7 @@ def test_final_custom_scalar_rejected_when_accessed() -> None:
         count: Final
 
     @qd.kernel
-    def read(config: qd.RuntimeTyped) -> qd.i32:
+    def read(config) -> qd.i32:
         return config.count
 
     with pytest.raises(TypeError, match="Custom scalar subclasses"):

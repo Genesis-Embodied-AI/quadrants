@@ -57,7 +57,7 @@ def unused_deferred_members_allow_fastcache_reuse_child(args: UnusedDeferredMemb
         unused: object
 
     @qd.kernel(fastcache=True)
-    def run(state: qd.RuntimeTyped) -> None:
+    def run(state) -> None:
         state.output[0] += 1
 
     output = qd.ndarray(qd.i32, shape=1)
@@ -205,7 +205,7 @@ def fastcache_distinguishes_dataclass_scalar_types_and_final_values_child(
             self.state = state
 
     @qd.func
-    def calculate(config: qd.RuntimeTyped):
+    def calculate(config):
         return qd.static(config.bias) + config.value
 
     if args.in_data_oriented:
@@ -217,7 +217,7 @@ def fastcache_distinguishes_dataclass_scalar_types_and_final_values_child(
     else:
 
         @qd.kernel(fastcache=True)
-        def run(state: qd.RuntimeTyped) -> None:
+        def run(state) -> None:
             state.output[0] = calculate(state.config)
 
     output = qd.ndarray(qd.f32, shape=1)
@@ -264,7 +264,7 @@ def unused_runtime_deferred_members_allow_fastcache_reuse_child(
         unused: object
 
     @qd.kernel(fastcache=True)
-    def run(state: qd.RuntimeTyped) -> None:
+    def run(state) -> None:
         value = qd.static(state.value)
         state.output[0] = value
 
@@ -412,7 +412,7 @@ def final_enum_fastcache_requires_module_scope_child(args: FinalEnumFastcacheReq
         mode: Final
 
     @qd.kernel(fastcache=True)
-    def read(state: qd.RuntimeTyped) -> qd.i32:
+    def read(state) -> qd.i32:
         return state.mode.value
 
     state = State(_ModuleMode.VALUE if args.module_scope else LocalMode.VALUE)
@@ -460,7 +460,7 @@ def changing_enum_to_intenum_invalidates_fastcache_child(
         mode: Final[object]
 
     @qd.kernel(fastcache=True)
-    def matches_integer(state: qd.RuntimeTyped) -> qd.i32:
+    def matches_integer(state) -> qd.i32:
         if qd.static(state.mode == 1):
             return 1
         else:
