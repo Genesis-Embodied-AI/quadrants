@@ -51,7 +51,6 @@ from quadrants.lang.ast.ast_transformers.checkpoint_transformer import (
     CheckpointTransformer,
 )
 from quadrants.lang.ast.ast_transformers.data_oriented_runtime_scalar_binder import (
-    _ScalarMember,
     bind_data_oriented_runtime_scalars,
     collect_runtime_members_from_data_oriented_args,
 )
@@ -260,7 +259,6 @@ class FunctionDefTransformer:
         )
 
         pass_ctx = ctx.kernel_compile_context.current_pass
-        members = []
         for arg_idx, meta in enumerate(ctx.runtime_arg_metas):
             plan = getattr(meta.annotation, "_qd_tuple_plan", None)
             if plan is None:
@@ -281,10 +279,6 @@ class FunctionDefTransformer:
 
                 FunctionDefTransformer._bind_dataclass(ctx, flat_name, schema, None, obj)
                 pass_ctx.launch_infos_for_root_dataclasses_in_data_oriented.append((arg_idx, path, flat_name, schema))
-            for path, _dtype in plan.scalars:
-                parent = get_member_at_path(ctx.py_args[arg_idx], path[:-1])
-                members.append(_ScalarMember(parent, path[-1], getattr(parent, path[-1]), arg_idx, path))
-        bind_data_oriented_runtime_scalars(ctx, members)
 
     @staticmethod
     def _transform_as_kernel(ctx: FuncCompilePassContext, node: ast.FunctionDef, args: ast.arguments) -> None:

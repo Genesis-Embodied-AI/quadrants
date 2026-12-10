@@ -37,7 +37,6 @@ _ARRAY_ANNOTATION = NdarrayType()
 class TuplePlan:
     def __init__(self, value: Any, name: str, raise_on_templated_floats: bool = False) -> None:
         self.needs_member_check = False
-        self.scalars = []
         self.dataclass_paths = []
         self._seen = {}
         self._visiting = set()
@@ -65,7 +64,6 @@ class TuplePlan:
         if isinstance(value, (bool, int, float, np.number, np.bool_)):
             if runtime_scalar:
                 dtype, _ = infer_member_type(value, self.name, frozenset())
-                self.scalars.append((path, dtype))
                 return ("scalar", dtype)
             if self.raise_on_templated_floats and isinstance(value, (float, np.floating)):
                 raise ValueError("Floats not allowed as templated types.")
