@@ -295,7 +295,9 @@ class FunctionDefTransformer:
             ctx.kernel_compile_context.current_pass.launch_infos_for_root_dataclasses_in_data_oriented.append(
                 (arg_idx, path, flat_name, schema)
             )
-        from quadrants.lang._runtime_tuple import bind_tuple_members  # pylint: disable=import-outside-toplevel
+        from quadrants.lang._runtime_tuple import (
+            bind_tuple_members,  # pylint: disable=import-outside-toplevel
+        )
 
         bind_tuple_members(ctx)
         FunctionDefTransformer._predeclare_struct_ndarrays(ctx)
@@ -338,7 +340,9 @@ class FunctionDefTransformer:
         # Sharing it across the whole arg is safe because the ndarray set rooted at a node does not depend on the path
         # taken to reach it.
         def _walk_obj(obj, arg_idx, path, seen):
-            from quadrants.lang._quadrants_callable import BoundQuadrantsCallable  # pylint: disable=C0415
+            from quadrants.lang._quadrants_callable import (
+                BoundQuadrantsCallable,  # pylint: disable=C0415
+            )
 
             if isinstance(obj, BoundQuadrantsCallable):
                 _walk_obj(obj.instance, arg_idx, (*path, "instance"), seen)

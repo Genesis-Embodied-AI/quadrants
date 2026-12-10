@@ -138,33 +138,33 @@ def test_runtime_handler_tuple_mutation_and_specialization():
     handlers = (handler,)
     run(handlers, output)
     assert output[0] == 3
-    count = len(run._primal.materialized_kernels)
+    count = len(run._primal._materialized_kernels)
     data.scale = 2.0
     run(handlers, output)
     assert output[0] == 5
-    assert len(run._primal.materialized_kernels) == count
+    assert len(run._primal._materialized_kernels) == count
     data.values = array(3)
     run(handlers, output)
     assert output[0] == 7
-    assert len(run._primal.materialized_kernels) == count
+    assert len(run._primal._materialized_kernels) == count
     handler.data = (Data(array(4), 3.0, array(999)),)
     run(handlers, output)
     assert output[0] == 13
-    assert len(run._primal.materialized_kernels) == count
+    assert len(run._primal._materialized_kernels) == count
     run((Bound(add, Data(array(5), 2.0, array(0))),), output)
     assert output[0] == 11
-    assert len(run._primal.materialized_kernels) == count
+    assert len(run._primal._materialized_kernels) == count
     handler.func = multiply
     run(handlers, output)
     assert output[0] == 12
-    assert len(run._primal.materialized_kernels) == count + 1
+    assert len(run._primal._materialized_kernels) == count + 1
     handler.data[0].values = array(7, qd.i32)
     run(handlers, output)
     assert output[0] == 21
-    assert len(run._primal.materialized_kernels) == count + 2
+    assert len(run._primal._materialized_kernels) == count + 2
     run((), output)
     assert output[0] == 1
-    assert run._primal.fast_checksum is None
+    assert run._primal._current_launch.fast_checksum is None
 
 
 @test_utils.test()
@@ -348,13 +348,13 @@ def test_runtime_handler_tuple_final_field_and_tensor_wrapper():
     handler = Handler(Data(qd.wrap(field), 3))
     handlers = (handler,)
     assert run(handlers) == 5
-    count = len(run._primal.materialized_kernels)
+    count = len(run._primal._materialized_kernels)
     field[0] = 4
     assert run(handlers) == 7
-    assert len(run._primal.materialized_kernels) == count
+    assert len(run._primal._materialized_kernels) == count
     handlers = (Handler(Data(qd.wrap(field), 7)),)
     assert run(handlers) == 11
-    assert len(run._primal.materialized_kernels) == count + 1
+    assert len(run._primal._materialized_kernels) == count + 1
     array = qd.tensor(qd.f32, shape=1, backend=qd.Backend.NDARRAY)
     array[0] = 8
     handlers = (Handler(Data(array, 7)),)

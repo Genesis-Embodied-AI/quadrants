@@ -404,7 +404,9 @@ def infer_kernel_dataclass_arg_types(
     raise_on_templated_floats: bool = False,
 ) -> list[ArgMetadata]:
     """Replace kernel dataclass parameter annotations with schemas inferred from their arriving values."""
-    from quadrants.lang._runtime_tuple import create_tuple_annotation  # pylint: disable=import-outside-toplevel
+    from quadrants.lang._runtime_tuple import (
+        create_tuple_annotation,  # pylint: disable=import-outside-toplevel
+    )
 
     resolved_arg_metas = []
     for arg_meta, py_obj in zip(arg_metas, py_objs):
