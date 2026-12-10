@@ -1017,8 +1017,30 @@ class ASTTransformer(Builder):
 
     @staticmethod
     def build_Compare(ctx: FuncCompilePassContext, node: ast.Compare):
-        build_stmt(ctx, node.left)
-        build_stmts(ctx, node.comparators)
+        operand_nodes = (node.left, *node.comparators)
+        for i, operand_node in enumerate(operand_nodes):
+            adjacent_comparisons = []
+            if i > 0:
+                adjacent_comparisons.append((node.ops[i - 1], operand_nodes[i - 1]))
+            if i < len(node.ops):
+                adjacent_comparisons.append((node.ops[i], operand_nodes[i + 1]))
+            # Exempt only the member itself, and only when every comparison using it checks presence.
+            is_presence_check = (
+                ctx.is_in_static_scope()
+                and isinstance(operand_node, ast.Attribute)
+                and all(
+                    isinstance(operator, (ast.Is, ast.IsNot))
+                    and isinstance(other, ast.Constant)
+                    and other.value is None
+                    for operator, other in adjacent_comparisons
+                )
+            )
+            previous_operand = ctx.static_presence_check_operand
+            ctx.static_presence_check_operand = operand_node if is_presence_check else None
+            try:
+                build_stmt(ctx, operand_node)
+            finally:
+                ctx.static_presence_check_operand = previous_operand
         ops = {
             ast.Eq: lambda l, r: l == r,
             ast.NotEq: lambda l, r: l != r,
@@ -1035,8 +1057,7 @@ class ASTTransformer(Builder):
         }
         if ctx.is_in_static_scope():
             ops = {**ops, **ops_static}
-        operands = [node.left.ptr] + [comparator.ptr for comparator in node.comparators]
-        operand_nodes = (node.left, *node.comparators)
+        operands = [operand.ptr for operand in operand_nodes]
         val = True
         # node.ops contains one operator for x < 10, two for 0 < x <= 10, and more for longer comparison chains.
         for i, node_op in enumerate(node.ops):

@@ -354,6 +354,7 @@ class FuncCompilePassContext:
         self.inherited_non_static_control_flow: bool = False
         self.raise_on_templated_floats = raise_on_templated_floats
         self.expanding_dataclass_call_parameters: bool = False
+        self.static_presence_check_operand: ast.Attribute | None = None
 
         self.adstack_enabled: bool = (
             _qd_core.is_extension_supported(
@@ -559,7 +560,8 @@ def resolve_bound_member(func_ctx: FuncCompilePassContext, parent: Any, node: as
             raise QuadrantsSyntaxError(f"Member {ast.unparse(node)!r} is absent from the declared dataclass fields")
         return None
 
-    if binding.reject_in_static_scope and func_ctx.is_in_static_scope():
+    is_dataclass_presence_check = node is func_ctx.static_presence_check_operand and is_dataclass_instance(parent)
+    if binding.reject_in_static_scope and func_ctx.is_in_static_scope() and not is_dataclass_presence_check:
         raise QuadrantsSyntaxError(
             f"{ast.unparse(node)!r} is a runtime kernel argument and cannot be used inside qd.static(). "
             "Use Final for dataclass constants, or template_primitives=True for data-oriented scalars."
