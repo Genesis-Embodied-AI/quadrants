@@ -35,9 +35,9 @@ MAP_TYPE_IDS = {id(dtype): dtype for dtype in all_types}
 
 
 def get_member_at_path(py_obj: Any, path: tuple[str | int, ...]) -> Any:
-    """Follow the attribute names in path and return the resulting object."""
-    for name in path:
-        py_obj = py_obj[name] if isinstance(name, int) else getattr(py_obj, name)
+    """Follow attribute names and tuple indices in path and return the resulting object."""
+    for path_component in path:
+        py_obj = py_obj[path_component] if isinstance(path_component, int) else getattr(py_obj, path_component)
     return py_obj
 
 
