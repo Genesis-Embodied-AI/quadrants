@@ -48,6 +48,7 @@ from quadrants.lang._kernel_specialization_mapper import KernelSpecializationMap
 from quadrants.lang._kernel_specialization_mapper_hotpath import (
     chain_has_mutable_container,
 )
+from quadrants.lang._tuple_recreation_warning import warn_recreated_tuple_args
 from quadrants.lang._wrap_inspect import FunctionSourceInfo, get_source_info_and_src
 from quadrants.lang.ast import (
     KernelSimplicityASTChecker,
@@ -503,6 +504,9 @@ class Kernel(FuncBase):
         self._used_py_dataclass_parameters_by_key_enforcing = value
 
     def reset(self) -> None:
+        self._previous_tuple_args: dict[int, tuple] | None = (
+            {} if os.environ.get("QD_WARN_RECREATED_TUPLES") == "1" else None
+        )
         self.runtime = impl.get_runtime()
         self._materialized_kernels = {}
         self._compiled_kernel_data_by_key = {}
@@ -513,6 +517,8 @@ class Kernel(FuncBase):
 
     def _on_reset(self) -> None:
         """Release cached arguments and launch metadata when the runtime publishes a reset."""
+        if self._previous_tuple_args is not None:
+            self._previous_tuple_args.clear()
         # Specialization identifiers restart with the mapper; discard their launch metadata together.
         self._mapper = KernelSpecializationMapper(
             self._declared_arg_metas, self._declared_template_slot_locations, is_kernel=self.is_kernel
@@ -1137,6 +1143,10 @@ class Kernel(FuncBase):
         py_args = self.fuse_args(
             is_func=False, is_pyfunc=False, py_args=py_args, kwargs=kwargs, kernel_compile_context=None
         )
+        if self._previous_tuple_args is not None and warn_recreated_tuple_args(
+            self.func.__qualname__, self._declared_arg_metas, py_args, self._previous_tuple_args
+        ):
+            self._previous_tuple_args = None
         # Tensor-wrapper unwrap. Canonicalize ``qd.Tensor`` slots, plus wrapper positions discovered on
         # the first launch, before the autograd tape and identity-keyed caches observe the arg tuple.
         #
