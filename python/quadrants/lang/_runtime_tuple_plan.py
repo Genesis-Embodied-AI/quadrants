@@ -30,10 +30,7 @@ _ARRAY_ANNOTATION = NdarrayType()
 
 
 class TuplePlan:
-    def __init__(
-        self, value: Any, name: str, raise_on_templated_floats: bool = False
-    ) -> None:
-        self.value = value
+    def __init__(self, value: Any, name: str, raise_on_templated_floats: bool = False) -> None:
         self.arrays = []
         self.scalars = []
         self.dataclass_paths = []
@@ -44,9 +41,7 @@ class TuplePlan:
         self.key = self._describe(value, ())
         del self._seen, self._visiting
 
-    def _describe(
-        self, value: Any, path: tuple[str | int, ...], runtime_scalar: bool = False
-    ) -> tuple:
+    def _describe(self, value: Any, path: tuple[str | int, ...], runtime_scalar: bool = False) -> tuple:
         if isinstance(value, Tensor):
             value = value._unwrap()
         if value is None:
@@ -56,9 +51,7 @@ class TuplePlan:
                 dtype, _ = infer_member_type(value, self.name, frozenset())
                 self.scalars.append((path, dtype))
                 return ("scalar", dtype)
-            if self.raise_on_templated_floats and isinstance(
-                value, (float, np.floating)
-            ):
+            if self.raise_on_templated_floats and isinstance(value, (float, np.floating)):
                 raise ValueError("Floats not allowed as templated types.")
             return (
                 "constant",
@@ -68,9 +61,7 @@ class TuplePlan:
             return ("constant", type(value), value)
         if isinstance(value, QuadrantsCallable):
             if not value._is_quadrants_function:
-                raise QuadrantsRuntimeTypeError(
-                    f"Tuple member {self.name}{path} must be a qd.func, not a kernel"
-                )
+                raise QuadrantsRuntimeTypeError(f"Tuple member {self.name}{path} must be a qd.func, not a kernel")
             return ("function", value.wrapper)
         if isinstance(value, BoundQuadrantsCallable):
             return (
@@ -90,9 +81,7 @@ class TuplePlan:
             self.dataclass_paths.append(path)
         identity = id(value)
         if identity in self._visiting:
-            raise QuadrantsRuntimeTypeError(
-                f"Tuple member {self.name}{path} contains a cycle"
-            )
+            raise QuadrantsRuntimeTypeError(f"Tuple member {self.name}{path} contains a cycle")
         if identity in self._seen:
             return ("alias", self._seen[identity])
         self._seen[identity] = len(self._seen)
@@ -100,9 +89,7 @@ class TuplePlan:
             self.arrays.append((path, value))
             return (
                 "array",
-                _build_argument_mem_spec_sig(
-                    False, value, _ARRAY_ANNOTATION, self.name
-                ),
+                _build_argument_mem_spec_sig(False, value, _ARRAY_ANNOTATION, self.name),
             )
         self._visiting.add(identity)
         try:
@@ -110,10 +97,7 @@ class TuplePlan:
                 return (
                     "tuple",
                     type(value),
-                    tuple(
-                        self._describe(child, (*path, i))
-                        for i, child in enumerate(value)
-                    ),
+                    tuple(self._describe(child, (*path, i)) for i, child in enumerate(value)),
                 )
             if hasattr(type(value), "__dataclass_fields__"):
                 finals = final_field_names(type(value))
@@ -142,19 +126,13 @@ class TuplePlan:
                 entries = tuple(
                     (key, child)
                     for key, child in vars(value).items()
-                    if not key.startswith("_qd_")
-                    and not isinstance(
-                        getattr(type(value), key, None), QuadrantsCallable
-                    )
+                    if not key.startswith("_qd_") and not isinstance(getattr(type(value), key, None), QuadrantsCallable)
                 )
                 runtime_primitives = not uses_template_primitives(value)
                 return (
                     "object",
                     type(value),
-                    tuple(
-                        (key, self._describe(child, (*path, key), runtime_primitives))
-                        for key, child in entries
-                    ),
+                    tuple((key, self._describe(child, (*path, key), runtime_primitives)) for key, child in entries),
                 )
         finally:
             self._visiting.remove(identity)
@@ -166,6 +144,3 @@ class TuplePlan:
         if self.raise_on_templated_floats and isinstance(value, (float, np.floating)):
             raise ValueError("Floats not allowed as templated types.")
         return get_final_value_spec_sig(value, spec_sig_target=SpecSigTarget.MEMORY)
-
-    def validate_templated_floats(self) -> None:
-        TuplePlan(self.value, self.name, raise_on_templated_floats=True)

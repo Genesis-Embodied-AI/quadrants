@@ -94,9 +94,7 @@ class FunctionDefTransformer:
             assert this_arg_mem_spec_sig is not None
             marker = this_arg_mem_spec_sig[0]
             if marker == _TENSOR_T_NDARRAY_MARKER:
-                raw_element_type, ndim, needs_grad, boundary, layout = (
-                    this_arg_mem_spec_sig[1:]
-                )
+                raw_element_type, ndim, needs_grad, boundary, layout = this_arg_mem_spec_sig[1:]
                 return True, (
                     kernel_arguments.decl_ndarray_arg,
                     (
@@ -110,15 +108,9 @@ class FunctionDefTransformer:
                 )
             if marker == _TENSOR_T_FIELD_MARKER:
                 # Field branch: behave exactly like a template arg.
-                return False, (
-                    py_value._unwrap()
-                    if isinstance(py_value, _TensorClass)
-                    else py_value
-                )
+                return False, (py_value._unwrap() if isinstance(py_value, _TensorClass) else py_value)
             raise AssertionError(f"unknown qd.Tensor marker: {marker!r}")
-        if annotation == annotations.template or isinstance(
-            annotation, annotations.template
-        ):
+        if annotation == annotations.template or isinstance(annotation, annotations.template):
             return False, py_value
         if isinstance(annotation, annotations.sparse_matrix_builder):
             return True, (
@@ -138,12 +130,8 @@ class FunctionDefTransformer:
                 needs_grad,
                 BoundaryMode(boundary),
             )
-            offset = kernel_arguments.decl_scalar_arg(
-                primitive_types.i32, full_name + "_offset"
-            )
-            size = kernel_arguments.decl_scalar_arg(
-                primitive_types.i32, full_name + "_size"
-            )
+            offset = kernel_arguments.decl_scalar_arg(primitive_types.i32, full_name + "_offset")
+            size = kernel_arguments.decl_scalar_arg(primitive_types.i32, full_name + "_size")
             return False, BufferView(arr, offset, size)
         if isinstance(annotation, ndarray_type.NdarrayType):
             assert this_arg_mem_spec_sig is not None
@@ -180,9 +168,7 @@ class FunctionDefTransformer:
     ) -> None:
         """Bind a direct kernel argument, delegating dataclasses to the shared member binder."""
         if dataclasses.is_dataclass(argument_type):
-            FunctionDefTransformer._bind_dataclass(
-                ctx, argument_name, argument_type, this_arg_mem_spec_sig, arg_value
-            )
+            FunctionDefTransformer._bind_dataclass(ctx, argument_name, argument_type, this_arg_mem_spec_sig, arg_value)
             return
 
         needs_declaration_call, obj = FunctionDefTransformer._decl_and_create_variable(
@@ -221,18 +207,13 @@ class FunctionDefTransformer:
         bindings = ctx.kernel_compile_context.current_pass.binding_by_member
         for field_idx, field in enumerate(dataclasses.fields(argument_type)):
             flat_name = create_flat_name(argument_name, field.name)
-            if (
-                pruning.enforcing
-                and flat_name not in pruning.used_vars_by_func_id[func_id]
-            ):
+            if pruning.enforcing and flat_name not in pruning.used_vars_by_func_id[func_id]:
                 continue
             member_key = (id(arg_value), field.name)
             existing = bindings.get(member_key)
             if existing is not None:
                 if existing.annotation is not field.type:
-                    raise QuadrantsSyntaxError(
-                        f"Conflicting annotations for shared member {flat_name!r}"
-                    )
+                    raise QuadrantsSyntaxError(f"Conflicting annotations for shared member {flat_name!r}")
                 continue
             child = getattr(arg_value, field.name)
             if isinstance(field.type, DeferredMemberType):
@@ -246,11 +227,7 @@ class FunctionDefTransformer:
                     ctx,
                     flat_name,
                     field.type,
-                    (
-                        this_arg_mem_spec_sig[field_idx]
-                        if this_arg_mem_spec_sig is not None
-                        else None
-                    ),
+                    (this_arg_mem_spec_sig[field_idx] if this_arg_mem_spec_sig is not None else None),
                     child,
                 )
                 value = child
@@ -261,14 +238,10 @@ class FunctionDefTransformer:
                 field_mem_spec_sig = (
                     this_arg_mem_spec_sig[field_idx]
                     if this_arg_mem_spec_sig is not None
-                    else _build_argument_mem_spec_sig(
-                        False, child, field.type, flat_name
-                    )
+                    else _build_argument_mem_spec_sig(False, child, field.type, flat_name)
                 )
-                needs_declaration_call, value = (
-                    FunctionDefTransformer._decl_and_create_variable(
-                        ctx, field.type, flat_name, field_mem_spec_sig, "", child
-                    )
+                needs_declaration_call, value = FunctionDefTransformer._decl_and_create_variable(
+                    ctx, field.type, flat_name, field_mem_spec_sig, "", child
                 )
                 if needs_declaration_call:
                     decl_type_func, type_args = value
@@ -276,9 +249,7 @@ class FunctionDefTransformer:
             bindings[member_key] = MemberBinding(flat_name, field.type, value)
 
     @staticmethod
-    def _transform_as_kernel(
-        ctx: FuncCompilePassContext, node: ast.FunctionDef, args: ast.arguments
-    ) -> None:
+    def _transform_as_kernel(ctx: FuncCompilePassContext, node: ast.FunctionDef, args: ast.arguments) -> None:
         runtime_arg_metas = ctx.runtime_arg_metas
         assert ctx.func is not None
         assert ctx.arg_mem_spec_sigs is not None
@@ -306,38 +277,25 @@ class FunctionDefTransformer:
             runtime_arg_metas,
             ctx.kernel_compile_context.current_kernel._current_launch.outer_dataclass_schemas_in_data_oriented_args,
         )
-        scalar_members, dataclass_members = (
-            collect_runtime_members_from_data_oriented_args(
-                ctx.py_args, runtime_arg_metas
-            )
+        scalar_members, dataclass_members = collect_runtime_members_from_data_oriented_args(
+            ctx.py_args, runtime_arg_metas
         )
         for arg_idx, path, dataclass_instance in dataclass_members:
-            flat_name = create_flat_name_from_parts(
-                [runtime_arg_metas[arg_idx].name, *path]
-            )
-            if (
-                ctx.kernel_compile_context.pruning.enforcing
-                and not ctx.kernel_compile_context.pruning.is_used(
-                    ctx.func.func_id, flat_name
-                )
+            flat_name = create_flat_name_from_parts([runtime_arg_metas[arg_idx].name, *path])
+            if ctx.kernel_compile_context.pruning.enforcing and not ctx.kernel_compile_context.pruning.is_used(
+                ctx.func.func_id, flat_name
             ):
                 continue
-            schema_entry = (
-                ctx.kernel_compile_context.current_pass.runtime_schema_by_id.get(
-                    id(dataclass_instance)
-                )
-            )
+            schema_entry = ctx.kernel_compile_context.current_pass.runtime_schema_by_id.get(id(dataclass_instance))
             if schema_entry is None:
                 # Discovery also visits unused dataclasses, so skip binding here and reject only if accessed.
                 continue
             schema, _ = schema_entry
-            FunctionDefTransformer._bind_dataclass(
-                ctx, flat_name, schema, None, dataclass_instance
-            )
+            FunctionDefTransformer._bind_dataclass(ctx, flat_name, schema, None, dataclass_instance)
             ctx.kernel_compile_context.current_pass.launch_infos_for_root_dataclasses_in_data_oriented.append(
                 (arg_idx, path, flat_name, schema)
             )
-        from quadrants.lang._runtime_tuple import bind_tuple_members
+        from quadrants.lang._runtime_tuple import bind_tuple_members  # pylint: disable=import-outside-toplevel
 
         bind_tuple_members(ctx)
         FunctionDefTransformer._predeclare_struct_ndarrays(ctx)
@@ -367,21 +325,13 @@ class FunctionDefTransformer:
         launch_info = ctx.kernel_compile_context.current_pass.struct_ndarray_launch_info
         pruning = ctx.kernel_compile_context.pruning
         used_ids = getattr(pruning, "used_struct_ndarray_ids", None)
-        prune = (
-            pruning.enforcing
-            and used_ids is not None
-            and getattr(pruning, "pass_0_ran", False)
-        )
+        prune = pruning.enforcing and used_ids is not None and getattr(pruning, "pass_0_ran", False)
         # A fastcache hit skips pass 0, so there are no ids to prune by - but the cached flat-name set describes the
         # same ndarrays, and must be used: registering every reachable ndarray instead would bind the kernel's arg slots
         # to different ndarrays than the compile that produced the artifact.
-        prune_from_flat_names = pruning.enforcing and not getattr(
-            pruning, "pass_0_ran", False
-        )
+        prune_from_flat_names = pruning.enforcing and not getattr(pruning, "pass_0_ran", False)
         kernel_used_flat_names = (
-            pruning.used_vars_by_func_id.get(Pruning.KERNEL_FUNC_ID, set())
-            if prune_from_flat_names
-            else None
+            pruning.used_vars_by_func_id.get(Pruning.KERNEL_FUNC_ID, set()) if prune_from_flat_names else None
         )
 
         # ``seen`` is required, not defensive: Genesis object graphs have cross-references (solver <-> scene <-> sim).
@@ -398,11 +348,7 @@ class FunctionDefTransformer:
                         child = child._unwrap()
                     if isinstance(child, _ndarray.Ndarray):
                         _register_ndarray(child, arg_idx, (*path, index))
-                    elif (
-                        isinstance(child, tuple)
-                        or is_dataclass_instance(child)
-                        or is_data_oriented(child)
-                    ):
+                    elif isinstance(child, tuple) or is_dataclass_instance(child) or is_data_oriented(child):
                         _walk_obj(child, arg_idx, (*path, index), seen)
                 return
 
@@ -425,11 +371,7 @@ class FunctionDefTransformer:
                         attr_val = attr_val._unwrap()
                     if isinstance(attr_val, _ndarray.Ndarray):
                         _register_ndarray(attr_val, arg_idx, (*path, attr_name))
-                    elif (
-                        is_dataclass_instance(attr_val)
-                        or is_data_oriented(attr_val)
-                        or isinstance(attr_val, tuple)
-                    ):
+                    elif is_dataclass_instance(attr_val) or is_data_oriented(attr_val) or isinstance(attr_val, tuple):
                         attr_id = id(attr_val)
                         if attr_id in seen:
                             continue
@@ -464,9 +406,7 @@ class FunctionDefTransformer:
                 element_type, ndim, name, needs_grad
             )
             arr = any_array.AnyArray(
-                _qd_core.make_external_tensor_expr(
-                    element_type, ndim, arg_id_vec, needs_grad, BoundaryMode.UNSAFE
-                ),
+                _qd_core.make_external_tensor_expr(element_type, ndim, arg_id_vec, needs_grad, BoundaryMode.UNSAFE),
                 _qd_layout=layout,
             )
             # Lets ``_promote_ndarray_if_declared`` still mark the ndarray used when an access reaches it through this
@@ -479,9 +419,7 @@ class FunctionDefTransformer:
         # Discover array members beneath template and Tensor arguments and create their kernel parameters.
         for i, runtime_arg_meta in enumerate(runtime_arg_metas):
             anno = runtime_arg_meta.annotation
-            is_template = anno is annotations.template or isinstance(
-                anno, annotations.template
-            )
+            is_template = anno is annotations.template or isinstance(anno, annotations.template)
             is_tensor_anno = anno is _TensorClass
             # This loop is only for template and Tensor arguments.
             if is_runtime_dataclass_schema(anno):
@@ -522,9 +460,7 @@ class FunctionDefTransformer:
             binding = (
                 data
                 if isinstance(data, DeferredMemberError)
-                else argument_type.bind(
-                    dotted_argument_path_from_flat_name(argument_name)
-                )
+                else argument_type.bind(dotted_argument_path_from_flat_name(argument_name))
             )
             ctx.create_variable(argument_name, binding)
             return None
@@ -540,10 +476,7 @@ class FunctionDefTransformer:
             ctx.create_variable(argument_name, data)
             return None
         # Template arguments are passed by reference.
-        if (
-            argument_type is annotations.Template
-            or type(argument_type) is annotations.template
-        ):
+        if argument_type is annotations.Template or type(argument_type) is annotations.template:
             ctx.create_variable(argument_name, data)
             return None
 
@@ -552,12 +485,8 @@ class FunctionDefTransformer:
         # impls are both valid pass-by-reference arguments.
         if argument_type is _TensorClass:
             data = FunctionDefTransformer._unwrap_tensor(data)
-            promoted = ctx.kernel_compile_context.current_pass.ndarray_to_any_array.get(
-                id(data)
-            )
-            ctx.create_variable(
-                argument_name, promoted if promoted is not None else data
-            )
+            promoted = ctx.kernel_compile_context.current_pass.ndarray_to_any_array.get(id(data))
+            ctx.create_variable(argument_name, promoted if promoted is not None else data)
             return None
 
         # Ndarray arguments are passed by reference.
@@ -571,9 +500,7 @@ class FunctionDefTransformer:
                     any_array.AnyArray,
                 ),
             ):
-                raise QuadrantsSyntaxError(
-                    f"Argument {argument_name} of type {argument_type} is not recognized."
-                )
+                raise QuadrantsSyntaxError(f"Argument {argument_name} of type {argument_type} is not recognized.")
             argument_type.check_matched(data.get_type(), argument_name)
             ctx.create_variable(argument_name, data)
             return None
@@ -583,9 +510,7 @@ class FunctionDefTransformer:
         # during func compilation, not a real Ndarray.
         if isinstance(argument_type, buffer_view_type.BufferViewType):
             if not isinstance(data, BufferView):
-                raise QuadrantsSyntaxError(
-                    f"Argument {argument_name} expects a BufferView, got {type(data).__name__}"
-                )
+                raise QuadrantsSyntaxError(f"Argument {argument_name} expects a BufferView, got {type(data).__name__}")
             ctx.create_variable(argument_name, data)
             return None
 
@@ -624,9 +549,7 @@ class FunctionDefTransformer:
             return None
 
         if id(argument_type) in primitive_types.type_ids:
-            ctx.create_variable(
-                argument_name, impl.expr_init_func(qd_ops.cast(data, argument_type))
-            )
+            ctx.create_variable(argument_name, impl.expr_init_func(qd_ops.cast(data, argument_type)))
             return None
         # Create a copy for non-template arguments,
         # so that they are passed by value.
@@ -635,9 +558,7 @@ class FunctionDefTransformer:
         return None
 
     @staticmethod
-    def _transform_as_func(
-        ctx: FuncCompilePassContext, node: ast.FunctionDef, args: ast.arguments
-    ) -> None:
+    def _transform_as_func(ctx: FuncCompilePassContext, node: ast.FunctionDef, args: ast.arguments) -> None:
         # pylint: disable=import-outside-toplevel
         from quadrants.lang.kernel_impl import Func
 
@@ -645,9 +566,7 @@ class FunctionDefTransformer:
         assert ctx.py_args is not None
         for py_arg_i, py_arg in enumerate(ctx.py_args):
             runtime_arg_meta = ctx.runtime_arg_metas[py_arg_i]
-            FunctionDefTransformer._transform_func_arg(
-                ctx, runtime_arg_meta.name, runtime_arg_meta.annotation, py_arg
-            )
+            FunctionDefTransformer._transform_func_arg(ctx, runtime_arg_meta.name, runtime_arg_meta.annotation, py_arg)
 
     @staticmethod
     def build_FunctionDef(
@@ -682,9 +601,7 @@ class FunctionDefTransformer:
                 FunctionDefTransformer._transform_as_func(ctx, node, args)
 
         if ctx.is_kernel:
-            FunctionDefTransformer._validate_stream_parallel_exclusivity(
-                node.body, ctx.global_vars
-            )
+            FunctionDefTransformer._validate_stream_parallel_exclusivity(node.body, ctx.global_vars)
             FunctionDefTransformer._validate_graph_do_while_structure(node.body)
             kernel = ctx.kernel_compile_context.current_kernel
             if kernel is not None:
@@ -816,21 +733,13 @@ class FunctionDefTransformer:
         than ``qd.graph_do_while()``) is not a valid statement in a graph kernel. The placement rule that a
         graph_do_while loop may only sit at the kernel top level or directly inside another graph_do_while
         body (not inside a for-loop) is enforced elsewhere during lowering."""
-        uses_gdw = any(
-            FunctionDefTransformer._is_graph_do_while_while(n)
-            for stmt in body
-            for n in ast.walk(stmt)
-        )
+        uses_gdw = any(FunctionDefTransformer._is_graph_do_while_while(n) for stmt in body for n in ast.walk(stmt))
         if not uses_gdw:
             return
-        FunctionDefTransformer._validate_graph_do_while_stmt_list(
-            body, is_kernel_top=True
-        )
+        FunctionDefTransformer._validate_graph_do_while_stmt_list(body, is_kernel_top=True)
 
     @staticmethod
-    def _validate_graph_do_while_stmt_list(
-        stmts: list[ast.stmt], is_kernel_top: bool
-    ) -> None:
+    def _validate_graph_do_while_stmt_list(stmts: list[ast.stmt], is_kernel_top: bool) -> None:
         for i, stmt in enumerate(stmts):
             if FunctionDefTransformer._is_docstring(stmt, i):
                 continue
@@ -844,12 +753,8 @@ class FunctionDefTransformer:
                 continue
             if FunctionDefTransformer._is_graph_do_while_while(stmt):
                 if stmt.orelse:
-                    raise QuadrantsSyntaxError(
-                        "'else' clause for 'while' not supported in Quadrants kernels"
-                    )
-                FunctionDefTransformer._validate_graph_do_while_stmt_list(
-                    stmt.body, is_kernel_top=False
-                )
+                    raise QuadrantsSyntaxError("'else' clause for 'while' not supported in Quadrants kernels")
+                FunctionDefTransformer._validate_graph_do_while_stmt_list(stmt.body, is_kernel_top=False)
                 continue
             # Bare statements are now correctly region-tagged by the offloader, so they are permitted at the
             # kernel top level and inside graph_do_while bodies. `@qd.func` calls (bare `Expr`) inline at the
@@ -860,23 +765,15 @@ class FunctionDefTransformer:
                 continue
             if isinstance(stmt, ast.If):
                 # Recurse so a malformed graph_do_while nested inside an `if` is still caught.
-                FunctionDefTransformer._validate_graph_do_while_stmt_list(
-                    stmt.body, is_kernel_top=is_kernel_top
-                )
-                FunctionDefTransformer._validate_graph_do_while_stmt_list(
-                    stmt.orelse, is_kernel_top=is_kernel_top
-                )
+                FunctionDefTransformer._validate_graph_do_while_stmt_list(stmt.body, is_kernel_top=is_kernel_top)
+                FunctionDefTransformer._validate_graph_do_while_stmt_list(stmt.orelse, is_kernel_top=is_kernel_top)
                 continue
-            if isinstance(
-                stmt, ast.With
-            ) and FunctionDefTransformer._is_checkpoint_with(stmt):
+            if isinstance(stmt, ast.With) and FunctionDefTransformer._is_checkpoint_with(stmt):
                 # `with qd.checkpoint(...)` is a legal placement for graph kernels (the checkpoint may sit at the kernel
                 # top level or inside any graph_do_while level). Recurse so a malformed graph_do_while nested inside a
                 # checkpoint body is still caught; the checkpoint's own body restrictions are enforced by
                 # `CheckpointTransformer.build_checkpoint_with`.
-                FunctionDefTransformer._validate_graph_do_while_stmt_list(
-                    stmt.body, is_kernel_top=is_kernel_top
-                )
+                FunctionDefTransformer._validate_graph_do_while_stmt_list(stmt.body, is_kernel_top=is_kernel_top)
                 continue
             if FunctionDefTransformer._is_graph_parallel_context_with(stmt):
                 # A `with qd.graph_parallel_context()` region groups concurrent `with qd.graph_parallel()`
@@ -889,9 +786,7 @@ class FunctionDefTransformer:
                 while pending:
                     member = pending.pop()
                     if FunctionDefTransformer._is_parallel_section_with(member):
-                        FunctionDefTransformer._validate_graph_do_while_stmt_list(
-                            member.body, is_kernel_top=False
-                        )
+                        FunctionDefTransformer._validate_graph_do_while_stmt_list(member.body, is_kernel_top=False)
                     elif isinstance(member, ast.If):
                         pending.extend(member.body)
                         pending.extend(member.orelse)
@@ -910,11 +805,7 @@ class FunctionDefTransformer:
 
     @staticmethod
     def _is_docstring(stmt: ast.stmt, index: int) -> bool:
-        return (
-            index == 0
-            and isinstance(stmt, ast.Expr)
-            and isinstance(stmt.value, ast.Constant)
-        )
+        return index == 0 and isinstance(stmt, ast.Expr) and isinstance(stmt.value, ast.Constant)
 
     @staticmethod
     def _is_coverage_probe(stmt: ast.stmt) -> bool:
@@ -928,13 +819,8 @@ class FunctionDefTransformer:
         )
 
     @staticmethod
-    def _validate_stream_parallel_exclusivity(
-        body: list[ast.stmt], global_vars: dict[str, Any]
-    ) -> None:
-        if not any(
-            FunctionDefTransformer._is_stream_parallel_with(s, global_vars)
-            for s in body
-        ):
+    def _validate_stream_parallel_exclusivity(body: list[ast.stmt], global_vars: dict[str, Any]) -> None:
+        if not any(FunctionDefTransformer._is_stream_parallel_with(s, global_vars) for s in body):
             return
         for i, stmt in enumerate(body):
             if FunctionDefTransformer._is_docstring(stmt, i):
@@ -945,9 +831,7 @@ class FunctionDefTransformer:
                 stmt_desc = f"{type(stmt).__name__}"
                 if isinstance(stmt, ast.With) and stmt.items:
                     ctx_expr = stmt.items[0].context_expr
-                    if isinstance(ctx_expr, ast.Call) and isinstance(
-                        ctx_expr.func, ast.Attribute
-                    ):
+                    if isinstance(ctx_expr, ast.Call) and isinstance(ctx_expr.func, ast.Attribute):
                         stmt_desc += f"(with {ast.dump(ctx_expr.func)})"
                 raise QuadrantsSyntaxError(
                     "When using qd.stream_parallel(), all top-level statements "

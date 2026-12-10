@@ -99,9 +99,7 @@ _schema_by_dataclass_type_and_member_types: dict[
     tuple[int, bool, tuple[tuple[str, int], ...]], type[RuntimeDataclassSchema]
 ] = {}
 # Source classes, ordered field names and Final flags, and whether any fields are Final.
-_field_names_and_finality_by_dataclass_type: dict[
-    int, tuple[type, tuple[tuple[str, bool], ...], bool]
-] = {}
+_field_names_and_finality_by_dataclass_type: dict[int, tuple[type, tuple[tuple[str, bool], ...], bool]] = {}
 # Matrix/vector type descriptions, keyed by rows, columns, dimensionality, and scalar dtype.
 _matrix_types: dict[tuple[int, int, int, DataTypeCxx], MatrixType] = {}
 # Shared buffer-view type description; contains no instance data.
@@ -124,10 +122,8 @@ def _cached_get_field_names_and_finality(
     dataclass_type: type[DataclassInstance],
 ) -> tuple[tuple[tuple[str, bool], ...], bool]:
     """Return cached (field name, is_final) pairs and whether any field is Final."""
-    _, field_names_and_final, has_final_fields = (
-        _field_names_and_finality_by_dataclass_type.get(
-            id(dataclass_type), (None, None, False)
-        )
+    _, field_names_and_final, has_final_fields = _field_names_and_finality_by_dataclass_type.get(
+        id(dataclass_type), (None, None, False)
     )
     if field_names_and_final is None:
         field_names_and_final = tuple(
@@ -148,11 +144,7 @@ def _cached_get_field_names_and_finality(
 
 def is_dataclass_annotation(annotation: Any) -> bool:
     """Recognize RuntimeTyped and concrete dataclass annotations without inferring member types from them."""
-    return (
-        annotation is RuntimeTyped
-        or isinstance(annotation, type)
-        and dataclasses.is_dataclass(annotation)
-    )
+    return annotation is RuntimeTyped or isinstance(annotation, type) and dataclasses.is_dataclass(annotation)
 
 
 def infer_member_type(
@@ -160,9 +152,7 @@ def infer_member_type(
     path: str,
     ancestor_ids: frozenset[int],
     non_frozen_ancestor_path: str | None = None,
-    final_value_mem_spec_sig_by_value_id: (
-        FinalValueMemorySpecializationSignatureCache | None
-    ) = None,
+    final_value_mem_spec_sig_by_value_id: FinalValueMemorySpecializationSignatureCache | None = None,
 ) -> tuple[InferredMemberType | DeferredMemberType, bool]:
     """Return (member_type, needs_member_check) inferred from the arriving value.
 
@@ -226,11 +216,7 @@ def infer_member_type(
     if isinstance(py_obj, (bool, np.bool_)):
         return primitive_types.u1, False
 
-    if (
-        isinstance(py_obj, np.generic)
-        and py_obj.dtype.kind in ("i", "u", "f")
-        and py_obj.dtype.itemsize <= 8
-    ):
+    if isinstance(py_obj, np.generic) and py_obj.dtype.kind in ("i", "u", "f") and py_obj.dtype.itemsize <= 8:
         return to_quadrants_type(py_obj.dtype), False
 
     if isinstance(py_obj, int):
@@ -244,9 +230,7 @@ def infer_member_type(
         key = (py_obj.n, py_obj.m, py_obj.ndim, dtype)
         if key not in _matrix_types:
             _matrix_types[key] = (
-                VectorType(py_obj.n, dtype)
-                if py_obj.ndim == 1
-                else MatrixType(py_obj.n, py_obj.m, py_obj.ndim, dtype)
+                VectorType(py_obj.n, dtype) if py_obj.ndim == 1 else MatrixType(py_obj.n, py_obj.m, py_obj.ndim, dtype)
             )
         return _matrix_types[key], False
 
@@ -266,9 +250,7 @@ def _infer_dataclass_runtime_member_types(
     path: str,
     ancestor_ids: frozenset[int],
     non_frozen_ancestor_path: str | None,
-    final_value_mem_spec_sig_by_value_id: (
-        FinalValueMemorySpecializationSignatureCache | None
-    ),
+    final_value_mem_spec_sig_by_value_id: FinalValueMemorySpecializationSignatureCache | None,
 ) -> tuple[
     "list[InferredMemberType | DeferredMemberType | _SpecialForm]",
     bool,
@@ -339,10 +321,7 @@ def _create_dataclass_field(
 
 def _store_schema_in_instance_cache(
     dataclass_instance: DataclassInstance,
-    schema_by_ancestor_path: (
-        dict[str | None, type[RuntimeDataclassSchema] | SchemaNeedingMemberChecks]
-        | None
-    ),
+    schema_by_ancestor_path: dict[str | None, type[RuntimeDataclassSchema] | SchemaNeedingMemberChecks] | None,
     non_frozen_ancestor_path: str | None,
     schema_entry: type[RuntimeDataclassSchema] | SchemaNeedingMemberChecks,
 ) -> None:
@@ -350,9 +329,7 @@ def _store_schema_in_instance_cache(
     if schema_by_ancestor_path is None:
         schema_by_ancestor_path = {}
         try:
-            _schema_by_dataclass_instance_then_ancestor_path[dataclass_instance] = (
-                schema_by_ancestor_path
-            )
+            _schema_by_dataclass_instance_then_ancestor_path[dataclass_instance] = schema_by_ancestor_path
         except TypeError as error:
             # Slotted dataclasses may lack weak-reference support; infer without an instance cache.
             _warnings.warn_uncacheable_weakref(error)
@@ -366,9 +343,7 @@ def cached_infer_dataclass_schema(
     path: str,
     ancestor_ids: frozenset[int] = frozenset(),
     non_frozen_ancestor_path: str | None = None,
-    final_value_mem_spec_sig_by_value_id: (
-        FinalValueMemorySpecializationSignatureCache | None
-    ) = None,
+    final_value_mem_spec_sig_by_value_id: FinalValueMemorySpecializationSignatureCache | None = None,
 ) -> type[RuntimeDataclassSchema]:
     """Build or reuse a private schema class, validating mutable members before cache reuse when needed.
 
@@ -384,17 +359,11 @@ def cached_infer_dataclass_schema(
         impl.on_reset(_clear_schema_caches)
         _reset_hook_registered = True
 
-    schema_by_ancestor_path = _schema_by_dataclass_instance_then_ancestor_path.get(
-        dataclass_instance
-    )
+    schema_by_ancestor_path = _schema_by_dataclass_instance_then_ancestor_path.get(dataclass_instance)
     cached_schema_entry = (
-        schema_by_ancestor_path.get(non_frozen_ancestor_path)
-        if schema_by_ancestor_path is not None
-        else None
+        schema_by_ancestor_path.get(non_frozen_ancestor_path) if schema_by_ancestor_path is not None else None
     )
-    if cached_schema_entry is not None and not isinstance(
-        cached_schema_entry, SchemaNeedingMemberChecks
-    ):
+    if cached_schema_entry is not None and not isinstance(cached_schema_entry, SchemaNeedingMemberChecks):
         return cached_schema_entry
 
     if cached_schema_entry is not None and cached_schema_entry.do_member_check(
@@ -402,49 +371,32 @@ def cached_infer_dataclass_schema(
     ):
         return cached_schema_entry.schema
 
-    field_names_and_final, has_final_fields = _cached_get_field_names_and_finality(
-        dataclass_type
-    )
-    member_types, needs_member_check, has_deferred_error, member_guards = (
-        _infer_dataclass_runtime_member_types(
-            dataclass_instance,
-            field_names_and_final,
-            path,
-            ancestor_ids,
-            non_frozen_ancestor_path,
-            final_value_mem_spec_sig_by_value_id,
-        )
+    field_names_and_final, has_final_fields = _cached_get_field_names_and_finality(dataclass_type)
+    member_types, needs_member_check, has_deferred_error, member_guards = _infer_dataclass_runtime_member_types(
+        dataclass_instance,
+        field_names_and_final,
+        path,
+        ancestor_ids,
+        non_frozen_ancestor_path,
+        final_value_mem_spec_sig_by_value_id,
     )
     dataclass_type_and_member_types = (
         id(dataclass_type),
         not needs_member_check,
-        tuple(
-            (name, id(member_type))
-            for (name, _), member_type in zip(field_names_and_final, member_types)
-        ),
+        tuple((name, id(member_type)) for (name, _), member_type in zip(field_names_and_final, member_types)),
     )
-    schema = _schema_by_dataclass_type_and_member_types.get(
-        dataclass_type_and_member_types
-    )
+    schema = _schema_by_dataclass_type_and_member_types.get(dataclass_type_and_member_types)
     if schema is None:
         fields = {
             name: _create_dataclass_field(name, member_type)
             for (name, _), member_type in zip(field_names_and_final, member_types)
         }
-        schema = create_dataclass_schema(
-            dataclass_type, fields, needs_member_check, has_deferred_error
-        )
-        _schema_by_dataclass_type_and_member_types[dataclass_type_and_member_types] = (
-            schema
-        )
+        schema = create_dataclass_schema(dataclass_type, fields, needs_member_check, has_deferred_error)
+        _schema_by_dataclass_type_and_member_types[dataclass_type_and_member_types] = schema
     schema_to_cache = None
     if not needs_member_check:
         schema_to_cache = schema
-    elif (
-        is_frozen_dataclass(dataclass_type)
-        and not has_final_fields
-        and non_frozen_ancestor_path is None
-    ):
+    elif is_frozen_dataclass(dataclass_type) and not has_final_fields and non_frozen_ancestor_path is None:
         schema_to_cache = SchemaNeedingMemberChecks(schema, member_guards)
 
     if schema_to_cache is not None:
@@ -460,12 +412,11 @@ def cached_infer_dataclass_schema(
 def infer_kernel_dataclass_arg_types(
     arg_metas: list[ArgMetadata],
     py_objs: tuple[Any, ...],
-    final_value_mem_spec_sig_by_value_id: (
-        FinalValueMemorySpecializationSignatureCache | None
-    ) = None,
+    final_value_mem_spec_sig_by_value_id: FinalValueMemorySpecializationSignatureCache | None = None,
+    raise_on_templated_floats: bool = False,
 ) -> list[ArgMetadata]:
     """Replace kernel dataclass parameter annotations with schemas inferred from their arriving values."""
-    from quadrants.lang._runtime_tuple import create_tuple_annotation
+    from quadrants.lang._runtime_tuple import create_tuple_annotation  # pylint: disable=import-outside-toplevel
 
     resolved_arg_metas = []
     for arg_meta, py_obj in zip(arg_metas, py_objs):
@@ -482,7 +433,7 @@ def infer_kernel_dataclass_arg_types(
             )
         elif isinstance(py_obj, tuple):
             arg_meta = ArgMetadata(
-                create_tuple_annotation(py_obj, arg_meta.name),
+                create_tuple_annotation(py_obj, arg_meta.name, raise_on_templated_floats),
                 arg_meta.name,
                 arg_meta.default,
                 optional=arg_meta.optional,
