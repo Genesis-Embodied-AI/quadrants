@@ -25,7 +25,8 @@ def test_tuple_identity_cache_and_lifetime(monkeypatch: pytest.MonkeyPatch) -> N
     def read(values) -> qd.i32:
         return values[0].value
 
-    first, second = qd.Tuple(State(3)), qd.Tuple(State(7))
+    first = qd.Tuple(*(State(value) for value in range(3, 13)))
+    second = qd.Tuple(State(7))
     assert read(first) == 3
     assert read(second) == 7
     count = len(read._primal._materialized_kernels)

@@ -35,7 +35,7 @@ Tuple loops are unrolled during compilation. Indexing must select an element at 
 
 Ordinary Python tuples, including tuple subclasses, are rejected as explicit kernel and inline-function inputs. Use `qd.Tuple(*existing_values)` to convert a Python sequence. Nested sequences must also use `qd.Tuple`. `qd.Tuple((a, b))` contains one unsupported Python tuple; use `qd.Tuple(a, b)` instead.
 
-Data-oriented objects are not supported inside `qd.Tuple`. This includes bound methods whose instance is data-oriented and data-oriented objects reached through nested captures. Pass bare `qd.func` functions and their dataclass arguments as separate tuple elements, as in the example. External NumPy/PyTorch arrays, lists, dictionaries, and opaque objects remain unsupported tuple captures; use Quadrants arrays or tensors.
+`qd.Tuple` fields inside dataclasses remain unsupported. Data-oriented objects are not supported inside `qd.Tuple`. This includes bound methods whose instance is data-oriented and data-oriented objects reached through nested captures. Pass bare `qd.func` functions and their dataclass arguments as separate tuple elements, as in the example. External NumPy/PyTorch arrays, lists, dictionaries, and opaque objects remain unsupported tuple captures; use Quadrants arrays or tensors.
 
 This restriction does not change Python's internal argument packet: `kernel(a, b)` still supplies two separate arguments. Existing multiple-return syntax and array-shape tuples are unaffected. Existing `qd.real_func` restrictions remain.
 
