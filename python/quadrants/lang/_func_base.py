@@ -292,7 +292,9 @@ class FuncBase:
             if param.annotation is inspect.Parameter.empty:
                 if i == 0 and (self.is_classkernel or self.is_classfunc):  # The |self| parameter
                     annotation = template()
-                elif self.is_kernel or self.is_real_function:
+                elif self.is_kernel:
+                    annotation_error = QuadrantsSyntaxError("Quadrants kernels parameters must be type annotated")
+                elif self.is_real_function:
                     raise QuadrantsSyntaxError("Quadrants kernels parameters must be type annotated")
             else:
                 try:

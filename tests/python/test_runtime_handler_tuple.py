@@ -428,3 +428,33 @@ def test_runtime_tuple_subclass_specializes():
     assert run((1, 2)) == 3
     assert run(Pair(1, 2)) == 103
     assert run((1, 2)) == 3
+
+
+@test_utils.test()
+def test_unannotated_dataclass_and_tuple_arguments() -> None:
+    """Check that unannotated dataclass and tuple arguments use arriving values while scalar arguments still fail."""
+
+    @dataclasses.dataclass
+    class State:
+        value: int
+
+    @qd.func
+    def double(value: qd.i32) -> qd.i32:
+        return value * 2
+
+    @qd.kernel
+    def run(state, handlers) -> qd.i32:
+        value = state.value
+        for handler in handlers:
+            value = handler(value)
+        return value
+
+    state = State(3)
+    assert run(state, (double,)) == 6
+    state.value = 5
+    assert run(state, ()) == 5
+    assert run(state, (double,)) == 10
+    with pytest.raises(qd.QuadrantsSyntaxError, match="must be type annotated"):
+        run(3, (double,))
+    with pytest.raises(qd.QuadrantsSyntaxError, match="must be type annotated"):
+        run(state, 3)
