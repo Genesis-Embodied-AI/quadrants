@@ -807,8 +807,8 @@ def test_final_enum_accepts_declared_alias() -> None:
 def test_final_arguments_reuse_cache_keyed_by_argument_id_tuple(location: str, monkeypatch: pytest.MonkeyPatch) -> None:
     """Check that Final-bearing arguments reuse their argument-ID cache entry and retain live array contents.
 
-    New frozen instances with different Final values still select different compiled kernels. Repeated calls also
-    reuse the mapper cache with strict floating-point checks enabled.
+    New frozen instances with different Final values still select different compiled kernels. Repeated calls also reuse
+    the mapper cache with strict floating-point checks enabled.
     """
 
     @dataclass(frozen=True)

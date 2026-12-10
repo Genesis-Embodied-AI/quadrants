@@ -58,7 +58,7 @@ def create_dataclass_schema(
     fields: dict[str, dataclasses.Field[Any]],
     has_deferred_error: bool,
 ) -> type[RuntimeDataclassSchema]:
-    """Create a schema class from inferred fields and cache-reuse flags."""
+    """Create a schema class from inferred fields and deferred-error status."""
     # FIXME: Replace this fake dataclass with a schema object, and migrate the dataclass-processing code that
     # consumes it to explicitly expect schema objects rather than relying on the dataclass interface.
     return cast(
@@ -71,7 +71,7 @@ def create_dataclass_schema(
                 "__qualname__": dataclass_type.__qualname__,
                 "__dataclass_fields__": fields,
                 "__dataclass_params__": SimpleNamespace(
-                    frozen=is_frozen_dataclass(dataclass_type),
+                    frozen=True,
                     unsafe_hash=False,
                 ),
                 "__hash__": dataclass_type.__hash__,

@@ -413,9 +413,10 @@ def _build_argument_mem_spec_sig(
         is_runtime_schema = hasattr(annotation, "_qd_underlying_dataclass")
         is_frozen = annotation.__hash__ is not None
         # Strict mode must inspect Final floats even if a permissive call cached this signature.
-        # Keyed by ``id(annotation)`` so a subclass extracted against different ancestor annotations caches a separate
+        #
+        # Keyed by `id(annotation)` so a subclass extracted against different ancestor annotations caches a separate
         # mem_spec_sig per view; the stored annotation is identity-checked on read, so a metaclass-equal ancestor or a
-        # recycled ``id`` cannot return the wrong mem_spec_sig.
+        # recycled `id` cannot return the wrong mem_spec_sig.
         if is_frozen and not raise_on_templated_floats:
             try:
                 # Instance-level (not class-level): instances of one class may differ in memory layout. The reserved

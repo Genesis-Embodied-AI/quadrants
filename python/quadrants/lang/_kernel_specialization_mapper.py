@@ -225,9 +225,7 @@ class KernelSpecializationMapper:
             self._mapping_cache.pop(args_hash, None)
 
         try:
-            # Note that it is necessary to handle primitive types separately because it does not make sense to use
-            # these arguments to track the lifetime of the corresponding cache entry and taking weakref of primitive
-            # types if forbidden anyway.
+            # Primitive values cannot be weakly referenced; their identities distinguish them in the cache key.
             argument_weak_refs = [
                 ReferenceType(arg, _evict_callback) for arg in args if type(arg) not in _primitive_types
             ]

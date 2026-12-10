@@ -63,8 +63,8 @@ if TYPE_CHECKING:
 # Instance-cache writes require weak-reference support.
 _schema_by_dataclass_instance: WeakIdentityCache[type[RuntimeDataclassSchema]] = WeakIdentityCache()
 
-# These caches retain dataclass classes, assuming applications define relatively few of them.
-# Repeatedly generating new dataclass classes will grow these caches until the runtime is reset.
+# These caches retain dataclass classes until reset. Repeatedly generating new classes grows the caches.
+#
 # Generated schema classes, keyed by source class identity and ordered member names/type identities.
 _schema_by_dataclass_type_and_member_types: dict[
     tuple[int, tuple[tuple[str, int], ...]], type[RuntimeDataclassSchema]

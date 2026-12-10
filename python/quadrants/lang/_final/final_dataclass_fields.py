@@ -51,12 +51,8 @@ def validate_final_field_and_cache_mem_spec_sig(
 
     Args:
         py_obj: The actual Python object stored in the Final field, such as 7.
-        final_value_mem_spec_sig_by_value_id: Optional cache shared within the current kernel call,
-            mapping id(py_obj) to (py_obj, specialization_signature). Stores computed specialization signatures for
-            reuse later in the call.
-            Only successfully validated objects are cached. Passing the cache lets validation and compiled-kernel
-            selection share these keys within one call. A fresh cache is needed for each call because objects can
-            change between calls.
+        final_value_mem_spec_sig_by_value_id: Cache mapping id(value) to (value, memory specialization signature).
+            Schema inference and kernel selection share successfully validated signatures within the current call.
     """
     try:
         spec_sig = get_final_value_spec_sig(py_obj, spec_sig_target=MEM_SPEC_SIG)
