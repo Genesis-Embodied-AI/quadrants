@@ -1,11 +1,22 @@
 from dataclasses import dataclass, field
-from enum import IntEnum
-from typing import TYPE_CHECKING, Callable, TypeAlias
+from enum import Enum, IntEnum, auto
+from typing import TYPE_CHECKING, Callable, NamedTuple, TypeAlias
 
 from quadrants.types.enums import AutodiffMode
 
 if TYPE_CHECKING:
     from quadrants._lib.core.quadrants_python import CompiledKernelData
+    from quadrants.lang._fast_caching.args_hasher import (
+        OuterDataclassSchemasInDataOrientedArgs,
+    )
+    from quadrants.lang.kernel_arguments import ArgMetadata
+
+
+class SpecSigTarget(Enum):
+    """Select whether a specialization signature targets memory or disk caching."""
+
+    MEMORY = auto()
+    DISK = auto()
 
 
 class KernelBatchedArgType(IntEnum):
@@ -43,14 +54,28 @@ CompiledKernelKeyType = tuple[Callable, int, AutodiffMode]
 ArgsHash: TypeAlias = tuple[int, ...]
 
 
+class KernelSpecializationLaunchContext(NamedTuple):
+    """Store completed launch metadata for reuse on mapper cache hits."""
+
+    runtime_arg_metas: list["ArgMetadata"]
+    runtime_template_slot_locations: list[int]
+    mapping_cache_disabled: bool
+    has_deferred_errors: bool
+    outer_dataclass_schemas_in_data_oriented_args: "OuterDataclassSchemasInDataOrientedArgs"
+
+
 @dataclass(slots=True)
 class KernelLaunchContext:
-    """Hold one call's state through specialization selection, compilation, and launch.
+    """Hold one launch's state through specialization selection, compilation, and launch.
 
-    Kernel._current_launch retains this object for inspection until the next call or runtime reset.
+    Kernel._current_launch retains this object for inspection until the next launch or runtime reset.
     """
 
+    runtime_arg_metas: list["ArgMetadata"] = field(default_factory=list)
+    runtime_template_slot_locations: list[int] = field(default_factory=list)
     raise_on_templated_floats: bool = False
+    outer_dataclass_schemas_in_data_oriented_args: "OuterDataclassSchemasInDataOrientedArgs" = ()
+    has_deferred_errors: bool = False
     l1_key: str | None = None
     pruning_paths_from_l1: set[str] | None = None
     fast_checksum: str | None = None

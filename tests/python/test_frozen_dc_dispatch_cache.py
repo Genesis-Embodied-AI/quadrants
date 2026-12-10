@@ -10,6 +10,7 @@ kernel instances or when a new struct instance is created.
 import dataclasses
 
 import numpy as np
+import pytest
 
 import quadrants as qd
 from quadrants.lang._func_base import _frozen_dc_plans, _get_frozen_dc_plan
@@ -162,85 +163,15 @@ def test_frozen_dc_cache_multiple_kernels():
 # ---------------------------------------------------------------------------
 
 
-@test_utils.test(arch=qd.cpu)
-def test_frozen_dc_unwrapped_cache_populated():
-    """After the first kernel call, the frozen instance should have ``_qd_dc_unwrapped`` cached."""
-
-    @dataclasses.dataclass(frozen=True)
-    class State:
-        a: qd.types.NDArray[qd.i32, 1]
-
-    @qd.kernel
-    def noop(state: State):
-        for i in range(4):
-            state.a[i] = state.a[i]
-
-    a = qd.ndarray(qd.i32, shape=(4,))
-    state = State(a=a)
-
-    assert not hasattr(state, "_qd_dc_unwrapped")
-    noop(state)
-    assert hasattr(state, "_qd_dc_unwrapped")
-    cache = state._qd_dc_unwrapped
-    assert id(State) in cache
-    retained_ty, cached = cache[id(State)]
-    assert retained_ty is State
-    assert "a" in cached
-    assert cached["a"] is a
-
-
 # ---------------------------------------------------------------------------
 # Template-key cache: verify _qd_mem_spec_sig is cached per annotated type (covariant reuse).
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.parametrize("field_backend", [False, True])
 @test_utils.test(arch=qd.cpu)
-def test_frozen_dc_template_key_cache_populated():
-    """The template key should depend on the way we use it"""
-
-    @dataclasses.dataclass(frozen=True)
-    class Base1:
-        x1: qd.types.NDArray[qd.i32, 1]
-
-    @dataclasses.dataclass(frozen=True)
-    class Base2:
-        x2: qd.types.NDArray[qd.f32, 2]
-
-    @dataclasses.dataclass(frozen=True)
-    class Sub(Base1, Base2):
-        pass
-
-    @qd.kernel
-    def use1(dat: Base1):
-        for i in range(4):
-            dat.x1[i] = 1
-
-    @qd.kernel
-    def use2(dat: Base2):
-        for i, j in qd.ndrange(2, 2):
-            dat.x2[i, j] = 2.0
-
-    sub = Sub(x1=qd.ndarray(qd.i32, shape=(4,)), x2=qd.ndarray(qd.f32, shape=(2, 2)))
-
-    assert not hasattr(sub, "_qd_mem_spec_sig")
-    use1(sub)
-    assert id(Base1) in sub._qd_mem_spec_sig
-    use2(sub)
-    assert id(Base1) in sub._qd_mem_spec_sig and id(Base2) in sub._qd_mem_spec_sig
-    assert sub._qd_mem_spec_sig[id(Base1)][0] is Base1 and sub._qd_mem_spec_sig[id(Base2)][0] is Base2
-
-    # Distinct field sets (i32/1D vs f32/2D) must yield distinct keys, i.e. neither annotation reused the other's.
-    assert sub._qd_mem_spec_sig[id(Base1)][1] != sub._qd_mem_spec_sig[id(Base2)][1]
-
-
-# ---------------------------------------------------------------------------
-# all-Field cache: the _recursive_set_args shortcut must be keyed per annotated type.
-# ---------------------------------------------------------------------------
-
-
-@test_utils.test(arch=qd.cpu)
-def test_frozen_dc_all_field_cache_per_annotated_type():
-    """We should have different all field caches depending on the ways that a subclass is used"""
+def test_dataclass_subclass_shares_schema_across_base_annotations(field_backend: bool) -> None:
+    """Check that both base annotations use the subclass schema and can write its ndarray or Field members."""
 
     @dataclasses.dataclass(frozen=True)
     class Base1:
@@ -261,21 +192,23 @@ def test_frozen_dc_all_field_cache_per_annotated_type():
 
     @qd.kernel
     def use2(dat: Base2):
-        for i in range(4):
-            dat.b[i] = 2
+        for i, j in qd.ndrange(2, 2):
+            dat.b[i, j] = 2.0
 
-    a = qd.field(qd.i32, shape=(4,))
-    b = qd.field(qd.i32, shape=(4,))
-    sub = Sub(a=a, b=b)
-
+    create_array = qd.field if field_backend else qd.ndarray
+    sub = Sub(a=create_array(qd.i32, shape=4), b=create_array(qd.f32, shape=(2, 2)))
     use1(sub)
-    assert sub._qd_all_field == {id(Base1): (Base1, True)}
     use2(sub)
-    # Second annotation gets its own entry rather than reusing Base1's shortcut verdict.
-    assert sub._qd_all_field == {id(Base1): (Base1, True), id(Base2): (Base2, True)}
+    assert use1._primal._current_launch.runtime_arg_metas[0].annotation is (
+        use2._primal._current_launch.runtime_arg_metas[0].annotation
+    )
+    np.testing.assert_array_equal(sub.a.to_numpy(), np.ones(4, dtype=np.int32))
+    np.testing.assert_array_equal(sub.b.to_numpy(), np.full((2, 2), 2.0))
 
-    np.testing.assert_array_equal(a.to_numpy(), [1, 1, 1, 1])
-    np.testing.assert_array_equal(b.to_numpy(), [2, 2, 2, 2])
+
+# ---------------------------------------------------------------------------
+# all-Field cache: the _recursive_set_args shortcut must be keyed per annotated type.
+# ---------------------------------------------------------------------------
 
 
 # ---------------------------------------------------------------------------
@@ -482,10 +415,8 @@ def test_frozen_dc_kernel_correct_after_reset():
 
 @test_utils.test(arch=qd.cpu)
 def test_grouped_on_struct_ndarray_after_field_to_ndarray_switch():
-    """Frozen-dataclass struct fields resolved via the flattened-name path (build_Name) must be promoted to AnyArray
-    just like the build_Attribute path does.  Without the fix in build_Name, qd.grouped() on a struct ndarray field
-    raises TypeError after a field→ndarray backend switch because the raw ScalarNdarray is not recognized by
-    begin_frontend_struct_for.
+    """Check that qd.grouped can iterate a dataclass Tensor member backed by a field, then by an ndarray after
+    qd.reset().
     """
 
     @dataclasses.dataclass(frozen=True)
@@ -493,7 +424,7 @@ def test_grouped_on_struct_ndarray_after_field_to_ndarray_switch():
         weights: qd.Tensor
 
     @qd.kernel
-    def sum_via_grouped(info: qd.Template, out: qd.types.ndarray()):
+    def sum_via_grouped(info: qd.RuntimeTyped, out: qd.types.ndarray()):
         for I in qd.grouped(info.weights):
             qd.atomic_add(out[0], info.weights[I])
 

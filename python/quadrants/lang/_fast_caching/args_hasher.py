@@ -3,7 +3,7 @@ import enum
 import functools
 import numbers
 import time
-from typing import Any, Sequence
+from typing import Any, Mapping, Sequence, TypeAlias, cast
 
 import numpy as np
 
@@ -11,15 +11,18 @@ from quadrants import _logging, _tensor_wrapper
 from quadrants._tensor_wrapper import _TENSOR_WRAPPER_TYPES
 from quadrants._tensor_wrapper import Tensor as _TensorWrapper
 from quadrants.lang._container_aliases import get_container_alias_key
+from quadrants.lang._kernel_types import SpecSigTarget
 from quadrants.types import primitive_types
 from quadrants.types.annotations import Template
 from quadrants.types.ndarray_type import NdarrayType
 
+from .._final.final_class_identity import UncacheableFinalValueError
 from .._final.final_constant_values import get_final_value_spec_sig
-from .._final.final_dataclass_fields import final_field_names, subtree_has_final_fields
+from .._final.final_dataclass_fields import final_field_names
 from .._name_utils import create_flat_name
 from .._ndarray import Ndarray, ScalarNdarray
 from .._quadrants_callable import BoundQuadrantsCallable, QuadrantsCallable
+from .._runtime_typing.types import DeferredMemberType, RuntimeDataclassSchema
 from ..field import ScalarField
 from ..kernel_arguments import ArgMetadata
 from ..matrix import MatrixField, MatrixNdarray, VectorNdarray
@@ -43,7 +46,9 @@ g_disk_spec_sig_time = 0
 g_num_ignored_calls = 0
 
 
-_DC_DISK_SPEC_SIG_NONE = object()
+OuterDataclassSchemasInDataOrientedArgs: TypeAlias = Sequence[tuple[int, tuple[str, ...], type[RuntimeDataclassSchema]]]
+LaunchArgSchemaByIndexAndPath: TypeAlias = Mapping[tuple[str, ...], type[RuntimeDataclassSchema]]
+
 
 # arg_meta used when walking the children of a ``@qd.data_oriented(template_primitives=False)`` object. Its annotation
 # is non-Template (so primitive members contribute their *type* only, not their value, since they are lifted to runtime
@@ -188,6 +193,7 @@ def _build_used_property_disk_spec_sigs(
     obj: object,
     pruning_paths: set[str] | None,
     parent_flat: str | None,
+    launch_arg_schema_by_index_and_path: LaunchArgSchemaByIndexAndPath | None = None,
 ) -> list[str] | _FailFastcache:
     """Represents names and values of used properties as a string."""
     names = _get_used_properties(index_and_path, obj, parent_flat, pruning_paths)
@@ -212,8 +218,9 @@ def _build_used_property_disk_spec_sigs(
             child_index_and_path,
             value,
             ArgMetadata(Template, ""),
-            pruning_paths=pruning_paths,
-            parent_flat=_child_flat(parent_flat, name),
+            pruning_paths,
+            _child_flat(parent_flat, name),
+            launch_arg_schema_by_index_and_path,
         )
         if disk_spec_sig is _FAIL_FASTCACHE:
             return _FAIL_FASTCACHE
@@ -225,47 +232,36 @@ def build_dataclass_disk_spec_sig(
     raise_on_templated_floats: bool,
     index_and_path: tuple[str, ...],
     arg: Any,
-    annotated_type: type | None = None,
+    schema: type[RuntimeDataclassSchema],
     pruning_paths: set[str] | None = None,
     parent_flat: str | None = None,
+    launch_arg_schema_by_index_and_path: LaunchArgSchemaByIndexAndPath | None = None,
 ) -> str | _FailFastcache:
-    """Hash a dataclass instance, descending only into fields listed in ``pruning_paths`` (when given).
+    """Hash a dataclass using its inferred schema and the fields selected by `pruning_paths` (when given).
 
-    Returns ``_FAIL_FASTCACHE`` if any visited subtree holds an unsupported tensor type.
+    Return `_FAIL_FASTCACHE` if a visited value cannot produce a disk specialization signature.
     """
     if is_data_oriented(arg):
         raise TypeError("A class cannot be both a Python dataclass and data-oriented.")
-    # PERF: a frozen dataclass's repr never changes, so cache it on the instance (``dataclasses.fields()`` is slow, see
-    # the _kernel_specialization_mapper_hotpath.py module docstring). ``_DC_DISK_SPEC_SIG_NONE`` caches a failure
-    # verdict.
-    #
-    # Hash the *declared* type's fields (``annotated_type``, when given) rather than the runtime subclass's, so a
-    # subclass carrying extra app-only fields still fast-caches on the base's field set. Only the runtime type's own
-    # unpruned view is cacheable: the repr/verdict depend on the visited (pruning) set and the active field set, so a
-    # narrower pruning set - or a subclass passed under a different base - must not inherit another view's verdict.
-    # Final-bearing subtrees are excluded too (their repr recomputes each launch to re-run
-    # ``get_final_value_spec_sig``).
-    field_source = annotated_type if annotated_type is not None else type(arg)
-    is_frozen = type(arg).__hash__ is not None
-    final_names = final_field_names(field_source)
-    cacheable = (
-        is_frozen and field_source is type(arg) and pruning_paths is None and not subtree_has_final_fields(field_source)
-    )
-    if cacheable:
-        cached = getattr(arg, "_qd_dc_disk_spec_sig", None)
-        if cached is _DC_DISK_SPEC_SIG_NONE:
-            return _FAIL_FASTCACHE
-        if cached is not None:
-            return cached
+    final_names = final_field_names(schema)
     member_disk_spec_sigs = []
-    for field in dataclasses.fields(field_source):
+    for field in dataclasses.fields(schema):
         child_value = getattr(arg, field.name)
+        if isinstance(field.type, DeferredMemberType):
+            if _is_path_used(pruning_paths, _child_flat(parent_flat, field.name)):
+                return _FAIL_FASTCACHE
+            continue
         if field.name in final_names:
-            # ``get_final_value_spec_sig`` rather than ``build_argument_disk_spec_sig``: the latter has no bare-``str``
-            # case, so a ``Final[str]`` would disable fastcache for the whole arg. Included even when ``pruning_paths``
-            # does not mention the field - the value is baked into the generated code, so a key that omits it could
-            # serve a kernel baked with a different constant.
-            member_disk_spec_sigs.append(f"{field.name}: (final) = {get_final_value_spec_sig(child_value)}")
+            # ``get_final_value_spec_sig`` rather than ``build_argument_disk_spec_sig``: the latter has no
+            # bare-``str`` case, so a ``Final[str]`` would disable fastcache for the whole arg. Included even when
+            # ``pruning_paths`` does not mention the field - the value is baked into the generated code, so a key that
+            # omits it could serve a kernel baked with a different constant.
+            try:
+                final_disk_spec_sig = get_final_value_spec_sig(child_value, spec_sig_target=SpecSigTarget.DISK)
+            except UncacheableFinalValueError:
+                return _FAIL_FASTCACHE
+
+            member_disk_spec_sigs.append(f"{field.name}: (final) = {final_disk_spec_sig}")
             continue
         child_flat = _child_flat(parent_flat, field.name)
         if not _is_path_used(pruning_paths, child_flat):
@@ -278,29 +274,19 @@ def build_dataclass_disk_spec_sig(
             raise_on_templated_floats,
             index_and_path + (field.name,),
             child_value,
-            arg_meta=ArgMetadata(field.type, field.name),
-            pruning_paths=pruning_paths,
-            parent_flat=child_flat,
+            ArgMetadata(field.type, field.name),
+            pruning_paths,
+            child_flat,
+            launch_arg_schema_by_index_and_path,
         )
         if disk_spec_sig is _FAIL_FASTCACHE:
             if isinstance(child_value, _FIELD_TYPES) and field.type is not _TensorWrapper:
                 _mark_should_warn()
-            if cacheable:
-                try:
-                    object.__setattr__(arg, "_qd_dc_disk_spec_sig", _DC_DISK_SPEC_SIG_NONE)
-                except AttributeError:
-                    pass
             return _FAIL_FASTCACHE
         if id(field.type) in primitive_types.type_ids:
             disk_spec_sig = f"{field.type}:{disk_spec_sig}"
         member_disk_spec_sigs.append(f"{field.name}: ({disk_spec_sig})")
-    result = "[" + ",".join(member_disk_spec_sigs) + "]"
-    if cacheable:
-        try:
-            object.__setattr__(arg, "_qd_dc_disk_spec_sig", result)
-        except AttributeError:
-            pass
-    return result
+    return "[" + ",".join(member_disk_spec_sigs) + "]"
 
 
 def _is_template(arg_meta: ArgMetadata | None) -> bool:
@@ -332,6 +318,7 @@ def build_argument_disk_spec_sig(
     arg_meta: ArgMetadata | None,
     pruning_paths: set[str] | None = None,
     parent_flat: str | None = None,
+    launch_arg_schema_by_index_and_path: LaunchArgSchemaByIndexAndPath | None = None,
 ) -> str | _FailFastcache:
     """Convert ``obj`` into a deterministic string that contributes to the fastcache key.
 
@@ -391,20 +378,29 @@ def build_argument_disk_spec_sig(
         _mark_warn_if_not_tensor_annotation(arg_meta)
         return _FAIL_FASTCACHE
     if is_dataclass_instance(obj):
-        # Pass the declared dataclass type so an annotated subclass hashes via the base's fields. Nested / data_oriented
-        # children have no dataclass annotation here (arg_meta is None or Template), so they fall back to runtime type.
-        annotated_type = None
-        if arg_meta is not None:
+        # Hash only with schemas supplied by discovery or argument metadata.
+        schema = (
+            launch_arg_schema_by_index_and_path.get(index_and_path)
+            if launch_arg_schema_by_index_and_path is not None
+            else None
+        )
+        if schema is None and arg_meta is not None:
             ann = arg_meta.annotation
-            if isinstance(ann, type) and dataclasses.is_dataclass(ann) and isinstance(obj, ann):
-                annotated_type = ann
+            if isinstance(ann, type) and dataclasses.is_dataclass(ann):
+                # Argument metadata already carries an inferred schema at this boundary.
+                schema = cast(type[RuntimeDataclassSchema], ann)
+        if len(index_and_path) == 1:
+            assert schema is not None, "Direct dataclass arguments require an inferred schema"
+        if schema is None:
+            return _FAIL_FASTCACHE
         return build_dataclass_disk_spec_sig(
             raise_on_templated_floats,
             index_and_path,
             obj,
-            annotated_type,
-            pruning_paths=pruning_paths,
-            parent_flat=parent_flat,
+            schema,
+            pruning_paths,
+            parent_flat,
+            launch_arg_schema_by_index_and_path,
         )
     if is_data_oriented(obj):
         # Narrowed by pruning info: a member the kernel cannot read cannot affect codegen, so it stays out of the key.
@@ -431,14 +427,20 @@ def build_argument_disk_spec_sig(
                 (*index_and_path, k),
                 v,
                 child_meta,
-                pruning_paths=pruning_paths,
-                parent_flat=child_flat,
+                pruning_paths,
+                child_flat,
+                launch_arg_schema_by_index_and_path,
             )
             if child_disk_spec_sig is _FAIL_FASTCACHE:
                 return _FAIL_FASTCACHE
             child_disk_spec_sigs.append(f"{k}: {child_disk_spec_sig}")
         property_disk_spec_sigs = _build_used_property_disk_spec_sigs(
-            raise_on_templated_floats, index_and_path, obj, pruning_paths, parent_flat
+            raise_on_templated_floats,
+            index_and_path,
+            obj,
+            pruning_paths,
+            parent_flat,
+            launch_arg_schema_by_index_and_path,
         )
         if isinstance(property_disk_spec_sigs, _FailFastcache):
             return _FAIL_FASTCACHE
@@ -474,6 +476,7 @@ def build_arguments_disk_spec_sig(
     args: Sequence[Any],
     arg_metas: Sequence[ArgMetadata | None],
     pruning_paths: set[str] | None = None,
+    outer_dataclass_schemas_in_data_oriented_args: OuterDataclassSchemasInDataOrientedArgs = (),
 ) -> str | FastcacheSkip:
     """Return the args hash string, or a ``FastcacheSkip`` explaining why hashing failed.
 
@@ -485,6 +488,9 @@ def build_arguments_disk_spec_sig(
     _should_warn = False
     g_num_calls += 1
     g_num_args += len(args)
+    launch_arg_schema_by_index_and_path = {
+        (str(index), *path): schema for index, path, schema in outer_dataclass_schemas_in_data_oriented_args
+    }
     arg_disk_spec_sigs = [repr(get_container_alias_key(args))]
     if len(args) != len(arg_metas):
         raise RuntimeError(
@@ -500,8 +506,9 @@ def build_arguments_disk_spec_sig(
             (str(i_arg),),
             arg,
             arg_meta,
-            pruning_paths=pruning_paths,
-            parent_flat=top_flat,
+            pruning_paths,
+            top_flat,
+            launch_arg_schema_by_index_and_path,
         )
         g_disk_spec_sig_time += time.time() - start
         if isinstance(arg_disk_spec_sig, _FailFastcache):

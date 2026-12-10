@@ -19,10 +19,15 @@ from quadrants.lang.exception import (
     QuadrantsSyntaxError,
     handle_exception_from_cpp,
 )
+from quadrants.lang.util import is_dataclass_instance
 
 if TYPE_CHECKING:
+    from .._fast_caching.args_hasher import OuterDataclassSchemasInDataOrientedArgs
     from .._func_base import FuncBase
     from .._pruning import Pruning
+    from .._runtime_typing.types import DataclassInstance
+    from ..kernel import Kernel
+    from ..kernel_arguments import ArgMetadata
 
 AutodiffMode = _qd_core.AutodiffMode
 
@@ -206,7 +211,12 @@ class KernelCompilePassContext:
         self.pass_idx: int = pass_idx
         self.ndarray_to_any_array: dict[int, Any] = {}
         self.struct_ndarray_launch_info: list[tuple[int, int, tuple[str, ...]]] = []
-        # Shared identity-based lookup for dataclass members and data-oriented runtime scalars.
+        # (parent ID, attribute name) pairs for outermost dataclasses stored on data-oriented instances.
+        # Used to reject dataclass accesses through undiscovered attributes, such as properties.
+        self.discovered_outer_dataclass_parent_id_attribute_name_pair_set: set[tuple[int, str]] = set()
+        # Map all argument dataclass IDs to schemas and diagnostic paths, including unused nested members.
+        # Used for member errors, None comparisons, binding, and rejecting captured dataclasses.
+        self.runtime_schema_by_id: dict[int, tuple[type, str]] = {}
         self.binding_by_member: dict[tuple[int, str], MemberBinding] = {}
         # IDs of dataclass instances registered in this pass.
         # Instance                          Discovery              Enforcement
@@ -225,17 +235,62 @@ class KernelCompilePassContext:
         # returns remain valid.
         self.caller_in_non_static_control_flow: bool = False
 
+    def register_outer_dataclass_schemas_in_data_oriented_args(
+        self,
+        py_args: tuple[Any, ...],
+        arg_metas: list["ArgMetadata"],
+        outer_dataclass_schemas_in_data_oriented_args: "OuterDataclassSchemasInDataOrientedArgs",
+    ) -> None:
+        for index, path, schema in outer_dataclass_schemas_in_data_oriented_args:
+            parent_data_oriented = py_args[index]
+            dotted_argument_path = arg_metas[index].name
+            for attr in path[:-1]:
+                parent_data_oriented = getattr(parent_data_oriented, attr)
+                dotted_argument_path += "." + attr
+            attr = path[-1]
+            self.discovered_outer_dataclass_parent_id_attribute_name_pair_set.add((id(parent_data_oriented), attr))
+            self.register_runtime_dataclass_schema_tree(
+                getattr(parent_data_oriented, attr), schema, f"{dotted_argument_path}.{attr}"
+            )
+
+    def register_runtime_dataclass_schema_tree(
+        self, dataclass_instance: "DataclassInstance", schema: type, name: str
+    ) -> None:
+        """Register this dataclass's schema and all nested dataclass schemas for this pass."""
+        if id(dataclass_instance) in self.runtime_schema_by_id:
+            return
+
+        self.runtime_schema_by_id[id(dataclass_instance)] = (schema, name)
+        for field in dataclasses.fields(schema):
+            if dataclasses.is_dataclass(field.type):
+                self.register_runtime_dataclass_schema_tree(
+                    getattr(dataclass_instance, field.name), field.type, f"{name}.{field.name}"
+                )
+
 
 class FuncCompilePassContext:
     """State for compiling one kernel or qd.func invocation during one compiler pass."""
 
+    def validate_dataclass_is_kernel_argument(self, py_obj: Any) -> None:
+        """Reject captured dataclass classes and instances."""
+        is_dataclass_class = isinstance(py_obj, type) and dataclasses.is_dataclass(py_obj)
+        if not is_dataclass_instance(py_obj) and not is_dataclass_class:
+            return
+
+        if id(py_obj) not in self.kernel_compile_context.current_pass.runtime_schema_by_id:
+            raise QuadrantsSyntaxError(
+                "Captured Python dataclasses are unsupported. "
+                "Pass the dataclass as a kernel argument, directly or indirectly."
+            )
+
     def __init__(
         self,
         kernel_compile_context: KernelCompileContext,
-        template_slot_locations,
+        runtime_template_slot_locations,
         end_lineno: int,
         is_kernel: bool,
         func: "FuncBase",
+        runtime_arg_metas: list["ArgMetadata"],
         arg_mem_spec_sigs: list[tuple[Any, ...]] | None,
         global_vars: dict[str, Any],
         template_vars: dict[str, Any],
@@ -253,9 +308,10 @@ class FuncCompilePassContext:
 
         self.kernel_compile_context: KernelCompileContext = kernel_compile_context
         self.func: "FuncBase" = func
+        self.runtime_arg_metas = runtime_arg_metas
         self.local_scopes: list[dict[str, Any]] = []
         self.loop_scopes: List[LoopScopeAttribute] = []
-        self.template_slot_locations = template_slot_locations
+        self.runtime_template_slot_locations = runtime_template_slot_locations
         self.is_kernel: bool = is_kernel
         self.arg_mem_spec_sigs: list[tuple[Any, ...]] = arg_mem_spec_sigs
         self.returns = None
@@ -506,7 +562,7 @@ def resolve_bound_member(func_ctx: FuncCompilePassContext, parent: Any, node: as
     if binding.reject_in_static_scope and func_ctx.is_in_static_scope():
         raise QuadrantsSyntaxError(
             f"{ast.unparse(node)!r} is a runtime kernel argument and cannot be used inside qd.static(). "
-            "Use Final[T] or qd.Template for dataclass constants, or template_primitives=True for data-oriented scalars."
+            "Use Final for dataclass constants, or template_primitives=True for data-oriented scalars."
         )
     pruning = func_ctx.kernel_compile_context.pruning
     if not pruning.enforcing:

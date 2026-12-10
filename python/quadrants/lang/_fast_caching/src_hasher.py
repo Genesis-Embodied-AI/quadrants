@@ -65,7 +65,7 @@ _L1_MARKER = "l1"
 _L2_MARKER = "l2"
 
 # Bump when persisted schemas or compilation rules make older cache artifacts incompatible.
-_CACHE_VALUE_SCHEMA_VERSION = "cachevalue-v13-shared-dataclass-binding"
+_CACHE_VALUE_SCHEMA_VERSION = "cachevalue-v17-runtime-typing-reject-captured-dataclass-classes"
 
 
 def _intenum_member_qualname(value: Any) -> str | None:
@@ -168,16 +168,18 @@ def build_pruned_args_disk_spec_sig(
     args: Sequence[Any],
     arg_metas: Sequence[ArgMetadata],
     pruning_paths: set[str] | None,
+    outer_dataclass_schemas_in_data_oriented_args: args_hasher.OuterDataclassSchemasInDataOrientedArgs = (),
 ) -> str | None:
     """Compute the args hash narrowed by ``pruning_paths`` (or wide if ``pruning_paths is None``), or ``None`` if an
     unsupported type forces fastcache off for this call.
     """
     args_disk_spec_sig = args_hasher.build_arguments_disk_spec_sig(
-        raise_on_templated_floats, args, arg_metas, pruning_paths=pruning_paths
+        raise_on_templated_floats, args, arg_metas, pruning_paths, outer_dataclass_schemas_in_data_oriented_args
     )
     if isinstance(args_disk_spec_sig, FastcacheSkip):
         if args_disk_spec_sig is FastcacheSkip.WARN:
-            # Keep the uppercase warning identifier unchanged; the explanatory text can be modified.
+            # the bit in caps at start should not be modified without modifying corresponding text
+            # freetext bit can be freely modified
             _logging.warn(
                 f"[FASTCACHE][INVALID_FUNC] The pure function {kernel_source_info.function_name} could not be "
                 "fast cached, because one or more parameter types were invalid"
@@ -240,6 +242,7 @@ def persist_l1_and_set_l2_key(
     raise_on_templated_floats: bool,
     py_args: tuple[Any, ...],
     arg_metas: Sequence[ArgMetadata],
+    outer_dataclass_schemas_in_data_oriented_args: args_hasher.OuterDataclassSchemasInDataOrientedArgs = (),
 ) -> tuple[str | None, bool]:
     """After a successful materialize, persist L1 (if missing or incomplete) and derive the L2 key.
 
@@ -291,6 +294,7 @@ def persist_l1_and_set_l2_key(
             py_args,
             arg_metas,
             key_paths,
+            outer_dataclass_schemas_in_data_oriented_args,
         )
         if pruned_args_disk_spec_sig is not None:
             return make_full_cache_key(l1_key, pruned_args_disk_spec_sig), not had_checksum
