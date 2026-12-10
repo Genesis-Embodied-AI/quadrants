@@ -16,7 +16,7 @@ def test_general():
     @qd.kernel
     def compute_y1():
         for i, j in qd.ndrange(2, 2):
-            y1[()] += qd.cos(x1[i, j])
+            qd.atomic_add(y1[()], qd.cos(x1[i, j]))
 
     x2 = qd.Vector.field(n=3, dtype=float, shape=(2, 2), needs_grad=True)
     y2 = qd.field(dtype=float, shape=(), needs_grad=True)
@@ -27,7 +27,7 @@ def test_general():
 
     @qd.kernel
     def compute_y2():
-        y2[()] += x2[0, 0][0] + x2[1, 0][1] + x2[1, 1][2]
+        qd.atomic_add(y2[()], x2[0, 0][0] + x2[1, 0][1] + x2[1, 1][2])
 
     with qd.ad.Tape(y1, grad_check=[x1]):
         compute_y1()

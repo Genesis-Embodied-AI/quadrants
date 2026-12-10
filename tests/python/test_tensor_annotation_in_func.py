@@ -1,7 +1,7 @@
 """Tests for ``qd.Tensor`` as an annotation in ``@qd.func`` parameters and struct fields.
 
 ``_transform_func_arg`` must dispatch ``Tensor`` annotations in ``@qd.func`` parameters and struct fields,
-matching the top-level ``@qd.kernel`` parameter support in ``_template_mapper_hotpath``.
+matching the top-level ``@qd.kernel`` parameter support in ``_kernel_specialization_mapper_hotpath``.
 """
 
 import dataclasses
@@ -51,8 +51,9 @@ def test_tensor_annotated_func_param(backend):
 @pytest.mark.parametrize("backend", BACKENDS, ids=BACKEND_IDS)
 @test_utils.test(arch=qd.cpu)
 def test_tensor_struct_field_kernel_data_oriented(backend):
-    """A struct with a qd.Tensor field passed to a kernel via qd.Template. FIELD uses @qd.data_oriented; NDARRAY uses
-    @dataclasses.dataclass(frozen=True)."""
+    """Check that kernels can access Tensor members through data-oriented arguments and runtime-typed dataclass
+    arguments.
+    """
     N = 6
     t = qd.tensor(qd.i32, shape=(N,), backend=backend)
 
@@ -72,8 +73,10 @@ def test_tensor_struct_field_kernel_data_oriented(backend):
 
         s = S(vals=t)
 
+    annotation = qd.Template if backend == qd.Backend.FIELD else qd.RuntimeTyped
+
     @qd.kernel
-    def fill(st: qd.Template):
+    def fill(st: annotation):
         for i in range(N):
             st.vals[i] = i * 3
 
@@ -221,9 +224,7 @@ def test_tensor_func_param_2d_with_layout(backend):
 @pytest.mark.parametrize("backend", BACKENDS, ids=BACKEND_IDS)
 @test_utils.test(arch=qd.cpu)
 def test_tensor_struct_vector_field_roundtrip(backend):
-    """Struct field holding a *vector*-element qd.Tensor allocated via ``qd.tensor(vec3_type, ...)``.  Covers the
-    ``_wrap_impl`` fix that ensures VectorTensor is returned for compound dtypes, plus the struct expansion path in
-    ``populate_global_vars_from_dataclass``."""
+    """Check that a dataclass can hold a Tensor of vectors and a kernel can write its elements correctly."""
     N = 4
     vec3 = qd.types.vector(3, qd.f32)
     t = qd.tensor(vec3, shape=(N,), backend=backend)
@@ -245,8 +246,10 @@ def test_tensor_struct_vector_field_roundtrip(backend):
 
         s = S(vals=t)
 
+    annotation = qd.Template if backend == qd.Backend.FIELD else qd.RuntimeTyped
+
     @qd.kernel
-    def fill(st: qd.Template):
+    def fill(st: annotation):
         for i in range(N):
             for j in qd.static(range(3)):
                 st.vals[i][j] = i * 10.0 + j

@@ -25,6 +25,7 @@ def _get_expected_matrix_apis():
         "determinant",
         "diag",
         "dot",
+        "dtype",
         "field",
         "fill",
         "frobenius_inner",

@@ -75,8 +75,8 @@ def test_gdar_mpm(particles_side, n_grid_size, num_steps):
                     offset = qd.Vector([i, j])
                     dpos = (qd.cast(qd.Vector([i, j]), real) - fx) * dx
                     weight = w[i][0] * w[j][1]
-                    grid_v_in[f, base + offset] += weight * (p_mass * v[f, p] + affine @ dpos)
-                    grid_m_in[f, base + offset] += weight * p_mass
+                    qd.atomic_add(grid_v_in[f, base + offset], weight * (p_mass * v[f, p] + affine @ dpos))
+                    qd.atomic_add(grid_m_in[f, base + offset], weight * p_mass)
 
     bound = 3
 
@@ -121,7 +121,7 @@ def test_gdar_mpm(particles_side, n_grid_size, num_steps):
     @qd.kernel
     def compute_x_avg():
         for i in range(n_particles):
-            x_avg[()] += (1 / n_particles) * x[steps - 1, i]
+            qd.atomic_add(x_avg[()], (1 / n_particles) * x[steps - 1, i])
 
     @qd.kernel
     def compute_loss():

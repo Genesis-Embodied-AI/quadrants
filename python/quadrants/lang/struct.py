@@ -1,7 +1,9 @@
-# type: ignore
+from __future__ import annotations
 
 import numbers
+from collections.abc import Callable, ItemsView, Mapping, Sequence, ValuesView
 from types import MethodType
+from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
 
@@ -30,6 +32,16 @@ from quadrants.types import primitive_types
 from quadrants.types.compound_types import CompoundType
 from quadrants.types.enums import Layout
 from quadrants.types.utils import is_signed
+
+if TYPE_CHECKING:
+    import torch
+
+    from quadrants._lib.core.quadrants_python import DataTypeCxx, SNodeCxx
+    from quadrants._lib.core.quadrants_python import (
+        KernelLaunchContext as KernelLaunchContextCxx,
+    )
+    from quadrants._lib.core.quadrants_python import Layout as LayoutCxx
+    from quadrants.lang.snode import SNode
 
 
 class Struct:
@@ -63,7 +75,14 @@ _
     _is_quadrants_class = True
     _instance_count = 0
 
-    def __init__(self, *args, **kwargs):
+    if TYPE_CHECKING:
+        # Python mangles __entries into _Struct__entries, but Pyright does not recognize explicit access to that name.
+        # Declare the mangled names so code outside Struct can access these attributes with known types.
+        _Struct__entries: dict[str, Any]
+        _Struct__methods: dict[str, Callable[..., Any]]
+        _Struct__dtype: DataTypeCxx | None
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
         # converts lists to matrices and dicts to structs
         if len(args) == 1 and kwargs == {} and isinstance(args[0], dict):
             self.__entries = args[0]
@@ -87,7 +106,7 @@ _
         self.__dtype = None
 
     @property
-    def keys(self):
+    def keys(self) -> list[str]:
         """Returns the list of member names in string format.
 
         Example::
@@ -100,19 +119,19 @@ _
         return list(self.__entries.keys())
 
     @property
-    def _members(self):
+    def _members(self) -> list[Any]:
         return list(self.__entries.values())
 
     @property
-    def entries(self):
+    def entries(self) -> dict[str, Any]:
         return self.__entries
 
     @property
-    def methods(self):
+    def methods(self) -> dict[str, Callable[..., Any]]:
         return self.__methods
 
     @property
-    def items(self):
+    def items(self) -> ItemsView[str, Any]:
         """Returns the items in this struct.
 
         Example::
@@ -124,26 +143,26 @@ _
         """
         return self.__entries.items()
 
-    def _register_members(self):
+    def _register_members(self) -> None:
         # https://stackoverflow.com/questions/48448074/adding-a-property-to-an-existing-object-instance
         cls = self.__class__
         new_cls_name = cls.__name__ + str(cls._instance_count)
         cls._instance_count += 1
         properties = {k: property(cls._make_getter(k), cls._make_setter(k)) for k in self.keys}
-        self.__class__ = type(new_cls_name, (cls,), properties)
+        self.__class__ = type(new_cls_name, (cls,), properties)  # pyright: ignore[reportAttributeAccessIssue]
 
-    def _register_methods(self):
+    def _register_methods(self) -> None:
         for name, method in self.__methods.items():
             # use MethodType to pass self (this object) to the method
             setattr(self, name, MethodType(method, self))
 
-    def __getitem__(self, key):
+    def __getitem__(self, key: str) -> Any:
         ret = self.__entries[key]
         if isinstance(ret, SNodeHostAccess):
             ret = ret.accessor.getter(*ret.key)
         return ret
 
-    def __setitem__(self, key, value):
+    def __setitem__(self, key: str, value: Any) -> None:
         if isinstance(self.__entries[key], SNodeHostAccess):
             self.__entries[key].accessor.setter(value, *self.__entries[key].key)
         else:
@@ -158,32 +177,31 @@ _
             else:
                 self.__entries[key] = value
 
-    def _set_entries(self, value):
+    def _set_entries(self, value: Struct | dict[str, Any]) -> None:
         if isinstance(value, dict):
             value = Struct(value)
         for k in self.keys:
             self[k] = value[k]
         self.__dtype = value.__dtype
-        self._qd_struct_type = getattr(value, "_qd_struct_type", None)
 
     @staticmethod
-    def _make_getter(key):
-        def getter(self):
+    def _make_getter(key: str) -> Callable[[Struct], Any]:
+        def getter(self: Struct) -> Any:
             """Get an entry from custom struct by name."""
             return self[key]
 
         return getter
 
     @staticmethod
-    def _make_setter(key):
+    def _make_setter(key: str) -> Callable[[Struct, Any], None]:
         @python_scope
-        def setter(self, value):
+        def setter(self: Struct, value: Any) -> None:
             self[key] = value
 
         return setter
 
     @quadrants_scope
-    def _assign(self, other):
+    def _assign(self, other: Struct | dict[str, Any]) -> Struct:
         if not isinstance(other, (dict, Struct)):
             raise QuadrantsTypeError("Only dict or Struct can be assigned to a Struct")
         if isinstance(other, dict):
@@ -193,17 +211,16 @@ _
         for k, v in self.items:
             v._assign(other.__entries[k])
         self.__dtype = other.__dtype
-        self._qd_struct_type = getattr(other, "_qd_struct_type", None)
         return self
 
-    def __len__(self):
+    def __len__(self) -> int:
         """Get the number of entries in a custom struct"""
         return len(self.__entries)
 
-    def __iter__(self):
+    def __iter__(self) -> ValuesView[Any]:
         return self.__entries.values()
 
-    def __str__(self):
+    def __str__(self) -> str:
         """Python scope struct array print support."""
         if impl.inside_kernel():
             item_str = ", ".join([str(k) + "=" + str(v) for k, v in self.items])
@@ -211,10 +228,10 @@ _
             return f"<qd.Struct {item_str}>"
         return str(self.to_dict())
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         return str(self.to_dict())
 
-    def to_dict(self, include_methods=False, include_ndim=False):
+    def to_dict(self, include_methods: bool = False, include_ndim: bool = False) -> dict[str, Any]:
         """Converts the Struct to a dictionary.
 
         Args:
@@ -245,15 +262,15 @@ _
     @python_scope
     def field(
         cls,
-        members,
-        methods={},
-        shape=None,
-        name="<Struct>",
-        offset=None,
-        needs_grad=False,
-        needs_dual=False,
-        layout=Layout.AOS,
-    ):
+        members: dict[str, Any],
+        methods: dict[str, Callable[..., Any]] = {},
+        shape: int | Sequence[int] | None = None,
+        name: str = "<Struct>",
+        offset: int | Sequence[int] | None = None,
+        needs_grad: bool = False,
+        needs_dual: bool = False,
+        layout: LayoutCxx = Layout.AOS,
+    ) -> StructField:
         """Creates a :class:`~quadrants.StructField` with each element
         has this struct as its type.
 
@@ -295,7 +312,8 @@ _
             raise QuadrantsSyntaxError("shape cannot be None when offset is being set")
 
         if isinstance(shape, numbers.Number):
-            shape = (shape,)
+            shape = (cast(int, shape),)
+        shape = cast(Sequence[int] | None, shape)
 
         field_dict = {}
 
@@ -311,7 +329,7 @@ _
                         needs_dual=needs_dual,
                     )
                 else:
-                    field_dict[key] = dtype.field(
+                    field_dict[key] = dtype.field(  # pyright: ignore[reportAttributeAccessIssue]
                         shape=None,
                         name=field_name,
                         offset=offset,
@@ -331,7 +349,8 @@ _
 
         if shape is not None:
             if isinstance(offset, numbers.Number):
-                offset = (offset,)
+                offset = (cast(int, offset),)
+            offset = cast(Sequence[int] | None, offset)
 
             if offset is not None and len(shape) != len(offset):
                 raise QuadrantsSyntaxError(
@@ -369,7 +388,7 @@ class _IntermediateStruct(Struct):
             struct instance.
     """
 
-    def __init__(self, entries):
+    def __init__(self, entries: dict[str, Any]) -> None:
         assert isinstance(entries, dict)
         self._Struct__methods = entries.pop("__struct_methods", {})
         self._register_methods()
@@ -390,7 +409,13 @@ class StructField(Field):
         name (string, optional): The custom name of the field.
     """
 
-    def __init__(self, field_dict, struct_methods, name=None, is_primal=True):
+    def __init__(
+        self,
+        field_dict: dict[str, Field],
+        struct_methods: dict[str, Callable[..., Any]],
+        name: str | None = None,
+        is_primal: bool = True,
+    ) -> None:
         # will not call Field initializer
         # TODO: Why?
         self.field_dict = field_dict
@@ -401,6 +426,7 @@ class StructField(Field):
         self._shape: tuple[int, ...] | None = None
         self._dtype: DataTypeCxx | None = None
         if is_primal:
+            name = cast(str, name)
             grad_field_dict = {}
             for k, v in self.field_dict.items():
                 grad_field_dict[k] = v.grad
@@ -414,7 +440,7 @@ class StructField(Field):
             self._register_fields()
 
     @property
-    def keys(self):
+    def keys(self) -> list[str]:
         """Returns the list of names of the field members.
 
         Example::
@@ -428,34 +454,34 @@ class StructField(Field):
         return list(self.field_dict.keys())
 
     @property
-    def _members(self):
+    def _members(self) -> list[Field]:
         return list(self.field_dict.values())
 
     @property
-    def _items(self):
+    def _items(self) -> ItemsView[str, Field]:
         return self.field_dict.items()
 
     @staticmethod
-    def _make_getter(key):
-        def getter(self):
+    def _make_getter(key: str) -> Callable[[StructField], Field]:
+        def getter(self: StructField) -> Field:
             """Get an entry from custom struct by name."""
             return self.field_dict[key]
 
         return getter
 
     @staticmethod
-    def _make_setter(key):
+    def _make_setter(key: str) -> Callable[[StructField, Field], None]:
         @python_scope
-        def setter(self, value):
+        def setter(self: StructField, value: Field) -> None:
             self.field_dict[key] = value
 
         return setter
 
-    def _register_fields(self):
+    def _register_fields(self) -> None:
         for k in self.keys:
             setattr(self, k, self.field_dict[k])
 
-    def _get_field_members(self):
+    def _get_field_members(self) -> list[Expr]:
         """Gets A flattened list of all struct elements.
 
         Returns:
@@ -468,7 +494,7 @@ class StructField(Field):
         return field_members
 
     @property
-    def _snode(self):
+    def _snode(self) -> SNode:
         """Gets representative SNode for info purposes.
 
         Returns:
@@ -476,7 +502,7 @@ class StructField(Field):
         """
         return self._members[0]._snode
 
-    def _loop_range(self):
+    def _loop_range(self) -> SNodeCxx:
         """Gets SNode of representative field member for loop range info.
 
         Returns:
@@ -485,7 +511,7 @@ class StructField(Field):
         return self._members[0]._loop_range()
 
     @python_scope
-    def copy_from(self, other):
+    def copy_from(self, other: StructField) -> None:  # pyright: ignore[reportIncompatibleMethodOverride]
         """Copies all elements from another field.
 
         The shape of the other field needs to be the same as `self`.
@@ -499,7 +525,7 @@ class StructField(Field):
             self.field_dict[k].copy_from(other.get_member_field(k))
 
     @python_scope
-    def fill(self, val):
+    def fill(self, val: int | float) -> None:
         """Fills this struct field with a specified value.
 
         Args:
@@ -508,11 +534,11 @@ class StructField(Field):
         for v in self._members:
             v.fill(val)
 
-    def _initialize_host_accessors(self):
+    def _initialize_host_accessors(self) -> None:
         for v in self._members:
             v._initialize_host_accessors()
 
-    def get_member_field(self, key):
+    def get_member_field(self, key: str) -> Field:
         """Creates a ScalarField using a specific field member.
 
         Args:
@@ -524,7 +550,7 @@ class StructField(Field):
         return self.field_dict[key]
 
     @python_scope
-    def from_numpy(self, array_dict):
+    def from_numpy(self, array_dict: Mapping[str, Any]) -> None:  # pyright: ignore[reportIncompatibleMethodOverride]
         """Copies the data from a set of `numpy.array` into this field.
 
         The argument `array_dict` must be a dictionay-like object, it
@@ -535,7 +561,7 @@ class StructField(Field):
             v.from_numpy(array_dict[k])
 
     @python_scope
-    def from_torch(self, array_dict):
+    def from_torch(self, array_dict: Mapping[str, Any]) -> None:  # pyright: ignore[reportIncompatibleMethodOverride]
         """Copies the data from a set of `torch.tensor` into this field.
 
         The argument `array_dict` must be a dictionay-like object, it
@@ -546,7 +572,9 @@ class StructField(Field):
             v.from_torch(array_dict[k])
 
     @python_scope
-    def to_numpy(self, *, copy=True):
+    def to_numpy(  # pyright: ignore[reportIncompatibleMethodOverride]
+        self, *, copy: bool | None = True
+    ) -> dict[str, Any]:
         """Converts the Struct field instance to a dictionary of NumPy arrays.
 
         The dictionary may be nested when converting nested structs.
@@ -558,10 +586,10 @@ class StructField(Field):
         Returns:
             Dict[str, Union[numpy.ndarray, Dict]]: The result NumPy array.
         """
-        return {k: v.to_numpy(copy=copy) for k, v in self._items}
+        return {k: v.to_numpy(copy=copy) for k, v in self._items}  # pyright: ignore[reportArgumentType]
 
     @python_scope
-    def to_torch(self, device=None, *, copy=True):
+    def to_torch(self, device: torch.device | str | None = None, *, copy: bool | None = True) -> dict[str, Any]:
         """Converts the Struct field instance to a dictionary of PyTorch tensors.
 
         The dictionary may be nested when converting nested structs.
@@ -575,19 +603,27 @@ class StructField(Field):
             Dict[str, Union[torch.Tensor, Dict]]: The result
                 PyTorch tensor.
         """
-        return {k: v.to_torch(device=device, copy=copy) for k, v in self._items}
+        return {k: v.to_torch(device=device, copy=copy) for k, v in self._items}  # pyright: ignore[reportArgumentType]
 
     @python_scope
-    def __setitem__(self, indices, element):
+    def __setitem__(  # pyright: ignore[reportIncompatibleMethodOverride]
+        self, indices: int | Sequence[int] | None, element: Struct | dict[str, Any]
+    ) -> None:
         self._initialize_host_accessors()
         self[indices]._set_entries(element)
 
     @python_scope
-    def __getitem__(self, indices):
+    def __getitem__(  # pyright: ignore[reportIncompatibleMethodOverride]
+        self, indices: int | Sequence[int] | None
+    ) -> Struct:
         self._initialize_host_accessors()
         # scalar fields does not instantiate SNodeHostAccess by default
-        entries = {
-            k: v._host_access(self._pad_key(indices))[0] if isinstance(v, ScalarField) else v[indices]
+        entries: dict[str, Any] = {
+            k: (
+                v._host_access(self._pad_key(indices))[0]
+                if isinstance(v, ScalarField)
+                else v[indices]  # pyright: ignore[reportArgumentType]
+            )
             for k, v in self._items
         }
         entries["__struct_methods"] = self.struct_methods
@@ -595,7 +631,7 @@ class StructField(Field):
 
 
 class StructType(CompoundType):
-    def __init__(self, **kwargs):
+    def __init__(self, **kwargs: Any) -> None:
         self.members = {}
         self.methods = {}
         # Maps group name -> (count, dtype, naming_fn). Populated when a member annotation is a vector type declared
@@ -623,7 +659,7 @@ class StructType(CompoundType):
                 elements.append([dtype, k])
         self.dtype = _qd_core.get_type_factory_instance().get_struct_type(elements)
 
-    def __call__(self, *args, **kwargs):
+    def __call__(self, *args: Any, **kwargs: Any) -> Struct:
         """Create an instance of this struct type."""
         d = {}
         items = self.members.items()
@@ -638,7 +674,7 @@ class StructType(CompoundType):
             # If dtype is CompoundType and data is a scalar, it cannot be
             # casted in the self.cast call later. We need an initialization here.
             if isinstance(dtype, CompoundType) and not isinstance(data, (dict, Struct)):
-                data = dtype(data)
+                data = dtype(data)  # pyright: ignore[reportCallIssue]
 
             d[name] = data
 
@@ -650,7 +686,7 @@ class StructType(CompoundType):
         struct._Struct__dtype = self.dtype
         return struct
 
-    def __instancecheck__(self, instance):
+    def __instancecheck__(self, instance: object) -> bool:
         if not isinstance(instance, Struct):
             return False
         if list(self.members.keys()) != list(instance._Struct__entries.keys()):
@@ -664,7 +700,7 @@ class StructType(CompoundType):
         for index, (name, dtype) in enumerate(self.members.items()):
             val = instance._members[index]
             if isinstance(dtype, StructType):
-                if not isinstance(val, dtype):
+                if not isinstance(val, dtype):  # pyright: ignore[reportArgumentType]
                     return False
             elif isinstance(dtype, MatrixType):
                 if isinstance(val, Expr):
@@ -686,13 +722,15 @@ class StructType(CompoundType):
                     return False
         return True
 
-    def from_quadrants_object(self, func_ret, ret_index=()):
+    def from_quadrants_object(self, func_ret: Expr, ret_index: tuple[int, ...] = ()) -> Struct:
         d = {}
         items = self.members.items()
         for index, pair in enumerate(items):
             name, dtype = pair
             if isinstance(dtype, CompoundType):
-                d[name] = dtype.from_quadrants_object(func_ret, ret_index + (index,))
+                d[name] = dtype.from_quadrants_object(  # pyright: ignore[reportAttributeAccessIssue]
+                    func_ret, ret_index + (index,)
+                )
             else:
                 d[name] = expr.Expr(
                     _qd_core.make_get_element_expr(
@@ -705,10 +743,9 @@ class StructType(CompoundType):
 
         struct = Struct(d)
         struct._Struct__dtype = self.dtype
-        struct._qd_struct_type = self
         return struct
 
-    def from_kernel_struct_ret(self, launch_ctx, ret_index=()):
+    def from_kernel_struct_ret(self, launch_ctx: KernelLaunchContextCxx, ret_index: tuple[int, ...] = ()) -> Struct:
         d = {}
         items = self.members.items()
         for index, pair in enumerate(items):
@@ -729,16 +766,19 @@ class StructType(CompoundType):
 
         struct = Struct(d)
         struct._Struct__dtype = self.dtype
-        struct._qd_struct_type = self
         return struct
 
-    def set_kernel_struct_args(self, struct, launch_ctx, ret_index=()):
+    def set_kernel_struct_args(
+        self, struct: Struct, launch_ctx: KernelLaunchContextCxx, ret_index: tuple[int, ...] = ()
+    ) -> None:
         # TODO: move this to class Struct after we add dtype to Struct
         items = self.members.items()
         for index, pair in enumerate(items):
             name, dtype = pair
             if isinstance(dtype, CompoundType):
-                dtype.set_kernel_struct_args(struct[name], launch_ctx, ret_index + (index,))
+                dtype.set_kernel_struct_args(  # pyright: ignore[reportAttributeAccessIssue]
+                    struct[name], launch_ctx, ret_index + (index,)
+                )
             else:
                 if dtype in primitive_types.integer_types:
                     if is_signed(cook_dtype(dtype)):
@@ -750,7 +790,7 @@ class StructType(CompoundType):
                 else:
                     raise QuadrantsRuntimeTypeError(f"Invalid argument type on index={ret_index + (index, )}")
 
-    def cast(self, struct):
+    def cast(self, struct: Struct) -> Struct:
         # sanity check members
         if self.members.keys() != struct._Struct__entries.keys():
             raise QuadrantsSyntaxError("Incompatible arguments for custom struct members!")
@@ -759,7 +799,7 @@ class StructType(CompoundType):
             if isinstance(dtype, MatrixType):
                 entries[k] = dtype(struct._Struct__entries[k])
             elif isinstance(dtype, CompoundType):
-                entries[k] = dtype.cast(struct._Struct__entries[k])
+                entries[k] = dtype.cast(struct._Struct__entries[k])  # pyright: ignore[reportAttributeAccessIssue]
             else:
                 if in_python_scope():
                     v = struct._Struct__entries[k]
@@ -769,19 +809,16 @@ class StructType(CompoundType):
         entries["__struct_methods"] = self.methods
         struct = Struct(entries)
         struct._Struct__dtype = self.dtype
-        # Keep the Python type description alongside the native dtype so a containing Python dataclass can infer
-        # this value's scalar/member types without consulting the container's annotations.
-        struct._qd_struct_type = self
         attach_unpacked_groups(struct, self._unpacked_groups)
         return struct
 
-    def filled_with_scalar(self, value):
+    def filled_with_scalar(self, value: int | float | Expr) -> Struct:
         entries = {}
         for k, dtype in self.members.items():
             if isinstance(dtype, MatrixType):
                 entries[k] = dtype(value)
             elif isinstance(dtype, CompoundType):
-                entries[k] = dtype.filled_with_scalar(value)
+                entries[k] = dtype.filled_with_scalar(value)  # pyright: ignore[reportAttributeAccessIssue]
             else:
                 entries[k] = value
         entries["__struct_methods"] = self.methods
@@ -790,7 +827,7 @@ class StructType(CompoundType):
         attach_unpacked_groups(struct, self._unpacked_groups)
         return struct
 
-    def field(self, **kwargs):
+    def field(self, **kwargs: Any) -> StructField:
         # Tag the returned ``StructField`` with this type's ``_unpacked_groups`` so ``impl.subscript`` can transfer the
         # metadata onto the ``_IntermediateStruct`` it builds for ``f[i]`` -- without that, ``f[i].r[k]`` on a struct
         # field whose type was declared with ``unpacked=True`` would fall through to a plain attribute lookup and fail.
@@ -800,14 +837,14 @@ class StructType(CompoundType):
         attach_unpacked_groups(field, self._unpacked_groups)
         return field
 
-    def __str__(self):
+    def __str__(self) -> str:
         """Python scope struct type print support."""
         item_str = ", ".join([str(k) + "=" + str(v) for k, v in self.members.items()])
         item_str += f", struct_methods={self.methods}"
         return f"<qd.StructType {item_str}>"
 
 
-def dataclass(cls):
+def dataclass(cls: type) -> StructType:
     """Converts a class with field annotations and methods into a quadrants struct type.
 
     This will return a normal custom struct type, with the functions added to it.

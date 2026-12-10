@@ -19,7 +19,7 @@
 #include "quadrants/program/extension.h"
 #include "quadrants/program/ndarray.h"
 #include "quadrants/rhi/device_capability.h"
-#include "quadrants/analysis/offline_cache_util.h"
+#include "quadrants/analysis/ir_keyed_cache_util.h"
 #include "quadrants/program/matrix.h"
 #include "quadrants/python/export.h"
 #include "quadrants/math/svd.h"
@@ -134,6 +134,7 @@ void export_lang(nb::module_ &m) {
       .def("__str__", &DataType::to_string)
       .def("shape", &DataType::get_shape)
       .def("element_type", &DataType::get_element_type)
+      .def("get_compute_type", [](DataType dtype) { return DataType(dtype->get_compute_type()); })
       .def("ptr_removed", &DataType::ptr_removed)
       .def(
           "get_ptr", [](DataType *dtype) -> Type * { return *dtype; }, nb::rv_policy::reference)
@@ -168,7 +169,7 @@ void export_lang(nb::module_ &m) {
       .value("FIXED_SIZE", CPUWorkScheduling::FIXED_SIZE);
 
   nb::class_<CompileConfig>(m, "CompileConfig")
-      .def(nb::init<>())
+      .def(nb::init<bool>(), nb::arg("debug") = false)
       .def_rw("arch", &CompileConfig::arch,
               "Target backend the kernels run on (e.g. qd.cpu, qd.cuda, qd.vulkan, qd.metal). Defaults to qd.cpu when "
               "arch is not specified. Also settable via the QD_ARCH environment variable; if both are set, this "
@@ -189,7 +190,7 @@ void export_lang(nb::module_ &m) {
       .def_rw("print_ir_dbg_info", &CompileConfig::print_ir_dbg_info,
               "Include source-line debug info in the print_ir checkpoint output. Has no effect on other IR dumps such "
               "as print_preprocessed_ir.")
-      .def_rw("debug", &CompileConfig::debug,
+      .def_ro("debug", &CompileConfig::debug,
               "Turn on the full suite of correctness checks: field out-of-bounds (implies check_out_of_bound) and "
               "runtime assertions. Considerably slower; intended for development.")
       .def_rw("cfg_optimization", &CompileConfig::cfg_optimization,
@@ -352,7 +353,9 @@ void export_lang(nb::module_ &m) {
               "Set True when external_metal_command_queue is PyTorch MPS's own queue, to skip redundant interop "
               "synchronization.");
 
-  m.def("reset_default_compile_config", [&]() { default_compile_config = CompileConfig(); });
+  m.def(
+      "reset_default_compile_config", [](bool debug) { default_compile_config = CompileConfig(debug); },
+      nb::arg("debug") = false);
 
   m.def(
       "default_compile_config", [&]() -> CompileConfig & { return default_compile_config; }, nb::rv_policy::reference);
@@ -439,11 +442,10 @@ void export_lang(nb::module_ &m) {
       .def("begin_checkpoint", &ASTBuilder::begin_checkpoint)
       .def("end_checkpoint", &ASTBuilder::end_checkpoint);
 
-  auto device_capability_config = nb::class_<DeviceCapabilityConfig>(m, "DeviceCapabilityConfig")
-                                      .def("get", &DeviceCapabilityConfig::get)
-                                      .def("hashed_key", [](const DeviceCapabilityConfig &caps) {
-                                        return get_hashed_offline_cache_key_of_device_caps(caps);
-                                      });
+  auto device_capability_config =
+      nb::class_<DeviceCapabilityConfig>(m, "DeviceCapabilityConfig")
+          .def("get", &DeviceCapabilityConfig::get)
+          .def("hashed_key", [](const DeviceCapabilityConfig &caps) { return get_device_caps_disk_spec_sig(caps); });
 
   auto compiled_kernel_data = nb::class_<CompiledKernelData>(m, "CompiledKernelData")
                                   .def("_debug_dump_to_string", &CompiledKernelData::debug_dump_to_string);

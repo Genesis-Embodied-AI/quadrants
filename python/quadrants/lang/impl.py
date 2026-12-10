@@ -423,8 +423,8 @@ class PyQuadrants:
         self.dual_vars = []
         self.matrix_fields = []
         self.field_initializers = FieldInitializers()
-        self.default_fp = f32
-        self.default_ip = i32
+        self._default_fp = f32
+        self._default_ip = i32
         self.default_up = u32
         self.print_full_traceback: bool = False
         self.target_tape = None
@@ -438,7 +438,7 @@ class PyQuadrants:
         self.short_circuit_operators: bool = False
         self.container_alias_cache_size = DEFAULT_CONTAINER_ALIAS_CACHE_SIZE
         self.unrolling_limit: int = 0
-        self.src_ll_cache: bool = True
+        self.src_keyed_cache: bool = True
 
     @property
     def compiling_callable(self) -> KernelCxx | Kernel | Function:
@@ -459,7 +459,7 @@ class PyQuadrants:
 
     def clear_compiled_functions(self):
         for k in self.kernels:
-            k.materialized_kernels.clear()
+            k._materialized_kernels.clear()
 
     def finalize_fields_builder(self, builder):
         self.unfinalized_fields_builder.pop(builder)
@@ -476,7 +476,7 @@ class PyQuadrants:
     def get_num_compiled_functions(self):
         count = 0
         for k in self.kernels:
-            count += len(k.materialized_kernels)
+            count += len(k._materialized_kernels)
         return count
 
     def src_info_guard(self, info):
@@ -485,19 +485,47 @@ class PyQuadrants:
     def get_current_src_info(self):
         return self.src_info_stack[-1]
 
-    def set_default_fp(self, fp):
+    @property
+    def default_fp(self) -> DataTypeCxx:
+        """Return the default floating-point type."""
+        return self._default_fp
+
+    @default_fp.setter
+    def default_fp(self, fp: DataTypeCxx) -> None:
+        """Set the default floating-point type before initialization."""
+        self.set_default_fp(fp)
+
+    @property
+    def default_ip(self) -> DataTypeCxx:
+        """Return the default signed integer type."""
+        return self._default_ip
+
+    @default_ip.setter
+    def default_ip(self, ip: DataTypeCxx) -> None:
+        """Set the default signed integer type before initialization."""
+        self.set_default_ip(ip)
+
+    def set_default_fp(self, fp: DataTypeCxx) -> None:
+        """Configure the floating-point default before the program is created."""
+        if self._prog is not None:
+            raise QuadrantsRuntimeError("Cannot change default_fp after initialization; use qd.init(default_fp=...).")
+
         assert fp in [f16, f32, f64]
         # qd.init() deep-copies the default_fp arg (misc.py), yielding a DataType that is == but not identical to
         # the registered primitive singleton -- its id is then absent from primitive_types.type_ids, which silently
         # breaks id-based type recognition for anything that resolves a dtype via get_runtime().default_fp (e.g. the
         # simt tile proxies). Re-bind to the canonical singleton so identity is preserved.
-        self.default_fp = {f16: f16, f32: f32, f64: f64}[fp]
+        self._default_fp = {f16: f16, f32: f32, f64: f64}[fp]
         default_cfg().default_fp = self.default_fp
 
-    def set_default_ip(self, ip):
+    def set_default_ip(self, ip: DataTypeCxx) -> None:
+        """Configure the signed and unsigned integer defaults before the program is created."""
+        if self._prog is not None:
+            raise QuadrantsRuntimeError("Cannot change default_ip after initialization; use qd.init(default_ip=...).")
+
         assert ip in [i32, i64]
         # See set_default_fp: canonicalize to the registered singleton so id-based type checks keep working.
-        self.default_ip = {i32: i32, i64: i64}[ip]
+        self._default_ip = {i32: i32, i64: i64}[ip]
         self.default_up = u32 if ip == i32 else u64
         default_cfg().default_ip = self.default_ip
         default_cfg().default_up = self.default_up
@@ -1313,7 +1341,9 @@ def static(x, *xs) -> Any:
     if isinstance(x, (FunctionType, MethodType, BoundQuadrantsCallable, QuadrantsCallable)):
         return x
 
-    raise ValueError(f"Input to qd.static must be compile-time constants or global pointers, instead of {type(x)}")
+    raise QuadrantsSyntaxError(
+        f"Input to qd.static must be compile-time constants or global pointers, instead of {type(x)}"
+    )
 
 
 @quadrants_scope

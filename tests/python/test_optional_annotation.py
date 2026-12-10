@@ -15,7 +15,7 @@ from tests.helpers import test_utils
 
 
 def _arg0(kernel):
-    return kernel._primal.arg_metas[0]
+    return kernel._primal._declared_arg_metas[0]
 
 
 def test_tensor_union_parses_and_marks_optional():
@@ -136,7 +136,7 @@ def test_tensor_union_none_and_present_run():
     np.testing.assert_array_equal(out.to_numpy(), np.arange(4, dtype=np.float32) + 100.0)
 
     # Present and absent branches specialize separately.
-    assert len(add_bias._primal.mapper.mapping) == 2
+    assert len(add_bias._primal._mapper.mapping) == 2
 
 
 @test_utils.test()
@@ -208,7 +208,7 @@ def test_ndarray_union_none_and_present_specialize_separately():
     add_bias(out, bias)
     np.testing.assert_array_equal(out.to_numpy(), np.arange(4, dtype=np.float32) + 100.0)
 
-    assert len(add_bias._primal.mapper.mapping) == 2
+    assert len(add_bias._primal._mapper.mapping) == 2
 
 
 @test_utils.test()

@@ -19,10 +19,7 @@ the host-side yield/resume contract -- see ``_supports_checkpoint_yield_resume``
 (IF conditional node count) are guarded behind ``_is_checkpoint_if_path_native``.
 """
 
-import os
 import pathlib
-import subprocess
-import sys
 from enum import IntEnum
 
 import numpy as np
@@ -33,9 +30,7 @@ import quadrants as qd
 from quadrants.lang import impl
 
 from tests.helpers import test_utils
-
-TEST_RAN = "test ran"
-RET_SUCCESS = 42
+from tests.helpers.fastcache import run_in_fresh_process
 
 
 def _on_cuda():
@@ -1073,7 +1068,7 @@ def test_checkpoint_yield_on_data_oriented_member_yields_and_resumes():
 # Module-level kernel for the fastcache-restoration test below. Lives outside any test so the child subprocess can
 # import the test module and reach it without re-creating the (closure-captured) outer scope. The kernel has to be
 # annotated with `fastcache=True` (=> implies `pure`) and lifted out of any decorator-bound owner so it qualifies for
-# the src_ll_cache path. We model the data_oriented owner as the `_FastcacheYieldOnSelfCheckpoint` class below.
+# the src_keyed_cache path. We model the data_oriented owner as the `_FastcacheYieldOnSelfCheckpoint` class below.
 
 
 @qd.data_oriented
@@ -1095,13 +1090,12 @@ class _FastcacheCheckpointArgs(pydantic.BaseModel):
     expect_loaded_from_fastcache: bool
 
 
-def _fastcache_checkpoint_child(args: list[str]) -> None:
-    args_obj = _FastcacheCheckpointArgs.model_validate_json(args[0])
+def checkpoint_fastcache_restores_self_member_yield_on_child(args: _FastcacheCheckpointArgs) -> None:
     qd.init(
-        arch=getattr(qd, args_obj.arch),
+        arch=getattr(qd, args.arch),
         offline_cache=True,
-        offline_cache_file_path=args_obj.offline_cache_file_path,
-        src_ll_cache=True,
+        offline_cache_file_path=args.offline_cache_file_path,
+        src_keyed_cache=True,
     )
 
     N = 8
@@ -1127,26 +1121,17 @@ def _fastcache_checkpoint_child(args: list[str]) -> None:
     assert primal.checkpoint_user_labels_by_cp_id == [
         0
     ], f"checkpoint_user_labels_by_cp_id should round-trip as [0], got {primal.checkpoint_user_labels_by_cp_id!r}"
-    assert primal.src_ll_cache_observations.cache_loaded == args_obj.expect_loaded_from_fastcache, (
-        f"cache_loaded={primal.src_ll_cache_observations.cache_loaded!r} but expected "
-        f"{args_obj.expect_loaded_from_fastcache!r}"
+    assert primal.src_keyed_cache_observations.cache_loaded == args.expect_loaded_from_fastcache, (
+        f"cache_loaded={primal.src_keyed_cache_observations.cache_loaded!r} but expected "
+        f"{args.expect_loaded_from_fastcache!r}"
     )
-
-    print(TEST_RAN)
-    sys.exit(RET_SUCCESS)
 
 
 @test_utils.test()
-def test_checkpoint_fastcache_restores_self_member_yield_on(tmp_path: pathlib.Path):
-    """After a fast-cache restore in a fresh process, a `@qd.kernel(graph=True, checkpoints=True, fastcache=True)`
-    kernel with `yield_on=self.flag` must repopulate `checkpoint_yield_on_args` / `checkpoint_yield_on_cpp_arg_ids` /
-    `checkpoint_user_labels_by_cp_id` from the persisted ``CacheValue`` -- not from the AST transformer, which is
-    skipped on a cache hit. Without the schema-v3 round-trip the launch path's `forward_yield_on_table_to_ctx` would
-    be a no-op and yield/resume would silently break for fast-cached checkpoint kernels."""
+def test_checkpoint_fastcache_restores_self_member_yield_on(tmp_path: pathlib.Path) -> None:
+    """Check that a fresh process restores checkpoint argument mappings and computes the expected output."""
     assert qd.lang is not None
     arch = qd.lang.impl.current_cfg().arch.name
-    env = dict(os.environ)
-    env["PYTHONPATH"] = "."
 
     for expect_loaded in [False, True]:
         args_obj = _FastcacheCheckpointArgs(
@@ -1154,15 +1139,7 @@ def test_checkpoint_fastcache_restores_self_member_yield_on(tmp_path: pathlib.Pa
             offline_cache_file_path=str(tmp_path / "cache"),
             expect_loaded_from_fastcache=expect_loaded,
         )
-        cmd_line = [sys.executable, __file__, _fastcache_checkpoint_child.__name__, args_obj.model_dump_json()]
-        proc = subprocess.run(cmd_line, capture_output=True, text=True, env=env)
-        if proc.returncode != RET_SUCCESS:
-            print(" ".join(cmd_line))
-            print(proc.stdout)
-            print("-" * 100)
-            print(proc.stderr)
-        assert TEST_RAN in proc.stdout
-        assert proc.returncode == RET_SUCCESS
+        run_in_fresh_process(checkpoint_fastcache_restores_self_member_yield_on_child, args_obj)
 
 
 # Module-level IntEnum so `_resolve_intenum_member` can find it via importlib from the persisted qualname
@@ -1186,13 +1163,12 @@ def _fastcache_intenum_kernel(
             x[i] = x[i] + 10
 
 
-def _fastcache_intenum_child(args: list[str]) -> None:
-    args_obj = _FastcacheCheckpointArgs.model_validate_json(args[0])
+def checkpoint_fastcache_preserves_intenum_label_identity_child(args: _FastcacheCheckpointArgs) -> None:
     qd.init(
-        arch=getattr(qd, args_obj.arch),
+        arch=getattr(qd, args.arch),
         offline_cache=True,
-        offline_cache_file_path=args_obj.offline_cache_file_path,
-        src_ll_cache=True,
+        offline_cache_file_path=args.offline_cache_file_path,
+        src_keyed_cache=True,
     )
 
     N = 4
@@ -1215,24 +1191,14 @@ def _fastcache_intenum_child(args: list[str]) -> None:
     assert all(
         isinstance(lbl, _FastcacheStage) for lbl in labels
     ), f"every label slot must be a _FastcacheStage instance, got {[type(lbl).__name__ for lbl in labels]!r}"
-    assert primal.src_ll_cache_observations.cache_loaded == args_obj.expect_loaded_from_fastcache
-
-    print(TEST_RAN)
-    sys.exit(RET_SUCCESS)
+    assert primal.src_keyed_cache_observations.cache_loaded == args.expect_loaded_from_fastcache
 
 
 @test_utils.test()
-def test_checkpoint_fastcache_preserves_intenum_label_identity(tmp_path: pathlib.Path):
-    """Fast-cache restore must rebuild ``checkpoint_user_labels_by_cp_id`` with the original ``IntEnum`` members, not
-    just int-equal plain ints. Schema v4 adds a parallel ``checkpoint_user_label_enum_qualnames`` column so
-    ``_resolve_intenum_member`` can re-import the enum class on cache hit -- pydantic coerces ``IntEnum`` to ``int`` at
-    ``CacheValue`` construction, which would otherwise silently drop enum identity and break the documented contract
-    that ``qd.checkpoint(Stage.X, ...)`` surfaces as ``Stage.X`` (not the raw int) on ``status.checkpoint`` after a
-    fast-cache hit."""
+def test_checkpoint_fastcache_preserves_intenum_label_identity(tmp_path: pathlib.Path) -> None:
+    """Check that a fresh process restores checkpoint labels as members of the original IntEnum class."""
     assert qd.lang is not None
     arch = qd.lang.impl.current_cfg().arch.name
-    env = dict(os.environ)
-    env["PYTHONPATH"] = "."
 
     for expect_loaded in [False, True]:
         args_obj = _FastcacheCheckpointArgs(
@@ -1240,15 +1206,7 @@ def test_checkpoint_fastcache_preserves_intenum_label_identity(tmp_path: pathlib
             offline_cache_file_path=str(tmp_path / "cache"),
             expect_loaded_from_fastcache=expect_loaded,
         )
-        cmd_line = [sys.executable, __file__, _fastcache_intenum_child.__name__, args_obj.model_dump_json()]
-        proc = subprocess.run(cmd_line, capture_output=True, text=True, env=env)
-        if proc.returncode != RET_SUCCESS:
-            print(" ".join(cmd_line))
-            print(proc.stdout)
-            print("-" * 100)
-            print(proc.stderr)
-        assert TEST_RAN in proc.stdout
-        assert proc.returncode == RET_SUCCESS
+        run_in_fresh_process(checkpoint_fastcache_preserves_intenum_label_identity_child, args_obj)
 
 
 # ----------------------------------------------------------------------------------------------------------------------
@@ -1285,11 +1243,3 @@ def test_checkpoint_emits_if_nodes_on_cuda_native():
         assert (
             _num_checkpoints_on_last_call() == 3
         ), f"expected 3 IF conditional nodes (2 implicit + 1 explicit), got {_num_checkpoints_on_last_call()}"
-
-
-# Subprocess dispatch for fast-cache restoration tests above (mirrors the pattern in `test_graph_do_while.py`). The
-# parent test invokes us via `subprocess.run([sys.executable, __file__, <child_fn_name>, <json_args>])` so the child
-# runs in a fresh interpreter with a clean `qd.init` -- the only way to exercise the cross-process fast-cache load
-# path that ``Kernel._try_load_fastcache`` takes after a previous run has populated the on-disk cache.
-if __name__ == "__main__":
-    globals()[sys.argv[1]](sys.argv[2:])

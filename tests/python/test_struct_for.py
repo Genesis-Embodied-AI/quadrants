@@ -135,7 +135,7 @@ def test_2d_non_POT():
     @qd.kernel
     def fill():
         for i, j in x:
-            y[()] += i + j * j
+            qd.atomic_add(y[()], i + j * j)
 
     fill()
 
@@ -253,7 +253,7 @@ def test_struct_for_pointer_block():
     def count() -> int:
         tot = 0
         for I in qd.grouped(block):
-            tot += 1
+            qd.atomic_add(tot, 1)
         return tot
 
     assert count() == 1
@@ -274,7 +274,7 @@ def test_struct_for_quant():
     def count() -> int:
         tot = 0
         for i in x:
-            tot += i
+            qd.atomic_add(tot, i)
         return tot
 
     assert count() == 28
@@ -298,7 +298,7 @@ def test_struct_for_continue():
         for i in x:
             if x[i]:
                 continue
-            cnt += 1
+            qd.atomic_add(cnt, 1)
         return cnt
 
     @qd.kernel
@@ -307,7 +307,7 @@ def test_struct_for_continue():
         for i in range(n * n):
             if x[i]:
                 continue
-            cnt += 1
+            qd.atomic_add(cnt, 1)
         return cnt
 
     init()

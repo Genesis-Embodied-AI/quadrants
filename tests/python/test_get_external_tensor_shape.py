@@ -31,7 +31,7 @@ def test_get_external_tensor_shape_sum_numpy(size):
         y = 0
         for i in range(x.shape[0]):
             for j in range(x.shape[1]):
-                y += x[i, j]
+                qd.atomic_add(y, x[i, j])
         return y
 
     x_hat = np.ones(size, dtype=np.int32)

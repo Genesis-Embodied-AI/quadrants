@@ -5,7 +5,7 @@
 #include <memory>
 #include <unordered_map>
 
-#include "quadrants/util/offline_cache.h"
+#include "quadrants/util/ir_keyed_cache.h"
 #include "quadrants/codegen/kernel_compiler.h"
 #include "quadrants/codegen/compiled_kernel_data.h"
 
@@ -69,7 +69,7 @@ class KernelCompilationManager final {
   using CachingKernels = std::unordered_map<std::string, KernelCacheData>;
 
   struct Config {
-    std::string offline_cache_path;
+    std::string disk_cache_path;
     std::unique_ptr<KernelCompiler> kernel_compiler;
   };
 
@@ -83,8 +83,8 @@ class KernelCompilationManager final {
   // Dump the cached data in memory to disk
   void dump();
 
-  // Run offline cache cleaning
-  void clean_offline_cache(offline_cache::CleanCachePolicy policy, int max_bytes, double cleaning_factor) const;
+  // Run IR-keyed cache cleaning
+  void clean_disk_cache(ir_keyed_cache::CleanCachePolicy policy, int max_bytes, double cleaning_factor) const;
 
   const CompiledKernelData *load_fast_cache(const std::string &checksum,
                                             const std::string &kernel_name,

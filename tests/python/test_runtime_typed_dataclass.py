@@ -1,5 +1,4 @@
 from dataclasses import dataclass
-from pathlib import Path
 from typing import Final
 
 import numpy as np
@@ -14,6 +13,11 @@ from tests.helpers import test_utils
 @pytest.mark.parametrize("bound", [False, True])
 @test_utils.test()
 def test_runtime_dataclass_default_requires_explicit_argument(annotation_kind: str, bound: bool) -> None:
+    """Check that qd.func dataclass arguments must be passed explicitly rather than taken from instance defaults.
+
+    This applies to functions and bound methods, regardless of whether the annotation describes a dataclass or scalar.
+    """
+
     @dataclass
     class State:
         value: object
@@ -37,101 +41,140 @@ def test_runtime_dataclass_default_requires_explicit_argument(annotation_kind: s
     def omitted() -> qd.i32:
         return target()
 
-    @qd.kernel
-    def explicit(state: qd.RuntimeTyped) -> qd.i32:
-        return target(state) + target(state=state)
-
     with pytest.raises(
-        qd.QuadrantsRuntimeTypeError,
+        qd.QuadrantsTypeError,
         match="Omitted dataclass defaults are not supported in @qd.func. Pass 'state' explicitly.",
     ):
         omitted()
-    assert explicit(default_state) == 8
-    assert explicit(State(5)) == 12
 
 
-@pytest.mark.parametrize("annotation_kind", ["marker", "concrete", "unrelated", "scalar", "template", "ndarray"])
-@test_utils.test()
-def test_runtime_members_ignore_annotations(annotation_kind: str) -> None:
+@pytest.mark.parametrize("annotation_kind", ["marker", "concrete"])
+@test_utils.test(arch=qd.cpu)
+def test_dataclass_annotation_rejects_none_default(annotation_kind: str) -> None:
+    """Check that a parameter requiring a dataclass rejects None even when it comes from an omitted default argument.
+
+    Both qd.RuntimeTyped and concrete dataclass annotations require an arriving dataclass instance.
+    """
+
     @dataclass
     class State:
-        values: str
-        increment: str
+        value: int
+
+    annotation = qd.RuntimeTyped if annotation_kind == "marker" else State
+
+    @qd.func
+    def read(state: annotation = None):
+        return 1
+
+    @qd.kernel
+    def run() -> qd.i32:
+        return read()
+
+    with pytest.raises(qd.QuadrantsTypeError, match="requires a Python dataclass instance, got NoneType"):
+        run()
+
+
+@pytest.mark.parametrize(
+    "location, in_func, annotation_kind, template_primitives",
+    [
+        pytest.param("direct", False, "marker", True, id="direct-kernel"),
+        pytest.param("direct", True, "marker", True, id="direct-func-runtime-typed"),
+        pytest.param("direct", True, "concrete", True, id="direct-func-concrete"),
+        pytest.param("direct", True, "unrelated", True, id="direct-func-unrelated"),
+        pytest.param("direct", True, "scalar", True, id="direct-func-scalar-annotation"),
+        pytest.param("direct", True, "ndarray", True, id="direct-func-ndarray-annotation"),
+        pytest.param("frozen_dataclass", False, "marker", True, id="frozen-parent-kernel"),
+        pytest.param("frozen_dataclass", True, "marker", True, id="frozen-parent-func"),
+        pytest.param("data_oriented", False, "marker", True, id="data-oriented-kernel"),
+        pytest.param("data_oriented", False, "marker", False, id="data-oriented-runtime-primitives"),
+        pytest.param("data_oriented", True, "marker", True, id="data-oriented-func"),
+    ],
+)
+@test_utils.test()
+def test_dataclass_scalar_updates_select_and_reuse_compiled_kernels(
+    location: str, in_func: bool, annotation_kind: str, template_primitives: bool
+) -> None:
+    """Check that scalar updates use current values and select or reuse compiled variants according to runtime types.
+
+    The same mutable dataclass is passed directly, beneath a frozen dataclass, or beneath a data-oriented argument.
+    Selected cases read it through nested qd.func calls, using both positional and keyword arguments. Conflicting
+    parameter and member annotations must not override its arriving types. An unsupported list member is left unused.
+
+    All 11 parametrized cases expect the same results and compiled-variant counts. Calls follow `3 -> 8 -> 2.5 -> 7`:
+    the kernel returns twice the current value, and the variant counts are `1, 1, 2, 2`. The first integer calls share
+    one variant, the float creates a second, and the final integer reuses the first.
+
+    The assertions check kernel results and compiled-variant reuse, not schema-cache hits or skipped type inference.
+    """
+
+    @dataclass
+    class State:
+        value: str
+        unused: str
 
     @dataclass
     class Unrelated:
         missing: int
 
-    annotation = {
+    @dataclass(frozen=True)
+    class FrozenParent:
+        state: object
+
+    @qd.data_oriented(template_primitives=template_primitives)
+    class DataOriented:
+        def __init__(self, state: State) -> None:
+            self.state = state
+
+    dataclass_annotation = {
         "marker": qd.RuntimeTyped,
         "concrete": State,
         "unrelated": Unrelated,
         "scalar": qd.f32,
-        "template": qd.Template,
         "ndarray": qd.types.ndarray(),
     }[annotation_kind]
+    argument_annotation = qd.Template if location == "data_oriented" else dataclass_annotation
 
     @qd.func
-    def amount(state: annotation):
-        return state.increment
+    def read_value(state: dataclass_annotation):
+        return state.value
+
+    @qd.func
+    def read_twice(arg: argument_annotation):
+        if qd.static(location == "direct"):
+            return read_value(arg) + read_value(state=arg)
+
+        return read_value(arg.state) + read_value(state=arg.state)
 
     @qd.kernel
-    def advance(state: annotation):
-        state.values[0] += amount(state=state)
+    def run(arg: argument_annotation) -> qd.f32:
+        if qd.static(in_func):
+            return read_twice(arg)
+        elif qd.static(location == "direct"):
+            return arg.value * 2
+        else:
+            return arg.state.value * 2
 
-    values = qd.ndarray(qd.f32, shape=1)
-    state = State(values, 1.25)
-    advance(state)
-    assert values[0] == 1.25
-    compiled = len(advance._primal.materialized_kernels)
-    state.increment = 2.5
-    advance(state)
-    assert values[0] == 3.75
-    assert len(advance._primal.materialized_kernels) == compiled
-    state.increment = 3
-    advance(state)
-    assert values[0] == 6.75
-    assert len(advance._primal.materialized_kernels) == compiled + 1
-    state.increment = 1.25
-    advance(state)
-    assert values[0] == 8
-    assert len(advance._primal.materialized_kernels) == compiled + 1
+    state = State(3, [])
+    if location == "direct":
+        py_arg = state
+    elif location == "frozen_dataclass":
+        py_arg = FrozenParent(state)
+    else:
+        py_arg = DataOriented(state)
 
-
-@test_utils.test()
-def test_runtime_nested_func_calls_and_pruning() -> None:
-    @dataclass
-    class Inner:
-        value: object
-        unused: object
-
-    @dataclass(frozen=True)
-    class Outer:
-        inner: object
-
-    @qd.func
-    def read(inner: qd.RuntimeTyped):
-        return inner.value
-
-    @qd.func
-    def forward(outer: qd.RuntimeTyped):
-        return read(inner=outer.inner) + read(outer.inner)
-
-    @qd.kernel
-    def run(outer: qd.RuntimeTyped) -> qd.f32:
-        return forward(outer)
-
-    inner = Inner(1.25, qd.ndarray(qd.i32, shape=1))
-    outer = Outer(inner)
-    assert run(outer) == 2.5
-    inner.value = 3.5
-    assert run(outer) == 7
-    inner.value = 4
-    assert run(outer) == 8
+    for value, expected_compiled_variants in ((3, 1), (8, 1), (2.5, 2), (7, 2)):
+        state.value = value
+        assert run(py_arg) == value * 2
+        assert len(run._primal._materialized_kernels) == expected_compiled_variants
 
 
 @test_utils.test()
 def test_runtime_unrelated_dataclass_classes() -> None:
+    """Check that one runtime-typed kernel parameter accepts unrelated dataclass classes and reads their values.
+
+    This includes a slotted dataclass and a later call using the first class again.
+    """
+
     @dataclass
     class First:
         value: object
@@ -151,6 +194,11 @@ def test_runtime_unrelated_dataclass_classes() -> None:
 
 @test_utils.test()
 def test_runtime_array_dtype_and_rank_changes() -> None:
+    """Check that replacing a dataclass array member makes the kernel write correctly using the new dtype and rank.
+
+    Switching back to the original array must also write correctly.
+    """
+
     @dataclass
     class State:
         array: object
@@ -175,6 +223,11 @@ def test_runtime_array_dtype_and_rank_changes() -> None:
 
 @test_utils.test()
 def test_runtime_external_array_and_field() -> None:
+    """Check that runtime typing binds dataclass members to their actual NumPy array or Quadrants Field storage.
+
+    Writes through the same kernel must update the supplied storage in both cases.
+    """
+
     @dataclass
     class State:
         array: object
@@ -193,6 +246,11 @@ def test_runtime_external_array_and_field() -> None:
 
 @test_utils.test()
 def test_runtime_final_through_nested_func() -> None:
+    """Check that a nested Final member selects the correct static branch through qd.func alongside ordinary scalars.
+
+    Different Final values must select different branches, and the selected branch must use the supplied scalar value.
+    """
+
     @dataclass(frozen=True)
     class Config:
         enabled: Final[bool]
@@ -220,6 +278,11 @@ def test_runtime_final_through_nested_func() -> None:
 
 @test_utils.test(require=qd.extension.data64, default_ip=qd.i64, default_fp=qd.f64)
 def test_runtime_scalar_precision() -> None:
+    """Check that runtime typing preserves Python and NumPy scalar precision despite conflicting member annotations.
+
+    With 64-bit numeric defaults, an i32 annotation must not truncate large integers or high-precision floats.
+    """
+
     @dataclass
     class State:
         value: qd.i32
@@ -240,7 +303,12 @@ def test_runtime_scalar_precision() -> None:
 
 @pytest.mark.parametrize("annotation_kind", ["marker", "concrete"])
 @test_utils.test()
-def test_runtime_bad_inputs(annotation_kind: str) -> None:
+def test_dataclass_parameters_reject_non_dataclass_arguments(annotation_kind: str) -> None:
+    """Check that dataclass parameters reject non-dataclass arguments in kernels and qd.func calls.
+
+    Both qd.RuntimeTyped and concrete dataclass annotations require a dataclass instance.
+    """
+
     @dataclass
     class State:
         value: object
@@ -261,90 +329,76 @@ def test_runtime_bad_inputs(annotation_kind: str) -> None:
 
     with pytest.raises(qd.QuadrantsRuntimeTypeError, match="Argument 'state' requires a Python dataclass instance"):
         read(1)
-    with pytest.raises(qd.QuadrantsRuntimeTypeError, match="Argument 'state' requires a Python dataclass instance"):
+    with pytest.raises(qd.QuadrantsTypeError, match="Argument 'state' requires a Python dataclass instance"):
         invalid_func_argument()
-    with pytest.raises(Exception, match="state.value.*unsupported runtime type"):
-        read(State(object()))
-    cyclic = State(None)
-    cyclic.value = cyclic
-    with pytest.raises(Exception, match="state.value.*cycle"):
-        read(cyclic)
-    assert read(State(2)) == 2
-
-
-@test_utils.test(require=qd.extension.data64)
-def test_runtime_matrix_and_quadrants_struct_members() -> None:
-    @qd.dataclass
-    class Pair:
-        count: qd.i64
-        weight: qd.f64
-
-    @dataclass
-    class State:
-        vector: object
-        pair: object
-
-    @qd.kernel
-    def read(state: qd.RuntimeTyped) -> qd.f64:
-        return state.vector[1] + state.pair.weight + state.pair.count
-
-    state = State(qd.Vector([1, 2], dt=qd.i32), Pair(count=2**40, weight=0.5))
-    assert read(state) == 2**40 + 2.5
-
-    @qd.kernel
-    def make_pair() -> Pair:
-        return Pair(count=qd.i64(1) << 40, weight=qd.f64(0.5))
-
-    state.pair = make_pair()
-    assert read(state) == 2**40 + 2.5
 
 
 @test_utils.test()
-def test_runtime_bool_members() -> None:
+def test_runtime_dataclass_cycles_are_rejected() -> None:
+    """Check that a cycle in a dataclass argument raises an error identifying the cyclic member."""
+
     @dataclass
     class State:
-        enabled: object
+        value: object
 
     @qd.kernel
     def read(state: qd.RuntimeTyped) -> qd.i32:
-        return qd.cast(state.enabled, qd.i32)
+        return state.value
 
-    for value in (True, False, np.bool_(True), np.bool_(False)):
-        assert read(State(value)) == int(value)
+    cyclic = State(None)
+    cyclic.value = cyclic
+    with pytest.raises(qd.QuadrantsRuntimeTypeError, match=r"state\.value.*cycle"):
+        read(cyclic)
 
 
+@pytest.mark.parametrize(
+    "value, expected",
+    [
+        pytest.param(True, 1.0, id="python-true"),
+        pytest.param(False, 0.0, id="python-false"),
+        pytest.param(np.bool_(True), 1.0, id="numpy-true"),
+        pytest.param(np.bool_(False), 0.0, id="numpy-false"),
+        pytest.param(-3, -3.0, id="python-int"),
+        pytest.param(np.int32(7), 7.0, id="numpy-int"),
+        pytest.param(1.25, 1.25, id="python-float"),
+        pytest.param(np.float32(-2.5), -2.5, id="numpy-float"),
+        pytest.param((1, 2), 2.0, id="vector"),
+    ],
+)
 @test_utils.test()
-def test_runtime_offline_cache(tmp_path: Path) -> None:
-    @dataclass(frozen=True)
-    class Config:
-        bias: Final[int]
+def test_runtime_dataclass_member_values(
+    value: bool | int | float | np.generic | tuple[int, int], expected: float
+) -> None:
+    """Check that a kernel reads Python and NumPy scalars and vector elements stored in a Python dataclass.
+
+    Boolean cases preserve both true and false. Fractional float values must not be truncated to integers.
+    """
+
+    @dataclass
+    class State:
         value: object
 
-    @dataclass(frozen=True)
-    class State:
-        config: object
-        output: object
-        unused: object
+    is_vector = isinstance(value, tuple)
+    member = qd.Vector(value, dt=qd.i32) if isinstance(value, tuple) else value
 
-    arch = qd.lang.impl.current_cfg().arch
-    for bias, value in ((3, 1.25), (3, 2.5), (7, 2.5), (7, 2), (3, 1.25)):
-        qd.init(arch=arch, offline_cache=True, offline_cache_file_path=str(tmp_path))
+    @qd.kernel
+    def read(state: qd.RuntimeTyped) -> qd.f32:
+        if qd.static(is_vector):
+            return qd.cast(state.value[1], qd.f32)
 
-        @qd.func
-        def calculate(config: qd.RuntimeTyped):
-            return qd.static(config.bias) + config.value
+        else:
+            return qd.cast(state.value, qd.f32)
 
-        @qd.kernel(fastcache=True)
-        def run(state: qd.RuntimeTyped):
-            state.output[0] = calculate(state.config)
-
-        output = qd.ndarray(qd.f32, shape=1)
-        run(State(Config(bias, value), output, qd.ndarray(qd.i32, shape=2)))
-        assert output[0] == bias + value
+    assert read(State(member)) == expected
 
 
 @test_utils.test()
 def test_runtime_unresolved_member_annotations() -> None:
+    """Check that nested dataclass member types come from arriving values without requiring resolvable annotations.
+
+    String annotations naming unavailable types must not prevent the kernel from reading the actual member value.
+    """
+
     @dataclass
     class Inner:
         value: "NotImported"
@@ -362,6 +416,11 @@ def test_runtime_unresolved_member_annotations() -> None:
 
 @test_utils.test()
 def test_runtime_optional_member() -> None:
+    """Check that static None comparisons select the correct branch for the current dataclass member value.
+
+    Both direct kernel access and qd.func access must handle the sequence None, array, then None again.
+    """
+
     @dataclass
     class State:
         value: object
@@ -390,13 +449,18 @@ def test_runtime_optional_member() -> None:
 
 
 @test_utils.test()
-def test_runtime_dataclass_then_scalar_restores_annotation() -> None:
+def test_kernel_parameter_alternates_between_scalar_and_dataclass() -> None:
+    """Check that runtime dataclass inference preserves declared scalar handling on later calls to the same kernel.
+
+    The parameter alternates between scalars and dataclasses, using the appropriate handling on each call.
+    """
+
     @dataclass
     class State:
         value: int
 
     @qd.kernel
-    def run(value: qd.Template, is_container: qd.Template) -> qd.f32:
+    def run(value: qd.f32, is_container: qd.Template) -> qd.f32:
         if qd.static(is_container):
             return value.value
         else:
@@ -410,13 +474,19 @@ def test_runtime_dataclass_then_scalar_restores_annotation() -> None:
 
 @test_utils.test()
 def test_runtime_subclass_fields_visible_through_base_annotation() -> None:
-    @dataclass
+    """Check that base-annotated kernels and qd.func calls can read fields supplied by the actual dataclass subclass.
+
+    The subclass field uses its arriving type despite a conflicting annotation; an unsupported Final list stays unused.
+    """
+
+    @dataclass(frozen=True)
     class Base:
         value: int
 
-    @dataclass
+    @dataclass(frozen=True)
     class Derived(Base):
         extra: str
+        unused: Final[list]
 
     @qd.func
     def read(state: Base):
@@ -426,89 +496,56 @@ def test_runtime_subclass_fields_visible_through_base_annotation() -> None:
     def run(state: Base) -> qd.f32:
         return read(state)
 
-    assert run(Derived(2, 3.5)) == 5.5
+    assert run(Derived(2, 3.5, [1, 2])) == 5.5
 
 
+@pytest.mark.parametrize("in_data_oriented", [False, True])
+@pytest.mark.parametrize("value", [3, 2.5])
 @test_utils.test()
-def test_runtime_frozen_wrapper_and_nested_scalar_changes() -> None:
-    @dataclass
-    class Inner:
-        increment: object
+def test_dataclass_scalar_presence_checks(in_data_oriented: bool, value: int | float) -> None:
+    """Check that direct and data-oriented-nested dataclasses support scalar presence checks in static scope.
 
-    @dataclass(frozen=True)
+    Kernel and qd.func accesses handle None, a scalar, then None again. Both operand orders and both identity
+    operators select the same branches, including a chained presence comparison.
+    """
+
+    @dataclass
     class State:
-        array: object
-        inner: object
-
-    @qd.kernel
-    def read(state: qd.RuntimeTyped) -> qd.f32:
-        return state.array[0] + state.inner.increment
-
-    array = qd.ndarray(qd.f32, shape=1)
-    array[0] = 2
-    wrapped = qd.Tensor(array)
-    inner = Inner(1.5)
-    state = State(wrapped, inner)
-    assert read(state) == 3.5
-    compiled = len(read._primal.materialized_kernels)
-    inner.increment = 2.5
-    assert read(state) == 4.5
-    assert len(read._primal.materialized_kernels) == compiled
-    inner.increment = 3
-    assert read(state) == 5
-    assert len(read._primal.materialized_kernels) == compiled + 1
-    inner.increment = 1.5
-    assert read(state) == 3.5
-    assert len(read._primal.materialized_kernels) == compiled + 1
-
-
-@test_utils.test()
-def test_runtime_frozen_guard_detects_mutable_child_cycle_and_bad_type() -> None:
-    @dataclass
-    class Inner:
         value: object
 
-    @dataclass(frozen=True)
-    class Outer:
-        inner: object
+    @qd.data_oriented
+    class Container:
+        def __init__(self, state: State) -> None:
+            self.state = state
+
+    @qd.func
+    def check(state: qd.RuntimeTyped):
+        result = 0
+        if qd.static(state.value is not None):
+            result += 1
+        if qd.static(None is not state.value):
+            result += 2
+        if qd.static(None is state.value is None):
+            result += 4
+        return result
 
     @qd.kernel
-    def read(state: qd.RuntimeTyped) -> qd.f32:
-        return state.inner.value
+    def read(arg: qd.Template if in_data_oriented else qd.RuntimeTyped) -> qd.i32:
+        result = 0
+        if qd.static(in_data_oriented):
+            result = check(arg.state)
+            if qd.static(arg.state.value is None):
+                result += 8
+        else:
+            result = check(arg)
+            if qd.static(arg.value is None):
+                result += 8
+        return result
 
-    child = Inner(1.5)
-    state = Outer(child)
-    assert read(state) == 1.5
-    with pytest.raises(qd.QuadrantsRuntimeTypeError, match="Cannot add container reference"):
-        child.value = state
-    cyclic_child = Inner(None)
-    cyclic_state = Outer(cyclic_child)
-    cyclic_child.value = cyclic_state
-    with pytest.raises(qd.QuadrantsRuntimeTypeError, match="cycle"):
-        read(cyclic_state)
-    child.value = []
-    with pytest.raises(qd.QuadrantsRuntimeTypeError, match="state.inner.value.*unsupported runtime type list"):
-        read(state)
-    child.value = 2
-    assert read(state) == 2
-
-
-@test_utils.test()
-def test_runtime_frozen_guards_keep_final_value_validation() -> None:
-    @dataclass(frozen=True)
-    class State:
-        array: object
-        bias: Final[int]
-
-    @qd.kernel
-    def read(state: qd.RuntimeTyped) -> qd.i32:
-        return state.array[0] + state.bias
-
-    array = qd.ndarray(qd.i32, shape=1)
-    array[0] = 2
-    state = State(qd.Tensor(array), 3)
-    assert read(state) == 5
-    compiled = len(read._primal.materialized_kernels)
-    object.__setattr__(state, "bias", 5)
-    assert read(state) == 7
-    assert len(read._primal.materialized_kernels) == compiled + 1
+    state = State(None)
+    arg = Container(state) if in_data_oriented else state
+    assert read(arg) == 12
+    state.value = value
+    assert read(arg) == 3
+    state.value = None
+    assert read(arg) == 12

@@ -13,7 +13,7 @@ def test_ad_reduce():
     @qd.kernel
     def func():
         for i in x:
-            loss[()] += x[i] ** 2
+            qd.atomic_add(loss[()], x[i] ** 2)
 
     total_loss = 0
     for i in range(N):

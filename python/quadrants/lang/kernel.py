@@ -4,12 +4,13 @@ import json
 import os
 import pathlib
 import time
+import warnings
 from collections import defaultdict
 from dataclasses import _FIELDS  # type: ignore[reportAttributeAccessIssue]
 
 # Must import 'partial' directly instead of the entire module to avoid attribute lookup overhead.
 from functools import partial
-from typing import Any, Callable
+from typing import Any, Callable, Literal
 
 # Must import 'ReferenceType' directly instead of the entire module to avoid attribute lookup overhead.
 from weakref import ReferenceType
@@ -30,7 +31,9 @@ from quadrants._lib.core.quadrants_python import (
     CompiledKernelData,
     CompileResult,
     KernelCxx,
-    KernelLaunchContext,
+)
+from quadrants._lib.core.quadrants_python import (
+    KernelLaunchContext as KernelLaunchContextCxx,
 )
 from quadrants._tensor_wrapper import _TENSOR_WRAPPER_TYPES
 from quadrants._tensor_wrapper import Tensor as _TensorClass
@@ -41,8 +44,10 @@ from quadrants.lang import impl, runtime_ops
 # construction to those free functions so this hot file doesn't accrete checkpoint-feature-specific blocks.
 from quadrants.lang import kernel_checkpoint as _checkpoint_helpers
 from quadrants.lang._fast_caching import src_hasher
-from quadrants.lang._fast_caching.args_hasher import LaunchArgSchemas
-from quadrants.lang._template_mapper_hotpath import chain_has_mutable_container
+from quadrants.lang._kernel_specialization_mapper import KernelSpecializationMapper
+from quadrants.lang._kernel_specialization_mapper_hotpath import (
+    chain_has_mutable_container,
+)
 from quadrants.lang._wrap_inspect import FunctionSourceInfo, get_source_info_and_src
 from quadrants.lang.ast import (
     KernelSimplicityASTChecker,
@@ -53,13 +58,15 @@ from quadrants.lang.ast.ast_transformer_utils import (
     ReturnStatus,
 )
 from quadrants.lang.exception import (
+    QuadrantsRuntimeError,
     QuadrantsRuntimeTypeError,
     QuadrantsSyntaxError,
     handle_exception_from_cpp,
 )
 from quadrants.lang.impl import Program
+from quadrants.lang.kernel_arguments import ArgMetadata
 from quadrants.lang.shell import _shell_pop_print
-from quadrants.lang.util import cook_dtype
+from quadrants.lang.util import cook_dtype, is_dataclass_instance
 from quadrants.types import (
     ndarray_type,
     primitive_types,
@@ -75,9 +82,9 @@ from ._kernel_types import (
     CompiledKernelKeyType,
     FeLlCacheObservations,
     KernelBatchedArgType,
-    LaunchObservations,
+    KernelLaunchContext,
     LaunchStats,
-    SrcLlCacheObservations,
+    SrcKeyedCacheObservations,
 )
 from ._pruning import Pruning
 from ._quadrants_callable import QuadrantsCallable
@@ -118,7 +125,7 @@ class LaunchContextBufferCache:
         # * '_prog_weakref'is used for bounding the lifetime of the entire cache to the Quadrants programm managing all
         #   the launch context being stored in cache.
         # See 'launch_kernel' for details regarding the intended use of caching.
-        self._launch_ctx_cache: dict["ArgsHash", KernelLaunchContext] = {}
+        self._launch_ctx_cache: dict["ArgsHash", KernelLaunchContextCxx] = {}
         self._launch_ctx_cache_tracker: dict["ArgsHash", list[ReferenceType | None]] = {}
 
     @staticmethod
@@ -133,7 +140,7 @@ class LaunchContextBufferCache:
         self,
         t_kernel,
         args_hash: "ArgsHash",
-        launch_ctx: KernelLaunchContext,
+        launch_ctx: KernelLaunchContextCxx,
         launch_ctx_buffer: dict[KernelBatchedArgType, list[tuple]],
     ) -> None:
         # TODO: It some rare occurrences, arguments can be cached yet not hashable. Ignoring for now...
@@ -163,7 +170,7 @@ class LaunchContextBufferCache:
             launch_ctx_cache_tracker_ += [ReferenceType(arr_grad, _evict_callback) for arr_grad in arrs_grad]
         self._launch_ctx_cache_tracker[args_hash] = launch_ctx_cache_tracker_
 
-    def populate_launch_ctx_from_cache(self, args_hash: "ArgsHash", launch_ctx: KernelLaunchContext) -> bool:
+    def populate_launch_ctx_from_cache(self, args_hash: "ArgsHash", launch_ctx: KernelLaunchContextCxx) -> bool:
         if self._prog_weakref is None:
             prog = impl.get_runtime().prog
             assert prog is not None
@@ -222,7 +229,7 @@ class ASTGenerator:
                 "Note that some methods provided by the Quadrants standard library may invoke kernels, "
                 "and please move their invocations to Python-scope."
             )
-        self.current_kernel.kernel_cpp = kernel_cxx
+        self.current_kernel._kernel_cpp = kernel_cxx
         ctx = self.ctx
         self.runtime.inside_kernel = True
         assert self.runtime._compiling_callable is None
@@ -317,15 +324,11 @@ class Kernel(FuncBase):
         self.grad: "Kernel | None" = None
         impl.get_runtime().kernels.append(self)  # type: ignore[arg-type]
         self.reset()
-        self.kernel_cpp: None | KernelCxx = None
+        self._kernel_cpp: None | KernelCxx = None
         # A materialized kernel is a KernelCxx object which may or may not have been compiled. It generally has been
         # converted at least as far as AST and front-end IR, but not necessarily any further.
-        self.materialized_kernels: dict[CompiledKernelKeyType, KernelCxx] = {}
+        self._materialized_kernels: dict[CompiledKernelKeyType, KernelCxx] = {}
         self.has_print = False
-        self._runtime_has_deferred = False
-        self._launch_arg_schemas: LaunchArgSchemas = ()
-        self._runtime_metadata_args_hash: tuple[int, ...] | None = None
-        self._runtime_metadata_defaults: tuple[int, int] | None = None
         self.use_graph: bool = False
         # Opt-in flag set by `@qd.kernel(graph=True, checkpoints=True)`. When True, the AST transformer enables
         # `qd.checkpoint(...)` recognition AND auto-wraps every top-level for-loop that isn't already inside a `with
@@ -366,40 +369,163 @@ class Kernel(FuncBase):
         self.quadrants_callable: QuadrantsCallable | None = None
         self.visited_functions: set[FunctionSourceInfo] = set()
         self.kernel_function_info: FunctionSourceInfo | None = None
-        self.compiled_kernel_data_by_key: dict[CompiledKernelKeyType, CompiledKernelData] = {}
-        self._last_compiled_kernel_data: CompiledKernelData | None = None  # for dev/debug
-        self._last_launch_key = None  # for dev/debug
+        self._compiled_kernel_data_by_key: dict[CompiledKernelKeyType, CompiledKernelData] = {}
 
         # next two parameters are ONLY used at kernel launch time,
         # NOT for compilation. (for compilation, kernel_compile_context.pruning is used).
         # These parameters here are used to filter args passed into the already-compiled kernel.
         # used_py_dataclass_parameters_by_key_enforcing will also be serialized with fast cache.
-        self.used_py_dataclass_parameters_by_key_enforcing: dict[CompiledKernelKeyType, set[str]] = {}
+        self._used_py_dataclass_parameters_by_key_enforcing: dict[CompiledKernelKeyType, set[str]] = {}
 
-        self.src_ll_cache_observations: SrcLlCacheObservations = SrcLlCacheObservations()
+        self.src_keyed_cache_observations: SrcKeyedCacheObservations = SrcKeyedCacheObservations()
         self.fe_ll_cache_observations: FeLlCacheObservations = FeLlCacheObservations()
-        self.launch_observations = LaunchObservations()
 
-        self.launch_context_buffer_cache = LaunchContextBufferCache()
-        self._struct_ndarray_launch_info_by_key: dict[CompiledKernelKeyType, list] = {}
+        self._launch_context_buffer_cache = LaunchContextBufferCache()
+        self._struct_ndarray_launch_info_by_key: dict[CompiledKernelKeyType, list[tuple[int, int, tuple[str, ...]]]] = (
+            {}
+        )
+        self._launch_infos_for_root_dataclasses_in_data_oriented_by_key: dict[
+            CompiledKernelKeyType, list[tuple[int, tuple[str, ...], str, type]]
+        ] = {}
         # Launch info for primitives lifted from ``@qd.data_oriented(template_primitives=False)`` template args (see
         # ``bind_data_oriented_runtime_scalars``). Maps key -> list of ``(arg_id, template_arg_idx, attr_chain, kind)``.
-        self._runtime_scalar_launch_infos_by_compiled_kernel_key: dict[CompiledKernelKeyType, list] = {}
+        self._runtime_scalar_launch_infos_by_compiled_kernel_key: dict[
+            CompiledKernelKeyType, list[tuple[int, int, tuple[str, ...], Literal["f", "i", "u"]]]
+        ] = {}
         self._mutable_nd_cached_key: CompiledKernelKeyType | None = None
-        self._mutable_nd_cached_val: list = []
+        self._mutable_nd_cached_val: list[tuple[int, tuple[str, ...]]] = []
         self._tensor_unwrap_indices: tuple[int, ...] | None = None
+        impl.on_reset(self._on_reset)
 
     def ast_builder(self) -> ASTBuilder:
-        assert self.kernel_cpp is not None
-        return self.kernel_cpp.ast_builder()
+        assert self._kernel_cpp is not None
+        return self._kernel_cpp.ast_builder()
+
+    @property
+    def compiled_kernel_data_by_key(self) -> dict[CompiledKernelKeyType, CompiledKernelData]:
+        """Return compiled kernel data for legacy Genesis launch shortcuts."""
+        # FIXME: Remove this shim once Genesis-world has migrated to _compiled_kernel_data_by_key.
+        warnings.warn(
+            "Kernel.compiled_kernel_data_by_key is deprecated; use _compiled_kernel_data_by_key.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        return self._compiled_kernel_data_by_key
+
+    @property
+    def launch_context_buffer_cache(self) -> LaunchContextBufferCache:
+        """Return cached launch buffers for legacy Genesis launch shortcuts."""
+        # FIXME: Remove this shim once Genesis-world has migrated to _launch_context_buffer_cache.
+        warnings.warn(
+            "Kernel.launch_context_buffer_cache is deprecated; use _launch_context_buffer_cache.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        return self._launch_context_buffer_cache
+
+    @property
+    def current_launch(self) -> KernelLaunchContext:
+        """Return the current launch state for legacy Genesis integrations."""
+        # FIXME: Remove this shim once Genesis-world has migrated to _current_launch.
+        warnings.warn("Kernel.current_launch is deprecated; use _current_launch.", DeprecationWarning, stacklevel=2)
+        return self._current_launch
+
+    @property
+    def src_ll_cache_observations(self) -> SrcKeyedCacheObservations:
+        """Return source-keyed cache observations for legacy Genesis integrations."""
+        # FIXME: Remove this shim once Genesis-world has migrated to src_keyed_cache_observations.
+        warnings.warn(
+            "Kernel.src_ll_cache_observations is deprecated; use src_keyed_cache_observations.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        return self.src_keyed_cache_observations
+
+    @property
+    def materialized_kernels(self) -> dict[CompiledKernelKeyType, KernelCxx]:
+        """Return compiled kernels for legacy Genesis integrations."""
+        # FIXME: Remove this shim once Genesis uses _materialized_kernels.
+        warnings.warn(
+            "Kernel.materialized_kernels is deprecated; use _materialized_kernels.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        return self._materialized_kernels
+
+    @property
+    def arg_metas(self) -> list[ArgMetadata]:
+        """Return internal metadata for legacy Genesis integrations."""
+        warnings.warn("Kernel.arg_metas is deprecated; use _declared_arg_metas.", DeprecationWarning, stacklevel=2)
+        return self._declared_arg_metas
+
+    @property
+    def template_slot_locations(self) -> list[int]:
+        """Return internal metadata for legacy Genesis integrations."""
+        warnings.warn(
+            "Kernel.template_slot_locations is deprecated; use _declared_template_slot_locations.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        return self._declared_template_slot_locations
+
+    @property
+    def mapper(self) -> KernelSpecializationMapper:
+        """Return internal metadata for legacy Genesis integrations."""
+        warnings.warn("Kernel.mapper is deprecated; use _mapper.", DeprecationWarning, stacklevel=2)
+        return self._mapper
+
+    @mapper.setter
+    def mapper(self, value: KernelSpecializationMapper) -> None:
+        """Update internal metadata for legacy Genesis reset hooks."""
+        warnings.warn("Kernel.mapper is deprecated; use _mapper.", DeprecationWarning, stacklevel=2)
+        self._mapper = value
+
+    @property
+    def used_py_dataclass_parameters_by_key_enforcing(self) -> dict[CompiledKernelKeyType, set[str]]:
+        """Return internal metadata for legacy Genesis integrations."""
+        warnings.warn(
+            "Kernel.used_py_dataclass_parameters_by_key_enforcing is deprecated; "
+            "use _used_py_dataclass_parameters_by_key_enforcing.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        return self._used_py_dataclass_parameters_by_key_enforcing
+
+    @used_py_dataclass_parameters_by_key_enforcing.setter
+    def used_py_dataclass_parameters_by_key_enforcing(self, value: dict[CompiledKernelKeyType, set[str]]) -> None:
+        """Update internal metadata for legacy Genesis reset hooks."""
+        warnings.warn(
+            "Kernel.used_py_dataclass_parameters_by_key_enforcing is deprecated; "
+            "use _used_py_dataclass_parameters_by_key_enforcing.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        self._used_py_dataclass_parameters_by_key_enforcing = value
 
     def reset(self) -> None:
         self.runtime = impl.get_runtime()
-        self.materialized_kernels = {}
-        self.compiled_kernel_data_by_key = {}
-        self._last_compiled_kernel_data = None
-        self.src_ll_cache_observations = SrcLlCacheObservations()
+        self._materialized_kernels = {}
+        self._compiled_kernel_data_by_key = {}
+        # Placeholder to avoid handling an optional None; __call__ replaces it with the actual launch state.
+        self._current_launch = KernelLaunchContext()
+        self.src_keyed_cache_observations = SrcKeyedCacheObservations()
         self.fe_ll_cache_observations = FeLlCacheObservations()
+
+    def _on_reset(self) -> None:
+        """Release cached arguments and launch metadata when the runtime publishes a reset."""
+        # Specialization identifiers restart with the mapper; discard their launch metadata together.
+        self._mapper = KernelSpecializationMapper(
+            self._declared_arg_metas, self._declared_template_slot_locations, is_kernel=self.is_kernel
+        )
+        self._kernel_cpp = None
+        self._used_py_dataclass_parameters_by_key_enforcing.clear()
+        self._struct_ndarray_launch_info_by_key.clear()
+        self._launch_infos_for_root_dataclasses_in_data_oriented_by_key.clear()
+        self._runtime_scalar_launch_infos_by_compiled_kernel_key.clear()
+        self._mutable_nd_cached_key = None
+        self._mutable_nd_cached_val = []
+        self._tensor_unwrap_indices = None
+        self._launch_context_buffer_cache = LaunchContextBufferCache()
 
     def _try_load_fastcache(self, args: tuple[Any, ...], key: "CompiledKernelKeyType") -> set[str] | None:
         """Two-phase fastcache lookup: L1 (source+config, no args) for pruning info, then a narrow args walk over
@@ -410,57 +536,53 @@ class Kernel(FuncBase):
         pass 1 runs in ``only_parse_function_def`` mode and never enters a callee body; otherwise the build fails
         looking up callee variables in an empty used-set ("Name __qd_... is not defined").
 
-        Sets ``self._l1_key``, ``self._pruning_paths_from_l1`` and ``self.fast_checksum``, all read after the compile
-        by ``_maybe_persist_l1_and_set_l2_key``.
+        Stores lookup results in current_launch for fastcache storage after compilation.
         """
-        self._l1_key = None  # type: ignore[attr-defined]
-        self._pruning_paths_from_l1 = None  # type: ignore[attr-defined]
-        self.fast_checksum = None
-        if self._runtime_has_deferred:
-            return None
-        if self.runtime.src_ll_cache and self.quadrants_callable and self.quadrants_callable.is_pure:
+        if self.runtime.src_keyed_cache and self.quadrants_callable and self.quadrants_callable.is_pure:
             kernel_source_info, _src = get_source_info_and_src(self.func)
             self._kernel_source_info_cached = kernel_source_info  # reused by materialize / launch_kernel
-            self._l1_key = src_hasher.make_source_config_key(kernel_source_info)
+            self._current_launch.l1_key = src_hasher.make_source_config_key(kernel_source_info)
 
             # Phase 1: L1 lookup - pruning info only, no args walk yet.
-            pruning_paths, cached_graph_do_while_levels = src_hasher.load_pruning_info(self._l1_key)
+            pruning_paths, cached_graph_do_while_levels = src_hasher.load_pruning_info(self._current_launch.l1_key)
             if pruning_paths is None:
                 # ``cache_key_generated`` stays False: it means "fastcache produced a valid L2 args hash", and whether
                 # the narrow args walk will succeed isn't known until after the compile.
                 return None
-            self._pruning_paths_from_l1 = pruning_paths
+            self._current_launch.pruning_paths_from_l1 = pruning_paths
 
             # Phase 2: narrow args hash + L2 lookup.
-            narrow_args_hash = src_hasher.compute_narrow_args_hash(
-                self.raise_on_templated_floats,
+            pruned_args_disk_spec_sig = src_hasher.build_pruned_args_disk_spec_sig(
+                self._current_launch.raise_on_templated_floats,
                 kernel_source_info,
                 args,
-                self.arg_metas,
+                self._current_launch.runtime_arg_metas,
                 pruning_paths,
-                launch_arg_schemas=self._launch_arg_schemas,
+                outer_dataclass_schemas_in_data_oriented_args=self._current_launch.outer_dataclass_schemas_in_data_oriented_args,
             )
-            if narrow_args_hash is None:
+            if pruned_args_disk_spec_sig is None:
                 # Recognised-but-unsupported tensor-like (Field / MatrixField): leaving ``fast_checksum`` None keeps any
                 # L2 entry from being written for this call.
                 return None
-            self.fast_checksum = src_hasher.make_full_cache_key(self._l1_key, narrow_args_hash)
-            self.src_ll_cache_observations.cache_key_generated = True
+            self._current_launch.fast_checksum = src_hasher.make_full_cache_key(
+                self._current_launch.l1_key, pruned_args_disk_spec_sig
+            )
+            self.src_keyed_cache_observations.cache_key_generated = True
 
-            cache_value = src_hasher.load(self.fast_checksum)
+            cache_value = src_hasher.load(self._current_launch.fast_checksum)
             if cache_value is not None:
                 frontend_cache_key = cache_value.frontend_cache_key
-                self.src_ll_cache_observations.cache_validated = True
+                self.src_keyed_cache_observations.cache_validated = True
                 prog = impl.get_runtime().prog
-                self.compiled_kernel_data_by_key[key] = prog.load_fast_cache(
+                self._compiled_kernel_data_by_key[key] = prog.load_fast_cache(
                     frontend_cache_key,
                     self.func.__name__,
                     prog.config(),
                     prog.get_device_caps(),
                 )
-                if self.compiled_kernel_data_by_key[key]:
-                    self.src_ll_cache_observations.cache_loaded = True
-                    self.used_py_dataclass_parameters_by_key_enforcing[key] = cache_value.used_py_dataclass_parameters
+                if self._compiled_kernel_data_by_key[key]:
+                    self.src_keyed_cache_observations.cache_loaded = True
+                    self._used_py_dataclass_parameters_by_key_enforcing[key] = cache_value.used_py_dataclass_parameters
                     # Fast-cache restore skips AST transformation, so rebuild the AST-transformer-produced metadata from
                     # the cache value: nested graph_do_while level table (with the AST-resolved flat C++ arg-id) plus
                     # the per-checkpoint yield_on / user-label tables. Mirrors what `function_def_transformer.py` +
@@ -511,11 +633,22 @@ class Kernel(FuncBase):
             print(f"[NOT_PURE] Debug information: not pure: {self.func.__name__}")
         return None
 
-    def materialize(self, key: "CompiledKernelKeyType | None", py_args: tuple[Any, ...], arg_features=None):
+    def materialize(self, key: "CompiledKernelKeyType | None", py_args: tuple[Any, ...], arg_mem_spec_sigs=None):
         if key is None:
             key = (self.func, 0, self.autodiff_mode)
-        if key in self.materialized_kernels:
+        if key in self._materialized_kernels:
             return
+
+        for arg_meta, py_arg in zip(self._declared_arg_metas, py_args):
+            annotation = arg_meta.annotation
+            if annotation is not template and type(annotation) is not template:
+                continue
+            if is_dataclass_instance(py_arg):
+                raise QuadrantsRuntimeTypeError(
+                    f"Kernel {self.func.__qualname__!r} parameter {arg_meta.name!r}: passing a dataclass to a "
+                    "qd.Template-annotated parameter is unsupported. Use qd.RuntimeTyped or the dataclass type "
+                    "as the annotation instead. Dataclass member types are inferred from the arriving values."
+                )
 
         if _kernel_coverage_enabled():
             from . import _kernel_coverage  # pylint: disable=import-outside-toplevel
@@ -523,7 +656,7 @@ class Kernel(FuncBase):
             _kernel_coverage.ensure_field_allocated()
 
         with self.runtime.compilation_lock:
-            if key in self.materialized_kernels:
+            if key in self._materialized_kernels:
                 return
 
             self.runtime.materialize()
@@ -544,8 +677,8 @@ class Kernel(FuncBase):
                 tree, ctx = self.get_tree_and_ctx(
                     kernel_compile_context=kernel_ctx,
                     py_args=py_args,
-                    template_slot_locations=self.template_slot_locations,
-                    arg_features=arg_features,
+                    runtime_template_slot_locations=self._current_launch.runtime_template_slot_locations,
+                    arg_mem_spec_sigs=arg_mem_spec_sigs,
                 )
                 runtime._current_kernel_compile_context = ctx.kernel_compile_context
 
@@ -556,7 +689,7 @@ class Kernel(FuncBase):
                     ctx=ctx,
                     kernel_name=kernel_name,
                     current_kernel=self,
-                    only_parse_function_def=self.compiled_kernel_data_by_key.get(key) is not None,
+                    only_parse_function_def=self._compiled_kernel_data_by_key.get(key) is not None,
                     tree=tree,
                     dump_ast=os.environ.get("QD_DUMP_AST", "") == "1" and _pass == 1,
                 )
@@ -564,27 +697,24 @@ class Kernel(FuncBase):
                     quadrants_ast_generator, kernel_name, self.autodiff_mode
                 )
                 if _pass == 1:
-                    assert key not in self.materialized_kernels
-                    self.materialized_kernels[key] = quadrants_kernel
+                    assert key not in self._materialized_kernels
+                    self._materialized_kernels[key] = quadrants_kernel
                     self._struct_ndarray_launch_info_by_key[key] = kernel_ctx.current_pass.struct_ndarray_launch_info
                     # Both folds bring data_oriented member accesses into the kernel's used-flat-names set, which
                     # dataclass-arg expansion is the only other contributor to. Without them the narrow args hash walks
                     # nothing for a data_oriented arg, and a change of member dtype or value cannot invalidate the cache
                     # entry.
-                    pruning.fold_struct_nd_paths(self._struct_ndarray_launch_info_by_key.get(key, []), self.arg_metas)
+                    pruning.fold_struct_nd_paths(
+                        self._struct_ndarray_launch_info_by_key.get(key, []), self._current_launch.runtime_arg_metas
+                    )
                     pruning.fold_kernel_arg_chain_paths()
-                    # Only record an entry when this key actually lifts primitives, so the dict stays empty for the
-                    # overwhelming majority of kernels (none use template_primitives=False). launch_kernel can then
-                    # skip the whole primitive-binding path with a single empty-dict check instead of paying a
-                    # per-launch ``.get(key)`` (tuple hash) on every cache-missing launch -- which is the hot path for
-                    # CPU / unbatched genesis steps that launch many tiny kernels.
+                    # Keep these maps empty for kernels without member inputs, avoiding per-key lookups at launch.
+                    if kernel_ctx.current_pass.launch_infos_for_root_dataclasses_in_data_oriented:
+                        self._launch_infos_for_root_dataclasses_in_data_oriented_by_key[key] = (
+                            kernel_ctx.current_pass.launch_infos_for_root_dataclasses_in_data_oriented
+                        )
                     runtime_scalar_launch_infos = kernel_ctx.current_pass.runtime_scalar_launch_infos
                     if runtime_scalar_launch_infos:
-                        # The source cache hashes dotted argument paths; scalar bindings have separate native names.
-                        pruning.fold_struct_nd_paths(
-                            [(slot, index, path) for slot, index, path, _kind in runtime_scalar_launch_infos],
-                            self.arg_metas,
-                        )
                         self._runtime_scalar_launch_infos_by_compiled_kernel_key[key] = runtime_scalar_launch_infos
                 else:
                     # Propagate used-sets across call edges to a fixpoint (order-independent) before
@@ -601,7 +731,7 @@ class Kernel(FuncBase):
                                 new_used_parameters.add(joined)
                         used_parameters.clear()
                         used_parameters.update(new_used_parameters)
-                    self.used_py_dataclass_parameters_by_key_enforcing[key] = pruning.used_vars_by_func_id[
+                    self._used_py_dataclass_parameters_by_key_enforcing[key] = pruning.used_vars_by_func_id[
                         Pruning.KERNEL_FUNC_ID
                     ]
                 runtime._current_kernel_compile_context = None
@@ -611,25 +741,25 @@ class Kernel(FuncBase):
     def _maybe_persist_l1_and_set_l2_key(self, key: "CompiledKernelKeyType", py_args: tuple[Any, ...]) -> None:
         """Thin delegate to ``src_hasher.persist_l1_and_set_l2_key``; see that function's docstring for behaviour."""
         new_fast_checksum, generated = src_hasher.persist_l1_and_set_l2_key(
-            l1_key=getattr(self, "_l1_key", None),
+            l1_key=self._current_launch.l1_key,
             kernel_source_info=getattr(self, "_kernel_source_info_cached", None),
-            used_py_dataclass_parameters=self.used_py_dataclass_parameters_by_key_enforcing.get(key),
+            used_py_dataclass_parameters=self._used_py_dataclass_parameters_by_key_enforcing.get(key),
             visited_functions=self.visited_functions,
             graph_do_while_levels=[
                 (level.cond_arg_name, level.parent_id, level.cond_cpp_arg_id) for level in self.graph_do_while_levels
             ]
             or None,
-            pruning_paths_from_l1=getattr(self, "_pruning_paths_from_l1", None),
-            fast_checksum=self.fast_checksum,
-            raise_on_templated_floats=self.raise_on_templated_floats,
+            pruning_paths_from_l1=self._current_launch.pruning_paths_from_l1,
+            fast_checksum=self._current_launch.fast_checksum,
+            raise_on_templated_floats=self._current_launch.raise_on_templated_floats,
             py_args=py_args,
-            arg_metas=self.arg_metas,
-            launch_arg_schemas=self._launch_arg_schemas,
+            arg_metas=self._current_launch.runtime_arg_metas,
+            outer_dataclass_schemas_in_data_oriented_args=self._current_launch.outer_dataclass_schemas_in_data_oriented_args,
         )
         # Assigned even when ``generated`` is False: that is also how a re-keyed L2 entry comes back.
-        self.fast_checksum = new_fast_checksum
+        self._current_launch.fast_checksum = new_fast_checksum
         if generated:
-            self.src_ll_cache_observations.cache_key_generated = True
+            self.src_keyed_cache_observations.cache_key_generated = True
 
     def launch_kernel(
         self,
@@ -640,11 +770,14 @@ class Kernel(FuncBase):
         qd_stream=None,
         _resume_from_checkpoint: int | None = None,
     ) -> Any:
-        assert len(args) == len(self.arg_metas), f"{len(self.arg_metas)} arguments needed but {len(args)} provided"
+        assert len(args) == len(
+            self._current_launch.runtime_arg_metas
+        ), f"{len(self._current_launch.runtime_arg_metas)} arguments needed but {len(args)} provided"
 
         callbacks: list[Callable[[], None]] = []
         launch_ctx = t_kernel.make_launch_context()
-        # Special treatment for primitive types is unecessary and detrimental. See 'TemplateMapper.lookup' for details.
+        # Special treatment for primitive types is unecessary and detrimental. See
+        # 'KernelSpecializationMapper.build_kernel_mem_spec_sig' for details.
         args_hash: "ArgsHash" = (id(t_kernel), *[id(arg) for arg in args])
         # Stale-cache guard for mutable structs containing ndarrays. Frozen dataclass fields cannot be reassigned, so
         # id(struct) in args_hash is already sufficient. For mutable structs, ndarray attributes can change between
@@ -683,9 +816,9 @@ class Kernel(FuncBase):
         if self._mutable_nd_cached_val:
             args_hash = (
                 *args_hash,
-                *(id(self._resolve_struct_ndarray(args, idx, chain)) for idx, chain in self._mutable_nd_cached_val),
+                *(id(self._get_live_container_member(args, idx, chain)) for idx, chain in self._mutable_nd_cached_val),
             )
-        if not self.launch_context_buffer_cache.populate_launch_ctx_from_cache(args_hash, launch_ctx):
+        if not self._launch_context_buffer_cache.populate_launch_ctx_from_cache(args_hash, launch_ctx):
             launch_ctx_buffer: dict[KernelBatchedArgType, list[tuple]] = defaultdict(list)
             actual_argument_slot = 0
             is_launch_ctx_cacheable = True
@@ -695,15 +828,15 @@ class Kernel(FuncBase):
             # `CheckpointTransformer.build_checkpoint_with`); no per-arg name match is needed here. The launch path
             # below forwards the table to the launch context with a single `forward_yield_on_table_to_ctx` call.
             for i_in, val in enumerate(args):
-                needed_ = self.arg_metas[i_in].annotation
+                needed_ = self._current_launch.runtime_arg_metas[i_in].annotation
                 if needed_ is template or type(needed_) is template:
                     template_num += 1
                     i_out += 1
                     continue
                 if (
                     val is None
-                    and self.arg_metas[i_in].optional
-                    and type(self.arg_metas[i_in].annotation) is ndarray_type.NdarrayType
+                    and self._current_launch.runtime_arg_metas[i_in].optional
+                    and type(self._current_launch.runtime_arg_metas[i_in].annotation) is ndarray_type.NdarrayType
                 ):
                     # Optional ndarray + None is specialized away at compile time, so it consumes no runtime arg.
                     continue
@@ -721,8 +854,8 @@ class Kernel(FuncBase):
                 # (`qd.graph_do_while(counter)`) and `@qd.data_oriented` member conditions
                 # (`qd.graph_do_while(self.counter)`).
                 num_args_, is_launch_ctx_cacheable_ = self._recursive_set_args(
-                    self.used_py_dataclass_parameters_by_key_enforcing[key],
-                    self.arg_metas[i_in].name,
+                    self._used_py_dataclass_parameters_by_key_enforcing[key],
+                    self._current_launch.runtime_arg_metas[i_in].name,
                     launch_ctx,
                     launch_ctx_buffer,
                     needed_,
@@ -734,6 +867,25 @@ class Kernel(FuncBase):
                 )
                 i_out += num_args_
                 is_launch_ctx_cacheable &= is_launch_ctx_cacheable_
+
+            if self._launch_infos_for_root_dataclasses_in_data_oriented_by_key:
+                launch_infos = self._launch_infos_for_root_dataclasses_in_data_oriented_by_key.get(key, ())
+                for arg_idx, path, flat_name, dataclass_type in launch_infos:
+                    dataclass_instance = self._get_live_container_member(args, arg_idx, path)
+                    num_args, cacheable = self._recursive_set_args(
+                        self._used_py_dataclass_parameters_by_key_enforcing[key],
+                        flat_name,
+                        launch_ctx,
+                        launch_ctx_buffer,
+                        dataclass_type,
+                        type(dataclass_instance),
+                        dataclass_instance,
+                        i_out - template_num,
+                        actual_argument_slot,
+                        callbacks,
+                    )
+                    i_out += num_args
+                    is_launch_ctx_cacheable &= cacheable
 
             struct_nd_info = self._struct_ndarray_launch_info_by_key.get(key)
             if struct_nd_info:
@@ -773,7 +925,7 @@ class Kernel(FuncBase):
                 launch_ctx.set_args_ndarray_with_grad(*zip(*launch_ctx_args))  # type: ignore
 
             if is_launch_ctx_cacheable and args_hash is not None:
-                self.launch_context_buffer_cache.cache(t_kernel, args_hash, launch_ctx, launch_ctx_buffer)
+                self._launch_context_buffer_cache.cache(t_kernel, args_hash, launch_ctx, launch_ctx_buffer)
 
         try:
             prog = impl.get_runtime().prog
@@ -786,12 +938,12 @@ class Kernel(FuncBase):
                 compiled_kernel_data = compile_result.compiled_kernel_data
                 if compile_result.cache_hit:
                     self.fe_ll_cache_observations.cache_hit = True
-                if self.fast_checksum and not self._runtime_has_deferred:
+                if self._current_launch.fast_checksum:
                     src_hasher.store(
                         compile_result.cache_key,
-                        self.fast_checksum,
+                        self._current_launch.fast_checksum,
                         self.visited_functions,
-                        self.used_py_dataclass_parameters_by_key_enforcing[key],
+                        self._used_py_dataclass_parameters_by_key_enforcing[key],
                         graph_do_while_levels=[  # type: ignore[reportCallIssue]
                             (level.cond_arg_name, level.parent_id, level.cond_cpp_arg_id)
                             for level in self.graph_do_while_levels
@@ -800,8 +952,8 @@ class Kernel(FuncBase):
                         checkpoint_yield_on_cpp_arg_ids=list(self.checkpoint_yield_on_cpp_arg_ids),
                         checkpoint_user_labels_by_cp_id=list(self.checkpoint_user_labels_by_cp_id),
                     )
-                    self.src_ll_cache_observations.cache_stored = True
-            self._last_compiled_kernel_data = compiled_kernel_data
+                    self.src_keyed_cache_observations.cache_stored = True
+            self._current_launch.compiled_kernel_data = compiled_kernel_data
             launch_ctx.use_graph = self.use_graph and _GRAPH_ENABLED
             if self.use_graph and qd_stream is not None:
                 raise RuntimeError(
@@ -853,7 +1005,7 @@ class Kernel(FuncBase):
             return self.construct_kernel_ret(launch_ctx, return_type[0], (0,))
         return tuple([self.construct_kernel_ret(launch_ctx, ret_type, (i,)) for i, ret_type in enumerate(return_type)])
 
-    def construct_kernel_ret(self, launch_ctx: KernelLaunchContext, ret_type: Any, indices: tuple[int, ...]):
+    def construct_kernel_ret(self, launch_ctx: KernelLaunchContextCxx, ret_type: Any, indices: tuple[int, ...]):
         if isinstance(ret_type, CompoundType):
             return ret_type.from_kernel_struct_ret(launch_ctx, indices)
         if ret_type in primitive_types.integer_types:
@@ -865,8 +1017,8 @@ class Kernel(FuncBase):
         raise QuadrantsRuntimeTypeError(f"Invalid return type on index={indices}")
 
     @staticmethod
-    def _resolve_struct_ndarray(args, template_arg_idx, attr_chain):
-        """Walk a struct's attribute chain to find the live ndarray (or Tensor wrapper)."""
+    def _get_live_container_member(args: tuple[Any, ...], template_arg_idx: int, attr_chain: tuple[str, ...]) -> Any:
+        """Read a live member through stored attributes and unwrap a Tensor result."""
         obj = args[template_arg_idx]
         for attr_name in attr_chain:
             obj = obj[attr_name] if type(attr_name) is int else getattr(obj, attr_name)
@@ -934,11 +1086,13 @@ class Kernel(FuncBase):
 
     def ensure_compiled(self, *py_args: tuple[Any, ...]) -> tuple[Callable, int, AutodiffMode]:
         try:
-            instance_id, arg_features = self.mapper.lookup(self.raise_on_templated_floats, py_args, runtime_kernel=self)
+            instance_id, arg_mem_spec_sigs = self._mapper.build_kernel_mem_spec_sig(
+                self._current_launch.raise_on_templated_floats, py_args, kernel=self
+            )
         except Exception as e:
             raise type(e)(f"exception while trying to ensure compiled {self.func}:\n{e}") from e
         key = (self.func, instance_id, self.autodiff_mode)
-        self.materialize(key=key, py_args=py_args, arg_features=arg_features)
+        self.materialize(key=key, py_args=py_args, arg_mem_spec_sigs=arg_mem_spec_sigs)
         return key
 
     # For small kernels (< 3us), the performance can be pretty sensitive to overhead in __call__
@@ -975,7 +1129,11 @@ class Kernel(FuncBase):
             )
         config = impl.current_cfg()
 
-        self.raise_on_templated_floats = config.raise_on_templated_floats
+        self._current_launch = KernelLaunchContext(
+            runtime_arg_metas=self._declared_arg_metas,
+            runtime_template_slot_locations=self._declared_template_slot_locations,
+            raise_on_templated_floats=config.raise_on_templated_floats,
+        )
         py_args = self.fuse_args(
             is_func=False, is_pyfunc=False, py_args=py_args, kwargs=kwargs, kernel_compile_context=None
         )
@@ -994,7 +1152,7 @@ class Kernel(FuncBase):
             if _indices is None:
                 _indices = tuple(
                     i
-                    for i, (a, m) in enumerate(zip(py_args, self.arg_metas))
+                    for i, (a, m) in enumerate(zip(py_args, self._declared_arg_metas))
                     if type(a) in _TENSOR_WRAPPER_TYPES or m.annotation is _TensorClass
                 )
                 self._tensor_unwrap_indices = _indices
@@ -1048,14 +1206,16 @@ class Kernel(FuncBase):
         if self.autodiff_mode in (_NONE, _VALIDATION) and self.runtime.target_tape and not self.runtime.grad_replaced:
             self.runtime.target_tape.insert(self, py_args)
 
-        if self.autodiff_mode != _NONE and impl.current_cfg().opt_level == 0:
-            _logging.warn("""opt_level = 1 is enforced to enable gradient computation.""")
-            impl.current_cfg().opt_level = 1
+        if self.autodiff_mode != _NONE and impl.current_cfg().opt_level < 1:
+            raise QuadrantsRuntimeError(
+                "Automatic differentiation requires opt_level >= 1. Initialize Quadrants with qd.init(opt_level=1)."
+            )
+
         key = self.ensure_compiled(*py_args)  # type: ignore[arg-type]
-        self._last_launch_key = key
-        kernel_cpp = self.materialized_kernels[key]
-        compiled_kernel_data = self.compiled_kernel_data_by_key.get(key, None)
-        self.launch_observations.found_kernel_in_materialize_cache = compiled_kernel_data is not None
+        self._current_launch.compiled_kernel_key = key
+        kernel_cpp = self._materialized_kernels[key]
+        compiled_kernel_data = self._compiled_kernel_data_by_key.get(key, None)
+        self._current_launch.launch_observations.found_kernel_in_materialize_cache = compiled_kernel_data is not None
         # Hot-path fast lane: for non-checkpoint kernels (`use_checkpoints=False`), skip every piece of checkpoint
         # plumbing -- no label translation, no extra kwarg on `launch_kernel`, no post-launch GraphStatus build. This
         # restores per-launch overhead to parity with `main` for the overwhelming majority of kernels (~120k launches/s
@@ -1063,8 +1223,8 @@ class Kernel(FuncBase):
         if not self.use_checkpoints:
             ret = self.launch_kernel(key, kernel_cpp, compiled_kernel_data, *py_args, qd_stream=qd_stream)
             if compiled_kernel_data is None:
-                assert self._last_compiled_kernel_data is not None
-                self.compiled_kernel_data_by_key[key] = self._last_compiled_kernel_data
+                assert self._current_launch.compiled_kernel_data is not None
+                self._compiled_kernel_data_by_key[key] = self._current_launch.compiled_kernel_data
             return ret
         # Checkpoint-enabled slow path: translate the user-supplied `from_checkpoint=` label into the dense,
         # source-order internal cp_id the runtime uses. Translation happens here (after `ensure_compiled`) because
@@ -1095,8 +1255,8 @@ class Kernel(FuncBase):
                 _resume_from_checkpoint=_resume_from_checkpoint,
             )
         if compiled_kernel_data is None:
-            assert self._last_compiled_kernel_data is not None
-            self.compiled_kernel_data_by_key[key] = self._last_compiled_kernel_data
+            assert self._current_launch.compiled_kernel_data is not None
+            self._compiled_kernel_data_by_key[key] = self._current_launch.compiled_kernel_data
         # Surface a GraphStatus for kernels with `qd.checkpoint(yield_on=...)` so the host can drive the qipc-style
         # re-entrant loop. Kernels without yield-capable checkpoints get `ret` (typically `None`) passed through;
         # short-circuit the helper call so the hot non-checkpoint path doesn't even enter the Python frame.

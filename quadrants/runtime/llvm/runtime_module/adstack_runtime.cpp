@@ -701,7 +701,7 @@ extern "C" void runtime_eval_adstack_size_expr(LLVMRuntime *runtime, RuntimeCont
   // within a combined slice (the codegen and the host-eval branch in `publish_adstack_metadata` both pick the per-kind
   // base + stride at the use site, so a combined offset would alias float and int slots for any kernel with mixed-kind
   // adstacks). The combined running offset is also tracked for the legacy `runtime->adstack_per_thread_stride` field
-  // that offline-cache-loaded kernels predating the split read; on freshly-compiled kernels nothing dereferences it.
+  // that IR-keyed cache-loaded kernels predating the split read; on freshly-compiled kernels nothing dereferences it.
   u64 running_offset_combined = 0;
   u64 running_offset_float = 0;
   u64 running_offset_int = 0;
@@ -709,14 +709,14 @@ extern "C" void runtime_eval_adstack_size_expr(LLVMRuntime *runtime, RuntimeCont
     const auto &sh = stack_headers[i];
     u64 max_size;
     if (sh.root_node_idx < 0) {
-      // No symbolic bound captured (offline-cache-hit with `size_exprs` dropped) - use the compile-time bound.
+      // No symbolic bound captured (IR-keyed cache-hit with `size_exprs` dropped) - use the compile-time bound.
       max_size = sh.max_size_compile_time > 0 ? sh.max_size_compile_time : 1;
     } else {
       i64 v = device_eval_node(runtime, nodes, indices, sh.root_node_idx, &scope, arg_buffer);
       // Floor at 1 to match the host evaluator (`evaluate_adstack_size_expr`); a tree that evaluates to 0 or negative
       // leaves one slot reserved so the heap base address is still valid and any spurious push surfaces as an overflow
       // rather than a zero-slice alias. Do NOT clamp upward against `max_size_compile_time`: the compile-time seed is a
-      // conservative placeholder for offline-cache fallback, NOT a proven upper bound. Clamping `v` against it would
+      // conservative placeholder for IR-keyed cache fallback, NOT a proven upper bound. Clamping `v` against it would
       // silently truncate correct per-launch values and trigger overflow at the next sync; the SizeExpr evaluator is
       // the authoritative source for the per-launch capacity, and any push past `v` is the real overflow.
       if (v < 1)
@@ -736,7 +736,7 @@ extern "C" void runtime_eval_adstack_size_expr(LLVMRuntime *runtime, RuntimeCont
   }
 
   // Mirror the host-eval branch's contract (`llvm_runtime_executor.cpp::publish_adstack_metadata`): the legacy
-  // `adstack_per_thread_stride` field publishes `stride_int_bytes` on both paths so any offline-cache-loaded kernel
+  // `adstack_per_thread_stride` field publishes `stride_int_bytes` on both paths so any IR-keyed cache-loaded kernel
   // that still reads it observes a consistent value. Earlier drafts published the combined `stride_float + stride_int`
   // here, which diverged from the host-eval branch on any kernel with at least one ExternalTensorRead-leaf SizeExpr
   // (the `use_host_eval=false` gate).
@@ -850,7 +850,7 @@ void stack_push(LLVMRuntime *runtime,
     }
     // Record task identity in the companion pinned-host slot via cmpxchg(0, registry_id) so the host raise
     // site can name the offending kernel + task in the diagnostic message. `task_registry_id == 0` means
-    // "not registered" (e.g. a deserialised offline-cache task that has not yet been re-registered); skip
+    // "not registered" (e.g. a deserialised IR-keyed cache task that has not yet been re-registered); skip
     // the cmpxchg so the slot stays zero and the host falls through to the generic dual-cause message.
     i64 *task_id_ptr = runtime->adstack_overflow_task_id_dev_ptr;
     if (task_id_ptr != nullptr && task_registry_id != 0) {

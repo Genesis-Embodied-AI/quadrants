@@ -147,10 +147,7 @@ def test_runtime_handler_tuple_mutation_and_specialization():
     run(handlers, output)
     assert output[0] == 7
     assert len(run._primal.materialized_kernels) == count
-    with pytest.raises(Exception, match="fixed after first kernel use"):
-        handler.data = (Data(array(4), 3.0, array(999)),)
-    handler = Bound(add, Data(array(4), 3.0, array(999)))
-    handlers = (handler,)
+    handler.data = (Data(array(4), 3.0, array(999)),)
     run(handlers, output)
     assert output[0] == 13
     assert len(run._primal.materialized_kernels) == count

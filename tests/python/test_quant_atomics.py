@@ -27,13 +27,13 @@ def test_quant_int_atomics():
     @qd.kernel
     def foo():
         for i in range(10):
-            x[()] += 4
+            qd.atomic_add(x[()], 4)
 
         for j in range(5):
-            y[()] -= 1
+            qd.atomic_sub(y[()], 1)
 
         for k in range(3):
-            z[()] += 1
+            qd.atomic_add(z[()], 1)
 
     foo()
 
@@ -57,7 +57,7 @@ def test_quant_int_atomics_b64():
     @qd.kernel
     def foo():
         for i in range(9):
-            x[i % 3] += i
+            qd.atomic_add(x[i % 3], i)
 
     foo()
 
@@ -83,8 +83,8 @@ def test_quant_fixed_atomics():
         x[()] = 0.7
         y[()] = 123.4
         for _ in range(10):
-            x[()] -= 0.4
-            y[()] += 100.1
+            qd.atomic_sub(x[()], 0.4)
+            qd.atomic_add(y[()], 100.1)
 
     foo()
     assert x[()] == approx(-3.3)

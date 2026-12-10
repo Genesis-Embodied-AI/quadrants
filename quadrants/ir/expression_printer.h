@@ -4,7 +4,7 @@
 #include "quadrants/ir/expression.h"
 #include "quadrants/ir/frontend_ir.h"
 #include "quadrants/program/program.h"
-#include "quadrants/analysis/offline_cache_util.h"
+#include "quadrants/analysis/ir_keyed_cache_util.h"
 
 namespace quadrants::lang {
 

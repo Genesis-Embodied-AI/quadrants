@@ -1,6 +1,6 @@
 #include "gfx_program.h"
 
-#include "quadrants/analysis/offline_cache_util.h"
+#include "quadrants/analysis/ir_keyed_cache_util.h"
 #include "quadrants/codegen/spirv/kernel_compiler.h"
 #include "quadrants/runtime/gfx/kernel_launcher.h"
 #include "quadrants/rhi/common/host_memory_pool.h"

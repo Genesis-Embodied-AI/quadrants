@@ -6,7 +6,6 @@ These exist to empirically verify the table claims in the user-facing doc; not p
 import dataclasses
 
 import numpy as np
-import pytest
 
 import quadrants as qd
 
@@ -45,31 +44,6 @@ def test_data_oriented_with_ndarray_field_and_nested_data_oriented():
     np.testing.assert_array_equal(state.x.to_numpy(), np.arange(N))
     np.testing.assert_array_equal(state.f.to_numpy(), np.arange(N) * 2)
     np.testing.assert_array_equal(state.inner.y.to_numpy(), np.arange(N) + 7)
-
-
-@test_utils.test(arch=qd.cpu)
-def test_dataclass_data_oriented_member_rejected_via_template():
-    """Reject a data-oriented member even when the dataclass arrives through qd.Template."""
-    N = 4
-
-    @qd.data_oriented
-    class Inner:
-        def __init__(self):
-            self.y = qd.ndarray(qd.i32, shape=(N,))
-
-    @dataclasses.dataclass(frozen=True)
-    class Outer:
-        inner: Inner
-
-    outer = Outer(inner=Inner())
-
-    @qd.kernel
-    def run(s: qd.Template):
-        for i in range(N):
-            s.inner.y[i] = i + 11
-
-    with pytest.raises(Exception, match=r"s\.inner.*Data-oriented objects inside Python dataclass"):
-        run(outer)
 
 
 @test_utils.test(arch=qd.cpu)

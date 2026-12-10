@@ -16,7 +16,7 @@
 #include "quadrants/program/compile_config.h"
 
 namespace quadrants::lang {
-namespace offline_cache {
+namespace ir_keyed_cache {
 
 using Version = std::uint16_t[3];  // {MAJOR, MINOR, PATCH}
 
@@ -64,7 +64,7 @@ enum class LoadMetadataError {
 template <typename MetadataType>
 inline LoadMetadataError load_metadata_with_checking(MetadataType &result, const std::string &filepath) {
   if (!quadrants::path_exists(filepath)) {
-    QD_DEBUG("Offline cache metadata file {} not found", filepath);
+    QD_DEBUG("IR-keyed cache metadata file {} not found", filepath);
     return LoadMetadataError::kFileNotFound;
   }
 
@@ -77,7 +77,7 @@ inline LoadMetadataError load_metadata_with_checking(MetadataType &result, const
     return LoadMetadataError::kCorrupted;
   }
   if (ver[0] != QD_VERSION_MAJOR || ver[1] != QD_VERSION_MINOR || ver[2] != QD_VERSION_PATCH) {
-    QD_DEBUG("The offline cache metadata file {} is old (version={}.{}.{})", filepath, ver[0], ver[1], ver[2]);
+    QD_DEBUG("The IR-keyed cache metadata file {} is old (version={}.{}.{})", filepath, ver[0], ver[1], ver[2]);
     return LoadMetadataError::kVersionNotMatched;
   }
 
@@ -121,7 +121,7 @@ struct CacheCleanerUtils {
     return result;
   }
 
-  // To remove other files except cache files and offline cache metadta files
+  // To remove other files except cache files and IR-keyed cache metadta files
   static void remove_other_files(const CacheCleanerConfig &config) {
   }
 
@@ -269,5 +269,5 @@ class CacheCleaner {
 std::string mangle_name(const std::string &primal_name, const std::string &key);
 bool try_demangle_name(const std::string &mangled_name, std::string &primal_name, std::string &key);
 
-}  // namespace offline_cache
+}  // namespace ir_keyed_cache
 }  // namespace quadrants::lang

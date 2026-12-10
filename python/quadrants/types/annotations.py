@@ -48,7 +48,7 @@ template = Template
 class RuntimeTyped:
     """A Python dataclass or host tuple argument inferred from the arriving value.
 
-    Use the class itself as a kernel or function parameter annotation: ``state: qd.RuntimeTyped``.
+    Use the class itself as a kernel or function parameter annotation: `state: qd.RuntimeTyped`.
     """
 
     def __getattr__(self, name: str) -> Any:

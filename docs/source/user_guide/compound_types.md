@@ -22,8 +22,6 @@ The following compound types are available:
 
 See [Nesting compatibility](#nesting-compatibility) below for a per-container × per-member-type breakdown, including the constraints on the outer kernel-arg annotation and ndarray reassignment.
 
-For ordered sequences of callable objects with captured dataclass data, see [tuples of handlers](handler_tuples.md).
-
 ## How to choose a compound type?
 
 It's of course very subjective, but some guidelines you could consider:
@@ -50,13 +48,15 @@ def advance(state: qd.RuntimeTyped):
     state.positions[0] += state.increment
 ```
 
-Quadrants infers ordinary member types from the arriving values, including nested dataclasses. Member annotations do not constrain array dtypes or dimensionality and do not cast scalar values. An arriving dataclass instance always takes precedence over its parameter annotation, including a concrete dataclass class, `qd.Template`, or a scalar/array annotation. Quadrants uses the actual instance's class and fields, including subclass fields, without checking compatibility with the annotated class. `qd.RuntimeTyped` makes that intent explicit.
+Quadrants infers ordinary member types from the arriving values, including nested dataclasses. Member annotations do not constrain array dtypes or dimensionality and do not cast scalar values. Except for `qd.Template`, an arriving dataclass instance takes precedence over its parameter annotation, including a concrete dataclass class or a scalar/array annotation. Quadrants uses the actual instance's class and fields, including subclass fields, without checking compatibility with the annotated class. `qd.RuntimeTyped` makes that intent explicit.
+
+Passing a dataclass to a `qd.Template`-annotated kernel parameter raises an error. Use `qd.RuntimeTyped` or the dataclass type instead; member types are still inferred from the arriving values.
 
 `typing.Final` and `typing.Final[T]` mark compile-time constants; any inner annotation is ignored. The actual value determines the constant type, as described below.
 
 Python `int` and `float` members use `qd.init`'s default integer precision (`default_ip`) and floating-point precision (`default_fp`); NumPy scalars retain their dtype. Arrays retain their runtime dtype and dimensions. External NumPy and PyTorch arrays are interpreted as arrays of scalars, since their values do not distinguish vector/matrix element axes from array axes. Changing a member's runtime type selects a new kernel specialization; changing an ordinary scalar's value supplies a fresh runtime argument.
 
-When migrating existing containers, array annotation options such as `boundary="clamp"` and explicit `needs_grad` overrides no longer apply: inferred arrays use the default unsafe boundary mode and the arriving array's gradient metadata. A primitive member previously annotated `qd.Template` becomes a runtime scalar; use `Final[T]` when it must remain compile-time.
+When migrating existing containers, array annotation options such as `boundary="clamp"` and explicit `needs_grad` overrides no longer apply: inferred arrays do not clamp out-of-bounds indices and use the arriving array's gradient metadata. A primitive member previously annotated `qd.Template` becomes a runtime scalar; use `Final[T]` when it must remain compile-time.
 
 A member may be `None`. You can test whether the member is present with [`qd.static(state.member is not None)`](static.md). Dataclasses may contain unsupported Python values, provided kernel code does not access those members.
 
@@ -72,6 +72,8 @@ These structs:
 - can be combined with other parameters in the function signature
 - do not affect runtime performance compared to passing elements directly as parameters
 - can be nested (a dataclass can contain other dataclasses)
+
+Pass Python dataclass instances as kernel arguments, directly or as a nested child of another dataclass or a data_oriented object. Capturing dataclass instances or classes is not supported.
 
 The members are read-only. However, ndarrays and fields are stored as references (pointers), so the contents of the ndarrays and fields can be freely mutated by the kernels and `@qd.func`s.
 
@@ -110,7 +112,9 @@ my_struct.b[37] 5
 
 ### Nesting
 
-Dataclasses can contain other dataclasses:
+Python dataclasses can contain other Python dataclasses. Individual Quadrants Struct values created with `@qd.dataclass`, `qd.types.struct`, or `qd.Struct` (which constructs a struct value directly from named members) are unsupported as members; accessing such a member in a kernel raises an error. Unused unsupported members are allowed.
+
+For example, nested Python dataclasses are supported:
 
 ```python
 @dataclass
@@ -168,9 +172,15 @@ Note: assigning a sub-struct to a local variable and then passing it (`t = s.inn
 
 ### Frozen vs non-frozen
 
-A `dataclasses.dataclass` may be either non-frozen (the default) or frozen (`@dataclass(frozen=True)`). Both work as kernel arguments. Frozen containers with stable members enable cached type resolution and launch arguments. A frozen outer container does not freeze its children: if a nested dataclass is mutable, Quadrants re-reads its members on each launch. `unsafe_hash=True` alone does not enable these caches.
+A `dataclasses.dataclass` may be either non-frozen (the default) or frozen (`@dataclass(frozen=True)`). Both work as kernel arguments. Quadrants can cache inferred types and launch arguments for frozen containers when their members retain the same types and references. A frozen outer container does not freeze its children: if a nested dataclass is not frozen, Quadrants re-reads its members on each launch. It is strongly recommended to make all dataclasses frozen for best performance.
 
 **Important.** Once a dataclass or `@qd.data_oriented` object has been used in a kernel call, keep its references to nested dataclass and data-oriented objects fixed. For example, if `state.grid` holds a dataclass, assigning `state.grid = another_grid` between launches is unsupported and can give incorrect results. You can pass a different `state` instance on the next call, or update an ordinary runtime scalar such as `state.grid.n` on a mutable dataclass.
+
+When these objects are used as dataclass members, Quadrants assumes:
+
+- **Built-in [`qd.Tensor`](tensor.md) wrappers:** the backing object and its type remain fixed; element values may change. Custom Tensor subclasses are unsupported as Python dataclass members and raise an error if accessed by a kernel.
+- **[`qd.Matrix` and `qd.Vector`](matrix_vector_per_thread.md):** shape and dtype remain fixed; element values may change.
+- **`unsafe_hash=True`:** the caller preserves frozen-style bindings: do not reassign fields after first use in a kernel.
 
 ### Container alias cache
 
@@ -183,7 +193,7 @@ You are able to pass any subclass of the annotated dataclass type. This is espec
 ```python
 @dataclass(frozen=True)  # the base need not be frozen for subclassing to work
 class Position:
-    x: qd.types.NDArray[qd.math.vec3, 1]
+    x: qd.types.NDArray[qd.math.vec3, 1]  # qd.math.vec3 is a three-component floating-point vector type.
 
 # A dataclass subclass of a frozen base must itself be frozen (Python forbids inheriting a non-frozen dataclass from a
 # frozen one). A plain, non-dataclass subclass also works and needs no decorator.
@@ -200,6 +210,8 @@ def update_positions(pos: Position) -> None:
 Do not bypass a frozen dataclass's assignment restrictions with `object.__setattr__` after its first launch: cached type descriptions and launch arguments assume those member bindings remain fixed. Mutable nested dataclasses and `Final`-bearing containers are re-read on each launch.
 
 ### Compile-time constant fields: `typing.Final`
+
+Within one process, enum members used in `Final` fields, and their enum class definitions, must remain unchanged after their first use in a kernel. Modifying them afterward results in undefined behavior. Enum definitions may change between process launches; the disk cache accounts for those changes.
 
 Final field values must be exact Python `bool`, `int`, `float`, or `str` objects, or supported enum members. NumPy scalars and custom non-enum scalar subclasses are rejected, including as enum underlying values. Convert NumPy scalars to the corresponding built-in Python type explicitly.
 
@@ -242,9 +254,9 @@ Semantics of a `Final` or `Final[T]` field:
 
 Restrictions:
 
-- **Every class on the path to the field must be frozen** (`frozen=True`, or `unsafe_hash=True` if you must keep one mutable). A baked value must not be reassignable, so a non-frozen `@dataclass` is rejected both when it declares a `Final` field itself and when it merely *holds* another dataclass that has one - rebinding that inner object would change a baked value without recompiling. `unsafe_hash=True` does **not** snapshot the instance: a `Final`-bearing instance is re-read on every launch (Quadrants deliberately skips its per-instance caches so the `Final`-value checks re-run), so a later reassignment is *not* ignored - changing a `Final` field selects a different compiled kernel, and changing an ordinary field supplies its new runtime value. Because each distinct `Final` value compiles a separate kernel, treat `Final` fields as fixed and reserve `unsafe_hash` for mutating the ordinary ones.
+- **Every class on the path to the field must be frozen** (`frozen=True`, or `unsafe_hash=True` with the caller responsible for never reassigning fields). Replacing a containing dataclass could change a baked constant, so mutable ancestors are also rejected.
 - **The arriving value must be a supported constant**: an exact built-in `bool`, `int`, `float`, `str`, or a supported member of an `enum.Enum` subclass. Custom non-enum scalar subclasses and NumPy scalars are rejected. Convert NumPy scalars to the corresponding built-in Python type explicitly. The optional inner annotation is ignored. Arrays, `qd.dataclass` structs, [`qd.Tensor`](tensor.md), nested dataclasses and arbitrary objects are rejected. To make a nested dataclass's leaves compile-time, mark those leaf fields `Final` rather than the nested field itself.
-- **An `enum` baked this way must be *plain*: state-free, behavior-free and scalar-valued.** Quadrants keys a baked member on its class plus its name/value, so it rejects (at first launch) any enum that carries something a kernel could additionally observe but the key cannot capture: per-member state (attributes set in `__init__`, or a populated `__slots__` slot - e.g. `config.mode.unit`), user-defined methods, properties, class variables or overridden operators on the class (e.g. `config.mode.label`, a custom `==`), or a member `value` that is not itself a bakeable scalar. Plain `Enum` / `IntEnum` / `IntFlag` members (including composites) are fine. A locally-defined or otherwise dynamically-recreated enum class is still accepted, but it is distinguished only within a single process, so it will not reuse another process's on-disk cached kernel; define enums at module scope if you want that cross-process reuse.
+- **An `enum` baked this way must be *plain*: state-free, behavior-free and scalar-valued.** Quadrants keys a baked member on its class plus its name/value, so it rejects (at first launch) any enum that carries something a kernel could additionally observe but the key cannot capture: per-member state (attributes set in `__init__`, or a populated `__slots__` slot - e.g. `config.mode.unit`), user-defined methods, properties, class variables or overridden operators on the class (e.g. `config.mode.label`, a custom `==`), or a member `value` that is not itself a bakeable scalar. Plain `Enum` / `IntEnum` / `IntFlag` members (including composites) are fine. A locally defined or otherwise dynamically recreated enum class is still accepted, but disables [fastcache](fastcache.md), which loads compiled kernels from disk without re-analyzing their Python source, for that call. Calls within the same process can still reuse compiled kernels held in memory. Define enums at module scope to be compatible with fastcache.
 - **An arriving floating-point Final value requires the [`raise_on_templated_floats`](init_options.md#raise_on_templated_floats) `qd.init` option to be off** (its default). That option makes Quadrants reject `float` values that drive kernel specialization, so an arriving float is rejected when the option is enabled, including under bare `Final` or `Final[int]`.
 - **String and postponed annotations are supported.** Quadrants recognizes `Final`, `typing.Final`, `typing_extensions.Final`, and aliases available in the defining module or class. Only the outer marker is resolved: `"Final[UnknownType]"` works without defining `UnknownType`, and expressions inside the brackets are not evaluated. Function-local aliases must remain available in the module or class namespace, or use a canonical spelling. Unrelated string annotations stay ordinary runtime fields.
 
@@ -328,7 +340,7 @@ Simulation(200).step()   # compiles kernel #2 with n=200 baked in
 
 #### Dataclasses stored on data-oriented objects
 
-Scalar fields of a Python dataclass stored on a data-oriented object are runtime kernel parameters, just as when passing the dataclass directly. Their arriving values determine the parameter types. Updating an ordinary scalar value between launches takes effect without recompilation. This applies regardless of `template_primitives` on the owner. Use `Final` for dataclass fields needed in `qd.static(...)`.
+Scalar fields of a Python dataclass stored on a data-oriented object are runtime kernel parameters, just as when passing the dataclass directly. Their arriving values determine the parameter types. Updating an ordinary scalar value between launches takes effect without recompilation. This applies regardless of `template_primitives` on the data-oriented object. Use `Final` for dataclass fields needed in `qd.static(...)`.
 
 ```python
 @dataclasses.dataclass
@@ -336,28 +348,32 @@ class State:
     count: int
 
 @qd.data_oriented
-class Owner:
+class DataOriented:
     def __init__(self):
         self.state = State(3)
         self.alias = self.state
 
 @qd.kernel
-def read(owner: qd.Template) -> qd.i32:
-    return owner.alias.count
+def read(data_oriented_obj: qd.Template) -> qd.i32:
+    return data_oriented_obj.alias.count
 
-owner = Owner()
-print(read(owner))  # 3
-owner.state.count = 7
-print(read(owner))  # 7, using the same compiled kernel
+data_oriented_obj = DataOriented()
+print(read(data_oriented_obj))  # 3
+data_oriented_obj.state.count = 7
+print(read(data_oriented_obj))  # 7, using the same compiled kernel
 ```
 
-Stored aliases are supported. The first kernel use fixes the references between containers. Replacing or deleting these references, or adding a container attribute, raises on ordinary assignment to a tracked object. Runtime scalar values may change. Mutable owners with stored container references must support weak references. Lists, dictionaries, and sets under data-oriented attributes are unsupported.
+Stored aliases are supported. Keep references to their containing objects fixed after the first kernel call; replacing containers or changing their layout after that point is unsupported. Ordinary scalar values may change. This does not add discovery through tuples or lists: an indexed alias must refer to a dataclass already reachable through stored attributes.
+
+Calls evaluated while compiling a kernel or its `@qd.func` helpers must not return Python dataclass or data-oriented instances. Create these objects outside kernels and pass them as arguments or through stored attributes.
 
 #### Runtime primitives: `template_primitives=False`
 
-Access dataclasses inside data-oriented arguments through stored attributes, such as `owner.state`, rather than through properties, method calls, or indexing.
+Access dataclasses inside data-oriented arguments through stored attributes, such as `data_oriented_obj.state`, rather than through properties, method calls, or indexing.
 
-If you want to change a primitive member's value **from Python between launches without triggering a recompile**, decorate the class with `@qd.data_oriented(template_primitives=False)`. Every primitive member the kernel actually accesses (`int`, `float`, `bool`, including those reached through nested `dataclasses.dataclass` / `@qd.data_oriented` members) is then lifted into a runtime scalar kernel argument and read fresh on every launch, instead of being compiled into the kernel as a constant. The member stays read-only inside the kernel (it is a kernel argument, not a writable variable): you mutate it in Python, and the kernel sees the new value on the next launch.
+`template_primitives` controls scalar attributes of data-oriented objects. Dataclass fields follow the same rules as dataclasses passed directly to a kernel.
+
+If you want to change a primitive member's value **from Python between launches without triggering a recompile**, decorate the data_oriented class with `@qd.data_oriented(template_primitives=False)`. The member stays read-only inside the kernel.
 
 ```python
 @qd.data_oriented(template_primitives=False)
@@ -380,9 +396,9 @@ sim.step()        # the new value of n takes effect immediately
 Notes and restrictions:
 
 - **dtype** follows the runtime defaults - an `int` / `bool` member becomes the default integer type (`qd.i32`, unless you override the runtime default integer type in `qd.init()`) and a `float` member becomes the default float type (`qd.f32`, unless you override the runtime default float type in `qd.init()`). A member whose value falls outside the default integer range will overflow where a baked literal would not; if you need exact wide-integer constants, keep the default (baked) behaviour.
-- **dtype is fixed at first compile**: the kernel-argument dtype is chosen from the member's Python type the first time the kernel compiles, and is *not* re-specialised if you later reassign the member to a different type. The live value is coerced to that dtype on every launch, so binding a `float` to a member that was first seen as an `int` truncates it (exactly as passing a `float` to an `int`-typed kernel argument would). Keep a lifted member's type stable across launches; if the type itself must vary, use the default (baked) behaviour, which re-specialises the kernel per type.
+- **dtype is fixed at first compile**: the kernel-argument dtype is chosen from the member's Python type the first time the kernel compiles, and is *not* re-specialised if you later reassign the member to a different type. The live value is coerced to that dtype on every launch, so binding a `float` to a member that was first seen as an `int` truncates it (exactly as passing a `float` to an `int`-typed kernel argument would). Keep the member's type stable across launches; if the type itself must vary, use the default (baked) behaviour, which re-specialises the kernel per type.
 - **Pruning**: only the primitives the kernel actually reads are turned into kernel arguments, so a class with many primitive members does not blow up the kernel argument count.
-- **`qd.static` is an error**: a lifted primitive cannot be used inside [`qd.static(...)`](static.md), because that context requires a compile-time constant. Doing so raises `QuadrantsSyntaxError`. Use the default `template_primitives=True` for values that must be baked (e.g. unrolled loop bounds).
+- **`qd.static` is an error**: a runtime primitive cannot be used inside [`qd.static(...)`](static.md), because that context requires a compile-time constant. Doing so raises `QuadrantsSyntaxError`. Use the default `template_primitives=True` for values that must be baked (e.g. unrolled loop bounds).
 - **No re-specialisation on value change**: because the value is a runtime argument, mutating it never triggers a recompile. Distinct instances of the class still compile separately (the kernel is keyed per instance), exactly as with the default.
 - This is **opt-in**: the default `@qd.data_oriented` continues to bake primitive members as shown above.
 
@@ -471,7 +487,7 @@ particles = Particle.field(shape=(N,))
 def total_ke() -> qd.f32:
     total = 0.0
     for i in range(N):
-        total += particles[i].kinetic_energy()
+        qd.atomic_add(total, particles[i].kinetic_energy())
     return total
 ```
 
@@ -521,3 +537,5 @@ This support is only available on `@qd.data_oriented` classes *without* the [`st
 - **Declare all ndarray members on a `@qd.data_oriented` class in `__init__`.**
     - **Deleting an ndarray attribute** that was present on an `@qd.data_oriented` instance's first launch raises `AttributeError` on the next launch on that instance.
     - **Adding a new ndarray attribute after first launch** on a given `@qd.data_oriented` instance will cause incorrect undefined behavior.
+
+For ordered sequences of callable objects with captured dataclass data, see [tuples of handlers](handler_tuples.md).

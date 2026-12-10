@@ -125,7 +125,7 @@ def test_dynamic_loop_range():
         for i in x:
             x[i] = qd.atomic_add(c[()], 1)
         for i in range(c[()], c[()] * 2):
-            x[i - n] += c[()]
+            qd.atomic_add(x[i - n], c[()])
 
     test()
     assert c[()] == n
@@ -185,7 +185,7 @@ def test_break_in_outermost_for_not_in_outermost_scope():
             for i in range(1000):
                 if i == 100:
                     break
-                a += 1
+                qd.atomic_add(a, 1)
         return a
 
     assert foo() == 100

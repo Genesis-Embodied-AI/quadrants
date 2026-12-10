@@ -19,7 +19,6 @@ from quadrants.lang import (
     matrix,
 )
 from quadrants.lang import ops as qd_ops
-from quadrants.lang._runtime_typing.runtime_dataclass import dataclass_call_arguments
 from quadrants.lang.ast.ast_transformer_utils import (
     FuncCompilePassContext,
     get_decorator,
@@ -28,7 +27,6 @@ from quadrants.lang.ast.ast_transformers.runtime_tuple_transform import (
     resolve_callable,
 )
 from quadrants.lang.exception import (
-    QuadrantsRuntimeTypeError,
     QuadrantsSyntaxError,
     QuadrantsTypeError,
 )
@@ -36,8 +34,6 @@ from quadrants.lang.expr import Expr
 from quadrants.lang.matrix import Matrix, Vector
 from quadrants.lang.util import is_quadrants_class
 from quadrants.types import primitive_types
-
-from ..._quadrants_callable import BoundQuadrantsCallable, QuadrantsCallable
 
 
 class CallTransformer:
@@ -270,17 +266,10 @@ class CallTransformer:
         try:
             try:
                 pruning = ctx.kernel_compile_context.pruning
-                with (
-                    dataclass_call_arguments(func, py_args, py_kwargs, isinstance(func, BoundQuadrantsCallable))
-                    if isinstance(func, (QuadrantsCallable, BoundQuadrantsCallable)) and func._is_quadrants_function
-                    else nullcontext()
-                ):
-                    node.ptr = func(*py_args, **py_kwargs)
+                node.ptr = func(*py_args, **py_kwargs)
 
                 if not pruning.enforcing:
                     pruning.record_after_call(ctx, func, node, node_args, node_keywords)
-            except QuadrantsRuntimeTypeError:
-                raise
             except TypeError as e:
                 module = inspect.getmodule(func)
                 error_msg = re.sub(r"\bExpr\b", "Quadrants Expression", str(e))

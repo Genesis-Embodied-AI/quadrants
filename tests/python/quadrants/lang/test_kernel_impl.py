@@ -57,7 +57,7 @@ def test_ensure_compiled_reports_function():
 @test_utils.test()
 def test_pure_kernel_parameter() -> None:
     arch = qd.lang.impl.current_cfg().arch
-    qd.init(arch=arch, offline_cache=False, src_ll_cache=True)
+    qd.init(arch=arch, offline_cache=False, src_keyed_cache=True)
 
     @qd.pure
     @qd.kernel
@@ -107,41 +107,41 @@ def test_pure_kernel_parameter() -> None:
 
     a = qd.ndarray(qd.i32, (10,))
     k1(a)
-    assert k1._primal.src_ll_cache_observations.cache_key_generated
+    assert k1._primal.src_keyed_cache_observations.cache_key_generated
     assert a[0] == 1
     k2(a)
-    assert k2._primal.src_ll_cache_observations.cache_key_generated
+    assert k2._primal.src_keyed_cache_observations.cache_key_generated
     assert a[0] == 2
     k3(a)
-    assert not k3._primal.src_ll_cache_observations.cache_key_generated
+    assert not k3._primal.src_keyed_cache_observations.cache_key_generated
     assert a[0] == 3
     k4(a)
-    assert not k4._primal.src_ll_cache_observations.cache_key_generated
+    assert not k4._primal.src_keyed_cache_observations.cache_key_generated
     assert a[0] == 4
     k5(a)
-    assert not k4._primal.src_ll_cache_observations.cache_key_generated
+    assert not k4._primal.src_keyed_cache_observations.cache_key_generated
     assert a[0] == 5
 
     some_class = SomeClass()
 
     some_class.da1(a)
-    assert not some_class.da1._primal.src_ll_cache_observations.cache_key_generated
+    assert not some_class.da1._primal.src_keyed_cache_observations.cache_key_generated
     assert a[0] == 11
 
     some_class.da2(a)
-    assert some_class.da2._primal.src_ll_cache_observations.cache_key_generated
+    assert some_class.da2._primal.src_keyed_cache_observations.cache_key_generated
     assert a[0] == 12
 
     some_class.da3(a)
-    assert some_class.da3._primal.src_ll_cache_observations.cache_key_generated
+    assert some_class.da3._primal.src_keyed_cache_observations.cache_key_generated
     assert a[0] == 13
 
     some_class.da4(a)
-    assert not some_class.da4._primal.src_ll_cache_observations.cache_key_generated
+    assert not some_class.da4._primal.src_keyed_cache_observations.cache_key_generated
     assert a[0] == 14
 
     some_class.da5(a)
-    assert not some_class.da5._primal.src_ll_cache_observations.cache_key_generated
+    assert not some_class.da5._primal.src_keyed_cache_observations.cache_key_generated
     assert a[0] == 15
 
 
@@ -177,7 +177,7 @@ def test_member_kernel_rejects_foreign_owner() -> None:
 @test_utils.test()
 def test_fastcache_kernel_parameter() -> None:
     arch = qd.lang.impl.current_cfg().arch
-    qd.init(arch=arch, offline_cache=False, src_ll_cache=True)
+    qd.init(arch=arch, offline_cache=False, src_keyed_cache=True)
 
     @qd.pure
     @qd.kernel
@@ -227,39 +227,39 @@ def test_fastcache_kernel_parameter() -> None:
 
     a = qd.ndarray(qd.i32, (10,))
     k1(a)
-    assert k1._primal.src_ll_cache_observations.cache_key_generated
+    assert k1._primal.src_keyed_cache_observations.cache_key_generated
     assert a[0] == 1
     k2(a)
-    assert k2._primal.src_ll_cache_observations.cache_key_generated
+    assert k2._primal.src_keyed_cache_observations.cache_key_generated
     assert a[0] == 2
     k3(a)
-    assert not k3._primal.src_ll_cache_observations.cache_key_generated
+    assert not k3._primal.src_keyed_cache_observations.cache_key_generated
     assert a[0] == 3
     k4(a)
-    assert not k4._primal.src_ll_cache_observations.cache_key_generated
+    assert not k4._primal.src_keyed_cache_observations.cache_key_generated
     assert a[0] == 4
     k5(a)
-    assert not k4._primal.src_ll_cache_observations.cache_key_generated
+    assert not k4._primal.src_keyed_cache_observations.cache_key_generated
     assert a[0] == 5
 
     some_class = SomeClass()
 
     some_class.da1(a)
-    assert not some_class.da1._primal.src_ll_cache_observations.cache_key_generated
+    assert not some_class.da1._primal.src_keyed_cache_observations.cache_key_generated
     assert a[0] == 11
 
     some_class.da2(a)
-    assert some_class.da2._primal.src_ll_cache_observations.cache_key_generated
+    assert some_class.da2._primal.src_keyed_cache_observations.cache_key_generated
     assert a[0] == 12
 
     some_class.da3(a)
-    assert some_class.da3._primal.src_ll_cache_observations.cache_key_generated
+    assert some_class.da3._primal.src_keyed_cache_observations.cache_key_generated
     assert a[0] == 13
 
     some_class.da4(a)
-    assert not some_class.da4._primal.src_ll_cache_observations.cache_key_generated
+    assert not some_class.da4._primal.src_keyed_cache_observations.cache_key_generated
     assert a[0] == 14
 
     some_class.da5(a)
-    assert not some_class.da5._primal.src_ll_cache_observations.cache_key_generated
+    assert not some_class.da5._primal.src_keyed_cache_observations.cache_key_generated
     assert a[0] == 15

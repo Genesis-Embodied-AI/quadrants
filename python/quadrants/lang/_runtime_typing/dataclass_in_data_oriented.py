@@ -2,105 +2,118 @@
 
 from typing import Any
 
-from quadrants.lang._runtime_typing.runtime_dataclass import (
+from quadrants import _warnings
+from quadrants.lang._runtime_typing.dataclass_schemas import (
+    cached_infer_dataclass_schema,
+)
+from quadrants.lang._runtime_typing.types import (
+    FinalValueMemorySpecializationSignatureCache,
     RuntimeDataclassSchema,
-    cached_infer_dataclass_type,
 )
 from quadrants.lang._weak_identity_cache import WeakIdentityCache
 from quadrants.lang.exception import QuadrantsRuntimeTypeError
 from quadrants.lang.kernel_arguments import ArgMetadata
 from quadrants.lang.util import (
+    DataOriented,
     get_member_at_path,
     is_data_oriented,
     is_dataclass_instance,
 )
 
 # Data-oriented attribute layouts are fixed after their first kernel call, like ndarray member paths.
-_dataclass_paths_by_data_oriented_instance: WeakIdentityCache[tuple[tuple[str | int, ...], ...]] = WeakIdentityCache()
+_dataclass_paths_by_data_oriented_instance: WeakIdentityCache[tuple[tuple[str, ...], ...]] = WeakIdentityCache()
 
 
 def _collect_dataclass_paths_in_data_oriented(
-    py_obj: Any,
-    path: tuple[str | int, ...],
-    dataclass_paths: list[tuple[str | int, ...]],
+    data_oriented_obj: DataOriented,
+    path: tuple[str, ...],
+    dataclass_paths: list[tuple[str, ...]],
     active_ids: set[int],
 ) -> None:
-    """From a data-oriented root, walk stored attributes and tuples and append dataclass paths to dataclass_paths.
-
-    Stop each branch at a dataclass (recording its path), any other object, or an active cycle.
-    """
-    if is_dataclass_instance(py_obj):
-        dataclass_paths.append(path)
+    """Record dataclass children of a data-oriented object."""
+    if id(data_oriented_obj) in active_ids:
         return
 
-    if isinstance(py_obj, tuple) and not is_data_oriented(py_obj):
-        for index, child in enumerate(py_obj):
-            _collect_dataclass_paths_in_data_oriented(child, (*path, index), dataclass_paths, active_ids)
-        return
-
-    if not is_data_oriented(py_obj):
-        return
-
-    if id(py_obj) in active_ids:
-        return
-
-    active_ids.add(id(py_obj))
+    active_ids.add(id(data_oriented_obj))
     try:
-        asdict = getattr(py_obj, "_asdict", None) if isinstance(py_obj, tuple) else None
-        members = asdict() if asdict is not None else vars(py_obj)
+        asdict = getattr(data_oriented_obj, "_asdict", None) if isinstance(data_oriented_obj, tuple) else None
+        members = asdict() if asdict is not None else vars(data_oriented_obj)
         for name, child in members.items():
-            if not name.startswith("_qd_"):
+            if name.startswith("_qd_"):
+                continue
+
+            if is_dataclass_instance(child):
+                dataclass_paths.append((*path, name))
+            elif is_data_oriented(child):
                 _collect_dataclass_paths_in_data_oriented(child, (*path, name), dataclass_paths, active_ids)
     finally:
-        active_ids.remove(id(py_obj))
+        active_ids.remove(id(data_oriented_obj))
 
 
-def _cached_collect_dataclass_paths_in_data_oriented(data_oriented_obj: Any) -> tuple[tuple[str | int, ...], ...]:
+def _cached_collect_dataclass_paths_in_data_oriented(data_oriented_obj: DataOriented) -> tuple[tuple[str, ...], ...]:
     """Find outermost dataclass members."""
     cached = _dataclass_paths_by_data_oriented_instance.get(data_oriented_obj)
     if cached is not None:
         return cached
 
-    paths: list[tuple[str | int, ...]] = []
+    paths: list[tuple[str, ...]] = []
     active_ids: set[int] = set()
     _collect_dataclass_paths_in_data_oriented(data_oriented_obj, (), paths, active_ids)
     dataclass_paths = tuple(paths)
     try:
         _dataclass_paths_by_data_oriented_instance[data_oriented_obj] = dataclass_paths
-    except TypeError:
+    except TypeError as error:
         # Named tuples can be data-oriented but cannot be weakly referenced.
-        pass
+        _warnings.warn_uncacheable_weakref(error)
     return dataclass_paths
 
 
-def infer_nested_dataclass_schemas(
-    args: tuple[Any, ...], arg_metas: list[ArgMetadata], template_slots: list[int]
-) -> list[tuple[int, tuple[str | int, ...], type[RuntimeDataclassSchema]]]:
-    """Infer current schemas for dataclasses reached through data-oriented arguments."""
+def collect_dataclass_schemas_in_data_oriented_args(
+    args: tuple[Any, ...],
+    arg_metas: list[ArgMetadata],
+    template_slots: list[int],
+    final_value_mem_spec_sig_by_value_id: FinalValueMemorySpecializationSignatureCache | None = None,
+) -> list[tuple[int, tuple[str, ...], type[RuntimeDataclassSchema]]]:
+    """Collect inferred schemas for dataclasses reached through data-oriented arguments."""
     # Schemas for this launch, paired with argument indices and member paths.
-    launch_arg_schemas: list[tuple[int, tuple[str | int, ...], type[RuntimeDataclassSchema]]] = []
+    outer_dataclass_schemas_in_data_oriented_args: list[tuple[int, tuple[str, ...], type[RuntimeDataclassSchema]]] = []
     for index in template_slots:
-        owner = args[index]
-        if is_dataclass_instance(owner) or not is_data_oriented(owner):
+        py_arg = args[index]
+        if not is_data_oriented(py_arg):
             continue
 
-        for path in _cached_collect_dataclass_paths_in_data_oriented(owner):
-            child = get_member_at_path(owner, path)
-            if not hasattr(type(child), "__dataclass_fields__"):
+        data_oriented_obj = py_arg
+        for path in _cached_collect_dataclass_paths_in_data_oriented(data_oriented_obj):
+            outermost_dataclass = get_member_at_path(data_oriented_obj, path)
+            if not hasattr(type(outermost_dataclass), "__dataclass_fields__"):
                 raise TypeError("A data-oriented dataclass member must remain a dataclass between kernel calls.")
-            schema = cached_infer_dataclass_type(child, ".".join(map(str, (arg_metas[index].name, *path))))
-            launch_arg_schemas.append((index, path, schema))
-    return launch_arg_schemas
+            schema = cached_infer_dataclass_schema(
+                outermost_dataclass,
+                ".".join((arg_metas[index].name, *path)),
+                final_value_mem_spec_sig_by_value_id=final_value_mem_spec_sig_by_value_id,
+            )
+            outer_dataclass_schemas_in_data_oriented_args.append((index, path, schema))
+    return outer_dataclass_schemas_in_data_oriented_args
 
 
-def reject_undiscovered_dataclass_member(
+def reject_dataclass_member_if_not_discovered(
     parent: Any, name: str, py_obj: Any, discovered_members: set[tuple[int, str]]
 ) -> None:
     """Reject compilation-time access to dataclasses missing from argument member discovery.
 
+    This can reject dataclasses reached through:
+    - Properties or other descriptors, including properties returning an already-discovered dataclass.
+    - Class-level attributes on data-oriented classes; discovery walks instance attributes.
+    - Dynamic attributes supplied by __getattr__.
+    - Attributes on a dataclass that are not declared dataclass fields.
+
     Check the attribute, not the returned object's identity: a property can alias a stored dataclass yet require a
     different launch-binding path. This check does not run on already-compiled kernel launches.
     """
+    # FIXME: This function is symptomatic of attribute discovery and binding needing reorganization. Valid accesses
+    # and missing runtime bindings reach the same fallback, making it confusing why this extra check is needed.
+    # FIXME: Dataclass discovery should use the instance's actual runtime fields, not declared fields on its type.
+    # FIXME: Data-oriented binding should work like dataclass binding, rather than using None bindings during discovery.
     if not is_dataclass_instance(py_obj):
         return
 
@@ -116,13 +129,4 @@ def reject_undiscovered_dataclass_member(
             f"Dataclass attribute {type(parent).__name__ + '.' + name!r} was not discovered as a runtime argument member. "
             "Dataclasses returned by properties or added after the first kernel call are unsupported. "
             "Store the dataclass in an ordinary instance attribute before the first kernel call."
-        )
-
-
-def reject_computed_dataclass_alias(py_obj: Any, bound_objects: set[int]) -> None:
-    """Reject computed routes that could borrow an unrelated runtime dataclass binding."""
-    if is_dataclass_instance(py_obj) or id(py_obj) in bound_objects:
-        raise QuadrantsRuntimeTypeError(
-            "Python calls returning runtime dataclasses or their bound containers are unsupported. "
-            "Access the dataclass through its ordinary stored attributes instead."
         )
