@@ -207,7 +207,7 @@ def update_positions(pos: Position) -> None:
         update_position(pos.x, i)
 ```
 
-Do not bypass a frozen dataclass's assignment restrictions with `object.__setattr__` after its first launch: cached type descriptions and launch arguments assume those member bindings remain fixed. `Final`-bearing containers are re-read on each launch.
+Do not bypass a frozen dataclass's assignment restrictions with `object.__setattr__` after its first launch: cached type descriptions and launch arguments assume those member bindings remain fixed. This also applies to containers with `Final` fields; their schemas and specialization results can be reused between launches.
 
 ### Compile-time constant fields: `typing.Final`
 
