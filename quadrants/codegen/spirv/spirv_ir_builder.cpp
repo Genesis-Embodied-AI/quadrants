@@ -733,7 +733,7 @@ Value IRBuilder::buffer_argument(const SType &value_type,
   const auto storage_class = spv::StorageClassStorageBuffer;
 
   SType sarr_type = get_struct_array_type(value_type, 0);
-  for (auto decoration : member_decorations) {
+  for (spv::Decoration decoration : member_decorations) {
     this->decorate(spv::OpMemberDecorate, sarr_type, 0, decoration);
   }
 

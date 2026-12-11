@@ -1,3 +1,5 @@
+#include <functional>
+
 #include "gtest/gtest.h"
 #include "spirv-tools/libspirv.hpp"
 #include "quadrants/codegen/spirv/detail/moltenvk_task_codegen.h"
@@ -17,12 +19,12 @@ TEST(MoltenVKTaskCodegen, CoherenceForGridFencesOnly) {
       if (!barrier.empty()) {
         task.body->insert(std::make_unique<InternalFuncStmt>(barrier, std::vector<Stmt *>{}));
       }
-      auto *payload = task.body->push_back<GlobalTemporaryStmt>(0, PrimitiveType::u32);
-      auto *value = task.body->push_back<ConstStmt>(TypedConstant(uint32_t(7)));
+      Stmt *payload = task.body->push_back<GlobalTemporaryStmt>(0, PrimitiveType::u32);
+      Stmt *value = task.body->push_back<ConstStmt>(TypedConstant(uint32_t(7)));
       task.body->push_back<GlobalStoreStmt>(payload, value);
       // Repeated numeric addresses exercise physical-pointer generation and wrapper reuse through at_buffer().
       for (uint64_t address : {4096u, 4100u}) {
-        auto *ptr = task.body->push_back<ConstStmt>(TypedConstant(address));
+        Stmt *ptr = task.body->push_back<ConstStmt>(TypedConstant(address));
         task.body->push_back<GlobalStoreStmt>(ptr, value);
       }
       CompileConfig config;
@@ -39,8 +41,8 @@ TEST(MoltenVKTaskCodegen, CoherenceForGridFencesOnly) {
       params.ctx_attribs = &context;
       params.qd_kernel_name = "buffer_codegen";
 
-      auto check_module = [&](auto &codegen) {
-        const auto module = codegen.run().spirv_code;
+      std::function<void(TaskCodegen &)> check_module = [&](TaskCodegen &codegen) {
+        const std::vector<uint32_t> module = codegen.run().spirv_code;
         spvtools::SpirvTools tools(SPV_ENV_VULKAN_1_2);
         std::string diagnostics;
         tools.SetMessageConsumer([&](spv_message_level_t, const char *, const spv_position_t &, const char *message) {

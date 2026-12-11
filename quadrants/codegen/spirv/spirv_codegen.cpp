@@ -2370,10 +2370,10 @@ void TaskCodegen::generate_struct_for_kernel(OffloadedStmt *stmt) {
 }
 
 spirv::SType TaskCodegen::get_decorated_buffer_type(spirv::SType elem_type) {
-  auto &wrapper = decorated_buffer_types_[elem_type.id];
+  spirv::SType &wrapper = decorated_buffer_types_[elem_type.id];
   if (!wrapper.id) {
     wrapper = ir_->get_struct_array_type(elem_type, 0);
-    for (auto decoration : buffer_member_decorations_) {
+    for (spv::Decoration decoration : buffer_member_decorations_) {
       ir_->decorate(spv::OpMemberDecorate, wrapper, 0, decoration);
     }
   }
@@ -2390,16 +2390,17 @@ spirv::Value TaskCodegen::at_buffer(const Stmt *ptr, DataType dt) {
   if (ptr_val.stype.dt == PrimitiveType::u64) {
     auto elem_type = ir_->get_primitive_type(dt);
     auto ptr_elem_type = ir_->get_pointer_type(elem_type, spv::StorageClassPhysicalStorageBuffer);
-    auto comp_it = physical_ptr_components_.find(ptr);
+    std::unordered_map<const Stmt *, PhysicalPtrComponents>::iterator comp_it = physical_ptr_components_.find(ptr);
     if (!buffer_member_decorations_.empty()) {
       // A structure member carries the requested decorations while preserving the separate base address and index.
-      const auto wrapper = get_decorated_buffer_type(elem_type);
-      const auto wrapper_ptr = ir_->get_pointer_type(wrapper, spv::StorageClassPhysicalStorageBuffer);
-      const auto base = comp_it != physical_ptr_components_.end() ? comp_it->second.base_ptr : ptr_val;
-      const auto index =
+      const spirv::SType wrapper = get_decorated_buffer_type(elem_type);
+      const spirv::SType wrapper_ptr = ir_->get_pointer_type(wrapper, spv::StorageClassPhysicalStorageBuffer);
+      const spirv::Value base = comp_it != physical_ptr_components_.end() ? comp_it->second.base_ptr : ptr_val;
+      const spirv::Value index =
           comp_it != physical_ptr_components_.end() ? comp_it->second.element_index : ir_->const_i32_zero_;
-      const auto buffer_ptr = ir_->make_value(spv::OpConvertUToPtr, wrapper_ptr, base);
-      auto elem_ptr = ir_->make_value(spv::OpAccessChain, ptr_elem_type, buffer_ptr, ir_->const_i32_zero_, index);
+      const spirv::Value buffer_ptr = ir_->make_value(spv::OpConvertUToPtr, wrapper_ptr, base);
+      spirv::Value elem_ptr =
+          ir_->make_value(spv::OpAccessChain, ptr_elem_type, buffer_ptr, ir_->const_i32_zero_, index);
       elem_ptr.flag = ValueKind::kPhysicalPtr;
       return elem_ptr;
     }
@@ -3394,7 +3395,7 @@ void KernelCodegen::run(QuadrantsKernelAttributes &kernel_attribs,
     {
       cgen = std::make_unique<TaskCodegen>(tp);
     }
-    auto task_res = cgen->run();
+    TaskCodegen::Result task_res = cgen->run();
     const std::string &spirv_dump_basename = task_res.task_attribs.name;
 
     std::filesystem::path ir_dump_dir = params_.compile_config->debug_dump_path;
