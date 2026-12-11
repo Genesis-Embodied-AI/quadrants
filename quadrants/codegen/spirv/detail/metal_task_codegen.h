@@ -4,9 +4,9 @@
 
 namespace quadrants::lang::spirv::detail {
 
-class MoltenVKTaskCodegen : public TaskCodegen {
+class MetalTaskCodegen : public TaskCodegen {
  public:
-  explicit MoltenVKTaskCodegen(const Params &params);
+  explicit MetalTaskCodegen(const Params &params);
 };
 
 }  // namespace quadrants::lang::spirv::detail

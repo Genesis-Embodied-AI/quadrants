@@ -17,7 +17,7 @@
 #include "quadrants/codegen/spirv/kernel_utils.h"
 #include "quadrants/codegen/spirv/spirv_ir_builder.h"
 #include "quadrants/codegen/spirv/detail/spirv_codegen.h"
-#include "quadrants/codegen/spirv/detail/moltenvk_task_codegen.h"
+#include "quadrants/codegen/spirv/detail/metal_task_codegen.h"
 #include "quadrants/codegen/spirv/spirv_shared_array_retyping.h"
 #include "quadrants/ir/analysis.h"
 #include "quadrants/ir/transforms.h"
@@ -3388,8 +3388,8 @@ void KernelCodegen::run(QuadrantsKernelAttributes &kernel_attribs,
 
     std::unique_ptr<TaskCodegen> cgen;
 #ifdef __APPLE__
-    if (tp.arch == Arch::vulkan) {
-      cgen = std::make_unique<MoltenVKTaskCodegen>(tp);
+    if (tp.arch == Arch::metal || tp.arch == Arch::vulkan) {
+      cgen = std::make_unique<MetalTaskCodegen>(tp);
     } else
 #endif
     {
