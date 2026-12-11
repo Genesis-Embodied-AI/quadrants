@@ -104,7 +104,6 @@ is therefore unsafe: the compiler may read the flag once and reuse that value on
 
 ## Performance and portability notes
 
-- **GPU portability.** CUDA, AMDGPU, Vulkan, and Metal with MSL 3.2 provide device-scope memory fences.
 - **Fence cost varies by device and workload.** In tight loops, batch multiple payload writes before the publication fence where the synchronization protocol allows it.
 - **Pair with the right ordering of memory ops.** The fence orders the *calling thread*'s memory ops; readers in other blocks need their own fence (or an atomic load) to refresh their view. The producer-fence + consumer-fence pattern is the canonical idiom.
 - **Not a substitute for atomics on contended locations.** A fence orders writes but does not serialize them. If multiple blocks write to the same location, you need an atomic regardless of how the fence is placed.
