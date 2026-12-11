@@ -170,7 +170,7 @@ while qd.volatile_load(flags[prev]) == STATE_INVALID:
 
 The two older workarounds remain correct but pay a perf tax over the volatile load:
 
-- `qd.simt.grid.mem_fence()` inside the loop body - adds a device-scope fence on every iteration. A fence does not replace atomic flag accesses in the [publication protocol](#publishing-other-data). See [grid fences](grid.md) for the guarantees and scheduling requirements.
+- `qd.simt.grid.mem_fence()` inside the loop body - adds a device-scope fence on every iteration. A fence does not replace atomic flag accesses in the [publication protocol](#publishing-other-data). Metal orders non-atomic payload accesses too.
 - `qd.atomic_or(flags[prev], 0)` — forces a memory round-trip via an atomic RMW. Pays for the read-modify-write hardware path even though we only want to read; contention with concurrent stores is worse than a plain volatile load.
 
 `qd.volatile_load` works on every backend uniformly, has no contention overhead, and matches what CUDA / OpenCL programmers reach for in the same situation.
@@ -204,12 +204,12 @@ Explicit atomic calls guarantee **SC on CPU and relaxed ordering on all GPUs**. 
 
 ### Publishing other data
 
-To publish a payload on a GPU backend with device-scope fence support:
+On CUDA, AMDGPU, Vulkan, and Metal:
 
 - **Producer:** write the payload, fence, then update the atomic flag.
 - **Consumer:** observe the flag atomically, fence, then read the payload.
 
-Use `qd.simt.block.mem_fence()` for shared memory within a block or `qd.simt.grid.mem_fence()` across blocks. Initialize the flag before the launch and keep the payload available until consumers finish. See [grid fences](grid.md) for scheduling limitations and custom driver requirements.
+Use `qd.simt.block.mem_fence()` within a block or `qd.simt.grid.mem_fence()` across blocks. CPU atomics guarantee SC ordering; the SIMT fence functions are GPU-only.
 
 ## Under the hood (advanced)
 
