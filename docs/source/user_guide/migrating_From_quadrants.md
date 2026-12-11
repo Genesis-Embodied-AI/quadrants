@@ -20,7 +20,3 @@ def sum_values(values: qd.types.ndarray(), total: qd.types.ndarray()):
 Autodiff accumulation into fields and ndarrays also needs explicit `qd.atomic_add` or `qd.atomic_sub`, even when each parallel iteration owns a separate element. Ordinary augmented assignment introduces a read followed by a write instead of the accumulation operation expected by autodiff.
 
 Specialized augmented-assignment APIs, such as sparse-matrix triplet insertion and tile outer-product subtraction, retain their own semantics. See [atomic operations](atomics.md) for the explicit atomic API.
-
-## `qd.volatile_load` has been removed
-
-The `qd.volatile_load` API has been removed. Ordinary indexing, such as `values[i]`, remains available but does not preserve volatile access semantics. There is no drop-in replacement.
