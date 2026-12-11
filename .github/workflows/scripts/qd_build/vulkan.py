@@ -7,8 +7,10 @@ import subprocess
 
 # -- third party --
 # -- own --
+from .cmake import cmake_args
 from .dep import download_dep
 from .misc import banner, get_cache_home, path_prepend
+from .moltenvk import build_moltenvk
 
 VULKAN_VERSION = "1.4.321.1"
 
@@ -71,11 +73,8 @@ def setup_vulkan():
             path_prepend("PATH", sdk / "bin")
             path_prepend("DYLD_LIBRARY_PATH", sdk / "lib")
             os.environ["VK_LAYER_PATH"] = str(sdk / "share" / "vulkan" / "explicit_layer.d")
-            # LunarG's macOS SDK installer drops `libMoltenVK.dylib` flat inside `macOS/lib/` alongside
-            # the desktop loader - no `MoltenVK/` subtree, no xcframework of dylibs (only `.a` statics in
-            # the xcframework). `MOLTENVK_DIR` points at the directory that actually contains the dylib
-            # so `find_file` in `quadrants/rhi/CMakeLists.txt` can locate it without path guessing.
-            os.environ["MOLTENVK_DIR"] = str(sdk / "lib")
+            if cmake_args.get_effective("QD_WITH_VULKAN") and not os.environ.get("MOLTENVK_DIR"):
+                os.environ["MOLTENVK_DIR"] = str(build_moltenvk())
         case ("Windows", "AMD64"):
             url = f"https://sdk.lunarg.com/sdk/download/{VULKAN_VERSION}/windows/vulkansdk-windows-X64-{VULKAN_VERSION}.exe"
             prefix = get_cache_home() / f"vulkan-{VULKAN_VERSION}"
