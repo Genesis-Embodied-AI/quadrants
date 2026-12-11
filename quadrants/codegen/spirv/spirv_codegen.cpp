@@ -144,7 +144,6 @@ TaskCodegen::Result TaskCodegen::run() {
   ir_->init_header();
   kernel_function_ = ir_->new_function();  // void main();
   ir_->debug_name(spv::OpName, kernel_function_, "main");
-
   scan_shared_atomic_allocs(task_ir_->body.get(), shared_float_allocas_with_atomic_rmw_);
 
   // Run the shared static-adstack analysis over the task body. Returns the LCA of every f32 push/load-top site, the set
@@ -2396,36 +2395,45 @@ spirv::Value TaskCodegen::at_buffer(const Stmt *ptr, DataType dt) {
 
   if (ptr_val.stype.dt == PrimitiveType::u64) {
     auto elem_type = ir_->get_primitive_type(dt);
-    const auto comp_it = physical_ptr_components_.find(ptr);
-    const auto *components = comp_it != physical_ptr_components_.end() ? &comp_it->second : nullptr;
-    const auto ptr_elem_type = ir_->get_pointer_type(elem_type, spv::StorageClassPhysicalStorageBuffer);
+    auto ptr_elem_type = ir_->get_pointer_type(elem_type, spv::StorageClassPhysicalStorageBuffer);
+    auto comp_it = physical_ptr_components_.find(ptr);
     const auto member_decorations = get_buffer_member_decorations();
     if (!member_decorations.empty()) {
       // A structure member carries the requested decorations while preserving the separate base address and index.
       const auto wrapper = get_decorated_buffer_type(*ir_, elem_type, member_decorations);
       const auto wrapper_ptr = ir_->get_pointer_type(wrapper, spv::StorageClassPhysicalStorageBuffer);
-      const auto base = components ? components->base_ptr : ptr_val;
-      const auto index = components ? components->element_index : ir_->const_i32_zero_;
+      const auto base = comp_it != physical_ptr_components_.end() ? comp_it->second.base_ptr : ptr_val;
+      const auto index =
+          comp_it != physical_ptr_components_.end() ? comp_it->second.element_index : ir_->const_i32_zero_;
       const auto buffer_ptr = ir_->make_value(spv::OpConvertUToPtr, wrapper_ptr, base);
       auto elem_ptr = ir_->make_value(spv::OpAccessChain, ptr_elem_type, buffer_ptr, ir_->const_i32_zero_, index);
       elem_ptr.flag = ValueKind::kPhysicalPtr;
       return elem_ptr;
     }
 
-    // Keep the base address separate from the element index to avoid Metal compiler bugs with per-element casts.
-    if (components) {
-      auto base_ptr = ir_->make_value(spv::OpConvertUToPtr, ptr_elem_type, components->base_ptr);
-      auto elem_ptr = ir_->make_value(spv::OpPtrAccessChain, ptr_elem_type, base_ptr, components->element_index);
+    // Prefer base-pointer + OpPtrAccessChain when we have decomposed
+    // components.  This makes SPIRV-Cross emit  base[index]  instead of
+    // per-element  reinterpret_cast<device T*>(ulong_expr)  which
+    // triggers a Metal shader compiler miscompilation bug when the stored
+    // value is loop-invariant.
+    if (comp_it != physical_ptr_components_.end()) {
+      auto &comp = comp_it->second;
+      spirv::Value base_ptr = ir_->make_value(spv::OpConvertUToPtr, ptr_elem_type, comp.base_ptr);
+      spirv::Value elem_ptr = ir_->make_value(spv::OpPtrAccessChain, ptr_elem_type, base_ptr, comp.element_index);
       elem_ptr.flag = ValueKind::kPhysicalPtr;
       return elem_ptr;
     }
 
-    // A single-member wrapper gives SPIRV-Cross an addressable expression for atomic operations.
+    // Fallback: wrap in a single-member struct so that OpAccessChain
+    // produces an lvalue.  SPIRV-Cross emits &expr for atomic operations;
+    // without this wrapper the bare OpConvertUToPtr rvalue produces
+    // invalid MSL on Metal.
     std::vector<std::tuple<spirv::SType, std::string, size_t>> members = {{elem_type, "_m0", 0}};
-    auto wrapper = ir_->create_struct_type(members);
-    auto wrapper_ptr = ir_->get_pointer_type(wrapper, spv::StorageClassPhysicalStorageBuffer);
-    auto struct_ptr = ir_->make_value(spv::OpConvertUToPtr, wrapper_ptr, ptr_val);
-    auto elem_ptr = ir_->make_value(spv::OpAccessChain, ptr_elem_type, struct_ptr, ir_->const_i32_zero_);
+    auto wrapper_struct = ir_->create_struct_type(members);
+    auto ptr_struct_type = ir_->get_pointer_type(wrapper_struct, spv::StorageClassPhysicalStorageBuffer);
+    spirv::Value struct_ptr = ir_->make_value(spv::OpConvertUToPtr, ptr_struct_type, ptr_val);
+
+    spirv::Value elem_ptr = ir_->make_value(spv::OpAccessChain, ptr_elem_type, struct_ptr, ir_->const_i32_zero_);
     elem_ptr.flag = ValueKind::kPhysicalPtr;
     return elem_ptr;
   }

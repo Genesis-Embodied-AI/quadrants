@@ -222,7 +222,6 @@ class TaskCodegen : public IRVisitor {
     spirv::Value base_ptr;
     spirv::Value element_index;
   };
-
   std::unordered_map<const Stmt *, PhysicalPtrComponents> physical_ptr_components_;
 
   // Member decorations are fixed per task, so decorated wrapper types can be reused by element type.
