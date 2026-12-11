@@ -13,12 +13,17 @@ MetalTaskCodegen::MetalTaskCodegen(const Params &params) : TaskCodegen(params) {
           return call && call->func_name == "gridMemoryBarrier";
         });
     if (!grid_memory_barriers.empty()) {
-      // Sharing a payload between threadgroups needs both this decoration and device-scope fences.
-      // This decoration becomes Metal's coherent(device), so a properly synchronized reader in another threadgroup
-      // can observe the writer's payload. Without it, Metal only guarantees this within the writer's threadgroup.
-      // The fences establish the ordering: write the payload before setting the atomic ready flag, and read the
-      // payload after observing that flag atomically. This decoration alone does not establish that ordering;
-      // fences alone do not extend the visibility guarantee to other threadgroups.
+      // Sharing a payload between threadgroups needs BOTH this decoration and device-scope fences:
+      //
+      // - Coherent becomes Metal's coherent(device). With proper synchronization, a reader in another threadgroup
+      //   can observe the writer's payload. Without it, Metal only guarantees this within the writer's threadgroup.
+      //
+      // - Fences order the payload accesses around the atomic ready flag:
+      //     Producer: write payload -> fence -> set flag atomically.
+      //     Consumer: observe flag atomically -> fence -> read payload.
+      //
+      // The decoration alone does not establish that ordering. Fences alone do not extend the visibility guarantee
+      // to other threadgroups.
       buffer_member_decorations_.push_back(spv::DecorationCoherent);
     }
   }
