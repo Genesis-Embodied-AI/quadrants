@@ -1513,45 +1513,40 @@ def atomic_cas(x, expected, desired):
 
 
 def volatile_load(target):
-    """Read `target` with volatile semantics: the compiler is forbidden from caching, hoisting, or merging the
-    load with prior reads of the same address.  Required for spin-wait patterns where another thread or block
-    writes the cell and the reader must observe the update on every iteration.
+    """Read `target` with volatile semantics, preserving the read instead of reusing an earlier value or moving
+    it out of a loop. This is not an atomic load and does not synchronize threads or order accesses to other data.
+    It does not guarantee that hardware caches are bypassed or that another thread's latest write is observed.
 
-    Without this primitive, a loop like ::
+    For GPU producer-consumer communication, use atomic flag accesses and matching fences: write the payload,
+    fence, then publish the ready flag atomically. The consumer polls the flag atomically, fences after observing
+    readiness, and then reads the payload. Neither a relaxed atomic flag update nor a volatile load replaces either
+    fence. A fence after a volatile read does not make that read a portable substitute for atomic flag polling.
+    On Vulkan on macOS, use separate kernel launches because its device-scope fence behavior is not verified.
+    See the user guide's "Publishing other data" section in `atomics` and "Progress and deadlock" in `grid`.
 
-        while flags[prev] == STATE_INVALID:
-            pass
+    Implementation details:
 
-    is undefined: the compiler may hoist the `flags[prev]` load out of the loop and the spin becomes infinite.
-    The portable workarounds (`grid.mem_fence()` inside the loop, or `atomic_add(flags[prev], 0)`) are both
-    correct but pay an order-of-magnitude perf tax over a real volatile read.
-
-    Codegen on every backend:
-
-    * CUDA / AMDGPU: LLVM `load volatile`, lowered to `ld.volatile.global` (PTX) /  unhoistable `global_load_*`
-      (AMDGPU).
-    * Vulkan / Metal: SPIR-V `OpLoad` with the `Volatile` `MemoryAccess` mask, propagated through SPIRV-Cross to
-      a re-read on every use in the generated MSL / GLSL.
+    * CUDA / AMDGPU: LLVM `load volatile` preserves the read against compiler elimination and reuse.
+    * Vulkan / Metal: SPIR-V `OpLoad` with the `Volatile` memory-access flag; SPIRV-Cross preserves the loaded value
+      rather than forwarding the load expression into multiple reads at its use sites.
 
     Args:
-        target: a global lvalue (field / ndarray subscript).  Function-scope local arrays are rejected -- a
-            local cannot be observed by another thread, so a volatile load there would be meaningless.
+        target: a writable global memory location (field or ndarray element). Function-scope local arrays and
+            bit-packed / quantized fields are rejected.
 
     Returns:
-        The freshly-read value of `target`, with the same dtype an ordinary read would produce.
+        The value read from `target`, with the same dtype an ordinary read would produce.
 
     Example::
 
         >>> @qd.kernel
-        >>> def lookback_scan(...):
-        >>>     # block-level decoupled-look-back scan: spin until the predecessor publishes its aggregate
-        >>>     while qd.volatile_load(flags[prev]) == STATE_INVALID:
-        >>>         pass
-        >>>     prev_agg = qd.volatile_load(aggregates[prev])
+        >>> def read_value() -> qd.i32:
+        >>>     return qd.volatile_load(values[0])
 
     See also:
-        `qd.atomic_*` for the read-modify-write side; `qd.simt.grid.mem_fence` for the heavyweight
-        device-scope fence that was the only correct (but slow) workaround before this primitive existed.
+        `qd.atomic_or` for integer atomic flag polling, `qd.atomic_exchange` for publishing a ready flag, and
+        `qd.simt.grid.mem_fence` for device-scope memory ordering. In-kernel waiting also requires that the producer
+        can run while the consumer waits; otherwise use separate producer and consumer kernel launches.
     """
     if isinstance(target, Field):
         raise QuadrantsSyntaxError(
