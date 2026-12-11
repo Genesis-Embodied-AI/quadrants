@@ -4,7 +4,7 @@ Atomic read-modify-write operations on a single memory location. Atomics guarant
 
 Augmented assignments (`+=`, `-=`, `&=`, `|=`, `^=`) are non-atomic. Use the explicit functions below for concurrent updates, including reductions across parallel loop iterations. See the [migration guide](migrating_From_quadrants.md#augmented-assignments-are-non-atomic).
 
-For communication between threads or blocks, follow [publishing other data](#publishing-other-data). The separate [`qd.volatile_load(target)`](#qdvolatile_loadtarget) primitive controls compiler optimizations; it does not provide atomic synchronization.
+For communication between threads or blocks, follow [publishing other data](#publishing-other-data).
 
 ## What's available
 
