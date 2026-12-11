@@ -23,10 +23,4 @@ Specialized augmented-assignment APIs, such as sparse-matrix triplet insertion a
 
 ## `qd.volatile_load` has been removed
 
-The public `qd.volatile_load` API has been removed. It prevented certain compiler optimizations but did not provide portable cross-thread synchronization.
-
-For ordinary reads that do not race with another thread's writes, replace `qd.volatile_load(values[i])` with `values[i]`.
-
-For GPU producer-consumer communication, do not replace a polling load with a plain read. Use atomic accesses to an integer readiness flag and matching fences: the producer writes the payload, fences, then publishes the flag atomically; the consumer polls atomically, fences after observing readiness, then reads the payload. For example, use `qd.atomic_exchange(flag, READY)` to publish and `qd.atomic_or(flag, 0)` to poll. See the [complete publication protocol](atomics.md#publishing-other-data) and its [scheduling restrictions](grid.md#progress-and-deadlock). Separate producer and consumer kernel launches are an alternative when in-kernel waiting cannot be made safe.
-
-There is no general replacement API for volatile access to external devices or other side-effecting memory. Such uses require a separately supported interface; neither a plain load nor an atomic flag operation is a drop-in substitute.
+The `qd.volatile_load` API has been removed. Ordinary indexing, such as `values[i]`, remains available but does not preserve volatile access semantics. There is no drop-in replacement.

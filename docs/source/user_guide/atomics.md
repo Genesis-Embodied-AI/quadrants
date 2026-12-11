@@ -4,8 +4,6 @@ Atomic read-modify-write operations on a single memory location. Atomics guarant
 
 Augmented assignments (`+=`, `-=`, `&=`, `|=`, `^=`) are non-atomic. Use the explicit functions below for concurrent updates, including reductions across parallel loop iterations. See the [migration guide](migrating_From_quadrants.md#augmented-assignments-are-non-atomic).
 
-For communication between threads or blocks, follow [publishing other data](#publishing-other-data).
-
 ## What's available
 
 Vulkan and Metal use SPIR-V, an intermediate shader format; the support table groups these backends together.
@@ -140,7 +138,7 @@ Currently restricted to integer dtypes (`i32` / `u32` / `i64` / `u64`); float CA
 ## Performance and portability notes
 
 - **Atomic contention is the silent killer of throughput.** The cost of `qd.atomic_add(counter, 1)` from every thread is dominated by serialization at the location, not by the per-thread arithmetic. If many threads hit the same slot, prefer a two-stage scheme: per-warp / per-block reduction first ([`qd.simt.block.reduce`](block.md) or [`qd.simt.subgroup.reduce_add`](subgroup.md#reductions-and-scans)), then a single atomic per warp / block.
-- **Pair GPU atomics with the right fence scope.** A GPU atomic alone does not guarantee visibility of other data. Fence before the producer publishes through the atomic and after the consumer observes it, before reading the data. Use `qd.simt.block.mem_fence()` within a block or `qd.simt.grid.mem_fence()` across blocks. See [publishing other data](#publishing-other-data) for the complete protocol and platform restrictions.
+- **Pair GPU atomics with the right fence scope.** A GPU atomic alone does not guarantee visibility of other data. Fence before the producer publishes through the atomic and after the consumer observes it, before reading the data. Use `qd.simt.block.mem_fence()` within a block or `qd.simt.grid.mem_fence()` across blocks. See [publishing other data](#publishing-other-data) for Metal restrictions.
 - **`f64` atomics fall off the fast path** on most backends; if you only need monotonic accumulation, consider Kahan summation (tracking a correction for floating-point rounding error) in registers and a single atomic-add at the end of the block.
 - **`atomic_mul` is generally a CAS loop** under the hood; don't put it on the hot path.
 
@@ -162,16 +160,10 @@ Explicit atomic calls guarantee **SC on CPU and relaxed ordering on all GPUs**. 
 
 On CUDA, AMDGPU, Vulkan on Linux/Windows, and Metal:
 
-- **Producer:** write the payload, fence, then publish the ready flag with an atomic operation such as `qd.atomic_exchange(flag, READY)`.
-- **Consumer:** poll the flag atomically, for example with `qd.atomic_or(flag, 0)` on an integer flag. After observing `READY`, fence, then read the payload.
+- **Producer:** write the payload, fence, then update the atomic flag.
+- **Consumer:** observe the flag atomically, fence, then read the payload.
 
-GPU atomics use relaxed ordering: the atomic flag update does not replace the producer fence, and the atomic flag read does not replace the consumer fence. `qd.atomic_or(flag, 0)` is a read-modify-write operation that leaves the flag's numeric value unchanged; it is not a dedicated atomic-load primitive.
-
-Use [`qd.simt.block.mem_fence()`](block.md#blockmem_fence) when both sides are in one block or [`qd.simt.grid.mem_fence()`](grid.md) across blocks. Initialize the flag to a non-ready value before launching the communicating threads. Use atomic accesses for all concurrent reads and writes of that flag. Publish only after the payload is complete, and do not overwrite or reuse it until all consumers have finished; reuse needs an additional coordination protocol. The payload itself can use ordinary reads and writes under these conditions, including on Metal.
-
-Memory ordering does not guarantee that the producer will get a chance to run. Waiting blocks can occupy the GPU resources needed by producers that have not started. See [progress restrictions](grid.md#progress-and-deadlock) before using an in-kernel polling loop; separate producer and consumer kernel launches avoid that scheduling dependency.
-
-Vulkan on macOS uses [MoltenVK, a Vulkan-to-Metal translation layer](supported_systems.md#backend--os-matrix); use separate kernel launches on that path until its device-scope fence behavior is verified. CPU atomics guarantee SC ordering; the SIMT fence functions above are GPU-only.
+Use `qd.simt.block.mem_fence()` within a block or `qd.simt.grid.mem_fence()` across blocks. CPU atomics guarantee SC ordering; the SIMT fence functions are GPU-only.
 
 ## Under the hood (advanced)
 
