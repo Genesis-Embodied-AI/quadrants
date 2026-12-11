@@ -450,7 +450,7 @@ namespace {
 // from the (kernel_name, task_id_in_kernel) pair. We need a deterministic hash because the id is baked as an immediate
 // into LLVM IR / SPIR-V at codegen time and read back by the host on overflow: `std::hash<std::string>` is
 // implementation-defined and not stable across stdlib versions, so we cannot rely on it producing the same id at
-// codegen time and at offline-cache-reload-driven runtime registration.
+// codegen time and at IR-keyed cache-reload-driven runtime registration.
 inline uint32_t fnv1a32_for_registry(const std::string &kernel_name, int task_id_in_kernel) {
   constexpr uint64_t kFnvOffsetBasis = 0xcbf29ce484222325ULL;
   constexpr uint64_t kFnvPrime = 0x100000001b3ULL;
@@ -505,7 +505,7 @@ uint32_t AdStackCache::register_adstack_sizing_info(const void *identity_key,
     adstack_sizing_info_id_by_ptr_.erase(it);
   }
   // Content-stable hash. Same (kernel_name, task_id_in_kernel) yields the same id across `Program` lifetimes,
-  // re-compiles, and offline-cache reloads. The codegen-emitted overflow `cmpxchg(0, registry_id)` writes this same
+  // re-compiles, and IR-keyed cache reloads. The codegen-emitted overflow `cmpxchg(0, registry_id)` writes this same
   // value, so the host lookup of the cmpxchg slot resolves the offending kernel + task without a pre-launch `register`
   // call from the runtime.
   uint32_t id = fnv1a32_for_registry(kernel_name, task_id_in_kernel);
@@ -580,12 +580,12 @@ void AdStackCache::ensure_runtime_registry_ids_for_max_reducer(std::vector<Offlo
     // identity_key, kernel_name, task_id_in_kernel)` variant and call it here, so the gate only short-circuits when
     // the live entry's `(kernel_name, task_id_in_kernel)` matches. Cheap (string compare + int compare) and
     // preserves the FPS-sensitive fast path. Not pinned by any existing test - the cache-reload + pointer-recycling
-    // combo is rare; `test_max_reducer_registry_seeded_on_offline_cache_reload` covers reload but does not force a
+    // combo is rare; `test_max_reducer_registry_seeded_on_ir_keyed_cache_reload` covers reload but does not force a
     // recycled address.
     if (is_adstack_sizing_info_registered(static_cast<const void *>(&ad_stack))) {
       continue;
     }
-    // After offline-cache load, `ad_stack.registry_id` carries the codegen-baked content-stable hash (now serialised),
+    // After IR-keyed cache load, `ad_stack.registry_id` carries the codegen-baked content-stable hash (now serialised),
     // which already matches the immediate baked into the LLVM IR's overflow `cmpxchg`. The dispatcher and the
     // metadata-publish substitution helper read `registry_id` directly off the ad_stack, so they work without us
     // touching the `Program`-level registry. We still re-populate that registry here on the FIRST launch so the

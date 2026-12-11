@@ -1,8 +1,6 @@
 import importlib
-import os
 import pathlib
 import shutil
-import subprocess
 import sys
 from enum import IntEnum
 from typing import Callable
@@ -16,10 +14,8 @@ from quadrants.lang._fast_caching import function_hasher, src_hasher
 from quadrants.lang._wrap_inspect import get_source_info_and_src
 
 from tests.helpers import test_utils
+from tests.helpers.fastcache import run_in_fresh_process
 from tests.helpers.runtime import qd_init_same_arch
-
-TEST_RAN = "test ran"
-RET_SUCCESS = 42
 
 
 @pytest.mark.parametrize(
@@ -127,11 +123,11 @@ def test_src_hasher_validate_hashed_function_infos(monkeypatch, tmp_path: pathli
 def test_src_hasher_store_validate(monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path, temporary_module) -> None:
     test_files_path = pathlib.Path("tests/python/quadrants/lang/fast_caching/test_files")
 
-    offline_cache_path = tmp_path / "cache"
+    ir_keyed_cache_path = tmp_path / "cache"
     temp_import_path = tmp_path / "temp_import"
     temp_import_path.mkdir(exist_ok=True)
 
-    qd_init_same_arch(offline_cache_file_path=str(offline_cache_path))
+    qd_init_same_arch(offline_cache_file_path=str(ir_keyed_cache_path))
 
     monkeypatch.syspath_prepend(temp_import_path)
 
@@ -208,11 +204,11 @@ def test_src_hasher_store_validate_round_trips_schema_v3_metadata(
     debug functional regression in a fast-cached checkpoint / graph_do_while kernel."""
     test_files_path = pathlib.Path("tests/python/quadrants/lang/fast_caching/test_files")
 
-    offline_cache_path = tmp_path / "cache"
+    ir_keyed_cache_path = tmp_path / "cache"
     temp_import_path = tmp_path / "temp_import"
     temp_import_path.mkdir(exist_ok=True)
 
-    qd_init_same_arch(offline_cache_file_path=str(offline_cache_path))
+    qd_init_same_arch(offline_cache_file_path=str(ir_keyed_cache_path))
 
     monkeypatch.syspath_prepend(temp_import_path)
     shutil.copy2(test_files_path / "child_diff_base.py", temp_import_path / "child_diff_schema_v3.py")
@@ -264,10 +260,10 @@ def test_src_hasher_intenum_qualname_round_trip(
     load. This test covers both the store-side derivation (mixed IntEnum / plain int / None) and the load-side
     resolution (verifies identity is preserved, not just int equality)."""
     test_files_path = pathlib.Path("tests/python/quadrants/lang/fast_caching/test_files")
-    offline_cache_path = tmp_path / "cache"
+    ir_keyed_cache_path = tmp_path / "cache"
     temp_import_path = tmp_path / "temp_import"
     temp_import_path.mkdir(exist_ok=True)
-    qd_init_same_arch(offline_cache_file_path=str(offline_cache_path))
+    qd_init_same_arch(offline_cache_file_path=str(ir_keyed_cache_path))
     monkeypatch.syspath_prepend(temp_import_path)
     shutil.copy2(test_files_path / "child_diff_base.py", temp_import_path / "child_diff_v4_intenum.py")
     mod = temporary_module("child_diff_v4_intenum")
@@ -375,22 +371,18 @@ class VaryKernelFuncKernelArgs(pydantic.BaseModel):
     module_name: str
 
 
-def src_hasher_vary_kernel_func_child(args: list[str]) -> None:
-    args_obj: VaryKernelFuncKernelArgs = VaryKernelFuncKernelArgs.model_validate_json(args[0])
+def src_hasher_vary_kernel_func_child(args: VaryKernelFuncKernelArgs) -> None:
     qd.init(
-        arch=getattr(qd, args_obj.arch),
+        arch=getattr(qd, args.arch),
         offline_cache=True,
-        offline_cache_file_path=args_obj.offline_cache_file_path,
-        src_ll_cache=True,
+        offline_cache_file_path=args.offline_cache_file_path,
+        src_keyed_cache=True,
     )
-    sys.path.append(args_obj.module_file_path)
-    mod = importlib.import_module(args_obj.module_name)
+    sys.path.append(args.module_file_path)
+    mod = importlib.import_module(args.module_name)
     info, _src = _wrap_inspect.get_source_info_and_src(mod.f1.fn)
     cache_key = src_hasher.make_source_config_key(info)
     print(f"CACHE_KEY={cache_key}")
-
-    print(TEST_RAN)
-    sys.exit(RET_SUCCESS)
 
 
 # Should be enough to run these on cpu I think, and anything involving
@@ -398,17 +390,17 @@ def src_hasher_vary_kernel_func_child(args: list[str]) -> None:
 @test_utils.test(arch=qd.cpu)
 @pytest.mark.skipif(sys.platform.startswith("win"), reason="Windows stderr not working with capfd")
 def test_src_hasher_vary_kernel_func(tmp_path: pathlib.Path) -> None:
+    """Check that identical function sources share a cache key and changed sources have different keys."""
     test_files_path = pathlib.Path("tests/python/quadrants/lang/fast_caching/test_files")
 
     assert qd.lang is not None
     arch = qd.lang.impl.current_cfg().arch.name
-    env = dict(os.environ)
-    env["PYTHONPATH"] = "."
 
     module_file_path = tmp_path / "module"
     module_file_path.mkdir()
 
-    def get_cache_key(name: str) -> str | None:
+    keys = []
+    for name in ("f1_base", "f1_same", "f1_diff"):
         target_mod = "target"
         shutil.copy(test_files_path / f"{name}.py", module_file_path / f"{target_mod}.py")
         args_obj = VaryKernelFuncKernelArgs(
@@ -417,40 +409,17 @@ def test_src_hasher_vary_kernel_func(tmp_path: pathlib.Path) -> None:
             module_file_path=str(module_file_path),
             module_name=target_mod,
         )
-        args_json = VaryKernelFuncKernelArgs.model_dump_json(args_obj)
-        cmd_line = [sys.executable, __file__, src_hasher_vary_kernel_func_child.__name__, args_json]
-        print("cmd_line", " ".join(cmd_line))
-        proc = subprocess.run(
-            cmd_line,
-            capture_output=True,
-            text=True,
-            env=env,
-        )
-        if proc.returncode != RET_SUCCESS:
-            print(" ".join(cmd_line))
-            print(proc.stdout)  # needs to do this to see error messages
-            print("-" * 100)
-            print(proc.stderr)
-        assert TEST_RAN in proc.stdout
-        assert proc.returncode == RET_SUCCESS
+        stdout = run_in_fresh_process(src_hasher_vary_kernel_func_child, args_obj)
         cache_key = None
-        for line in proc.stdout.split("\n"):
-            print("line", line)
+        for line in stdout.splitlines():
             if line.startswith("CACHE_KEY="):
                 cache_key = line.strip().partition("=")[2]
         assert cache_key
-        return cache_key
+        keys.append(cache_key)
 
-    key_base = get_cache_key("f1_base")
-    key_same = get_cache_key("f1_same")
-    key_diff = get_cache_key("f1_diff")
+    key_base, key_same, key_diff = keys
 
     assert key_base is not None
     assert key_base != ""
     assert key_base == key_same
     assert key_base != key_diff
-
-
-# The following lines are critical for subprocess-using tests to work.
-if __name__ == "__main__":
-    globals()[sys.argv[1]](sys.argv[2:])

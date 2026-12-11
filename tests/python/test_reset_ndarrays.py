@@ -199,8 +199,12 @@ def test_legacy_kernel_metadata_warns_and_forwards() -> None:
 
     kernel = noop._primal
     for name, expected in (
+        ("compiled_kernel_data_by_key", kernel._compiled_kernel_data_by_key),
+        ("launch_context_buffer_cache", kernel._launch_context_buffer_cache),
+        ("current_launch", kernel._current_launch),
+        ("src_ll_cache_observations", kernel.src_keyed_cache_observations),
         ("materialized_kernels", kernel._materialized_kernels),
-        ("arg_metas", kernel._arg_metas),
+        ("arg_metas", kernel._declared_arg_metas),
         ("template_slot_locations", kernel._declared_template_slot_locations),
         ("mapper", kernel._mapper),
         ("used_py_dataclass_parameters_by_key_enforcing", kernel._used_py_dataclass_parameters_by_key_enforcing),
@@ -208,7 +212,7 @@ def test_legacy_kernel_metadata_warns_and_forwards() -> None:
         with pytest.warns(DeprecationWarning, match=rf"Kernel\.{name} is deprecated"):
             assert getattr(kernel, name) is expected
 
-    replacement_mapper = type(kernel._mapper)(kernel._arg_metas, kernel._declared_template_slot_locations)
+    replacement_mapper = type(kernel._mapper)(kernel._declared_arg_metas, kernel._declared_template_slot_locations)
     with pytest.warns(DeprecationWarning, match=r"Kernel\.mapper is deprecated"):
         kernel.mapper = replacement_mapper
     assert kernel._mapper is replacement_mapper

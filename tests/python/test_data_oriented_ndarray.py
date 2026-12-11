@@ -444,7 +444,7 @@ def test_data_oriented_field_disables_fastcache_but_runs(tmp_path, monkeypatch):
             s.f[i] = i + 7
 
     run(state)
-    obs = run._primal.src_ll_cache_observations
+    obs = run._primal.src_keyed_cache_observations
     assert obs.cache_key_generated is False, "field child should disable fastcache key generation"
     np.testing.assert_array_equal(state.f.to_numpy(), np.arange(4) + 7)
 
@@ -467,7 +467,7 @@ def test_data_oriented_ndarray_fastcache_eligible():
             s.x[i] = i * 2
 
     run(state)
-    obs = run._primal.src_ll_cache_observations
+    obs = run._primal.src_keyed_cache_observations
     np.testing.assert_array_equal(x.to_numpy(), np.arange(N) * 2)
     assert obs.cache_key_generated, "cache key should be generated for data_oriented + ndarray"
 
@@ -1080,7 +1080,7 @@ def test_data_oriented_kernel_unused_opaque_member_does_not_affect_cache(tmp_pat
     run(b)
     assert captured[-2] is not None, "first instance should load from disk"
     assert captured[-1] is not None, "second instance (different uuid) should ALSO load from disk"
-    assert run._primal.src_ll_cache_observations.cache_loaded
+    assert run._primal.src_keyed_cache_observations.cache_loaded
 
 
 @test_utils.test(arch=qd.cpu)
@@ -1117,7 +1117,7 @@ def test_data_oriented_kernel_read_opaque_member_fails_fastcache(tmp_path, capfd
     _out, err = capfd.readouterr()
     np.testing.assert_array_equal(x.to_numpy(), np.arange(4) * 3)
 
-    obs = run._primal.src_ll_cache_observations
+    obs = run._primal.src_keyed_cache_observations
     assert obs.cache_key_generated is False, "unrecognised type at kernel-read path must disable fastcache"
     assert "[FASTCACHE][UNKNOWN_TYPE]" in err
     assert CustomConfig.__name__ in err

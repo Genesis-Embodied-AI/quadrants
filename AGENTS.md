@@ -2,6 +2,14 @@
 
 Instructions for AI coding agents and AI code-review agents working in this repository.
 
+## Code style
+
+- Wrap lines at 120 columns. Do not wrap lines in `.md` files.
+- Add a blank line after a `return` statement or a statement that raises an exception.
+- Add parameter and return type annotations to all function and method declarations.
+- Do not use double backticks. Single backticks are allowed.
+- Use only ASCII characters.
+
 ## Follow the pull request template
 
 Before creating or updating a pull request, read `.github/pull_request_template.md` and follow its instructions for the title and description. Before submitting, compare the final title and body against the template. Apply this even when using CLI commands or APIs.
@@ -11,7 +19,7 @@ Before creating or updating a pull request, read `.github/pull_request_template.
 In order to reduce the risk of changes, changes should minimize the "contact area" between new code and existing code where possible. This applies especially to new and experimental features.
 
 - Ideally, a new feature should be added in new files as much as possible, and modifications to existing code kept to a minimum.
-- When there is a choice of two ways to implement a new feature, and one is more integrated and one is more partitioned, choose the more partitioned one — the one with the minimum contact area with existing code.
+- When there is a choice of two ways to implement a new feature, and one is more integrated and one is more partitioned, choose the more partitioned one - the one with the minimum contact area with existing code.
 - When existing code must be touched, keep the diff small and localized.
 
 Code-review agents: flag PRs that unnecessarily expand the contact area with existing code when a more partitioned alternative is feasible.
@@ -46,3 +54,19 @@ Method names must start with a verb in the imperative, such as `get`, `create`, 
 Event callbacks may start with `on_` (including private names such as `_on_reset`). Names required by a base class, protocol, framework, or Python special method are also exempt from the imperative-verb requirement.
 
 Prefer explicit names over short names or abbreviations. For example, use `validate_and_get_final_field_names` rather than `final_field_names` when the method both validates fields and returns their names.
+
+## Describe what each test checks
+
+Give each test a concise docstring stating the concrete behavior it checks. Write it like the opening sentence of an answer to "What does this test check?", usually starting with "Check that..." or "Check...".
+
+- Describe the relevant input or situation and the expected result.
+- Match the actual assertions. A test that builds a disk signature does not necessarily test saving or loading a disk cache.
+- Prefer observable behavior over implementation details, unless the test specifically checks an internal mechanism.
+- Avoid historical explanations, vague terms, and simply restating the function name.
+- Add further sentences only when needed to explain distinct cases or an important limitation.
+
+Example:
+
+```python
+"""Check that an unused unsupported dataclass member does not prevent disk-cache reuse."""
+```

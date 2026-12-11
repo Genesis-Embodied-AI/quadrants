@@ -88,9 +88,9 @@ The forward pass is covered. The backward pass is not, because instrumenting it 
 
 One edge case: kernel calls inside a `qd.ad.Tape` with `validation=True` will not be covered.
 
-## Offline cache interaction
+## IR-keyed cache interaction
 
-Coverage probes change the compiled kernel, so the offline cache will see them as new kernels and recompile. This is expected and does not affect correctness, but the first run with coverage enabled will be slower if you normally rely on cached kernels.
+Coverage probes change the compiled kernel, so the IR-keyed cache will see them as new kernels and recompile. This is expected and does not affect correctness, but the first run with coverage enabled will be slower if you normally rely on cached kernels.
 
 ## Under the hood
 

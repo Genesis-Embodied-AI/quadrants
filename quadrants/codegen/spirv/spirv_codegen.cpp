@@ -225,7 +225,7 @@ TaskCodegen::Result TaskCodegen::run() {
   // `Program::snode_write_gen_` for each id on every `launch_kernel` call - that is the precise signal
   // the per-task adstack metadata cache uses to invalidate when a prior kernel may have changed a
   // value an enclosing `size_expr::FieldLoad` reads. Stored as raw int ids (not `SNode *`) so the
-  // field round-trips through the offline cache without resolving the pointer at serialise time.
+  // field round-trips through the IR-keyed cache without resolving the pointer at serialise time.
   auto snode_rw = irpass::analysis::gather_snode_read_writes(task_ir_);
   task_attribs_.snode_writes.reserve(snode_rw.second.size());
   for (auto *s : snode_rw.second) {
@@ -1525,9 +1525,8 @@ void TaskCodegen::visit(InternalFuncStmt *stmt) {
     // Device-scope memory fence (orders memory ops across the entire grid). On Vulkan this lowers to an
     // `OpMemoryBarrier(ScopeDevice, ...)` with acquire-release semantics on workgroup + uniform (= storage-buffer in
     // Vulkan's mapping) memory; that is sufficient for the canonical use cases (decoupled look-back scan, inter-block
-    // flag publishing). MoltenVK translates this to MSL `atomic_thread_fence(metal::memory_scope_device)` (MSL 2.0+,
-    // macOS 10.13+ / iOS 11+); on pre-A11 Apple GPUs / very old macOS Intel GPUs the cross-workgroup ordering
-    // guarantees are weaker and users should validate empirically.
+    // flag publishing). Native Metal targets MSL 3.2, so SPIRV-Cross emits `atomic_thread_fence` with device scope
+    // and sequentially consistent ordering, including non-atomic accesses. MoltenVK selects its MSL target separately.
     ir_->make_inst(spv::OpMemoryBarrier, ir_->int_immediate_number(ir_->i32_type(), spv::ScopeDevice),
                    ir_->int_immediate_number(ir_->i32_type(), spv::MemorySemanticsUniformMemoryMask |
                                                                   spv::MemorySemanticsWorkgroupMemoryMask |
@@ -2945,7 +2944,7 @@ void TaskCodegen::visit(AdStackAllocaStmt *stmt) {
   attribs.max_size_compile_time = uint32_t(stmt->max_size);
   // Serialise the per-alloca `SizeExpr` captured by the `determine_ad_stack_size` pre-pass so the host launcher
   // can evaluate it against the live field state before each dispatch. An empty `size_expr` (null `size_expr`
-  // on the stmt, typical for Bellman-Ford-resolved const bounds and for the offline-cache-hit path before
+  // on the stmt, typical for Bellman-Ford-resolved const bounds and for the IR-keyed cache-hit path before
   // serialisation lands symbolic trees) means "use `max_size_compile_time`"; the runtime checks
   // `size_expr.nodes.empty()` to decide.
   if (stmt->size_expr) {

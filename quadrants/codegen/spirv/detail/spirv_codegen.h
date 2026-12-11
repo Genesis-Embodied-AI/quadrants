@@ -232,7 +232,7 @@ class TaskCodegen : public IRVisitor {
     uint32_t stack_id{0};
     // Compile-time bound carried alongside the runtime-metadata index so the host launcher can
     // populate the metadata buffer from `max_size_compile_time` when the per-alloca `size_expr` is
-    // empty (offline-cache load). Never read by the shader itself.
+    // empty (IR-keyed cache load). Never read by the shader itself.
     uint32_t max_size_compile_time{0};
     // Compile-time prefix-sum offset (in elements of the heap's element type). Mirrored into
     // `TaskAttributes::AdStackSizingAttribs::allocas[stack_id].offset_in_elems_compile_time` so the
@@ -251,7 +251,7 @@ class TaskCodegen : public IRVisitor {
   // compile-time `max_size` on each alloca. The runtime recomputes these from the evaluated
   // `size_expr` trees and publishes them into the `AdStackMetadata` buffer; the shader reads the
   // per-dispatch values from the metadata buffer rather than using these immediates directly. The
-  // compile-time values are still mirrored into `task_attribs.ad_stack.*` so the offline-cache-hit
+  // compile-time values are still mirrored into `task_attribs.ad_stack.*` so the IR-keyed cache-hit
   // path with no symbolic bound captured uses the compile-time shader layout.
   uint32_t ad_stack_heap_per_thread_stride_float_{0};
   uint32_t ad_stack_heap_per_thread_stride_int_{0};

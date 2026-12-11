@@ -7,6 +7,10 @@ import pytest
 import quadrants as qd
 from quadrants.lang._fast_caching import args_hasher
 from quadrants.lang._fast_caching.args_hasher import FastcacheSkip
+from quadrants.lang._runtime_typing.dataclass_schemas import (
+    cached_infer_dataclass_schema,
+)
+from quadrants.lang._runtime_typing.types import DataclassInstance
 from quadrants.lang.kernel_arguments import ArgMetadata
 from quadrants.lang.util import has_pytorch
 
@@ -14,6 +18,12 @@ from tests.helpers import test_utils
 
 if has_pytorch():
     import torch
+
+
+def _build_dataclass_argument_disk_spec_sig(dataclass_instance: DataclassInstance) -> str | FastcacheSkip:
+    """Supply inferred argument metadata, as kernel dispatch does before hashing."""
+    meta = ArgMetadata(cached_infer_dataclass_schema(dataclass_instance, "state"), "state")
+    return args_hasher.build_arguments_disk_spec_sig(False, [dataclass_instance], [meta])
 
 
 @test_utils.test()
@@ -287,10 +297,7 @@ def test_args_hasher_field_vs_ndarray() -> None:
 
 @test_utils.test()
 def test_cache_values_unchecked() -> None:
-    """
-    Should we consider two dataclasses with same fields but different name as different?
-    Considering them to be the same makes testing easier for now...
-    """
+    """Check that dataclass disk signatures ignore class names and scalar values but distinguish member names."""
 
     @dataclasses.dataclass
     class MyConfigNoChecked:
@@ -308,11 +315,10 @@ def test_cache_values_unchecked() -> None:
     same = MyConfigNoCheckedSame(some_int_unchecked=6)
     diff = MyConfigNoCheckedDiff(some_int_new=3)
 
-    h = args_hasher.build_arguments_disk_spec_sig
-    h_base = h(False, [base], [None])
-    assert h_base is not None
-    assert h_base == h(False, [same], [None])
-    assert h_base != h(False, [diff], [None])
+    h_base = _build_dataclass_argument_disk_spec_sig(base)
+    assert isinstance(h_base, str)
+    assert h_base == _build_dataclass_argument_disk_spec_sig(same)
+    assert h_base != _build_dataclass_argument_disk_spec_sig(diff)
 
 
 @pytest.mark.needs_torch
@@ -349,77 +355,25 @@ def test_args_hasher_custom_torch_tensor() -> None:
             assert hash in seen
 
 
+@pytest.mark.parametrize("member_kind", ["field", "tensor_field", "ndarray"])
 @test_utils.test()
-def test_args_hasher_dataclass_with_field_child_returns_none() -> None:
-    """A frozen dataclass whose fields contain ScalarField (non-cacheable) must produce hash=None.
-
-    Before the fix, build_dataclass_disk_spec_sig embedded the literal string "(None)" for non-cacheable child fields
-    instead of propagating None upward. This caused all instances of such dataclasses to share the same fastcache key,
-    leading to stale compiled kernels being reused across tests with different SNode trees.
-    """
+def test_dataclass_array_member_disk_signatures(member_kind: str) -> None:
+    """Check that ndarray members produce disk signatures while Fields and field-backed Tensors prevent them."""
 
     @dataclasses.dataclass(frozen=True)
     class State:
-        a: qd.types.NDArray[qd.i32, 1]
+        a: object
+        b: object
 
-    f = qd.field(qd.i32, shape=(4,))
-    state = State(a=f)
-    h = args_hasher.build_arguments_disk_spec_sig(False, [state], [None])
-    assert isinstance(h, FastcacheSkip), f"Dataclass with ScalarField child must disable fastcache, got {h!r}"
-
-
-@test_utils.test()
-def test_args_hasher_dataclass_with_tensor_field_child_returns_none() -> None:
-    """A frozen dataclass whose qd.Tensor field wraps a ScalarField must also produce hash=None."""
-
-    @dataclasses.dataclass(frozen=True)
-    class State:
-        a: qd.types.NDArray[qd.i32, 1]
-
-    f = qd.field(qd.i32, shape=(4,))
-    t = qd.Tensor(f)
-    state = State(a=t)
-    h = args_hasher.build_arguments_disk_spec_sig(False, [state], [None])
-    assert isinstance(h, FastcacheSkip), f"Dataclass with Tensor-wrapped ScalarField must disable fastcache, got {h!r}"
-
-
-@test_utils.test()
-def test_args_hasher_dataclass_with_ndarray_child_returns_hash() -> None:
-    """A frozen dataclass whose fields are all ndarrays (cacheable) must still produce a valid hash."""
-
-    @dataclasses.dataclass(frozen=True)
-    class State:
-        a: qd.types.NDArray[qd.i32, 1]
-        b: qd.types.NDArray[qd.f32, 1]
-
-    a = qd.ndarray(qd.i32, (4,))
-    b = qd.ndarray(qd.f32, (4,))
-    state = State(a=a, b=b)
-    h = args_hasher.build_arguments_disk_spec_sig(False, [state], [None])
-    assert h is not None, "Dataclass with ndarray children should be fast-cacheable"
-
-
-@test_utils.test()
-def test_args_hasher_dataclass_field_none_not_collide_with_ndarray() -> None:
-    """Two frozen dataclass instances — one with fields, one with ndarrays — must not share a cache key.
-
-    This is the core collision scenario: before the fix, the field-backed instance produced a non-None hash
-    containing "(None)" strings, which could collide with other instances.
-    """
-
-    @dataclasses.dataclass(frozen=True)
-    class State:
-        a: qd.types.NDArray[qd.i32, 1]
-
-    nd = qd.ndarray(qd.i32, (4,))
-    f = qd.field(qd.i32, shape=(4,))
-
-    h_nd = args_hasher.build_arguments_disk_spec_sig(False, [State(a=nd)], [None])
-    h_f = args_hasher.build_arguments_disk_spec_sig(False, [State(a=f)], [None])
-
-    assert h_nd is not None
-    assert isinstance(h_f, FastcacheSkip)
-    assert h_nd != h_f
+    if member_kind == "ndarray":
+        a = qd.ndarray(qd.i32, shape=4)
+    else:
+        a = qd.field(qd.i32, shape=4)
+        if member_kind == "tensor_field":
+            a = qd.Tensor(a)
+    state = State(a, qd.ndarray(qd.f32, shape=4))
+    signature = _build_dataclass_argument_disk_spec_sig(state)
+    assert isinstance(signature, str if member_kind == "ndarray" else FastcacheSkip)
 
 
 @test_utils.test()
@@ -441,10 +395,8 @@ def test_args_hasher_named_tuple() -> None:
 
 @test_utils.test()
 def test_args_hasher_frozen_dataclass_failure_does_not_poison_narrower_walk() -> None:
-    """A frozen dataclass's cached fastcache failure must not be reused across walks with different pruning sets.
-
-    Two kernels share one instance. Kernel A reads the unsupported ``qd.field`` member and fails fastcache; kernel B
-    reads only the ndarray, so it must stay cacheable rather than inherit A's on-instance failure sentinel.
+    """Check that an unsupported field prevents a disk signature only when that field is included in the requested
+    walk.
     """
     args_hasher.reset_unknown_type_warn_state()
 
@@ -454,7 +406,7 @@ def test_args_hasher_frozen_dataclass_failure_does_not_poison_narrower_walk() ->
         y: qd.types.NDArray[qd.i32, 1]  # cacheable ndarray
 
     state = State(x=qd.field(qd.i32, shape=(4,)), y=qd.ndarray(qd.i32, (4,)))
-    arg_meta = ArgMetadata(name="state", annotation=State)
+    arg_meta = ArgMetadata(name="state", annotation=cached_infer_dataclass_schema(state, "state"))
 
     # Kernel A: pruning set includes both fields; walking hits the qd.field and fails.
     paths_a = {"__qd_state__qd_x", "__qd_state__qd_y"}
@@ -472,6 +424,69 @@ def test_args_hasher_frozen_dataclass_failure_does_not_poison_narrower_walk() ->
     # And unpruned walks are unaffected: no ``pruning_paths`` -> walk everything -> fail (same as A).
     h_none = args_hasher.build_arguments_disk_spec_sig(False, [state], [arg_meta])
     assert isinstance(h_none, FastcacheSkip), f"unpruned walk should fail fastcache; got {h_none!r}"
+
+
+@test_utils.test()
+def test_discovered_schemas_follow_argument_indices_and_member_paths() -> None:
+    """Check that disk signatures use the schema for the correct argument and attribute path, even when paths match."""
+    from quadrants.lang._runtime_typing.dataclass_in_data_oriented import (
+        collect_dataclass_schemas_in_data_oriented_args,
+    )
+
+    @dataclasses.dataclass
+    class State:
+        value: object
+
+    @qd.data_oriented
+    class DataOriented:
+        def __init__(self, state: object) -> None:
+            self.child = state
+
+    data_oriented_args = (DataOriented(DataOriented(State(3))), DataOriented(DataOriented(State(2.5))))
+    metas = [ArgMetadata(qd.Template, "first"), ArgMetadata(qd.Template, "second")]
+    schemas = collect_dataclass_schemas_in_data_oriented_args(data_oriented_args, metas, [0, 1])
+    assert isinstance(args_hasher.build_arguments_disk_spec_sig(False, data_oriented_args, metas), FastcacheSkip)
+    expected = args_hasher.build_arguments_disk_spec_sig(
+        False, data_oriented_args, metas, outer_dataclass_schemas_in_data_oriented_args=schemas
+    )
+    assert isinstance(expected, str)
+    assert (
+        args_hasher.build_arguments_disk_spec_sig(
+            False, data_oriented_args, metas, outer_dataclass_schemas_in_data_oriented_args=schemas
+        )
+        == expected
+    )
+
+    data_oriented_args[0].child.child.value = 1.5
+    replacement_schemas = collect_dataclass_schemas_in_data_oriented_args(data_oriented_args, metas, [0, 1])
+    assert (
+        args_hasher.build_arguments_disk_spec_sig(
+            False, data_oriented_args, metas, outer_dataclass_schemas_in_data_oriented_args=replacement_schemas
+        )
+        != expected
+    )
+
+
+@test_utils.test()
+def test_property_returning_dataclass_skips_fastcache() -> None:
+    """Skip fastcache for a property returning a dataclass; kernel compilation would also reject this access."""
+
+    @dataclasses.dataclass
+    class State:
+        value: int
+
+    @qd.data_oriented
+    class DataOriented:
+        @property
+        def state(self) -> State:
+            return State(3)
+
+    assert isinstance(
+        args_hasher.build_arguments_disk_spec_sig(
+            False, [DataOriented()], [ArgMetadata(qd.Template, "data_oriented_obj")]
+        ),
+        FastcacheSkip,
+    )
 
 
 @pytest.mark.parametrize(

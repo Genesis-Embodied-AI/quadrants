@@ -6,7 +6,7 @@
 #include "llvm/Bitcode/BitcodeReader.h"
 #include "llvm/IR/Module.h"
 #include "llvm/Linker/Linker.h"
-#include "quadrants/analysis/offline_cache_util.h"
+#include "quadrants/analysis/ir_keyed_cache_util.h"
 #include "quadrants/ir/analysis.h"
 #include "quadrants/ir/snode.h"
 #include "quadrants/ir/statements.h"
@@ -1922,7 +1922,7 @@ std::string TaskCodeGenLLVM::init_offloaded_task_function(OffloadedStmt *stmt, s
     // is cheap and avoids needing a public reverse-lookup API on `Program`. Bound the scan with
     // `prog->get_snode_tree_size()` - `Program::get_snode_root` is a raw `snode_trees_[tree_id]->root()` with no bounds
     // check, so an unbounded loop would be `std::vector::operator[]` OOB undefined behaviour on programs whose tree-id
-    // space is smaller than the captured chain expects (stale SNode references, recycled tree slots, offline-cache
+    // space is smaller than the captured chain expects (stale SNode references, recycled tree slots, IR-keyed cache
     // restore mismatches). The SPIR-V analog uses a bounded `snode_to_root_` map; mirror that safety here. Continue
     // (rather than break) past nullptr slots to handle recycled-tree-id holes from `free_snode_tree_ids_`.
     int matched_tree_id = -1;
@@ -2000,7 +2000,7 @@ std::string TaskCodeGenLLVM::init_offloaded_task_function(OffloadedStmt *stmt, s
         }
         // Mirror the compile-time sizing into the per-task metadata: the launcher uses `allocas[stack_id]` to publish
         // stride / offset / max_size values into the per-launch runtime buffers regardless of whether the symbolic
-        // `size_expr` survived the offline-cache round-trip. When a cached kernel is loaded with its `size_exprs`
+        // `size_expr` survived the IR-keyed cache round-trip. When a cached kernel is loaded with its `size_exprs`
         // dropped (the SerializedSizeExpr blob is keyed off the IR shape and is not part of the cache schema), the
         // device-side sizer falls back to `max_size_compile_time` published here as the conservative ceiling.
         AdStackAllocaInfo info;
@@ -2056,7 +2056,7 @@ std::string TaskCodeGenLLVM::init_offloaded_task_function(OffloadedStmt *stmt, s
   // `AdStackPushStmt`, letting it bake the immediate. Metadata (`allocated_max_sizes` + `size_exprs`) is filled in at
   // `finalize_offloaded_task_function` time after the alloca scan completes; the registry call is idempotent on the
   // same identity_key (raw `&current_task->ad_stack` address, never derefed) so the second call updates the entry in
-  // place. `kernel_name` and `task_id_in_kernel` are also stashed on the ad_stack so the offline-cache reload path
+  // place. `kernel_name` and `task_id_in_kernel` are also stashed on the ad_stack so the IR-keyed cache reload path
   // (`AdStackCache::ensure_runtime_registry_ids_for_max_reducer`) can re-derive the identity hash without parsing the
   // task function name. Skipping registration when `prog == nullptr` (C++-only tests) leaves `registry_id == 0`, which
   // the codegen-emitted cmpxchg short-circuits.

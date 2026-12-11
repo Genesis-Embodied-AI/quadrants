@@ -71,7 +71,7 @@ A typical workflow:
 
 ### Disabling the cache
 
-If you encounter crashes or unexpected behavior, try disabling the offline cache to rule out stale compiled kernels:
+If you encounter crashes or unexpected behavior, try disabling the IR-keyed cache to rule out stale compiled kernels:
 
 ```python
 qd.init(arch=qd.gpu, offline_cache=False)

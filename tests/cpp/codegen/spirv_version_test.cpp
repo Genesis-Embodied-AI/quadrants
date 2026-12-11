@@ -146,8 +146,8 @@ TEST(SpirvVersion, ValidatesBuffersAndGlobalInterfaces) {
         spirv_cross::CompilerMSL compiler(spirv_module);
         spirv_cross::CompilerMSL::Options options;
         options.enable_decoration_binding = true;
-        // MSL 2.1 supports this fixture's subgroup input; runtime MSL selection remains device-dependent.
-        options.set_msl_version(2, 1, 0);
+        // Match the native Metal backend's MSL 3.2 baseline.
+        options.set_msl_version(3, 2, 0);
         compiler.set_msl_options(options);
         std::string msl = compiler.compile();
         EXPECT_FALSE(msl.empty());

@@ -10,7 +10,7 @@
 #include "quadrants/ir/statements.h"
 #include "quadrants/ir/transforms.h"
 #include "quadrants/ir/analysis.h"
-#include "quadrants/analysis/offline_cache_util.h"
+#include "quadrants/analysis/ir_keyed_cache_util.h"
 
 #include "llvm/TargetParser/Host.h"
 #include "llvm/MC/TargetRegistry.h"
