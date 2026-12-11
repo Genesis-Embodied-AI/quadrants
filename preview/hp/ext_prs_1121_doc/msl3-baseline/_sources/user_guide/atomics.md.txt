@@ -8,6 +8,8 @@ The companion read-side primitive `qd.volatile_load(target)` is documented at th
 
 ## What's available
 
+Vulkan and Metal use SPIR-V, an intermediate shader format; the support table groups these backends together.
+
 All atomic ops follow the same shape: `qd.atomic_op(x, y)` performs `x = op(x, y)` atomically and returns the **old** value of `x`. `x` must be a writable memory target (a field element, ndarray element, or matrix slot); scalars and constant expressions are not allowed.
 
 "int" below means any of `i32` / `u32` / `i64` / `u64`. "Floats" means any of `f16` / `f32` / `f64`. Unless otherwise noted, "native" means the op lowers to a single hardware atomic instruction (or the backend's direct equivalent), and "CAS" means a software compare-and-swap loop the compiler emits around a non-atomic computation.
@@ -168,7 +170,7 @@ while qd.volatile_load(flags[prev]) == STATE_INVALID:
 
 The two older workarounds remain correct but pay a perf tax over the volatile load:
 
-- `qd.simt.grid.mem_fence()` inside the loop body - adds a device-scope fence on every iteration. A fence does not replace atomic flag accesses in the [publication protocol](#publishing-other-data). Native Metal orders non-atomic payload accesses too; Vulkan on macOS uses [MoltenVK, a Vulkan-to-Metal translation layer](supported_systems.md#backend--os-matrix), with separate portability restrictions (see [grid](grid.md)).
+- `qd.simt.grid.mem_fence()` inside the loop body - adds a device-scope fence on every iteration. A fence does not replace atomic flag accesses in the [publication protocol](#publishing-other-data). Metal orders non-atomic payload accesses too; Vulkan on macOS uses [MoltenVK, a Vulkan-to-Metal translation layer](supported_systems.md#backend--os-matrix), with separate portability restrictions (see [grid](grid.md)).
 - `qd.atomic_or(flags[prev], 0)` — forces a memory round-trip via an atomic RMW. Pays for the read-modify-write hardware path even though we only want to read; contention with concurrent stores is worse than a plain volatile load.
 
 `qd.volatile_load` works on every backend uniformly, has no contention overhead, and matches what CUDA / OpenCL programmers reach for in the same situation.
@@ -202,7 +204,7 @@ Explicit atomic calls guarantee **SC on CPU and relaxed ordering on all GPUs**. 
 
 ### Publishing other data
 
-On CUDA, AMDGPU, native Vulkan, and native Metal:
+On CUDA, AMDGPU, Vulkan on Linux/Windows, and Metal:
 
 - **Producer:** write the payload, fence, then update the atomic flag.
 - **Consumer:** observe the flag atomically, fence, then read the payload.

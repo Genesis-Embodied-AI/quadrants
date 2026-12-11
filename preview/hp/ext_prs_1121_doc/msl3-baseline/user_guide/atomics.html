@@ -434,6 +434,7 @@
 <p>The companion read-side primitive <code class="docutils literal notranslate"><span class="pre">qd.volatile_load(target)</span></code> is documented at the end of this page (<code class="docutils literal notranslate"><span class="pre">###</span> <span class="pre">qd.volatile_load(target)</span></code>); it pairs with atomic stores in producer / consumer patterns where the reader must observe every update from another thread or block, and is the recommended approach for spin-wait loops.</p>
 <section id="what-s-available">
 <span id="whats-available"></span><h2>What’s available<a class="headerlink" href="#what-s-available" title="Link to this heading">#</a></h2>
+<p>Vulkan and Metal use SPIR-V, an intermediate shader format; the support table groups these backends together.</p>
 <p>All atomic ops follow the same shape: <code class="docutils literal notranslate"><span class="pre">qd.atomic_op(x,</span> <span class="pre">y)</span></code> performs <code class="docutils literal notranslate"><span class="pre">x</span> <span class="pre">=</span> <span class="pre">op(x,</span> <span class="pre">y)</span></code> atomically and returns the <strong>old</strong> value of <code class="docutils literal notranslate"><span class="pre">x</span></code>. <code class="docutils literal notranslate"><span class="pre">x</span></code> must be a writable memory target (a field element, ndarray element, or matrix slot); scalars and constant expressions are not allowed.</p>
 <p>“int” below means any of <code class="docutils literal notranslate"><span class="pre">i32</span></code> / <code class="docutils literal notranslate"><span class="pre">u32</span></code> / <code class="docutils literal notranslate"><span class="pre">i64</span></code> / <code class="docutils literal notranslate"><span class="pre">u64</span></code>. “Floats” means any of <code class="docutils literal notranslate"><span class="pre">f16</span></code> / <code class="docutils literal notranslate"><span class="pre">f32</span></code> / <code class="docutils literal notranslate"><span class="pre">f64</span></code>. Unless otherwise noted, “native” means the op lowers to a single hardware atomic instruction (or the backend’s direct equivalent), and “CAS” means a software compare-and-swap loop the compiler emits around a non-atomic computation.</p>
 <div class="pst-scrollable-table-container"><table class="table">
@@ -631,7 +632,7 @@
 </div>
 <p>The two older workarounds remain correct but pay a perf tax over the volatile load:</p>
 <ul class="simple">
-<li><p><code class="docutils literal notranslate"><span class="pre">qd.simt.grid.mem_fence()</span></code> inside the loop body - adds a device-scope fence on every iteration. A fence does not replace atomic flag accesses in the <a class="reference internal" href="#publishing-other-data">publication protocol</a>. Native Metal orders non-atomic payload accesses too; Vulkan on macOS uses <a class="reference internal" href="supported_systems.html#backend-os-matrix"><span class="std std-ref">MoltenVK, a Vulkan-to-Metal translation layer</span></a>, with separate portability restrictions (see <a class="reference internal" href="grid.html"><span class="std std-doc">grid</span></a>).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">qd.simt.grid.mem_fence()</span></code> inside the loop body - adds a device-scope fence on every iteration. A fence does not replace atomic flag accesses in the <a class="reference internal" href="#publishing-other-data">publication protocol</a>. Metal orders non-atomic payload accesses too; Vulkan on macOS uses <a class="reference internal" href="supported_systems.html#backend-os-matrix"><span class="std std-ref">MoltenVK, a Vulkan-to-Metal translation layer</span></a>, with separate portability restrictions (see <a class="reference internal" href="grid.html"><span class="std std-doc">grid</span></a>).</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">qd.atomic_or(flags[prev],</span> <span class="pre">0)</span></code> — forces a memory round-trip via an atomic RMW. Pays for the read-modify-write hardware path even though we only want to read; contention with concurrent stores is worse than a plain volatile load.</p></li>
 </ul>
 <p><code class="docutils literal notranslate"><span class="pre">qd.volatile_load</span></code> works on every backend uniformly, has no contention overhead, and matches what CUDA / OpenCL programmers reach for in the same situation.</p>
@@ -665,7 +666,7 @@
 </section>
 <section id="publishing-other-data">
 <h3>Publishing other data<a class="headerlink" href="#publishing-other-data" title="Link to this heading">#</a></h3>
-<p>On CUDA, AMDGPU, native Vulkan, and native Metal:</p>
+<p>On CUDA, AMDGPU, Vulkan on Linux/Windows, and Metal:</p>
 <ul class="simple">
 <li><p><strong>Producer:</strong> write the payload, fence, then update the atomic flag.</p></li>
 <li><p><strong>Consumer:</strong> observe the flag atomically, fence, then read the payload.</p></li>
