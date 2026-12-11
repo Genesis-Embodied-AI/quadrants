@@ -823,7 +823,6 @@ void export_lang(nb::module_ &m) {
     return Expr::make<AtomicOpExpression>(AtomicOpType::cas, dest, expected, desired);
   });
 
-  m.def("expr_volatile_load", [&](const Expr &target) { return Expr::make<VolatileLoadExpression>(target); });
 
   m.def("expr_assume_in_range", assume_range);
 
