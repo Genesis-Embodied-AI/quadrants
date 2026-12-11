@@ -4,7 +4,7 @@ Atomic read-modify-write operations on a single memory location. Atomics guarant
 
 Augmented assignments (`+=`, `-=`, `&=`, `|=`, `^=`) are non-atomic. Use the explicit functions below for concurrent updates, including reductions across parallel loop iterations. See the [migration guide](migrating_From_quadrants.md#augmented-assignments-are-non-atomic).
 
-For communication between threads or blocks, follow [publishing other data](#publishing-other-data). The separate [`qd.volatile_load(target)`](#qdvolatile_loadtarget) primitive controls compiler optimizations; it does not provide atomic synchronization.
+For communication between threads or blocks, follow [publishing other data](#publishing-other-data).
 
 ## What's available
 
@@ -236,7 +236,7 @@ Key:
 |------------------|-------------------------------------------------------------------------------------------|
 | CUDA             | LLVM `load volatile` -> PTX `ld.volatile.global`.                                          |
 | AMDGPU           | LLVM `load volatile` -> unhoistable `global_load_*` (the optimizer is inhibited from forwarding / merging). |
-| Vulkan / Metal   | SPIR-V `OpLoad` with the `Volatile` `MemoryAccess` mask, preserved by SPIRV-Cross without forwarding one load into multiple reads at its use sites. |
+| Vulkan / Metal   | SPIR-V `OpLoad` with the `Volatile` `MemoryAccess` mask. |
 | CPU (x86_64)     | LLVM `load volatile` (the optimizer cannot hoist or merge it; the runtime cost is identical to an ordinary load on x86). |
 
 ## Related
