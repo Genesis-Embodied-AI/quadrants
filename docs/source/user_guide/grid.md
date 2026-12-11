@@ -77,15 +77,6 @@ while flags[prev] == STATE_INVALID:
 
 is therefore unsafe: the compiler may read the flag once and reuse that value on every iteration. If the first read sees `STATE_INVALID`, the loop can spin forever. The following approaches differ in the guarantees they provide:
 
-- **Volatile load** (recommended; cross-backend, cheapest):
-
-  ```python
-  while qd.volatile_load(flags[prev]) == STATE_INVALID:
-      pass
-  ```
-
-  `qd.volatile_load` prevents the compiler from replacing repeated reads with a previously read value. This alone does not synchronize access to a separate payload; follow the [atomic-flag publication protocol](atomics.md#publishing-other-data). Instruction-level details are in the [advanced volatile-load reference](atomics.md#qdvolatile_load-lowering).
-
 - **Fence inside the loop body** (used in the example above; legacy approach):
 
   ```python
@@ -102,7 +93,7 @@ is therefore unsafe: the compiler may read the flag once and reuse that value on
       pass
   ```
 
-  `qd.atomic_or(x, 0)` is an atomic op that returns the current value without modifying it, which forces a real memory access on every iteration and additionally pins down ordering. Cheaper than a per-iteration full grid fence but still pays the atomic read-modify-write cost (and contention with concurrent stores on the same cell). Was previously the only Metal-portable approach; `qd.volatile_load` now covers Metal too and is preferred for new code. Useful as a paired idiom with an atomic *store* on the producer side (`qd.atomic_or(flags[bid], STATE_AGGREGATE)`) when the producer also wants atomic-store semantics.
+  `qd.atomic_or(x, 0)` is an atomic op that returns the current value without modifying it, which forces a real memory access on every iteration and additionally pins down ordering. Cheaper than a per-iteration full grid fence but still pays the atomic read-modify-write cost (and contention with concurrent stores on the same cell). Useful as a paired idiom with an atomic *store* on the producer side (`qd.atomic_or(flags[bid], STATE_AGGREGATE)`) when the producer also wants atomic-store semantics.
 
 ## Performance and portability notes
 
