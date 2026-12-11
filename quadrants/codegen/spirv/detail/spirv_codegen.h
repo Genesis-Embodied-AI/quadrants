@@ -218,6 +218,8 @@ class TaskCodegen : public IRVisitor {
   std::unordered_map<const Stmt *, PhysicalPtrComponents> physical_ptr_components_;
 
   bool use_volatile_buffer_access_{false};
+  // Enabled for Vulkan tasks on macOS that use a grid fence. Adds Coherent decorations to buffer array members,
+  // including physical-pointer wrappers, so MoltenVK preserves device-wide visibility with the fence protocol.
   bool use_device_coherent_buffers_{false};
   std::unordered_map<uint32_t, spirv::SType> coherent_physical_types_;
 
