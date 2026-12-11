@@ -145,11 +145,11 @@ TaskCodegen::Result TaskCodegen::run() {
   ir_->debug_name(spv::OpName, kernel_function_, "main");
 #ifdef __APPLE__
   if (arch_ == Arch::vulkan && task_ir_->body) {
-    const auto fences = irpass::analysis::gather_statements(task_ir_->body.get(), [](Stmt *stmt) {
+    const auto grid_memory_barriers = irpass::analysis::gather_statements(task_ir_->body.get(), [](Stmt *stmt) {
       auto *call = stmt->cast<InternalFuncStmt>();
       return call && call->func_name == "gridMemoryBarrier";
     });
-    use_device_coherent_buffers_ = !fences.empty();
+    use_device_coherent_buffers_ = !grid_memory_barriers.empty();
   }
 #endif
 
