@@ -103,9 +103,9 @@ MetalPipeline *MetalPipeline::create_compute_pipeline(const MetalDevice &device,
   spirv_cross::CompilerMSL::Options options{};
   options.enable_decoration_binding = true;
 
-  // macOS 13 supports MSL 3.0, including the language support for `atomic_float`. Match get_mtl_library's
-  // compiler language version; individual GPU features are still gated by device capabilities.
-  options.set_msl_version(3, 0, 0);
+  // macOS 15 supports MSL 3.2, including device-scope atomic_thread_fence. Match get_mtl_library's compiler
+  // language version; individual GPU features are still gated by device capabilities.
+  options.set_msl_version(3, 2, 0);
 
   compiler.set_msl_options(options);
 
@@ -1413,7 +1413,7 @@ std::unique_ptr<Pipeline> MetalDevice::create_raster_pipeline(const std::vector<
   RHI_ASSERT(has_fragment && has_vertex);
 
   spirv_cross::CompilerMSL::Options options{};
-  options.set_msl_version(3, 0, 0);
+  options.set_msl_version(3, 2, 0);
 
   // Compile spirv binaries to MSL source
   MetalShaderBindingMapping mapping;
@@ -1498,9 +1498,9 @@ MTLLibrary_id MetalDevice::get_mtl_library(const std::string &source) const {
   MTLLibrary_id mtl_library = nil;
   NSError *err = nil;
   NSString *msl_ns = [[NSString alloc] initWithUTF8String:source.c_str()];
-  // Match SPIRV-Cross's MSL 3.0 baseline, including on devices without native floating-point atomics.
+  // Match SPIRV-Cross's MSL 3.2 baseline, including on devices without native floating-point atomics.
   MTLCompileOptions *compile_opts = [[MTLCompileOptions alloc] init];
-  compile_opts.languageVersion = MTLLanguageVersion3_0;
+  compile_opts.languageVersion = MTLLanguageVersion3_2;
   mtl_library = [mtl_device_ newLibraryWithSource:msl_ns options:compile_opts error:&err];
   [compile_opts release];
   [msl_ns release];
