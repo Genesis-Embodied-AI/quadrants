@@ -729,12 +729,12 @@ Value IRBuilder::buffer_argument(const SType &value_type,
                                  uint32_t descriptor_set,
                                  uint32_t binding,
                                  const std::string &name,
-                                 bool device_coherent) {
+                                 const std::vector<spv::Decoration> &member_decorations) {
   const auto storage_class = spv::StorageClassStorageBuffer;
 
   SType sarr_type = get_struct_array_type(value_type, 0);
-  if (device_coherent) {
-    this->decorate(spv::OpMemberDecorate, sarr_type, 0, spv::DecorationCoherent);
+  for (auto decoration : member_decorations) {
+    this->decorate(spv::OpMemberDecorate, sarr_type, 0, decoration);
   }
 
   auto typed_name = name + "_" + value_type.dt.to_string();

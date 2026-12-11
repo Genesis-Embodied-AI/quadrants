@@ -105,6 +105,19 @@ class TaskCodegen : public IRVisitor {
   void visit(AdStackLoadTopAdjStmt *stmt) override;
   void visit(AdStackAccAdjointStmt *stmt) override;
 
+ protected:
+  struct PhysicalPtrComponents {
+    spirv::Value base_ptr;
+    spirv::Value element_index;
+  };
+
+  // Backend-specific buffer properties and address generation; default implementations preserve ordinary accesses.
+  virtual std::vector<spv::Decoration> get_buffer_member_decorations() const;
+  virtual spirv::Value create_physical_buffer_pointer(spirv::IRBuilder &ir,
+                                                     spirv::SType elem_type,
+                                                     spirv::Value address,
+                                                     const PhysicalPtrComponents *components);
+
  private:
   void emit_headers();
   void generate_serial_kernel(OffloadedStmt *stmt);
@@ -211,17 +224,9 @@ class TaskCodegen : public IRVisitor {
   std::unordered_set<const Stmt *> uint_backed_shared_float_ptr_stmts_;
   std::unordered_map<std::vector<int>, Value, hashing::Hasher<std::vector<int>>> argid_to_tex_value_;
 
-  struct PhysicalPtrComponents {
-    spirv::Value base_ptr;
-    spirv::Value element_index;
-  };
   std::unordered_map<const Stmt *, PhysicalPtrComponents> physical_ptr_components_;
 
   bool use_volatile_buffer_access_{false};
-  // Enabled for Vulkan tasks on macOS that use a grid fence. Adds Coherent decorations to buffer array members,
-  // including physical-pointer wrappers, so MoltenVK preserves device-wide visibility with the fence protocol.
-  bool use_device_coherent_buffers_{false};
-  std::unordered_map<uint32_t, spirv::SType> coherent_physical_types_;
 
   // Where the primal/adjoint storage for an AdStack lives. `heap_float` backs f32 adstacks and `heap_int` backs i32 and
   // u1 adstacks (u1 stored as i32 to match `get_array_type`'s bool->int remap on the Function-scope path); other

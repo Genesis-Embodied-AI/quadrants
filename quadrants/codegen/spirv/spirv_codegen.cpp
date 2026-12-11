@@ -17,6 +17,7 @@
 #include "quadrants/codegen/spirv/kernel_utils.h"
 #include "quadrants/codegen/spirv/spirv_ir_builder.h"
 #include "quadrants/codegen/spirv/detail/spirv_codegen.h"
+#include "quadrants/codegen/spirv/detail/moltenvk_task_codegen.h"
 #include "quadrants/codegen/spirv/spirv_shared_array_retyping.h"
 #include "quadrants/ir/analysis.h"
 #include "quadrants/ir/transforms.h"
@@ -143,15 +144,6 @@ TaskCodegen::Result TaskCodegen::run() {
   ir_->init_header();
   kernel_function_ = ir_->new_function();  // void main();
   ir_->debug_name(spv::OpName, kernel_function_, "main");
-#ifdef __APPLE__
-  if (arch_ == Arch::vulkan && task_ir_->body) {
-    const auto grid_memory_barriers = irpass::analysis::gather_statements(task_ir_->body.get(), [](Stmt *stmt) {
-      auto *call = stmt->cast<InternalFuncStmt>();
-      return call && call->func_name == "gridMemoryBarrier";
-    });
-    use_device_coherent_buffers_ = !grid_memory_barriers.empty();
-  }
-#endif
 
   scan_shared_atomic_allocs(task_ir_->body.get(), shared_float_allocas_with_atomic_rmw_);
 
@@ -2378,6 +2370,33 @@ void TaskCodegen::generate_struct_for_kernel(OffloadedStmt *stmt) {
   task_attribs_.buffer_binds = get_buffer_binds();
 }
 
+std::vector<spv::Decoration> TaskCodegen::get_buffer_member_decorations() const {
+  return {};
+}
+
+spirv::Value TaskCodegen::create_physical_buffer_pointer(spirv::IRBuilder &ir,
+                                                       spirv::SType elem_type,
+                                                       spirv::Value address,
+                                                       const PhysicalPtrComponents *components) {
+  const auto ptr_elem_type = ir.get_pointer_type(elem_type, spv::StorageClassPhysicalStorageBuffer);
+  // Keep the base address separate from the element index to avoid Metal compiler bugs with per-element casts.
+  if (components) {
+    auto base_ptr = ir.make_value(spv::OpConvertUToPtr, ptr_elem_type, components->base_ptr);
+    auto elem_ptr = ir.make_value(spv::OpPtrAccessChain, ptr_elem_type, base_ptr, components->element_index);
+    elem_ptr.flag = ValueKind::kPhysicalPtr;
+    return elem_ptr;
+  }
+
+  // A single-member wrapper gives SPIRV-Cross an addressable expression for atomic operations.
+  std::vector<std::tuple<spirv::SType, std::string, size_t>> members = {{elem_type, "_m0", 0}};
+  auto wrapper = ir.create_struct_type(members);
+  auto wrapper_ptr = ir.get_pointer_type(wrapper, spv::StorageClassPhysicalStorageBuffer);
+  auto struct_ptr = ir.make_value(spv::OpConvertUToPtr, wrapper_ptr, address);
+  auto elem_ptr = ir.make_value(spv::OpAccessChain, ptr_elem_type, struct_ptr, ir.const_i32_zero_);
+  elem_ptr.flag = ValueKind::kPhysicalPtr;
+  return elem_ptr;
+}
+
 // Return the address in device memory for a global/storage-buffer access.
 // Only works for device-buffer-backed pointers (via ptr_to_buffers_), not
 // workgroup arrays - those already have a pointer from OpAccessChain.
@@ -2386,50 +2405,9 @@ spirv::Value TaskCodegen::at_buffer(const Stmt *ptr, DataType dt) {
 
   if (ptr_val.stype.dt == PrimitiveType::u64) {
     auto elem_type = ir_->get_primitive_type(dt);
-    auto ptr_elem_type = ir_->get_pointer_type(elem_type, spv::StorageClassPhysicalStorageBuffer);
-
-    // Prefer base-pointer + OpPtrAccessChain when we have decomposed
-    // components.  This makes SPIRV-Cross emit  base[index]  instead of
-    // per-element  reinterpret_cast<device T*>(ulong_expr)  which
-    // triggers a Metal shader compiler miscompilation bug when the stored
-    // value is loop-invariant.
-    auto comp_it = physical_ptr_components_.find(ptr);
-    if (use_device_coherent_buffers_) {
-      // Give SPIRV-Cross a coherent block member while keeping the base-address cast separate from the element index.
-      auto &wrapper = coherent_physical_types_[elem_type.id];
-      if (!wrapper.id) {
-        wrapper = ir_->get_struct_array_type(elem_type, 0);
-        ir_->decorate(spv::OpMemberDecorate, wrapper, 0, spv::DecorationCoherent);
-      }
-      const auto wrapper_ptr = ir_->get_pointer_type(wrapper, spv::StorageClassPhysicalStorageBuffer);
-      const auto base = comp_it != physical_ptr_components_.end() ? comp_it->second.base_ptr : ptr_val;
-      const auto index =
-          comp_it != physical_ptr_components_.end() ? comp_it->second.element_index : ir_->const_i32_zero_;
-      const auto buffer_ptr = ir_->make_value(spv::OpConvertUToPtr, wrapper_ptr, base);
-      auto elem_ptr = ir_->make_value(spv::OpAccessChain, ptr_elem_type, buffer_ptr, ir_->const_i32_zero_, index);
-      elem_ptr.flag = ValueKind::kPhysicalPtr;
-      return elem_ptr;
-    }
-    if (comp_it != physical_ptr_components_.end()) {
-      auto &comp = comp_it->second;
-      spirv::Value base_ptr = ir_->make_value(spv::OpConvertUToPtr, ptr_elem_type, comp.base_ptr);
-      spirv::Value elem_ptr = ir_->make_value(spv::OpPtrAccessChain, ptr_elem_type, base_ptr, comp.element_index);
-      elem_ptr.flag = ValueKind::kPhysicalPtr;
-      return elem_ptr;
-    }
-
-    // Fallback: wrap in a single-member struct so that OpAccessChain
-    // produces an lvalue.  SPIRV-Cross emits &expr for atomic operations;
-    // without this wrapper the bare OpConvertUToPtr rvalue produces
-    // invalid MSL on Metal.
-    std::vector<std::tuple<spirv::SType, std::string, size_t>> members = {{elem_type, "_m0", 0}};
-    auto wrapper_struct = ir_->create_struct_type(members);
-    auto ptr_struct_type = ir_->get_pointer_type(wrapper_struct, spv::StorageClassPhysicalStorageBuffer);
-    spirv::Value struct_ptr = ir_->make_value(spv::OpConvertUToPtr, ptr_struct_type, ptr_val);
-
-    spirv::Value elem_ptr = ir_->make_value(spv::OpAccessChain, ptr_elem_type, struct_ptr, ir_->const_i32_zero_);
-    elem_ptr.flag = ValueKind::kPhysicalPtr;
-    return elem_ptr;
+    const auto comp_it = physical_ptr_components_.find(ptr);
+    const auto *components = comp_it != physical_ptr_components_.end() ? &comp_it->second : nullptr;
+    return create_physical_buffer_pointer(*ir_, elem_type, ptr_val, components);
   }
 
   QD_ERROR_IF(!is_integral(ptr_val.stype.dt), "at_buffer failed, `ptr_val.stype.dt` is not integral. Stmt = {} : {}",
@@ -2553,7 +2531,7 @@ spirv::Value TaskCodegen::get_buffer_value(BufferInfo buffer, DataType dt) {
   buffer_binding_map_[key] = binding;
 
   spirv::Value buffer_value =
-      ir_->buffer_argument(type, 0, binding, buffer_instance_name(buffer), use_device_coherent_buffers_);
+      ir_->buffer_argument(type, 0, binding, buffer_instance_name(buffer), get_buffer_member_decorations());
   if (use_volatile_buffer_access_) {
     ir_->decorate(spv::OpDecorate, buffer_value, spv::DecorationVolatile);
   }
@@ -3386,8 +3364,16 @@ void KernelCodegen::run(QuadrantsKernelAttributes &kernel_attribs,
     tp.caps = &params_.caps;
     tp.compile_config = params_.compile_config;
 
-    TaskCodegen cgen(tp);
-    auto task_res = cgen.run();
+    std::unique_ptr<TaskCodegen> cgen;
+#ifdef __APPLE__
+    if (tp.arch == Arch::vulkan) {
+      cgen = std::make_unique<MoltenVKTaskCodegen>(tp);
+    } else
+#endif
+    {
+      cgen = std::make_unique<TaskCodegen>(tp);
+    }
+    auto task_res = cgen->run();
     const std::string &spirv_dump_basename = task_res.task_attribs.name;
 
     std::filesystem::path ir_dump_dir = params_.compile_config->debug_dump_path;

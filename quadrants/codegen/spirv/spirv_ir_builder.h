@@ -371,7 +371,7 @@ class IRBuilder {
                         uint32_t descriptor_set,
                         uint32_t binding,
                         const std::string &name,
-                        bool device_coherent = false);
+                        const std::vector<spv::Decoration> &member_decorations = {});
   Value struct_array_access(const SType &res_type, Value buffer, Value index);
 
   // Declare a new function
