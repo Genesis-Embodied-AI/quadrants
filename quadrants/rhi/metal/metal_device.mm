@@ -1413,6 +1413,7 @@ std::unique_ptr<Pipeline> MetalDevice::create_raster_pipeline(const std::vector<
   RHI_ASSERT(has_fragment && has_vertex);
 
   spirv_cross::CompilerMSL::Options options{};
+  options.set_msl_version(3, 0, 0);
 
   // Compile spirv binaries to MSL source
   MetalShaderBindingMapping mapping;
