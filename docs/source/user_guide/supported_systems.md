@@ -11,7 +11,7 @@ We test the following systems in our CI servers:
 ## Supported systems:
 
 ### Operating systems
-- Mac Silicon 15 or 26
+- Mac Silicon 15 and above
 - Ubuntu 22.04 and 24.04 (x64 and ARM64)
 - Windows 10 or later (x86 only)
 
