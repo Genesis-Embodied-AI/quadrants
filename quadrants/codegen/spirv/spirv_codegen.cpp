@@ -2369,18 +2369,12 @@ void TaskCodegen::generate_struct_for_kernel(OffloadedStmt *stmt) {
   task_attribs_.buffer_binds = get_buffer_binds();
 }
 
-std::vector<spv::Decoration> TaskCodegen::get_buffer_member_decorations() const {
-  return {};
-}
-
-spirv::SType TaskCodegen::get_decorated_buffer_type(spirv::IRBuilder &ir,
-                                                    spirv::SType elem_type,
-                                                    const std::vector<spv::Decoration> &member_decorations) {
+spirv::SType TaskCodegen::get_decorated_buffer_type(spirv::SType elem_type) {
   auto &wrapper = decorated_buffer_types_[elem_type.id];
   if (!wrapper.id) {
-    wrapper = ir.get_struct_array_type(elem_type, 0);
-    for (auto decoration : member_decorations) {
-      ir.decorate(spv::OpMemberDecorate, wrapper, 0, decoration);
+    wrapper = ir_->get_struct_array_type(elem_type, 0);
+    for (auto decoration : buffer_member_decorations_) {
+      ir_->decorate(spv::OpMemberDecorate, wrapper, 0, decoration);
     }
   }
 
@@ -2397,10 +2391,9 @@ spirv::Value TaskCodegen::at_buffer(const Stmt *ptr, DataType dt) {
     auto elem_type = ir_->get_primitive_type(dt);
     auto ptr_elem_type = ir_->get_pointer_type(elem_type, spv::StorageClassPhysicalStorageBuffer);
     auto comp_it = physical_ptr_components_.find(ptr);
-    const auto member_decorations = get_buffer_member_decorations();
-    if (!member_decorations.empty()) {
+    if (!buffer_member_decorations_.empty()) {
       // A structure member carries the requested decorations while preserving the separate base address and index.
-      const auto wrapper = get_decorated_buffer_type(*ir_, elem_type, member_decorations);
+      const auto wrapper = get_decorated_buffer_type(elem_type);
       const auto wrapper_ptr = ir_->get_pointer_type(wrapper, spv::StorageClassPhysicalStorageBuffer);
       const auto base = comp_it != physical_ptr_components_.end() ? comp_it->second.base_ptr : ptr_val;
       const auto index =
@@ -2559,7 +2552,7 @@ spirv::Value TaskCodegen::get_buffer_value(BufferInfo buffer, DataType dt) {
   buffer_binding_map_[key] = binding;
 
   spirv::Value buffer_value =
-      ir_->buffer_argument(type, 0, binding, buffer_instance_name(buffer), get_buffer_member_decorations());
+      ir_->buffer_argument(type, 0, binding, buffer_instance_name(buffer), buffer_member_decorations_);
   if (use_volatile_buffer_access_) {
     ir_->decorate(spv::OpDecorate, buffer_value, spv::DecorationVolatile);
   }

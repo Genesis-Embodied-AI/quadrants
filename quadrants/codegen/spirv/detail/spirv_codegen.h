@@ -106,13 +106,11 @@ class TaskCodegen : public IRVisitor {
   void visit(AdStackAccAdjointStmt *stmt) override;
 
  protected:
-  // Backend-specific member decorations, fixed for the lifetime of this task. The default is an empty list.
-  virtual std::vector<spv::Decoration> get_buffer_member_decorations() const;
+  // Set by the backend constructor; fixed during code generation so decorated types can be cached.
+  std::vector<spv::Decoration> buffer_member_decorations_;
 
  private:
-  spirv::SType get_decorated_buffer_type(spirv::IRBuilder &ir,
-                                         spirv::SType elem_type,
-                                         const std::vector<spv::Decoration> &member_decorations);
+  spirv::SType get_decorated_buffer_type(spirv::SType elem_type);
   void emit_headers();
   void generate_serial_kernel(OffloadedStmt *stmt);
   void gen_array_range(Stmt *stmt);

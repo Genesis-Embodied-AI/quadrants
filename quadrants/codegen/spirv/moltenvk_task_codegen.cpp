@@ -11,16 +11,11 @@ MoltenVKTaskCodegen::MoltenVKTaskCodegen(const Params &params) : TaskCodegen(par
       auto *call = stmt->cast<InternalFuncStmt>();
       return call && call->func_name == "gridMemoryBarrier";
     });
-    task_contains_grid_memory_barriers_ = !grid_memory_barriers.empty();
+    if (!grid_memory_barriers.empty()) {
+      // Grid fences require coherent buffer accesses for cross-block publication through MoltenVK.
+      buffer_member_decorations_.push_back(spv::DecorationCoherent);
+    }
   }
-}
-
-std::vector<spv::Decoration> MoltenVKTaskCodegen::get_buffer_member_decorations() const {
-  if (task_contains_grid_memory_barriers_) {
-    return {spv::DecorationCoherent};
-  }
-
-  return {};
 }
 
 }  // namespace quadrants::lang::spirv::detail
