@@ -21,8 +21,6 @@ class DynamicLoader {
  public:
   explicit DynamicLoader(const std::string &dll_path);
 
-  void *find_function(const char *func_name) const;
-
   void *load_function(const std::string &func_name);
 
   template <typename T>
