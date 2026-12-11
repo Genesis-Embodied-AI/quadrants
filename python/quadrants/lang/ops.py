@@ -1521,6 +1521,7 @@ def volatile_load(target):
     fence, then publish the ready flag atomically. The consumer polls the flag atomically, fences after observing
     readiness, and then reads the payload. Neither a relaxed atomic flag update nor a volatile load replaces either
     fence. A fence after a volatile read does not make that read a portable substitute for atomic flag polling.
+    On Vulkan on macOS, use separate kernel launches because its device-scope fence behavior is not verified.
     See the user guide's "Publishing other data" section in `atomics` and "Progress and deadlock" in `grid`.
 
     Implementation details:
