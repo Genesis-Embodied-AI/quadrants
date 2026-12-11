@@ -204,7 +204,7 @@ Explicit atomic calls guarantee **SC on CPU and relaxed ordering on all GPUs**. 
 
 ### Publishing other data
 
-On CUDA, AMDGPU, native Vulkan, and native Metal:
+On CUDA, AMDGPU, Vulkan on Linux/Windows, and Metal:
 
 - **Producer:** write the payload, fence, then update the atomic flag.
 - **Consumer:** observe the flag atomically, fence, then read the payload.
