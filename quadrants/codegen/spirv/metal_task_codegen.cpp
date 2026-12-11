@@ -13,8 +13,11 @@ MetalTaskCodegen::MetalTaskCodegen(const Params &params) : TaskCodegen(params) {
           return call && call->func_name == "gridMemoryBarrier";
         });
     if (!grid_memory_barriers.empty()) {
-      // Coherent becomes Metal's coherent(device), allowing buffer writes to be visible across threadgroups when
-      // properly synchronized. It does not make accesses atomic or replace the fences and atomic flags.
+      // Cross-threadgroup publication needs both coherent buffer accesses and device-scope fences.
+      // Coherent becomes Metal's coherent(device): properly synchronized writes can be visible across threadgroups,
+      // rather than only within one threadgroup. Fences order payload accesses around the atomic ready flag;
+      // they do not expand the buffer's coherence scope. Coherent does not provide that ordering or make accesses
+      // atomic, so the producer must fence before publishing the flag and the consumer must fence after observing it.
       buffer_member_decorations_.push_back(spv::DecorationCoherent);
     }
   }
