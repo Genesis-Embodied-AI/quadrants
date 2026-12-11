@@ -30,6 +30,19 @@ void DynamicLoader::load_dll(const std::string &dll_path) {
 #endif
 }
 
+void *DynamicLoader::find_function(const char *func_name) const {
+  if (!loaded()) {
+    return nullptr;
+  }
+#ifdef WIN32
+  return reinterpret_cast<void *>(GetProcAddress((HMODULE)dll_, func_name));
+
+#else
+  return dlsym(dll_, func_name);
+
+#endif
+}
+
 void *DynamicLoader::load_function(const std::string &func_name) {
   QD_ASSERT_INFO(loaded(), "DLL not opened");
 #ifdef WIN32

@@ -642,8 +642,11 @@ void VulkanDeviceCreator::create_logical_device() {
 #ifdef __APPLE__
     // MoltenVK encodes its driver version as major * 10000 + minor * 100 + patch.
     constexpr uint32_t first_supported_moltenvk_version = 10402;
+    constexpr uint32_t msl_3_2 = 30200;
+    const auto msl_version = VulkanLoader::instance().get_moltenvk_msl_version(physical_device_);
     caps.set(DeviceCapability::spirv_has_moltenvk_device_fence,
-             physical_device_properties.properties.driverVersion >= first_supported_moltenvk_version);
+             physical_device_properties.properties.driverVersion >= first_supported_moltenvk_version &&
+                 msl_version >= msl_3_2);
 #endif
 
     // Vulkan exposes `subgroupSize` as a per-device property that's uniform across every dispatch we submit (the

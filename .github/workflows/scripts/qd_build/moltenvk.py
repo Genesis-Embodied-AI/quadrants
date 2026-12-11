@@ -37,7 +37,8 @@ def build_moltenvk() -> Path:
         )
         subprocess.run(["git", "checkout", "--quiet", "--detach", "FETCH_HEAD"], cwd=source_dir, check=True)
 
-        # MoltenVK uses the same version for SPIRV-Cross and the Metal runtime compiler.
+        # MoltenVK uses the same version for SPIRV-Cross and the Metal runtime compiler. Keep both at
+        # Quadrants' MSL 3.2 target even on newer macOS so the shipped path uses the baseline we validate.
         device_source = source_dir / "MoltenVK/MoltenVK/GPUObjects/MVKDevice.mm"
         original = device_source.read_text()
         if original.count(MSL_4_SELECTION) != 1:

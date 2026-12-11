@@ -148,11 +148,10 @@ TaskCodegen::Result TaskCodegen::run() {
     const auto fences = irpass::analysis::gather_statements(task_ir_->body.get(), [](Stmt *stmt) {
       auto *call = stmt->cast<InternalFuncStmt>();
       return call && call->func_name == "gridMemoryBarrier";
-
     });
     use_device_coherent_buffers_ = !fences.empty();
     QD_ERROR_IF(use_device_coherent_buffers_ && !caps_->get(DeviceCapability::spirv_has_moltenvk_device_fence),
-                "Vulkan grid memory fences on macOS require MoltenVK 1.4.2 or newer");
+                "Vulkan grid memory fences on macOS require MoltenVK 1.4.2 or newer and an MSL target of at least 3.2");
   }
 #endif
 
@@ -2412,7 +2411,6 @@ spirv::Value TaskCodegen::at_buffer(const Stmt *ptr, DataType dt) {
       auto elem_ptr = ir_->make_value(spv::OpAccessChain, ptr_elem_type, buffer_ptr, ir_->const_i32_zero_, index);
       elem_ptr.flag = ValueKind::kPhysicalPtr;
       return elem_ptr;
-
     }
     if (comp_it != physical_ptr_components_.end()) {
       auto &comp = comp_it->second;
