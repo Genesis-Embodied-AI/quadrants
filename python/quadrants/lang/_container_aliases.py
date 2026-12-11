@@ -32,7 +32,7 @@ def _collect_container_ids_for_alias_detection(py_obj: Any) -> tuple[int, ...]:
     while pending:
         child = pending.pop()
         is_dataclass = is_dataclass_instance(child)
-        if not is_dataclass and not is_data_oriented(child):
+        if not is_dataclass and not is_data_oriented(child) and not isinstance(child, tuple):
             continue
 
         identity = id(child)
@@ -41,7 +41,9 @@ def _collect_container_ids_for_alias_detection(py_obj: Any) -> tuple[int, ...]:
             continue
 
         seen_ids.add(identity)
-        if is_dataclass:
+        if isinstance(child, tuple) and not is_data_oriented(child):
+            pending.extend(child)
+        elif is_dataclass:
             pending.extend(getattr(child, field.name) for field in dataclasses.fields(child))
         else:
             asdict = getattr(child, "_asdict", None)
@@ -115,6 +117,17 @@ def cached_get_container_alias_key(py_args: tuple[Any, ...]) -> AliasKey:
     Reuse the cached key when the same container objects occupy the same argument positions.
     """
     global _cache_capacity, _num_cache_evictions
+    if any(isinstance(arg, tuple) for arg in py_args):
+        # Tuple captures may be replaced between launches, so their alias graph is not cached.
+        serials: dict[int, int] = {}
+        return tuple(
+            tuple(
+                serials.setdefault(identity, len(serials))
+                for identity in _collect_container_ids_for_alias_detection(arg)
+            )
+            for arg in py_args
+        )
+
     container_ids = tuple(
         id(py_arg) if is_dataclass_instance(py_arg) or is_data_oriented(py_arg) else None for py_arg in py_args
     )

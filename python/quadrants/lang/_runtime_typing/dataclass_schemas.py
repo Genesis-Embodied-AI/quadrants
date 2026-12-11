@@ -20,6 +20,7 @@ from quadrants.lang._final.final_dataclass_fields import (
     validate_final_field_and_cache_mem_spec_sig,
 )
 from quadrants.lang._ndarray import Ndarray
+from quadrants.lang._runtime_tuple import create_tuple_annotation
 from quadrants.lang._runtime_typing.deferred_errors import (
     create_deferred_member_type_for_invalid_dataclass_member,
 )
@@ -401,6 +402,7 @@ def infer_kernel_dataclass_arg_types(
     arg_metas: list[ArgMetadata],
     py_objs: tuple[Any, ...],
     final_value_mem_spec_sig_by_value_id: FinalValueMemorySpecializationSignatureCache | None = None,
+    raise_on_templated_floats: bool = False,
 ) -> list[ArgMetadata]:
     """Replace kernel dataclass parameter annotations with schemas inferred from their arriving values."""
     resolved_arg_metas = []
@@ -416,6 +418,16 @@ def infer_kernel_dataclass_arg_types(
                 arg_meta.default,
                 optional=arg_meta.optional,
             )
+        elif isinstance(py_obj, tuple):
+            arg_meta = ArgMetadata(
+                create_tuple_annotation(py_obj, arg_meta.name, raise_on_templated_floats),
+                arg_meta.name,
+                arg_meta.default,
+                optional=arg_meta.optional,
+            )
+        elif arg_meta.annotation_error is not None:
+            raise arg_meta.annotation_error
+
         elif is_dataclass_annotation(arg_meta.annotation):
             raise QuadrantsRuntimeTypeError(
                 f"Argument {arg_meta.name!r} requires a Python dataclass instance, got {type(py_obj).__name__}"
