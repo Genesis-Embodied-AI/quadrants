@@ -1523,13 +1523,21 @@ def volatile_load(target):
             pass
 
     is undefined: the compiler may hoist the `flags[prev]` load out of the loop and the spin becomes infinite.
-    The older workarounds (`grid.mem_fence()` inside the loop, or polling with `atomic_or(flags[prev], 0)`) also
-    work but pay an order-of-magnitude perf tax over a real volatile read.
+    Polling an integer flag with `atomic_or(flags[prev], 0)` or `atomic_add(flags[prev], 0)` also prevents load
+    hoisting, but pays the atomic read-modify-write cost. Both have the same relaxed GPU ordering guarantee.
+    A `grid.mem_fence()` inside the loop is another, more expensive workaround on CUDA, AMDGPU and native Vulkan;
+    it does not make plain flag accesses safe on Metal / Vulkan-on-macOS.
 
-    Neither a volatile load nor an atomic is a memory fence: they only order the location they touch. If the reader
-    goes on to read other data the producer published (e.g. `aggregates[prev]` with plain loads), put a
-    `qd.simt.grid.mem_fence()` between the spin and those reads, and have the producer publish with a fence or an
-    atomic store (see the decoupled look-back scan in the `grid` user guide).
+    A volatile load supplies no atomic synchronization or acquire ordering. GPU atomics guarantee only relaxed
+    ordering, so an atomic flag update does not replace the producer's fence: write the payload, call
+    `qd.simt.grid.mem_fence()`, then update the flag atomically. The reader must also call
+    `qd.simt.grid.mem_fence()` after observing the flag and before reading the payload.
+
+    On Metal / Vulkan-on-macOS, the device fence orders only atomic accesses: both the flag and payload must be
+    written and read through atomics for cross-block publication. A volatile payload load is not an atomic load.
+    Alternatively, split the producer and consumer into separate kernel launches. See the `grid` user guide.
+    On CPU, use atomic flag accesses on both sides for the documented sequentially consistent ordering;
+    `qd.simt.grid.mem_fence()` is GPU-only, and a volatile load does not acquire that atomic ordering.
 
     Codegen on every backend:
 
@@ -1545,14 +1553,14 @@ def volatile_load(target):
     Returns:
         The freshly-read value of `target`, with the same dtype an ordinary read would produce.
 
-    Example::
+    Example (CUDA, AMDGPU and native Vulkan; the producer fences before updating the flag)::
 
         >>> @qd.kernel
         >>> def lookback_scan(...):
         >>>     # block-level decoupled-look-back scan: spin until the predecessor publishes its aggregate
         >>>     while qd.volatile_load(flags[prev]) == STATE_INVALID:
         >>>         pass
-        >>>     qd.simt.grid.mem_fence()  # the spin only orders `flags[prev]`; fence before reading other data
+        >>>     qd.simt.grid.mem_fence()  # order payload reads after observing the flag
         >>>     prev_agg = qd.volatile_load(aggregates[prev])
 
     See also:

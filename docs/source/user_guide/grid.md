@@ -51,7 +51,7 @@ def lookback_scan(...) -> None:
     if tid == 0:
         partials[bid] = block_sum
         qd.simt.grid.mem_fence()
-        flags[bid] = STATE_AGGREGATE
+        qd.atomic_exchange(flags[bid], STATE_AGGREGATE)
 
     if tid == 0:
         prev = bid - 1
@@ -65,13 +65,13 @@ def lookback_scan(...) -> None:
 
 The three `grid.mem_fence()` calls are doing different jobs:
 
-1. The first orders the publication: any block reading `flags[bid] == STATE_AGGREGATE` is guaranteed to also see the published `partials[bid]`.
+1. The first orders the producer's payload write before its flag update. Together with the reader-side fence below, it orders the payload read after publication.
 2. The second is **inside** the spin-wait, and is what forces each iteration to actually re-fetch `flags[prev]` from global memory (see "Spin-wait gotcha" below).
 3. The third is the symmetric reader-side fence: after observing the predecessor's flag, the reader needs to refresh its view of `partials[prev]` (the scope of which is already global, but the fence pins down the ordering).
 
 The fence does not require thread convergence, which is why it appears inside `if tid == 0` without deadlocking — `qd.simt.block.sync()` would deadlock there; `grid.mem_fence()` is safe.
 
-> **Metal / Vulkan-on-macOS portability:** the example as written above relies on the producer's plain (non-atomic) store `flags[bid] = STATE_AGGREGATE` becoming visible to other workgroups once `grid.mem_fence()` retires. CUDA, AMDGPU, and native Vulkan honor this strictly; Metal (and therefore Vulkan-on-macOS) does **not** — `atomic_thread_fence(memory_scope_device)` only orders atomic accesses across the device. To make this idiom Metal-portable, publish through an atomic store (`qd.atomic_or(flags[bid], STATE_AGGREGATE)`) or split the producer and consumer phases into separate kernel launches.
+> **Metal / Vulkan-on-macOS portability:** the example uses non-atomic flag reads and payload accesses and is limited to CUDA, AMDGPU and native Vulkan. On Metal / Vulkan-on-macOS, `atomic_thread_fence(memory_scope_device)` only orders atomic accesses across the device. Both the flag and payload must be written and read through atomics, with a producer fence before publishing the flag and a reader fence after observing it. Making only the flag update atomic is insufficient, and volatile loads are not atomic accesses. Alternatively, split the producer and consumer phases into separate kernel launches.
 
 #### Spin-wait gotcha
 
@@ -84,16 +84,16 @@ while flags[prev] == STATE_INVALID:
 
 is therefore unsafe: LLVM's loop-invariant-code-motion will hoist the load out of the loop (the loop body has no aliasing writes), so once the first read sees `STATE_INVALID` the loop never observes the producer's update — it spins forever. Three correct approaches, in order of preference:
 
-- **Volatile load** (recommended; cross-backend, cheapest):
+- **Volatile load** (prevents hoisting on every backend; publication restrictions below):
 
   ```python
   while qd.volatile_load(flags[prev]) == STATE_INVALID:
       pass
   ```
 
-  `qd.volatile_load` lowers to LLVM `load volatile` on CUDA / AMDGPU and to `OpLoad` with the SPIR-V `Volatile` `MemoryAccess` mask on Vulkan / Metal — the optimizer is forbidden from hoisting / merging the load on every backend, with no per-iteration cache-flush or atomic-RMW overhead. See [atomics](atomics.md) for the full primitive description, including the producer-side pairing requirements (atomic store, or plain store + fence on non-Metal backends).
+  `qd.volatile_load` lowers to LLVM `load volatile` on CUDA / AMDGPU and to `OpLoad` with the SPIR-V `Volatile` `MemoryAccess` mask on Vulkan / Metal — the optimizer is forbidden from hoisting / merging the load on every backend, with no per-iteration cache-flush or atomic-RMW overhead. This compiler guarantee supplies neither atomic synchronization nor acquire ordering. See [atomics](atomics.md#publishing-other-data) for the publication protocol: write the payload, fence, then update the flag atomically. An atomic flag update does not replace the producer's fence.
 
-  The volatile load orders only `flags[prev]`: keep the reader-side `qd.simt.grid.mem_fence()` (the third fence in the example above) between the spin and the reads of `partials[prev]`.
+  On CUDA, AMDGPU and native Vulkan, keep the reader-side `qd.simt.grid.mem_fence()` (the third fence in the example above) between the spin and the reads of `partials[prev]`. On Metal / Vulkan-on-macOS, use atomic reads and writes for both the flag and payload in this publication pattern, as described in the portability note above; volatile polling plus a fence is not a substitute.
 
 - **Fence inside the loop body** (used in the example above; legacy approach):
 
@@ -102,7 +102,7 @@ is therefore unsafe: LLVM's loop-invariant-code-motion will hoist the load out o
       qd.simt.grid.mem_fence()
   ```
 
-  The fence has compiler-visible global side effects, which prevents LICM from hoisting the `flags[prev]` load across it; each iteration is forced to re-fetch from global memory. Cost: one fence per spin iteration (an order of magnitude more than a volatile load). Works on CUDA, AMDGPU, and native Vulkan; **does not work on Metal / Vulkan-on-macOS** (the producer's plain store may never become visible — see the portability note above). Prefer `qd.volatile_load` for new code.
+  The fence has compiler-visible global side effects, which prevents LICM from hoisting the `flags[prev]` load across it; each iteration is forced to re-fetch from global memory. Cost: one fence per spin iteration (an order of magnitude more than a volatile load). Works on CUDA, AMDGPU, and native Vulkan; **does not work on Metal / Vulkan-on-macOS** (the device fence does not order non-atomic accesses; see the portability note above). On CUDA, AMDGPU and native Vulkan, prefer `qd.volatile_load` for polling, while retaining the producer and reader fences for payload publication.
 
 - **Atomic load via `atomic_or` with zero** (legacy approach):
 
@@ -111,13 +111,13 @@ is therefore unsafe: LLVM's loop-invariant-code-motion will hoist the load out o
       pass
   ```
 
-  `qd.atomic_or(x, 0)` is an atomic op that returns the current value without modifying it, which forces a real memory access on every iteration. Like any atomic it orders only this location, not other published data: put a `qd.simt.grid.mem_fence()` after the spin before reading anything else the producer wrote (e.g. `partials[prev]`). On CUDA, AMDGPU and native Vulkan that is enough. On Metal / Vulkan-on-macOS the fence orders only atomic accesses (see the portability note above), so there the payload itself must also be written and read through atomics (e.g. `qd.atomic_or(partials[prev], 0)` on the reader side), or the read moved to a later kernel launch. Cheaper than a per-iteration full grid fence but still pays the atomic-RMW hardware cost (and contention with concurrent stores on the same cell). Was previously the only Metal-portable approach; `qd.volatile_load` now covers Metal too and is preferred for new code. Useful as a paired idiom with an atomic *store* on the producer side (`qd.atomic_or(flags[bid], STATE_AGGREGATE)`) when the producer also wants atomic-store semantics.
+  `qd.atomic_or(x, 0)` is an atomic read-modify-write that leaves the value unchanged and returns the old value, forcing a real memory access on every iteration. GPU atomics guarantee only relaxed ordering: the producer must fence between writing the payload and updating the flag, and the reader must call `qd.simt.grid.mem_fence()` after the spin before reading the payload (e.g. `partials[prev]`). On CUDA, AMDGPU and native Vulkan, this allows non-atomic payload accesses. On Metal / Vulkan-on-macOS the fence orders only atomic accesses, so the payload itself must also be written and read through atomics (e.g. `qd.atomic_or(partials[prev], 0)` for an integer payload on the reader side), or the read moved to a later kernel launch. Atomic polling pays the read-modify-write hardware cost and contention with concurrent updates on the same cell. For integer flags, `qd.atomic_add(flags[prev], 0)` serves the same polling purpose; choosing `atomic_or` does not provide stronger ordering guarantees.
 
 ## Performance and portability notes
 
 - **GPU-portable.** All four GPU backends implement `grid.mem_fence()` natively (see "Per-backend lowering"). The one residual portability gap is Metal / Vulkan-on-macOS only ordering *atomic* memory accesses across the device — patterns relying on plain stores becoming visible across workgroups must publish through atomics on those targets.
 - **Cost scales with the global-cache invalidation domain.** A grid fence drains the L2 (and on some GPUs the L1) caches of all SMs / CUs touching the address. On A100 / H100 the cost is on the order of tens to low hundreds of nanoseconds per call; AMDGPU `acq_rel` agent fences and Vulkan `OpMemoryBarrier(ScopeDevice)` are in the same ballpark on contemporary hardware. In tight loops, prefer batching multiple cross-block updates per fence.
-- **Pair with the right ordering of memory ops.** The fence orders the *calling thread*'s memory ops; readers in other blocks need their own fence to refresh their view. An atomic or volatile load of the flag orders only the flag itself, so the reader still needs a `qd.simt.grid.mem_fence()` after observing it and before reading other published data. On Metal / Vulkan-on-macOS that fence orders only atomic accesses, so the published data must itself go through atomics there. The producer-fence + consumer-fence pattern is the canonical idiom.
+- **Pair with the right ordering of memory ops.** The fence orders the *calling thread*'s memory ops. The producer must fence before publishing the flag, and readers in other blocks must fence after observing it and before reading the payload. Neither a relaxed GPU atomic nor a volatile load supplies ordering for the other locations. On Metal / Vulkan-on-macOS the device fence orders only atomic accesses, so both the flag and payload must be written and read through atomics there. The producer-fence + consumer-fence pattern is the canonical idiom.
 - **Not a substitute for atomics on contended locations.** A fence orders writes but does not serialize them. If multiple blocks write to the same location, you need an atomic regardless of how the fence is placed.
 
 ## Related

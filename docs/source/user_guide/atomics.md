@@ -159,7 +159,7 @@ while flags[prev] == STATE_INVALID:
     pass
 ```
 
-is undefined: the compiler may hoist `flags[prev]` out of the loop, turning the spin into an infinite loop. `qd.volatile_load` is the cheapest correct approach on every backend:
+is undefined: the compiler may hoist `flags[prev]` out of the loop, turning the spin into an infinite loop. `qd.volatile_load` prevents this hoisting on every backend; it does not by itself synchronize access to a separate payload:
 
 ```python
 while qd.volatile_load(flags[prev]) == STATE_INVALID:
@@ -169,15 +169,17 @@ while qd.volatile_load(flags[prev]) == STATE_INVALID:
 The two older workarounds remain correct for reading the flag itself (reading other published data still needs the reader-side fence described below), but pay a perf tax over the volatile load:
 
 - `qd.simt.grid.mem_fence()` inside the loop body — drains the device-scope cache on every iteration. Order-of-magnitude more expensive than a volatile read on contemporary hardware. Also does **not** help on Metal / Vulkan-on-macOS (the Metal device-scope fence only orders atomic accesses; see [grid](grid.md)).
-- `qd.atomic_or(flags[prev], 0)` — forces a memory round-trip via an atomic RMW. Pays for the read-modify-write hardware path even though we only want to read; contention with concurrent stores is worse than a plain volatile load.
+- `qd.atomic_or(flags[prev], 0)` — forces a memory round-trip via an atomic RMW. Pays for the read-modify-write hardware path even though we only want to read; contention with concurrent stores is worse than a plain volatile load. For integer flags, `qd.atomic_add(flags[prev], 0)` serves the same polling purpose; neither operation replaces the fences needed for GPU payload publication.
 
-`qd.volatile_load` works on every backend uniformly, has no contention overhead, and matches what CUDA / OpenCL programmers reach for in the same situation.
+The anti-hoisting guarantee of `qd.volatile_load` applies on every backend, without the read-modify-write cost of atomic polling. Payload publication has additional synchronization requirements, described below.
 
 #### Pairing with the producer
 
 A volatile load prevents the compiler from hoisting or merging that load. It supplies neither atomic synchronization nor [acquire ordering](https://en.cppreference.com/w/cpp/atomic/memory_order.html#Release-Acquire_ordering) for other data. Follow the [publication guidance](#publishing-other-data); volatile polling alone is insufficient to publish a payload.
 
-The reader needs the matching fence on its side: after the volatile load observes the new value, call `qd.simt.grid.mem_fence()` before reading any other data the producer published. The volatile (or atomic) load of the flag does not order those other reads.
+For cross-block GPU publication, the producer must write the payload, call `qd.simt.grid.mem_fence()`, then update the flag atomically. The reader needs the matching fence on its side: after observing the new flag value, call `qd.simt.grid.mem_fence()` before reading the payload. Neither a volatile load nor a relaxed GPU atomic orders those other reads; an atomic flag update also does not replace the producer's fence.
+
+On Metal / Vulkan-on-macOS, both the flag and payload must be written and read through atomics for cross-block publication: the device fence orders only atomic accesses, and a volatile load is not atomic. Separate kernel launches are the simpler alternative. On CPU, use atomic flag accesses on both sides for SC ordering; a volatile load does not acquire that ordering, and the SIMT fence functions are GPU-only.
 
 The decoupled-look-back scan in [grid](grid.md) shows the full pattern.
 
