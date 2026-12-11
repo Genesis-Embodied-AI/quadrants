@@ -223,7 +223,7 @@ class TaskCodegen : public IRVisitor {
   std::unordered_map<const Stmt *, PhysicalPtrComponents> physical_ptr_components_;
 
   // Member decorations are fixed per task, so decorated wrapper types can be reused by element type.
-  std::unordered_map<uint32_t, spirv::SType> decorated_buffer_types_;
+  std::unordered_map<uint32_t, spirv::SType> decorated_buffer_type_by_elem_type_id_;
 
   bool use_volatile_buffer_access_{false};
 

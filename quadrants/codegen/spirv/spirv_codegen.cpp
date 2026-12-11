@@ -2370,7 +2370,7 @@ void TaskCodegen::generate_struct_for_kernel(OffloadedStmt *stmt) {
 }
 
 spirv::SType TaskCodegen::get_decorated_buffer_type(spirv::SType elem_type) {
-  spirv::SType &wrapper = decorated_buffer_types_[elem_type.id];
+  spirv::SType &wrapper = decorated_buffer_type_by_elem_type_id_[elem_type.id];
   if (!wrapper.id) {
     wrapper = ir_->get_struct_array_type(elem_type, 0);
     for (spv::Decoration decoration : buffer_member_decorations_) {
