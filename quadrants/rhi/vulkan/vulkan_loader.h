@@ -26,9 +26,6 @@ class QD_DLL_EXPORT VulkanLoader {
   void load_device(VkDevice device_);
   bool init(PFN_vkGetInstanceProcAddr get_proc_addr = nullptr);
   PFN_vkVoidFunction load_function(const char *name);
-#ifdef __APPLE__
-  uint32_t get_moltenvk_msl_version(VkPhysicalDevice physical_device) const;
-#endif
   VkInstance get_instance() {
     return vulkan_instance_;
   }

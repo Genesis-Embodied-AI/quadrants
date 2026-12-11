@@ -56,7 +56,6 @@ PER_DEVICE_CAPABILITY(spirv_subgroup_size)
 PER_DEVICE_CAPABILITY(spirv_has_non_semantic_info)
 PER_DEVICE_CAPABILITY(spirv_has_no_integer_wrap_decoration)
 PER_DEVICE_CAPABILITY(spirv_has_shader_clock)
-PER_DEVICE_CAPABILITY(spirv_has_moltenvk_device_fence)
 #endif
 
 #ifdef PER_BUFFER_FORMAT

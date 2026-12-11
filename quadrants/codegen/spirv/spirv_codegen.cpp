@@ -150,8 +150,6 @@ TaskCodegen::Result TaskCodegen::run() {
       return call && call->func_name == "gridMemoryBarrier";
     });
     use_device_coherent_buffers_ = !fences.empty();
-    QD_ERROR_IF(use_device_coherent_buffers_ && !caps_->get(DeviceCapability::spirv_has_moltenvk_device_fence),
-                "Vulkan grid memory fences on macOS require MoltenVK 1.4.2 or newer and an MSL target of at least 3.2");
   }
 #endif
 

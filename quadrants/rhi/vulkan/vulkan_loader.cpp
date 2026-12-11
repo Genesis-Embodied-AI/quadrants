@@ -147,20 +147,6 @@ PFN_vkVoidFunction VulkanLoader::load_function(const char *name) {
   return result;
 }
 
-#ifdef __APPLE__
-uint32_t VulkanLoader::get_moltenvk_msl_version(VkPhysicalDevice physical_device) const {
-  QD_ASSERT_INFO(vulkan_rt_, "MoltenVK must be loaded before querying its MSL version");
-  // MoltenVK's size-negotiated features query puts the selected MSL version first. Request only that field.
-  using GetMetalFeatures = VkResult(VKAPI_PTR *)(VkPhysicalDevice, void *, size_t *);
-  auto query = reinterpret_cast<GetMetalFeatures>(vulkan_rt_->load_function("vkGetPhysicalDeviceMetalFeaturesMVK"));
-
-  uint32_t msl_version = 0;
-  size_t size = sizeof(msl_version);
-  const VkResult result = query(physical_device, &msl_version, &size);
-  return (result == VK_SUCCESS || result == VK_INCOMPLETE) && size == sizeof(msl_version) ? msl_version : 0;
-}
-#endif
-
 bool is_vulkan_api_available() {
   return VulkanLoader::instance().init();
 }
