@@ -249,7 +249,7 @@ class QD_DLL_EXPORT GfxRuntime {
   // LCA-block claim site, slot `task_id_in_kernel`. Allocated lazily on first bind, grown lazily when a kernel with
   // more tasks than the current allocation lands, and zeroed exactly once per kernel-launch (gated on `i == 0` in the
   // task loop in `launch_kernel`). The shader's clamp-then-OpAtomicUMax(UINT32_MAX) divergence-overflow signal in the
-  // LCA-block claim emission at `spirv_codegen.cpp` reads this counter alongside `AdStackBoundRowCapacity[task_id]`;
+  // LCA-block claim emission at `task_codegen.cpp` reads this counter alongside `AdStackBoundRowCapacity[task_id]`;
   // the runtime does not consume the counter past the on-device clamp.
   std::unique_ptr<DeviceAllocationGuard> adstack_row_counter_buffer_;
   size_t adstack_row_counter_buffer_size_{0};

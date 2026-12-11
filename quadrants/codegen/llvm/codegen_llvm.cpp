@@ -2121,7 +2121,7 @@ void TaskCodeGenLLVM::finalize_offloaded_task_function() {
     // Snodes the task body mutates. Persisted on `OffloadedTask::snode_writes` so the LLVM
     // launcher can invalidate the per-task adstack metadata cache when a kernel that runs in
     // between mutated a SNode an enclosing `size_expr::FieldLoad` reads. Mirrors the SPIR-V
-    // analogue in `spirv_codegen.cpp`. Sorted + deduplicated for stable serialisation.
+    // analogue in `task_codegen.cpp`. Sorted + deduplicated for stable serialisation.
     if (current_offload != nullptr) {
       auto snode_rw = irpass::analysis::gather_snode_read_writes(current_offload);
       current_task->snode_writes.reserve(snode_rw.second.size());
@@ -2588,7 +2588,7 @@ llvm::Value *TaskCodeGenLLVM::ensure_ad_stack_row_id_var_float_llvm() {
 
 // Emit the float-heap lazy row claim at the current insertion point. Called from `visit(Block *)` exactly once per task
 // at the IR-level Lowest Common Ancestor (LCA) of every f32 push / load-top site (the same block the SPIR-V codegen
-// pivots on at `spirv_codegen.cpp:visit(Block *)`):
+// pivots on at `task_codegen.cpp:visit(Block *)`):
 //   - atomic-add 1 into `runtime->adstack_row_counters[task_codegen_id]` and read back the previous value
 //   - clamp the claimed row against `runtime->adstack_bound_row_capacities[task_codegen_id]` so a reducer / main
 //     divergence cannot OOB-write the heap; for tasks where the launcher did not publish a real capacity the slot holds
