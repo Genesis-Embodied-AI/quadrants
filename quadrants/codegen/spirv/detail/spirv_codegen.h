@@ -106,17 +106,8 @@ class TaskCodegen : public IRVisitor {
   void visit(AdStackAccAdjointStmt *stmt) override;
 
  protected:
-  struct PhysicalPtrComponents {
-    spirv::Value base_ptr;
-    spirv::Value element_index;
-  };
-
   // Backend-specific member decorations, fixed for the lifetime of this task. The default is an empty list.
   virtual std::vector<spv::Decoration> get_buffer_member_decorations() const;
-  spirv::Value create_physical_buffer_pointer(spirv::IRBuilder &ir,
-                                              spirv::SType elem_type,
-                                              spirv::Value address,
-                                              const PhysicalPtrComponents *components);
 
  private:
   spirv::SType get_decorated_buffer_type(spirv::IRBuilder &ir,
@@ -226,6 +217,11 @@ class TaskCodegen : public IRVisitor {
   // `sharr[0]` (MatrixPtrStmt) is added here during visit(MatrixPtrStmt).
   std::unordered_set<const Stmt *> uint_backed_shared_float_ptr_stmts_;
   std::unordered_map<std::vector<int>, Value, hashing::Hasher<std::vector<int>>> argid_to_tex_value_;
+
+  struct PhysicalPtrComponents {
+    spirv::Value base_ptr;
+    spirv::Value element_index;
+  };
 
   std::unordered_map<const Stmt *, PhysicalPtrComponents> physical_ptr_components_;
 

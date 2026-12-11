@@ -2,18 +2,10 @@
 #include "spirv-tools/libspirv.hpp"
 #include "quadrants/codegen/spirv/detail/moltenvk_task_codegen.h"
 #include "quadrants/ir/statements.h"
+#include "quadrants/program/compile_config.h"
 
 namespace quadrants::lang::spirv::detail {
 namespace {
-
-template <typename Codegen>
-class BufferCodegen : public Codegen {
- public:
-  using Codegen::Codegen;
-  using Codegen::create_physical_buffer_pointer;
-  using Codegen::get_buffer_member_decorations;
-  using typename Codegen::PhysicalPtrComponents;
-};
 
 // Check that only MoltenVK tasks with grid fences emit coherent buffer members, with valid physical-pointer accesses.
 TEST(MoltenVKTaskCodegen, CoherenceForGridFencesOnly) {
@@ -25,6 +17,16 @@ TEST(MoltenVKTaskCodegen, CoherenceForGridFencesOnly) {
       if (!barrier.empty()) {
         task.body->insert(std::make_unique<InternalFuncStmt>(barrier, std::vector<Stmt *>{}));
       }
+      auto *payload = task.body->push_back<GlobalTemporaryStmt>(0, PrimitiveType::u32);
+      auto *value = task.body->push_back<ConstStmt>(TypedConstant(uint32_t(7)));
+      task.body->push_back<GlobalStoreStmt>(payload, value);
+      // Repeated numeric addresses exercise physical-pointer generation and wrapper reuse through at_buffer().
+      for (uint64_t address : {4096u, 4100u}) {
+        auto *ptr = task.body->push_back<ConstStmt>(TypedConstant(address));
+        task.body->push_back<GlobalStoreStmt>(ptr, value);
+      }
+      CompileConfig config;
+      KernelContextAttributes context;
       DeviceCapabilityConfig caps;
       caps.set(DeviceCapability::spirv_version, 0x10500);
       caps.set(DeviceCapability::spirv_has_int64, 1);
@@ -33,28 +35,12 @@ TEST(MoltenVKTaskCodegen, CoherenceForGridFencesOnly) {
       params.task_ir = &task;
       params.arch = Arch::vulkan;
       params.caps = &caps;
+      params.compile_config = &config;
+      params.ctx_attribs = &context;
       params.qd_kernel_name = "buffer_codegen";
 
       auto check_module = [&](auto &codegen) {
-        IRBuilder ir(Arch::vulkan, &caps);
-        ir.init_header();
-        const auto buffer = ir.buffer_argument(ir.u32_type(), 0, 0, "payload", codegen.get_buffer_member_decorations());
-        const auto main = ir.new_function();
-        ir.start_function(main);
-        const auto value = ir.uint_immediate_number(ir.u32_type(), 7);
-        ir.store_variable(ir.struct_array_access(ir.u32_type(), buffer, ir.const_i32_zero_), value);
-        const auto address = ir.uint_immediate_number(ir.u64_type(), 4096);
-        typename std::decay_t<decltype(codegen)>::PhysicalPtrComponents components{
-            address, ir.int_immediate_number(ir.i32_type(), 3)};
-        for (bool decomposed : {false, true}) {
-          auto ptr =
-              codegen.create_physical_buffer_pointer(ir, ir.u32_type(), address, decomposed ? &components : nullptr);
-          ir.store_variable(ptr, value);
-        }
-        ir.make_inst(spv::OpReturn);
-        ir.make_inst(spv::OpFunctionEnd);
-        ir.commit_kernel_function(main, "main", {buffer}, {1, 1, 1});
-        const auto module = ir.finalize();
+        const auto module = codegen.run().spirv_code;
         spvtools::SpirvTools tools(SPV_ENV_VULKAN_1_2);
         std::string diagnostics;
         tools.SetMessageConsumer([&](spv_message_level_t, const char *, const spv_position_t &, const char *message) {
@@ -72,10 +58,10 @@ TEST(MoltenVKTaskCodegen, CoherenceForGridFencesOnly) {
         EXPECT_EQ(coherent_members, moltenvk && barrier == "gridMemoryBarrier" ? 2u : 0u);
       };
       if (moltenvk) {
-        BufferCodegen<MoltenVKTaskCodegen> codegen(params);
+        MoltenVKTaskCodegen codegen(params);
         check_module(codegen);
       } else {
-        BufferCodegen<TaskCodegen> codegen(params);
+        TaskCodegen codegen(params);
         check_module(codegen);
       }
     }
