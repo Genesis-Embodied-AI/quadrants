@@ -236,7 +236,7 @@ Key:
 |------------------|-------------------------------------------------------------------------------------------|
 | CUDA             | LLVM `load volatile` -> PTX `ld.volatile.global`.                                          |
 | AMDGPU           | LLVM `load volatile` -> unhoistable `global_load_*` (the optimizer is inhibited from forwarding / merging). |
-| Vulkan / Metal   | SPIR-V `OpLoad` with the `Volatile` `MemoryAccess` mask, preserved by SPIRV-Cross without forwarding one load into multiple reads at its use sites. |
+| Vulkan / Metal   | SPIR-V `OpLoad` with the `Volatile` `MemoryAccess` mask. |
 | CPU (x86_64)     | LLVM `load volatile` (the optimizer cannot hoist or merge it; the runtime cost is identical to an ordinary load on x86). |
 
 ## Related
