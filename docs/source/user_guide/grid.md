@@ -20,7 +20,7 @@ There is no `grid.sync()`: Quadrants does not provide a barrier that makes all b
 
 What Quadrants does provide at grid scope is a pure **memory fence**:
 
-- **`qd.simt.grid.mem_fence()`** orders memory operations issued by the calling thread so that prior writes are visible to other threads **anywhere in the grid** (across blocks) before any subsequent read in the calling thread can be reordered ahead of the fence. It does **not** synchronize threads.
+- **`qd.simt.grid.mem_fence()`** orders memory operations issued by the calling thread across the device. It does not make other threads wait or observe a publication by itself; use it with atomic flag accesses and a matching fence in the reader, as shown below.
 - For full thread synchronization across the grid, finish the current kernel and launch a new one — the implicit kernel-end barrier is the canonical cross-block synchronization in Quadrants.
 
 ## Semantics
@@ -29,21 +29,60 @@ What Quadrants does provide at grid scope is a pure **memory fence**:
 
 A device-scope memory fence. Threads do not need to reach this call together, so it is safe to call from a conditional such as `if tid == 0`. Backend implementation details are in [the advanced section](#under-the-hood-advanced).
 
-Use the [atomic flag protocol](atomics.md#publishing-other-data) to publish data to other blocks. Initialize the flags before the communicating threads run. The producer writes its payload, fences, and publishes readiness atomically. The consumer observes readiness atomically, fences, and reads the payload. Ordinary field and ndarray payloads work with this protocol on the bundled Vulkan backend on macOS.
-
-For example, one thread in each block can publish its partial sum and atomically increment an arrival counter. The last arriving block can then read the partial sums. Initialize `arrivals` to zero before the launch.
+Use this when one block (or one thread per block) needs to publish data to global memory and have the publication be visible to other blocks **without** waiting at a kernel boundary. For example, each block can publish a partial sum and read the partial sums produced by preceding blocks. In the sketch below, [`qd.simt.block.global_thread_idx()`](block.md#blockglobal_thread_idx) returns the thread's index across the entire kernel launch. This illustrates the memory-ordering protocol, not a complete scan or a guarantee of scheduling progress; read [progress restrictions](#progress-and-deadlock) before using it:
 
 ```python
-if tid == 0:
-    partials[bid] = block_sum
-    qd.simt.grid.mem_fence()
-    if qd.atomic_add(arrivals[0], 1) == num_blocks - 1:
+@qd.kernel
+def lookback_scan(...) -> None:
+    bid = qd.simt.block.global_thread_idx() // BLOCK_SIZE
+    tid = qd.simt.block.global_thread_idx() %  BLOCK_SIZE
+
+    block_sum = ...
+
+    if tid == 0:
+        partials[bid] = block_sum
         qd.simt.grid.mem_fence()
-        for block_index in range(num_blocks):
-            total[0] += partials[block_index]
+        qd.atomic_exchange(flags[bid], STATE_AGGREGATE)
+
+    if tid == 0:
+        prev = bid - 1
+        while prev >= 0:
+            while qd.atomic_or(flags[prev], 0) == STATE_INVALID:
+                pass
+            qd.simt.grid.mem_fence()
+            block_sum += partials[prev]
+            prev -= 1
 ```
 
-A fence orders memory accesses made by the calling thread. It offers no scheduling guarantee for waiting threads. If a consumer spins while occupying resources needed by an unscheduled producer, the kernel can stall. Use an algorithm that avoids this dependency, such as having the last arriving block read the earlier blocks' results. Separate producer and consumer launches also avoid the dependency.
+Initialize the integer flags to `STATE_INVALID` before launching the kernel, with `STATE_AGGREGATE` as a distinct ready value. The publishing thread must already have its complete `block_sum`; if other threads helped produce it, synchronize those contributions within the block first. Keep each published partial sum unchanged until its consumers finish.
+
+The two fences serve different purposes:
+
+1. The producer fence orders the payload write before the atomic ready-flag update.
+2. The consumer fence, after atomic polling observes readiness, orders the subsequent payload read.
+
+The flag operations are atomic on both sides. `qd.atomic_or(flag, 0)` returns the current flag value while leaving its numeric value unchanged. These GPU atomics are relaxed: neither replaces its side's fence. See [memory ordering](atomics.md#memory-ordering).
+
+The fence itself does not require other threads to reach the same call, so it can appear inside `if tid == 0`. A [block barrier](block.md#blocksync) has different participation requirements and cannot replace this fence inside that conditional.
+
+#### Spin-wait gotcha
+
+An ordinary array read does not tell the compiler that another thread may change the value:
+
+```python
+while flags[prev] == STATE_INVALID:
+    pass
+```
+
+The compiler may read the flag once and reuse that value on every iteration, causing an infinite loop. Use atomic polling as in the example above. A fence inside this plain-load loop does not replace the atomic flag accesses required by the publication protocol.
+
+[`qd.volatile_load`](atomics.md#qdvolatile_loadtarget) prevents the compiler from reusing an earlier read, but does not provide atomic synchronization. Neither volatile polling alone nor adding a fence after it establishes this portable publication protocol.
+
+### Progress and deadlock
+
+Correct memory ordering does not guarantee scheduling progress: the producer must be able to run while the consumer waits. GPUs can run only a limited number of blocks at once. If waiting blocks occupy the resources needed by producers that have not started, the kernel can deadlock. Do not assume that blocks start in index order, or that a producer thread can always advance while another thread spins.
+
+Use an in-kernel polling scheme only when its scheduling and thread-participation requirements are established for the target backend and launch configuration. Otherwise, launch the producer kernel first and the consumer kernel afterward, with the normal ordering between kernel launches.
 
 ## Performance and portability notes
 
