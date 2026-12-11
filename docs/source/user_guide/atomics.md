@@ -170,7 +170,7 @@ while qd.volatile_load(flags[prev]) == STATE_INVALID:
 
 The two older workarounds remain correct but pay a perf tax over the volatile load:
 
-- `qd.simt.grid.mem_fence()` inside the loop body - adds a device-scope fence on every iteration. A fence does not replace atomic flag accesses in the [publication protocol](#publishing-other-data). Metal orders non-atomic payload accesses too; Vulkan on macOS uses [MoltenVK, a Vulkan-to-Metal translation layer](supported_systems.md#backend--os-matrix), with separate portability restrictions (see [grid](grid.md)).
+- `qd.simt.grid.mem_fence()` inside the loop body - adds a device-scope fence on every iteration. A fence does not replace atomic flag accesses in the [publication protocol](#publishing-other-data). See [grid fences](grid.md) for the guarantees and scheduling requirements.
 - `qd.atomic_or(flags[prev], 0)` — forces a memory round-trip via an atomic RMW. Pays for the read-modify-write hardware path even though we only want to read; contention with concurrent stores is worse than a plain volatile load.
 
 `qd.volatile_load` works on every backend uniformly, has no contention overhead, and matches what CUDA / OpenCL programmers reach for in the same situation.
@@ -204,12 +204,12 @@ Explicit atomic calls guarantee **SC on CPU and relaxed ordering on all GPUs**. 
 
 ### Publishing other data
 
-On CUDA, AMDGPU, Vulkan on Linux/Windows, and Metal:
+To publish a payload on a GPU backend with device-scope fence support:
 
 - **Producer:** write the payload, fence, then update the atomic flag.
 - **Consumer:** observe the flag atomically, fence, then read the payload.
 
-Use `qd.simt.block.mem_fence()` within a block or `qd.simt.grid.mem_fence()` across blocks. CPU atomics guarantee SC ordering; the SIMT fence functions are GPU-only.
+Use `qd.simt.block.mem_fence()` for shared memory within a block or `qd.simt.grid.mem_fence()` across blocks. The Vulkan backend bundled with Quadrants on macOS supports the grid protocol for ordinary field and ndarray payloads. Initialize the flag before the launch and keep the payload available until consumers finish. See [grid fences](grid.md) for scheduling limitations and custom driver requirements.
 
 ## Under the hood (advanced)
 

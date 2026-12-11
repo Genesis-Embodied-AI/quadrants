@@ -143,6 +143,19 @@ TaskCodegen::Result TaskCodegen::run() {
   ir_->init_header();
   kernel_function_ = ir_->new_function();  // void main();
   ir_->debug_name(spv::OpName, kernel_function_, "main");
+#ifdef __APPLE__
+  if (arch_ == Arch::vulkan && task_ir_->body) {
+    const auto fences = irpass::analysis::gather_statements(task_ir_->body.get(), [](Stmt *stmt) {
+      auto *call = stmt->cast<InternalFuncStmt>();
+      return call && call->func_name == "gridMemoryBarrier";
+
+    });
+    use_device_coherent_buffers_ = !fences.empty();
+    QD_ERROR_IF(use_device_coherent_buffers_ && !caps_->get(DeviceCapability::spirv_has_moltenvk_device_fence),
+                "Vulkan grid memory fences on macOS require MoltenVK 1.4.2 or newer");
+  }
+#endif
+
   scan_shared_atomic_allocs(task_ir_->body.get(), shared_float_allocas_with_atomic_rmw_);
 
   // Run the shared static-adstack analysis over the task body. Returns the LCA of every f32 push/load-top site, the set
@@ -2384,6 +2397,23 @@ spirv::Value TaskCodegen::at_buffer(const Stmt *ptr, DataType dt) {
     // triggers a Metal shader compiler miscompilation bug when the stored
     // value is loop-invariant.
     auto comp_it = physical_ptr_components_.find(ptr);
+    if (use_device_coherent_buffers_) {
+      // Give SPIRV-Cross a coherent block member while keeping the base-address cast separate from the element index.
+      auto &wrapper = coherent_physical_types_[elem_type.id];
+      if (!wrapper.id) {
+        wrapper = ir_->get_struct_array_type(elem_type, 0);
+        ir_->decorate(spv::OpMemberDecorate, wrapper, 0, spv::DecorationCoherent);
+      }
+      const auto wrapper_ptr = ir_->get_pointer_type(wrapper, spv::StorageClassPhysicalStorageBuffer);
+      const auto base = comp_it != physical_ptr_components_.end() ? comp_it->second.base_ptr : ptr_val;
+      const auto index =
+          comp_it != physical_ptr_components_.end() ? comp_it->second.element_index : ir_->const_i32_zero_;
+      const auto buffer_ptr = ir_->make_value(spv::OpConvertUToPtr, wrapper_ptr, base);
+      auto elem_ptr = ir_->make_value(spv::OpAccessChain, ptr_elem_type, buffer_ptr, ir_->const_i32_zero_, index);
+      elem_ptr.flag = ValueKind::kPhysicalPtr;
+      return elem_ptr;
+
+    }
     if (comp_it != physical_ptr_components_.end()) {
       auto &comp = comp_it->second;
       spirv::Value base_ptr = ir_->make_value(spv::OpConvertUToPtr, ptr_elem_type, comp.base_ptr);
@@ -2526,7 +2556,8 @@ spirv::Value TaskCodegen::get_buffer_value(BufferInfo buffer, DataType dt) {
   int binding = binding_head_++;
   buffer_binding_map_[key] = binding;
 
-  spirv::Value buffer_value = ir_->buffer_argument(type, 0, binding, buffer_instance_name(buffer));
+  spirv::Value buffer_value =
+      ir_->buffer_argument(type, 0, binding, buffer_instance_name(buffer), use_device_coherent_buffers_);
   if (use_volatile_buffer_access_) {
     ir_->decorate(spv::OpDecorate, buffer_value, spv::DecorationVolatile);
   }

@@ -556,14 +556,9 @@ def test_block_sync():
         assert a[i] == N - 1
 
 
-# Native Metal targets MSL 3.2, so SPIRV-Cross emits a device-scope atomic_thread_fence that also orders plain
-# payload accesses. Vulkan on macOS uses MoltenVK's separate MSL target selection; keep that path skipped until
-# its device-scope fence lowering is verified.
 @test_utils.test(arch=qd.gpu)
 def test_grid_mem_fence():
     """Check that the last block observes every block's payload after the atomic counter and matching fences."""
-    if qd.lang.impl.current_cfg().arch == qd.vulkan and platform.system() == "Darwin":
-        pytest.skip("MoltenVK's device-scope fence lowering is not verified by the native Metal MSL 3.2 target")
     N = 1000
     BLOCK_SIZE = 1
     a = qd.field(dtype=qd.u32, shape=N)
