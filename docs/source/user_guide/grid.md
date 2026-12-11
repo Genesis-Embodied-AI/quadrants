@@ -10,7 +10,7 @@ Grid ops live under `qd.simt.grid`. The namespace currently contains a single op
 |---------------------------|------|--------|--------|-------|
 | `qd.simt.grid.mem_fence()`| yes  | yes    | yes\*  | yes   |
 
-\* Quadrants wheels on macOS bundle MoltenVK 1.4.2 with MSL 3.2. Custom Vulkan builds on macOS need MoltenVK 1.4.2 or newer with an MSL target of at least 3.2 for grid fences.
+\* Quadrants wheels on macOS bundle MoltenVK 1.4.2, which selects the Metal Shading Language (MSL) target for the system. Custom Vulkan builds on macOS need MoltenVK 1.4.2 or newer with an MSL target of at least 3.2 for grid fences.
 
 ### Naming and deprecated alias
 

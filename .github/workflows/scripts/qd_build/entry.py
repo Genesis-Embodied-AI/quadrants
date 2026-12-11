@@ -66,7 +66,7 @@ def setup_basic_build_env():
     setup_llvm()
     # Windows and macOS: the SDK supplies glslang for compiling GLSL helpers.
     # Linux: validation layers + SPIR-V tools (shader debug printf support).
-    # macOS: also build the pinned MoltenVK runtime for the wheel.
+    # macOS: also download the pinned MoltenVK runtime for the wheel.
     setup_vulkan()
 
     setup_glslang()

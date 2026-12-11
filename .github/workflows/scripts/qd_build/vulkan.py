@@ -10,9 +10,10 @@ import subprocess
 from .cmake import cmake_args
 from .dep import download_dep
 from .misc import banner, get_cache_home, path_prepend
-from .moltenvk import build_moltenvk
 
 VULKAN_VERSION = "1.4.321.1"
+MOLTENVK_VERSION = "1.4.2"
+MOLTENVK_MACOS_SHA256 = "f95765a6229cb7b915990a2890ce12ebe36a730b021545d3d52ae69ce4c4024e"
 
 
 # -- code --
@@ -74,7 +75,12 @@ def setup_vulkan():
             path_prepend("DYLD_LIBRARY_PATH", sdk / "lib")
             os.environ["VK_LAYER_PATH"] = str(sdk / "share" / "vulkan" / "explicit_layer.d")
             if cmake_args.get_effective("QD_WITH_VULKAN") and not os.environ.get("MOLTENVK_DIR"):
-                os.environ["MOLTENVK_DIR"] = str(build_moltenvk())
+                moltenvk_url = (
+                    f"https://github.com/KhronosGroup/MoltenVK/releases/download/v{MOLTENVK_VERSION}/MoltenVK-macos.tar"
+                )
+                moltenvk_prefix = get_cache_home() / f"moltenvk-{MOLTENVK_VERSION}-macos-prebuilt"
+                download_dep(moltenvk_url, moltenvk_prefix, strip=1, sha256=MOLTENVK_MACOS_SHA256)
+                os.environ["MOLTENVK_DIR"] = str(moltenvk_prefix / "MoltenVK/dynamic/dylib/macOS")
         case ("Windows", "AMD64"):
             url = f"https://sdk.lunarg.com/sdk/download/{VULKAN_VERSION}/windows/vulkansdk-windows-X64-{VULKAN_VERSION}.exe"
             prefix = get_cache_home() / f"vulkan-{VULKAN_VERSION}"
