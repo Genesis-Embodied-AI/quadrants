@@ -2374,10 +2374,9 @@ std::vector<spv::Decoration> TaskCodegen::get_buffer_member_decorations() const 
   return {};
 }
 
-spirv::SType TaskCodegen::get_decorated_buffer_type(
-    spirv::IRBuilder &ir,
-    spirv::SType elem_type,
-    const std::vector<spv::Decoration> &member_decorations) {
+spirv::SType TaskCodegen::get_decorated_buffer_type(spirv::IRBuilder &ir,
+                                                    spirv::SType elem_type,
+                                                    const std::vector<spv::Decoration> &member_decorations) {
   auto &wrapper = decorated_buffer_types_[elem_type.id];
   if (!wrapper.id) {
     wrapper = ir.get_struct_array_type(elem_type, 0);

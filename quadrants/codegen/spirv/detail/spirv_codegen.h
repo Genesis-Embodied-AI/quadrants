@@ -114,14 +114,14 @@ class TaskCodegen : public IRVisitor {
   // Backend-specific member decorations, fixed for the lifetime of this task. The default is an empty list.
   virtual std::vector<spv::Decoration> get_buffer_member_decorations() const;
   spirv::Value create_physical_buffer_pointer(spirv::IRBuilder &ir,
-                                                      spirv::SType elem_type,
-                                                      spirv::Value address,
-                                                      const PhysicalPtrComponents *components);
+                                              spirv::SType elem_type,
+                                              spirv::Value address,
+                                              const PhysicalPtrComponents *components);
 
  private:
   spirv::SType get_decorated_buffer_type(spirv::IRBuilder &ir,
-                                        spirv::SType elem_type,
-                                        const std::vector<spv::Decoration> &member_decorations);
+                                         spirv::SType elem_type,
+                                         const std::vector<spv::Decoration> &member_decorations);
   void emit_headers();
   void generate_serial_kernel(OffloadedStmt *stmt);
   void gen_array_range(Stmt *stmt);
