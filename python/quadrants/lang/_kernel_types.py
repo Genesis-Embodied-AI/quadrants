@@ -59,7 +59,7 @@ class KernelSpecializationLaunchContext(NamedTuple):
 
     runtime_arg_metas: list["ArgMetadata"]
     runtime_template_slot_locations: list[int]
-    mapping_cache_disabled: bool
+    raise_on_templated_floats: bool
     has_deferred_errors: bool
     outer_dataclass_schemas_in_data_oriented_args: "OuterDataclassSchemasInDataOrientedArgs"
 

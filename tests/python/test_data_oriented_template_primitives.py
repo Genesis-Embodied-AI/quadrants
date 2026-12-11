@@ -148,15 +148,15 @@ def test_runtime_primitive_signed_int():
 
 @test_utils.test(arch=qd.cpu)
 def test_runtime_primitive_nested_dataclass():
-    @dataclasses.dataclass
+    @dataclasses.dataclass(frozen=True)
     class Params:
         nt: int
         gain: float
 
     @qd.data_oriented(template_primitives=False)
     class Sim:
-        def __init__(self):
-            self.params = Params(nt=2, gain=3.0)
+        def __init__(self, nt=2, gain=3.0):
+            self.params = Params(nt=nt, gain=gain)
             self.x = qd.field(qd.f32, shape=8)
 
     sim = Sim()
@@ -168,10 +168,9 @@ def test_runtime_primitive_nested_dataclass():
 
     step(sim)
     np.testing.assert_array_equal(sim.x.to_numpy(), [3, 3, 0, 0, 0, 0, 0, 0])
-    sim.params.nt = 5
-    sim.params.gain = 1.0
+    sim = Sim(nt=5, gain=1.0)
     step(sim)
-    np.testing.assert_array_equal(sim.x.to_numpy(), [4, 4, 1, 1, 1, 0, 0, 0])
+    np.testing.assert_array_equal(sim.x.to_numpy(), [1, 1, 1, 1, 1, 0, 0, 0])
 
 
 # ---------------------------------------------------------------------------

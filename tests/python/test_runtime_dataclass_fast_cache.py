@@ -89,7 +89,7 @@ class NestedDataclassAliasesAllowFastcacheReuseArgs(_FastcacheArgs):
 
 
 def nested_dataclass_aliases_allow_fastcache_reuse_child(args: NestedDataclassAliasesAllowFastcacheReuseArgs) -> None:
-    @dataclass
+    @dataclass(frozen=True)
     class State:
         value: int
 
@@ -144,7 +144,7 @@ class NestedDataclassAliasUsesDistinctFastcacheEntryArgs(_FastcacheArgs):
 def nested_dataclass_alias_uses_distinct_fastcache_entry_child(
     args: NestedDataclassAliasUsesDistinctFastcacheEntryArgs,
 ) -> None:
-    @dataclass
+    @dataclass(frozen=True)
     class State:
         value: int
 
@@ -351,7 +351,7 @@ class FastcacheDistinguishesDataclassIntegerTypesArgs(_FastcacheArgs):
 def fastcache_distinguishes_dataclass_integer_types_child(
     args: FastcacheDistinguishesDataclassIntegerTypesArgs,
 ) -> None:
-    @dataclass
+    @dataclass(frozen=True)
     class State:
         value: object
 

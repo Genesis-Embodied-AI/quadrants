@@ -510,7 +510,7 @@ def test_data_oriented_ndarray_pure():
 def test_dataclass_ndarray_sanity():
     N = 4
 
-    @dataclasses.dataclass
+    @dataclasses.dataclass(frozen=True)
     class State:
         x: qd.types.NDArray[qd.i32, 1]
 
@@ -793,7 +793,7 @@ def test_typed_dataclass_with_data_oriented_field_raises_clear_error():
         def __init__(self, x):
             self.x = x
 
-    @dataclasses.dataclass
+    @dataclasses.dataclass(frozen=True)
     class Outer:
         inner: Inner
 
