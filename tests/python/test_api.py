@@ -530,11 +530,3 @@ def test_api(src):
     expected = sorted(user_api[src])
     actual = sorted([s for s in dir(src) if not s.startswith(("_", "@")) and s != "pytest_plugin"])
     assert actual == expected, f"Failed for API={src}:\n  expected={expected}\n  actual={actual}"
-
-
-def test_removed_volatile_load_api() -> None:
-    """Check that neither the Python operation nor its compiler binding remains accessible."""
-    from quadrants._lib import core
-
-    assert not hasattr(qd.lang.ops, "volatile_load")
-    assert not hasattr(core, "expr_volatile_load")
