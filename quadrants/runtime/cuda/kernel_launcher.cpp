@@ -18,7 +18,7 @@ namespace cuda {
 namespace {
 
 // SPIR-V's `generate_struct_for_kernel` dispatches at most 65536 threads (`advisory_total_num_threads = 65536`, see
-// `quadrants/codegen/spirv/spirv_codegen.cpp`) and grid-strides over the full element list inside the kernel body. The
+// `quadrants/codegen/spirv/task_codegen.cpp`) and grid-strides over the full element list inside the kernel body. The
 // CUDA / AMDGPU launcher path inherits `current_task->grid_dim = saturating_grid_dim` (~9000 blocks, ~1.15M threads on
 // a 144-SM Blackwell with `query_max_block_per_sm * 2`), giving the runtime kernel ~17x more concurrent thread slots
 // than SPIR-V dispatches for the same workload. Per-thread adstack heap rows scale with that, so a bound_expr-less

@@ -16,7 +16,7 @@
 
 // FIXME: (penguinliong) Special offer for `run_codegen`. Find a new home for it
 // in the future.
-#include "quadrants/codegen/spirv/spirv_codegen.h"
+#include "quadrants/codegen/spirv/kernel_codegen.h"
 
 #include <chrono>
 #include <array>
@@ -621,7 +621,7 @@ void GfxRuntime::launch_kernel(KernelHandle handle, LaunchContextBuilder &host_c
     if (attribs.range_for_attribs && !attribs.range_for_attribs->end_shape_product.empty()) {
       const auto &range = *attribs.range_for_attribs;
       // `const_begin` is asserted true at codegen whenever `end_stmt` is populated (see the
-      // `QD_ASSERT(stmt->const_begin)` in the `if (stmt->end_stmt)` branch of `spirv_codegen.cpp`), so `range.begin` is
+      // `QD_ASSERT(stmt->const_begin)` in the `if (stmt->end_stmt)` branch of `task_codegen.cpp`), so `range.begin` is
       // the literal begin value, not a gtmp offset.
       int64_t iter_end = 1;
       for (const auto &ref : range.end_shape_product) {
@@ -809,7 +809,7 @@ void GfxRuntime::launch_kernel(KernelHandle handle, LaunchContextBuilder &host_c
           // `spirv_has_float64`. Continuing past this point with a heuristic heap size (`ceil(last_observed * 1.5)`,
           // possibly capped at `dispatched_threads` or at `lazy_claim_iter_count_upper_bound`) leaves a
           // workload-uplift OOB hole: any launch whose actual LCA-block claim count exceeds the heuristic silently
-          // writes past the heap end, and the divergence overflow signal in `spirv_codegen.cpp`'s LCA-block claim
+          // writes past the heap end, and the divergence overflow signal in `task_codegen.cpp`'s LCA-block claim
           // emission cannot help (it reads the inert UINT32_MAX-default capacity slot, never trips). Hard-error here
           // instead - every backend Quadrants targets advertises PSB, Int64, and Float64 today, so reaching this
           // branch on a real device is either an internal-consistency bug in the reducer's filter or running on a
