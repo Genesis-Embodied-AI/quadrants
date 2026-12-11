@@ -11,9 +11,9 @@ class MoltenVKTaskCodegen : public TaskCodegen {
  protected:
   std::vector<spv::Decoration> get_buffer_member_decorations() const override;
   spirv::Value create_physical_buffer_pointer(spirv::IRBuilder &ir,
-                                             spirv::SType elem_type,
-                                             spirv::Value address,
-                                             const PhysicalPtrComponents *components) override;
+                                              spirv::SType elem_type,
+                                              spirv::Value address,
+                                              const PhysicalPtrComponents *components) override;
 
  private:
   // Grid fences require coherent buffer accesses for cross-block publication through MoltenVK.

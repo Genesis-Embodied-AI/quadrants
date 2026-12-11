@@ -2375,9 +2375,9 @@ std::vector<spv::Decoration> TaskCodegen::get_buffer_member_decorations() const 
 }
 
 spirv::Value TaskCodegen::create_physical_buffer_pointer(spirv::IRBuilder &ir,
-                                                       spirv::SType elem_type,
-                                                       spirv::Value address,
-                                                       const PhysicalPtrComponents *components) {
+                                                         spirv::SType elem_type,
+                                                         spirv::Value address,
+                                                         const PhysicalPtrComponents *components) {
   const auto ptr_elem_type = ir.get_pointer_type(elem_type, spv::StorageClassPhysicalStorageBuffer);
   // Keep the base address separate from the element index to avoid Metal compiler bugs with per-element casts.
   if (components) {

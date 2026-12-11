@@ -24,9 +24,9 @@ std::vector<spv::Decoration> MoltenVKTaskCodegen::get_buffer_member_decorations(
 }
 
 spirv::Value MoltenVKTaskCodegen::create_physical_buffer_pointer(spirv::IRBuilder &ir,
-                                                               spirv::SType elem_type,
-                                                               spirv::Value address,
-                                                               const PhysicalPtrComponents *components) {
+                                                                 spirv::SType elem_type,
+                                                                 spirv::Value address,
+                                                                 const PhysicalPtrComponents *components) {
   if (!task_contains_grid_memory_barriers_) {
     return TaskCodegen::create_physical_buffer_pointer(ir, elem_type, address, components);
   }

@@ -47,7 +47,8 @@ TEST(MoltenVKTaskCodegen, CoherenceForGridFencesOnly) {
         typename std::decay_t<decltype(codegen)>::PhysicalPtrComponents components{
             address, ir.int_immediate_number(ir.i32_type(), 3)};
         for (bool decomposed : {false, true}) {
-          auto ptr = codegen.create_physical_buffer_pointer(ir, ir.u32_type(), address, decomposed ? &components : nullptr);
+          auto ptr =
+              codegen.create_physical_buffer_pointer(ir, ir.u32_type(), address, decomposed ? &components : nullptr);
           ir.store_variable(ptr, value);
         }
         ir.make_inst(spv::OpReturn);

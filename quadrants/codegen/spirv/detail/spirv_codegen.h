@@ -114,9 +114,9 @@ class TaskCodegen : public IRVisitor {
   // Backend-specific buffer properties and address generation; default implementations preserve ordinary accesses.
   virtual std::vector<spv::Decoration> get_buffer_member_decorations() const;
   virtual spirv::Value create_physical_buffer_pointer(spirv::IRBuilder &ir,
-                                                     spirv::SType elem_type,
-                                                     spirv::Value address,
-                                                     const PhysicalPtrComponents *components);
+                                                      spirv::SType elem_type,
+                                                      spirv::Value address,
+                                                      const PhysicalPtrComponents *components);
 
  private:
   void emit_headers();
