@@ -18,7 +18,7 @@ The op was previously named `qd.simt.grid.memfence()` (no underscore). It is sti
 
 ## Barrier vs fence at grid scope
 
-There is no `grid.sync()` — Quadrants does not expose a thread-converging barrier across blocks within a single kernel launch. The reasons are practical: CUDA cooperative groups need launch-time opt-in, AMDGPU and SPIR-V either lack a comparable primitive or expose it only under non-portable extensions, and the latency of an in-kernel grid barrier is comparable to a kernel relaunch on most hardware.
+There is no `grid.sync()`: Quadrants does not provide a barrier that makes all blocks wait for one another within a single kernel launch. Finish the kernel and launch another when you need all blocks to complete before the next phase begins.
 
 What Quadrants does provide at grid scope is a pure **memory fence**:
 
@@ -31,7 +31,7 @@ What Quadrants does provide at grid scope is a pure **memory fence**:
 
 A device-scope memory fence. Threads do not need to reach this call together, so it is safe to call from a conditional such as `if tid == 0`. Backend implementation details are in [the advanced section](#under-the-hood-advanced).
 
-Use this when one block (or one thread per block) needs to publish data to global memory and have the publication be visible to other blocks **without** waiting at a kernel boundary. The canonical use case is the decoupled-look-back pattern in Onesweep-style device scans:
+Use this when one block (or one thread per block) needs to publish data to global memory and have the publication be visible to other blocks **without** waiting at a kernel boundary. For example, each block can publish a partial sum and read the partial sums produced by preceding blocks. In the sketch below, [`qd.simt.block.global_thread_idx()`](block.md#blockglobal_thread_idx) returns the thread's index across the entire kernel launch:
 
 ```python
 @qd.kernel
@@ -68,14 +68,14 @@ The fence does not require thread convergence, which is why it appears inside `i
 
 #### Spin-wait gotcha
 
-Quadrants ndarray reads compile to plain LLVM loads with no ordering or volatility. A naive spin-wait
+An ordinary array read does not tell the compiler that another thread may change the value. A naive spin-wait
 
 ```python
 while flags[prev] == STATE_INVALID:
     pass
 ```
 
-is therefore unsafe: LLVM's loop-invariant-code-motion will hoist the load out of the loop (the loop body has no aliasing writes), so once the first read sees `STATE_INVALID` the loop never observes the producer's update — it spins forever. Three correct approaches, in order of preference:
+is therefore unsafe: the compiler may read the flag once and reuse that value on every iteration. If the first read sees `STATE_INVALID`, the loop can spin forever. The following approaches differ in the guarantees they provide:
 
 - **Volatile load** (recommended; cross-backend, cheapest):
 
@@ -84,7 +84,7 @@ is therefore unsafe: LLVM's loop-invariant-code-motion will hoist the load out o
       pass
   ```
 
-  `qd.volatile_load` lowers to LLVM `load volatile` on CUDA / AMDGPU and to `OpLoad` with the SPIR-V `Volatile` `MemoryAccess` mask on Vulkan / Metal — the optimizer is forbidden from hoisting / merging the load on every backend, with no per-iteration cache-flush or atomic-RMW overhead. See [atomics](atomics.md) for the full primitive description, including the producer-side pairing requirements (atomic store, or plain store + fence on non-Metal backends).
+  `qd.volatile_load` prevents the compiler from replacing repeated reads with a previously read value. This alone does not synchronize access to a separate payload; follow the [atomic-flag publication protocol](atomics.md#publishing-other-data). Instruction-level details are in the [advanced volatile-load reference](atomics.md#qdvolatile_load-lowering).
 
 - **Fence inside the loop body** (used in the example above; legacy approach):
 
@@ -102,12 +102,12 @@ is therefore unsafe: LLVM's loop-invariant-code-motion will hoist the load out o
       pass
   ```
 
-  `qd.atomic_or(x, 0)` is an atomic op that returns the current value without modifying it, which forces a real memory access on every iteration and additionally pins down ordering. Cheaper than a per-iteration full grid fence but still pays the atomic-RMW hardware cost (and contention with concurrent stores on the same cell). Was previously the only Metal-portable approach; `qd.volatile_load` now covers Metal too and is preferred for new code. Useful as a paired idiom with an atomic *store* on the producer side (`qd.atomic_or(flags[bid], STATE_AGGREGATE)`) when the producer also wants atomic-store semantics.
+  `qd.atomic_or(x, 0)` is an atomic op that returns the current value without modifying it, which forces a real memory access on every iteration and additionally pins down ordering. Cheaper than a per-iteration full grid fence but still pays the atomic read-modify-write cost (and contention with concurrent stores on the same cell). Was previously the only Metal-portable approach; `qd.volatile_load` now covers Metal too and is preferred for new code. Useful as a paired idiom with an atomic *store* on the producer side (`qd.atomic_or(flags[bid], STATE_AGGREGATE)`) when the producer also wants atomic-store semantics.
 
 ## Performance and portability notes
 
 - **GPU portability.** CUDA, AMDGPU, native Vulkan, and native Metal with MSL 3.2 provide device-scope memory fences. Vulkan on macOS depends on MoltenVK's separate translation; use separate kernel launches until its device-fence lowering is verified.
-- **Cost scales with the global-cache invalidation domain.** A grid fence drains the L2 (and on some GPUs the L1) caches of all SMs / CUs touching the address. On A100 / H100 the cost is on the order of tens to low hundreds of nanoseconds per call; AMDGPU `acq_rel` agent fences and Vulkan `OpMemoryBarrier(ScopeDevice)` are in the same ballpark on contemporary hardware. In tight loops, prefer batching multiple cross-block updates per fence.
+- **Fence cost varies by device and workload.** In tight loops, batch multiple payload writes before the publication fence where the synchronization protocol allows it.
 - **Pair with the right ordering of memory ops.** The fence orders the *calling thread*'s memory ops; readers in other blocks need their own fence (or an atomic load) to refresh their view. The producer-fence + consumer-fence pattern is the canonical idiom.
 - **Not a substitute for atomics on contended locations.** A fence orders writes but does not serialize them. If multiple blocks write to the same location, you need an atomic regardless of how the fence is placed.
 
