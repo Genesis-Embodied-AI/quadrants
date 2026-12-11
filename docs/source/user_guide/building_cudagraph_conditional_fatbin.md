@@ -1,6 +1,6 @@
 # Advanced: Building the CUDA graph conditional fatbin
 
-The `qd.graph.do_while` feature uses a tiny CUDA kernel that calls `cudaGraphSetConditional` (a device-side function from NVIDIA's `libcudadevrt.a`) to control CUDA graph conditional while nodes. These conditional nodes require SM 9.0+ (Hopper or later); on older GPUs, `qd.graph.do_while` falls back to a host-side loop automatically.
+The `qd.graph.do_while` feature uses a tiny CUDA kernel that calls `cudaGraphSetConditional` (a device-side function from NVIDIA's `libcudadevrt.a`) to control CUDA graph conditional while nodes. Quadrants uses native WHILE nodes on SM 6.0 and newer. On older GPUs, `qd.graph.do_while` uses a host-side loop.
 
 There are three distinct phases:
 
@@ -49,7 +49,7 @@ Regenerate the checkpoint kernels the same way with `scripts/build_checkpoint_ga
 
 ## Verifying the committed fatbins
 
-`tests/python/test_fatbin_arch_coverage.py` holds an explicit, hand-maintained `EXPECTED_LAYOUT` for each committed `*_fatbin.h` — the architectures and the CUDA toolkit expected in every blob (e.g. `sm_90 / sm_100 / sm_120` built with CUDA 12.8 in blob 0 and `sm_110` built with CUDA 13.0+ in blob 1 for the condition kernel). It deliberately does *not* re-derive this from `scripts/_fatbin_common.py`, so a regression in the `SM_TOOLKIT` mapping is caught rather than silently baked into a new header. For every embedded cubin it checks both the SASS arch and the build toolkit that `cuobjdump` reports, so it directly asserts the load-bearing fact behind #2942: the sm_120 (RTX 5090) cubin is built with the wide-compatibility CUDA 12.8, not a newer toolkit that would reintroduce `CUDA_ERROR_INVALID_IMAGE` on 570-series drivers. It also drift-guards each `SM_VERSIONS` list against the arch set actually baked into the checked-in header.
+`tests/python/test_fatbin_arch_coverage.py` holds an explicit, hand-maintained `EXPECTED_LAYOUT` for each committed `*_fatbin.h` — the architectures and the CUDA toolkit expected in every blob (e.g. `sm_60 / sm_70 / sm_80 / sm_90 / sm_100 / sm_120` built with CUDA 12.8 in blob 0 and `sm_110` built with CUDA 13.0+ in blob 1 for the condition kernel). It deliberately does *not* re-derive this from `scripts/_fatbin_common.py`, so a regression in the `SM_TOOLKIT` mapping is caught rather than silently baked into a new header. For every embedded cubin it checks both the SASS arch and the build toolkit that `cuobjdump` reports, so it directly asserts the load-bearing fact behind #2942: the sm_120 (RTX 5090) cubin is built with the wide-compatibility CUDA 12.8, not a newer toolkit that would reintroduce `CUDA_ERROR_INVALID_IMAGE` on 570-series drivers. It also drift-guards each `SM_VERSIONS` list against the arch set actually baked into the checked-in header.
 
 The test shells out to `cuobjdump`, so it is skipped unless `cuobjdump` is on `PATH`; the toolkit providing it must also be at least as new as the newest one used to build the fatbins (CUDA 13.0+, for sm_110), otherwise the affected header is skipped rather than failed. Run it after regenerating:
 
