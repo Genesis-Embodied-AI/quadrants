@@ -632,7 +632,7 @@
 </div>
 <p>The two older workarounds remain correct but pay a perf tax over the volatile load:</p>
 <ul class="simple">
-<li><p><code class="docutils literal notranslate"><span class="pre">qd.simt.grid.mem_fence()</span></code> inside the loop body - adds a device-scope fence on every iteration. A fence does not replace atomic flag accesses in the <a class="reference internal" href="#publishing-other-data">publication protocol</a>. See <a class="reference internal" href="grid.html"><span class="std std-doc">grid fences</span></a> for the guarantees and scheduling requirements.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">qd.simt.grid.mem_fence()</span></code> inside the loop body - adds a device-scope fence on every iteration. A fence does not replace atomic flag accesses in the <a class="reference internal" href="#publishing-other-data">publication protocol</a>. Metal orders non-atomic payload accesses too.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">qd.atomic_or(flags[prev],</span> <span class="pre">0)</span></code> — forces a memory round-trip via an atomic RMW. Pays for the read-modify-write hardware path even though we only want to read; contention with concurrent stores is worse than a plain volatile load.</p></li>
 </ul>
 <p><code class="docutils literal notranslate"><span class="pre">qd.volatile_load</span></code> works on every backend uniformly, has no contention overhead, and matches what CUDA / OpenCL programmers reach for in the same situation.</p>
@@ -666,12 +666,12 @@
 </section>
 <section id="publishing-other-data">
 <h3>Publishing other data<a class="headerlink" href="#publishing-other-data" title="Link to this heading">#</a></h3>
-<p>To publish a payload on a GPU backend with device-scope fence support:</p>
+<p>On CUDA, AMDGPU, Vulkan, and Metal:</p>
 <ul class="simple">
 <li><p><strong>Producer:</strong> write the payload, fence, then update the atomic flag.</p></li>
 <li><p><strong>Consumer:</strong> observe the flag atomically, fence, then read the payload.</p></li>
 </ul>
-<p>Use <code class="docutils literal notranslate"><span class="pre">qd.simt.block.mem_fence()</span></code> for shared memory within a block or <code class="docutils literal notranslate"><span class="pre">qd.simt.grid.mem_fence()</span></code> across blocks. Initialize the flag before the launch and keep the payload available until consumers finish. See <a class="reference internal" href="grid.html"><span class="std std-doc">grid fences</span></a> for scheduling limitations and custom driver requirements.</p>
+<p>Use <code class="docutils literal notranslate"><span class="pre">qd.simt.block.mem_fence()</span></code> within a block or <code class="docutils literal notranslate"><span class="pre">qd.simt.grid.mem_fence()</span></code> across blocks. CPU atomics guarantee SC ordering; the SIMT fence functions are GPU-only.</p>
 </section>
 </section>
 <section id="under-the-hood-advanced">

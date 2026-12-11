@@ -462,7 +462,7 @@
 <p>There is no <code class="docutils literal notranslate"><span class="pre">grid.sync()</span></code>: Quadrants does not provide a barrier that makes all blocks wait for one another within a single kernel launch. Finish the kernel and launch another when you need all blocks to complete before the next phase begins.</p>
 <p>What Quadrants does provide at grid scope is a pure <strong>memory fence</strong>:</p>
 <ul class="simple">
-<li><p><strong><code class="docutils literal notranslate"><span class="pre">qd.simt.grid.mem_fence()</span></code></strong> orders memory operations issued by the calling thread across the device. It does not make other threads wait or observe a publication by itself; use it with atomic flag accesses and a matching fence in the reader, as shown below.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">qd.simt.grid.mem_fence()</span></code></strong> orders memory operations issued by the calling thread so that prior writes are visible to other threads <strong>anywhere in the grid</strong> (across blocks) before any subsequent read in the calling thread can be reordered ahead of the fence. It does <strong>not</strong> synchronize threads.</p></li>
 <li><p>For full thread synchronization across the grid, finish the current kernel and launch a new one — the implicit kernel-end barrier is the canonical cross-block synchronization in Quadrants.</p></li>
 </ul>
 </section>
@@ -471,7 +471,7 @@
 <section id="qd-simt-grid-mem-fence">
 <span id="qdsimtgridmem_fence"></span><h3><code class="docutils literal notranslate"><span class="pre">qd.simt.grid.mem_fence()</span></code><a class="headerlink" href="#qd-simt-grid-mem-fence" title="Link to this heading">#</a></h3>
 <p>A device-scope memory fence. Threads do not need to reach this call together, so it is safe to call from a conditional such as <code class="docutils literal notranslate"><span class="pre">if</span> <span class="pre">tid</span> <span class="pre">==</span> <span class="pre">0</span></code>. Backend implementation details are in <a class="reference internal" href="#under-the-hood-advanced">the advanced section</a>.</p>
-<p>Use this when one block (or one thread per block) needs to publish data to global memory and have the publication be visible to other blocks <strong>without</strong> waiting at a kernel boundary. For example, each block can publish a partial sum and read the partial sums produced by preceding blocks. In the sketch below, <a class="reference internal" href="block.html#block-global-thread-idx"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">qd.simt.block.global_thread_idx()</span></code></span></a> returns the thread’s index across the entire kernel launch. This illustrates the memory-ordering protocol, not a complete scan or a guarantee of scheduling progress; read <a class="reference internal" href="#progress-and-deadlock">progress restrictions</a> before using it:</p>
+<p>Use this when one block (or one thread per block) needs to publish data to global memory and have the publication be visible to other blocks <strong>without</strong> waiting at a kernel boundary. For example, each block can publish a partial sum and read the partial sums produced by preceding blocks. In the sketch below, <a class="reference internal" href="block.html#block-global-thread-idx"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">qd.simt.block.global_thread_idx()</span></code></span></a> returns the thread’s index across the entire kernel launch:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="nd">@qd</span><span class="o">.</span><span class="n">kernel</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">lookback_scan</span><span class="p">(</span><span class="o">...</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
     <span class="n">bid</span> <span class="o">=</span> <span class="n">qd</span><span class="o">.</span><span class="n">simt</span><span class="o">.</span><span class="n">block</span><span class="o">.</span><span class="n">global_thread_idx</span><span class="p">()</span> <span class="o">//</span> <span class="n">BLOCK_SIZE</span>
@@ -482,48 +482,67 @@
     <span class="k">if</span> <span class="n">tid</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
         <span class="n">partials</span><span class="p">[</span><span class="n">bid</span><span class="p">]</span> <span class="o">=</span> <span class="n">block_sum</span>
         <span class="n">qd</span><span class="o">.</span><span class="n">simt</span><span class="o">.</span><span class="n">grid</span><span class="o">.</span><span class="n">mem_fence</span><span class="p">()</span>
-        <span class="n">qd</span><span class="o">.</span><span class="n">atomic_exchange</span><span class="p">(</span><span class="n">flags</span><span class="p">[</span><span class="n">bid</span><span class="p">],</span> <span class="n">STATE_AGGREGATE</span><span class="p">)</span>
+        <span class="n">flags</span><span class="p">[</span><span class="n">bid</span><span class="p">]</span> <span class="o">=</span> <span class="n">STATE_AGGREGATE</span>
 
     <span class="k">if</span> <span class="n">tid</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
         <span class="n">prev</span> <span class="o">=</span> <span class="n">bid</span> <span class="o">-</span> <span class="mi">1</span>
         <span class="k">while</span> <span class="n">prev</span> <span class="o">&gt;=</span> <span class="mi">0</span><span class="p">:</span>
-            <span class="k">while</span> <span class="n">qd</span><span class="o">.</span><span class="n">atomic_or</span><span class="p">(</span><span class="n">flags</span><span class="p">[</span><span class="n">prev</span><span class="p">],</span> <span class="mi">0</span><span class="p">)</span> <span class="o">==</span> <span class="n">STATE_INVALID</span><span class="p">:</span>
-                <span class="k">pass</span>
+            <span class="k">while</span> <span class="n">flags</span><span class="p">[</span><span class="n">prev</span><span class="p">]</span> <span class="o">==</span> <span class="n">STATE_INVALID</span><span class="p">:</span>
+                <span class="n">qd</span><span class="o">.</span><span class="n">simt</span><span class="o">.</span><span class="n">grid</span><span class="o">.</span><span class="n">mem_fence</span><span class="p">()</span>
             <span class="n">qd</span><span class="o">.</span><span class="n">simt</span><span class="o">.</span><span class="n">grid</span><span class="o">.</span><span class="n">mem_fence</span><span class="p">()</span>
             <span class="n">block_sum</span> <span class="o">+=</span> <span class="n">partials</span><span class="p">[</span><span class="n">prev</span><span class="p">]</span>
-            <span class="n">prev</span> <span class="o">-=</span> <span class="mi">1</span>
+            <span class="o">...</span>
 </pre></div>
 </div>
-<p>Initialize the integer flags to <code class="docutils literal notranslate"><span class="pre">STATE_INVALID</span></code> before launching the kernel, with <code class="docutils literal notranslate"><span class="pre">STATE_AGGREGATE</span></code> as a distinct ready value. The publishing thread must already have its complete <code class="docutils literal notranslate"><span class="pre">block_sum</span></code>; if other threads helped produce it, synchronize those contributions within the block first. Keep each published partial sum unchanged until its consumers finish.</p>
-<p>The two fences serve different purposes:</p>
+<p>The three <code class="docutils literal notranslate"><span class="pre">grid.mem_fence()</span></code> calls are doing different jobs:</p>
 <ol class="arabic simple">
-<li><p>The producer fence orders the payload write before the atomic ready-flag update.</p></li>
-<li><p>The consumer fence, after atomic polling observes readiness, orders the subsequent payload read.</p></li>
+<li><p>The first orders the publication: any block reading <code class="docutils literal notranslate"><span class="pre">flags[bid]</span> <span class="pre">==</span> <span class="pre">STATE_AGGREGATE</span></code> is guaranteed to also see the published <code class="docutils literal notranslate"><span class="pre">partials[bid]</span></code>.</p></li>
+<li><p>The second is <strong>inside</strong> the spin-wait, and is what forces each iteration to actually re-fetch <code class="docutils literal notranslate"><span class="pre">flags[prev]</span></code> from global memory (see “Spin-wait gotcha” below).</p></li>
+<li><p>The third is the symmetric reader-side fence: after observing the predecessor’s flag, the reader needs to refresh its view of <code class="docutils literal notranslate"><span class="pre">partials[prev]</span></code> (the scope of which is already global, but the fence pins down the ordering).</p></li>
 </ol>
-<p>The flag operations are atomic on both sides. <code class="docutils literal notranslate"><span class="pre">qd.atomic_or(flag,</span> <span class="pre">0)</span></code> returns the current flag value while leaving its numeric value unchanged. These GPU atomics are relaxed: neither replaces its side’s fence. See <a class="reference internal" href="atomics.html#memory-ordering"><span class="std std-ref">memory ordering</span></a>.</p>
-<p>The fence itself does not require other threads to reach the same call, so it can appear inside <code class="docutils literal notranslate"><span class="pre">if</span> <span class="pre">tid</span> <span class="pre">==</span> <span class="pre">0</span></code>. A <a class="reference internal" href="block.html#block-sync"><span class="std std-ref">block barrier</span></a> has different participation requirements and cannot replace this fence inside that conditional.</p>
+<p>The fence does not require thread convergence, which is why it appears inside <code class="docutils literal notranslate"><span class="pre">if</span> <span class="pre">tid</span> <span class="pre">==</span> <span class="pre">0</span></code> without deadlocking — <code class="docutils literal notranslate"><span class="pre">qd.simt.block.sync()</span></code> would deadlock there; <code class="docutils literal notranslate"><span class="pre">grid.mem_fence()</span></code> is safe.</p>
+<blockquote>
+<div><p><strong>Metal publication:</strong> MSL 3.2 device fences order non-atomic payload accesses; the payload does not need to be atomic solely because the backend is Metal. Use the <a class="reference internal" href="atomics.html#publishing-other-data"><span class="std std-ref">atomic-flag publication protocol</span></a>: write the payload, fence, update the flag atomically; observe the flag atomically, fence, read the payload.</p>
+</div></blockquote>
 <section id="spin-wait-gotcha">
 <h4>Spin-wait gotcha<a class="headerlink" href="#spin-wait-gotcha" title="Link to this heading">#</a></h4>
-<p>An ordinary array read does not tell the compiler that another thread may change the value:</p>
+<p>An ordinary array read does not tell the compiler that another thread may change the value. A naive spin-wait</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">while</span> <span class="n">flags</span><span class="p">[</span><span class="n">prev</span><span class="p">]</span> <span class="o">==</span> <span class="n">STATE_INVALID</span><span class="p">:</span>
     <span class="k">pass</span>
 </pre></div>
 </div>
-<p>The compiler may read the flag once and reuse that value on every iteration, causing an infinite loop. Use atomic polling as in the example above. A fence inside this plain-load loop does not replace the atomic flag accesses required by the publication protocol.</p>
-<p><a class="reference internal" href="atomics.html#qd-volatile-load-target"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">qd.volatile_load</span></code></span></a> prevents the compiler from reusing an earlier read, but does not provide atomic synchronization. Neither volatile polling alone nor adding a fence after it establishes this portable publication protocol.</p>
+<p>is therefore unsafe: the compiler may read the flag once and reuse that value on every iteration. If the first read sees <code class="docutils literal notranslate"><span class="pre">STATE_INVALID</span></code>, the loop can spin forever. The following approaches differ in the guarantees they provide:</p>
+<ul>
+<li><p><strong>Volatile load</strong> (recommended; cross-backend, cheapest):</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">while</span> <span class="n">qd</span><span class="o">.</span><span class="n">volatile_load</span><span class="p">(</span><span class="n">flags</span><span class="p">[</span><span class="n">prev</span><span class="p">])</span> <span class="o">==</span> <span class="n">STATE_INVALID</span><span class="p">:</span>
+    <span class="k">pass</span>
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">qd.volatile_load</span></code> prevents the compiler from replacing repeated reads with a previously read value. This alone does not synchronize access to a separate payload; follow the <a class="reference internal" href="atomics.html#publishing-other-data"><span class="std std-ref">atomic-flag publication protocol</span></a>. Instruction-level details are in the <a class="reference internal" href="atomics.html#qd-volatile-load-lowering"><span class="std std-ref">advanced volatile-load reference</span></a>.</p>
+</li>
+<li><p><strong>Fence inside the loop body</strong> (used in the example above; legacy approach):</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">while</span> <span class="n">flags</span><span class="p">[</span><span class="n">prev</span><span class="p">]</span> <span class="o">==</span> <span class="n">STATE_INVALID</span><span class="p">:</span>
+    <span class="n">qd</span><span class="o">.</span><span class="n">simt</span><span class="o">.</span><span class="n">grid</span><span class="o">.</span><span class="n">mem_fence</span><span class="p">()</span>
+</pre></div>
+</div>
+<p>Cost: one fence per spin iteration. A fence is an ordering primitive, not a replacement for atomic flag accesses in the publication protocol. Prefer atomic flag polling with a producer fence before publication and a reader fence after observing the flag, as described in <a class="reference internal" href="atomics.html#publishing-other-data"><span class="std std-ref">atomics</span></a>.</p>
+</li>
+<li><p><strong>Atomic load via <code class="docutils literal notranslate"><span class="pre">atomic_or</span></code> with zero</strong> (legacy approach):</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">while</span> <span class="n">qd</span><span class="o">.</span><span class="n">atomic_or</span><span class="p">(</span><span class="n">flags</span><span class="p">[</span><span class="n">prev</span><span class="p">],</span> <span class="mi">0</span><span class="p">)</span> <span class="o">==</span> <span class="n">STATE_INVALID</span><span class="p">:</span>
+    <span class="k">pass</span>
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">qd.atomic_or(x,</span> <span class="pre">0)</span></code> is an atomic op that returns the current value without modifying it, which forces a real memory access on every iteration and additionally pins down ordering. Cheaper than a per-iteration full grid fence but still pays the atomic read-modify-write cost (and contention with concurrent stores on the same cell). Was previously the only Metal-portable approach; <code class="docutils literal notranslate"><span class="pre">qd.volatile_load</span></code> now covers Metal too and is preferred for new code. Useful as a paired idiom with an atomic <em>store</em> on the producer side (<code class="docutils literal notranslate"><span class="pre">qd.atomic_or(flags[bid],</span> <span class="pre">STATE_AGGREGATE)</span></code>) when the producer also wants atomic-store semantics.</p>
+</li>
+</ul>
 </section>
-</section>
-<section id="progress-and-deadlock">
-<h3>Progress and deadlock<a class="headerlink" href="#progress-and-deadlock" title="Link to this heading">#</a></h3>
-<p>Correct memory ordering does not guarantee scheduling progress: the producer must be able to run while the consumer waits. GPUs can run only a limited number of blocks at once. If waiting blocks occupy the resources needed by producers that have not started, the kernel can deadlock. Do not assume that blocks start in index order, or that a producer thread can always advance while another thread spins.</p>
-<p>Use an in-kernel polling scheme only when its scheduling and thread-participation requirements are established for the target backend and launch configuration. Otherwise, launch the producer kernel first and the consumer kernel afterward, with the normal ordering between kernel launches.</p>
 </section>
 </section>
 <section id="performance-and-portability-notes">
 <h2>Performance and portability notes<a class="headerlink" href="#performance-and-portability-notes" title="Link to this heading">#</a></h2>
 <ul class="simple">
 <li><p><strong>Fence cost varies by device and workload.</strong> In tight loops, batch multiple payload writes before the publication fence where the synchronization protocol allows it.</p></li>
-<li><p><strong>Fence on both sides of publication.</strong> The producer fences before the atomic flag update. The consumer observes the flag atomically and fences before reading the payload.</p></li>
+<li><p><strong>Pair with the right ordering of memory ops.</strong> The fence orders the <em>calling thread</em>’s memory ops; readers in other blocks need their own fence (or an atomic load) to refresh their view. The producer-fence + consumer-fence pattern is the canonical idiom.</p></li>
 <li><p><strong>Not a substitute for atomics on contended locations.</strong> A fence orders writes but does not serialize them. If multiple blocks write to the same location, you need an atomic regardless of how the fence is placed.</p></li>
 </ul>
 </section>
@@ -534,7 +553,7 @@
 <ul class="simple">
 <li><p><strong>CUDA</strong>: <code class="docutils literal notranslate"><span class="pre">__threadfence()</span></code> (NVVM intrinsic <code class="docutils literal notranslate"><span class="pre">nvvm_membar_gl</span></code>).</p></li>
 <li><p><strong>AMDGPU</strong>: an LLVM IR <code class="docutils literal notranslate"><span class="pre">fence</span> <span class="pre">syncscope(&quot;agent&quot;)</span> <span class="pre">acq_rel</span></code> synthesized in <code class="docutils literal notranslate"><span class="pre">llvm_context.cpp::patch_fence</span></code> after the bitcode is retargeted to AMDGCN. (We can’t use <code class="docutils literal notranslate"><span class="pre">__builtin_amdgcn_fence</span></code> directly because the runtime stubs are compiled host-side.)</p></li>
-<li><p><strong>Vulkan</strong> uses SPIR-V <code class="docutils literal notranslate"><span class="pre">OpMemoryBarrier</span></code> with device scope and acquire-release semantics for device and workgroup memory. On macOS, MoltenVK emits a sequentially consistent device-scope fence. Quadrants also enables Metal device coherence for the data buffers in shaders that use the grid fence.</p></li>
+<li><p><strong>Vulkan</strong>: SPIR-V <code class="docutils literal notranslate"><span class="pre">OpMemoryBarrier(ScopeDevice,</span> <span class="pre">AcquireRelease</span> <span class="pre">|</span> <span class="pre">UniformMemory)</span></code> emitted by <code class="docutils literal notranslate"><span class="pre">spirv_codegen.cpp</span></code> for the <code class="docutils literal notranslate"><span class="pre">gridMemoryBarrier</span></code> internal op.</p></li>
 <li><p><strong>Metal</strong>: same SPIR-V op as Vulkan; SPIRV-Cross targets MSL 3.2 and emits <code class="docutils literal notranslate"><span class="pre">atomic_thread_fence(mem_flags::mem_device</span> <span class="pre">|</span> <span class="pre">mem_flags::mem_threadgroup,</span> <span class="pre">memory_order_seq_cst,</span> <span class="pre">thread_scope_device)</span></code>. This orders both non-atomic and atomic memory accesses on Apple Silicon with macOS 15+.</p></li>
 </ul>
 </section>
@@ -606,7 +625,6 @@
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#spin-wait-gotcha">Spin-wait gotcha</a></li>
 </ul>
 </li>
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#progress-and-deadlock">Progress and deadlock</a></li>
 </ul>
 </li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#performance-and-portability-notes">Performance and portability notes</a></li>
