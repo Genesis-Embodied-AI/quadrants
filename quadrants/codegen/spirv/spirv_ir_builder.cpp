@@ -728,10 +728,14 @@ Value IRBuilder::uniform_struct_argument(const SType &struct_type,
 Value IRBuilder::buffer_argument(const SType &value_type,
                                  uint32_t descriptor_set,
                                  uint32_t binding,
-                                 const std::string &name) {
+                                 const std::string &name,
+                                 const std::vector<spv::Decoration> &member_decorations) {
   const auto storage_class = spv::StorageClassStorageBuffer;
 
   SType sarr_type = get_struct_array_type(value_type, 0);
+  for (spv::Decoration decoration : member_decorations) {
+    this->decorate(spv::OpMemberDecorate, sarr_type, 0, decoration);
+  }
 
   auto typed_name = name + "_" + value_type.dt.to_string();
 

@@ -8,9 +8,7 @@ Grid ops live under `qd.simt.grid`. The namespace currently contains a single op
 
 | Op                        | CUDA | AMDGPU | Vulkan | Metal |
 |---------------------------|------|--------|--------|-------|
-| `qd.simt.grid.mem_fence()`| yes  | yes    | yes\*  | yes   |
-
-\* Vulkan on Linux/Windows supports device-scope memory fences. Vulkan on macOS uses MoltenVK, a Vulkan-to-Metal translation layer. Use separate kernel launches for publication on that path because its cross-block fence behavior has not been verified. Metal uses Metal Shading Language (MSL) 3.2 on macOS 15+ and supports device-scope fences that order both non-atomic and atomic memory accesses.
+| `qd.simt.grid.mem_fence()`| yes  | yes    | yes    | yes   |
 
 ### Naming and deprecated alias
 
@@ -64,7 +62,7 @@ The three `grid.mem_fence()` calls are doing different jobs:
 
 The fence does not require thread convergence, which is why it appears inside `if tid == 0` without deadlocking — `qd.simt.block.sync()` would deadlock there; `grid.mem_fence()` is safe.
 
-> **Metal publication:** MSL 3.2 device fences order non-atomic payload accesses; the payload does not need to be atomic solely because the backend is Metal. Use the [atomic-flag publication protocol](atomics.md#publishing-other-data): write the payload, fence, update the flag atomically; observe the flag atomically, fence, read the payload. Vulkan on macOS follows MoltenVK's separate translation path; use separate kernel launches there until its device-fence lowering is verified.
+> **Metal publication:** MSL 3.2 device fences order non-atomic payload accesses; the payload does not need to be atomic solely because the backend is Metal. Use the [atomic-flag publication protocol](atomics.md#publishing-other-data): write the payload, fence, update the flag atomically; observe the flag atomically, fence, read the payload.
 
 #### Spin-wait gotcha
 
@@ -106,7 +104,6 @@ is therefore unsafe: the compiler may read the flag once and reuse that value on
 
 ## Performance and portability notes
 
-- **GPU portability.** CUDA, AMDGPU, Vulkan on Linux/Windows, and Metal with MSL 3.2 provide device-scope memory fences. Vulkan on macOS depends on MoltenVK's separate translation; use separate kernel launches until its device-fence lowering is verified.
 - **Fence cost varies by device and workload.** In tight loops, batch multiple payload writes before the publication fence where the synchronization protocol allows it.
 - **Pair with the right ordering of memory ops.** The fence orders the *calling thread*'s memory ops; readers in other blocks need their own fence (or an atomic load) to refresh their view. The producer-fence + consumer-fence pattern is the canonical idiom.
 - **Not a substitute for atomics on contended locations.** A fence orders writes but does not serialize them. If multiple blocks write to the same location, you need an atomic regardless of how the fence is placed.

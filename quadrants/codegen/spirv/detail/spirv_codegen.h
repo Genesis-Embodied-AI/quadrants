@@ -105,7 +105,12 @@ class TaskCodegen : public IRVisitor {
   void visit(AdStackLoadTopAdjStmt *stmt) override;
   void visit(AdStackAccAdjointStmt *stmt) override;
 
+ protected:
+  // Set by the backend constructor; fixed during code generation so decorated types can be cached.
+  std::vector<spv::Decoration> buffer_member_decorations_;
+
  private:
+  spirv::SType get_decorated_buffer_type(spirv::SType elem_type);
   void emit_headers();
   void generate_serial_kernel(OffloadedStmt *stmt);
   void gen_array_range(Stmt *stmt);
@@ -216,6 +221,9 @@ class TaskCodegen : public IRVisitor {
     spirv::Value element_index;
   };
   std::unordered_map<const Stmt *, PhysicalPtrComponents> physical_ptr_components_;
+
+  // Member decorations are fixed per task, so decorated wrapper types can be reused by element type.
+  std::unordered_map<uint32_t, spirv::SType> cached_decorated_buffer_type_by_elem_type_id_;
 
   bool use_volatile_buffer_access_{false};
 

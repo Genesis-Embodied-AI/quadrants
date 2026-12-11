@@ -17,6 +17,7 @@
 #include "quadrants/codegen/spirv/kernel_utils.h"
 #include "quadrants/codegen/spirv/spirv_ir_builder.h"
 #include "quadrants/codegen/spirv/detail/spirv_codegen.h"
+#include "quadrants/codegen/spirv/detail/metal_task_codegen.h"
 #include "quadrants/codegen/spirv/spirv_shared_array_retyping.h"
 #include "quadrants/ir/analysis.h"
 #include "quadrants/ir/transforms.h"
@@ -2368,6 +2369,18 @@ void TaskCodegen::generate_struct_for_kernel(OffloadedStmt *stmt) {
   task_attribs_.buffer_binds = get_buffer_binds();
 }
 
+spirv::SType TaskCodegen::get_decorated_buffer_type(spirv::SType elem_type) {
+  spirv::SType &wrapper = cached_decorated_buffer_type_by_elem_type_id_[elem_type.id];
+  if (!wrapper.id) {
+    wrapper = ir_->get_struct_array_type(elem_type, 0);
+    for (spv::Decoration decoration : buffer_member_decorations_) {
+      ir_->decorate(spv::OpMemberDecorate, wrapper, 0, decoration);
+    }
+  }
+
+  return wrapper;
+}
+
 // Return the address in device memory for a global/storage-buffer access.
 // Only works for device-buffer-backed pointers (via ptr_to_buffers_), not
 // workgroup arrays - those already have a pointer from OpAccessChain.
@@ -2377,13 +2390,26 @@ spirv::Value TaskCodegen::at_buffer(const Stmt *ptr, DataType dt) {
   if (ptr_val.stype.dt == PrimitiveType::u64) {
     auto elem_type = ir_->get_primitive_type(dt);
     auto ptr_elem_type = ir_->get_pointer_type(elem_type, spv::StorageClassPhysicalStorageBuffer);
+    std::unordered_map<const Stmt *, PhysicalPtrComponents>::iterator comp_it = physical_ptr_components_.find(ptr);
+    if (!buffer_member_decorations_.empty()) {
+      // A structure member carries the requested decorations while preserving the separate base address and index.
+      const spirv::SType wrapper = get_decorated_buffer_type(elem_type);
+      const spirv::SType wrapper_ptr = ir_->get_pointer_type(wrapper, spv::StorageClassPhysicalStorageBuffer);
+      const spirv::Value base = comp_it != physical_ptr_components_.end() ? comp_it->second.base_ptr : ptr_val;
+      const spirv::Value index =
+          comp_it != physical_ptr_components_.end() ? comp_it->second.element_index : ir_->const_i32_zero_;
+      const spirv::Value buffer_ptr = ir_->make_value(spv::OpConvertUToPtr, wrapper_ptr, base);
+      spirv::Value elem_ptr =
+          ir_->make_value(spv::OpAccessChain, ptr_elem_type, buffer_ptr, ir_->const_i32_zero_, index);
+      elem_ptr.flag = ValueKind::kPhysicalPtr;
+      return elem_ptr;
+    }
 
     // Prefer base-pointer + OpPtrAccessChain when we have decomposed
     // components.  This makes SPIRV-Cross emit  base[index]  instead of
     // per-element  reinterpret_cast<device T*>(ulong_expr)  which
     // triggers a Metal shader compiler miscompilation bug when the stored
     // value is loop-invariant.
-    auto comp_it = physical_ptr_components_.find(ptr);
     if (comp_it != physical_ptr_components_.end()) {
       auto &comp = comp_it->second;
       spirv::Value base_ptr = ir_->make_value(spv::OpConvertUToPtr, ptr_elem_type, comp.base_ptr);
@@ -2526,7 +2552,8 @@ spirv::Value TaskCodegen::get_buffer_value(BufferInfo buffer, DataType dt) {
   int binding = binding_head_++;
   buffer_binding_map_[key] = binding;
 
-  spirv::Value buffer_value = ir_->buffer_argument(type, 0, binding, buffer_instance_name(buffer));
+  spirv::Value buffer_value =
+      ir_->buffer_argument(type, 0, binding, buffer_instance_name(buffer), buffer_member_decorations_);
   if (use_volatile_buffer_access_) {
     ir_->decorate(spv::OpDecorate, buffer_value, spv::DecorationVolatile);
   }
@@ -3359,8 +3386,16 @@ void KernelCodegen::run(QuadrantsKernelAttributes &kernel_attribs,
     tp.caps = &params_.caps;
     tp.compile_config = params_.compile_config;
 
-    TaskCodegen cgen(tp);
-    auto task_res = cgen.run();
+    std::unique_ptr<TaskCodegen> cgen;
+#ifdef __APPLE__
+    if (tp.arch == Arch::metal || tp.arch == Arch::vulkan) {
+      cgen = std::make_unique<MetalTaskCodegen>(tp);
+    } else
+#endif
+    {
+      cgen = std::make_unique<TaskCodegen>(tp);
+    }
+    TaskCodegen::Result task_res = cgen->run();
     const std::string &spirv_dump_basename = task_res.task_attribs.name;
 
     std::filesystem::path ir_dump_dir = params_.compile_config->debug_dump_path;

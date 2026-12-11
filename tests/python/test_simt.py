@@ -556,14 +556,9 @@ def test_block_sync():
         assert a[i] == N - 1
 
 
-# Native Metal targets MSL 3.2, so SPIRV-Cross emits a device-scope atomic_thread_fence that also orders plain
-# payload accesses. Vulkan on macOS uses MoltenVK's separate MSL target selection; keep that path skipped until
-# its device-scope fence lowering is verified.
 @test_utils.test(arch=qd.gpu)
 def test_grid_mem_fence():
     """Check that the last block observes every block's payload after the atomic counter and matching fences."""
-    if qd.lang.impl.current_cfg().arch == qd.vulkan and platform.system() == "Darwin":
-        pytest.skip("MoltenVK's device-scope fence lowering is not verified by the native Metal MSL 3.2 target")
     N = 1000
     BLOCK_SIZE = 1
     a = qd.field(dtype=qd.u32, shape=N)
@@ -588,6 +583,67 @@ def test_grid_mem_fence():
 
     for i in range(N):
         assert a[i] == i + 1
+
+
+@pytest.mark.parametrize("use_ndarray", [False, True], ids=["field", "ndarray"])
+@test_utils.test()
+def test_grid_publication(use_ndarray: bool) -> None:
+    """Check that the last producer reads every field or ndarray payload after observing its atomic ready flag."""
+    use_gpu_fences = qd.lang.impl.current_cfg().arch in qd.gpu
+    blocks, block_size, words = 257, 64, 19
+    allocate = qd.ndarray if use_ndarray else qd.field
+    payload = allocate(qd.i32, shape=(blocks, words))
+    flags = allocate(qd.i32, shape=blocks)
+    arrivals = allocate(qd.i32, shape=1)
+    observed = allocate(qd.i32, shape=(blocks, words))
+
+    @qd.func
+    def publish(
+        data: qd.template(), ready: qd.template(), count: qd.template(), result: qd.template(), epoch: qd.i32
+    ) -> None:
+        qd.loop_config(block_dim=block_size)
+        for index in range(blocks * block_size):
+            if index % block_size == 0:
+                slot = index // block_size
+                for word in range(words):
+                    data[slot, word] = (epoch * blocks + slot) * words + word
+                if qd.static(use_gpu_fences):
+                    qd.simt.grid.mem_fence()
+                qd.atomic_exchange(ready[slot], epoch)
+                if qd.atomic_add(count[0], 1) == blocks - 1:
+                    for peer in range(blocks):
+                        if qd.atomic_or(ready[peer], 0) == epoch:
+                            if qd.static(use_gpu_fences):
+                                qd.simt.grid.mem_fence()
+                            for word in range(words):
+                                result[peer, word] = data[peer, word]
+
+    @qd.kernel
+    def publish_field(epoch: qd.i32) -> None:
+        publish(payload, flags, arrivals, observed, epoch)
+
+    @qd.kernel
+    def publish_ndarray(
+        data: qd.types.ndarray(dtype=qd.i32, ndim=2),
+        ready: qd.types.ndarray(dtype=qd.i32, ndim=1),
+        count: qd.types.ndarray(dtype=qd.i32, ndim=1),
+        result: qd.types.ndarray(dtype=qd.i32, ndim=2),
+        epoch: qd.i32,
+    ) -> None:
+        publish(data, ready, count, result, epoch)
+
+    word_count = blocks * words
+    for epoch in range(1, 21):
+        payload.fill(-2)
+        flags.fill(0)
+        arrivals.fill(0)
+        observed.fill(-1)
+        if use_ndarray:
+            publish_ndarray(payload, flags, arrivals, observed, epoch)
+        else:
+            publish_field(epoch)
+        expected = np.arange(epoch * word_count, (epoch + 1) * word_count, dtype=np.int32).reshape(blocks, words)
+        np.testing.assert_array_equal(observed.to_numpy(), expected)
 
 
 # Verifies the deprecation warning fires for the legacy `qd.simt.grid.memfence()` spelling. `pytest.warns` enables
