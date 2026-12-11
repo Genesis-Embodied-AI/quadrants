@@ -209,7 +209,7 @@ To publish a payload on a GPU backend with device-scope fence support:
 - **Producer:** write the payload, fence, then update the atomic flag.
 - **Consumer:** observe the flag atomically, fence, then read the payload.
 
-Use `qd.simt.block.mem_fence()` for shared memory within a block or `qd.simt.grid.mem_fence()` across blocks. The Vulkan backend bundled with Quadrants on macOS supports the grid protocol for ordinary field and ndarray payloads. Initialize the flag before the launch and keep the payload available until consumers finish. See [grid fences](grid.md) for scheduling limitations and custom driver requirements.
+Use `qd.simt.block.mem_fence()` for shared memory within a block or `qd.simt.grid.mem_fence()` across blocks. Initialize the flag before the launch and keep the payload available until consumers finish. See [grid fences](grid.md) for scheduling limitations and custom driver requirements.
 
 ## Under the hood (advanced)
 
