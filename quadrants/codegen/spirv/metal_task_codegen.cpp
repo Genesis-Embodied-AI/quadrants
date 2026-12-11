@@ -13,7 +13,8 @@ MetalTaskCodegen::MetalTaskCodegen(const Params &params) : TaskCodegen(params) {
           return call && call->func_name == "gridMemoryBarrier";
         });
     if (!grid_memory_barriers.empty()) {
-      // Grid fences require coherent buffer accesses on Metal, including Vulkan through MoltenVK.
+      // Coherent becomes Metal's coherent(device), allowing buffer writes to be visible across threadgroups when
+      // properly synchronized. It does not make accesses atomic or replace the fences and atomic flags.
       buffer_member_decorations_.push_back(spv::DecorationCoherent);
     }
   }
