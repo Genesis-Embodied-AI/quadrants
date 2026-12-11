@@ -10,14 +10,7 @@ Grid ops live under `qd.simt.grid`. The namespace currently contains a single op
 |---------------------------|------|--------|--------|-------|
 | `qd.simt.grid.mem_fence()`| yes  | yes    | yes\*  | yes   |
 
-\* Native Vulkan (Linux / Windows) supports device-scope memory fences. Vulkan on macOS uses MoltenVK, whose MSL target selection is separate from Quadrants' native Metal backend; this change does not establish its cross-workgroup fence behavior. Use separate kernel launches for publication on that path until its generated shader is verified. Native Metal targets MSL 3.2 on macOS 15+ and supports device-scope fences that order both non-atomic and atomic memory accesses.
-
-Per-backend lowering:
-
-- **CUDA**: `__threadfence()` (NVVM intrinsic `nvvm_membar_gl`).
-- **AMDGPU**: an LLVM IR `fence syncscope("agent") acq_rel` synthesized in `llvm_context.cpp::patch_fence` after the bitcode is retargeted to AMDGCN. (We can't use `__builtin_amdgcn_fence` directly because the runtime stubs are compiled host-side.)
-- **Vulkan**: SPIR-V `OpMemoryBarrier(ScopeDevice, AcquireRelease | UniformMemory)` emitted by `spirv_codegen.cpp` for the `gridMemoryBarrier` internal op.
-- **Metal**: same SPIR-V op as Vulkan; SPIRV-Cross targets MSL 3.2 and emits `atomic_thread_fence(mem_flags::mem_device | mem_flags::mem_threadgroup, memory_order_seq_cst, thread_scope_device)`. This orders both non-atomic and atomic memory accesses on Apple Silicon with macOS 15+.
+\* Native Vulkan (Linux / Windows) supports device-scope memory fences. Vulkan on macOS uses MoltenVK, a Vulkan-to-Metal translation layer. Use separate kernel launches for publication on that path because its cross-block fence behavior has not been verified. Native Metal uses Metal Shading Language (MSL) 3.2 on macOS 15+ and supports device-scope fences that order both non-atomic and atomic memory accesses.
 
 ### Naming and deprecated alias
 
@@ -36,7 +29,7 @@ What Quadrants does provide at grid scope is a pure **memory fence**:
 
 ### `qd.simt.grid.mem_fence()`
 
-A device-scope memory fence. Lowering on each backend is described in "Per-backend lowering" above. No convergence requirement on any backend — safe to call from divergent control flow (e.g. inside `if tid == 0`).
+A device-scope memory fence. Threads do not need to reach this call together, so it is safe to call from a conditional such as `if tid == 0`. Backend implementation details are in [the advanced section](#under-the-hood-advanced).
 
 Use this when one block (or one thread per block) needs to publish data to global memory and have the publication be visible to other blocks **without** waiting at a kernel boundary. The canonical use case is the decoupled-look-back pattern in Onesweep-style device scans:
 
@@ -117,6 +110,15 @@ is therefore unsafe: LLVM's loop-invariant-code-motion will hoist the load out o
 - **Cost scales with the global-cache invalidation domain.** A grid fence drains the L2 (and on some GPUs the L1) caches of all SMs / CUs touching the address. On A100 / H100 the cost is on the order of tens to low hundreds of nanoseconds per call; AMDGPU `acq_rel` agent fences and Vulkan `OpMemoryBarrier(ScopeDevice)` are in the same ballpark on contemporary hardware. In tight loops, prefer batching multiple cross-block updates per fence.
 - **Pair with the right ordering of memory ops.** The fence orders the *calling thread*'s memory ops; readers in other blocks need their own fence (or an atomic load) to refresh their view. The producer-fence + consumer-fence pattern is the canonical idiom.
 - **Not a substitute for atomics on contended locations.** A fence orders writes but does not serialize them. If multiple blocks write to the same location, you need an atomic regardless of how the fence is placed.
+
+## Under the hood (advanced)
+
+### Per-backend lowering
+
+- **CUDA**: `__threadfence()` (NVVM intrinsic `nvvm_membar_gl`).
+- **AMDGPU**: an LLVM IR `fence syncscope("agent") acq_rel` synthesized in `llvm_context.cpp::patch_fence` after the bitcode is retargeted to AMDGCN. (We can't use `__builtin_amdgcn_fence` directly because the runtime stubs are compiled host-side.)
+- **Vulkan**: SPIR-V `OpMemoryBarrier(ScopeDevice, AcquireRelease | UniformMemory)` emitted by `spirv_codegen.cpp` for the `gridMemoryBarrier` internal op.
+- **Metal**: same SPIR-V op as Vulkan; SPIRV-Cross targets MSL 3.2 and emits `atomic_thread_fence(mem_flags::mem_device | mem_flags::mem_threadgroup, memory_order_seq_cst, thread_scope_device)`. This orders both non-atomic and atomic memory accesses on Apple Silicon with macOS 15+.
 
 ## Related
 

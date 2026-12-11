@@ -452,14 +452,7 @@
 </tbody>
 </table>
 </div>
-<p>* Native Vulkan (Linux / Windows) supports device-scope memory fences. Vulkan on macOS uses MoltenVK, whose MSL target selection is separate from Quadrants’ native Metal backend; this change does not establish its cross-workgroup fence behavior. Use separate kernel launches for publication on that path until its generated shader is verified. Native Metal targets MSL 3.2 on macOS 15+ and supports device-scope fences that order both non-atomic and atomic memory accesses.</p>
-<p>Per-backend lowering:</p>
-<ul class="simple">
-<li><p><strong>CUDA</strong>: <code class="docutils literal notranslate"><span class="pre">__threadfence()</span></code> (NVVM intrinsic <code class="docutils literal notranslate"><span class="pre">nvvm_membar_gl</span></code>).</p></li>
-<li><p><strong>AMDGPU</strong>: an LLVM IR <code class="docutils literal notranslate"><span class="pre">fence</span> <span class="pre">syncscope(&quot;agent&quot;)</span> <span class="pre">acq_rel</span></code> synthesized in <code class="docutils literal notranslate"><span class="pre">llvm_context.cpp::patch_fence</span></code> after the bitcode is retargeted to AMDGCN. (We can’t use <code class="docutils literal notranslate"><span class="pre">__builtin_amdgcn_fence</span></code> directly because the runtime stubs are compiled host-side.)</p></li>
-<li><p><strong>Vulkan</strong>: SPIR-V <code class="docutils literal notranslate"><span class="pre">OpMemoryBarrier(ScopeDevice,</span> <span class="pre">AcquireRelease</span> <span class="pre">|</span> <span class="pre">UniformMemory)</span></code> emitted by <code class="docutils literal notranslate"><span class="pre">spirv_codegen.cpp</span></code> for the <code class="docutils literal notranslate"><span class="pre">gridMemoryBarrier</span></code> internal op.</p></li>
-<li><p><strong>Metal</strong>: same SPIR-V op as Vulkan; SPIRV-Cross targets MSL 3.2 and emits <code class="docutils literal notranslate"><span class="pre">atomic_thread_fence(mem_flags::mem_device</span> <span class="pre">|</span> <span class="pre">mem_flags::mem_threadgroup,</span> <span class="pre">memory_order_seq_cst,</span> <span class="pre">thread_scope_device)</span></code>. This orders both non-atomic and atomic memory accesses on Apple Silicon with macOS 15+.</p></li>
-</ul>
+<p>* Native Vulkan (Linux / Windows) supports device-scope memory fences. Vulkan on macOS uses MoltenVK, a Vulkan-to-Metal translation layer. Use separate kernel launches for publication on that path because its cross-block fence behavior has not been verified. Native Metal uses Metal Shading Language (MSL) 3.2 on macOS 15+ and supports device-scope fences that order both non-atomic and atomic memory accesses.</p>
 <section id="naming-and-deprecated-alias">
 <h3>Naming and deprecated alias<a class="headerlink" href="#naming-and-deprecated-alias" title="Link to this heading">#</a></h3>
 <p>The op was previously named <code class="docutils literal notranslate"><span class="pre">qd.simt.grid.memfence()</span></code> (no underscore). It is still callable under that name as a deprecated alias that emits <code class="docutils literal notranslate"><span class="pre">DeprecationWarning</span></code> on first use; new code should use <code class="docutils literal notranslate"><span class="pre">qd.simt.grid.mem_fence()</span></code>. The alias will be removed in a future release.</p>
@@ -478,7 +471,7 @@
 <h2>Semantics<a class="headerlink" href="#semantics" title="Link to this heading">#</a></h2>
 <section id="qd-simt-grid-mem-fence">
 <span id="qdsimtgridmem_fence"></span><h3><code class="docutils literal notranslate"><span class="pre">qd.simt.grid.mem_fence()</span></code><a class="headerlink" href="#qd-simt-grid-mem-fence" title="Link to this heading">#</a></h3>
-<p>A device-scope memory fence. Lowering on each backend is described in “Per-backend lowering” above. No convergence requirement on any backend — safe to call from divergent control flow (e.g. inside <code class="docutils literal notranslate"><span class="pre">if</span> <span class="pre">tid</span> <span class="pre">==</span> <span class="pre">0</span></code>).</p>
+<p>A device-scope memory fence. Threads do not need to reach this call together, so it is safe to call from a conditional such as <code class="docutils literal notranslate"><span class="pre">if</span> <span class="pre">tid</span> <span class="pre">==</span> <span class="pre">0</span></code>. Backend implementation details are in <a class="reference internal" href="#under-the-hood-advanced">the advanced section</a>.</p>
 <p>Use this when one block (or one thread per block) needs to publish data to global memory and have the publication be visible to other blocks <strong>without</strong> waiting at a kernel boundary. The canonical use case is the decoupled-look-back pattern in Onesweep-style device scans:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="nd">@qd</span><span class="o">.</span><span class="n">kernel</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">lookback_scan</span><span class="p">(</span><span class="o">...</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
@@ -555,6 +548,18 @@
 <li><p><strong>Not a substitute for atomics on contended locations.</strong> A fence orders writes but does not serialize them. If multiple blocks write to the same location, you need an atomic regardless of how the fence is placed.</p></li>
 </ul>
 </section>
+<section id="under-the-hood-advanced">
+<h2>Under the hood (advanced)<a class="headerlink" href="#under-the-hood-advanced" title="Link to this heading">#</a></h2>
+<section id="per-backend-lowering">
+<h3>Per-backend lowering<a class="headerlink" href="#per-backend-lowering" title="Link to this heading">#</a></h3>
+<ul class="simple">
+<li><p><strong>CUDA</strong>: <code class="docutils literal notranslate"><span class="pre">__threadfence()</span></code> (NVVM intrinsic <code class="docutils literal notranslate"><span class="pre">nvvm_membar_gl</span></code>).</p></li>
+<li><p><strong>AMDGPU</strong>: an LLVM IR <code class="docutils literal notranslate"><span class="pre">fence</span> <span class="pre">syncscope(&quot;agent&quot;)</span> <span class="pre">acq_rel</span></code> synthesized in <code class="docutils literal notranslate"><span class="pre">llvm_context.cpp::patch_fence</span></code> after the bitcode is retargeted to AMDGCN. (We can’t use <code class="docutils literal notranslate"><span class="pre">__builtin_amdgcn_fence</span></code> directly because the runtime stubs are compiled host-side.)</p></li>
+<li><p><strong>Vulkan</strong>: SPIR-V <code class="docutils literal notranslate"><span class="pre">OpMemoryBarrier(ScopeDevice,</span> <span class="pre">AcquireRelease</span> <span class="pre">|</span> <span class="pre">UniformMemory)</span></code> emitted by <code class="docutils literal notranslate"><span class="pre">spirv_codegen.cpp</span></code> for the <code class="docutils literal notranslate"><span class="pre">gridMemoryBarrier</span></code> internal op.</p></li>
+<li><p><strong>Metal</strong>: same SPIR-V op as Vulkan; SPIRV-Cross targets MSL 3.2 and emits <code class="docutils literal notranslate"><span class="pre">atomic_thread_fence(mem_flags::mem_device</span> <span class="pre">|</span> <span class="pre">mem_flags::mem_threadgroup,</span> <span class="pre">memory_order_seq_cst,</span> <span class="pre">thread_scope_device)</span></code>. This orders both non-atomic and atomic memory accesses on Apple Silicon with macOS 15+.</p></li>
+</ul>
+</section>
+</section>
 <section id="related">
 <h2>Related<a class="headerlink" href="#related" title="Link to this heading">#</a></h2>
 <ul class="simple">
@@ -625,6 +630,10 @@
 </ul>
 </li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#performance-and-portability-notes">Performance and portability notes</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#under-the-hood-advanced">Under the hood (advanced)</a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#per-backend-lowering">Per-backend lowering</a></li>
+</ul>
+</li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#related">Related</a></li>
 </ul>
   </nav></div>

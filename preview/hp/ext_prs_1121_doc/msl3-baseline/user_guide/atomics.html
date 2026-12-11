@@ -447,7 +447,7 @@
 </thead>
 <tbody>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">atomic_add</span></code></p></td>
-<td><p>int / f32 native; f64 native (sm_60+)</p></td>
+<td><p>int / f32 native; f64 native (<a class="reference internal" href="supported_systems.html#gpus"><span class="std std-ref">compute capability 6.0+</span></a>)</p></td>
 <td><p>int / f32 native; f64 hardware-dependent</p></td>
 <td><p>int native; f16 / f32 / f64 capability-gated, else CAS</p></td>
 <td><p>int / f32 / f64 native; f16 via CAS</p></td>
@@ -477,16 +477,16 @@
 <td><p>int only (native)</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">atomic_exchange</span></code></p></td>
-<td><p>int / float native (<code class="docutils literal notranslate"><span class="pre">atomicExch</span></code>)</p></td>
-<td><p>int / float native (<code class="docutils literal notranslate"><span class="pre">*_atomic_swap</span></code>)</p></td>
-<td><p>int native; f32 / f64 global supported (<code class="docutils literal notranslate"><span class="pre">OpAtomicExchange</span></code>); f16, shared float, workgroup f64 deferred[2]</p></td>
-<td><p>int / float native (<code class="docutils literal notranslate"><span class="pre">xchg</span></code>)</p></td>
+<td><p>int / float native</p></td>
+<td><p>int / float native</p></td>
+<td><p>int native; f32 / f64 global supported; f16, shared float, workgroup f64 deferred[2]</p></td>
+<td><p>int / float native</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">atomic_cas</span></code></p></td>
-<td><p>int native (<code class="docutils literal notranslate"><span class="pre">atomicCAS</span></code>)</p></td>
-<td><p>int native (<code class="docutils literal notranslate"><span class="pre">*_atomic_cmpswap</span></code>)</p></td>
-<td><p>int native (<code class="docutils literal notranslate"><span class="pre">OpAtomicCompareExchange</span></code>); f32 / f64 rejected at compile time[3]</p></td>
-<td><p>int native (<code class="docutils literal notranslate"><span class="pre">cmpxchg</span></code>)</p></td>
+<td><p>int native</p></td>
+<td><p>int native</p></td>
+<td><p>int native; f32 / f64 rejected at compile time[3]</p></td>
+<td><p>int native</p></td>
 </tr>
 </tbody>
 </table>
@@ -566,7 +566,7 @@
 <span class="c1"># all three steps execute as a single atomic transaction on x.</span>
 </pre></div>
 </div>
-<p>Lowers to one native instruction on every backend (CUDA <code class="docutils literal notranslate"><span class="pre">atomicExch</span></code>, AMDGPU <code class="docutils literal notranslate"><span class="pre">buffer_atomic_swap</span></code> / <code class="docutils literal notranslate"><span class="pre">global_atomic_swap</span></code>, SPIR-V <code class="docutils literal notranslate"><span class="pre">OpAtomicExchange</span></code>, x86 <code class="docutils literal notranslate"><span class="pre">xchg</span></code>). Useful for take-ownership / hand-off patterns:</p>
+<p>Useful for take-ownership / hand-off patterns:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">my_old_task</span> <span class="o">=</span> <span class="n">qd</span><span class="o">.</span><span class="n">atomic_exchange</span><span class="p">(</span><span class="n">slot</span><span class="p">,</span> <span class="n">NO_TASK</span><span class="p">)</span>
 <span class="k">if</span> <span class="n">my_old_task</span> <span class="o">!=</span> <span class="n">NO_TASK</span><span class="p">:</span>
     <span class="n">process</span><span class="p">(</span><span class="n">my_old_task</span><span class="p">)</span>
@@ -589,7 +589,7 @@
 <span class="n">success</span> <span class="o">=</span> <span class="p">(</span><span class="n">old</span> <span class="o">==</span> <span class="n">expected</span><span class="p">)</span>
 </pre></div>
 </div>
-<p>This is the basic primitive on top of which arbitrary atomic read-modify-write operations can be built with a retry loop. Returning the prior value (rather than a <code class="docutils literal notranslate"><span class="pre">(prior,</span> <span class="pre">success)</span></code> pair) matches CUDA <code class="docutils literal notranslate"><span class="pre">atomicCAS</span></code> and SPIR-V <code class="docutils literal notranslate"><span class="pre">OpAtomicCompareExchange</span></code>; lowers to one native instruction on every backend (CUDA <code class="docutils literal notranslate"><span class="pre">atomicCAS</span></code>, AMDGPU <code class="docutils literal notranslate"><span class="pre">*_atomic_cmpswap</span></code>, SPIR-V <code class="docutils literal notranslate"><span class="pre">OpAtomicCompareExchange</span></code>, x86 <code class="docutils literal notranslate"><span class="pre">cmpxchg</span></code>).</p>
+<p>This is the basic primitive on top of which arbitrary atomic read-modify-write operations can be built with a retry loop. It returns the prior value rather than a <code class="docutils literal notranslate"><span class="pre">(prior,</span> <span class="pre">success)</span></code> pair; compare the result with <code class="docutils literal notranslate"><span class="pre">expected</span></code> to determine whether the swap succeeded.</p>
 <p>CAS-loop pattern for ops the framework doesn’t expose natively (e.g. atomic-max-of-some-derived-quantity):</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="nd">@qd</span><span class="o">.</span><span class="n">kernel</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">cas_loop_max</span><span class="p">():</span>
@@ -631,7 +631,7 @@
 </div>
 <p>The two older workarounds remain correct but pay a perf tax over the volatile load:</p>
 <ul class="simple">
-<li><p><code class="docutils literal notranslate"><span class="pre">qd.simt.grid.mem_fence()</span></code> inside the loop body - adds a device-scope fence on every iteration. A fence does not replace atomic flag accesses in the <a class="reference internal" href="#publishing-other-data">publication protocol</a>. Native Metal targets MSL 3.2 and orders non-atomic payload accesses too; Vulkan-on-macOS uses MoltenVK’s separate translation (see <a class="reference internal" href="grid.html"><span class="std std-doc">grid</span></a>).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">qd.simt.grid.mem_fence()</span></code> inside the loop body - adds a device-scope fence on every iteration. A fence does not replace atomic flag accesses in the <a class="reference internal" href="#publishing-other-data">publication protocol</a>. Native Metal orders non-atomic payload accesses too; Vulkan on macOS uses <a class="reference internal" href="supported_systems.html#backend-os-matrix"><span class="std std-ref">MoltenVK, a Vulkan-to-Metal translation layer</span></a>, with separate portability restrictions (see <a class="reference internal" href="grid.html"><span class="std std-doc">grid</span></a>).</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">qd.atomic_or(flags[prev],</span> <span class="pre">0)</span></code> — forces a memory round-trip via an atomic RMW. Pays for the read-modify-write hardware path even though we only want to read; contention with concurrent stores is worse than a plain volatile load.</p></li>
 </ul>
 <p><code class="docutils literal notranslate"><span class="pre">qd.volatile_load</span></code> works on every backend uniformly, has no contention overhead, and matches what CUDA / OpenCL programmers reach for in the same situation.</p>
@@ -646,7 +646,7 @@
 <section id="performance-and-portability-notes">
 <h2>Performance and portability notes<a class="headerlink" href="#performance-and-portability-notes" title="Link to this heading">#</a></h2>
 <ul class="simple">
-<li><p><strong>Atomic contention is the silent killer of throughput.</strong> The cost of <code class="docutils literal notranslate"><span class="pre">qd.atomic_add(counter,</span> <span class="pre">1)</span></code> from every thread is dominated by serialization at the location, not by the per-thread arithmetic. If many threads hit the same slot, prefer a two-stage scheme: per-warp / per-block reduction first (<code class="docutils literal notranslate"><span class="pre">qd.simt.block.reduce</span></code> if available, or <code class="docutils literal notranslate"><span class="pre">qd.simt.subgroup.reduce_add</span></code>), then a single atomic per warp / block.</p></li>
+<li><p><strong>Atomic contention is the silent killer of throughput.</strong> The cost of <code class="docutils literal notranslate"><span class="pre">qd.atomic_add(counter,</span> <span class="pre">1)</span></code> from every thread is dominated by serialization at the location, not by the per-thread arithmetic. If many threads hit the same slot, prefer a two-stage scheme: per-warp / per-block reduction first (<a class="reference internal" href="block.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">qd.simt.block.reduce</span></code></span></a> or <a class="reference internal" href="subgroup.html#reductions-and-scans"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">qd.simt.subgroup.reduce_add</span></code></span></a>), then a single atomic per warp / block.</p></li>
 <li><p><strong>Pair GPU atomics with the right fence scope.</strong> A GPU atomic alone does not guarantee visibility of other data. Fence before the producer publishes through the atomic and after the consumer observes it, before reading the data. Use <code class="docutils literal notranslate"><span class="pre">qd.simt.block.mem_fence()</span></code> within a block or <code class="docutils literal notranslate"><span class="pre">qd.simt.grid.mem_fence()</span></code> across blocks. See <a class="reference internal" href="#publishing-other-data">publishing other data</a> for Metal restrictions.</p></li>
 <li><p><strong><code class="docutils literal notranslate"><span class="pre">f64</span></code> atomics fall off the fast path</strong> on most backends; if you only need monotonic accumulation, consider Kahan summation (tracking a correction for floating-point rounding error) in registers and a single atomic-add at the end of the block.</p></li>
 <li><p><strong><code class="docutils literal notranslate"><span class="pre">atomic_mul</span></code> is generally a CAS loop</strong> under the hood; don’t put it on the hot path.</p></li>
@@ -676,6 +676,13 @@
 <section id="under-the-hood-advanced">
 <h2>Under the hood (advanced)<a class="headerlink" href="#under-the-hood-advanced" title="Link to this heading">#</a></h2>
 <p>The following sections describe implementation details relevant to performance.</p>
+<section id="exchange-and-compare-and-swap-lowering">
+<h3>Exchange and compare-and-swap lowering<a class="headerlink" href="#exchange-and-compare-and-swap-lowering" title="Link to this heading">#</a></h3>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">atomic_exchange</span></code>: CUDA <code class="docutils literal notranslate"><span class="pre">atomicExch</span></code>, AMDGPU <code class="docutils literal notranslate"><span class="pre">buffer_atomic_swap</span></code> / <code class="docutils literal notranslate"><span class="pre">global_atomic_swap</span></code>, SPIR-V <code class="docutils literal notranslate"><span class="pre">OpAtomicExchange</span></code>, or x86 <code class="docutils literal notranslate"><span class="pre">xchg</span></code>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">atomic_cas</span></code>: CUDA <code class="docutils literal notranslate"><span class="pre">atomicCAS</span></code>, AMDGPU <code class="docutils literal notranslate"><span class="pre">*_atomic_cmpswap</span></code>, SPIR-V <code class="docutils literal notranslate"><span class="pre">OpAtomicCompareExchange</span></code>, or x86 <code class="docutils literal notranslate"><span class="pre">cmpxchg</span></code>.</p></li>
+</ul>
+</section>
 <section id="native-instruction-vs-cas-fallback">
 <h3>Native instruction vs CAS fallback<a class="headerlink" href="#native-instruction-vs-cas-fallback" title="Link to this heading">#</a></h3>
 <p>The tables below reflect what the in-tree LLVM emits today for Quadrants’ default targets (x86_64; CUDA <code class="docutils literal notranslate"><span class="pre">sm_60+</span></code>; AMDGPU <code class="docutils literal notranslate"><span class="pre">gfx942</span></code> / MI300X at <code class="docutils literal notranslate"><span class="pre">syncscope(&quot;agent&quot;)</span></code>; Vulkan/Metal via SPIR-V). Older / different GFX generations are footnoted.</p>
@@ -870,6 +877,7 @@
 </ul>
 </li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#under-the-hood-advanced">Under the hood (advanced)</a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#exchange-and-compare-and-swap-lowering">Exchange and compare-and-swap lowering</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#native-instruction-vs-cas-fallback">Native instruction vs CAS fallback</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#qd-volatile-load-lowering"><code class="docutils literal notranslate"><span class="pre">qd.volatile_load</span></code> lowering</a></li>
 </ul>
