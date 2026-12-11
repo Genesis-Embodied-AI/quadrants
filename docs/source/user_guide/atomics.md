@@ -207,7 +207,7 @@ On CUDA, AMDGPU, native Vulkan, and native Metal:
 - **Producer:** write the payload, fence, then update the atomic flag.
 - **Consumer:** observe the flag atomically, fence, then read the payload.
 
-Use `qd.simt.block.mem_fence()` within a block or `qd.simt.grid.mem_fence()` across blocks. Native Metal's MSL 3.2 device fence orders non-atomic payload accesses as well as atomic accesses. Vulkan on macOS uses MoltenVK's separate MSL target selection; use separate kernel launches until its device-fence lowering is verified. CPU atomics guarantee SC ordering; the SIMT fence functions are GPU-only.
+Use `qd.simt.block.mem_fence()` within a block or `qd.simt.grid.mem_fence()` across blocks. CPU atomics guarantee SC ordering; the SIMT fence functions are GPU-only.
 
 ## Under the hood (advanced)
 
