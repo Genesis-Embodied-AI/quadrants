@@ -8,19 +8,21 @@ The companion read-side primitive `qd.volatile_load(target)` is documented at th
 
 ## What's available
 
+Vulkan and Metal use SPIR-V, an intermediate shader format; the support table groups these backends together.
+
 All atomic ops follow the same shape: `qd.atomic_op(x, y)` performs `x = op(x, y)` atomically and returns the **old** value of `x`. `x` must be a writable memory target (a field element, ndarray element, or matrix slot); scalars and constant expressions are not allowed.
 
 "int" below means any of `i32` / `u32` / `i64` / `u64`. "Floats" means any of `f16` / `f32` / `f64`. Unless otherwise noted, "native" means the op lowers to a single hardware atomic instruction (or the backend's direct equivalent), and "CAS" means a software compare-and-swap loop the compiler emits around a non-atomic computation.
 
 | Op                                          | CUDA                                       | AMDGPU                                | SPIR-V (Vulkan / Metal)                                | CPU                              |
 |---------------------------------------------|--------------------------------------------|---------------------------------------|--------------------------------------------------------|----------------------------------|
-| `atomic_add`                                | int / f32 native; f64 native (sm_60+)      | int / f32 native; f64 hardware-dependent | int native; f16 / f32 / f64 capability-gated, else CAS | int / f32 / f64 native; f16 via CAS |
+| `atomic_add`                                | int / f32 native; f64 native ([compute capability 6.0+](supported_systems.md#gpus))      | int / f32 native; f64 hardware-dependent | int native; f16 / f32 / f64 capability-gated, else CAS | int / f32 / f64 native; f16 via CAS |
 | `atomic_sub`                                | behaves as `atomic_add(x, -y)`; see note below | (same) | (same) | (same) |
 | `atomic_mul`                                | CAS on every dtype                         | CAS                                   | CAS                                                    | CAS                              |
 | `atomic_min`, `atomic_max`                  | int native; floats via CAS                 | int native; floats via CAS            | int native; floats via CAS                             | int native; floats via CAS       |
 | `atomic_and`, `atomic_or`, `atomic_xor`     | int only (native)                          | int only (native)                     | int only (native)                                      | int only (native)                |
-| `atomic_exchange`                           | int / float native (`atomicExch`)          | int / float native (`*_atomic_swap`)  | int native; f32 / f64 global supported (`OpAtomicExchange`); f16, shared float, workgroup f64 deferred[2] | int / float native (`xchg`)      |
-| `atomic_cas`                                | int native (`atomicCAS`)                   | int native (`*_atomic_cmpswap`)       | int native (`OpAtomicCompareExchange`); f32 / f64 rejected at compile time[3]                             | int native (`cmpxchg`)           |
+| `atomic_exchange`                           | int / float native          | int / float native  | int native; f32 / f64 global supported; f16, shared float, workgroup f64 deferred[2] | int / float native      |
+| `atomic_cas`                                | int native                   | int native       | int native; f32 / f64 rejected at compile time[3]                             | int native           |
 
 A few cross-cutting notes that the cells above abbreviate:
 
@@ -88,7 +90,7 @@ old = qd.atomic_exchange(x, y)
 # all three steps execute as a single atomic transaction on x.
 ```
 
-Lowers to one native instruction on every backend (CUDA `atomicExch`, AMDGPU `buffer_atomic_swap` / `global_atomic_swap`, SPIR-V `OpAtomicExchange`, x86 `xchg`). Useful for take-ownership / hand-off patterns:
+Useful for take-ownership / hand-off patterns:
 
 ```python
 my_old_task = qd.atomic_exchange(slot, NO_TASK)
@@ -115,7 +117,7 @@ old = qd.atomic_cas(x, expected, desired)
 success = (old == expected)
 ```
 
-This is the basic primitive on top of which arbitrary atomic read-modify-write operations can be built with a retry loop. Returning the prior value (rather than a `(prior, success)` pair) matches CUDA `atomicCAS` and SPIR-V `OpAtomicCompareExchange`; lowers to one native instruction on every backend (CUDA `atomicCAS`, AMDGPU `*_atomic_cmpswap`, SPIR-V `OpAtomicCompareExchange`, x86 `cmpxchg`).
+This is the basic primitive on top of which arbitrary atomic read-modify-write operations can be built with a retry loop. It returns the prior value rather than a `(prior, success)` pair; compare the result with `expected` to determine whether the swap succeeded.
 
 CAS-loop pattern for ops the framework doesn't expose natively (e.g. atomic-max-of-some-derived-quantity):
 
@@ -168,7 +170,7 @@ while qd.volatile_load(flags[prev]) == STATE_INVALID:
 
 The two older workarounds remain correct but pay a perf tax over the volatile load:
 
-- `qd.simt.grid.mem_fence()` inside the loop body — drains the device-scope cache on every iteration. Order-of-magnitude more expensive than a volatile read on contemporary hardware. Also does **not** help on Metal / Vulkan-on-macOS (the Metal device-scope fence only orders atomic accesses; see [grid](grid.md)).
+- `qd.simt.grid.mem_fence()` inside the loop body - adds a device-scope fence on every iteration. A fence does not replace atomic flag accesses in the [publication protocol](#publishing-other-data). Metal orders non-atomic payload accesses too; Vulkan on macOS uses [MoltenVK, a Vulkan-to-Metal translation layer](supported_systems.md#backend--os-matrix), with separate portability restrictions (see [grid](grid.md)).
 - `qd.atomic_or(flags[prev], 0)` — forces a memory round-trip via an atomic RMW. Pays for the read-modify-write hardware path even though we only want to read; contention with concurrent stores is worse than a plain volatile load.
 
 `qd.volatile_load` works on every backend uniformly, has no contention overhead, and matches what CUDA / OpenCL programmers reach for in the same situation.
@@ -181,7 +183,7 @@ The decoupled-look-back scan in [grid](grid.md) shows the full pattern.
 
 ## Performance and portability notes
 
-- **Atomic contention is the silent killer of throughput.** The cost of `qd.atomic_add(counter, 1)` from every thread is dominated by serialization at the location, not by the per-thread arithmetic. If many threads hit the same slot, prefer a two-stage scheme: per-warp / per-block reduction first (`qd.simt.block.reduce` if available, or `qd.simt.subgroup.reduce_add`), then a single atomic per warp / block.
+- **Atomic contention is the silent killer of throughput.** The cost of `qd.atomic_add(counter, 1)` from every thread is dominated by serialization at the location, not by the per-thread arithmetic. If many threads hit the same slot, prefer a two-stage scheme: per-warp / per-block reduction first ([`qd.simt.block.reduce`](block.md) or [`qd.simt.subgroup.reduce_add`](subgroup.md#reductions-and-scans)), then a single atomic per warp / block.
 - **Pair GPU atomics with the right fence scope.** A GPU atomic alone does not guarantee visibility of other data. Fence before the producer publishes through the atomic and after the consumer observes it, before reading the data. Use `qd.simt.block.mem_fence()` within a block or `qd.simt.grid.mem_fence()` across blocks. See [publishing other data](#publishing-other-data) for Metal restrictions.
 - **`f64` atomics fall off the fast path** on most backends; if you only need monotonic accumulation, consider Kahan summation (tracking a correction for floating-point rounding error) in registers and a single atomic-add at the end of the block.
 - **`atomic_mul` is generally a CAS loop** under the hood; don't put it on the hot path.
@@ -202,16 +204,21 @@ Explicit atomic calls guarantee **SC on CPU and relaxed ordering on all GPUs**. 
 
 ### Publishing other data
 
-On CUDA, AMDGPU, and native Vulkan:
+On CUDA, AMDGPU, Vulkan on Linux/Windows, and Metal:
 
 - **Producer:** write the payload, fence, then update the atomic flag.
 - **Consumer:** observe the flag atomically, fence, then read the payload.
 
-Use `qd.simt.block.mem_fence()` within a block or `qd.simt.grid.mem_fence()` across blocks. On Metal / Vulkan on macOS, cross-block publication also requires atomic payload accesses; separate kernel launches are the simpler alternative. CPU atomics guarantee SC ordering; the SIMT fence functions are GPU-only.
+Use `qd.simt.block.mem_fence()` within a block or `qd.simt.grid.mem_fence()` across blocks. CPU atomics guarantee SC ordering; the SIMT fence functions are GPU-only.
 
 ## Under the hood (advanced)
 
 The following sections describe implementation details relevant to performance.
+
+### Exchange and compare-and-swap lowering
+
+- `atomic_exchange`: CUDA `atomicExch`, AMDGPU `buffer_atomic_swap` / `global_atomic_swap`, SPIR-V `OpAtomicExchange`, or x86 `xchg`.
+- `atomic_cas`: CUDA `atomicCAS`, AMDGPU `*_atomic_cmpswap`, SPIR-V `OpAtomicCompareExchange`, or x86 `cmpxchg`.
 
 ### Native instruction vs CAS fallback
 
