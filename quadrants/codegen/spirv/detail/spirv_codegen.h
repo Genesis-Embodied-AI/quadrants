@@ -111,14 +111,17 @@ class TaskCodegen : public IRVisitor {
     spirv::Value element_index;
   };
 
-  // Backend-specific buffer properties and address generation; default implementations preserve ordinary accesses.
+  // Backend-specific member decorations, fixed for the lifetime of this task. The default is an empty list.
   virtual std::vector<spv::Decoration> get_buffer_member_decorations() const;
-  virtual spirv::Value create_physical_buffer_pointer(spirv::IRBuilder &ir,
+  spirv::Value create_physical_buffer_pointer(spirv::IRBuilder &ir,
                                                       spirv::SType elem_type,
                                                       spirv::Value address,
                                                       const PhysicalPtrComponents *components);
 
  private:
+  spirv::SType get_decorated_buffer_type(spirv::IRBuilder &ir,
+                                        spirv::SType elem_type,
+                                        const std::vector<spv::Decoration> &member_decorations);
   void emit_headers();
   void generate_serial_kernel(OffloadedStmt *stmt);
   void gen_array_range(Stmt *stmt);
@@ -225,6 +228,9 @@ class TaskCodegen : public IRVisitor {
   std::unordered_map<std::vector<int>, Value, hashing::Hasher<std::vector<int>>> argid_to_tex_value_;
 
   std::unordered_map<const Stmt *, PhysicalPtrComponents> physical_ptr_components_;
+
+  // Member decorations are fixed per task, so decorated wrapper types can be reused by element type.
+  std::unordered_map<uint32_t, spirv::SType> decorated_buffer_types_;
 
   bool use_volatile_buffer_access_{false};
 

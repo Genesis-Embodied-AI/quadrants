@@ -2374,11 +2374,39 @@ std::vector<spv::Decoration> TaskCodegen::get_buffer_member_decorations() const 
   return {};
 }
 
+spirv::SType TaskCodegen::get_decorated_buffer_type(
+    spirv::IRBuilder &ir,
+    spirv::SType elem_type,
+    const std::vector<spv::Decoration> &member_decorations) {
+  auto &wrapper = decorated_buffer_types_[elem_type.id];
+  if (!wrapper.id) {
+    wrapper = ir.get_struct_array_type(elem_type, 0);
+    for (auto decoration : member_decorations) {
+      ir.decorate(spv::OpMemberDecorate, wrapper, 0, decoration);
+    }
+  }
+
+  return wrapper;
+}
+
 spirv::Value TaskCodegen::create_physical_buffer_pointer(spirv::IRBuilder &ir,
                                                          spirv::SType elem_type,
                                                          spirv::Value address,
                                                          const PhysicalPtrComponents *components) {
   const auto ptr_elem_type = ir.get_pointer_type(elem_type, spv::StorageClassPhysicalStorageBuffer);
+  const auto member_decorations = get_buffer_member_decorations();
+  if (!member_decorations.empty()) {
+    // A structure member carries the requested decorations while preserving the separate base address and index.
+    const auto wrapper = get_decorated_buffer_type(ir, elem_type, member_decorations);
+    const auto wrapper_ptr = ir.get_pointer_type(wrapper, spv::StorageClassPhysicalStorageBuffer);
+    const auto base = components ? components->base_ptr : address;
+    const auto index = components ? components->element_index : ir.const_i32_zero_;
+    const auto buffer_ptr = ir.make_value(spv::OpConvertUToPtr, wrapper_ptr, base);
+    auto elem_ptr = ir.make_value(spv::OpAccessChain, ptr_elem_type, buffer_ptr, ir.const_i32_zero_, index);
+    elem_ptr.flag = ValueKind::kPhysicalPtr;
+    return elem_ptr;
+  }
+
   // Keep the base address separate from the element index to avoid Metal compiler bugs with per-element casts.
   if (components) {
     auto base_ptr = ir.make_value(spv::OpConvertUToPtr, ptr_elem_type, components->base_ptr);
