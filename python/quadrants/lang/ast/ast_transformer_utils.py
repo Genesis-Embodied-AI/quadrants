@@ -339,6 +339,8 @@ class FuncCompilePassContext:
         # ``_qd_arg_chain`` for chains rooted at them. Kept apart from ``kernel_args`` rather than appended to it, which
         # would make the "kernel arg is immutable" diagnostic fire for func params.
         self.fn_param_names: set[str] = set()
+        # Retain argument paths through local aliases; retaining the objects prevents identity reuse during compilation.
+        self.data_oriented_arg_chain_by_id: dict[int, tuple[Any, str]] = {}
         self.only_parse_function_def: bool = False
         self.autodiff_mode = autodiff_mode
         self.loop_depth: int = 0
