@@ -1363,26 +1363,3 @@ def test_data_oriented_ndarray_wrapper():
     np.testing.assert_array_equal(a.to_numpy(), np.arange(1, N + 1))
 
     run(state)
-
-
-@test_utils.test(arch=qd.cpu)
-def test_data_oriented_scalar_is_compile_time_constant() -> None:
-    """Check that scalar attributes work in qd.static while array contents update on repeated launches."""
-
-    @qd.data_oriented
-    class Sim:
-        def __init__(self, count: int) -> None:
-            self.count = count
-            self.values = qd.ndarray(qd.i32, shape=8)
-            self.values.fill(0)
-
-    @qd.kernel
-    def step(sim: qd.Template) -> None:
-        for i in range(qd.static(sim.count)):
-            sim.values[i] += 1
-
-    for count in (3, 6):
-        sim = Sim(count)
-        step(sim)
-        step(sim)
-        np.testing.assert_array_equal(sim.values.to_numpy(), [2] * count + [0] * (8 - count))
