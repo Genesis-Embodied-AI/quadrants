@@ -320,6 +320,7 @@ def _build_argument_mem_spec_sig(
                 return (id(type(arg)), tuple(nd_descriptors), weakref.ref(arg))
             return weakref.ref(arg)
 
+        # Return value directly for other types, i.e. primitive types and all qd.Field-derived classes
         return arg
     if annotation_type is buffer_view_type.BufferViewType:
         if not isinstance(arg, BufferViewInstance):
