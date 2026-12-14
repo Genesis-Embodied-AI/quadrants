@@ -398,10 +398,6 @@ Module Contents
       :type:  dict[str, Any]
 
 
-   .. py:attribute:: struct_locals
-      :type:  set[str]
-
-
    .. py:attribute:: is_pure
       :type:  bool
 
@@ -474,7 +470,7 @@ Module Contents
       :type:  set[str]
 
 
-   .. py:attribute:: data_oriented_arg_chain_by_id
+   .. py:attribute:: data_oriented_arg_path_by_id
       :type:  dict[int, tuple[Any, str]]
 
 
