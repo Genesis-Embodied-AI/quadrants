@@ -943,3 +943,62 @@ def test_torch_gradient_disk_cache(tmp_path: pathlib.Path, annotation_needs_grad
         assert a.item() == 7.0
         assert write._primal.src_keyed_cache_observations.cache_key_generated
         assert write._primal.src_keyed_cache_observations.cache_loaded == expect_hit
+
+
+class BoundMethodMembersArgs(pydantic.BaseModel):
+    cache_dir: str
+    nested: bool
+    value: int
+    expect_hit: bool
+
+
+def src_keyed_cache_bound_method_members_child(args: BoundMethodMembersArgs) -> None:
+    qd.init(arch=qd.cpu, offline_cache=True, offline_cache_file_path=args.cache_dir)
+
+    @qd.data_oriented
+    class Item:
+        def __init__(self, value: int) -> None:
+            self.value = value
+
+        @qd.func
+        def read(self) -> qd.i32:
+            return self.value
+
+        @qd.func
+        def apply(self) -> qd.i32:
+            return self.read()
+
+    @qd.data_oriented
+    class Holder:
+        def __init__(self, value: int) -> None:
+            self.item = Item(value)
+
+    @qd.kernel(fastcache=True)
+    def read(obj: qd.Template, nested: qd.Template) -> qd.i32:
+        if qd.static(nested):
+            return obj.item.apply()
+
+        return obj.apply()
+
+    obj = Holder(args.value) if args.nested else Item(args.value)
+    assert read(obj, args.nested) == args.value
+    assert read._primal.src_keyed_cache_observations.cache_loaded == args.expect_hit
+    # A different instance must also select the right compiled code within this process.
+    other = Holder(args.value + 1) if args.nested else Item(args.value + 1)
+    assert read(other, args.nested) == args.value + 1
+
+
+@pytest.mark.parametrize("nested", [False, True])
+@test_utils.test(arch=qd.cpu)
+def test_src_keyed_cache_bound_method_members(tmp_path: pathlib.Path, nested: bool) -> None:
+    """Check that members read through bound methods distinguish cached kernels for direct and nested objects.
+
+    Fresh processes reuse compiled code for matching values and compile new code for different values. Calls with
+    different instances in the same process must also return the current instance's value, including chained methods.
+    """
+    # These runs share one disk cache and must execute in order to check both misses and subsequent hits.
+    for value, expect_hit in ((2, False), (2, True), (4, False), (4, True)):
+        run_in_fresh_process(
+            src_keyed_cache_bound_method_members_child,
+            BoundMethodMembersArgs(cache_dir=str(tmp_path), nested=nested, value=value, expect_hit=expect_hit),
+        )

@@ -1,4 +1,4 @@
-from ast import Name, expr, keyword
+from ast import Attribute, Name, expr, keyword
 from collections import defaultdict, deque
 from typing import TYPE_CHECKING, Any
 
@@ -214,6 +214,14 @@ class Pruning:
         self_offset = 1 if has_self else 0
 
         edge = CallEdge(caller_func_id, callee_func_id)
+        # Bound methods omit self from node_args. Connect it to the receiver so self.x becomes obj.x in the caller.
+        if has_self and isinstance(node.func, Attribute):
+            receiver_path = _flatten_arg_node(node.func.value)
+            if receiver_path is not None:
+                caller_flat, root_id = receiver_path
+                if not root_id.startswith("__qd_"):
+                    self_param_name = callee_func._declared_arg_metas[0].name
+                    edge.chain_pairs.append((self_param_name, caller_flat))
         for arg_id, arg in enumerate(node_args):
             if type(arg) in {Name}:
                 caller_arg_name = arg.id  # type: ignore
