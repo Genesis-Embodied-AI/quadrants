@@ -824,6 +824,7 @@ def test_final_arguments_reuse_cache_keyed_by_argument_id_tuple(monkeypatch: pyt
     assert read(config) == 3
 
 
+# FIXME: Remove this test once PR #1228 is incorporated.
 @pytest.mark.parametrize("nested", [False, True])
 @test_utils.test(arch=qd.cpu)
 def test_strict_float_check_bypasses_cached_final_signature(nested: bool) -> None:
