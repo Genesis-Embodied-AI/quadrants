@@ -12,35 +12,37 @@ from quadrants.lang.exception import (
     QuadrantsRuntimeTypeError,
 )
 from quadrants.lang.kernel_arguments import ArgMetadata
-from quadrants.lang.util import is_data_oriented, is_dataclass_instance
+from quadrants.lang.util import DataOriented, is_data_oriented, is_dataclass_instance
 
 _frozen_attribute_names_by_instance: WeakIdentityCache[set[str]] = WeakIdentityCache()
 _guarded_classes: WeakSet[type] = WeakSet()
 _reset_hook_registered = False
 
 
-def _reject_frozen_attribute_change(data_oriented: Any, name: str) -> None:
+def _reject_frozen_attribute_change(data_oriented: DataOriented, member_name: str) -> None:
     """Reject reassignment or deletion of an attribute already read by a kernel."""
     names = _frozen_attribute_names_by_instance.get(data_oriented)
-    if names is not None and name in names:
+    if names is not None and member_name in names:
         raise QuadrantsFrozenAttributeError(
-            f"Data-oriented attribute {type(data_oriented).__name__}.{name} is frozen after kernel use. "
+            f"Data-oriented attribute {type(data_oriented).__name__}.{member_name} is frozen after kernel use. "
             "Use array contents or a separate kernel argument for changing values, or call qd.reset() before reconfiguring."
         )
 
 
 def _set_unfrozen_attribute(
-    data_oriented: Any, name: str, value: Any, *, original_setattr: Callable[..., None]
+    data_oriented: DataOriented, member_name: str, value: Any, *, original_setattr: Callable[..., None]
 ) -> None:
     """Check the attribute before delegating to the class's existing setter."""
-    _reject_frozen_attribute_change(data_oriented, name)
-    original_setattr(data_oriented, name, value)
+    _reject_frozen_attribute_change(data_oriented, member_name)
+    original_setattr(data_oriented, member_name, value)
 
 
-def _delete_unfrozen_attribute(data_oriented: Any, name: str, *, original_delattr: Callable[..., None]) -> None:
+def _delete_unfrozen_attribute(
+    data_oriented: DataOriented, member_name: str, *, original_delattr: Callable[..., None]
+) -> None:
     """Check the attribute before delegating to the class's existing deleter."""
-    _reject_frozen_attribute_change(data_oriented, name)
-    original_delattr(data_oriented, name)
+    _reject_frozen_attribute_change(data_oriented, member_name)
+    original_delattr(data_oriented, member_name)
 
 
 def freeze_data_oriented_attribute(data_oriented: Any, name: str) -> None:
