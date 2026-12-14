@@ -6,7 +6,7 @@ import dataclasses
 import traceback
 from enum import Enum
 from textwrap import TextWrapper
-from typing import TYPE_CHECKING, Any, List, Literal, NamedTuple
+from typing import TYPE_CHECKING, Any, List, NamedTuple
 
 from quadrants._lib import core as _qd_core
 from quadrants._lib.core.quadrants_python import ASTBuilder
@@ -200,8 +200,6 @@ class MemberBinding(NamedTuple):
     # Result of compiling a member access: an Expr for a runtime scalar, an array representation, a Python constant, or
     # a nested dataclass instance.
     member_access_result: Any
-    # Reject every static-scope read of this member.
-    reject_in_static_scope: bool = False
 
 
 class KernelCompilePassContext:
@@ -223,8 +221,6 @@ class KernelCompilePassContext:
         # Dataclass-annotated kernel arg    Always                 Always, even if unused
         # Nested dataclass-typed field      Every declared path    Only paths kept by pruning
         self.bound_dataclass_ids: set[int] = set()
-        # (arg_id, template_arg_idx, attr_chain, kind) entries locate live values at launch; kind is 'f', 'i', or 'u'.
-        self.runtime_scalar_launch_infos: list[tuple[int, int, tuple[str, ...], Literal["f", "i", "u"]]] = []
         # Dataclass roots: (argument index, attribute path, flat name, declared type).
         self.launch_infos_for_root_dataclasses_in_data_oriented: list[tuple[int, tuple[str, ...], str, type]] = []
         # Carry caller loop depth into fresh qd.func contexts so backward-mode dynamic-range checks see outer loops.
@@ -559,11 +555,6 @@ def resolve_bound_member(func_ctx: FuncCompilePassContext, parent: Any, node: as
             raise QuadrantsSyntaxError(f"Member {ast.unparse(node)!r} is absent from the declared dataclass fields")
         return None
 
-    if binding.reject_in_static_scope and func_ctx.is_in_static_scope():
-        raise QuadrantsSyntaxError(
-            f"{ast.unparse(node)!r} is a runtime kernel argument and cannot be used inside qd.static(). "
-            "Use Final for dataclass constants, or template_primitives=True for data-oriented scalars."
-        )
     pruning = func_ctx.kernel_compile_context.pruning
     if not pruning.enforcing:
         # The kernel declares this input even when a @qd.func reads it.
