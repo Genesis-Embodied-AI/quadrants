@@ -19,7 +19,7 @@ from quadrants.types.ndarray_type import NdarrayType
 from .._final.final_class_identity import UncacheableFinalValueError
 from .._final.final_constant_values import get_final_value_spec_sig
 from .._final.final_dataclass_fields import final_field_names
-from .._name_utils import create_flat_name
+from .._name_utils import create_argument_path
 from .._ndarray import Ndarray, ScalarNdarray
 from .._quadrants_callable import BoundQuadrantsCallable, QuadrantsCallable
 from .._runtime_typing.types import DeferredMemberType, RuntimeDataclassSchema
@@ -126,30 +126,30 @@ def _fail_unknown_type(obj: object, index_and_path: tuple[str, ...]) -> _FailFas
     return _FAIL_FASTCACHE
 
 
-def _child_flat(parent_flat: str | None, child_name: str) -> str | None:
-    """Compute the flat name a kernel parameter would have if it pointed at this container's child.
+def _create_child_path(parent_path: str | None, child_name: str) -> str | None:
+    """Compute the argument path a kernel parameter would have if it pointed at this container's child.
 
-    ``state`` + ``x`` -> ``__qd_state__qd_x``; ``state.dofs`` + ``x`` -> ``__qd_state__qd_dofs__qd_x``. A ``None``
-    ``parent_flat`` means no path info is available, and propagates so the caller walks the child unconditionally.
+    `state` + `x` -> `state.x`; `state.dofs` + `x` -> `state.dofs.x`. A `None` `parent_path` means no path info is
+    available, and propagates so the caller walks the child unconditionally.
     """
-    if parent_flat is None:
+    if parent_path is None:
         return None
-    return create_flat_name(parent_flat, child_name)
+    return create_argument_path(parent_path, child_name)
 
 
-def _is_path_used(pruning_paths: set[str] | None, child_flat: str | None) -> bool:
-    """Return True if a child at ``child_flat`` should be hashed. Unknown (``None``) means hash it.
+def _is_path_used(pruning_paths: set[str] | None, child_path: str | None) -> bool:
+    """Return True if a child at `child_path` should be hashed. Unknown (`None`) means hash it.
 
-    Membership of the child alone also decides whether to descend into it: ``Kernel.materialize``'s
-    prefix-expansion step puts every ancestor of a used leaf in the set.
+    Membership of the child alone also decides whether to descend into it: `Kernel.materialize`'s prefix-expansion step
+    puts every ancestor of a used leaf in the set.
     """
-    if pruning_paths is None or child_flat is None:
+    if pruning_paths is None or child_path is None:
         return True
-    return child_flat in pruning_paths
+    return child_path in pruning_paths
 
 
 def _get_used_properties(
-    index_and_path: tuple[str, ...], obj: object, parent_flat: str | None, pruning_paths: set[str] | None
+    index_and_path: tuple[str, ...], obj: object, parent_path: str | None, pruning_paths: set[str] | None
 ) -> list[str] | _FailFastcache:
     """Names of the properties of ``obj`` the kernel reads, sorted so the key is stable."""
     seen: set[str] = set()
@@ -162,7 +162,7 @@ def _get_used_properties(
             seen.add(name)
             if not isinstance(attr, (property, functools.cached_property)):
                 continue
-            if not _is_path_used(pruning_paths, _child_flat(parent_flat, name)):
+            if not _is_path_used(pruning_paths, _create_child_path(parent_path, name)):
                 continue
             if isinstance(attr, functools.cached_property):
                 qualname = f"{type(obj).__module__}.{type(obj).__qualname__}.{name}"
@@ -184,11 +184,11 @@ def _build_used_property_disk_spec_sigs(
     index_and_path: tuple[str, ...],
     obj: object,
     pruning_paths: set[str] | None,
-    parent_flat: str | None,
+    parent_path: str | None,
     launch_arg_schema_by_index_and_path: LaunchArgSchemaByIndexAndPath | None = None,
 ) -> list[str] | _FailFastcache:
     """Represents names and values of used properties as a string."""
-    names = _get_used_properties(index_and_path, obj, parent_flat, pruning_paths)
+    names = _get_used_properties(index_and_path, obj, parent_path, pruning_paths)
     if isinstance(names, _FailFastcache):
         return _FAIL_FASTCACHE
     member_disk_spec_sigs = []
@@ -208,7 +208,7 @@ def _build_used_property_disk_spec_sigs(
             value,
             ArgMetadata(Template, ""),
             pruning_paths,
-            _child_flat(parent_flat, name),
+            _create_child_path(parent_path, name),
             launch_arg_schema_by_index_and_path,
         )
         if disk_spec_sig is _FAIL_FASTCACHE:
@@ -222,7 +222,7 @@ def build_dataclass_disk_spec_sig(
     arg: Any,
     schema: type[RuntimeDataclassSchema],
     pruning_paths: set[str] | None = None,
-    parent_flat: str | None = None,
+    parent_path: str | None = None,
     launch_arg_schema_by_index_and_path: LaunchArgSchemaByIndexAndPath | None = None,
 ) -> str | _FailFastcache:
     """Hash a dataclass using its inferred schema and the fields selected by `pruning_paths` (when given).
@@ -236,7 +236,7 @@ def build_dataclass_disk_spec_sig(
     for field in dataclasses.fields(schema):
         child_value = getattr(arg, field.name)
         if isinstance(field.type, DeferredMemberType):
-            if _is_path_used(pruning_paths, _child_flat(parent_flat, field.name)):
+            if _is_path_used(pruning_paths, _create_child_path(parent_path, field.name)):
                 return _FAIL_FASTCACHE
             continue
         if field.name in final_names:
@@ -251,8 +251,8 @@ def build_dataclass_disk_spec_sig(
 
             member_disk_spec_sigs.append(f"{field.name}: (final) = {final_disk_spec_sig}")
             continue
-        child_flat = _child_flat(parent_flat, field.name)
-        if not _is_path_used(pruning_paths, child_flat):
+        child_path = _create_child_path(parent_path, field.name)
+        if not _is_path_used(pruning_paths, child_path):
             continue
         # Compile unsupported nesting so the attribute check reports it instead of loading an old artifact.
         if is_data_oriented(child_value):
@@ -263,7 +263,7 @@ def build_dataclass_disk_spec_sig(
             child_value,
             ArgMetadata(field.type, field.name),
             pruning_paths,
-            child_flat,
+            child_path,
             launch_arg_schema_by_index_and_path,
         )
         if disk_spec_sig is _FAIL_FASTCACHE:
@@ -303,22 +303,22 @@ def build_argument_disk_spec_sig(
     obj: object,
     arg_meta: ArgMetadata | None,
     pruning_paths: set[str] | None = None,
-    parent_flat: str | None = None,
+    parent_path: str | None = None,
     launch_arg_schema_by_index_and_path: LaunchArgSchemaByIndexAndPath | None = None,
 ) -> str | _FailFastcache:
-    """Convert ``obj`` into a deterministic string that contributes to the fastcache key.
+    """Convert `obj` into a deterministic string that contributes to the fastcache key.
 
-    Returns ``_FAIL_FASTCACHE`` for a value that cannot be safely hashed, which callers must propagate upward to
-    disable fastcache for the whole call.
+    Returns `_FAIL_FASTCACHE` for a value that cannot be safely hashed, which callers must propagate upward to disable
+    fastcache for the whole call.
 
     Parameters:
-      - ``arg_meta``: non-``None`` only for top-level kernel args and for ``@qd.data_oriented`` members. Determines
-        whether primitive values are baked into the cache key (template-position primitives and all primitive members
-        of data-oriented containers).
-      - ``pruning_paths``: kernel-accessed flat names from the L1 cache. When provided, the container walkers descend
-        only into children whose flat name is in the set - a path the kernel cannot read cannot affect codegen. See
-        ``docs/source/user_guide/fastcache.md`` "Pruning-driven argument hashing".
-      - ``parent_flat``: flat-name prefix for ``obj``'s children (e.g. ``__qd_self``), used to build those names.
+      - `arg_meta`: non-`None` only for top-level kernel args and for `@qd.data_oriented` members. Determines whether
+        primitive values are baked into the cache key (template-position primitives and all primitive members of
+        data-oriented containers).
+      - `pruning_paths`: kernel-accessed argument paths from the L1 cache. When provided, the container walkers descend
+        only into children whose argument path is in the set - a path the kernel cannot read cannot affect codegen. See
+        `docs/source/user_guide/fastcache.md` "Pruning-driven argument hashing".
+      - `parent_path`: argument-path prefix for `obj`'s children (e.g. `self`), used to build those names.
     """
     # ``Kernel.__call__`` unwraps ``qd.Tensor`` for positional / keyword args, but the walkers below reach struct fields
     # by raw ``getattr``, so a wrapper stored as a field arrives here un-stripped.
@@ -384,7 +384,7 @@ def build_argument_disk_spec_sig(
             obj,
             schema,
             pruning_paths,
-            parent_flat,
+            parent_path,
             launch_arg_schema_by_index_and_path,
         )
     if is_data_oriented(obj):
@@ -401,15 +401,15 @@ def build_argument_disk_spec_sig(
             v_type = type(v)
             if v_type is QuadrantsCallable or v_type is BoundQuadrantsCallable:
                 continue
-            child_flat = _child_flat(parent_flat, k)
-            if not _is_path_used(pruning_paths, child_flat):
+            child_path = _create_child_path(parent_path, k)
+            if not _is_path_used(pruning_paths, child_path):
                 continue
             child_disk_spec_sig = build_argument_disk_spec_sig(
                 (*index_and_path, k),
                 v,
                 child_meta,
                 pruning_paths,
-                child_flat,
+                child_path,
                 launch_arg_schema_by_index_and_path,
             )
             if child_disk_spec_sig is _FAIL_FASTCACHE:
@@ -419,7 +419,7 @@ def build_argument_disk_spec_sig(
             index_and_path,
             obj,
             pruning_paths,
-            parent_flat,
+            parent_path,
             launch_arg_schema_by_index_and_path,
         )
         if isinstance(property_disk_spec_sigs, _FailFastcache):
@@ -455,11 +455,11 @@ def build_arguments_disk_spec_sig(
     pruning_paths: set[str] | None = None,
     outer_dataclass_schemas_in_data_oriented_args: OuterDataclassSchemasInDataOrientedArgs = (),
 ) -> str | FastcacheSkip:
-    """Return the args hash string, or a ``FastcacheSkip`` explaining why hashing failed.
+    """Return the args hash string, or a `FastcacheSkip` explaining why hashing failed.
 
-    ``pruning_paths`` are the kernel-accessed flat names from the L1 cache; children outside the set are skipped, so
-    an opaque-typed member cannot affect the key unless the kernel reads it. A skip is always reported: the caller
-    logs ``[INVALID_FUNC]`` for ``FastcacheSkip.WARN``, and unrecognised types also warn from ``_fail_unknown_type``.
+    `pruning_paths` are the kernel-accessed argument paths from the L1 cache; children outside the set are skipped, so
+    an opaque-typed member cannot affect the key unless the kernel reads it. A skip is always reported: the caller logs
+    `[INVALID_FUNC]` for `FastcacheSkip.WARN`, and unrecognised types also warn from `_fail_unknown_type`.
     """
     global g_num_calls, g_num_args, g_hashing_time, g_disk_spec_sig_time, g_num_ignored_calls, _should_warn  # pylint: disable=global-statement
     _should_warn = False
@@ -476,14 +476,14 @@ def build_arguments_disk_spec_sig(
     for i_arg, arg in enumerate(args):
         start = time.time()
         arg_meta = arg_metas[i_arg]
-        # Root flat name carries no ``__qd_`` prefix, matching ``pruning.used_vars_by_func_id``.
-        top_flat = arg_meta.name if arg_meta is not None else None
+        # The root argument path is the parameter name, matching `pruning.used_vars_by_func_id`.
+        top_path = arg_meta.name if arg_meta is not None else None
         arg_disk_spec_sig = build_argument_disk_spec_sig(
             (str(i_arg),),
             arg,
             arg_meta,
             pruning_paths,
-            top_flat,
+            top_path,
             launch_arg_schema_by_index_and_path,
         )
         g_disk_spec_sig_time += time.time() - start

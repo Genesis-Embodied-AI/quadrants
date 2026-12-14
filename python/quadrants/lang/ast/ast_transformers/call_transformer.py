@@ -261,15 +261,15 @@ class CallTransformer:
         prev_caller_in_non_static_control_flow = current_pass.caller_in_non_static_control_flow
         current_pass.caller_in_non_static_control_flow = ctx.is_in_non_static_control_flow_including_caller()
         pruning = ctx.kernel_compile_context.pruning
-        caller_arg_chain_paths = pruning.current_call_arg_chain_paths
+        caller_arg_paths = pruning.current_call_arg_paths
         if not pruning.enforcing:
-            pruning.current_call_arg_chain_paths = set()
+            pruning.current_call_arg_paths = set()
         try:
             try:
                 node.ptr = func(*py_args, **py_kwargs)
 
                 if not pruning.enforcing:
-                    pruning.record_after_call(ctx, func, node, node_args, node_keywords, caller_arg_chain_paths)
+                    pruning.record_after_call(ctx, func, node, node_args, node_keywords, caller_arg_paths)
             except TypeError as e:
                 module = inspect.getmodule(func)
                 error_msg = re.sub(r"\bExpr\b", "Quadrants Expression", str(e))
@@ -287,7 +287,7 @@ class CallTransformer:
                             msg += f"\nDid you mean to use `qd.{func.__name__}` instead of `{module.__name__}.{func.__name__}`?"
                 raise QuadrantsTypeError(msg)
         finally:
-            pruning.current_call_arg_chain_paths = caller_arg_chain_paths
+            pruning.current_call_arg_paths = caller_arg_paths
             current_pass.caller_loop_depth = prev_caller_loop_depth
             current_pass.caller_in_non_static_control_flow = prev_caller_in_non_static_control_flow
 

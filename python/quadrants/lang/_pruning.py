@@ -3,8 +3,7 @@ from collections import defaultdict, deque
 from typing import TYPE_CHECKING, Any
 
 from ._name_utils import (
-    create_flat_name,
-    create_flat_name_from_parts,
+    create_argument_path,
     extract_dotted_name_parts,
 )
 from ._quadrants_callable import BoundQuadrantsCallable, QuadrantsCallable
@@ -12,16 +11,13 @@ from .func import Func
 from .kernel_arguments import ArgMetadata
 
 
-def _flatten_arg_node(node: expr) -> tuple[str, str] | None:
-    """Flatten an AST arg node into ``(flat_name, root_name_id)``, or ``None`` if it is not a name/attribute chain
-    rooted at a plain Name. Mirrors ``FlattenAttributeNameTransformer._flatten_attribute_name`` on raw call-arg AST.
-
-    The root id is returned because the flat name alone is ambiguous: ``__qd_self__qd_dofs`` is what both the chain
-    ``self.dofs`` and an already-flattened dataclass-arg Name of that name produce."""
+def _extract_arg_path(node: expr) -> str | None:
+    """Extract an AST arg node's dotted path, or None if it is not a name/attribute chain rooted at a plain Name."""
     name_parts = extract_dotted_name_parts(node)
     if name_parts is None:
         return None
-    return create_flat_name_from_parts(name_parts), name_parts[0]
+
+    return ".".join(name_parts)
 
 
 if TYPE_CHECKING:
@@ -41,32 +37,23 @@ class CallEdge:
     """
     One `@qd.func` / `@qd.kernel` -> `@qd.func` call site, recorded during the discovery pass.
 
-    `pairs` holds every `(caller_arg_flat_name, callee_param_flat_name)` correspondence, for both positional args and
-    kwargs; it drives the used-set fixpoint (a caller needs every argument it forwards into a callee parameter the
-    callee needs). `positional_map` holds only the positional `__qd_` Name args and drives `filter_call_args`. It maps
-    each caller arg flat name to the list of callee param flat names it feeds, in call-site (left-to-right) order - a
-    list rather than a single value because the same flat name can be forwarded into several slots of one call (e.g.
-    `inner(md, md)`); a plain name->name map would let a later slot overwrite an earlier one and prune an argument the
-    callee still needs. We key by name (not by slot index) so the mapping survives the positional shift that happens
-    when an upstream caller prunes fields out of a forwarded dataclass, which shortens this call's expanded `node_args`
-    between the discovery and enforcing passes.
+    `pairs` holds every `(caller_arg_name, callee_param_name)` correspondence, for both positional args and kwargs; it
+    drives the used-set fixpoint (a caller needs every argument it forwards into a callee parameter the callee needs).
 
-    `chain_pairs` holds `(callee_param_flat_name, caller_arg_flat_name)` for args rooted at a bare (non-`__qd_`) kernel
-    arg, such as `f(self)` or `f(self.dofs)`. The completed call uses them to rewrite a callee-rooted chain path
-    (`__qd_s__qd_x`) into a caller-rooted one (`__qd_self__qd_dofs__qd_x`).
+    `callee_param_to_caller_arg_path_pairs` holds `(callee_param_name, caller_arg_path)`, such as `(s, self.dofs)`
+    for a call `f(self.dofs)` to parameter `s`. These pairs translate used paths from `s.x` to `self.dofs.x`.
 
-    Edges are keyed per call site (source position), not per callee, so two call sites that forward the
-    same flat name into different callee slots (swapped-slot forwarding) stay independent.
+    Edges are keyed per call site (source position), not per callee, so two call sites that forward the same argument
+    into different callee slots (swapped-slot forwarding) stay independent.
     """
 
-    __slots__ = ("caller_func_id", "callee_func_id", "pairs", "positional_map", "chain_pairs")
+    __slots__ = ("caller_func_id", "callee_func_id", "pairs", "callee_param_to_caller_arg_path_pairs")
 
     def __init__(self, caller_func_id: int, callee_func_id: int) -> None:
         self.caller_func_id = caller_func_id
         self.callee_func_id = callee_func_id
         self.pairs: list[tuple[str, str]] = []
-        self.positional_map: dict[str, list[str]] = {}
-        self.chain_pairs: list[tuple[str, str]] = []
+        self.callee_param_to_caller_arg_path_pairs: list[tuple[str, str]] = []
 
 
 class Pruning:
@@ -102,7 +89,7 @@ class Pruning:
         if kernel_used_parameters is not None:
             self.used_vars_by_func_id[Pruning.KERNEL_FUNC_ID].update(kernel_used_parameters)
         # One entry per call site (source position), recorded during discovery. Consumed by propagate_fixpoint() (used-
-        # set propagation) and filter_call_args() (per-call-site arg pruning).
+        # set propagation).
         self.edges_by_call_site: dict[CallSiteKey, CallEdge] = {}
         # ids of struct ndarrays a chain like ``self.x.y`` resolved to on the first pass. On the enforcing pass
         # ``_predeclare_struct_ndarrays`` registers only these, dropping reachable-but-unused ndarrays from the kernel's
@@ -113,26 +100,26 @@ class Pruning:
         self.pass_0_ran: bool = False
         # Collect paths separately for each inlined call: recursive calls share a func_id but read different objects.
         # Completed calls propagate their paths to the caller, so a finite call tree produces a finite set of paths.
-        self.kernel_arg_chain_paths: set[str] = set()
-        self.current_call_arg_chain_paths = self.kernel_arg_chain_paths
+        self.kernel_arg_paths: set[str] = set()
+        self.current_call_arg_paths = self.kernel_arg_paths
 
-    def mark_used(self, func_id: int, parameter_flat_name: str) -> None:
+    def mark_used(self, func_id: int, argument_path: str) -> None:
         assert not self.enforcing
-        self.used_vars_by_func_id[func_id].add(parameter_flat_name)
+        self.used_vars_by_func_id[func_id].add(argument_path)
 
-    def mark_kernel_arg_chain_used(self, chain_flat_name: str) -> None:
-        """Record a kernel-arg-rooted attribute chain (e.g. ``__qd_self__qd_dofs__qd_x``)."""
+    def mark_arg_path_used(self, arg_path: str) -> None:
+        """Record an argument-rooted attribute path (e.g. `self.dofs.x`)."""
         assert not self.enforcing
-        self.current_call_arg_chain_paths.add(chain_flat_name)
+        self.current_call_arg_paths.add(arg_path)
 
     def fold_struct_nd_paths(
         self, struct_ndarray_launch_info: list[tuple[Any, int, tuple[str, ...]]], arg_metas: list[ArgMetadata]
     ) -> None:
-        """Add data_oriented (and dataclass-nested) ndarray attribute chains to the kernel's pruning flat name set,
-        in the same ``__qd_<arg>__qd_<attr>`` form ``FlattenAttributeNameTransformer`` produces for dataclass args.
+        """Add data_oriented (and dataclass-nested) ndarray attribute paths to the kernel's pruning path set.
 
-        ``@qd.data_oriented`` args stay unflattened in the AST, so they never reach ``used_vars_by_func_id`` on their
-        own; ``struct_ndarray_launch_info`` is where their kernel-accessed ndarray members were recorded.
+        `@qd.data_oriented` args stay as objects in the AST, so ndarray accesses that bypass attribute tracking must
+        be folded in after compilation for fastcache's pruned argument hashing. Add every prefix so the walk descends
+        into nested containers.
         """
         if not struct_ndarray_launch_info:
             return
@@ -143,40 +130,41 @@ class Pruning:
             arg_name = arg_metas[arg_idx].name
             if not arg_name:
                 continue
-            flat = arg_name
+            argument_path = arg_name
             for attr in attr_chain:
-                flat = create_flat_name(flat, attr)
-                kernel_used.add(flat)
+                argument_path = create_argument_path(argument_path, attr)
+                kernel_used.add(argument_path)
 
-    def fold_kernel_arg_chain_paths(self) -> None:
-        """Merge the kernel's chain-paths set into `used_vars_by_func_id[KERNEL_FUNC_ID]`.
+    def fold_arg_paths(self) -> None:
+        """Merge the kernel's argument paths into `used_vars_by_func_id[KERNEL_FUNC_ID]`.
 
         Fastcache's L1 entry sees the merged paths because `used_py_dataclass_parameters_by_key_enforcing[key]` holds
         the same set by reference.
         """
-        self.used_vars_by_func_id[Pruning.KERNEL_FUNC_ID].update(self.kernel_arg_chain_paths)
+        self.used_vars_by_func_id[Pruning.KERNEL_FUNC_ID].update(self.kernel_arg_paths)
 
     @staticmethod
-    def _propagate_chain_paths(
-        callee_chain_paths: set[str],
+    def _propagate_arg_paths(
+        callee_arg_paths: set[str],
         callee_param_name: str,
-        caller_flat: str,
-        chain_paths_to_propagate: set[str],
+        caller_arg_path: str,
+        arg_paths_to_propagate: set[str],
     ) -> None:
-        """Rewrite a callee chain path into the caller's rooting: for ``f(self.dofs)`` whose body reads ``s.x``, the
-        callee's ``__qd_s__qd_x`` becomes the caller's ``__qd_self__qd_dofs__qd_x``."""
-        prefix = f"__qd_{callee_param_name}__qd_"
-        for sub in callee_chain_paths:
-            if sub.startswith(prefix):
-                rest = sub[len(prefix) :]
-                new_flat = create_flat_name(caller_flat, rest)
-                chain_paths_to_propagate.add(new_flat)
+        """
+        Rewrite a callee chain path into the caller's rooting: for `f(self.dofs)` whose body reads `s.x`, the callee's
+        `s.x` becomes the caller's `self.dofs.x`.
+        """
+        prefix = f"{callee_param_name}."
+        for callee_arg_path in callee_arg_paths:
+            if callee_arg_path.startswith(prefix):
+                member_path = callee_arg_path[len(prefix) :]
+                arg_paths_to_propagate.add(f"{caller_arg_path}.{member_path}")
 
     def enforce(self) -> None:
         self.enforcing = True
 
-    def is_used(self, func_id: int, var_flat_name: str) -> bool:
-        return var_flat_name in self.used_vars_by_func_id[func_id]
+    def is_used(self, func_id: int, argument_path: str) -> bool:
+        return argument_path in self.used_vars_by_func_id[func_id]
 
     @staticmethod
     def _call_site_key(caller_func_id: int, callee_func_id: int, node: "ast.Call") -> CallSiteKey:
@@ -189,7 +177,7 @@ class Pruning:
         node: "ast.Call",
         node_args: list[expr],
         node_keywords: list[keyword],
-        caller_arg_chain_paths: set[str],
+        caller_arg_paths: set[str],
     ) -> None:
         """
         called from build_Call, after making the call, in the discovery pass (pass 0)
@@ -212,29 +200,20 @@ class Pruning:
         edge = CallEdge(caller_func_id, callee_func_id)
         # Bound methods omit self from node_args. Connect it to the receiver so self.x becomes obj.x in the caller.
         if has_self and isinstance(node.func, Attribute):
-            receiver_path = _flatten_arg_node(node.func.value)
+            receiver_path = _extract_arg_path(node.func.value)
             if receiver_path is not None:
-                caller_flat, root_id = receiver_path
-                if not root_id.startswith("__qd_"):
-                    self_param_name = callee_func._declared_arg_metas[0].name
-                    edge.chain_pairs.append((self_param_name, caller_flat))
+                self_param_name = callee_func._declared_arg_metas[0].name
+                edge.callee_param_to_caller_arg_path_pairs.append((self_param_name, receiver_path))
         for arg_id, arg in enumerate(node_args):
             if type(arg) in {Name}:
                 caller_arg_name = arg.id  # type: ignore
                 callee_param_name = callee_func._declared_arg_metas[arg_id + self_offset].name  # type: ignore
                 edge.pairs.append((caller_arg_name, callee_param_name))
-                if caller_arg_name.startswith("__qd_"):
-                    edge.positional_map.setdefault(caller_arg_name, []).append(callee_param_name)
-            # Chain paths for args rooted at a non-flattened kernel arg (`f(self)`, `f(self.dofs)`), which
-            # `record_after_call` rewrites into caller-rooted form. The gate is on the *root* name, not the flat string:
-            # `self.dofs` flattens to `__qd_self__qd_dofs` yet its root is the bare arg `self`. Already-flattened
-            # dataclass refs have a `__qd_*` root and are covered by `edge.pairs` above.
-            flat = _flatten_arg_node(arg)
-            if flat is not None:
-                caller_flat, root_id = flat
-                if not root_id.startswith("__qd_"):
-                    callee_param_name = callee_func._declared_arg_metas[arg_id + self_offset].name  # type: ignore
-                    edge.chain_pairs.append((callee_param_name, caller_flat))
+            # Argument paths (`f(self)`, `f(self.dofs)`) that this completed call rewrites into caller-rooted form.
+            arg_path = _extract_arg_path(arg)
+            if arg_path is not None:
+                callee_param_name = callee_func._declared_arg_metas[arg_id + self_offset].name  # type: ignore
+                edge.callee_param_to_caller_arg_path_pairs.append((callee_param_name, arg_path))
         # For keywords we don't need the callee metas (whose ordering need not match ours): the
         # callee's parameter name is available directly from our own keyword node.
         for kwarg in node_keywords:
@@ -242,17 +221,14 @@ class Pruning:
                 caller_arg_name = kwarg.value.id  # type: ignore
                 callee_param_name = kwarg.arg
                 edge.pairs.append((caller_arg_name, callee_param_name))  # type: ignore
-            flat = _flatten_arg_node(kwarg.value)
-            if flat is not None:
-                caller_flat, root_id = flat
+            arg_path = _extract_arg_path(kwarg.value)
+            if arg_path is not None:
                 # ``kwarg.arg`` is ``None`` for ``**kwargs``, which leaves no parameter name to propagate against.
-                if not root_id.startswith("__qd_") and kwarg.arg is not None:
-                    edge.chain_pairs.append((kwarg.arg, caller_flat))
+                if kwarg.arg is not None:
+                    edge.callee_param_to_caller_arg_path_pairs.append((kwarg.arg, arg_path))
 
-        for callee_param, caller_flat in edge.chain_pairs:
-            self._propagate_chain_paths(
-                self.current_call_arg_chain_paths, callee_param, caller_flat, caller_arg_chain_paths
-            )
+        for callee_param, caller_arg_path in edge.callee_param_to_caller_arg_path_pairs:
+            self._propagate_arg_paths(self.current_call_arg_paths, callee_param, caller_arg_path, caller_arg_paths)
         self.edges_by_call_site[self._call_site_key(caller_func_id, callee_func_id, node)] = edge
 
     def propagate_fixpoint(self) -> None:

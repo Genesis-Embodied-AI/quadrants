@@ -6,14 +6,13 @@ Two-level cache
 Pruning information, already produced during compile, is exposed as a first-class lookup so the args hash can walk
 *only* the paths the kernel reads:
 
-  - L1 (this module's ``make_source_config_key`` + ``load_pruning_info`` / ``store_pruning_info``): keyed by
-    source+config only (no args). Stores ``PruningInfo`` - the set of kernel-accessed flat names (e.g.
-    ``__qd_state__qd_x``) plus the ``graph_do_while_levels`` table (also a kernel-source property). The flat-name set is
-    the *union* over every specialization compiled so far, not the reads of one specialization - see "Pruning is
-    per-specialization" below.
+  - L1 (this module's `make_source_config_key` + `load_pruning_info` / `store_pruning_info`): keyed by source+config
+    only (no args). Stores `PruningInfo` - the set of kernel-accessed argument paths (e.g. `state.x`) plus the
+    `graph_do_while_levels` table (also a kernel-source property). The argument-path set is the *union* over every
+    specialization compiled so far, not the reads of one specialization - see "Pruning is per-specialization" below.
 
-  - L2 (``make_full_cache_key`` + ``load_full`` / ``store_full``): keyed by L1 key + the *narrow* args hash computed
-    with pruning info from L1. Stores the C++ ``frontend_cache_key`` that names the compiled artifact.
+  - L2 (`make_full_cache_key` + `load_full` / `store_full`): keyed by L1 key + the *narrow* args hash computed with
+    pruning info from L1. Stores the C++ `frontend_cache_key` that names the compiled artifact.
 
 Lookup flow on a warm call: L1 lookup -> narrow args hash (paths from L1) -> L2 lookup -> load artifact.
 
@@ -24,16 +23,16 @@ Safety implication
 
 A kernel-unused path's contents (any type, including unrecognised tensor-likes) is *guaranteed* not to affect kernel
 codegen, so dropping it from the hash is correct by construction. Paths the kernel *does* read still go through
-``args_hasher.build_argument_disk_spec_sig``; if it encounters an unrecognised type at such a path it fails the call's
-fastcache loudly (one-shot ``[FASTCACHE][UNKNOWN_TYPE]`` warning identifying the offending ``type(v).__qualname__``), so
-a missed type registration is impossible to miss and cannot serve stale cached results.
+`args_hasher.build_argument_disk_spec_sig`; if it encounters an unrecognised type at such a path it fails the call's
+fastcache loudly (one-shot `[FASTCACHE][UNKNOWN_TYPE]` warning identifying the offending `type(v).__qualname__`), so a
+missed type registration is impossible to miss and cannot serve stale cached results.
 
 Pruning is per-specialization
 -----------------------------
 
-Which paths a kernel reads is not a source+config property: ``qd.static(state.flag)`` can make one specialization read
-``state.x`` and another read ``state.y``. One L1 entry is shared by all of them, so it holds the union of their paths
-and every L2 key is derived from that union. The invariant this buys: a stored L2 entry's key covers every path the
+Which paths a kernel reads is not a source+config property: `qd.static(state.flag)` can make one specialization read
+`state.x` and another read `state.y`. One L1 entry is shared by all of them, so it holds the union of their paths and
+every L2 key is derived from that union. The invariant this buys: a stored L2 entry's key covers every path the
 specialization it names reads, so a dtype / ndim / baked-value change at any of them changes the key. The cost is
 over-invalidation - a path read by one specialization enters its siblings' keys too.
 """
@@ -65,7 +64,7 @@ _L1_MARKER = "l1"
 _L2_MARKER = "l2"
 
 # Bump when persisted schemas or compilation rules make older cache artifacts incompatible.
-_CACHE_VALUE_SCHEMA_VERSION = "cachevalue-v18-bound-method-call-paths"
+_CACHE_VALUE_SCHEMA_VERSION = "cachevalue-v19-bound-method-call-paths"
 
 
 def _intenum_member_qualname(value: Any) -> str | None:
@@ -190,19 +189,19 @@ def build_pruned_args_disk_spec_sig(
 class L1CacheValue(BaseModel):
     """Persisted L1 entry - pruning info that's args-independent (though not specialization-independent).
 
-    Pruning info is the set of *flat names* (``__qd_<arg>__qd_<child>__qd_...``) that the kernel actually reads.
-    Computed during compile (``Pruning.used_vars_by_func_id``); persisted here so subsequent calls can build a narrow
-    args hash without having to recompile. The stored set is the union over specializations - see "Pruning is
-    per-specialization" in the module docstring.
+    Pruning info is the set of *argument paths* (`<arg>.<child>...`) that the kernel actually reads. Computed during
+    compile (`Pruning.used_vars_by_func_id`); persisted here so subsequent calls can build a narrow args hash without
+    having to recompile. The stored set is the union over specializations - see "Pruning is per-specialization" in the
+    module docstring.
 
-    ``graph_do_while_levels`` is only a pre-compile seed for the L1-hit / L2-miss path (the AST walk clears and rebuilds
-    the table anyway); a fast-cache *restore* takes the table from ``CacheValue`` instead, since a ``qd.graph_do_while``
-    nested inside a ``qd.static`` branch belongs to some specializations and not others. Each entry is ``(cond_arg_name,
-    parent_id, cond_cpp_arg_id)``, indexed by level id (outer before inner); see ``CacheValue`` for why the launch path
-    needs the AST-resolved ``cond_cpp_arg_id``.
+    `graph_do_while_levels` is only a pre-compile seed for the L1-hit / L2-miss path (the AST walk clears and rebuilds
+    the table anyway); a fast-cache *restore* takes the table from `CacheValue` instead, since a `qd.graph_do_while`
+    nested inside a `qd.static` branch belongs to some specializations and not others. Each entry is `(cond_arg_name,
+    parent_id, cond_cpp_arg_id)`, indexed by level id (outer before inner); see `CacheValue` for why the launch path
+    needs the AST-resolved `cond_cpp_arg_id`.
 
-    ``hashed_function_source_infos`` rejects an L1 hit when a helper's source changed, which the key itself cannot
-    catch: ``kernel_hash`` covers only the entry point.
+    `hashed_function_source_infos` rejects an L1 hit when a helper's source changed, which the key itself cannot
+    catch: `kernel_hash` covers only the entry point.
     """
 
     used_py_dataclass_parameters: set[str]
