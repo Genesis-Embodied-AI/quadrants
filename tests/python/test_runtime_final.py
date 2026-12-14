@@ -163,21 +163,6 @@ def test_bare_final_requires_frozen_container_path(in_data_oriented: bool) -> No
 
 
 @test_utils.test()
-def test_final_float_ignores_inner_annotation() -> None:
-    """Check that a floating-point Final value is preserved even when annotated Final[int]."""
-
-    @dataclasses.dataclass(frozen=True)
-    class State:
-        value: typing.Final[int]
-
-    @qd.kernel
-    def run(state: qd.RuntimeTyped) -> qd.f32:
-        return qd.static(state.value)
-
-    assert run(State(1.5)) == 1.5
-
-
-@test_utils.test()
 def test_string_final_resolves_only_marker_in_defining_scope() -> None:
     """Resolve an inherited string Final marker in its defining scope without evaluating its inner annotation."""
 

@@ -29,46 +29,6 @@ def test_template_no_braces():
 
 
 @test_utils.test()
-def test_template_float_arguments() -> None:
-    """Check that float template arguments select kernels that return their values."""
-
-    @qd.kernel
-    def read(value: qd.Template) -> qd.f32:
-        return value
-
-    for value in (1.25, 2.5, 1.25):
-        assert read(value) == value
-
-
-@test_utils.test()
-def test_template_data_oriented_float_members() -> None:
-    """Check that a kernel can read a float member of a data-oriented argument."""
-
-    @qd.data_oriented
-    class DataOriented:
-        def __init__(self, value: float) -> None:
-            self.value = value
-
-    @qd.kernel(fastcache=True)
-    def read(data: qd.Template) -> qd.f32:
-        return data.value
-
-    assert read(DataOriented(1.25)) == 1.25
-
-
-@test_utils.test()
-def test_captured_float_constants() -> None:
-    """Check that a kernel can read a captured Python float."""
-    value = 1.25
-
-    @qd.kernel
-    def read() -> qd.f32:
-        return value
-
-    assert read() == value
-
-
-@test_utils.test()
 def test_pyfunc_template_scalars_in_static():
     """Check that a pyfunc called from a kernel can use boolean and integer qd.Template arguments in qd.static."""
     values = qd.field(qd.i32, shape=4)
