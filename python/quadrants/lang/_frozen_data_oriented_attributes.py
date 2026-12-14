@@ -45,33 +45,33 @@ def _delete_unfrozen_attribute(
     original_delattr(data_oriented, member_name)
 
 
-def freeze_data_oriented_attribute(data_oriented: Any, name: str) -> None:
+def freeze_data_oriented_attribute(py_obj: object, member_name: str) -> None:
     """Protect one accessed attribute on this instance, preserving existing assignment behavior elsewhere."""
-    if not is_data_oriented(data_oriented) or isinstance(data_oriented, (type, tuple)):
+    if not is_data_oriented(py_obj) or isinstance(py_obj, (type, tuple)):
         return
 
     global _reset_hook_registered
     if not _reset_hook_registered:
         impl.on_reset(_frozen_attribute_names_by_instance.clear)
         _reset_hook_registered = True
-    names = _frozen_attribute_names_by_instance.get(data_oriented)
+    names = _frozen_attribute_names_by_instance.get(py_obj)
     if names is None:
         names = set()
         try:
-            _frozen_attribute_names_by_instance[data_oriented] = names
+            _frozen_attribute_names_by_instance[py_obj] = names
         except TypeError as error:
             raise QuadrantsRuntimeTypeError(
-                f"{type(data_oriented).__name__} must support weak references to protect attributes used by kernels. "
+                f"{type(py_obj).__name__} must support weak references to protect attributes used by kernels. "
                 'Include "__weakref__" in __slots__.'
             ) from error
 
-    cls = type(data_oriented)
+    cls = type(py_obj)
     if cls not in _guarded_classes:
         # partialmethod preserves the original hooks, including custom setters and calls through super().
         setattr(cls, "__setattr__", partialmethod(_set_unfrozen_attribute, original_setattr=cls.__setattr__))
         setattr(cls, "__delattr__", partialmethod(_delete_unfrozen_attribute, original_delattr=cls.__delattr__))
         _guarded_classes.add(cls)
-    names.add(name)
+    names.add(member_name)
 
 
 def freeze_data_oriented_attributes_from_paths(
