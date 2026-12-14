@@ -48,9 +48,6 @@ from quadrants.lang._frozen_data_oriented_attributes import (
     freeze_data_oriented_attributes_from_paths,
 )
 from quadrants.lang._kernel_specialization_mapper import KernelSpecializationMapper
-from quadrants.lang._kernel_specialization_mapper_hotpath import (
-    chain_has_mutable_container,
-)
 from quadrants.lang._wrap_inspect import FunctionSourceInfo, get_source_info_and_src
 from quadrants.lang.ast import (
     KernelSimplicityASTChecker,
@@ -390,8 +387,6 @@ class Kernel(FuncBase):
         self._launch_infos_for_root_dataclasses_in_data_oriented_by_key: dict[
             CompiledKernelKeyType, list[tuple[int, tuple[str, ...], str, type]]
         ] = {}
-        self._mutable_nd_cached_key: CompiledKernelKeyType | None = None
-        self._mutable_nd_cached_val: list[tuple[int, tuple[str, ...]]] = []
         self._tensor_unwrap_indices: tuple[int, ...] | None = None
         impl.on_reset(self._on_reset)
 
@@ -519,8 +514,6 @@ class Kernel(FuncBase):
         self._used_py_dataclass_parameters_by_key_enforcing.clear()
         self._struct_ndarray_launch_info_by_key.clear()
         self._launch_infos_for_root_dataclasses_in_data_oriented_by_key.clear()
-        self._mutable_nd_cached_key = None
-        self._mutable_nd_cached_val = []
         self._tensor_unwrap_indices = None
         self._launch_context_buffer_cache = LaunchContextBufferCache()
 
@@ -774,45 +767,6 @@ class Kernel(FuncBase):
         # Special treatment for primitive types is unecessary and detrimental. See
         # 'KernelSpecializationMapper.build_kernel_mem_spec_sig' for details.
         args_hash: "ArgsHash" = (id(t_kernel), *[id(arg) for arg in args])
-        # Stale-cache guard for mutable structs containing ndarrays. Frozen dataclass fields cannot be reassigned, so
-        # id(struct) in args_hash is already sufficient. For mutable structs, ndarray attributes can change between
-        # calls while the struct id stays the same, so we fold the live ndarray id(s) into the hash.
-        #
-        # The predicate must catch any "host container in which ndarray member references can be reassigned at
-        # runtime" case. Non-frozen dataclasses have ``__hash__ is None`` (Python sets it when ``eq=True,
-        # frozen=False``), so they hit the first arm. ``@qd.data_oriented`` classes inherit ``object.__hash__`` so the
-        # ``__hash__ is None`` check is False for them — we need a separate arm. Without it, ``state.x = other_nd`` on
-        # the same data_oriented instance would not invalidate the launch-context cache and the kernel would re-launch
-        # against the stale binding.
-        #
-        # Mutability must be checked across the *entire* attr-chain, not just the top-level arg. With a frozen outer
-        # container wrapping a mutable inner container that holds the ndarray (e.g. frozen dataclass -> data_oriented
-        # -> ndarray), id(outer) alone does not capture leaf rebinding because the inner container can still reassign
-        # ``.x``. So we OR-fold the mutability check across every parent along ``chain`` from the root down to (but
-        # excluding) the leaf attribute - see ``chain_has_mutable_container``.
-        #
-        # ``@qd.data_oriented(stable_members=True)`` opts out of the walk below: the user has promised that ndarray
-        # members are never reassigned. It is a launch-time hint only, with no bearing on fastcache keys.
-        if key != self._mutable_nd_cached_key:
-            if self._struct_ndarray_launch_info_by_key:
-                struct_nd_info = self._struct_ndarray_launch_info_by_key.get(key)
-                if struct_nd_info:
-                    self._mutable_nd_cached_val = [
-                        (idx, chain)
-                        for _, idx, chain in struct_nd_info
-                        if not type(args[idx]).__dict__.get("_qd_stable_members")
-                        and chain_has_mutable_container(args, idx, chain)
-                    ]
-                else:
-                    self._mutable_nd_cached_val = []
-            else:
-                self._mutable_nd_cached_val = []
-            self._mutable_nd_cached_key = key
-        if self._mutable_nd_cached_val:
-            args_hash = (
-                *args_hash,
-                *(id(self._get_live_container_member(args, idx, chain)) for idx, chain in self._mutable_nd_cached_val),
-            )
         if not self._launch_context_buffer_cache.populate_launch_ctx_from_cache(args_hash, launch_ctx):
             launch_ctx_buffer: dict[KernelBatchedArgType, list[tuple]] = defaultdict(list)
             actual_argument_slot = 0

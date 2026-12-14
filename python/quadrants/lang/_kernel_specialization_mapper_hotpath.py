@@ -25,7 +25,6 @@ immutably bound to 'type(arg)'. Moreover, some privates fields of standard modul
 a consequence of inlining 'is_dataclass' and 'fields'.
 """
 
-import dataclasses
 import sys
 import weakref
 from dataclasses import _FIELD, _FIELDS
@@ -63,7 +62,6 @@ from quadrants.lang.matrix import MatrixType
 from quadrants.lang.snode import SNode
 from quadrants.lang.util import (
     is_data_oriented,
-    is_dataclass_instance,
     to_quadrants_type,
 )
 from quadrants.types import (
@@ -104,123 +102,6 @@ def _is_external_array(arg: Any) -> bool:
     if torch is not None:
         return isinstance(arg, torch.Tensor)
     return False
-
-
-# Fallback for ``__slots__`` classes, which have no ``__dict__`` to hold the per-instance path cache that
-# ``_struct_nd_paths_for`` normally stashes. Per-class caching cannot express an attribute structure that differs per
-# instance, so such classes keep that limitation.
-_struct_nd_paths_cache: dict[type, list[tuple]] = {}
-
-
-def _build_struct_nd_paths(obj: Any, prefix: tuple, out: list, _seen: "set[int] | None" = None) -> None:
-    # ``_seen`` is required, not defensive: Genesis object graphs have cross-references (``solver -> scene -> sim ->
-    # solver``).
-    if _seen is None:
-        _seen = {id(obj)}
-    if is_dataclass_instance(obj):
-        children = ((f.name, getattr(obj, f.name)) for f in dataclasses.fields(obj))
-    else:
-        # ``NamedTuple`` (decorated as ``@qd.data_oriented``) has no instance ``__dict__`` — fall back to ``_asdict()``
-        # which materialises a dict view of the named fields. Mirrors the same fallback in
-        # ``args_hasher.build_argument_disk_spec_sig`` so the per-class path cache here picks up ndarray members on
-        # NamedTuples too (regression covered by ``test_args_hasher_named_tuple``).
-        try:
-            children = obj._asdict().items()
-        except AttributeError:
-            children = obj.__dict__.items()
-    for k, v in children:
-        chain = prefix + (k,)
-        if type(v) in _TENSOR_WRAPPER_TYPES:
-            v = v._unwrap()
-        v_type = type(v)
-        if issubclass(v_type, Ndarray):
-            out.append(chain)
-        elif is_data_oriented(v) or is_dataclass_instance(v):
-            v_id = id(v)
-            if v_id in _seen:
-                continue
-            _seen.add(v_id)
-            _build_struct_nd_paths(v, chain, out, _seen)
-
-
-def _struct_nd_paths_for(arg: Any) -> list[tuple]:
-    """Return the attribute paths (tuples of attr names) at which ``Ndarray`` instances are reachable from ``arg``,
-    caching them on the instance itself as ``_qd_nd_paths``.
-
-    The cache has to be per instance: ``@qd.data_oriented`` classes can have different attribute sets across
-    instances of one class (Genesis ``DataManager`` with vs without ``requires_grad``), and a ``qd.Tensor`` member
-    can swap backends within one instance's lifetime.
-
-    Limitation: an ndarray attribute attached *after* the instance's first kernel call is not tracked until the cache
-    is dropped (``del arg.__dict__['_qd_nd_paths']``).
-    """
-    # ``__dict__[...]`` rather than ``getattr``: some third-party metaclasses (e.g. Pydantic) recurse infinitely on
-    # probe-style ``getattr`` of an unknown name.
-    try:
-        return arg.__dict__["_qd_nd_paths"]
-    except (AttributeError, KeyError):
-        pass
-    cls = type(arg)
-    paths = _struct_nd_paths_cache.get(cls)
-    if paths is not None:
-        return paths
-    paths = []
-    _build_struct_nd_paths(arg, (), paths)
-    try:
-        # FIXME: Do not modify arg. Do not use setattr.
-        object.__setattr__(arg, "_qd_nd_paths", paths)
-    except AttributeError:
-        # No ``__dict__`` to stash in - degrade to per-class caching.
-        _struct_nd_paths_cache[cls] = paths
-    return paths
-
-
-def chain_has_mutable_container(args, template_arg_idx, attr_chain) -> bool:
-    """Return True if any container along `attr_chain` from `args[template_arg_idx]` down to (but excluding) the
-    leaf ndarray attribute is mutable in a way that lets it rebind its child attribute. Such a parent makes
-    `id(args[template_arg_idx])` alone insufficient to uniquely identify the leaf, so the leaf id must be folded
-    into the launch-context cache mem_spec_sig.
-
-    A container is "mutable" here iff:
-    - its type has `__hash__ is None` (Python sets this for non-frozen `@dataclass(eq=True)` types), or
-    - it is a `@qd.data_oriented` instance (these inherit `object.__hash__` so the `__hash__ is None` check
-      misses them; they support normal attribute assignment).
-
-    Walks all parents from the root down to `attr_chain[:-1]`. The final entry is the leaf itself, whose own
-    mutability does not affect rebinding by its parent. Returns on the first mutable parent.
-    """
-    cur = args[template_arg_idx]
-    if type(cur).__hash__ is None or is_data_oriented(cur):
-        return True
-    for attr_name in attr_chain[:-1]:
-        cur = getattr(cur, attr_name)
-        if type(cur).__hash__ is None or is_data_oriented(cur):
-            return True
-    return False
-
-
-def _collect_struct_nd_descriptors(arg: Any, out: list) -> None:
-    """Emit per-ndarray shape descriptors ``(joined-path, element_type, ndim, needs_grad, layout)`` for every ndarray
-    reachable from ``arg``. Used by the template-mapper to refine the specialization signature for ``@qd.data_oriented``
-    args holding ndarrays - see the data_oriented branch in ``_build_argument_mem_spec_sig``.
-    """
-    # A cached path's leaf can stop being an ``Ndarray`` mid-lifetime (a ``qd.Tensor`` impl swapped for a
-    # ``MatrixField``), hence the skip below rather than reading Ndarray-only accessors off it.
-    for chain in _struct_nd_paths_for(arg):
-        v = arg
-        for a in chain:
-            v = getattr(v, a)
-        if type(v) in _TENSOR_WRAPPER_TYPES:
-            v = v._unwrap()
-        if not isinstance(v, Ndarray):
-            continue
-        # ``shape`` is legitimately ``None`` for an uninitialised ``_physical_shape``.
-        shape = v.shape
-        if shape is None:
-            continue
-        type_id = id(v.element_type)
-        element_type = type_id if type_id in primitive_types.type_ids else v.element_type
-        out.append((".".join(chain), element_type, len(shape), v.grad is not None, v._qd_layout))
 
 
 def _build_argument_mem_spec_sig(
@@ -293,21 +174,7 @@ def _build_argument_mem_spec_sig(
             # 2. Different argument instances with same type and same value, will get templatized into separate kernels.
             return weakref.ref(arg)
         if is_data_oriented(arg):
-            # Same memory-leak avoidance as above - keep ``weakref.ref(arg)`` so the specialization signature never
-            # holds a strong reference to user state. But for data_oriented containers that hold ``Ndarray`` members,
-            # the live ``weakref`` alone is too coarse: same instance with ``state.x = other_ndarray`` of a different
-            # dtype/ndim would re-use the previously-compiled kernel, which was specialised for the old shape. Walk the
-            # reachable ndarrays and prepend their shape descriptors so dtype/ndim changes trigger re-specialisation.
-            # Mirrors what the dataclass branch below does via ``dataclass_fields``.
-            #
-            # Containers with no ndarrays keep the original short-path (one spec per instance via weakref) so this is
-            # a no-op for the existing data_oriented + qd.field workloads (genesis field-backend).
-            if type(arg).__dict__.get("_qd_stable_members"):
-                return weakref.ref(arg)
-            nd_descriptors: list = []
-            _collect_struct_nd_descriptors(arg, nd_descriptors)
-            if nd_descriptors:
-                return (id(type(arg)), tuple(nd_descriptors), weakref.ref(arg))
+            # Used attributes are frozen, so this instance's compiled inputs cannot change.
             return weakref.ref(arg)
 
         # Return value directly for other types, i.e. primitive types and all qd.Field-derived classes
