@@ -188,7 +188,7 @@ def test_used_data_oriented_ndarray_cannot_be_reassigned(nested: bool, dtype: ob
 
     state = State()
     assert read(Outer(state) if nested else state) == 0
-    with pytest.raises(qd.QuadrantsRuntimeTypeError, match="x is frozen"):
+    with pytest.raises(qd.QuadrantsFrozenAttributeError, match="x is frozen"):
         state.x = qd.ndarray(dtype, shape=shape)
 
 
