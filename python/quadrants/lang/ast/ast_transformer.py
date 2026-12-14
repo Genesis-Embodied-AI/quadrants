@@ -871,7 +871,7 @@ class ASTTransformer(Builder):
                 node.ptr = lifted
                 return node.ptr
             node.ptr = getattr(node.value.ptr, node.attr)
-            if ctx.kernel_compile_context.pruning.enforcing:
+            if ctx.kernel_compile_context.pruning.enforcing and is_data_oriented(node.value.ptr):
                 freeze_data_oriented_attribute(node.value.ptr, node.attr)
             reject_dataclass_member_if_not_discovered(
                 node.value.ptr,
