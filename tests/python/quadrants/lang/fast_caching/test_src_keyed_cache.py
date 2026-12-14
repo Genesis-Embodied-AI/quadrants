@@ -982,7 +982,7 @@ def src_keyed_cache_freezes_used_data_oriented_attributes_child(args: FrozenData
     sim.config.unused = 7
     assert sim.config.unused == 7
     for parent, name in ((sim, "config"), (sim.config, "value")):
-        with pytest.raises(qd.QuadrantsRuntimeTypeError, match=f"{name} is frozen"):
+        with pytest.raises(qd.QuadrantsFrozenAttributeError, match=f"{name} is frozen"):
             setattr(parent, name, None)
 
 

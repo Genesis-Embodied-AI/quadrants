@@ -7,7 +7,10 @@ from weakref import WeakSet
 
 from quadrants.lang import impl
 from quadrants.lang._weak_identity_cache import WeakIdentityCache
-from quadrants.lang.exception import QuadrantsRuntimeTypeError
+from quadrants.lang.exception import (
+    QuadrantsFrozenAttributeError,
+    QuadrantsRuntimeTypeError,
+)
 from quadrants.lang.kernel_arguments import ArgMetadata
 from quadrants.lang.util import is_data_oriented, is_dataclass_instance
 
@@ -20,7 +23,7 @@ def _reject_frozen_attribute_change(data_oriented: Any, name: str) -> None:
     """Reject reassignment or deletion of an attribute already read by a kernel."""
     names = _frozen_attribute_names_by_instance.get(data_oriented)
     if names is not None and name in names:
-        raise QuadrantsRuntimeTypeError(
+        raise QuadrantsFrozenAttributeError(
             f"Data-oriented attribute {type(data_oriented).__name__}.{name} is frozen after kernel use. "
             "Use array contents or a separate kernel argument for changing values, or call qd.reset() before reconfiguring."
         )

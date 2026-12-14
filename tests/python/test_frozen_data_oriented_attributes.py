@@ -37,9 +37,9 @@ def test_only_used_data_oriented_attributes_are_frozen(in_func: bool) -> None:
     sim.config.array[0] = 2
     assert read(sim) == 5
     for parent, name in ((sim, "config"), (sim.config, "count"), (sim.config, "array")):
-        with pytest.raises(qd.QuadrantsRuntimeTypeError, match=f"{name} is frozen"):
+        with pytest.raises(qd.QuadrantsFrozenAttributeError, match=f"{name} is frozen"):
             setattr(parent, name, None)
-        with pytest.raises(qd.QuadrantsRuntimeTypeError, match=f"{name} is frozen"):
+        with pytest.raises(qd.QuadrantsFrozenAttributeError, match=f"{name} is frozen"):
             delattr(parent, name)
     sim.config.unused = 9
     sim.unused = Config()
@@ -67,13 +67,13 @@ def test_static_unused_attributes_remain_writable_and_reset_unfreezes_used_attri
     config = Config()
     assert read(config) == 0
     config.count = 8
-    with pytest.raises(qd.QuadrantsRuntimeTypeError, match="enabled is frozen"):
+    with pytest.raises(qd.QuadrantsFrozenAttributeError, match="enabled is frozen"):
         config.enabled = True
     qd.reset()
     config.enabled = True
     qd.init(arch=qd.cpu)
     assert read(config) == 8
-    with pytest.raises(qd.QuadrantsRuntimeTypeError, match="count is frozen"):
+    with pytest.raises(qd.QuadrantsFrozenAttributeError, match="count is frozen"):
         config.count = 9
 
 
@@ -104,5 +104,5 @@ def test_attribute_guards_preserve_inherited_custom_setters() -> None:
     assert read(child) == 3
     child.unused = 4
     assert child.unused == 6
-    with pytest.raises(qd.QuadrantsRuntimeTypeError, match="used is frozen"):
+    with pytest.raises(qd.QuadrantsFrozenAttributeError, match="used is frozen"):
         child.used = 5
