@@ -47,7 +47,8 @@ def _delete_unfrozen_attribute(
 
 def freeze_data_oriented_attribute(data_oriented: DataOriented, member_name: str) -> None:
     """Protect one accessed attribute on this instance, preserving existing assignment behavior elsewhere."""
-    if isinstance(data_oriented, (type, tuple)):
+    # Data-oriented named tuples already have immutable members and cannot be weakly referenced.
+    if isinstance(data_oriented, tuple):
         return
 
     global _reset_hook_registered
