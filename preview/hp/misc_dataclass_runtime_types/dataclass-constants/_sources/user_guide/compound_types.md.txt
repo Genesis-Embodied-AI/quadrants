@@ -241,7 +241,7 @@ Enum members must be scalar-valued and have no custom state or behavior. Within 
 
 ### Under the hood
 
-A `dataclasses.dataclass` is a Python-only container. The compiler reads it at compile time and compiles scalar members as constants and flattens array and matrix/vector members into individual kernel parameters — the container itself has no memory layout and doesn't exist on the kernel side. Inside a kernel, tensor members are read-write through indexing (`s.x[i] = ...`), but the member *binding* itself (`s.x = other_tensor`) cannot be reassigned from inside a kernel.
+A `dataclasses.dataclass` is a Python-only container. The compiler reads it at compile time and compiles scalar members as constants and flattens array and matrix/vector members into individual kernel parameters. The container itself has no memory layout and doesn't exist on the kernel side. Inside a kernel, tensor members are read-write through indexing (`s.x[i] = ...`), but the member *binding* itself (`s.x = other_tensor`) cannot be reassigned from inside a kernel.
 
 **Reserved field names (`_qd_` prefix).** Field names beginning with `_qd_` are reserved for Quadrants' internal state; defining a dataclass field with such a name is unsupported and gives undefined behavior.
 
