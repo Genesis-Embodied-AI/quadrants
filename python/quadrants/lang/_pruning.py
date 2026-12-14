@@ -13,7 +13,13 @@ from .kernel_arguments import ArgMetadata
 
 
 def _extract_arg_path(node: expr) -> tuple[str, str] | None:
-    """Return an argument's dotted path and root name, or None for expressions other than names and attributes."""
+    """
+    Extract an AST arg node into `(arg_path, root_name_id)`, or `None` if it is not a name/attribute chain rooted at a
+    plain Name.
+
+    The root id distinguishes an ordinary argument path such as `self.dofs` from an already-flattened dataclass-arg Name
+    such as `__qd_self__qd_dofs`.
+    """
     name_parts = extract_dotted_name_parts(node)
     if name_parts is None:
         return None
@@ -36,24 +42,24 @@ CallSiteKey = tuple[int, int, int, int]
 
 class CallEdge:
     """
-    One ``@qd.func`` / ``@qd.kernel`` -> ``@qd.func`` call site, recorded during the discovery pass.
+    One `@qd.func` / `@qd.kernel` -> `@qd.func` call site, recorded during the discovery pass.
 
-    ``pairs`` holds every ``(caller_arg_flat_name, callee_param_flat_name)`` correspondence, for both
-    positional args and kwargs; it drives the used-set fixpoint (a caller needs every argument it
-    forwards into a callee parameter the callee needs). ``positional_map`` holds only the positional
-    ``__qd_`` Name args and drives ``filter_call_args``. It maps each caller arg flat name to the list of
-    callee param flat names it feeds, in call-site (left-to-right) order - a list rather than a single
-    value because the same flat name can be forwarded into several slots of one call (e.g.
-    ``inner(md, md)``); a plain name->name map would let a later slot overwrite an earlier one and prune
-    an argument the callee still needs. We key by name (not by slot index) so the mapping survives the
-    positional shift that happens when an upstream caller prunes fields out of a forwarded dataclass,
-    which shortens this call's expanded ``node_args`` between the discovery and enforcing passes.
+    `pairs` holds every `(caller_arg_flat_name, callee_param_flat_name)` correspondence, for both positional args and
+    kwargs; it drives the used-set fixpoint (a caller needs every argument it forwards into a callee parameter the
+    callee needs). `positional_map` holds only the positional `__qd_` Name args and drives `filter_call_args`. It maps
+    each caller arg flat name to the list of callee param flat names it feeds, in call-site (left-to-right) order - a
+    list rather than a single value because the same flat name can be forwarded into several slots of one call (e.g.
+    `inner(md, md)`); a plain name->name map would let a later slot overwrite an earlier one and prune an argument the
+    callee still needs. We key by name (not by slot index) so the mapping survives the positional shift that happens
+    when an upstream caller prunes fields out of a forwarded dataclass, which shortens this call's expanded `node_args`
+    between the discovery and enforcing passes.
 
-    `arg_path_pairs` holds `(callee_param_name, caller_arg_path)` for arguments such as `f(self)` or `f(self.dofs)`.
-    Propagation rewrites a callee path such as `s.x` into the caller path `self.dofs.x`.
+    `arg_path_pairs` holds `(callee_param_name, caller_arg_path)` for args rooted at a bare (non-`__qd_`) kernel arg,
+    such as `f(self)` or `f(self.dofs)`. The fixpoint uses them to rewrite a callee-rooted argument path (`s.x`) into a
+    caller-rooted one (`self.dofs.x`).
 
-    Edges are keyed per call site (source position), not per callee, so two call sites that forward the
-    same flat name into different callee slots (swapped-slot forwarding) stay independent.
+    Edges are keyed per call site (source position), not per callee, so two call sites that forward the same flat name
+    into different callee slots (swapped-slot forwarding) stay independent.
     """
 
     __slots__ = ("caller_func_id", "callee_func_id", "pairs", "positional_map", "arg_path_pairs")
@@ -108,8 +114,10 @@ class Pruning:
         # A fastcache hit skips pass 0, leaving ``used_struct_ndarray_ids`` unpopulated rather than empty-because-
         # unused; ``_predeclare_struct_ndarrays`` then has to register every reachable ndarray.
         self.pass_0_ran: bool = False
-        # Dotted argument paths used by each function, such as `self.dofs.x`. Keep them separate from generated variable
-        # names during compilation. `fold_arg_paths` converts them after both passes for the cache's used set.
+        # Kernel-arg-rooted attribute chains used by each func, in dotted form (`self.dofs.x`). Deliberately not in
+        # `used_vars_by_func_id`: that set becomes `struct_locals` on the enforcing pass, and
+        # `FlattenAttributeNameTransformer` would then rewrite `s.x` to a `Name('__qd_s__qd_x')` that no scope defines.
+        # `Pruning.fold_arg_paths` merges them in after both passes, for fastcache's benefit.
         self.arg_paths_by_func_id: dict[int, set[str]] = defaultdict(set)
 
     def mark_used(self, func_id: int, parameter_flat_name: str) -> None:
@@ -117,7 +125,7 @@ class Pruning:
         self.used_vars_by_func_id[func_id].add(parameter_flat_name)
 
     def mark_arg_path_used(self, func_id: int, arg_path: str) -> None:
-        """Record an accessed argument path, such as `sim.config.count`."""
+        """Record an argument-rooted attribute path (e.g. `self.dofs.x`)."""
         assert not self.enforcing
         self.arg_paths_by_func_id[func_id].add(arg_path)
 
@@ -145,9 +153,11 @@ class Pruning:
                 kernel_used.add(flat)
 
     def fold_arg_paths(self) -> None:
-        """Convert dotted argument paths to generated names in the kernel's used-variable set after both passes.
+        """
+        Convert the kernel's argument paths to flat names and merge them into `used_vars_by_func_id[KERNEL_FUNC_ID]`.
 
-        The cache also stores this set, whose other entries are generated variable names for dataclass members.
+        Must run after both compile passes - see `arg_paths_by_func_id`. Fastcache's L1 entry sees the merged paths
+        because `used_py_dataclass_parameters_by_key_enforcing[key]` holds the same set by reference.
         """
         kernel_arg_paths = self.arg_paths_by_func_id.get(Pruning.KERNEL_FUNC_ID)
         if not kernel_arg_paths:
@@ -164,7 +174,10 @@ class Pruning:
         caller_arg_path: str,
         arg_paths_to_propagate: set[str],
     ) -> None:
-        """Rewrite callee paths such as `s.x` to caller paths such as `sim.config.x` for `f(sim.config)`."""
+        """
+        Rewrite a callee chain path into the caller's rooting: for `f(self.dofs)` whose body reads `s.x`, the callee's
+        `s.x` becomes the caller's `self.dofs.x`.
+        """
         prefix = f"{callee_param_name}."
         for callee_arg_path in callee_arg_paths:
             if callee_arg_path.startswith(prefix):
@@ -215,7 +228,10 @@ class Pruning:
                 edge.pairs.append((caller_arg_name, callee_param_name))
                 if caller_arg_name.startswith("__qd_"):
                     edge.positional_map.setdefault(caller_arg_name, []).append(callee_param_name)
-            # Forward ordinary attribute paths separately from generated dataclass variable names.
+            # Chain paths for args rooted at a non-flattened kernel arg (`f(self)`, `f(self.dofs)`), which
+            # `propagate_fixpoint` rewrites into caller-rooted form. The gate is on the *root* name: `self.dofs` has the
+            # bare root `self`. Already-flattened dataclass refs have a `__qd_*` root and are covered by `edge.pairs`
+            # above.
             arg_path = _extract_arg_path(arg)
             if arg_path is not None:
                 caller_arg_path, root_id = arg_path
@@ -240,8 +256,8 @@ class Pruning:
 
     def propagate_fixpoint(self) -> None:
         """
-        Propagate used-sets and argument paths from callees up to callers along the recorded call edges, until they stop
-        growing. Run once after the discovery pass, before the enforcing pass.
+        Propagate used-sets and kernel-arg chain paths from callees up to callers along the recorded call edges, until
+        they stop growing. Run once after the discovery pass, before the enforcing pass.
 
         A caller needs every argument it forwards into a callee parameter that the callee needs. Both kinds of set only
         grow, and the argument-path rewrite adds no new suffixes, so this terminates. See the class docstring for why a

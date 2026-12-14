@@ -433,7 +433,9 @@ class FunctionDefTransformer:
         argument_type: Any,
         data: Any,
     ) -> None:
-        # Let `build_Name` seed argument paths so member reads inside this function reach the kernel's used paths.
+        # Lets `build_Name` seed `_qd_arg_path` for chains rooted at this param, so that a member read inside a
+        # `@qd.func` (`static_rigid_sim_config.para_level`) reaches the kernel's pruning set - without it the args-
+        # hasher never sees the value and configurations that differ only there collide in the fastcache key.
         ctx.fn_param_names.add(argument_name)
         if isinstance(argument_type, DeferredMemberType):
             # Preserve an existing deferred error's member path; otherwise attach the function parameter's name.
