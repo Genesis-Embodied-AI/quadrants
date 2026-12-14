@@ -136,36 +136,6 @@ def test_dataclass_runtime_scalar_rejects_static(in_data_oriented: bool) -> None
         read(DataOriented(state) if in_data_oriented else state)
 
 
-@test_utils.test(arch=qd.cpu)
-def test_data_oriented_shared_child_keeps_runtime_primitive_opt_in() -> None:
-    """Data-oriented objects sharing a child must each respect their template_primitives setting."""
-
-    @qd.data_oriented
-    class Child:
-        def __init__(self) -> None:
-            self.value = 3
-
-    @qd.data_oriented
-    class DefaultDataOriented:
-        def __init__(self, child: Child) -> None:
-            self.child = child
-
-    @qd.data_oriented(template_primitives=False)
-    class RuntimeDataOriented:
-        def __init__(self, child: Child) -> None:
-            self.child = child
-
-    @qd.kernel
-    def read(default: qd.Template, runtime: qd.Template) -> qd.i32:
-        return runtime.child.value
-
-    child = Child()
-    default, runtime = DefaultDataOriented(child), RuntimeDataOriented(child)
-    assert read(default, runtime) == 3
-    child.value = 7
-    assert read(default, runtime) == 7
-
-
 @pytest.mark.parametrize("shared", [False, True])
 @test_utils.test(offline_cache=False, require=qd.extension.data64)
 def test_direct_dataclasses_and_dataclasses_in_data_oriented_share_binding(shared: bool) -> None:
@@ -183,7 +153,7 @@ def test_direct_dataclasses_and_dataclasses_in_data_oriented_share_binding(share
         unused: int
         child: Child
 
-    @qd.data_oriented(template_primitives=False)
+    @qd.data_oriented
     class DataOriented:
         def __init__(self, state: State) -> None:
             self.state = state
@@ -205,9 +175,10 @@ def test_direct_dataclasses_and_dataclasses_in_data_oriented_share_binding(share
     data_oriented_obj = DataOriented(State(1, first.child if shared else Child(np.int64(7), array)))
     for count in (9, 11):
         data_oriented_obj.state.child.count = np.int64(count)
-        assert read(first, data_oriented_obj, 13) == first.child.count + count + 20
-        data_oriented_obj.offset += 1
-        array[0] -= 1
+        assert (
+            read(first, data_oriented_obj, 13) == first.child.count + count + data_oriented_obj.offset + array[0] + 13
+        )
+        array[0] += 1
 
 
 @pytest.mark.parametrize("in_data_oriented", [False, True])

@@ -677,18 +677,15 @@ def test_src_keyed_cache_pruning_union_across_static_branches(tmp_path: pathlib.
     np.testing.assert_array_equal(y_values, np.full(N, 2, dtype=np.int32))
 
 
-@pytest.mark.parametrize("template_primitives", [True, False])
 @pytest.mark.parametrize("fastcache", [True, False])
 @test_utils.test()
-def test_src_keyed_cache_data_oriented_property_value_in_key(
-    tmp_path: pathlib.Path, fastcache: bool, template_primitives: bool
-) -> None:
+def test_src_keyed_cache_data_oriented_property_value_in_key(tmp_path: pathlib.Path, fastcache: bool) -> None:
     """Pin: a member a kernel reads only through a ``@property`` of a ``@qd.data_oriented`` template arg keys the
     fastcache via the property's value, and results match with fastcache off.
     """
     arch = getattr(qd, qd.lang.impl.current_cfg().arch.name)
 
-    @qd.data_oriented(template_primitives=template_primitives)
+    @qd.data_oriented
     class Config:
         def __init__(self, flag: bool) -> None:
             self.flag = flag
@@ -717,11 +714,10 @@ def test_src_keyed_cache_data_oriented_property_value_in_key(
         assert loaded == (fastcache and cached), f"flag={flag}: cache_loaded={loaded}"
 
 
-@pytest.mark.parametrize("template_primitives", [True, False])
 @pytest.mark.parametrize("fastcache", [True, False])
 @test_utils.test()
 def test_src_keyed_cache_data_oriented_unhashable_property_disables_fastcache(
-    tmp_path: pathlib.Path, capfd, fastcache: bool, template_primitives: bool
+    tmp_path: pathlib.Path, capfd, fastcache: bool
 ) -> None:
     """A kernel-read property whose value fastcache cannot hash disables fastcache for the call rather than being left
     out of the key, like any other kernel-read value of an unrecognised type."""
@@ -729,7 +725,7 @@ def test_src_keyed_cache_data_oriented_unhashable_property_disables_fastcache(
     args_hasher.reset_unknown_type_warn_state()
     arch = getattr(qd, qd.lang.impl.current_cfg().arch.name)
 
-    @qd.data_oriented(template_primitives=template_primitives)
+    @qd.data_oriented
     class Config:
         def __init__(self, n: int) -> None:
             self.n = n
@@ -761,32 +757,17 @@ def test_src_keyed_cache_data_oriented_unhashable_property_disables_fastcache(
         assert ("[FASTCACHE][UNKNOWN_TYPE]" in err) == fastcache
 
 
-@pytest.mark.parametrize(
-    "template_primitives",
-    [
-        True,
-        pytest.param(
-            False,
-            marks=pytest.mark.xfail(
-                strict=True,
-                raises=qd.QuadrantsSyntaxError,
-                reason="with template_primitives=False, a computed cached_property sits in __dict__ and is lifted to a "
-                "runtime arg, which qd.static() rejects - with or without fastcache",
-            ),
-        ),
-    ],
-)
 @pytest.mark.parametrize("fastcache", [True, False])
 @test_utils.test(arch=qd.cpu)
 def test_src_keyed_cache_data_oriented_cached_property_disables_fastcache(
-    tmp_path: pathlib.Path, capfd, fastcache: bool, template_primitives: bool
+    tmp_path: pathlib.Path, capfd, fastcache: bool
 ) -> None:
     """A kernel-read ``functools.cached_property`` disables fastcache for the call, with a warning: once read it is
     stored as a member, so the same object would give different keys before and after its first read."""
     # The warning is once per process, so an earlier test on this worker may already have printed it.
     args_hasher.reset_unknown_type_warn_state()
 
-    @qd.data_oriented(template_primitives=template_primitives)
+    @qd.data_oriented
     class Config:
         def __init__(self, n: int) -> None:
             self.n = n
