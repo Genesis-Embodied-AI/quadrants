@@ -278,12 +278,6 @@ Module Contents
       :type:  Any
 
 
-   .. py:attribute:: reject_in_static_scope
-      :type:  bool
-      :value: False
-
-
-
 .. py:class:: KernelCompilePassContext(pass_idx: int)
 
    State shared by the kernel and its function calls during one compilation pass.
@@ -317,12 +311,6 @@ Module Contents
 
    .. py:attribute:: bound_dataclass_ids
       :type:  set[int]
-
-
-   .. py:attribute:: runtime_scalar_launch_infos
-      :type:  list[tuple[int, int, tuple[str, ...], Literal['f', 'i', 'u']]]
-      :value: []
-
 
 
    .. py:attribute:: launch_infos_for_root_dataclasses_in_data_oriented
