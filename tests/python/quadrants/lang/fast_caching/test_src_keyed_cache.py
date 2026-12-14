@@ -948,6 +948,7 @@ def test_torch_gradient_disk_cache(tmp_path: pathlib.Path, annotation_needs_grad
 class FrozenDataOrientedAttributesArgs(pydantic.BaseModel):
     cache_dir: str
     expect_hit: bool
+    use_local_alias: bool
 
 
 def src_keyed_cache_freezes_used_data_oriented_attributes_child(args: FrozenDataOrientedAttributesArgs) -> None:
@@ -969,11 +970,14 @@ def src_keyed_cache_freezes_used_data_oriented_attributes_child(args: FrozenData
         return config.value
 
     @qd.kernel(fastcache=True)
-    def read(sim: qd.Template) -> qd.i32:
+    def read(sim: qd.Template, use_local_alias: qd.Template) -> qd.i32:
+        if qd.static(use_local_alias):
+            local = sim.config
+            return local.value
         return get_value(sim.config)
 
     sim = Simulation()
-    assert read(sim) == 3
+    assert read(sim, args.use_local_alias) == 3
     assert read._primal.src_keyed_cache_observations.cache_loaded == args.expect_hit
     sim.config.unused = 7
     for parent, name in ((sim, "config"), (sim.config, "value")):
@@ -981,10 +985,13 @@ def src_keyed_cache_freezes_used_data_oriented_attributes_child(args: FrozenData
             setattr(parent, name, None)
 
 
-def test_src_keyed_cache_freezes_used_data_oriented_attributes(tmp_path: pathlib.Path) -> None:
-    """Check that a fresh process restores used-attribute guards when loading a kernel from disk."""
+@pytest.mark.parametrize("use_local_alias", [False, True])
+def test_src_keyed_cache_freezes_used_data_oriented_attributes(tmp_path: pathlib.Path, use_local_alias: bool) -> None:
+    """Check that disk-loaded kernels protect attributes read through local aliases or inlined functions."""
     for expect_hit in (False, True):
         run_in_fresh_process(
             src_keyed_cache_freezes_used_data_oriented_attributes_child,
-            FrozenDataOrientedAttributesArgs(cache_dir=str(tmp_path), expect_hit=expect_hit),
+            FrozenDataOrientedAttributesArgs(
+                cache_dir=str(tmp_path), expect_hit=expect_hit, use_local_alias=use_local_alias
+            ),
         )

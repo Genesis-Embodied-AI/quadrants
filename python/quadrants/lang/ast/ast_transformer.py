@@ -115,6 +115,11 @@ class ASTTransformer(Builder):
         else:
             node._qd_arg_chain = None  # type: ignore[attr-defined]
         node.violates_pure, node.ptr, node.violates_pure_reason = ctx.get_var_by_name(node.id)
+        if is_data_oriented(node.ptr):
+            if node._qd_arg_chain is not None:  # type: ignore[attr-defined]
+                ctx.data_oriented_arg_chain_by_id[id(node.ptr)] = (node.ptr, node._qd_arg_chain)  # type: ignore[attr-defined]
+            elif (entry := ctx.data_oriented_arg_chain_by_id.get(id(node.ptr))) is not None:
+                node._qd_arg_chain = entry[1]  # type: ignore[attr-defined]
         ctx.validate_dataclass_is_kernel_argument(node.ptr)
         # Dataclass fields can arrive as flattened names instead of attribute accesses.
         if (
@@ -915,6 +920,8 @@ class ASTTransformer(Builder):
         if parent_chain is not None:
             flat = create_flat_name(parent_chain, node.attr)
             node._qd_arg_chain = flat  # type: ignore[attr-defined]
+            if is_data_oriented(node.ptr):
+                ctx.data_oriented_arg_chain_by_id[id(node.ptr)] = (node.ptr, flat)
             pruning = ctx.kernel_compile_context.pruning
             if not pruning.enforcing and not ctx.expanding_dataclass_call_parameters:
                 pruning.mark_kernel_arg_chain_used(ctx.func.func_id, flat)
