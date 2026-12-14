@@ -79,7 +79,9 @@ def test_static_unused_attributes_remain_writable_and_reset_unfreezes_used_attri
 
 @test_utils.test(arch=qd.cpu)
 def test_attribute_guards_preserve_inherited_custom_setters() -> None:
-    """Check that guarding a base class and subclass preserves custom setters for unused attributes."""
+    """Check that unused attributes still use their custom setters after kernel-used attributes are frozen,
+    including setters inherited from a base class.
+    """
 
     @qd.data_oriented
     class Base:
