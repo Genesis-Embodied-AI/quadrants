@@ -65,7 +65,7 @@ _L1_MARKER = "l1"
 _L2_MARKER = "l2"
 
 # Bump when persisted schemas or compilation rules make older cache artifacts incompatible.
-_CACHE_VALUE_SCHEMA_VERSION = "cachevalue-v17-runtime-typing-reject-captured-dataclass-classes"
+_CACHE_VALUE_SCHEMA_VERSION = "cachevalue-v18-bound-method-call-paths"
 
 
 def _intenum_member_qualname(value: Any) -> str | None:
