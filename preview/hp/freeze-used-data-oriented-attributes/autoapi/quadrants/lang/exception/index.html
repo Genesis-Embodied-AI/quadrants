@@ -378,13 +378,16 @@
 <tr class="row-even"><td><p><a class="reference internal" href="#quadrants.lang.exception.QuadrantsTypeError" title="quadrants.lang.exception.QuadrantsTypeError"><code class="xref py py-obj docutils literal notranslate"><span class="pre">QuadrantsTypeError</span></code></a></p></td>
 <td><p>Thrown when a type mismatch is found during compilation.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#quadrants.lang.exception.QuadrantsRuntimeError" title="quadrants.lang.exception.QuadrantsRuntimeError"><code class="xref py py-obj docutils literal notranslate"><span class="pre">QuadrantsRuntimeError</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#quadrants.lang.exception.QuadrantsFrozenAttributeError" title="quadrants.lang.exception.QuadrantsFrozenAttributeError"><code class="xref py py-obj docutils literal notranslate"><span class="pre">QuadrantsFrozenAttributeError</span></code></a></p></td>
+<td><p>Raised when assigning to or deleting a data-oriented attribute frozen by kernel use.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#quadrants.lang.exception.QuadrantsRuntimeError" title="quadrants.lang.exception.QuadrantsRuntimeError"><code class="xref py py-obj docutils literal notranslate"><span class="pre">QuadrantsRuntimeError</span></code></a></p></td>
 <td><p>Thrown when the compiled program cannot be executed due to unspecified reasons.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#quadrants.lang.exception.QuadrantsAssertionError" title="quadrants.lang.exception.QuadrantsAssertionError"><code class="xref py py-obj docutils literal notranslate"><span class="pre">QuadrantsAssertionError</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#quadrants.lang.exception.QuadrantsAssertionError" title="quadrants.lang.exception.QuadrantsAssertionError"><code class="xref py py-obj docutils literal notranslate"><span class="pre">QuadrantsAssertionError</span></code></a></p></td>
 <td><p>Thrown when assertion fails at runtime.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#quadrants.lang.exception.QuadrantsRuntimeTypeError" title="quadrants.lang.exception.QuadrantsRuntimeTypeError"><code class="xref py py-obj docutils literal notranslate"><span class="pre">QuadrantsRuntimeTypeError</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#quadrants.lang.exception.QuadrantsRuntimeTypeError" title="quadrants.lang.exception.QuadrantsRuntimeTypeError"><code class="xref py py-obj docutils literal notranslate"><span class="pre">QuadrantsRuntimeTypeError</span></code></a></p></td>
 <td><p>Thrown when the compiled program cannot be executed due to unspecified reasons.</p></td>
 </tr>
 </tbody>
@@ -419,6 +422,13 @@
 <span class="property"><span class="k"><span class="pre">exception</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">quadrants.lang.exception.</span></span><span class="sig-name descname"><span class="pre">QuadrantsTypeError</span></span><a class="reference internal" href="../../../../_modules/quadrants/lang/exception.html#QuadrantsTypeError"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.exception.QuadrantsTypeError" title="Link to this definition">#</a></dt>
 <dd><p>Bases: <a class="reference internal" href="#quadrants.lang.exception.QuadrantsCompilationError" title="quadrants.lang.exception.QuadrantsCompilationError"><code class="xref py py-obj docutils literal notranslate"><span class="pre">QuadrantsCompilationError</span></code></a>, <code class="xref py py-obj docutils literal notranslate"><span class="pre">TypeError</span></code></p>
 <p>Thrown when a type mismatch is found during compilation.</p>
+</dd></dl>
+
+<dl class="py exception">
+<dt class="sig sig-object py" id="quadrants.lang.exception.QuadrantsFrozenAttributeError">
+<span class="property"><span class="k"><span class="pre">exception</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">quadrants.lang.exception.</span></span><span class="sig-name descname"><span class="pre">QuadrantsFrozenAttributeError</span></span><a class="reference internal" href="../../../../_modules/quadrants/lang/exception.html#QuadrantsFrozenAttributeError"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.exception.QuadrantsFrozenAttributeError" title="Link to this definition">#</a></dt>
+<dd><p>Bases: <code class="xref py py-obj docutils literal notranslate"><span class="pre">AttributeError</span></code></p>
+<p>Raised when assigning to or deleting a data-oriented attribute frozen by kernel use.</p>
 </dd></dl>
 
 <dl class="py exception">
@@ -508,6 +518,7 @@
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#quadrants.lang.exception.QuadrantsSyntaxError"><code class="docutils literal notranslate"><span class="pre">QuadrantsSyntaxError</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#quadrants.lang.exception.QuadrantsNameError"><code class="docutils literal notranslate"><span class="pre">QuadrantsNameError</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#quadrants.lang.exception.QuadrantsTypeError"><code class="docutils literal notranslate"><span class="pre">QuadrantsTypeError</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#quadrants.lang.exception.QuadrantsFrozenAttributeError"><code class="docutils literal notranslate"><span class="pre">QuadrantsFrozenAttributeError</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#quadrants.lang.exception.QuadrantsRuntimeError"><code class="docutils literal notranslate"><span class="pre">QuadrantsRuntimeError</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#quadrants.lang.exception.QuadrantsAssertionError"><code class="docutils literal notranslate"><span class="pre">QuadrantsAssertionError</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#quadrants.lang.exception.QuadrantsRuntimeTypeError"><code class="docutils literal notranslate"><span class="pre">QuadrantsRuntimeTypeError</span></code></a><ul class="nav section-nav flex-column">
