@@ -221,7 +221,7 @@ class KernelCompilePassContext:
         # Dataclass-annotated kernel arg    Always                 Always, even if unused
         # Nested dataclass-typed field      Every declared path    Only paths kept by pruning
         self.bound_dataclass_ids: set[int] = set()
-        # Dataclass roots: (argument index, attribute path, flat name, declared type).
+        # Dataclass roots: (argument index, attribute path, dotted argument path, declared type).
         self.launch_infos_for_root_dataclasses_in_data_oriented: list[tuple[int, tuple[str, ...], str, type]] = []
         # Carry caller loop depth into fresh qd.func contexts so backward-mode dynamic-range checks see outer loops.
         # Saved and restored around each call.
@@ -312,7 +312,6 @@ class FuncCompilePassContext:
         self.returns = None
         self.global_vars: dict[str, Any] = global_vars
         self.template_vars: dict[str, Any] = template_vars
-        self.struct_locals: set[str] = set()
         self.is_pure: bool = is_pure
         self.py_args: tuple[Any, ...] = py_args
         self.return_data: tuple[Any, ...] | Any | None = None
@@ -335,9 +334,9 @@ class FuncCompilePassContext:
         self.visited_funcdef = False
         self.is_real_function = is_real_function
         self.kernel_args: list = []
-        # Bare (non-flattened) parameter names of the ``@qd.func`` being processed, so ``build_Name`` can seed
-        # ``_qd_arg_chain`` for chains rooted at them. Kept apart from ``kernel_args`` rather than appended to it, which
-        # would make the "kernel arg is immutable" diagnostic fire for func params.
+        # Parameter names of the `@qd.func` being processed, so `build_Name` can seed `_qd_arg_path` for chains rooted
+        # at them. Kept apart from `kernel_args` rather than appended to it, which would make the "kernel arg is
+        # immutable" diagnostic fire for func params.
         self.fn_param_names: set[str] = set()
         self.only_parse_function_def: bool = False
         self.autodiff_mode = autodiff_mode
