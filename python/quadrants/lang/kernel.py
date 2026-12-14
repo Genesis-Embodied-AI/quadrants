@@ -45,7 +45,7 @@ from quadrants.lang import impl, runtime_ops
 from quadrants.lang import kernel_checkpoint as _checkpoint_helpers
 from quadrants.lang._fast_caching import src_hasher
 from quadrants.lang._frozen_data_oriented_attributes import (
-    freeze_data_oriented_attributes_from_paths,
+    freeze_data_oriented_attributes_from_used_paths,
 )
 from quadrants.lang._kernel_specialization_mapper import KernelSpecializationMapper
 from quadrants.lang._wrap_inspect import FunctionSourceInfo, get_source_info_and_src
@@ -572,7 +572,7 @@ class Kernel(FuncBase):
                 if self._compiled_kernel_data_by_key[key]:
                     # Loading from disk skips AST transformation, which normally freezes used attributes. Restore those
                     # protections on the current arguments using the saved attribute paths.
-                    freeze_data_oriented_attributes_from_paths(
+                    freeze_data_oriented_attributes_from_used_paths(
                         args, self._current_launch.runtime_arg_metas, cache_value.used_py_dataclass_parameters
                     )
                     self.src_keyed_cache_observations.cache_loaded = True
