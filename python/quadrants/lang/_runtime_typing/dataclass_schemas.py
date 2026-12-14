@@ -152,6 +152,8 @@ def infer_member_type(
     if isinstance(py_obj, BufferView):
         return _buffer_annotation
 
+    # FIXME: Dataclass scalar members are frozen. Compile their values into the kernel instead of passing them as runtime
+    # kernel parameters.
     if isinstance(py_obj, (bool, np.bool_)):
         return primitive_types.u1
 
