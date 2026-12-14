@@ -213,6 +213,25 @@ def test_dataclass_launch_cache(in_data_oriented: bool, frozen: bool, unsafe_has
     assert read(arg) == 10
 
 
+@test_utils.test(arch=qd.cpu)
+def test_frozen_dataclass_vector_updates_reach_kernel() -> None:
+    """Check that in-place vector updates remain visible in a frozen dataclass containing a Final field."""
+
+    @dataclass(frozen=True)
+    class State:
+        bias: Final[int]
+        vector: object
+
+    @qd.kernel
+    def read(state: State) -> qd.i32:
+        return state.bias + state.vector[0]
+
+    state = State(3, qd.Vector([1, 2], dt=qd.i32))
+    assert read(state) == 4
+    state.vector[0] = 9
+    assert read(state) == 12
+
+
 @pytest.mark.parametrize("route", ["closure", "module", "attribute", "index", "func", "class"])
 @test_utils.test(arch=qd.cpu, offline_cache=False)
 def test_captured_dataclass_is_rejected(route: str, monkeypatch: pytest.MonkeyPatch) -> None:
