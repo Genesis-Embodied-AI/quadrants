@@ -77,9 +77,9 @@ def test_dataclass_constants_ignore_field_annotations(annotation: typing.Any) ->
 @pytest.mark.parametrize("unused", [[7], np.int32(3)], ids=["list", "numpy-scalar"])
 @pytest.mark.parametrize("in_data_oriented", [False, True])
 @test_utils.test()
-def test_constant_unsupported_arriving_value_is_deferred(unused: object, in_data_oriented: bool) -> None:
-    """Check that unused constant application values allow reading a valid sibling through qd.func, directly or beneath
-    a data-oriented argument.
+def test_unused_members_allow_reading_constant_sibling(unused: object, in_data_oriented: bool) -> None:
+    """Check that unused supported and unsupported members allow reading a constant sibling through qd.func, directly or
+    beneath a data-oriented argument.
     """
 
     @dataclasses.dataclass(frozen=True)
@@ -149,7 +149,7 @@ def test_constant_float_policy_uses_arriving_value() -> None:
 
 
 @test_utils.test()
-def test_dataclass_scalar_members_are_constants():
+def test_dataclass_scalar_members_are_constants() -> None:
     """Check that one dataclass can supply multiple scalar constants to a kernel."""
 
     @dataclass(frozen=True)
@@ -173,7 +173,7 @@ def test_dataclass_scalar_members_are_constants():
 
 
 @test_utils.test()
-def test_constant_field_with_ndarray_sibling():
+def test_constant_field_with_ndarray_sibling() -> None:
     """Check that a kernel can use a constant scalar to update an ndarray stored in the same dataclass."""
 
     @dataclass(frozen=True)
@@ -194,7 +194,7 @@ def test_constant_field_with_ndarray_sibling():
 
 
 @test_utils.test()
-def test_nested_constant_field_recompiles_per_frozen_carrier_instance():
+def test_nested_constant_field_recompiles_per_frozen_carrier_instance() -> None:
     """Check that calls with different nested constant values use the corresponding constants in compiled code."""
 
     @dataclass(frozen=True)
@@ -463,7 +463,7 @@ def test_local_enum_classes_cannot_produce_disk_signatures(
 
 
 @test_utils.test()
-def test_get_constant_value_mem_spec_sig_preserves_class_identity_across_module_rebind():
+def test_get_constant_value_mem_spec_sig_preserves_class_identity_across_module_rebind() -> None:
     """Check that redefining an equivalent importable enum changes its memory signature but preserves its disk
     signature.
     """
@@ -501,7 +501,7 @@ def test_get_constant_value_mem_spec_sig_preserves_class_identity_across_module_
 
 
 @test_utils.test()
-def test_constant_enum_rejects_observable_metaclass_state():
+def test_constant_enum_rejects_observable_metaclass_state() -> None:
     """Check that a constant enum value is rejected when its metaclass adds custom state or behavior."""
     import enum as en
 
@@ -688,7 +688,7 @@ def test_constant_custom_scalar_rejected_when_accessed() -> None:
 
 
 @test_utils.test()
-def test_constant_string_values_produce_distinct_disk_cache_keys():
+def test_constant_string_values_produce_distinct_disk_cache_keys() -> None:
     """Check that equal strings share disk signatures and unequal strings have different disk signatures."""
 
     from quadrants.lang._fast_caching.args_hasher import build_dataclass_disk_spec_sig

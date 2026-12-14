@@ -1,4 +1,4 @@
-"""Dataclass scalar parameters retain live values and compatible alias bindings inside data-oriented objects."""
+"""Dataclass constants and array members retain compatible alias bindings inside data-oriented objects."""
 
 from dataclasses import dataclass
 from typing import Final
