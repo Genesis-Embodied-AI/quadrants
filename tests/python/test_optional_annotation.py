@@ -6,6 +6,9 @@ import numpy as np
 import pytest
 
 import quadrants as qd
+from quadrants.lang._runtime_typing.dataclass_schemas import (
+    infer_kernel_dataclass_arg_types,
+)
 from quadrants.lang.exception import QuadrantsSyntaxError
 from quadrants.types.ndarray_type import NdarrayType
 
@@ -79,37 +82,42 @@ def test_non_optional_annotation_stays_non_optional():
     assert _arg0(k).annotation is qd.Tensor
 
 
-def test_union_without_none_is_rejected():
-    """Only ``T | None`` is a supported union; any other union must raise a clear syntax error."""
+def test_union_without_none_is_rejected() -> None:
+    """Check that a scalar argument still rejects an unsupported union during runtime metadata inference."""
+
+    @qd.kernel
+    def k(x: int | float) -> None:
+        pass
+
     with pytest.raises(QuadrantsSyntaxError, match=r"T \| None"):
-
-        @qd.kernel
-        def k(x: int | float):
-            pass
+        infer_kernel_dataclass_arg_types([_arg0(k)], (1,))
 
 
-def test_multi_member_optional_union_is_rejected():
+def test_multi_member_optional_union_is_rejected() -> None:
+    """Check that a scalar argument still rejects a multi-member optional union during runtime inference."""
+
+    @qd.kernel
+    def k(x: qd.Tensor | int | None) -> None:
+        pass
+
     with pytest.raises(QuadrantsSyntaxError, match=r"T \| None"):
-
-        @qd.kernel
-        def k(x: qd.Tensor | int | None):
-            pass
+        infer_kernel_dataclass_arg_types([_arg0(k)], (1,))
 
 
-def test_optional_unsupported_family_is_rejected():
-    """A family with no absent-value path (here a dataclass) must be rejected at registration, not silently recorded
-    as optional."""
+def test_optional_unsupported_family_is_rejected() -> None:
+    """Check that None still rejects an optional dataclass annotation during runtime metadata inference."""
     import dataclasses
 
     @dataclasses.dataclass
     class State:
         a: qd.Tensor
 
-    with pytest.raises(QuadrantsSyntaxError, match="only supported for qd.Tensor"):
+    @qd.kernel
+    def k(s: State | None) -> None:
+        pass
 
-        @qd.kernel
-        def k(s: State | None):
-            pass
+    with pytest.raises(QuadrantsSyntaxError, match="only supported for qd.Tensor"):
+        infer_kernel_dataclass_arg_types([_arg0(k)], (None,))
 
 
 # Runtime: qd.Tensor | None works end to end (both branches), just like the bare spelling.

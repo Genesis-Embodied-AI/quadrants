@@ -23,8 +23,9 @@ class ArgMetadata:
     Metadata about an argument to a function
     """
 
-    def __init__(self, annotation, name, default=inspect.Parameter.empty, optional=False):
+    def __init__(self, annotation, name, default=inspect.Parameter.empty, optional=False, annotation_error=None):
         self.annotation = annotation
+        self.annotation_error = annotation_error
         self.name = name
         self.default = default
         # ``None`` is an accepted value for this slot (spelled ``T | None``); ``annotation`` is the unwrapped ``T``.
