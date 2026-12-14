@@ -100,34 +100,13 @@ def boundary_type_cast_warning(expression: Expr) -> None:
 class ASTTransformer(Builder):
     @staticmethod
     def build_Name(ctx: FuncCompilePassContext, node: ast.Name):
-        pruning = ctx.kernel_compile_context.pruning
-        if not pruning.enforcing and not ctx.expanding_dataclass_call_parameters and node.id.startswith("__qd_"):
-            ctx.kernel_compile_context.pruning.mark_used(ctx.func.func_id, node.id)
-        # Seed the argument-path annotation that `build_Attribute` extends and records in pruning. Only non-flattened
-        # parameters need it - a data_oriented kernel arg (`self`), or a `qd.template()` func param; dataclass args
-        # arrive here already flattened and are handled by `mark_used` above.
-        if not node.id.startswith("__qd_") and (node.id in ctx.kernel_args or node.id in ctx.fn_param_names):
+        # Seed the argument path that `build_Attribute` extends and records in pruning.
+        if node.id in ctx.kernel_args or node.id in ctx.fn_param_names:
             node._qd_arg_path = node.id  # type: ignore[attr-defined]
         else:
             node._qd_arg_path = None  # type: ignore[attr-defined]
         node.violates_pure, node.ptr, node.violates_pure_reason = ctx.get_var_by_name(node.id)
         ctx.validate_dataclass_is_kernel_argument(node.ptr)
-        # Dataclass fields can arrive as flattened names instead of attribute accesses.
-        if (
-            # Check after discovery has determined which members are used.
-            pruning.enforcing
-            # Restrict this check to known dataclass members, not ordinary variables.
-            and node.id in ctx.struct_locals
-            # Reject a data-oriented object stored in the member.
-            and is_data_oriented(node.ptr)
-        ):
-            raise exception.QuadrantsRuntimeTypeError(
-                "Data-oriented objects inside Python dataclass fields are unsupported. "
-                "Store the dataclass on the data-oriented object instead."
-            )
-        # Flattened struct fields (``__qd_foo__qd_bar``) injected by ``populate_global_vars_from_dataclass`` are raw
-        # ``Ndarray`` instances.  ``build_Attribute`` already promotes these via ``_promote_ndarray_if_declared`` but
-        # the flattened-name path bypasses ``build_Attribute`` entirely, so we must promote here too.
         node.ptr = ASTTransformer._promote_ndarray_if_declared(ctx, node.ptr)
         if isinstance(node, (ast.stmt, ast.expr)) and isinstance(node.ptr, Expr):
             node.ptr.dbg_info = _qd_core.DebugInfo(ctx.memoized_get_formatted_location_with_source_context(node))
@@ -901,10 +880,8 @@ class ASTTransformer(Builder):
                             warnings.warn(message)
                         else:
                             raise exception.QuadrantsCompilationError(message)
-        # Extend the argument-path annotation seeded by `build_Name` (`self` -> `self.x` -> ...) and record it. Not via
-        # `mark_used`: `used_vars_by_func_id` becomes `struct_locals` on the enforcing pass, where
-        # `FlattenAttributeNameTransformer` would rewrite `self.x` to a `Name('__qd_self__qd_x')` that no scope defines.
-        # `Pruning.fold_arg_paths` merges the two sets once both passes are done.
+        # Extend the argument-path annotation seeded by `build_Name` (`self` -> `self.x` -> ...) and record it.
+        # `Pruning.fold_arg_paths` merges these paths into the kernel's used set once both passes are done.
         parent_path = getattr(node.value, "_qd_arg_path", None)
         if parent_path is not None:
             arg_path = f"{parent_path}.{node.attr}"

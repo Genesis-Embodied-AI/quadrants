@@ -63,9 +63,9 @@ def test_ndarray_struct_kwargs():
     @qd.func
     def s3(z3: qd.types.NDArray[qd.i32, 1], my_struct3: MyStruct, bar3: qd.types.NDArray[qd.i32, 1]) -> None:
         # used py dataclass variables:
-        # __qd_my_struct3__qd_a
-        # __qd_my_struct3__qd_b
-        # __qd_my_struct3__qd_c
+        # my_struct3.a
+        # my_struct3.b
+        # my_struct3.c
         z3[25] += 90
         my_struct3.a[47] += 42
         my_struct3.b[49] += 43
@@ -76,9 +76,9 @@ def test_ndarray_struct_kwargs():
     @qd.func
     def s2(z3: qd.types.NDArray[qd.i32, 1], my_struct3: MyStruct, bar3: qd.types.NDArray[qd.i32, 1]) -> None:
         # used py dataclass variables:
-        # __qd_my_struct3__qd_a
-        # __qd_my_struct3__qd_b
-        # __qd_my_struct3__qd_c
+        # my_struct3.a
+        # my_struct3.b
+        # my_struct3.c
         z3[24] += 89
         my_struct3.a[46] += 32
         my_struct3.b[48] += 33
@@ -89,9 +89,9 @@ def test_ndarray_struct_kwargs():
     @qd.func
     def s1(z2: qd.types.NDArray[qd.i32, 1], my_struct2: MyStruct, bar2: qd.types.NDArray[qd.i32, 1]) -> None:
         # used py dataclass variables:
-        # __qd_my_struct2__qd_a
-        # __qd_my_struct2__qd_b
-        # __qd_my_struct2__qd_c
+        # my_struct2.a
+        # my_struct2.b
+        # my_struct2.c
         z2[22] += 88
         my_struct2.a[45] += 22
         my_struct2.b[47] += 23
@@ -102,9 +102,9 @@ def test_ndarray_struct_kwargs():
     @qd.kernel
     def k1(z: qd.types.NDArray[qd.i32, 1], my_struct: MyStruct, bar: qd.types.NDArray[qd.i32, 1]) -> None:
         # used py dataclass variables:
-        # __qd_my_struct__qd_a
-        # __qd_my_struct__qd_b
-        # __qd_my_struct__qd_c
+        # my_struct.a
+        # my_struct.b
+        # my_struct.c
         z[33] += 2
         my_struct.a[35] += 3
         my_struct.b[37] += 5
@@ -1476,11 +1476,11 @@ def test_prune_used_parameters_fastcache1(tmp_path: Path):
         @qd.func
         def f1(md1: MyDataclass1, md2: MyDataclass2) -> None:
             # used:
-            # __qd_md1__qd_used3
-            # __qd_md2__qd_used1
-            # __qd_md2__qd_used2
-            # __qd_md2__qd_used3
-            # __qd_md1__qd_nested1__qd_n1
+            # md1.used3
+            # md2.used1
+            # md2.used2
+            # md2.used3
+            # md1.nested1.n1
             md1.used3[0] = 123
             md2.used1[5] = 555
             md2.used2[5] = 444
@@ -1490,13 +1490,13 @@ def test_prune_used_parameters_fastcache1(tmp_path: Path):
         @qd.kernel(fastcache=True)
         def k1(md1: MyDataclass1, md2: MyDataclass2, trigger_static: qd.Template) -> None:
             # used:
-            # __qd_md1__qd_used1
-            # __qd_md1__qd_used2
-            # __qd_md1__qd_used3
-            # __qd_md2__qd_used1
-            # __qd_md2__qd_used2
-            # __qd_md2__qd_used3
-            # __qd_md1__qd_nested1__qd_n1
+            # md1.used1
+            # md1.used2
+            # md1.used3
+            # md2.used1
+            # md2.used2
+            # md2.used3
+            # md1.nested1.n1
             md1.used1[0] = 222
             md1.used1[1] = md1.used2[0]
             f1(md1, md2)
@@ -1863,12 +1863,12 @@ def test_prune_used_parameters_fastcache_dead_static_branch_nested(tmp_path: Pat
 
 @test_utils.test()
 def test_prune_used_parameters_fastcache_forward_same_name_swapped_slots(tmp_path: Path):
-    # inner() reads only its first struct (a); b is entirely unused. caller1 and caller2 declare identically
-    # named parameters and forward them into swapped inner slots, so the flat name __qd_md__qd_x binds inner's
-    # used slot a in one caller and its unused slot b in the other. Keyed by callee alone, the mapping from a
-    # caller argument name to its callee parameter lets the second caller overwrite the first, so the enforcing
-    # pass prunes the field the first caller needs -> a Missing argument failure and a write to the wrong struct.
-    # Keying the mapping by (caller, callee) keeps the two call sites independent.
+    # inner() reads only its first struct (a); b is entirely unused. caller1 and caller2 declare identically named
+    # parameters and forward them into swapped inner slots, so the argument path md.x binds inner's used slot a in one
+    # caller and its unused slot b in the other. Keyed by callee alone, the mapping from a caller argument name to its
+    # callee parameter lets the second caller overwrite the first, so the enforcing pass prunes the field the first
+    # caller needs -> a Missing argument failure and a write to the wrong struct. Keying the mapping by (caller, callee)
+    # keeps the two call sites independent.
     arch_name = qd.lang.impl.current_cfg().arch.name
     for _it in range(3):
         qd.init(arch=getattr(qd, arch_name), offline_cache_file_path=str(tmp_path), offline_cache=True)
@@ -2563,9 +2563,9 @@ def test_pruning_reuse_func_same_kernel_diff_call() -> None:
     assert sorted(
         list(k1_primal._used_py_dataclass_parameters_by_key_enforcing[k1_primal._current_launch.compiled_kernel_key])
     ) == [
-        "__qd_struct_k1",
-        "__qd_struct_k1__qd__f1_no_flag",
-        "__qd_struct_k1__qd__k1",
+        "struct_k1",
+        "struct_k1._f1_no_flag",
+        "struct_k1._k1",
     ]
 
     my_struct = make_struct()
@@ -2579,9 +2579,9 @@ def test_pruning_reuse_func_same_kernel_diff_call() -> None:
     assert sorted(
         list(k1_primal._used_py_dataclass_parameters_by_key_enforcing[k1_primal._current_launch.compiled_kernel_key])
     ) == [
-        "__qd_struct_k1",
-        "__qd_struct_k1__qd__f1_no_flag",
-        "__qd_struct_k1__qd__k1",
+        "struct_k1",
+        "struct_k1._f1_no_flag",
+        "struct_k1._k1",
     ]
 
     my_struct = make_struct()
@@ -2595,9 +2595,9 @@ def test_pruning_reuse_func_same_kernel_diff_call() -> None:
     assert sorted(
         list(k1_primal._used_py_dataclass_parameters_by_key_enforcing[k1_primal._current_launch.compiled_kernel_key])
     ) == [
-        "__qd_struct_k1",
-        "__qd_struct_k1__qd__f1_with_flag",
-        "__qd_struct_k1__qd__k1",
+        "struct_k1",
+        "struct_k1._f1_with_flag",
+        "struct_k1._k1",
     ]
 
     my_struct = make_struct()
@@ -2611,9 +2611,9 @@ def test_pruning_reuse_func_same_kernel_diff_call() -> None:
     assert sorted(
         list(k1_primal._used_py_dataclass_parameters_by_key_enforcing[k1_primal._current_launch.compiled_kernel_key])
     ) == [
-        "__qd_struct_k1",
-        "__qd_struct_k1__qd__f1_no_flag",
-        "__qd_struct_k1__qd__k1",
+        "struct_k1",
+        "struct_k1._f1_no_flag",
+        "struct_k1._k1",
     ]
 
     my_struct = make_struct()
@@ -2627,9 +2627,9 @@ def test_pruning_reuse_func_same_kernel_diff_call() -> None:
     assert sorted(
         list(k1_primal._used_py_dataclass_parameters_by_key_enforcing[k1_primal._current_launch.compiled_kernel_key])
     ) == [
-        "__qd_struct_k1",
-        "__qd_struct_k1__qd__f1_with_flag",
-        "__qd_struct_k1__qd__k1",
+        "struct_k1",
+        "struct_k1._f1_with_flag",
+        "struct_k1._k1",
     ]
 
 
@@ -3327,7 +3327,7 @@ def test_subclass_extra_field_offline_fastcache_uses_runtime_schema() -> None:
         _FAIL_FASTCACHE,
         build_dataclass_disk_spec_sig,
     )
-    from quadrants.lang._name_utils import create_flat_name
+    from quadrants.lang._name_utils import create_argument_path
     from quadrants.lang._runtime_typing.dataclass_schemas import (
         cached_infer_dataclass_schema,
     )
@@ -3348,8 +3348,8 @@ def test_subclass_extra_field_offline_fastcache_uses_runtime_schema() -> None:
     schema = cached_infer_dataclass_schema(config, "config")
     assert "name" in schema.__dataclass_fields__
     assert build_dataclass_disk_spec_sig((), config, schema) is _FAIL_FASTCACHE
-    used_fields = {create_flat_name("config", "scale")}
-    pruned_repr = build_dataclass_disk_spec_sig((), config, schema, pruning_paths=used_fields, parent_flat="config")
+    used_fields = {create_argument_path("config", "scale")}
+    pruned_repr = build_dataclass_disk_spec_sig((), config, schema, pruning_paths=used_fields, parent_path="config")
     assert pruned_repr == base_repr
     config2 = Sub(scale=2, name=["a"])
     assert (
@@ -3358,7 +3358,7 @@ def test_subclass_extra_field_offline_fastcache_uses_runtime_schema() -> None:
             config2,
             cached_infer_dataclass_schema(config2, "config"),
             pruning_paths=used_fields,
-            parent_flat="config",
+            parent_path="config",
         )
         != base_repr
     ), "a Final field still distinguishes the offline key by value"
