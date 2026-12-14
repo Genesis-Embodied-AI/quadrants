@@ -75,7 +75,7 @@ def freeze_data_oriented_attribute(data_oriented: DataOriented, member_name: str
     names.add(member_name)
 
 
-def freeze_data_oriented_attributes_from_paths(
+def freeze_data_oriented_attributes_from_used_paths(
     py_args: tuple[Any, ...], arg_metas: Sequence[ArgMetadata], used_paths: set[str]
 ) -> None:
     """Restore attribute guards on a disk-cache hit, which skips kernel body compilation."""
