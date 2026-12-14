@@ -237,7 +237,7 @@ class FunctionDefTransformer:
                 field_mem_spec_sig = (
                     this_arg_mem_spec_sig[field_idx]
                     if this_arg_mem_spec_sig is not None
-                    else _build_argument_mem_spec_sig(False, child, field.type, flat_name)
+                    else _build_argument_mem_spec_sig(child, field.type, flat_name)
                 )
                 needs_declaration_call, value = FunctionDefTransformer._decl_and_create_variable(
                     ctx, field.type, flat_name, field_mem_spec_sig, "", child

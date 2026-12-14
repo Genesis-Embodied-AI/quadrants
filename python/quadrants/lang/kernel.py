@@ -547,7 +547,6 @@ class Kernel(FuncBase):
 
             # Phase 2: narrow args hash + L2 lookup.
             pruned_args_disk_spec_sig = src_hasher.build_pruned_args_disk_spec_sig(
-                self._current_launch.raise_on_templated_floats,
                 kernel_source_info,
                 args,
                 self._current_launch.runtime_arg_metas,
@@ -742,7 +741,6 @@ class Kernel(FuncBase):
             or None,
             pruning_paths_from_l1=self._current_launch.pruning_paths_from_l1,
             fast_checksum=self._current_launch.fast_checksum,
-            raise_on_templated_floats=self._current_launch.raise_on_templated_floats,
             py_args=py_args,
             arg_metas=self._current_launch.runtime_arg_metas,
             outer_dataclass_schemas_in_data_oriented_args=self._current_launch.outer_dataclass_schemas_in_data_oriented_args,
@@ -1032,9 +1030,7 @@ class Kernel(FuncBase):
 
     def ensure_compiled(self, *py_args: tuple[Any, ...]) -> tuple[Callable, int, AutodiffMode]:
         try:
-            instance_id, arg_mem_spec_sigs = self._mapper.build_kernel_mem_spec_sig(
-                self._current_launch.raise_on_templated_floats, py_args, kernel=self
-            )
+            instance_id, arg_mem_spec_sigs = self._mapper.build_kernel_mem_spec_sig(py_args, kernel=self)
         except Exception as e:
             raise type(e)(f"exception while trying to ensure compiled {self.func}:\n{e}") from e
         key = (self.func, instance_id, self.autodiff_mode)
@@ -1073,12 +1069,9 @@ class Kernel(FuncBase):
                 "qd_stream is not compatible with autograd Tape. Launch the kernel outside the Tape "
                 "context, or omit qd_stream."
             )
-        config = impl.current_cfg()
-
         self._current_launch = KernelLaunchContext(
             runtime_arg_metas=self._declared_arg_metas,
             runtime_template_slot_locations=self._declared_template_slot_locations,
-            raise_on_templated_floats=config.raise_on_templated_floats,
         )
         py_args = self.fuse_args(
             is_func=False, is_pyfunc=False, py_args=py_args, kwargs=kwargs, kernel_compile_context=None

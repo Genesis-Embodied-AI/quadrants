@@ -181,7 +181,6 @@ def _get_used_properties(
 
 
 def _build_used_property_disk_spec_sigs(
-    raise_on_templated_floats: bool,
     index_and_path: tuple[str, ...],
     obj: object,
     pruning_paths: set[str] | None,
@@ -205,7 +204,6 @@ def _build_used_property_disk_spec_sigs(
             _mark_should_warn()
             return _FAIL_FASTCACHE
         disk_spec_sig = build_argument_disk_spec_sig(
-            raise_on_templated_floats,
             child_index_and_path,
             value,
             ArgMetadata(Template, ""),
@@ -220,7 +218,6 @@ def _build_used_property_disk_spec_sigs(
 
 
 def build_dataclass_disk_spec_sig(
-    raise_on_templated_floats: bool,
     index_and_path: tuple[str, ...],
     arg: Any,
     schema: type[RuntimeDataclassSchema],
@@ -262,7 +259,6 @@ def build_dataclass_disk_spec_sig(
             return _FAIL_FASTCACHE
 
         disk_spec_sig = build_argument_disk_spec_sig(
-            raise_on_templated_floats,
             index_and_path + (field.name,),
             child_value,
             ArgMetadata(field.type, field.name),
@@ -303,7 +299,6 @@ def _get_array_grad_tag(py_array: "Ndarray | np.ndarray | torch.Tensor", arg_met
 
 
 def build_argument_disk_spec_sig(
-    raise_on_templated_floats: bool,
     index_and_path: tuple[str, ...],
     obj: object,
     arg_meta: ArgMetadata | None,
@@ -385,7 +380,6 @@ def build_argument_disk_spec_sig(
         if schema is None:
             return _FAIL_FASTCACHE
         return build_dataclass_disk_spec_sig(
-            raise_on_templated_floats,
             index_and_path,
             obj,
             schema,
@@ -411,7 +405,6 @@ def build_argument_disk_spec_sig(
             if not _is_path_used(pruning_paths, child_flat):
                 continue
             child_disk_spec_sig = build_argument_disk_spec_sig(
-                raise_on_templated_floats,
                 (*index_and_path, k),
                 v,
                 child_meta,
@@ -423,7 +416,6 @@ def build_argument_disk_spec_sig(
                 return _FAIL_FASTCACHE
             child_disk_spec_sigs.append(f"{k}: {child_disk_spec_sig}")
         property_disk_spec_sigs = _build_used_property_disk_spec_sigs(
-            raise_on_templated_floats,
             index_and_path,
             obj,
             pruning_paths,
@@ -436,8 +428,6 @@ def build_argument_disk_spec_sig(
         return ", ".join(child_disk_spec_sigs)
     if issubclass(arg_type, (numbers.Number, np.number)):
         if _is_template(arg_meta):
-            if raise_on_templated_floats and isinstance(obj, float):
-                raise ValueError("Floats should not be used in template parameters.")
             # cache value too
             return f"{arg_type}={obj}"
         return str(arg_type)
@@ -460,7 +450,6 @@ stringify_obj_type = build_argument_disk_spec_sig
 
 
 def build_arguments_disk_spec_sig(
-    raise_on_templated_floats: bool,
     args: Sequence[Any],
     arg_metas: Sequence[ArgMetadata | None],
     pruning_paths: set[str] | None = None,
@@ -490,7 +479,6 @@ def build_arguments_disk_spec_sig(
         # Root flat name carries no ``__qd_`` prefix, matching ``pruning.used_vars_by_func_id``.
         top_flat = arg_meta.name if arg_meta is not None else None
         arg_disk_spec_sig = build_argument_disk_spec_sig(
-            raise_on_templated_floats,
             (str(i_arg),),
             arg,
             arg_meta,

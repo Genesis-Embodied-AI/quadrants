@@ -163,7 +163,6 @@ def make_full_cache_key(source_config_key: str, pruned_args_disk_spec_sig: str) 
 
 
 def build_pruned_args_disk_spec_sig(
-    raise_on_templated_floats: bool,
     kernel_source_info: FunctionSourceInfo,
     args: Sequence[Any],
     arg_metas: Sequence[ArgMetadata],
@@ -174,7 +173,7 @@ def build_pruned_args_disk_spec_sig(
     unsupported type forces fastcache off for this call.
     """
     args_disk_spec_sig = args_hasher.build_arguments_disk_spec_sig(
-        raise_on_templated_floats, args, arg_metas, pruning_paths, outer_dataclass_schemas_in_data_oriented_args
+        args, arg_metas, pruning_paths, outer_dataclass_schemas_in_data_oriented_args
     )
     if isinstance(args_disk_spec_sig, FastcacheSkip):
         if args_disk_spec_sig is FastcacheSkip.WARN:
@@ -239,7 +238,6 @@ def persist_l1_and_set_l2_key(
     graph_do_while_levels: list[tuple[str, int, int]] | None,
     pruning_paths_from_l1: set[str] | None,
     fast_checksum: str | None,
-    raise_on_templated_floats: bool,
     py_args: tuple[Any, ...],
     arg_metas: Sequence[ArgMetadata],
     outer_dataclass_schemas_in_data_oriented_args: args_hasher.OuterDataclassSchemasInDataOrientedArgs = (),
@@ -289,7 +287,6 @@ def persist_l1_and_set_l2_key(
         fast_checksum = None
     if fast_checksum is None:
         pruned_args_disk_spec_sig = build_pruned_args_disk_spec_sig(
-            raise_on_templated_floats,
             kernel_source_info,
             py_args,
             arg_metas,
