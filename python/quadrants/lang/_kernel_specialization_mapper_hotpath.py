@@ -54,6 +54,7 @@ from quadrants.lang._runtime_typing.types import (
     FinalValueMemorySpecializationSignatureCache,
     RuntimeDataclassMemorySpecializationSignature,
     RuntimeDataclassSchema,
+    is_frozen_dataclass,
 )
 from quadrants.lang.any_array import AnyArray
 from quadrants.lang.buffer_view import BufferView as BufferViewInstance
@@ -404,14 +405,8 @@ def _build_argument_mem_spec_sig(
     # Inlining `dataclasses.is_dataclass` and `dataclasess.fields`, which are very slow due to extra runtime checks
     dataclass_fields = getattr(annotation, _FIELDS, None)
     if dataclass_fields is not None:
-        # Some dataclasses may be declared as "frozen", which means that changing pointers of fields is not allowed.
-        # This property is sufficient to guarantee that its quadrants "mem_spec_sig" will never change and therefore can
-        # be stored as a static attribute, much like its hash which is computed once and for all during instantiation.
-        # Instead of strictly requiring being frozen, we only require the dataclass to be hashable. Any frozen dataclass
-        # is hashable, but a user can enforce a dataclass to be consider frozen for a user perspective without being
-        # truly frozen by specifying 'unsafe_hash=True'. If a user is doing this on purpose, it makes sense to honor it.
         is_runtime_schema = hasattr(annotation, "_qd_underlying_dataclass")
-        is_frozen = annotation.__hash__ is not None
+        is_frozen = is_frozen_dataclass(annotation)
         # Strict mode must inspect Final floats even if a permissive call cached this signature.
         #
         # Keyed by `id(annotation)` so a subclass extracted against different ancestor annotations caches a separate
