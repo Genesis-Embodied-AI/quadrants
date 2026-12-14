@@ -312,7 +312,7 @@ Microbenchmark on an RTX PRO 6000 Blackwell with a container holding 30 `qd.ndar
 | `stable_members=True` | 13.5 us/call |
 | | **-5 us/call (-28%)** |
 
-**Trade-off:** with `stable_members=True`, reassigning an ndarray member on an instance is undefined behavior - the previously compiled kernel will be reused even if the new ndarray has a different `dtype`, `ndim`, or layout, silently bit-reinterpreting the new array's storage. Set it only on classes whose ndarray members are allocated once (typically in `__init__`) and never rebound. See [Reassigning ndarray members](#reassigning-ndarray-members) below for the supported alternative.
+Used attributes are protected from reassignment whether or not `stable_members=True`. The option also promises that unused ndarray members will not be replaced. See [Reassigning ndarray members](#reassigning-ndarray-members).
 
 `stable_members` concerns only ndarray members. Scalar attributes are compile-time constants.
 
@@ -367,9 +367,7 @@ Calls evaluated while compiling a kernel or its `@qd.func` helpers must not retu
 
 #### Scalar attributes
 
-Scalar attributes on a data-oriented object are compile-time constants. Keep their values fixed after the first kernel call. For numeric values that must change between calls, use an array member or pass them as separate scalar kernel arguments.
-
-<!-- FIXME: Changing a number stored on a data-oriented object after its first kernel call can leave the kernel using the old value. Make subsequent calls use the new value, or raise an error when it changes. -->
+Scalar attributes on a data-oriented object are compile-time constants. Quadrants rejects reassignment or deletion after a kernel first reads the attribute. For numeric values that must change between calls, use an array member or pass them as separate scalar kernel arguments.
 
 Dataclass fields follow the same rules as dataclasses passed directly to a kernel. Access dataclasses inside data-oriented arguments through stored attributes, such as `data_oriented_obj.state`, rather than through properties, method calls, or indexing.
 
@@ -495,9 +493,11 @@ Choose the kernel parameter annotation as follows:
 
 ### Reassigning ndarray members
 
-For `@qd.data_oriented` containers passed via `qd.Template`, reassigning an ndarray member between kernel launches is supported, including changes to `dtype`, `ndim`, or layout. A new specialized kernel is compiled and cached for the new shape; subsequent launches with the original shape continue to use the original cached kernel. For Python dataclasses, members must not be reassigned after first kernel use; pass a new frozen instance to supply different members.
+A kernel freezes the data-oriented attributes it reads, including references to arrays and nested objects. Reassigning or deleting those attributes raises an error. Unused attributes remain writable, and array or vector elements can still change. For example, after reading `simulation.config.count`, both `simulation.config` and `config.count` are protected.
 
-This support is only available on `@qd.data_oriented` classes *without* the [`stable_members=True`](#stable_members) opt-in. Setting `stable_members=True` is a promise that ndarray members on instances of the class are never reassigned; if you break that promise the previously compiled kernel is silently reused against the new ndarray.
+To supply different members, create a new containing object, or call `qd.reset()` before reconfiguring existing objects. The same protection applies when a kernel is loaded from fastcache. Classes using `__slots__` must support weak references by including `"__weakref__"` in their slots; immutable named tuples do not need this.
+
+Protection covers ordinary instance attribute assignments and deletions. Do not bypass it through `__dict__`, `object.__setattr__`, class attribute changes, or mutable Python collections. For properties and custom attribute getters, keep the Python state used to compute their results fixed after kernel use.
 
 ### Restrictions
 

@@ -16,6 +16,9 @@ import numpy as np
 from quadrants._lib import core as _qd_core
 from quadrants.lang import exception, expr, impl, matrix, mesh
 from quadrants.lang import ops as qd_ops
+from quadrants.lang._frozen_data_oriented_attributes import (
+    freeze_data_oriented_attribute,
+)
 from quadrants.lang._name_utils import create_flat_name
 from quadrants.lang._ndrange import _Ndrange
 from quadrants.lang._runtime_typing.dataclass_in_data_oriented import (
@@ -863,6 +866,8 @@ class ASTTransformer(Builder):
                 node.ptr = lifted
                 return node.ptr
             node.ptr = getattr(node.value.ptr, node.attr)
+            if ctx.kernel_compile_context.pruning.enforcing:
+                freeze_data_oriented_attribute(node.value.ptr, node.attr)
             reject_dataclass_member_if_not_discovered(
                 node.value.ptr,
                 node.attr,

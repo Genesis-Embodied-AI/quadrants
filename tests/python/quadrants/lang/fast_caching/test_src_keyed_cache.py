@@ -943,3 +943,48 @@ def test_torch_gradient_disk_cache(tmp_path: pathlib.Path, annotation_needs_grad
         assert a.item() == 7.0
         assert write._primal.src_keyed_cache_observations.cache_key_generated
         assert write._primal.src_keyed_cache_observations.cache_loaded == expect_hit
+
+
+class FrozenDataOrientedAttributesArgs(pydantic.BaseModel):
+    cache_dir: str
+    expect_hit: bool
+
+
+def src_keyed_cache_freezes_used_data_oriented_attributes_child(args: FrozenDataOrientedAttributesArgs) -> None:
+    qd.init(arch=qd.cpu, offline_cache=True, offline_cache_file_path=args.cache_dir)
+
+    @qd.data_oriented
+    class Config:
+        def __init__(self) -> None:
+            self.value = 3
+            self.unused = 4
+
+    @qd.data_oriented
+    class Simulation:
+        def __init__(self) -> None:
+            self.config = Config()
+
+    @qd.func
+    def get_value(config: qd.Template) -> qd.i32:
+        return config.value
+
+    @qd.kernel(fastcache=True)
+    def read(sim: qd.Template) -> qd.i32:
+        return get_value(sim.config)
+
+    sim = Simulation()
+    assert read(sim) == 3
+    assert read._primal.src_keyed_cache_observations.cache_loaded == args.expect_hit
+    sim.config.unused = 7
+    for parent, name in ((sim, "config"), (sim.config, "value")):
+        with pytest.raises(qd.QuadrantsRuntimeTypeError, match=f"{name} is frozen"):
+            setattr(parent, name, None)
+
+
+def test_src_keyed_cache_freezes_used_data_oriented_attributes(tmp_path: pathlib.Path) -> None:
+    """Check that a fresh process restores used-attribute guards when loading a kernel from disk."""
+    for expect_hit in (False, True):
+        run_in_fresh_process(
+            src_keyed_cache_freezes_used_data_oriented_attributes_child,
+            FrozenDataOrientedAttributesArgs(cache_dir=str(tmp_path), expect_hit=expect_hit),
+        )

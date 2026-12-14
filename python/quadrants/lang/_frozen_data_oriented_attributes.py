@@ -1,0 +1,86 @@
+"""Prevent reassignment of data-oriented attributes read by kernels."""
+
+from collections.abc import Callable, Sequence
+from functools import partialmethod
+from typing import Any
+from weakref import WeakSet
+
+from quadrants.lang import impl
+from quadrants.lang._weak_identity_cache import WeakIdentityCache
+from quadrants.lang.exception import QuadrantsRuntimeTypeError
+from quadrants.lang.kernel_arguments import ArgMetadata
+from quadrants.lang.util import is_data_oriented, is_dataclass_instance
+
+_frozen_attribute_names_by_instance: WeakIdentityCache[set[str]] = WeakIdentityCache()
+_guarded_classes: WeakSet[type] = WeakSet()
+_reset_hook_registered = False
+
+
+def _reject_frozen_attribute_change(data_oriented: Any, name: str) -> None:
+    """Reject reassignment or deletion of an attribute already read by a kernel."""
+    names = _frozen_attribute_names_by_instance.get(data_oriented)
+    if names is not None and name in names:
+        raise QuadrantsRuntimeTypeError(
+            f"Data-oriented attribute {type(data_oriented).__name__}.{name} is frozen after kernel use. "
+            "Use array contents or a separate kernel argument for changing values, or call qd.reset() before reconfiguring."
+        )
+
+
+def _set_unfrozen_attribute(
+    data_oriented: Any, name: str, value: Any, *, original_setattr: Callable[..., None]
+) -> None:
+    """Check the attribute before delegating to the class's existing setter."""
+    _reject_frozen_attribute_change(data_oriented, name)
+    original_setattr(data_oriented, name, value)
+
+
+def _delete_unfrozen_attribute(data_oriented: Any, name: str, *, original_delattr: Callable[..., None]) -> None:
+    """Check the attribute before delegating to the class's existing deleter."""
+    _reject_frozen_attribute_change(data_oriented, name)
+    original_delattr(data_oriented, name)
+
+
+def freeze_data_oriented_attribute(data_oriented: Any, name: str) -> None:
+    """Protect one accessed attribute on this instance, preserving existing assignment behavior elsewhere."""
+    if not is_data_oriented(data_oriented) or isinstance(data_oriented, (type, tuple)):
+        return
+
+    global _reset_hook_registered
+    if not _reset_hook_registered:
+        impl.on_reset(_frozen_attribute_names_by_instance.clear)
+        _reset_hook_registered = True
+    names = _frozen_attribute_names_by_instance.get(data_oriented)
+    if names is None:
+        names = set()
+        try:
+            _frozen_attribute_names_by_instance[data_oriented] = names
+        except TypeError as error:
+            raise QuadrantsRuntimeTypeError(
+                f"{type(data_oriented).__name__} must support weak references to protect attributes used by kernels. "
+                'Include "__weakref__" in __slots__.'
+            ) from error
+
+    cls = type(data_oriented)
+    if cls not in _guarded_classes:
+        # partialmethod preserves the original hooks, including custom setters and calls through super().
+        setattr(cls, "__setattr__", partialmethod(_set_unfrozen_attribute, original_setattr=cls.__setattr__))
+        setattr(cls, "__delattr__", partialmethod(_delete_unfrozen_attribute, original_delattr=cls.__delattr__))
+        _guarded_classes.add(cls)
+    names.add(name)
+
+
+def freeze_data_oriented_attributes_from_paths(
+    py_args: tuple[Any, ...], arg_metas: Sequence[ArgMetadata], used_paths: set[str]
+) -> None:
+    """Restore attribute guards on a disk-cache hit, which skips kernel body compilation."""
+    py_args_by_name = {arg_meta.name: py_arg for arg_meta, py_arg in zip(arg_metas, py_args)}
+    for flat_path in used_paths:
+        parts = flat_path.split("__qd_")
+        if len(parts) < 3 or parts[1] not in py_args_by_name:
+            continue
+        parent = py_args_by_name[parts[1]]
+        for name in parts[2:]:
+            if not (is_data_oriented(parent) or is_dataclass_instance(parent)):
+                break
+            freeze_data_oriented_attribute(parent, name)
+            parent = getattr(parent, name)
