@@ -30,9 +30,8 @@ from quadrants.lang._kernel_specialization_mapper_hotpath import (
     _build_argument_mem_spec_sig,
 )
 from quadrants.lang._name_utils import (
-    create_flat_name,
-    create_flat_name_from_parts,
-    dotted_argument_path_from_flat_name,
+    create_argument_path,
+    create_argument_path_from_parts,
 )
 from quadrants.lang._optional_annotation import OPTIONAL_ABSENT
 from quadrants.lang._runtime_typing.types import (
@@ -199,32 +198,30 @@ class FunctionDefTransformer:
         pass_ctx = ctx.kernel_compile_context.current_pass
         pass_ctx.bound_dataclass_ids.add(id(arg_value))
         # Register the full tree before pruning can skip unused nested dataclasses.
-        pass_ctx.register_runtime_dataclass_schema_tree(
-            arg_value, argument_type, dotted_argument_path_from_flat_name(argument_name)
-        )
+        pass_ctx.register_runtime_dataclass_schema_tree(arg_value, argument_type, argument_name)
         final_names = final_field_names(argument_type)
         bindings = ctx.kernel_compile_context.current_pass.binding_by_member
         for field_idx, field in enumerate(dataclasses.fields(argument_type)):
-            flat_name = create_flat_name(argument_name, field.name)
-            if pruning.enforcing and flat_name not in pruning.used_vars_by_func_id[func_id]:
+            argument_path = create_argument_path(argument_name, field.name)
+            if pruning.enforcing and argument_path not in pruning.used_vars_by_func_id[func_id]:
                 continue
             member_key = (id(arg_value), field.name)
             existing = bindings.get(member_key)
             if existing is not None:
                 if existing.annotation is not field.type:
-                    raise QuadrantsSyntaxError(f"Conflicting annotations for shared member {flat_name!r}")
+                    raise QuadrantsSyntaxError(f"Conflicting annotations for shared member {argument_path!r}")
                 continue
             child = getattr(arg_value, field.name)
             if isinstance(field.type, DeferredMemberType):
                 # Attach the member path to the deferred error; raise only if compilation accesses this member.
-                value = field.type.bind(dotted_argument_path_from_flat_name(flat_name))
+                value = field.type.bind(argument_path)
             elif field.name in final_names:
                 # Keep the Python value so qd.static(config.field) can evaluate it at compile time.
                 value = child
             elif dataclasses.is_dataclass(field.type):
                 FunctionDefTransformer._bind_dataclass(
                     ctx,
-                    flat_name,
+                    argument_path,
                     field.type,
                     this_arg_mem_spec_sig[field_idx] if this_arg_mem_spec_sig is not None else None,
                     child,
@@ -237,15 +234,15 @@ class FunctionDefTransformer:
                 field_mem_spec_sig = (
                     this_arg_mem_spec_sig[field_idx]
                     if this_arg_mem_spec_sig is not None
-                    else _build_argument_mem_spec_sig(child, field.type, flat_name)
+                    else _build_argument_mem_spec_sig(child, field.type, argument_path)
                 )
                 needs_declaration_call, value = FunctionDefTransformer._decl_and_create_variable(
-                    ctx, field.type, flat_name, field_mem_spec_sig, "", child
+                    ctx, field.type, argument_path, field_mem_spec_sig, "", child
                 )
                 if needs_declaration_call:
                     decl_type_func, type_args = value
                     value = decl_type_func(*type_args)
-            bindings[member_key] = MemberBinding(flat_name, field.type, value)
+            bindings[member_key] = MemberBinding(argument_path, field.type, value)
 
     @staticmethod
     def _transform_as_kernel(ctx: FuncCompilePassContext, node: ast.FunctionDef, args: ast.arguments) -> None:
@@ -278,9 +275,9 @@ class FunctionDefTransformer:
         )
         dataclass_members = collect_dataclasses_in_data_oriented_args(ctx.py_args, runtime_arg_metas)
         for arg_idx, path, dataclass_instance in dataclass_members:
-            flat_name = create_flat_name_from_parts([runtime_arg_metas[arg_idx].name, *path])
+            argument_path = create_argument_path_from_parts([runtime_arg_metas[arg_idx].name, *path])
             if ctx.kernel_compile_context.pruning.enforcing and not ctx.kernel_compile_context.pruning.is_used(
-                ctx.func.func_id, flat_name
+                ctx.func.func_id, argument_path
             ):
                 continue
             schema_entry = ctx.kernel_compile_context.current_pass.runtime_schema_by_id.get(id(dataclass_instance))
@@ -288,9 +285,9 @@ class FunctionDefTransformer:
                 # Discovery also visits unused dataclasses, so skip binding here and reject only if accessed.
                 continue
             schema, _ = schema_entry
-            FunctionDefTransformer._bind_dataclass(ctx, flat_name, schema, None, dataclass_instance)
+            FunctionDefTransformer._bind_dataclass(ctx, argument_path, schema, None, dataclass_instance)
             ctx.kernel_compile_context.current_pass.launch_infos_for_root_dataclasses_in_data_oriented.append(
-                (arg_idx, path, flat_name, schema)
+                (arg_idx, path, argument_path, schema)
             )
         FunctionDefTransformer._predeclare_struct_ndarrays(ctx)
         compiling_callable.finalize_params()
@@ -319,12 +316,12 @@ class FunctionDefTransformer:
         pruning = ctx.kernel_compile_context.pruning
         used_ids = getattr(pruning, "used_struct_ndarray_ids", None)
         prune = pruning.enforcing and used_ids is not None and getattr(pruning, "pass_0_ran", False)
-        # A fastcache hit skips pass 0, so there are no ids to prune by - but the cached flat-name set describes the
+        # A fastcache hit skips pass 0, so there are no ids to prune by - but the cached argument-path set describes the
         # same ndarrays, and must be used: registering every reachable ndarray instead would bind the kernel's arg slots
         # to different ndarrays than the compile that produced the artifact.
-        prune_from_flat_names = pruning.enforcing and not getattr(pruning, "pass_0_ran", False)
-        kernel_used_flat_names = (
-            pruning.used_vars_by_func_id.get(Pruning.KERNEL_FUNC_ID, set()) if prune_from_flat_names else None
+        prune_from_argument_paths = pruning.enforcing and not getattr(pruning, "pass_0_ran", False)
+        kernel_used_argument_paths = (
+            pruning.used_vars_by_func_id.get(Pruning.KERNEL_FUNC_ID, set()) if prune_from_argument_paths else None
         )
 
         # ``seen`` is required, not defensive: Genesis object graphs have cross-references (solver <-> scene <-> sim).
@@ -367,16 +364,16 @@ class FunctionDefTransformer:
                 return
             if prune and key not in used_ids:
                 return
-            if prune_from_flat_names:
+            if prune_from_argument_paths:
                 if arg_idx < 0 or arg_idx >= len(runtime_arg_metas):
                     return
                 arg_name = runtime_arg_metas[arg_idx].name
                 if not arg_name:
                     return
-                flat = arg_name
+                argument_path = arg_name
                 for attr in attr_chain:
-                    flat = create_flat_name(flat, attr)
-                if flat not in kernel_used_flat_names:
+                    argument_path = create_argument_path(argument_path, attr)
+                if argument_path not in kernel_used_argument_paths:
                     return
             from quadrants._lib import core as _qd_core  # pylint: disable=C0415
 
@@ -433,18 +430,14 @@ class FunctionDefTransformer:
         argument_type: Any,
         data: Any,
     ) -> None:
-        # Lets ``build_Name`` seed ``_qd_arg_chain`` for chains rooted at this param, so that a member read inside a
-        # ``@qd.func`` (``static_rigid_sim_config.para_level``) reaches the kernel's pruning set - without it the
-        # args-hasher never sees the value and configurations that differ only there collide in the fastcache key.
+        # Lets `build_Name` seed `_qd_arg_path` for chains rooted at this param, so that a member read inside a
+        # `@qd.func` (`static_rigid_sim_config.para_level`) reaches the kernel's pruning set - without it the args-
+        # hasher never sees the value and configurations that differ only there collide in the fastcache key.
         ctx.fn_param_names.add(argument_name)
         if isinstance(argument_type, DeferredMemberType):
             # Preserve an existing deferred error's member path; otherwise attach the function parameter's name.
             # Store the error under the function parameter's name; raise only if compilation accesses that parameter.
-            binding = (
-                data
-                if isinstance(data, DeferredMemberError)
-                else argument_type.bind(dotted_argument_path_from_flat_name(argument_name))
-            )
+            binding = data if isinstance(data, DeferredMemberError) else argument_type.bind(argument_name)
             ctx.create_variable(argument_name, binding)
             return None
 

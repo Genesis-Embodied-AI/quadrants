@@ -80,12 +80,12 @@ def freeze_data_oriented_attributes_from_used_paths(
 ) -> None:
     """Restore attribute guards on a disk-cache hit, which skips kernel body compilation."""
     py_args_by_name = {arg_meta.name: py_arg for arg_meta, py_arg in zip(arg_metas, py_args)}
-    for flat_path in used_paths:
-        parts = flat_path.split("__qd_")
-        if len(parts) < 3 or parts[1] not in py_args_by_name:
+    for argument_path in used_paths:
+        parts = argument_path.split(".")
+        if len(parts) < 2 or parts[0] not in py_args_by_name:
             continue
-        parent = py_args_by_name[parts[1]]
-        for name in parts[2:]:
+        parent = py_args_by_name[parts[0]]
+        for name in parts[1:]:
             if not (is_data_oriented(parent) or is_dataclass_instance(parent)):
                 break
             if is_data_oriented(parent):
