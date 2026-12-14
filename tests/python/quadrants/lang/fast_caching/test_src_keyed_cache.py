@@ -980,6 +980,7 @@ def src_keyed_cache_freezes_used_data_oriented_attributes_child(args: FrozenData
     assert read(sim, args.use_local_alias) == 3
     assert read._primal.src_keyed_cache_observations.cache_loaded == args.expect_hit
     sim.config.unused = 7
+    assert sim.config.unused == 7
     for parent, name in ((sim, "config"), (sim.config, "value")):
         with pytest.raises(qd.QuadrantsRuntimeTypeError, match=f"{name} is frozen"):
             setattr(parent, name, None)
@@ -987,7 +988,9 @@ def src_keyed_cache_freezes_used_data_oriented_attributes_child(args: FrozenData
 
 @pytest.mark.parametrize("use_local_alias", [False, True])
 def test_src_keyed_cache_freezes_used_data_oriented_attributes(tmp_path: pathlib.Path, use_local_alias: bool) -> None:
-    """Check that disk-loaded kernels protect attributes read through local aliases or inlined functions."""
+    """Check that compiled and disk-loaded kernels freeze attributes read through local aliases or inlined functions,
+    while unused attributes remain writable and retain their assigned values.
+    """
     for expect_hit in (False, True):
         run_in_fresh_process(
             src_keyed_cache_freezes_used_data_oriented_attributes_child,
