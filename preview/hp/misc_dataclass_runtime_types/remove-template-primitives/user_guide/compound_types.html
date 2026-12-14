@@ -816,6 +816,7 @@ my_struct.b[37] 5
 <section id="scalar-attributes">
 <h4>Scalar attributes<a class="headerlink" href="#scalar-attributes" title="Link to this heading">#</a></h4>
 <p>Scalar attributes on a data-oriented object are compile-time constants. Keep their values fixed after the first kernel call. For numeric values that must change between calls, use an array member or pass them as separate scalar kernel arguments.</p>
+<!-- FIXME: Changing a number stored on a data-oriented object after its first kernel call can leave the kernel using the old value. Make subsequent calls use the new value, or raise an error when it changes. -->
 <p>Dataclass fields follow the same rules as dataclasses passed directly to a kernel. Access dataclasses inside data-oriented arguments through stored attributes, such as <code class="docutils literal notranslate"><span class="pre">data_oriented_obj.state</span></code>, rather than through properties, method calls, or indexing.</p>
 </section>
 </section>
