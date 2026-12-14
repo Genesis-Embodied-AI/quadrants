@@ -488,7 +488,9 @@ def test_constant_enum_accepts_declared_alias() -> None:
 
 @test_utils.test(arch=qd.cpu)
 def test_constant_arguments_reuse_cache_keyed_by_argument_id_tuple(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Check that repeated calls with the same frozen dataclass containing a scalar constant reuse the argument-ID cache."""
+    """Check that repeated calls with the same frozen dataclass containing a scalar constant reuse the argument-ID
+    cache.
+    """
 
     @dataclass(frozen=True)
     class Config:
