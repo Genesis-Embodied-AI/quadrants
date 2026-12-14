@@ -85,7 +85,6 @@ class KernelSpecializationMapper:
 
     def _build_argument_mem_spec_sigs(
         self,
-        raise_on_templated_floats: bool,
         py_args: tuple[Any, ...],
         final_value_mem_spec_sig_by_value_id: FinalValueMemorySpecializationSignatureCache | None = None,
     ) -> MemSpecSig:
@@ -99,7 +98,6 @@ class KernelSpecializationMapper:
                     and kernel_arg.optional
                     and type(kernel_arg.annotation) is ndarray_type.NdarrayType
                     else _build_argument_mem_spec_sig(
-                        raise_on_templated_floats,
                         py_arg,
                         kernel_arg.annotation,
                         kernel_arg.name,
@@ -112,7 +110,6 @@ class KernelSpecializationMapper:
 
     def build_kernel_mem_spec_sig(
         self,
-        raise_on_templated_floats: bool,
         args: tuple[Any, ...],
         final_value_mem_spec_sig_by_value_id: FinalValueMemorySpecializationSignatureCache | None = None,
         kernel: "Kernel | None" = None,
@@ -198,7 +195,6 @@ class KernelSpecializationMapper:
 
         nested_signatures, outer_dataclass_schemas_in_data_oriented_args, has_deferred_errors = (
             build_nested_dataclass_mem_spec_sigs(
-                raise_on_templated_floats,
                 args,
                 arg_metas,
                 runtime_template_slot_locations,
@@ -224,7 +220,7 @@ class KernelSpecializationMapper:
             outer_dataclass_schemas_in_data_oriented_args,
         )
         specialization_signature = (
-            self._build_argument_mem_spec_sigs(raise_on_templated_floats, args, final_value_mem_spec_sig_by_value_id)
+            self._build_argument_mem_spec_sigs(args, final_value_mem_spec_sig_by_value_id)
             + (cached_get_container_alias_key(args),)
             + nested_signatures
         )

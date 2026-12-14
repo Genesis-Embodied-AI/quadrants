@@ -73,7 +73,6 @@ class KernelLaunchContext:
 
     runtime_arg_metas: list["ArgMetadata"] = field(default_factory=list)
     runtime_template_slot_locations: list[int] = field(default_factory=list)
-    raise_on_templated_floats: bool = False
     outer_dataclass_schemas_in_data_oriented_args: "OuterDataclassSchemasInDataOrientedArgs" = ()
     has_deferred_errors: bool = False
     l1_key: str | None = None

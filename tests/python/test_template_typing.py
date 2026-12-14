@@ -28,87 +28,44 @@ def test_template_no_braces():
     assert a[()] == 5 + 2
 
 
-@pytest.mark.parametrize("raise_on_templated_floats", [False, True])
 @test_utils.test()
-def test_template_raise_on_floats(raise_on_templated_floats: bool) -> None:
-    arch = getattr(qd, qd.cfg.arch.name)
-    qd.init(arch=arch, raise_on_templated_floats=raise_on_templated_floats)
+def test_template_float_arguments() -> None:
+    """Check that float template arguments select kernels that return their values."""
 
     @qd.kernel
-    def k1(a: qd.Template) -> None:
-        print(a)
+    def read(value: qd.Template) -> qd.f32:
+        return value
 
-    k1(123)
-    if raise_on_templated_floats:
-        with pytest.raises(ValueError):
-            k1(1.23)
-    else:
-        k1(1.23)
+    for value in (1.25, 2.5, 1.25):
+        assert read(value) == value
 
 
-@pytest.mark.parametrize("raise_on_templated_floats", [False, True])
 @test_utils.test()
-def test_template_raise_on_data_oriented_floats(raise_on_templated_floats: bool) -> None:
-    arch = getattr(qd, qd.cfg.arch.name)
-    qd.init(arch=arch, raise_on_templated_floats=raise_on_templated_floats)
+def test_template_data_oriented_float_members() -> None:
+    """Check that a kernel can read a float member of a data-oriented argument."""
 
     @qd.data_oriented
-    class DataOrientedWithoutFloat:
-        def __init__(self) -> None:
-            self.an_int = 123
-            self.a_bool = True
-            self.scratch = qd.ndarray(qd.i32, shape=(1,))
-
-    @qd.data_oriented
-    class DataOrientedWithFloat:
-        def __init__(self) -> None:
-            self.an_int = 123
-            self.a_float = 1.23
-            self.scratch = qd.ndarray(qd.i32, shape=(1,))
-
-    # The kernels have to actually read the primitive members: pruning keeps unread members out of the hash, so the
-    # raise-on-templated-floats guard never sees ``a.a_float`` unless it is read.
-    @qd.kernel(fastcache=True)
-    def k1f(a: qd.Template) -> None:
-        a.scratch[0] = qd.cast(a.a_float, qd.i32)
+    class DataOriented:
+        def __init__(self, value: float) -> None:
+            self.value = value
 
     @qd.kernel(fastcache=True)
-    def k1i(a: qd.Template) -> None:
-        a.scratch[0] = a.an_int
+    def read(data: qd.Template) -> qd.f32:
+        return data.value
 
-    my_do1 = DataOrientedWithoutFloat()
-    k1i(my_do1)
-    my_do2 = DataOrientedWithFloat()
-    if raise_on_templated_floats:
-        with pytest.raises(ValueError):
-            k1f(my_do2)
-    else:
-        k1f(my_do2)
+    assert read(DataOriented(1.25)) == 1.25
 
 
-@pytest.mark.parametrize("raise_on_templated_floats", [False, True])
 @test_utils.test()
-def test_template_raise_on_global_floats(raise_on_templated_floats: bool) -> None:
-    arch = getattr(qd, qd.cfg.arch.name)
-    qd.init(arch=arch, raise_on_templated_floats=raise_on_templated_floats)
+def test_captured_float_constants() -> None:
+    """Check that a kernel can read a captured Python float."""
+    value = 1.25
 
-    c = 123
-    d = 1.23
+    @qd.kernel
+    def read() -> qd.f32:
+        return value
 
-    @qd.kernel()
-    def k1c() -> None:
-        print(c)
-
-    @qd.kernel()
-    def k1d() -> None:
-        print(d)
-
-    k1c()
-    if raise_on_templated_floats:
-        with pytest.raises(qd.QuadrantsCompilationError):
-            k1d()
-    else:
-        k1d()
+    assert read() == value
 
 
 @test_utils.test()

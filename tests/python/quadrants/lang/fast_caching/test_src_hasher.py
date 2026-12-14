@@ -217,7 +217,7 @@ def test_src_hasher_store_validate_round_trips_schema_v3_metadata(
     fileinfos = [info]
     # L2 key (source+config, then the args-narrow tail) - the layer ``store`` / ``load`` operate on.
     l1_key = src_hasher.make_source_config_key(info)
-    pruned_args_disk_spec_sig = src_hasher.build_pruned_args_disk_spec_sig(False, info, [], [], None)
+    pruned_args_disk_spec_sig = src_hasher.build_pruned_args_disk_spec_sig(info, [], [], None)
     assert pruned_args_disk_spec_sig is not None
     fast_cache_key = src_hasher.make_full_cache_key(l1_key, pruned_args_disk_spec_sig)
     assert fast_cache_key is not None
@@ -270,7 +270,7 @@ def test_src_hasher_intenum_qualname_round_trip(
     info, _src = _wrap_inspect.get_source_info_and_src(mod.f1.fn)
     # L2 key (source+config, then the args-narrow tail) - the layer ``store`` / ``load`` operate on.
     l1_key = src_hasher.make_source_config_key(info)
-    pruned_args_disk_spec_sig = src_hasher.build_pruned_args_disk_spec_sig(False, info, [], [], None)
+    pruned_args_disk_spec_sig = src_hasher.build_pruned_args_disk_spec_sig(info, [], [], None)
     assert pruned_args_disk_spec_sig is not None
     fast_cache_key = src_hasher.make_full_cache_key(l1_key, pruned_args_disk_spec_sig)
     assert fast_cache_key is not None

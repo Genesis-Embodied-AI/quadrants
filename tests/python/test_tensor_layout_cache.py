@@ -192,8 +192,8 @@ def test_fastcache_layout_distinct_keys():
     a_layout = qd.ndarray(qd.f32, shape=(3, 4))
     a_layout._qd_layout = (1, 0)
 
-    key_plain = build_argument_disk_spec_sig(False, ("x",), a_plain, None)
-    key_layout = build_argument_disk_spec_sig(False, ("x",), a_layout, None)
+    key_plain = build_argument_disk_spec_sig(("x",), a_plain, None)
+    key_layout = build_argument_disk_spec_sig(("x",), a_layout, None)
 
     assert key_plain is not None
     assert key_layout is not None
@@ -210,8 +210,8 @@ def test_fastcache_vector_ndarray_layout_distinct():
     v_layout = qd.Vector.ndarray(3, qd.f32, shape=(4,))
     v_layout._qd_layout = (0,)
 
-    key_plain = build_argument_disk_spec_sig(False, ("x",), v_plain, None)
-    key_layout = build_argument_disk_spec_sig(False, ("x",), v_layout, None)
+    key_plain = build_argument_disk_spec_sig(("x",), v_plain, None)
+    key_layout = build_argument_disk_spec_sig(("x",), v_layout, None)
 
     assert key_plain is not None
     assert key_layout is not None
@@ -227,8 +227,8 @@ def test_fastcache_matrix_ndarray_layout_distinct():
     m_layout = qd.Matrix.ndarray(2, 2, qd.f32, shape=(4,))
     m_layout._qd_layout = (0,)
 
-    key_plain = build_argument_disk_spec_sig(False, ("x",), m_plain, None)
-    key_layout = build_argument_disk_spec_sig(False, ("x",), m_layout, None)
+    key_plain = build_argument_disk_spec_sig(("x",), m_plain, None)
+    key_layout = build_argument_disk_spec_sig(("x",), m_layout, None)
 
     assert key_plain is not None
     assert key_layout is not None

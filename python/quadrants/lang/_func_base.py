@@ -419,8 +419,6 @@ class FuncBase:
                 py_args=py_args,
             )
 
-        raise_on_templated_floats = impl.current_cfg().raise_on_templated_floats
-
         ctx = FuncCompilePassContext(
             kernel_compile_context=kernel_compile_context,  # type: ignore[arg-type]
             runtime_template_slot_locations=runtime_template_slot_locations,
@@ -439,7 +437,6 @@ class FuncBase:
             ast_builder=ast_builder,
             is_real_function=is_real_function,
             autodiff_mode=autodiff_mode,
-            raise_on_templated_floats=raise_on_templated_floats,
         )
         if not is_kernel:
             # Seed the func context with the caller's `loop_depth` so a non-static `range(...)` inside the func body
