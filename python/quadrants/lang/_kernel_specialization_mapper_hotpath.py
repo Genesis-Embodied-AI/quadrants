@@ -41,19 +41,17 @@ from quadrants._tensor import (
 )
 from quadrants._tensor_wrapper import _TENSOR_WRAPPER_TYPES
 from quadrants._tensor_wrapper import Tensor as _TensorClass
-from quadrants.lang._final.final_constant_values import (
-    cached_get_final_value_mem_spec_sig,
-)
-from quadrants.lang._final.final_dataclass_fields import (
-    final_field_names,
+from quadrants.lang._constants.constant_values import (
+    cached_get_constant_value_mem_spec_sig,
 )
 from quadrants.lang._name_utils import create_flat_name
 from quadrants.lang._ndarray import Ndarray
 from quadrants.lang._runtime_typing.types import (
+    ConstantValueMemorySpecializationSignatureCache,
     DeferredMemberType,
-    FinalValueMemorySpecializationSignatureCache,
     RuntimeDataclassMemorySpecializationSignature,
     RuntimeDataclassSchema,
+    is_constant_member_type,
 )
 from quadrants.lang.any_array import AnyArray
 from quadrants.lang.buffer_view import BufferView as BufferViewInstance
@@ -228,7 +226,7 @@ def _build_argument_mem_spec_sig(
     arg: Any,
     annotation: AnnotationType,
     arg_name: str,
-    final_value_mem_spec_sig_by_value_id: FinalValueMemorySpecializationSignatureCache | None = None,
+    constant_value_mem_spec_sig_by_value_id: ConstantValueMemorySpecializationSignatureCache | None = None,
 ) -> Any:
     # ``qd.Tensor`` wrappers passed as struct fields. Top-level kernel-arg unwrap in ``Kernel.__call__`` covers direct
     # args, but the dataclass-field recursion at the bottom of this function walks struct attributes via raw
@@ -412,7 +410,7 @@ def _build_argument_mem_spec_sig(
         # truly frozen by specifying 'unsafe_hash=True'. If a user is doing this on purpose, it makes sense to honor it.
         is_runtime_schema = hasattr(annotation, "_qd_underlying_dataclass")
         is_frozen = annotation.__hash__ is not None
-        # Strict mode must inspect Final floats even if a permissive call cached this signature.
+        # Strict mode must inspect constant floats even if a permissive call cached this signature.
         #
         # Keyed by `id(annotation)` so a subclass extracted against different ancestor annotations caches a separate
         # mem_spec_sig per view; the stored annotation is identity-checked on read, so a metaclass-equal ancestor or a
@@ -426,57 +424,34 @@ def _build_argument_mem_spec_sig(
                 cached_mem_spec_sig_entry = None
             if cached_mem_spec_sig_entry is not None and cached_mem_spec_sig_entry[0] is annotation:
                 return cached_mem_spec_sig_entry[1]
-        # ``Final[T]`` fields drive the mem_spec_sig by *value*; other fields keep the recursive
-        # ``_build_argument_mem_spec_sig``. PERF: with no Final fields (the common case) we take the original
-        # comprehension verbatim.
-        final_names = final_field_names(annotation)
-        if final_names:
-            member_mem_spec_sigs = []
-            for field in dataclass_fields.values():
-                if field._field_type is not _FIELD:
-                    continue
-                field_value = getattr(arg, field.name)
-                if field.name in final_names:
-                    # A floating-point Final value drives specialisation, so honour ``raise_on_templated_floats`` like a
-                    # ``qd.template()`` float. The ``isinstance`` runs only in strict mode; ``bool`` is not a ``float``.
-                    if raise_on_templated_floats and (
-                        type(field_value) is float or isinstance(field_value, (float, np.floating))
-                    ):
-                        raise ValueError(
-                            f"Floats not allowed as templated types: {annotation.__name__}.{field.name} is "
-                            f"a floating-point ``Final`` value baked into the compiled kernel, and each distinct "
-                            f"value compiles a separate kernel. Drop the ``Final`` to make it an ordinary runtime "
-                            f"field, or unset ``raise_on_templated_floats``."
-                        )
-                    # Memory signatures distinguish enum classes by object identity.
-                    member_mem_spec_sigs.append(
-                        cached_get_final_value_mem_spec_sig(field_value, final_value_mem_spec_sig_by_value_id)
+        member_mem_spec_sigs = []
+        for field in dataclass_fields.values():
+            if field._field_type is not _FIELD:
+                continue
+
+            field_value = getattr(arg, field.name)
+            if is_constant_member_type(field.type):
+                if raise_on_templated_floats and isinstance(field_value, (float, np.floating)):
+                    raise ValueError(
+                        f"Floats not allowed as templated types: {annotation.__name__}.{field.name} is a "
+                        "compile-time constant. Use an array member for runtime values, or unset "
+                        "raise_on_templated_floats."
                     )
-                else:
-                    member_mem_spec_sigs.append(
-                        _build_argument_mem_spec_sig(
-                            raise_on_templated_floats,
-                            field_value,
-                            field.type,
-                            create_flat_name(arg_name, field.name),
-                            final_value_mem_spec_sig_by_value_id,
-                        )
-                    )
-            mem_spec_sig = tuple(member_mem_spec_sigs)
-        else:
-            mem_spec_sig = tuple(
-                [
+
+                member_mem_spec_sigs.append(
+                    cached_get_constant_value_mem_spec_sig(field_value, constant_value_mem_spec_sig_by_value_id)
+                )
+            else:
+                member_mem_spec_sigs.append(
                     _build_argument_mem_spec_sig(
                         raise_on_templated_floats,
-                        getattr(arg, field.name),
+                        field_value,
                         field.type,
                         create_flat_name(arg_name, field.name),
-                        final_value_mem_spec_sig_by_value_id,
+                        constant_value_mem_spec_sig_by_value_id,
                     )
-                    for field in dataclass_fields.values()
-                    if field._field_type is _FIELD
-                ]
-            )
+                )
+        mem_spec_sig = tuple(member_mem_spec_sigs)
         if is_runtime_schema:
             mem_spec_sig = RuntimeDataclassMemorySpecializationSignature(
                 mem_spec_sig, cast(type[RuntimeDataclassSchema], annotation)

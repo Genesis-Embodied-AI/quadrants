@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING, Any, List, Literal, NamedTuple
 
 from quadrants._lib import core as _qd_core
 from quadrants._lib.core.quadrants_python import ASTBuilder
-from quadrants.lang import impl
+from quadrants.lang import expr, impl
 from quadrants.lang._ndrange import ndrange
 from quadrants.lang.ast.symbol_resolver import ASTResolver
 from quadrants.lang.exception import (
@@ -20,6 +20,7 @@ from quadrants.lang.exception import (
     handle_exception_from_cpp,
 )
 from quadrants.lang.util import is_dataclass_instance
+from quadrants.types import primitive_types
 
 if TYPE_CHECKING:
     from .._fast_caching.args_hasher import OuterDataclassSchemasInDataOrientedArgs
@@ -562,10 +563,18 @@ def resolve_bound_member(func_ctx: FuncCompilePassContext, parent: Any, node: as
     if binding.reject_in_static_scope and func_ctx.is_in_static_scope():
         raise QuadrantsSyntaxError(
             f"{ast.unparse(node)!r} is a runtime kernel argument and cannot be used inside qd.static(). "
-            "Use Final for dataclass constants, or template_primitives=True for data-oriented scalars."
+            "Use template_primitives=True for data-oriented scalars."
         )
     pruning = func_ctx.kernel_compile_context.pruning
     if not pruning.enforcing:
         # The kernel declares this input even when a @qd.func reads it.
         pruning.mark_used(pruning.KERNEL_FUNC_ID, binding.name)
+    if (
+        is_dataclass_instance(parent)
+        and id(binding.annotation) in primitive_types.type_ids
+        and not func_ctx.is_in_static_scope()
+    ):
+        # Preserve the inferred numeric width when compiling a constant dataclass member.
+        return expr.Expr(binding.member_access_result, dtype=binding.annotation)
+
     return binding.member_access_result

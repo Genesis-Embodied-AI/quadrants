@@ -1,9 +1,9 @@
-"""Reject Final enum members whose observable state or behavior cannot be captured by their keys."""
+"""Reject Constant enum members whose observable state or behavior cannot be captured by their keys."""
 
 import enum
 from typing import Any
 
-from quadrants.lang._final.final_class_identity import (
+from quadrants.lang._constants.class_identity import (
     _CLASS_METADATA_ATTRS,
     _is_supported_builtin_scalar_type,
     _observable_metaclass_attr,
@@ -25,12 +25,14 @@ def _enum_member_state_attr(value: Any) -> "str | None":
         for k in d:
             if k not in _ENUM_INTERNAL_MEMBER_ATTRS:
                 return k
+
     for klass in type(value).__mro__:
         for slot in _slot_names(klass):
             if slot in _ENUM_INTERNAL_MEMBER_ATTRS:
                 continue
             if hasattr(value, slot):  # a declared-but-unset slot raises on access, so only *populated* slots count
                 return slot
+
     return None
 
 
@@ -41,7 +43,7 @@ _FRAMEWORK_ENUM_CLASSES = frozenset(
     if isinstance(c, type)
 )
 
-# Library enum metaclasses (``EnumMeta`` / >=3.11 ``EnumType``); only user subclasses below them are inspected.
+# Library enum metaclasses (`EnumMeta` / >=3.11 `EnumType`); only user subclasses below them are inspected.
 _FRAMEWORK_ENUM_METACLASSES = frozenset(
     c for c in (type, object, getattr(enum, "EnumMeta", None), getattr(enum, "EnumType", None)) if isinstance(c, type)
 )
@@ -122,6 +124,7 @@ def _dunder_copied_from_base(klass: type, name: str, value: Any) -> bool:
     for base in klass.__mro__[1:]:
         if base.__dict__.get(name, _MISSING) is value:
             return True
+
     return False
 
 
@@ -143,7 +146,7 @@ def _enum_probe_classes() -> "list[type]":
         A = 1
         B = 2
 
-    class _DMI(int, enum.Enum):  # a hand-written ``IntEnum`` (direct ``int`` mix-in)
+    class _DMI(int, enum.Enum):  # a hand-written `IntEnum` (direct `int` mix-in)
         A = 1
         B = 2
 
@@ -156,7 +159,7 @@ def _enum_probe_classes() -> "list[type]":
             B = 2
 
         probes.append(_F)
-    _str_enum_base = getattr(enum, "StrEnum", None)  # 3.11+; ``getattr`` (not ``enum.StrEnum``) keeps pylint happy
+    _str_enum_base = getattr(enum, "StrEnum", None)  # 3.11+; `getattr` (not `enum.StrEnum`) keeps pylint happy
     if _str_enum_base is not None:
 
         class _SE(_str_enum_base):
@@ -165,7 +168,7 @@ def _enum_probe_classes() -> "list[type]":
 
         probes.append(_SE)
 
-        class _DMS(str, enum.Enum):  # a hand-written ``StrEnum`` (direct ``str`` mix-in)
+        class _DMS(str, enum.Enum):  # a hand-written `StrEnum` (direct `str` mix-in)
             A = "a"
             B = "b"
 
@@ -183,6 +186,7 @@ def _dict_entry_is_inherited_default(klass: type, name: str, member: Any) -> boo
         base_member = vars(base).get(name, _MISSING)
         if base_member is not _MISSING:
             return getattr(base_member, "__func__", base_member) is target
+
     return False
 
 
@@ -196,6 +200,7 @@ def _enum_machinery_class_dict(cls: type) -> "dict[str, Any] | None":
         reference = mcls("_qd_enum_probe", cls.__bases__, namespace)  # pyright: ignore[reportArgumentType]
     except Exception:  # pylint: disable=broad-except  # any build failure -> conservative allowlist fallback
         return None
+
     return dict(vars(reference))
 
 
@@ -209,7 +214,7 @@ def _compute_enum_generated_class_attrs() -> "frozenset[str]":
         pass
 
     def _generated(probe: type) -> "set[str]":
-        # Keep enum-valued machinery sunders (``_boundary_``); exclude members/aliases (enum-valued, plain name).
+        # Keep enum-valued machinery sunders (`_boundary_`); exclude members/aliases (enum-valued, plain name).
         """Collect generated enum attributes, excluding ordinary members and aliases."""
         return {
             n for n, v in vars(probe).items() if not isinstance(v, enum.Enum) or (n.startswith("_") and n.endswith("_"))
@@ -242,7 +247,7 @@ def _compute_enum_reference_checked_attrs() -> "frozenset[str]":
     return frozenset(name for name, count in appears.items() if matches.get(name, 0) == count) - _CLASS_METADATA_ATTRS
 
 
-# Fallback allowlist (see ``_compute_enum_generated_class_attrs``); the primary path uses the per-class reference.
+# Fallback allowlist (see `_compute_enum_generated_class_attrs`); the primary path uses the per-class reference.
 _ENUM_GENERATED_CLASS_ATTRS = _compute_enum_generated_class_attrs()
 
 # Names fixed by the bases/mix-in, so an override is caught by comparing to a member-free reference.
@@ -256,9 +261,11 @@ def _generated_attr_is_user_override(klass: type, name: str, member: Any, refere
     """Check whether an enum attribute overrides its generated default."""
     if reference is None:
         return name in _ENUM_OVERRIDABLE_HOOK_NAMES and not _dict_entry_is_inherited_default(klass, name, member)
+
     default = reference.get(name, _MISSING)
     if default is _MISSING:
         return False
+
     return getattr(member, "__func__", member) is not getattr(default, "__func__", default)
 
 
@@ -280,11 +287,13 @@ def _observable_class_dict_attr(klass: type) -> "str | None":
         if isinstance(member, enum.Enum) and not is_sunder_dunder:
             if _is_official_enum_member(klass, name, member):
                 continue  # a machinery member/alias - keyed by member identity
-            return name  # a user-added enum-valued attribute (``Mode.X = Mode.A``), absent from the key
+            return name  # a user-added enum-valued attribute (`Mode.X = Mode.A`), absent from the key
+
         if name in _OBSERVABLE_DUNDERS:
             if _dunder_copied_from_base(klass, name, member):
                 continue  # base/data-type dunder copied by the machinery (>=3.11)
             return name  # a genuine user operator/behavior dunder override
+
         if is_sunder_dunder:
             if name in _CLASS_METADATA_ATTRS:
                 continue  # structural names (some absent from the programmatic reference); always exempt
@@ -293,11 +302,13 @@ def _observable_class_dict_attr(klass: type) -> "str | None":
             if reference is not None:
                 if name not in reference:
                     return name  # a user-added sunder/dunder the machinery does not generate for this shape
+
                 # Check hooks against their generated defaults.
                 if name in _ENUM_REFERENCE_CHECKED_ATTRS and _generated_attr_is_user_override(
                     klass, name, member, reference
                 ):
                     return name
+
                 # Member-derived bookkeeping is already represented by the member-map key.
                 # Direct mutation of private enum internals is unsupported.
                 continue
@@ -305,9 +316,12 @@ def _observable_class_dict_attr(klass: type) -> "str | None":
             if name in _ENUM_GENERATED_CLASS_ATTRS:
                 if _generated_attr_is_user_override(klass, name, member, None):
                     return name
+
                 continue
-            return name  # a user sunder/dunder hook (``_missing_`` / ``_repr_html_`` / ...)
+            return name  # a user sunder/dunder hook (`_missing_` / `_repr_html_` / ...)
+
         return name  # a user method / property / class var
+
     return None
 
 
@@ -320,13 +334,15 @@ def _enum_class_behavior_attr(enum_cls: type) -> "str | None":
         attr = _observable_class_dict_attr(klass)
         if attr is not None:
             return attr
-    enum_metacls: type = type(enum_cls)  # ``: type`` keeps ``__mro__`` an instance read
+
+    enum_metacls: type = type(enum_cls)  # `: type` keeps `__mro__` an instance read
     for mcls in enum_metacls.__mro__:
         if mcls in _FRAMEWORK_ENUM_METACLASSES:
             continue
         attr = _observable_metaclass_attr(mcls)
         if attr is not None:
             return attr
+
     return None
 
 
@@ -343,19 +359,20 @@ def _reject_stateful_enum_member(value: Any) -> None:
         if extra is not None:
             member_name = getattr(member, "name", None) or "<value>"
             raise TypeError(
-                f"A ``Final`` field received a member of {cls.__module__}.{cls.__qualname__}: ``{member_name}`` "
-                f"has user-defined per-member state (e.g. attribute {extra!r}). A ``Final`` value is baked as a "
+                f"A constant field received a member of {cls.__module__}.{cls.__qualname__}: `{member_name}` "
+                f"has user-defined per-member state (e.g. attribute {extra!r}). A constant value is baked as a "
                 f"compile-time literal keyed by member identity, so per-member state a kernel could read (e.g. "
-                f"``cfg.mode.unit``) would not select a distinct specialization. Use a plain ``enum`` (state-free "
-                f"members), or bake the needed value as a separate ``Final`` field."
+                f"`cfg.mode.unit`) would not select a distinct specialization. Use a plain `enum` (state-free "
+                f"members), or bake the needed value as a separate constant field."
             )
+
     behavior = _enum_class_behavior_attr(cls)
     if behavior is not None:
         raise TypeError(
-            f"A ``Final`` field received a member of {cls.__module__}.{cls.__qualname__}, an ``enum`` class that "
-            f"defines observable class-level behavior (e.g. attribute {behavior!r}). ``module``/``qualname`` does "
+            f"A constant field received a member of {cls.__module__}.{cls.__qualname__}, an `enum` class that "
+            f"defines observable class-level behavior (e.g. attribute {behavior!r}). `module`/`qualname` does "
             f"not uniquely identify a dynamically created class, so two same-named enum classes (e.g. from a "
-            f"factory) whose ``{behavior}`` a kernel could read (``cfg.mode.{behavior}``) would select the same "
-            f"specialization. Use a plain ``enum`` (no user methods/properties/class vars), or bake the needed "
-            f"value as a separate ``Final`` field."
+            f"factory) whose `{behavior}` a kernel could read (`cfg.mode.{behavior}`) would select the same "
+            f"specialization. Use a plain `enum` (no user methods/properties/class vars), or bake the needed "
+            f"value as a separate constant field."
         )

@@ -110,8 +110,8 @@ def test_dataclass_scalar_static_constants(in_data_oriented: bool) -> None:
 
 @pytest.mark.parametrize("in_data_oriented", [False, True])
 @test_utils.test(arch=qd.cpu)
-def test_dataclass_runtime_scalar_rejects_static(in_data_oriented: bool) -> None:
-    """A runtime dataclass scalar cannot control a static expression."""
+def test_dataclass_scalar_supports_static(in_data_oriented: bool) -> None:
+    """Check that scalar constants work in qd.static, directly and beneath a data-oriented argument."""
 
     @dataclass(frozen=True)
     class State:
@@ -131,8 +131,7 @@ def test_dataclass_runtime_scalar_rejects_static(in_data_oriented: bool) -> None
         return qd.static(arg.value)
 
     state = State(3)
-    with pytest.raises(qd.QuadrantsSyntaxError, match=r"qd\.static"):
-        read(DataOriented(state) if in_data_oriented else state)
+    assert read(DataOriented(state) if in_data_oriented else state) == 3
 
 
 @test_utils.test(arch=qd.cpu)

@@ -6,8 +6,9 @@ without modifying the user's class or its annotations.
 """
 
 import dataclasses
+import enum
 from dataclasses import _FIELD  # type: ignore[reportAttributeAccessIssue]
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 import numpy as np
 
@@ -15,21 +16,22 @@ from quadrants import _warnings
 from quadrants._lib.core.quadrants_python import DataTypeCxx
 from quadrants._tensor_wrapper import _TENSOR_WRAPPER_TYPES, Tensor
 from quadrants.lang import impl
-from quadrants.lang._final.final_annotation import dataclass_field_is_final
-from quadrants.lang._final.final_dataclass_fields import (
-    validate_final_field_and_cache_mem_spec_sig,
+from quadrants.lang._constants.constant_values import (
+    cached_get_constant_value_mem_spec_sig,
 )
 from quadrants.lang._ndarray import Ndarray
 from quadrants.lang._runtime_typing.deferred_errors import (
     create_deferred_member_type_for_invalid_dataclass_member,
 )
 from quadrants.lang._runtime_typing.types import (
+    CompileTimeConstant,
+    ConstantValueMemorySpecializationSignatureCache,
     DataclassInstance,
     DeferredMemberType,
-    FinalValueMemorySpecializationSignatureCache,
     InferredMemberType,
     RuntimeDataclassSchema,
     create_dataclass_schema,
+    is_constant_member_type,
     is_frozen_dataclass,
     is_runtime_dataclass_schema,
 )
@@ -44,19 +46,15 @@ from quadrants.lang.util import is_data_oriented, to_quadrants_type
 from quadrants.types import buffer_view_type, ndarray_type, primitive_types
 from quadrants.types.annotations import RuntimeTyped
 
-if TYPE_CHECKING:
-    from typing import _SpecialForm
-
-
 # Schema lookup uses three cache layers:
 # - Dataclass instance -> schema.
-# - Dataclass type -> field names and Final flags.
+# - Dataclass type -> field names.
 # - Dataclass type and inferred member types -> schema.
 #
 # Arriving instance -> check for cycles -> look up instance schema
 #   Hit  -> return schema
-#   Miss -> reject non-frozen instances -> look up field names and Final flags
-#        -> infer member types and validate Final values
+#   Miss -> reject non-frozen instances -> look up field names
+#        -> infer member types and validate constant values
 #        -> reuse or create schema by dataclass type and member types
 #        -> cache schema for this instance -> return schema
 #
@@ -69,8 +67,8 @@ _schema_by_dataclass_instance: WeakIdentityCache[type[RuntimeDataclassSchema]] =
 _schema_by_dataclass_type_and_member_types: dict[
     tuple[int, tuple[tuple[str, int], ...]], type[RuntimeDataclassSchema]
 ] = {}
-# Source classes and ordered field names and Final flags.
-_field_names_and_finality_by_dataclass_type: dict[int, tuple[type, tuple[tuple[str, bool], ...]]] = {}
+# Source classes and ordered field names.
+_field_names_by_dataclass_type: dict[int, tuple[type, tuple[str, ...]]] = {}
 # Matrix/vector type descriptions, keyed by rows, columns, dimensionality, and scalar dtype.
 _matrix_types: dict[tuple[int, int, int, DataTypeCxx], MatrixType] = {}
 # Shared buffer-view type description; contains no instance data.
@@ -85,25 +83,17 @@ def _clear_schema_caches() -> None:
     """Discard inferred schemas and cached type descriptions when the runtime resets."""
     _schema_by_dataclass_instance.clear()
     _schema_by_dataclass_type_and_member_types.clear()
-    _field_names_and_finality_by_dataclass_type.clear()
+    _field_names_by_dataclass_type.clear()
     _matrix_types.clear()
 
 
-def _cached_get_field_names_and_finality(
-    dataclass_type: type[DataclassInstance],
-) -> tuple[tuple[str, bool], ...]:
-    """Return cached (field name, is_final) pairs."""
-    _, field_names_and_final = _field_names_and_finality_by_dataclass_type.get(id(dataclass_type), (None, None))
-    if field_names_and_final is None:
-        field_names_and_final = tuple(
-            (field.name, dataclass_field_is_final(dataclass_type, field.name, field.type))
-            for field in dataclasses.fields(dataclass_type)
-        )
-        _field_names_and_finality_by_dataclass_type[id(dataclass_type)] = (
-            dataclass_type,
-            field_names_and_final,
-        )
-    return field_names_and_final
+def _cached_get_field_names(dataclass_type: type[DataclassInstance]) -> tuple[str, ...]:
+    """Return the dataclass's cached field names in declaration order."""
+    _, field_names = _field_names_by_dataclass_type.get(id(dataclass_type), (None, None))
+    if field_names is None:
+        field_names = tuple(field.name for field in dataclasses.fields(dataclass_type))
+        _field_names_by_dataclass_type[id(dataclass_type)] = (dataclass_type, field_names)
+    return field_names
 
 
 def is_dataclass_annotation(annotation: Any) -> bool:
@@ -115,15 +105,15 @@ def infer_member_type(
     py_obj: Any,
     path: str,
     ancestor_ids: frozenset[int],
-    final_value_mem_spec_sig_by_value_id: FinalValueMemorySpecializationSignatureCache | None = None,
+    constant_value_mem_spec_sig_by_value_id: ConstantValueMemorySpecializationSignatureCache | None = None,
 ) -> InferredMemberType | DeferredMemberType:
     """Return the inferred member type, or a DeferredMemberType describing an unsupported value."""
     # FIXME: Generalize runtime type inference to all kernel arguments, not just dataclass members.
     if type(py_obj) in _TENSOR_WRAPPER_TYPES:
-        return infer_member_type(py_obj._unwrap(), path, ancestor_ids, final_value_mem_spec_sig_by_value_id)
+        return infer_member_type(py_obj._unwrap(), path, ancestor_ids, constant_value_mem_spec_sig_by_value_id)
 
     if hasattr(type(py_obj), "__dataclass_fields__"):
-        return cached_infer_dataclass_schema(py_obj, path, ancestor_ids, final_value_mem_spec_sig_by_value_id)
+        return cached_infer_dataclass_schema(py_obj, path, ancestor_ids, constant_value_mem_spec_sig_by_value_id)
 
     if is_data_oriented(py_obj):
         return create_deferred_member_type_for_invalid_dataclass_member(
@@ -152,8 +142,9 @@ def infer_member_type(
     if isinstance(py_obj, BufferView):
         return _buffer_annotation
 
-    # FIXME: Dataclass scalar members are frozen. Compile their values into the kernel instead of passing them as runtime
-    # kernel parameters.
+    if type(py_obj) is str or isinstance(py_obj, enum.Enum):
+        return CompileTimeConstant
+
     if isinstance(py_obj, (bool, np.bool_)):
         return primitive_types.u1
 
@@ -182,25 +173,22 @@ def infer_member_type(
 
 def _infer_dataclass_runtime_member_types(
     dataclass_instance: DataclassInstance,
-    field_names_and_final: tuple[tuple[str, bool], ...],
+    field_names: tuple[str, ...],
     path: str,
     ancestor_ids: frozenset[int],
-    final_value_mem_spec_sig_by_value_id: FinalValueMemorySpecializationSignatureCache | None,
-) -> tuple["list[InferredMemberType | DeferredMemberType | _SpecialForm]", bool]:
+    constant_value_mem_spec_sig_by_value_id: ConstantValueMemorySpecializationSignatureCache | None,
+) -> tuple["list[InferredMemberType | DeferredMemberType]", bool]:
     """Infer member types and return (member_types, has_deferred_error)."""
-    member_types: list[InferredMemberType | DeferredMemberType | _SpecialForm] = []
+    member_types: list[InferredMemberType | DeferredMemberType] = []
     has_deferred_error = False
-    for name, is_final in field_names_and_final:
+    for name in field_names:
         member = getattr(dataclass_instance, name)
-        if is_final:
-            member_type = validate_final_field_and_cache_mem_spec_sig(member, final_value_mem_spec_sig_by_value_id)
-        else:
-            member_type = infer_member_type(
-                member,
-                f"{path}.{name}",
-                ancestor_ids,
-                final_value_mem_spec_sig_by_value_id,
-            )
+        member_type = infer_member_type(member, f"{path}.{name}", ancestor_ids, constant_value_mem_spec_sig_by_value_id)
+        if is_constant_member_type(member_type):
+            try:
+                cached_get_constant_value_mem_spec_sig(member, constant_value_mem_spec_sig_by_value_id)
+            except TypeError as error:
+                member_type = create_deferred_member_type_for_invalid_dataclass_member(TypeError, str(error), member)
         if isinstance(member_type, DeferredMemberType):
             has_deferred_error = True
         elif is_runtime_dataclass_schema(member_type):
@@ -211,7 +199,7 @@ def _infer_dataclass_runtime_member_types(
 
 def _create_dataclass_field(
     name: str,
-    member_type: "InferredMemberType | DeferredMemberType | _SpecialForm",
+    member_type: "InferredMemberType | DeferredMemberType",
 ) -> dataclasses.Field[Any]:
     """Create a dataclass field with the given name and inferred type."""
     field = dataclasses.field()
@@ -238,7 +226,7 @@ def cached_infer_dataclass_schema(
     dataclass_instance: DataclassInstance,
     path: str,
     ancestor_ids: frozenset[int] = frozenset(),
-    final_value_mem_spec_sig_by_value_id: FinalValueMemorySpecializationSignatureCache | None = None,
+    constant_value_mem_spec_sig_by_value_id: ConstantValueMemorySpecializationSignatureCache | None = None,
 ) -> type[RuntimeDataclassSchema]:
     """Build or reuse a private schema class for a frozen dataclass instance.
 
@@ -263,23 +251,22 @@ def cached_infer_dataclass_schema(
             f"Dataclass {path!r} must use frozen=True or unsafe_hash=True to be used in a kernel."
         )
 
-    field_names_and_final = _cached_get_field_names_and_finality(dataclass_type)
+    field_names = _cached_get_field_names(dataclass_type)
     member_types, has_deferred_error = _infer_dataclass_runtime_member_types(
         dataclass_instance,
-        field_names_and_final,
+        field_names,
         path,
         ancestor_ids,
-        final_value_mem_spec_sig_by_value_id,
+        constant_value_mem_spec_sig_by_value_id,
     )
     dataclass_type_and_member_types = (
         id(dataclass_type),
-        tuple((name, id(member_type)) for (name, _), member_type in zip(field_names_and_final, member_types)),
+        tuple((name, id(member_type)) for name, member_type in zip(field_names, member_types)),
     )
     schema = _schema_by_dataclass_type_and_member_types.get(dataclass_type_and_member_types)
     if schema is None:
         fields = {
-            name: _create_dataclass_field(name, member_type)
-            for (name, _), member_type in zip(field_names_and_final, member_types)
+            name: _create_dataclass_field(name, member_type) for name, member_type in zip(field_names, member_types)
         }
         schema = create_dataclass_schema(dataclass_type, fields, has_deferred_error)
         _schema_by_dataclass_type_and_member_types[dataclass_type_and_member_types] = schema
@@ -290,7 +277,7 @@ def cached_infer_dataclass_schema(
 def infer_kernel_dataclass_arg_types(
     arg_metas: list[ArgMetadata],
     py_objs: tuple[Any, ...],
-    final_value_mem_spec_sig_by_value_id: FinalValueMemorySpecializationSignatureCache | None = None,
+    constant_value_mem_spec_sig_by_value_id: ConstantValueMemorySpecializationSignatureCache | None = None,
 ) -> list[ArgMetadata]:
     """Replace kernel dataclass parameter annotations with schemas inferred from their arriving values."""
     resolved_arg_metas = []
@@ -300,7 +287,7 @@ def infer_kernel_dataclass_arg_types(
                 cached_infer_dataclass_schema(
                     py_obj,
                     arg_meta.name,
-                    final_value_mem_spec_sig_by_value_id=final_value_mem_spec_sig_by_value_id,
+                    constant_value_mem_spec_sig_by_value_id=constant_value_mem_spec_sig_by_value_id,
                 ),
                 arg_meta.name,
                 arg_meta.default,
@@ -310,5 +297,6 @@ def infer_kernel_dataclass_arg_types(
             raise QuadrantsRuntimeTypeError(
                 f"Argument {arg_meta.name!r} requires a Python dataclass instance, got {type(py_obj).__name__}"
             )
+
         resolved_arg_metas.append(arg_meta)
     return resolved_arg_metas

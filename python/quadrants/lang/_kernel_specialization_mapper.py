@@ -8,7 +8,7 @@ from quadrants.lang._runtime_typing.specialization_signatures import (
     update_kernel_dataclass_metadata,
 )
 from quadrants.lang._runtime_typing.types import (
-    FinalValueMemorySpecializationSignatureCache,
+    ConstantValueMemorySpecializationSignatureCache,
 )
 from quadrants.lang.impl import Program
 from quadrants.lang.kernel_arguments import ArgMetadata
@@ -85,7 +85,7 @@ class KernelSpecializationMapper:
         self,
         raise_on_templated_floats: bool,
         py_args: tuple[Any, ...],
-        final_value_mem_spec_sig_by_value_id: FinalValueMemorySpecializationSignatureCache | None = None,
+        constant_value_mem_spec_sig_by_value_id: ConstantValueMemorySpecializationSignatureCache | None = None,
     ) -> MemSpecSig:
         """Build one specialization signature per direct argument, returning them as a tuple."""
         # Optional ndarray + None has a distinct signature; the ndarray branch otherwise reads .shape and raises.
@@ -101,7 +101,7 @@ class KernelSpecializationMapper:
                         py_arg,
                         kernel_arg.annotation,
                         kernel_arg.name,
-                        final_value_mem_spec_sig_by_value_id,
+                        constant_value_mem_spec_sig_by_value_id,
                     )
                 )
                 for py_arg, kernel_arg in zip(py_args, self.mapper_current_launch.runtime_arg_metas)
@@ -112,7 +112,7 @@ class KernelSpecializationMapper:
         self,
         raise_on_templated_floats: bool,
         args: tuple[Any, ...],
-        final_value_mem_spec_sig_by_value_id: FinalValueMemorySpecializationSignatureCache | None = None,
+        constant_value_mem_spec_sig_by_value_id: ConstantValueMemorySpecializationSignatureCache | None = None,
         kernel: "Kernel | None" = None,
     ) -> tuple[int, MemSpecSig]:
         """Find or assign a specialization for the whole kernel call.
@@ -183,7 +183,7 @@ class KernelSpecializationMapper:
         runtime_template_slot_locations = self._declared_template_slot_locations
         if self.is_kernel:
             assert kernel is not None
-            final_value_mem_spec_sig_by_value_id = update_kernel_dataclass_metadata(kernel, args)
+            constant_value_mem_spec_sig_by_value_id = update_kernel_dataclass_metadata(kernel, args)
             arg_metas = kernel._current_launch.runtime_arg_metas
             runtime_template_slot_locations = kernel._current_launch.runtime_template_slot_locations
 
@@ -193,7 +193,7 @@ class KernelSpecializationMapper:
                 args,
                 arg_metas,
                 runtime_template_slot_locations,
-                final_value_mem_spec_sig_by_value_id,
+                constant_value_mem_spec_sig_by_value_id,
             )
         )
         if self.is_kernel:
@@ -211,7 +211,7 @@ class KernelSpecializationMapper:
             outer_dataclass_schemas_in_data_oriented_args,
         )
         specialization_signature = (
-            self._build_argument_mem_spec_sigs(raise_on_templated_floats, args, final_value_mem_spec_sig_by_value_id)
+            self._build_argument_mem_spec_sigs(raise_on_templated_floats, args, constant_value_mem_spec_sig_by_value_id)
             + (cached_get_container_alias_key(args),)
             + nested_signatures
         )

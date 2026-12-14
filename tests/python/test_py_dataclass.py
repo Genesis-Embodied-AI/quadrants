@@ -2,7 +2,7 @@ import dataclasses
 import gc
 import os
 import warnings
-from dataclasses import dataclass, fields
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -1218,7 +1218,7 @@ def test_kernel_specialization_mapper_cache(use_slots, monkeypatch):
         for i, j in qd.ndrange(my_struct_2d.value.shape[0], my_struct_2d.value.shape[1]):
             my_struct_2d.value[i, j] += 1
 
-    num_fields = len(fields(MyStruct))
+    num_array_fields = 1
     value = qd.ndarray(qd.i32, shape=(1,))
     value.fill(0)
     placeholder = 0
@@ -1228,7 +1228,7 @@ def test_kernel_specialization_mapper_cache(use_slots, monkeypatch):
     my_struct_2d = MyStruct(value=value, placeholder=placeholder)
 
     my_kernel(my_struct_1d, my_struct_2d)
-    assert counter == 2 * num_fields
+    assert counter == 2 * num_array_fields
     assert my_struct_1d.value[0] == 1
     assert my_struct_2d.value[0, 0] == 1.0
     assert my_struct_2d.value[0, 1] == 1.0
@@ -1237,7 +1237,7 @@ def test_kernel_specialization_mapper_cache(use_slots, monkeypatch):
     my_kernel(my_struct_1d, my_struct_2d)
     if use_slots:
         # template mapper caching mechanism is disabled for dataclasses that enable slots
-        assert counter == 2 * num_fields
+        assert counter == 2 * num_array_fields
     else:
         assert counter == 0
     assert my_struct_1d.value[0] == 2
@@ -1283,7 +1283,7 @@ def test_print_used_parameters():
     assert u1[2] == 0
     kernel_args_count_by_type = k1._primal.launch_stats.kernel_args_count_by_type
     assert kernel_args_count_by_type[KernelBatchedArgType.QD_ARRAY] == 3
-    assert kernel_args_count_by_type[KernelBatchedArgType.INT] == 1
+    assert kernel_args_count_by_type[KernelBatchedArgType.INT] == 0
 
     u1[0] = 0
     u1[1] = 0
@@ -1297,7 +1297,7 @@ def test_print_used_parameters():
     assert u1[2] == 444
     kernel_args_count_by_type = k1._primal.launch_stats.kernel_args_count_by_type
     assert kernel_args_count_by_type[KernelBatchedArgType.QD_ARRAY] == 3
-    assert kernel_args_count_by_type[KernelBatchedArgType.INT] == 1
+    assert kernel_args_count_by_type[KernelBatchedArgType.INT] == 0
 
 
 @test_utils.test()
