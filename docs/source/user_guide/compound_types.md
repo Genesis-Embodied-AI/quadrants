@@ -370,7 +370,7 @@ Calls evaluated while compiling a kernel or its `@qd.func` helpers must not retu
 
 Scalar attributes on a data-oriented object are compile-time constants. Keep their values fixed after the first kernel call. For numeric values that must change between calls, use an array member or pass them as separate scalar kernel arguments.
 
-<!-- FIXME: Include scalar attribute values in data-oriented specialization signatures, or reject changes after first use. Changing a scalar on the same instance currently reuses the compiled kernel with its old value, unlike changing a direct scalar template argument. -->
+<!-- FIXME: Changing a number stored on a data-oriented object after its first kernel call can leave the kernel using the old value. Make subsequent calls use the new value, or raise an error when it changes. -->
 
 Dataclass fields follow the same rules as dataclasses passed directly to a kernel. Access dataclasses inside data-oriented arguments through stored attributes, such as `data_oriented_obj.state`, rather than through properties, method calls, or indexing.
 
