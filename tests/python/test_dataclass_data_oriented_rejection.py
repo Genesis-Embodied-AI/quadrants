@@ -29,7 +29,7 @@ def test_data_oriented_dataclass_member_rejected(via_func: bool) -> None:
         def __init__(self) -> None:
             self.count = 3
 
-    @dataclasses.dataclass
+    @dataclasses.dataclass(frozen=True)
     class State:
         inner: qd.Template
 

@@ -51,7 +51,7 @@ def test_data_oriented_with_dataclass_and_ndarray_sibling():
     """@qd.data_oriented holding both a direct ndarray AND a dataclass-with-ndarray sibling."""
     N = 4
 
-    @dataclasses.dataclass
+    @dataclasses.dataclass(frozen=True)
     class Inner:
         z: qd.types.ndarray(dtype=qd.i32, ndim=1)
 

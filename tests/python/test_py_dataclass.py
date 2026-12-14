@@ -48,7 +48,7 @@ def test_ndarray_struct_kwargs():
     d = qd.ndarray(qd.i32, shape=(223,))
     e = qd.ndarray(qd.i32, shape=(227,))
 
-    @dataclass
+    @dataclass(frozen=True)
     class MyStruct:
         a: qd.types.NDArray[qd.i32, 1]
         b: qd.types.NDArray[qd.i32, 1]
@@ -152,7 +152,7 @@ def test_ndarray_struct(qd_type: Any, qd_annotation: Any) -> None:
     d = qd_type(qd.i32, shape=(223,))
     e = qd_type(qd.i32, shape=(227,))
 
-    @dataclass
+    @dataclass(frozen=True)
     class MyStruct:
         a: qd_annotation[qd.i32, 1]
         b: qd_annotation[qd.i32, 2]
@@ -272,12 +272,12 @@ def test_ndarray_struct_diverse_params():
 
     field1 = qd.field(qd.i32, shape=(300,))
 
-    @dataclass
+    @dataclass(frozen=True)
     class MyStructAB:
         a: qd.types.NDArray[qd.i32, 1]
         b: qd.types.NDArray[qd.i32, 1]
 
-    @dataclass
+    @dataclass(frozen=True)
     class MyStructC:
         c: qd.types.NDArray[qd.i32, 1]
 
@@ -396,14 +396,14 @@ def test_ndarray_struct_primitives(qd_type: Any, qd_annotation: Any) -> None:
     z_param = qd_type(qd.i32, shape=(223,))
     bar_param = qd_type(qd.i32, shape=(227,))
 
-    @dataclass
+    @dataclass(frozen=True)
     class MyStructAB:
         p3: qd.i32
         a: qd_annotation[qd.i32, 1]
         p1: qd.i32
         p2: qd.i32
 
-    @dataclass
+    @dataclass(frozen=True)
     class MyStructC:
         c: qd_annotation[qd.i32, 1]
 
@@ -432,18 +432,18 @@ def test_ndarray_struct_nested_ndarray():
     e = qd.ndarray(qd.i32, shape=(251,))
     f = qd.ndarray(qd.i32, shape=(251,))
 
-    @dataclass
+    @dataclass(frozen=True)
     class MyStructEF:
         e: qd.types.NDArray[qd.i32, 1]
         f: qd.types.NDArray[qd.i32, 1]
 
-    @dataclass
+    @dataclass(frozen=True)
     class MyStructCD:
         c: qd.types.NDArray[qd.i32, 1]
         d: qd.types.NDArray[qd.i32, 1]
         struct_ef: MyStructEF
 
-    @dataclass
+    @dataclass(frozen=True)
     class MyStructAB:
         a: qd.types.NDArray[qd.i32, 1]
         b: qd.types.NDArray[qd.i32, 1]
@@ -537,18 +537,18 @@ def test_field_struct_nested_field() -> None:
     e = qd.field(qd.i32, shape=(251,))
     f = qd.field(qd.i32, shape=(251,))
 
-    @dataclass
+    @dataclass(frozen=True)
     class MyStructEF:
         e: qd.Template
         f: qd.Template
 
-    @dataclass
+    @dataclass(frozen=True)
     class MyStructCD:
         c: qd.Template
         d: qd.Template
         struct_ef: MyStructEF
 
-    @dataclass
+    @dataclass(frozen=True)
     class MyStructAB:
         a: qd.Template
         b: qd.Template
@@ -641,18 +641,18 @@ def test_field_struct_nested_field_kwargs() -> None:
     e = qd.field(qd.i32, shape=(251,))
     f = qd.field(qd.i32, shape=(251,))
 
-    @dataclass
+    @dataclass(frozen=True)
     class MyStructEF:
         e: qd.Template
         f: qd.Template
 
-    @dataclass
+    @dataclass(frozen=True)
     class MyStructCD:
         c: qd.Template
         d: qd.Template
         struct_ef: MyStructEF
 
-    @dataclass
+    @dataclass(frozen=True)
     class MyStructAB:
         a: qd.Template
         b: qd.Template
@@ -752,22 +752,22 @@ def test_ndarray_struct_multiple_child_structs_ndarray():
     d31 = qd.ndarray(qd.i32, shape=(251,))
     d32 = qd.ndarray(qd.i32, shape=(251,))
 
-    @dataclass
+    @dataclass(frozen=True)
     class D1:
         d11: qd.types.NDArray[qd.i32, 1]
         d12: qd.types.NDArray[qd.i32, 1]
 
-    @dataclass
+    @dataclass(frozen=True)
     class D2:
         d21: qd.types.NDArray[qd.i32, 1]
         d22: qd.types.NDArray[qd.i32, 1]
 
-    @dataclass
+    @dataclass(frozen=True)
     class D3:
         d31: qd.types.NDArray[qd.i32, 1]
         d32: qd.types.NDArray[qd.i32, 1]
 
-    @dataclass
+    @dataclass(frozen=True)
     class C1:
         a: qd.types.NDArray[qd.i32, 1]
         d1: D1
@@ -775,17 +775,17 @@ def test_ndarray_struct_multiple_child_structs_ndarray():
         d3: D3
         b: qd.types.NDArray[qd.i32, 1]
 
-    @dataclass
+    @dataclass(frozen=True)
     class C2:
         c: qd.types.NDArray[qd.i32, 1]
         d: qd.types.NDArray[qd.i32, 1]
 
-    @dataclass
+    @dataclass(frozen=True)
     class C3:
         e: qd.types.NDArray[qd.i32, 1]
         f: qd.types.NDArray[qd.i32, 1]
 
-    @dataclass
+    @dataclass(frozen=True)
     class P1:
         c1: C1
         c2: C2
@@ -825,22 +825,22 @@ def test_ndarray_struct_multiple_child_structs_field():
     e = qd.field(qd.i32, shape=(251,))
     f = qd.field(qd.i32, shape=(251,))
 
-    @dataclass
+    @dataclass(frozen=True)
     class C1:
         a: qd.Template
         b: qd.Template
 
-    @dataclass
+    @dataclass(frozen=True)
     class C2:
         c: qd.Template
         d: qd.Template
 
-    @dataclass
+    @dataclass(frozen=True)
     class C3:
         e: qd.Template
         f: qd.Template
 
-    @dataclass
+    @dataclass(frozen=True)
     class P1:
         c1: C1
         c2: C2
@@ -909,20 +909,20 @@ def test_substruct_passed_to_func(qd_make: Any, qd_anno: Any, request) -> None:
     extra_cd = qd_make(qd.i32, shape=(8,))
     extra_ef = qd_make(qd.i32, shape=(8,))
 
-    @dataclass
+    @dataclass(frozen=True)
     class MyStructEF:
         e: qd_anno[qd.i32, 1]
         f: qd_anno[qd.i32, 1]
         extra: qd_anno[qd.i32, 1]
 
-    @dataclass
+    @dataclass(frozen=True)
     class MyStructCD:
         c: qd_anno[qd.i32, 1]
         d: qd_anno[qd.i32, 1]
         extra: qd_anno[qd.i32, 1]
         struct_ef: MyStructEF
 
-    @dataclass
+    @dataclass(frozen=True)
     class MyStructAB:
         a: qd_anno[qd.i32, 1]
         b: qd_anno[qd.i32, 1]
@@ -977,13 +977,13 @@ def test_substruct_passed_to_func_kwargs() -> None:
     c = qd.ndarray(qd.i32, shape=(8,))
     d = qd.ndarray(qd.i32, shape=(8,))
 
-    @dataclass
+    @dataclass(frozen=True)
     class CD:
         c: qd.types.NDArray[qd.i32, 1]
         d: qd.types.NDArray[qd.i32, 1]
         extra: qd.types.NDArray[qd.i32, 1]
 
-    @dataclass
+    @dataclass(frozen=True)
     class AB:
         a: qd.types.NDArray[qd.i32, 1]
         extra: qd.types.NDArray[qd.i32, 1]
@@ -1017,12 +1017,12 @@ def test_substruct_pruning() -> None:
     d = qd.ndarray(qd.i32, shape=(8,))
     a = qd.ndarray(qd.i32, shape=(8,))
 
-    @dataclass
+    @dataclass(frozen=True)
     class CD:
         c: qd.types.NDArray[qd.i32, 1]
         d: qd.types.NDArray[qd.i32, 1]
 
-    @dataclass
+    @dataclass(frozen=True)
     class AB:
         a: qd.types.NDArray[qd.i32, 1]
         cd: CD
@@ -1053,12 +1053,12 @@ def test_substruct_inside_func() -> None:
     and must be pruned out of the compiled kernel arg list (only ``c`` survives)."""
     c = qd.ndarray(qd.i32, shape=(8,))
 
-    @dataclass
+    @dataclass(frozen=True)
     class C:
         c: qd.types.NDArray[qd.i32, 1]
         extra: qd.types.NDArray[qd.i32, 1]
 
-    @dataclass
+    @dataclass(frozen=True)
     class A:
         a: qd.types.NDArray[qd.i32, 1]
         extra: qd.types.NDArray[qd.i32, 1]
@@ -1092,12 +1092,12 @@ def test_substruct_scalar_leaf() -> None:
     out = qd.ndarray(qd.i32, shape=(8,))
     extra_ab = qd.ndarray(qd.i32, shape=(8,))
 
-    @dataclass
+    @dataclass(frozen=True)
     class CD:
         c: int
         d: int
 
-    @dataclass
+    @dataclass(frozen=True)
     class AB:
         out: qd.types.NDArray[qd.i32, 1]
         extra: qd.types.NDArray[qd.i32, 1]
@@ -1135,24 +1135,24 @@ def test_substruct_deep_nesting() -> None:
     x2 = qd.ndarray(qd.i32, shape=(4,))
     x3 = qd.ndarray(qd.i32, shape=(4,))
 
-    @dataclass
+    @dataclass(frozen=True)
     class L3:
         leaf: qd.types.NDArray[qd.i32, 1]
         extra: qd.types.NDArray[qd.i32, 1]
 
-    @dataclass
+    @dataclass(frozen=True)
     class L2:
         leaf: qd.types.NDArray[qd.i32, 1]
         extra: qd.types.NDArray[qd.i32, 1]
         inner: L3
 
-    @dataclass
+    @dataclass(frozen=True)
     class L1:
         leaf: qd.types.NDArray[qd.i32, 1]
         extra: qd.types.NDArray[qd.i32, 1]
         inner: L2
 
-    @dataclass
+    @dataclass(frozen=True)
     class L0:
         leaf: qd.types.NDArray[qd.i32, 1]
         extra: qd.types.NDArray[qd.i32, 1]
@@ -1247,7 +1247,7 @@ def test_kernel_specialization_mapper_cache(use_slots, monkeypatch):
 
 @test_utils.test()
 def test_print_used_parameters():
-    @dataclasses.dataclass
+    @dataclasses.dataclass(frozen=True)
     class MyDataclass:
         used1: qd.types.NDArray[qd.i32, 1]
         used2: qd.types.NDArray[qd.i32, 1]
@@ -1302,12 +1302,12 @@ def test_print_used_parameters():
 
 @test_utils.test()
 def test_prune_used_parameters1():
-    @dataclasses.dataclass
+    @dataclasses.dataclass(frozen=True)
     class Nested1:
         n1: qd.types.NDArray[qd.i32, 1]
         n1u: qd.types.NDArray[qd.i32, 1]
 
-    @dataclasses.dataclass
+    @dataclasses.dataclass(frozen=True)
     class MyDataclass1:
         used1: qd.types.NDArray[qd.i32, 1]
         used2: qd.types.NDArray[qd.i32, 1]
@@ -1315,7 +1315,7 @@ def test_prune_used_parameters1():
         not_used: qd.types.NDArray[qd.i32, 1]
         nested1: Nested1
 
-    @dataclasses.dataclass
+    @dataclasses.dataclass(frozen=True)
     class MyDataclass2:
         used1: qd.types.NDArray[qd.i32, 1]
         used2: qd.types.NDArray[qd.i32, 1]
@@ -1380,14 +1380,14 @@ def test_prune_used_parameters1():
 
 @test_utils.test()
 def test_prune_used_parameters2():
-    @dataclasses.dataclass
+    @dataclasses.dataclass(frozen=True)
     class MyDataclass1:
         used1: qd.types.NDArray[qd.i32, 1]
         used2: qd.types.NDArray[qd.i32, 1]
         used3: qd.types.NDArray[qd.i32, 1]
         not_used: qd.types.NDArray[qd.i32, 1]
 
-    @dataclasses.dataclass
+    @dataclasses.dataclass(frozen=True)
     class MyDataclass2:
         used1: qd.types.NDArray[qd.i32, 1]
         used2: qd.types.NDArray[qd.i32, 1]
@@ -1453,12 +1453,12 @@ def test_prune_used_parameters_fastcache1(tmp_path: Path):
     for _it in range(3):
         qd.init(arch=getattr(qd, arch_name), offline_cache_file_path=str(tmp_path), offline_cache=True)
 
-        @dataclasses.dataclass
+        @dataclasses.dataclass(frozen=True)
         class Nested1:
             n1: qd.types.NDArray[qd.i32, 1]
             n1u: qd.types.NDArray[qd.i32, 1]
 
-        @dataclasses.dataclass
+        @dataclasses.dataclass(frozen=True)
         class MyDataclass1:
             used1: qd.types.NDArray[qd.i32, 1]
             used2: qd.types.NDArray[qd.i32, 1]
@@ -1466,7 +1466,7 @@ def test_prune_used_parameters_fastcache1(tmp_path: Path):
             not_used: qd.types.NDArray[qd.i32, 1]
             nested1: Nested1
 
-        @dataclasses.dataclass
+        @dataclasses.dataclass(frozen=True)
         class MyDataclass2:
             used1: qd.types.NDArray[qd.i32, 1]
             used2: qd.types.NDArray[qd.i32, 1]
@@ -1555,7 +1555,7 @@ def test_prune_used_parameters_fastcache2(tmp_path: Path):
     for _it in range(3):
         qd.init(arch=getattr(qd, arch_name), offline_cache_file_path=str(tmp_path), offline_cache=True)
 
-        @dataclasses.dataclass
+        @dataclasses.dataclass(frozen=True)
         class MyDataclass1:
             used1: qd.types.NDArray[qd.i32, 1]
             used2: qd.types.NDArray[qd.i32, 1]
@@ -1563,7 +1563,7 @@ def test_prune_used_parameters_fastcache2(tmp_path: Path):
             not_used: qd.types.NDArray[qd.i32, 1]
             not_used2: qd.types.NDArray[qd.i32, 1]
 
-        @dataclasses.dataclass
+        @dataclasses.dataclass(frozen=True)
         class MyDataclass2:
             used1: qd.types.NDArray[qd.i32, 1]
             used2: qd.types.NDArray[qd.i32, 1]
@@ -1626,12 +1626,12 @@ def test_prune_used_parameters_fastcache_no_used(tmp_path: Path):
     for _it in range(3):
         qd.init(arch=getattr(qd, arch_name), offline_cache_file_path=str(tmp_path), offline_cache=True)
 
-        @dataclasses.dataclass
+        @dataclasses.dataclass(frozen=True)
         class MyDataclass1:
             not_used1: qd.types.NDArray[qd.i32, 1]
             not_used2: qd.types.NDArray[qd.i32, 1]
 
-        @dataclasses.dataclass
+        @dataclasses.dataclass(frozen=True)
         class MyDataclass2:
             not_used1: qd.types.NDArray[qd.i32, 1]
             not_used2: qd.types.NDArray[qd.i32, 1]
@@ -1674,7 +1674,7 @@ def test_prune_used_parameters_fastcache_dead_static_branch(tmp_path: Path):
     for _it in range(3):
         qd.init(arch=getattr(qd, arch_name), offline_cache_file_path=str(tmp_path), offline_cache=True)
 
-        @dataclasses.dataclass
+        @dataclasses.dataclass(frozen=True)
         class MyDataclass:
             base: qd.types.NDArray[qd.i32, 1]
             deep: qd.types.NDArray[qd.i32, 1]
@@ -1721,7 +1721,7 @@ def test_prune_used_parameters_fastcache_dead_static_branch_reversed_order(tmp_p
     for _it in range(3):
         qd.init(arch=getattr(qd, arch_name), offline_cache_file_path=str(tmp_path), offline_cache=True)
 
-        @dataclasses.dataclass
+        @dataclasses.dataclass(frozen=True)
         class MyDataclass:
             base: qd.types.NDArray[qd.i32, 1]
             deep: qd.types.NDArray[qd.i32, 1]
@@ -1769,7 +1769,7 @@ def test_prune_used_parameters_fastcache_dead_static_branch_kwargs(tmp_path: Pat
     for _it in range(3):
         qd.init(arch=getattr(qd, arch_name), offline_cache_file_path=str(tmp_path), offline_cache=True)
 
-        @dataclasses.dataclass
+        @dataclasses.dataclass(frozen=True)
         class MyDataclass:
             base: qd.types.NDArray[qd.i32, 1]
             deep: qd.types.NDArray[qd.i32, 1]
@@ -1814,17 +1814,17 @@ def test_prune_used_parameters_fastcache_dead_static_branch_nested(tmp_path: Pat
     for _it in range(3):
         qd.init(arch=getattr(qd, arch_name), offline_cache_file_path=str(tmp_path), offline_cache=True)
 
-        @dataclasses.dataclass
+        @dataclasses.dataclass(frozen=True)
         class Leaf:
             deep: qd.types.NDArray[qd.i32, 1]
             not_used: qd.types.NDArray[qd.i32, 1]
 
-        @dataclasses.dataclass
+        @dataclasses.dataclass(frozen=True)
         class Mid:
             not_used: qd.types.NDArray[qd.i32, 1]
             leaf: Leaf
 
-        @dataclasses.dataclass
+        @dataclasses.dataclass(frozen=True)
         class Top:
             base: qd.types.NDArray[qd.i32, 1]
             mid: Mid
@@ -1873,7 +1873,7 @@ def test_prune_used_parameters_fastcache_forward_same_name_swapped_slots(tmp_pat
     for _it in range(3):
         qd.init(arch=getattr(qd, arch_name), offline_cache_file_path=str(tmp_path), offline_cache=True)
 
-        @dataclasses.dataclass
+        @dataclasses.dataclass(frozen=True)
         class MyDataclass:
             x: qd.types.NDArray[qd.i32, 1]
 
@@ -1913,7 +1913,7 @@ def test_prune_used_parameters_fastcache_forward_same_name_swapped_slots_same_ca
     for _it in range(3):
         qd.init(arch=getattr(qd, arch_name), offline_cache_file_path=str(tmp_path), offline_cache=True)
 
-        @dataclasses.dataclass
+        @dataclasses.dataclass(frozen=True)
         class MyDataclass:
             x: qd.types.NDArray[qd.i32, 1]
 
@@ -1939,14 +1939,14 @@ def test_prune_used_parameters_fastcache_forward_same_name_swapped_slots_same_ca
         assert kernel_args_count_by_type[KernelBatchedArgType.QD_ARRAY] == 2
 
 
-@pytest.mark.parametrize(("nested", "expected_warnings"), [(False, 1), (True, 0)])
+@pytest.mark.parametrize("nested", [False, True])
 @test_utils.test(arch=qd.cpu)
-def test_container_weakref_warning(nested: bool, expected_warnings: int, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_container_weakref_warning(nested: bool, monkeypatch: pytest.MonkeyPatch) -> None:
     """Check warnings for a dataclass that cannot be weakly referenced.
 
     The dataclass uses slots without enabling weak-reference support:
 
-        @dataclass(slots=True)
+        @dataclass(slots=True, frozen=True)
         class SlottedState:
             n: int
 
@@ -1955,24 +1955,21 @@ def test_container_weakref_warning(nested: bool, expected_warnings: int, monkeyp
     | Passed to the kernel                              | Expected warnings |
     |---------------------------------------------------|-------------------|
     | SlottedState directly                             | 1                 |
-    | Another dataclass containing SlottedState          | 0                 |
+    | Another dataclass containing SlottedState          | 1                 |
 
-    The nested case can use the outer object as the weak cache key. Despite its name, the outer class DataOriented
-    is a dataclass, not a class decorated with @qd.data_oriented.
-
-    Each case calls the kernel twice, changing n from 7 to 9. Both calls must return the current value, and the
-    direct case must warn only once.
+    Each frozen dataclass needs weak-reference support for its instance schema cache, including nested dataclasses.
+    Both cases call the kernel twice with the same instance, return 7, and warn only once.
     """
 
     from quadrants import _warnings
 
     monkeypatch.setattr(_warnings, "_seen", set())
 
-    @dataclass(slots=True)
+    @dataclass(slots=True, frozen=True)
     class SlottedState:
         n: int
 
-    @dataclass
+    @dataclass(frozen=True)
     class DataOriented:
         state: SlottedState
 
@@ -1989,10 +1986,9 @@ def test_container_weakref_warning(nested: bool, expected_warnings: int, monkeyp
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
         assert kernel(arg) == 7
-        state.n = 9
-        assert kernel(arg) == 9
+        assert kernel(arg) == 7
     weakref_warnings = [w for w in caught if "SlottedState" in str(w.message) and "weak cache key" in str(w.message)]
-    assert len(weakref_warnings) == expected_warnings
+    assert len(weakref_warnings) == 1
 
 
 @test_utils.test(arch=qd.cpu, container_alias_cache_size=1)
@@ -2031,7 +2027,7 @@ def test_container_alias_cache_lifetime(monkeypatch: pytest.MonkeyPatch) -> None
 def test_dataclass_alias_layout_and_live_values() -> None:
     """Shared and independent dataclass arguments select compatible bindings, including through functions."""
 
-    @dataclass
+    @dataclass(frozen=True)
     class State:
         value: int
         unused: int
@@ -2048,7 +2044,7 @@ def test_dataclass_alias_layout_and_live_values() -> None:
     assert add(shared, shared) == 4
     first, second = State(2, 1), State(9, 2)
     assert add(first, second) == 11
-    second.value = 13
+    second = State(13, 2)
     assert add(first, second) == 15
     assert add(shared, shared) == 4
     assert add(State(5, 3), State(6, 4)) == 11
@@ -2056,7 +2052,7 @@ def test_dataclass_alias_layout_and_live_values() -> None:
 
 @test_utils.test()
 def test_pruning_with_keyword_rename() -> None:
-    @dataclasses.dataclass
+    @dataclasses.dataclass(frozen=True)
     class MyStruct:
         used: qd.types.NDArray[qd.f32, 2]
         not_used: qd.types.NDArray[qd.f32, 2]
@@ -2086,7 +2082,7 @@ def test_pruning_with_keyword_rename() -> None:
 
 @test_utils.test()
 def test_pruning_with_arg_rename() -> None:
-    @dataclasses.dataclass
+    @dataclasses.dataclass(frozen=True)
     class MyStruct:
         used: qd.types.NDArray[qd.f32, 2]
         not_used: qd.types.NDArray[qd.f32, 2]
@@ -2120,7 +2116,7 @@ def test_pruning_with_arg_rename() -> None:
 
 @test_utils.test()
 def test_pruning_with_arg_kwargs_rename() -> None:
-    @dataclasses.dataclass
+    @dataclasses.dataclass(frozen=True)
     class MyStruct:
         used: qd.types.NDArray[qd.f32, 2]
         not_used: qd.types.NDArray[qd.f32, 2]
@@ -2223,7 +2219,7 @@ def test_pruning_with_arg_kwargs_rename() -> None:
 @pytest.mark.xfail(reason="calling sub functions with different templated values seems unsupported currently")
 @test_utils.test()
 def test_pruning_with_recursive_func() -> None:
-    @dataclasses.dataclass
+    @dataclasses.dataclass(frozen=True)
     class MyStruct:
         a: qd.types.NDArray[qd.f32, 2]
         b: qd.types.NDArray[qd.f32, 2]
@@ -2285,7 +2281,7 @@ def test_pruning_reuse_func_diff_kernel_parameters() -> None:
     in both calls.s
     """
 
-    @dataclasses.dataclass
+    @dataclasses.dataclass(frozen=True)
     class MyStruct:
         _f3: qd.types.NDArray[qd.f32, 2]
         _f2b: qd.types.NDArray[qd.f32, 2]
@@ -2354,7 +2350,7 @@ def test_pruning_reuse_func_diff_kernel_parameters() -> None:
 
 @test_utils.test()
 def test_pruning_reuse_func_same_kernel_call_l1() -> None:
-    @dataclasses.dataclass
+    @dataclasses.dataclass(frozen=True)
     class MyStruct:
         _f1b: qd.types.NDArray[qd.f32, 2]
         _f1a: qd.types.NDArray[qd.f32, 2]
@@ -2403,7 +2399,7 @@ def test_pruning_reuse_func_same_kernel_call_l1() -> None:
 
 @test_utils.test()
 def test_pruning_reuse_func_same_kernel_call_l2() -> None:
-    @dataclasses.dataclass
+    @dataclasses.dataclass(frozen=True)
     class MyStruct:
         _f2b: qd.types.NDArray[qd.f32, 2]
         _f2a: qd.types.NDArray[qd.f32, 2]
@@ -2466,7 +2462,7 @@ def test_pruning_reuse_func_across_kernels() -> None:
     but with *different* used members
     """
 
-    @dataclasses.dataclass
+    @dataclasses.dataclass(frozen=True)
     class MyStruct:
         _k1: qd.types.NDArray[qd.f32, 2]
         _k2: qd.types.NDArray[qd.f32, 2]
@@ -2527,7 +2523,7 @@ def test_pruning_reuse_func_same_kernel_diff_call() -> None:
     but with *different* used members
     """
 
-    @dataclasses.dataclass
+    @dataclasses.dataclass(frozen=True)
     class MyStruct:
         _k1: qd.types.NDArray[qd.f32, 2]
         _f1_no_flag: qd.types.NDArray[qd.f32, 2]
@@ -2644,7 +2640,7 @@ def test_pruning_kwargs_same_param_names_diff_names() -> None:
     with same name, and with different name
     """
 
-    @dataclasses.dataclass
+    @dataclasses.dataclass(frozen=True)
     class MyStruct:
         _k1: qd.types.NDArray[qd.f32, 2]
         _f1: qd.types.NDArray[qd.f32, 2]
@@ -2780,7 +2776,7 @@ def test_pruning_func_return_star_to_another_explicit_vars() -> None:
 def test_pruning_pass_element_of_tensor_of_dataclass() -> None:
     vec3 = qd.types.vector(3, qd.f32)
 
-    @dataclasses.dataclass
+    @dataclasses.dataclass(frozen=True)
     class MyStruct:
         _unused0: qd.types.NDArray[vec3, 2]
         _k1: qd.types.NDArray[vec3, 2]
@@ -2839,14 +2835,14 @@ def test_pruning_kwargs_swap_order() -> None:
     in each struct
     """
 
-    @dataclasses.dataclass
+    @dataclasses.dataclass(frozen=True)
     class MyStruct1:
         _k1: qd.types.NDArray[qd.f32, 2]
         _f1: qd.types.NDArray[qd.f32, 2]
         _unused1: qd.types.NDArray[qd.f32, 2]
         _unused2: qd.types.NDArray[qd.f32, 2]
 
-    @dataclasses.dataclass
+    @dataclasses.dataclass(frozen=True)
     class MyStruct2:
         _k1: qd.types.NDArray[qd.f32, 2]
         _f1: qd.types.NDArray[qd.f32, 2]
@@ -2900,14 +2896,14 @@ def test_pruning_kwargs_swap_order_bound_callable() -> None:
     the function on that
     """
 
-    @dataclasses.dataclass
+    @dataclasses.dataclass(frozen=True)
     class MyStruct1:
         _k1: qd.types.NDArray[qd.f32, 2]
         _f1: qd.types.NDArray[qd.f32, 2]
         _unused1: qd.types.NDArray[qd.f32, 2]
         _unused2: qd.types.NDArray[qd.f32, 2]
 
-    @dataclasses.dataclass
+    @dataclasses.dataclass(frozen=True)
     class MyStruct2:
         _k1: qd.types.NDArray[qd.f32, 2]
         _f1: qd.types.NDArray[qd.f32, 2]
@@ -2957,14 +2953,14 @@ def test_pruning_kwargs_swap_order_bound_callable() -> None:
 
 @test_utils.test()
 def test_pruning_bound_callable_args() -> None:
-    @dataclasses.dataclass
+    @dataclasses.dataclass(frozen=True)
     class MyStruct1:
         _k1: qd.types.NDArray[qd.f32, 1]
         _f1: qd.types.NDArray[qd.f32, 2]
         _unused1: qd.types.NDArray[qd.f32, 4]
         _unused2: qd.types.NDArray[qd.f32, 4]
 
-    @dataclasses.dataclass
+    @dataclasses.dataclass(frozen=True)
     class MyStruct2:
         _k1: qd.types.NDArray[qd.f32, 1]
         _f1: qd.types.NDArray[qd.f32, 3]
@@ -3014,14 +3010,14 @@ def test_pruning_bound_callable_args() -> None:
 
 @test_utils.test()
 def test_pruning_bound_callable_kwargs() -> None:
-    @dataclasses.dataclass
+    @dataclasses.dataclass(frozen=True)
     class MyStruct1:
         _k1: qd.types.NDArray[qd.f32, 1]
         _f1: qd.types.NDArray[qd.f32, 2]
         _unused1: qd.types.NDArray[qd.f32, 4]
         _unused2: qd.types.NDArray[qd.f32, 4]
 
-    @dataclasses.dataclass
+    @dataclasses.dataclass(frozen=True)
     class MyStruct2:
         _k1: qd.types.NDArray[qd.f32, 1]
         _f1: qd.types.NDArray[qd.f32, 3]
@@ -3119,7 +3115,7 @@ def test_pruning_iterate_function() -> None:
     https://github.com/Genesis-Embodied-AI/Genesis/blob/6d344d0d4c46b7c9de98442bc4d09f9f9bfa541b/genesis/engine/couplers/sap_coupler.py#L631
     """
 
-    @dataclasses.dataclass
+    @dataclasses.dataclass(frozen=True)
     class MyStruct:
         _k1: qd.types.NDArray[qd.f32, 2]
         _f1: qd.types.NDArray[qd.f32, 2]
@@ -3164,7 +3160,7 @@ def test_pruning_iterate_function() -> None:
 
 @test_utils.test()
 def test_pruning_iterate_function_no_iterate() -> None:
-    @dataclasses.dataclass
+    @dataclasses.dataclass(frozen=True)
     class MyStruct:
         _k1: qd.types.NDArray[qd.f32, 2]
         _f1: qd.types.NDArray[qd.f32, 2]
@@ -3207,11 +3203,11 @@ def test_pruning_iterate_function_no_iterate() -> None:
 
 @test_utils.test()
 def test_kernel_accepts_subclass_of_annotated_dataclass_param():
-    @dataclass
+    @dataclass(frozen=True)
     class QdSafe:
         x: qd.types.NDArray[qd.i32, 1]
 
-    @dataclass
+    @dataclass(frozen=True)
     class SubDataclass(QdSafe):
         y: str
 
@@ -3281,7 +3277,7 @@ def test_kernel_accepts_subclass_of_annotated_frozen_dataclass_param():
 def test_kernel_rejects_data_oriented_dataclass_subclass():
     """Dataclass handling rejects a data-oriented subclass of the annotated class."""
 
-    @dataclass
+    @dataclass(frozen=True)
     class State:
         x: qd.types.NDArray[qd.i32, 1]
 
