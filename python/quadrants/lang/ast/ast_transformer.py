@@ -16,7 +16,6 @@ import numpy as np
 from quadrants._lib import core as _qd_core
 from quadrants.lang import exception, expr, impl, matrix, mesh
 from quadrants.lang import ops as qd_ops
-from quadrants.lang._name_utils import create_flat_name
 from quadrants.lang._ndrange import _Ndrange
 from quadrants.lang._runtime_typing.dataclass_in_data_oriented import (
     reject_dataclass_member_if_not_discovered,
@@ -104,13 +103,12 @@ class ASTTransformer(Builder):
         pruning = ctx.kernel_compile_context.pruning
         if not pruning.enforcing and not ctx.expanding_dataclass_call_parameters and node.id.startswith("__qd_"):
             ctx.kernel_compile_context.pruning.mark_used(ctx.func.func_id, node.id)
-        # Seed the chain annotation that ``build_Attribute`` extends and records in pruning. Only non-flattened
-        # parameters need it - a data_oriented kernel arg (``self``), or a ``qd.template()`` func param; dataclass args
-        # arrive here already flattened and are handled by ``mark_used`` above.
+        # Seed the argument path that `build_Attribute` extends, such as `sim` becoming `sim.config`. Generated
+        # dataclass variable names are handled by `mark_used` above.
         if not node.id.startswith("__qd_") and (node.id in ctx.kernel_args or node.id in ctx.fn_param_names):
-            node._qd_arg_chain = node.id  # type: ignore[attr-defined]
+            node._qd_arg_path = node.id  # type: ignore[attr-defined]
         else:
-            node._qd_arg_chain = None  # type: ignore[attr-defined]
+            node._qd_arg_path = None  # type: ignore[attr-defined]
         node.violates_pure, node.ptr, node.violates_pure_reason = ctx.get_var_by_name(node.id)
         ctx.validate_dataclass_is_kernel_argument(node.ptr)
         # Dataclass fields can arrive as flattened names instead of attribute accesses.
@@ -902,19 +900,17 @@ class ASTTransformer(Builder):
                             warnings.warn(message)
                         else:
                             raise exception.QuadrantsCompilationError(message)
-        # Extend the chain annotation seeded by ``build_Name`` (``self`` -> ``__qd_self__qd_x`` -> ...) and record it.
-        # Not via ``mark_used``: ``used_vars_by_func_id`` becomes ``struct_locals`` on the enforcing pass, where
-        # ``FlattenAttributeNameTransformer`` would rewrite ``self.x`` to a ``Name('__qd_self__qd_x')`` that no scope
-        # defines. ``Pruning.fold_kernel_arg_chain_paths`` merges the two sets once both passes are done.
-        parent_chain = getattr(node.value, "_qd_arg_chain", None)
-        if parent_chain is not None:
-            flat = create_flat_name(parent_chain, node.attr)
-            node._qd_arg_chain = flat  # type: ignore[attr-defined]
+        # Record dotted attribute paths separately from generated variable names during compilation.
+        # `Pruning.fold_arg_paths` converts them into the cache's used-variable set after both passes.
+        parent_path = getattr(node.value, "_qd_arg_path", None)
+        if parent_path is not None:
+            arg_path = f"{parent_path}.{node.attr}"
+            node._qd_arg_path = arg_path  # type: ignore[attr-defined]
             pruning = ctx.kernel_compile_context.pruning
             if not pruning.enforcing and not ctx.expanding_dataclass_call_parameters:
-                pruning.mark_kernel_arg_chain_used(ctx.func.func_id, flat)
+                pruning.mark_arg_path_used(ctx.func.func_id, arg_path)
         else:
-            node._qd_arg_chain = None  # type: ignore[attr-defined]
+            node._qd_arg_path = None  # type: ignore[attr-defined]
         ctx.validate_dataclass_is_kernel_argument(node.ptr)
         return node.ptr
 

@@ -335,9 +335,8 @@ class FuncCompilePassContext:
         self.visited_funcdef = False
         self.is_real_function = is_real_function
         self.kernel_args: list = []
-        # Bare (non-flattened) parameter names of the ``@qd.func`` being processed, so ``build_Name`` can seed
-        # ``_qd_arg_chain`` for chains rooted at them. Kept apart from ``kernel_args`` rather than appended to it, which
-        # would make the "kernel arg is immutable" diagnostic fire for func params.
+        # Function parameter names let `build_Name` seed argument paths. Keep them separate from `kernel_args`, whose
+        # entries cannot be reassigned inside a kernel.
         self.fn_param_names: set[str] = set()
         self.only_parse_function_def: bool = False
         self.autodiff_mode = autodiff_mode
