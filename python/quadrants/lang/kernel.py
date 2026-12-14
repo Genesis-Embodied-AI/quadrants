@@ -570,6 +570,8 @@ class Kernel(FuncBase):
                     prog.get_device_caps(),
                 )
                 if self._compiled_kernel_data_by_key[key]:
+                    # Loading from disk skips AST transformation, which normally freezes used attributes. Restore those
+                    # protections on the current arguments using the saved attribute paths.
                     freeze_data_oriented_attributes_from_paths(
                         args, self._current_launch.runtime_arg_metas, cache_value.used_py_dataclass_parameters
                     )
