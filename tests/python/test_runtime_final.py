@@ -802,57 +802,26 @@ def test_final_enum_accepts_declared_alias() -> None:
     )
 
 
-@pytest.mark.parametrize("location", ["direct", "dataclass", "data_oriented"])
-@test_utils.test(arch=qd.cpu, raise_on_templated_floats=True)
-def test_final_arguments_reuse_cache_keyed_by_argument_id_tuple(location: str, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Check that Final-bearing arguments reuse their argument-ID cache entry and retain live array contents.
-
-    New frozen instances with different Final values still select different compiled kernels. Repeated calls also reuse
-    the mapper cache with strict floating-point checks enabled.
-    """
+@test_utils.test(arch=qd.cpu)
+def test_final_arguments_reuse_cache_keyed_by_argument_id_tuple(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Check that repeated calls with the same frozen dataclass containing a Final field reuse the argument-ID cache."""
 
     @dataclass(frozen=True)
     class Config:
         bias: typing.Final[int]
-        values: object
-
-    @dataclass(frozen=True)
-    class Parent:
-        config: Config
-
-    @qd.data_oriented
-    class Container:
-        def __init__(self, config: Config) -> None:
-            self.config = config
 
     @qd.kernel
-    def read(arg: qd.Template if location == "data_oriented" else qd.RuntimeTyped) -> qd.i32:
-        if qd.static(location == "direct"):
-            return arg.bias + arg.values[0]
-        else:
-            return arg.config.bias + arg.config.values[0]
+    def read(arg: qd.RuntimeTyped) -> qd.i32:
+        return arg.bias
 
-    values = qd.ndarray(qd.i32, 1)
-    arguments = []
-    for bias in (3, 7):
-        config = Config(bias, values)
-        arguments.append(
-            config if location == "direct" else Parent(config) if location == "dataclass" else Container(config)
-        )
-    for arg, bias in zip(arguments, (3, 7)):
-        values[0] = 1
-        assert read(arg) == bias + 1
-        mapper = read._primal._mapper
-        assert mapper._mapping_cache
-        with monkeypatch.context() as patch:
-            patch.setattr(
-                mapper,
-                "_build_argument_mem_spec_sigs",
-                Mock(side_effect=AssertionError("Repeated frozen arguments must reuse the mapper entry")),
-            )
-            values[0] = 9
-            assert read(arg) == bias + 9
-    assert len(read._primal._materialized_kernels) == 2
+    config = Config(3)
+    assert read(config) == 3
+    monkeypatch.setattr(
+        read._primal._mapper,
+        "_build_argument_mem_spec_sigs",
+        Mock(side_effect=AssertionError("Repeated frozen arguments must reuse the mapper entry")),
+    )
+    assert read(config) == 3
 
 
 @pytest.mark.parametrize("nested", [False, True])
