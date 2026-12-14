@@ -10,7 +10,7 @@ from dataclasses import _FIELDS  # type: ignore[reportAttributeAccessIssue]
 
 # Must import 'partial' directly instead of the entire module to avoid attribute lookup overhead.
 from functools import partial
-from typing import Any, Callable, Literal
+from typing import Any, Callable
 
 # Must import 'ReferenceType' directly instead of the entire module to avoid attribute lookup overhead.
 from weakref import ReferenceType
@@ -387,11 +387,6 @@ class Kernel(FuncBase):
         self._launch_infos_for_root_dataclasses_in_data_oriented_by_key: dict[
             CompiledKernelKeyType, list[tuple[int, tuple[str, ...], str, type]]
         ] = {}
-        # Launch info for primitives lifted from ``@qd.data_oriented(template_primitives=False)`` template args (see
-        # ``bind_data_oriented_runtime_scalars``). Maps key -> list of ``(arg_id, template_arg_idx, attr_chain, kind)``.
-        self._runtime_scalar_launch_infos_by_compiled_kernel_key: dict[
-            CompiledKernelKeyType, list[tuple[int, int, tuple[str, ...], Literal["f", "i", "u"]]]
-        ] = {}
         self._mutable_nd_cached_key: CompiledKernelKeyType | None = None
         self._mutable_nd_cached_val: list[tuple[int, tuple[str, ...]]] = []
         self._tensor_unwrap_indices: tuple[int, ...] | None = None
@@ -521,7 +516,6 @@ class Kernel(FuncBase):
         self._used_py_dataclass_parameters_by_key_enforcing.clear()
         self._struct_ndarray_launch_info_by_key.clear()
         self._launch_infos_for_root_dataclasses_in_data_oriented_by_key.clear()
-        self._runtime_scalar_launch_infos_by_compiled_kernel_key.clear()
         self._mutable_nd_cached_key = None
         self._mutable_nd_cached_val = []
         self._tensor_unwrap_indices = None
@@ -707,14 +701,11 @@ class Kernel(FuncBase):
                         self._struct_ndarray_launch_info_by_key.get(key, []), self._current_launch.runtime_arg_metas
                     )
                     pruning.fold_kernel_arg_chain_paths()
-                    # Keep these maps empty for kernels without member inputs, avoiding per-key lookups at launch.
+                    # Keep this map empty without nested dataclass inputs, avoiding per-key lookups at launch.
                     if kernel_ctx.current_pass.launch_infos_for_root_dataclasses_in_data_oriented:
                         self._launch_infos_for_root_dataclasses_in_data_oriented_by_key[key] = (
                             kernel_ctx.current_pass.launch_infos_for_root_dataclasses_in_data_oriented
                         )
-                    runtime_scalar_launch_infos = kernel_ctx.current_pass.runtime_scalar_launch_infos
-                    if runtime_scalar_launch_infos:
-                        self._runtime_scalar_launch_infos_by_compiled_kernel_key[key] = runtime_scalar_launch_infos
                 else:
                     # Propagate used-sets across call edges to a fixpoint (order-independent) before
                     # collapsing flat names to their used prefixes below.
@@ -889,17 +880,6 @@ class Kernel(FuncBase):
             if struct_nd_info:
                 self._set_struct_ndarray_args(struct_nd_info, args, launch_ctx_buffer, is_launch_ctx_cacheable)
 
-            # Kernels without registered scalar members skip the per-key lookup.
-            if self._runtime_scalar_launch_infos_by_compiled_kernel_key:
-                runtime_scalar_launch_infos = self._runtime_scalar_launch_infos_by_compiled_kernel_key.get(key)
-                if runtime_scalar_launch_infos:
-                    self._set_struct_primitive_args(runtime_scalar_launch_infos, args, launch_ctx_buffer)
-                    # Lifted primitives are read fresh from the live object on every launch (that is the whole point),
-                    # so the prepared launch context must not be cached under ``args_hash`` (the hash keys on object
-                    # id, not primitive value, so a cached context would serve stale values when the user mutates the
-                    # member). Marking it non-cacheable keeps this kernel correct at the cost of rebuilding each launch.
-                    is_launch_ctx_cacheable = False
-
             kernel_args_count_by_type = defaultdict(int)
             kernel_args_count_by_type.update(
                 {key: len(launch_ctx_args) for key, launch_ctx_args in launch_ctx_buffer.items()}
@@ -1047,40 +1027,6 @@ class Kernel(FuncBase):
                 launch_ctx_buffer[_QD_ARRAY].append((arg_id, v_primal))
             else:
                 launch_ctx_buffer[_QD_ARRAY_WITH_GRAD].append((arg_id, v_primal, v_grad))
-
-    @staticmethod
-    def _set_struct_primitive_args(
-        launch_info: list,
-        args: tuple,
-        launch_ctx_buffer: dict,
-    ) -> None:
-        """Read current scalar member values and supply them to their declared kernel inputs.
-
-        Each attribute chain starts at a data-oriented argument. Values are grouped by dtype kind: ``'f'`` for float,
-        ``'i'`` for signed int, and ``'u'`` for unsigned int.
-
-        The dtype kind is frozen at first compile (see ``data_oriented_runtime_scalar_binder``). Binding a ``float`` to
-        an arg that was lifted as an integer would silently truncate (``int(1.5) == 1``), so that one lossy direction is
-        rejected here rather than corrupting the value; the lossless directions (``int``/``bool`` -> float, and ``bool``
-        <-> ``int``) still coerce, matching typed-scalar-arg semantics."""
-        for arg_id, template_arg_idx, attr_chain, kind in launch_info:
-            obj = args[template_arg_idx]
-            for attr_name in attr_chain:
-                obj = getattr(obj, attr_name)
-            if kind == "f":
-                launch_ctx_buffer[_FLOAT].append((arg_id, float(obj)))
-            else:
-                if type(obj) is float:
-                    raise TypeError(
-                        f"Scalar member '{'.'.join(attr_chain)}' of a data-oriented argument "
-                        f"was declared as an integer kernel argument, but is now a "
-                        f"float ({obj!r}); coercing it would truncate. Keep the member's type stable across launches, "
-                        f"or declare a floating-point dataclass field if fractional values are needed."
-                    )
-                if kind == "u":
-                    launch_ctx_buffer[_UINT].append((arg_id, int(obj)))
-                else:
-                    launch_ctx_buffer[_INT].append((arg_id, int(obj)))
 
     def ensure_compiled(self, *py_args: tuple[Any, ...]) -> tuple[Callable, int, AutodiffMode]:
         try:

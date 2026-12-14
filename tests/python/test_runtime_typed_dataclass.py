@@ -75,24 +75,23 @@ def test_dataclass_annotation_rejects_none_default(annotation_kind: str) -> None
 
 
 @pytest.mark.parametrize(
-    "location, in_func, annotation_kind, template_primitives",
+    "location, in_func, annotation_kind",
     [
-        pytest.param("direct", False, "marker", True, id="direct-kernel"),
-        pytest.param("direct", True, "marker", True, id="direct-func-runtime-typed"),
-        pytest.param("direct", True, "concrete", True, id="direct-func-concrete"),
-        pytest.param("direct", True, "unrelated", True, id="direct-func-unrelated"),
-        pytest.param("direct", True, "scalar", True, id="direct-func-scalar-annotation"),
-        pytest.param("direct", True, "ndarray", True, id="direct-func-ndarray-annotation"),
-        pytest.param("frozen_dataclass", False, "marker", True, id="frozen-parent-kernel"),
-        pytest.param("frozen_dataclass", True, "marker", True, id="frozen-parent-func"),
-        pytest.param("data_oriented", False, "marker", True, id="data-oriented-kernel"),
-        pytest.param("data_oriented", False, "marker", False, id="data-oriented-runtime-primitives"),
-        pytest.param("data_oriented", True, "marker", True, id="data-oriented-func"),
+        pytest.param("direct", False, "marker", id="direct-kernel"),
+        pytest.param("direct", True, "marker", id="direct-func-runtime-typed"),
+        pytest.param("direct", True, "concrete", id="direct-func-concrete"),
+        pytest.param("direct", True, "unrelated", id="direct-func-unrelated"),
+        pytest.param("direct", True, "scalar", id="direct-func-scalar-annotation"),
+        pytest.param("direct", True, "ndarray", id="direct-func-ndarray-annotation"),
+        pytest.param("frozen_dataclass", False, "marker", id="frozen-parent-kernel"),
+        pytest.param("frozen_dataclass", True, "marker", id="frozen-parent-func"),
+        pytest.param("data_oriented", False, "marker", id="data-oriented-kernel"),
+        pytest.param("data_oriented", True, "marker", id="data-oriented-func"),
     ],
 )
 @test_utils.test()
 def test_dataclass_scalar_updates_select_and_reuse_compiled_kernels(
-    location: str, in_func: bool, annotation_kind: str, template_primitives: bool
+    location: str, in_func: bool, annotation_kind: str
 ) -> None:
     """Check that scalar updates use current values and select or reuse compiled variants according to runtime types.
 
@@ -120,7 +119,7 @@ def test_dataclass_scalar_updates_select_and_reuse_compiled_kernels(
     class FrozenParent:
         state: object
 
-    @qd.data_oriented(template_primitives=template_primitives)
+    @qd.data_oriented
     class DataOriented:
         def __init__(self, state: State) -> None:
             self.state = state

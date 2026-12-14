@@ -26,7 +26,7 @@ from .._runtime_typing.types import DeferredMemberType, RuntimeDataclassSchema
 from ..field import ScalarField
 from ..kernel_arguments import ArgMetadata
 from ..matrix import MatrixField, MatrixNdarray, VectorNdarray
-from ..util import is_data_oriented, is_dataclass_instance, uses_template_primitives
+from ..util import is_data_oriented, is_dataclass_instance
 from .hash_utils import hash_iterable_strings
 
 _FIELD_TYPES = (ScalarField, MatrixField)
@@ -48,13 +48,6 @@ g_num_ignored_calls = 0
 
 OuterDataclassSchemasInDataOrientedArgs: TypeAlias = Sequence[tuple[int, tuple[str, ...], type[RuntimeDataclassSchema]]]
 LaunchArgSchemaByIndexAndPath: TypeAlias = Mapping[tuple[str, ...], type[RuntimeDataclassSchema]]
-
-
-# arg_meta used when walking the children of a ``@qd.data_oriented(template_primitives=False)`` object. Its annotation
-# is non-Template (so primitive members contribute their *type* only, not their value, since they are lifted to runtime
-# scalar args rather than baked into the kernel) and non-Tensor (so a stray ``qd.field`` child still triggers the
-# warn-and-disable path, exactly as for a normal data_oriented object).
-_NON_TEMPLATE_CHILD_META = ArgMetadata(None, "")
 
 
 # Returned by ``build_argument_disk_spec_sig`` when a value cannot be safely hashed (unsupported tensor-like type, or an
@@ -210,8 +203,6 @@ def _build_used_property_disk_spec_sigs(
             )
             _mark_should_warn()
             return _FAIL_FASTCACHE
-        # Properties are always baked into the kernel, even with ``template_primitives=False``, so their value is in the
-        # key.
         disk_spec_sig = build_argument_disk_spec_sig(
             child_index_and_path,
             value,
@@ -404,10 +395,7 @@ def build_argument_disk_spec_sig(
             _dict = _asdict()
         except AttributeError:
             _dict = obj.__dict__
-        # A normal @qd.data_oriented bakes primitive members into the kernel (value in the cache key); one declared
-        # with template_primitives=False lifts them to runtime args (type only - value must NOT enter the key, or it
-        # would recompile on every value change, defeating the feature). Decide per object, since the flag is per class.
-        child_meta = ArgMetadata(Template, "") if uses_template_primitives(obj) else _NON_TEMPLATE_CHILD_META
+        child_meta = ArgMetadata(Template, "")
         for k, v in _dict.items():
             # ``QuadrantsCallable.__get__`` stashes bound callables on ``instance.__dict__``; they are not data.
             v_type = type(v)
