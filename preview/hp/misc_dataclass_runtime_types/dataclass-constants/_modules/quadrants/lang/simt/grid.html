@@ -352,10 +352,9 @@
     <span class="k">if</span> <span class="n">arch</span> <span class="o">==</span> <span class="n">_qd_core</span><span class="o">.</span><span class="n">cuda</span> <span class="ow">or</span> <span class="n">arch</span> <span class="o">==</span> <span class="n">_qd_core</span><span class="o">.</span><span class="n">amdgpu</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">impl</span><span class="o">.</span><span class="n">call_internal</span><span class="p">(</span><span class="s2">"grid_mem_fence"</span><span class="p">,</span> <span class="n">with_runtime_context</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">arch_uses_spv</span><span class="p">(</span><span class="n">arch</span><span class="p">):</span>
-        <span class="c1"># On Vulkan: `OpMemoryBarrier(ScopeDevice, ...)`. On Metal (via MoltenVK + SPIRV-Cross -&gt; MSL) this is</span>
-        <span class="c1"># translated to `atomic_thread_fence(metal::memory_scope_device)` on Apple Silicon / macOS 10.13+. Cross-</span>
-        <span class="c1"># workgroup ordering guarantees on older Apple hardware and very old macOS Intel GPUs are weaker than on CUDA</span>
-        <span class="c1"># -- see `block.md` for the support note.</span>
+        <span class="c1"># On Vulkan: `OpMemoryBarrier(ScopeDevice, ...)`. Native Metal targets MSL 3.2, so SPIRV-Cross translates</span>
+        <span class="c1"># this to a device-scope `atomic_thread_fence`, including ordering for non-atomic payload accesses.</span>
+        <span class="c1"># Vulkan on macOS uses MoltenVK's separate MSL target selection; see `grid.md` for the portability note.</span>
         <span class="k">return</span> <span class="n">impl</span><span class="o">.</span><span class="n">call_internal</span><span class="p">(</span><span class="s2">"gridMemoryBarrier"</span><span class="p">,</span> <span class="n">with_runtime_context</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
     <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"qd.simt.grid.mem_fence is not supported for arch </span><span class="si">{</span><span class="n">arch</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span></div>
 
