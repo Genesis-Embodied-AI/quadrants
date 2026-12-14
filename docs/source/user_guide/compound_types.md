@@ -18,7 +18,7 @@ The following compound types are available:
 | `@qd.func` instance methods         | no                                    | yes                                   | yes                                 |
 | Member declaration                  | type-annotated class fields           | live attributes (no annotations)      | type-annotated class fields         |
 | Kernel-arg annotation               | [`qd.RuntimeTyped`](#runtime-member-types) or `MyStruct`       | `qd.Template`                       | `MyStruct` (the struct type)        |
-| Primitive members are               | [compile-time constants](#compile-time-constant-fields) | compile-time constants by default ([opt out](#runtime-primitives-template_primitivesfalse)) | fields of the in-kernel struct |
+| Primitive members are               | [compile-time constants](#compile-time-constant-fields) | compile-time constants | fields of the in-kernel struct |
 
 See [Nesting compatibility](#nesting-compatibility) below for a per-container × per-member-type breakdown, including the constraints on the outer kernel-arg annotation and ndarray reassignment.
 
@@ -237,8 +237,6 @@ Supported constants are exact Python `bool`, `int`, `float`, and `str` values, N
 
 Array contents remain runtime data and can change between launches. For frequently changing numeric values, use an array member or a separate scalar kernel parameter to avoid recompilation. Matrix/vector members also remain runtime values.
 
-The [`raise_on_templated_floats`](init_options.md#raise_on_templated_floats) option rejects floating-point dataclass constants when enabled. Leave it disabled (the default) to use these constants.
-
 Enum members must be scalar-valued and have no custom state or behavior. Within one process, enum members and their class definitions must remain unchanged after their first use in a kernel; modifying them results in undefined behavior. Enum definitions may change between process launches, and the disk cache accounts for those changes. Define enums at module scope to be compatible with [fastcache](fastcache.md). Local enums can reuse compiled kernels in memory but cannot use fastcache.
 
 ### Under the hood
@@ -293,7 +291,7 @@ Microbenchmark on an RTX PRO 6000 Blackwell with a container holding 30 `qd.ndar
 
 **Trade-off:** with `stable_members=True`, reassigning an ndarray member on an instance is undefined behavior - the previously compiled kernel will be reused even if the new ndarray has a different `dtype`, `ndim`, or layout, silently bit-reinterpreting the new array's storage. Set it only on classes whose ndarray members are allocated once (typically in `__init__`) and never rebound. See [Reassigning ndarray members](#reassigning-ndarray-members) below for the supported alternative.
 
-`stable_members` concerns only ndarray members and is independent of [`template_primitives`](#runtime-primitives-template_primitivesfalse), which concerns primitive members; the two can be combined, e.g. `@qd.data_oriented(stable_members=True, template_primitives=False)`.
+`stable_members` concerns only ndarray members. Scalar attributes are compile-time constants.
 
 Setting the class attribute `_qd_stable_members = True` has the same effect as the decorator argument, for the case where you need to opt a class in without controlling its decoration. It is read from the class itself, not from its bases, so each subclass that wants the hint has to set it (or be decorated) too.
 
@@ -319,7 +317,7 @@ Simulation(200).step()   # compiles kernel #2 with n=200 baked in
 
 #### Dataclasses stored on data-oriented objects
 
-Scalar fields of a Python dataclass stored on a data-oriented object are compile-time constants, just as when passing the dataclass directly. This applies regardless of `template_primitives` on the data-oriented object. To supply different scalar values, create a new frozen dataclass and a new containing data-oriented object.
+Scalar fields of a Python dataclass stored on a data-oriented object are compile-time constants, just as when passing the dataclass directly. To supply different scalar values, create a new frozen dataclass and a new containing data-oriented object.
 
 ```python
 @dataclasses.dataclass(frozen=True)
@@ -344,40 +342,13 @@ Stored aliases are supported. Keep references to their containing objects fixed 
 
 Calls evaluated while compiling a kernel or its `@qd.func` helpers must not return Python dataclass or data-oriented instances. Create these objects outside kernels and pass them as arguments or through stored attributes.
 
-#### Runtime primitives: `template_primitives=False`
+#### Scalar attributes
 
-Access dataclasses inside data-oriented arguments through stored attributes, such as `data_oriented_obj.state`, rather than through properties, method calls, or indexing.
+Scalar attributes on a data-oriented object are compile-time constants. Keep their values fixed after the first kernel call. For numeric values that must change between calls, use an array member or pass them as separate scalar kernel arguments.
 
-`template_primitives` controls scalar attributes of data-oriented objects. Dataclass fields follow the same rules as dataclasses passed directly to a kernel.
+<!-- FIXME: Changing a number stored on a data-oriented object after its first kernel call can leave the kernel using the old value. Make subsequent calls use the new value, or raise an error when it changes. -->
 
-If you want to change a primitive member's value **from Python between launches without triggering a recompile**, decorate the data_oriented class with `@qd.data_oriented(template_primitives=False)`. The member stays read-only inside the kernel.
-
-```python
-@qd.data_oriented(template_primitives=False)
-class Simulation:
-    def __init__(self):
-        self.n = 100
-        self.x = qd.ndarray(qd.f32, shape=(256,))
-
-    @qd.kernel
-    def step(self):
-        for i in range(self.n):
-            self.x[i] += 1.0
-
-sim = Simulation()
-sim.step()        # compiles once; n is a runtime kernel argument
-sim.n = 200       # no recompilation
-sim.step()        # the new value of n takes effect immediately
-```
-
-Notes and restrictions:
-
-- **dtype** follows the runtime defaults - an `int` / `bool` member becomes the default integer type (`qd.i32`, unless you override the runtime default integer type in `qd.init()`) and a `float` member becomes the default float type (`qd.f32`, unless you override the runtime default float type in `qd.init()`). A member whose value falls outside the default integer range will overflow where a baked literal would not; if you need exact wide-integer constants, keep the default (baked) behaviour.
-- **dtype is fixed at first compile**: the kernel-argument dtype is chosen from the member's Python type the first time the kernel compiles, and is *not* re-specialised if you later reassign the member to a different type. The live value is coerced to that dtype on every launch, so binding a `float` to a member that was first seen as an `int` truncates it (exactly as passing a `float` to an `int`-typed kernel argument would). Keep the member's type stable across launches; if the type itself must vary, use the default (baked) behaviour, which re-specialises the kernel per type.
-- **Pruning**: only the primitives the kernel actually reads are turned into kernel arguments, so a class with many primitive members does not blow up the kernel argument count.
-- **`qd.static` is an error**: a runtime primitive cannot be used inside [`qd.static(...)`](static.md), because that context requires a compile-time constant. Doing so raises `QuadrantsSyntaxError`. Use the default `template_primitives=True` for values that must be baked (e.g. unrolled loop bounds).
-- **No re-specialisation on value change**: because the value is a runtime argument, mutating it never triggers a recompile. Distinct instances of the class still compile separately (the kernel is keyed per instance), exactly as with the default.
-- This is **opt-in**: the default `@qd.data_oriented` continues to bake primitive members as shown above.
+Dataclass fields follow the same rules as dataclasses passed directly to a kernel. Access dataclasses inside data-oriented arguments through stored attributes, such as `data_oriented_obj.state`, rather than through properties, method calls, or indexing.
 
 ### Tensor members
 
@@ -409,7 +380,7 @@ state.step()
 
 ### Under the hood
 
-Like `dataclasses.dataclass`, a `@qd.data_oriented` object is Python-only - the compiler flattens it into individual kernel parameters and the object itself has no kernel-side representation. Unlike `dataclasses.dataclass` it needs no member annotations: the compiler reads the live instance's attributes directly. Primitive members are baked into the kernel as constants by default, so each distinct primitive value compiles a new specialized kernel - unless the class is decorated `@qd.data_oriented(template_primitives=False)`, in which case the accessed primitives become runtime kernel arguments (see [Runtime primitives](#runtime-primitives-template_primitivesfalse) above).
+Like `dataclasses.dataclass`, a `@qd.data_oriented` object is Python-only - the compiler flattens it into individual kernel parameters and the object itself has no kernel-side representation. Unlike `dataclasses.dataclass` it needs no member annotations: the compiler reads the live instance's attributes directly. Primitive members are compiled into the kernel as constants. Repeated calls with the same data-oriented instance reuse those constants; keep its scalar attributes fixed after the first call.
 
 ## qd.dataclass / qd.types.struct
 

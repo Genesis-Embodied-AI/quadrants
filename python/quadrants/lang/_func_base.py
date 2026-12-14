@@ -403,8 +403,6 @@ class FuncBase:
                 py_args=py_args,
             )
 
-        raise_on_templated_floats = impl.current_cfg().raise_on_templated_floats
-
         ctx = FuncCompilePassContext(
             kernel_compile_context=kernel_compile_context,  # type: ignore[arg-type]
             runtime_template_slot_locations=runtime_template_slot_locations,
@@ -423,7 +421,6 @@ class FuncBase:
             ast_builder=ast_builder,
             is_real_function=is_real_function,
             autodiff_mode=autodiff_mode,
-            raise_on_templated_floats=raise_on_templated_floats,
         )
         if not is_kernel:
             # Seed the func context with the caller's `loop_depth` so a non-static `range(...)` inside the func body
@@ -626,6 +623,7 @@ class FuncBase:
             expected_type = needed_arg_type._qd_underlying_dataclass
             assert provided_arg_type is expected_type
             idx = 0
+            is_launch_ctx_cacheable = True
             # PERF: Cache active field paths and unwrapped values to avoid scanning unused fields on each launch.
             plan = _get_frozen_dc_plan(
                 used_py_dataclass_parameters, needed_arg_type, py_dataclass_basename, needed_arg_fields
@@ -633,7 +631,7 @@ class FuncBase:
             unwrapped = _get_frozen_dc_unwrapped(v, needed_arg_type, needed_arg_fields)
             for field_name, field_full_name, field_type in plan:
                 field_value = unwrapped[field_name]
-                num_args_, _ = FuncBase._recursive_set_args(
+                num_args_, is_member_cacheable = FuncBase._recursive_set_args(
                     used_py_dataclass_parameters,
                     field_full_name,
                     launch_ctx,
@@ -646,7 +644,9 @@ class FuncBase:
                     callbacks,
                 )
                 idx += num_args_
-            return idx, True
+                # Frozen scalar members cannot change; other members may still have mutable contents.
+                is_launch_ctx_cacheable &= is_member_cacheable or id(field_type) in primitive_types.type_ids
+            return idx, is_launch_ctx_cacheable
 
         if needed_arg_basetype is buffer_view_type.BufferViewType and isinstance(v, BufferViewInstance):
             inner = v.get_ndarray()

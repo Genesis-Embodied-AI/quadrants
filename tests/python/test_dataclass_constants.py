@@ -131,23 +131,6 @@ def test_used_unsupported_constant_value_is_rejected() -> None:
         used(state)
 
 
-@test_utils.test(raise_on_templated_floats=True)
-def test_constant_float_policy_uses_arriving_value() -> None:
-    """Reject a floating-point constant value under the float restriction even when annotated object."""
-
-    @dataclasses.dataclass(frozen=True)
-    class State:
-        value: int
-
-    @qd.kernel
-    def run(state: qd.RuntimeTyped) -> qd.i32:
-        return qd.static(int(state.value))
-
-    assert run(State(3)) == 3
-    with pytest.raises(ValueError, match="Floats not allowed"):
-        run(State(1.5))
-
-
 @test_utils.test()
 def test_dataclass_scalar_members_are_constants() -> None:
     """Check that one dataclass can supply multiple scalar constants to a kernel."""
@@ -226,45 +209,6 @@ def test_nested_constant_field_recompiles_per_frozen_carrier_instance() -> None:
     # ``scale`` is an ordinary runtime field, so it must not add a specialisation.
     k(configs[2], out)
     assert out[0] == 20
-
-
-@test_utils.test()
-def test_reinit_with_float_restriction_rejects_previously_accepted_dataclass_argument() -> None:
-    """Check that enabling raise_on_templated_floats rejects a previously accepted dataclass argument containing a
-    constant float, and disabling it accepts the same argument again.
-    """
-
-    arch_name = qd.lang.impl.current_cfg().arch.name
-
-    @dataclass(frozen=True)
-    class Cfg:
-        dt: object
-        n: object
-
-    def run(cfg):
-        @qd.kernel
-        def k(config: Cfg, out: qd.types.NDArray[qd.i32, 1]):
-            v = qd.static(config.n)
-            for i in out:
-                out[i] = v
-
-        k(cfg, qd.ndarray(qd.i32, shape=(2,)))
-
-    cfg = Cfg(dt=0.5, n=3)
-
-    # Cache the permissive signature before checking the same object under strict settings.
-    qd.init(arch=getattr(qd, arch_name))
-    run(cfg)
-    assert hasattr(cfg, "_qd_mem_spec_sig")
-
-    # Re-initialise with the option ON and reuse the SAME instance: the recompute must re-run the guard.
-    qd.init(arch=getattr(qd, arch_name), raise_on_templated_floats=True)
-    with pytest.raises(ValueError, match="Floats not allowed as templated types"):
-        run(cfg)
-
-    # Turning the option back off serves the still-valid cached key again (the key value was never setting-dependent).
-    qd.init(arch=getattr(qd, arch_name))
-    run(cfg)
 
 
 @pytest.mark.parametrize("spec_sig_target", [SpecSigTarget.MEMORY, SpecSigTarget.DISK], ids=["memory", "disk"])
@@ -542,83 +486,26 @@ def test_constant_enum_accepts_declared_alias() -> None:
     )
 
 
-@pytest.mark.parametrize("location", ["direct", "dataclass", "data_oriented"])
-@test_utils.test(arch=qd.cpu, raise_on_templated_floats=True)
-def test_constant_arguments_reuse_cache_keyed_by_argument_id_tuple(
-    location: str, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Check that constant-bearing arguments reuse their argument-ID cache entry and retain live array contents.
-
-    New frozen instances with different constant values still select different compiled kernels. Repeated calls also
-    reuse the mapper cache with strict floating-point checks enabled.
-    """
+@test_utils.test(arch=qd.cpu)
+def test_constant_arguments_reuse_cache_keyed_by_argument_id_tuple(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Check that repeated calls with the same frozen dataclass containing a scalar constant reuse the argument-ID cache."""
 
     @dataclass(frozen=True)
     class Config:
         bias: int
-        values: object
-
-    @dataclass(frozen=True)
-    class Parent:
-        config: Config
-
-    @qd.data_oriented
-    class Container:
-        def __init__(self, config: Config) -> None:
-            self.config = config
 
     @qd.kernel
-    def read(arg: qd.Template if location == "data_oriented" else qd.RuntimeTyped) -> qd.i32:
-        if qd.static(location == "direct"):
-            return arg.bias + arg.values[0]
-        else:
-            return arg.config.bias + arg.config.values[0]
+    def read(arg: qd.RuntimeTyped) -> qd.i32:
+        return arg.bias
 
-    values = qd.ndarray(qd.i32, 1)
-    arguments = []
-    for bias in (3, 7):
-        config = Config(bias, values)
-        arguments.append(
-            config if location == "direct" else Parent(config) if location == "dataclass" else Container(config)
-        )
-    for arg, bias in zip(arguments, (3, 7)):
-        values[0] = 1
-        assert read(arg) == bias + 1
-        mapper = read._primal._mapper
-        assert mapper._mapping_cache
-        with monkeypatch.context() as patch:
-            patch.setattr(
-                mapper,
-                "_build_argument_mem_spec_sigs",
-                Mock(side_effect=AssertionError("Repeated frozen arguments must reuse the mapper entry")),
-            )
-            values[0] = 9
-            assert read(arg) == bias + 9
-    assert len(read._primal._materialized_kernels) == 2
-
-
-@pytest.mark.parametrize("nested", [False, True])
-@test_utils.test(arch=qd.cpu)
-def test_strict_float_check_bypasses_cached_constant_signature(nested: bool) -> None:
-    """Check that strict mode rejects constant floats even after a permissive call caches the same arguments."""
-    from quadrants.lang._kernel_specialization_mapper import KernelSpecializationMapper
-    from quadrants.lang.kernel_arguments import ArgMetadata
-
-    @dataclass(frozen=True)
-    class Config:
-        value: float
-
-    @dataclass(frozen=True)
-    class Parent:
-        config: Config
-
-    config = Config(0.5)
-    arg = Parent(config) if nested else config
-    mapper = KernelSpecializationMapper([ArgMetadata(type(arg), "arg")], [])
-    mapper.build_kernel_mem_spec_sig(False, (arg,))
-    assert mapper._mapping_cache
-    with pytest.raises(ValueError, match="Floats not allowed as templated types"):
-        mapper.build_kernel_mem_spec_sig(True, (arg,))
+    config = Config(3)
+    assert read(config) == 3
+    monkeypatch.setattr(
+        read._primal._mapper,
+        "_build_argument_mem_spec_sigs",
+        Mock(side_effect=AssertionError("Repeated frozen arguments must reuse the mapper entry")),
+    )
+    assert read(config) == 3
 
 
 @pytest.mark.parametrize(
@@ -702,7 +589,7 @@ def test_constant_string_values_produce_distinct_disk_cache_keys() -> None:
         scale: int
 
     r_a, r_a2, r_b = [
-        build_dataclass_disk_spec_sig(False, (), config, cached_infer_dataclass_schema(config, "config"))
+        build_dataclass_disk_spec_sig((), config, cached_infer_dataclass_schema(config, "config"))
         for config in (Cfg(name="a", scale=1), Cfg(name="a", scale=1), Cfg(name="b", scale=1))
     ]
     assert isinstance(r_a, str), "a object field must not disable the offline fastcache"

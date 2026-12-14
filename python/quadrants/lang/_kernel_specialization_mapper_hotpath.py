@@ -222,7 +222,6 @@ def _collect_struct_nd_descriptors(arg: Any, out: list) -> None:
 
 
 def _build_argument_mem_spec_sig(
-    raise_on_templated_floats: bool,
     arg: Any,
     annotation: AnnotationType,
     arg_name: str,
@@ -257,7 +256,6 @@ def _build_argument_mem_spec_sig(
         if issubclass(arg_type, (Ndarray, AnyArray)) or _is_external_array(arg):
             return (_TENSOR_T_NDARRAY_MARKER,) + tuple(
                 _build_argument_mem_spec_sig(
-                    raise_on_templated_floats,
                     arg,
                     _TENSOR_T_NDARRAY_ANNOTATION,
                     arg_name,
@@ -267,9 +265,7 @@ def _build_argument_mem_spec_sig(
         # so its cache entry is distinct from the ndarray branch above.
         annotation = template
         annotation_type = type(template)
-        return (_TENSOR_T_FIELD_MARKER,) + (
-            _build_argument_mem_spec_sig(raise_on_templated_floats, arg, template, arg_name),
-        )
+        return (_TENSOR_T_FIELD_MARKER,) + (_build_argument_mem_spec_sig(arg, template, arg_name),)
     arg_type = type(arg)
     if annotation is template or annotation_type is template:
         if arg_type is SNode:
@@ -279,9 +275,7 @@ def _build_argument_mem_spec_sig(
         if arg_type is _ExprCxx:
             return arg.get_underlying_ptr_address()
         if issubclass(arg_type, tuple):  # Handle all tuple-based containers, incl. NamedTuple
-            return tuple(
-                [_build_argument_mem_spec_sig(raise_on_templated_floats, item, annotation, arg_name) for item in arg]
-            )
+            return tuple([_build_argument_mem_spec_sig(item, annotation, arg_name) for item in arg])
         if issubclass(arg_type, Ndarray):
             raise QuadrantsRuntimeTypeError(
                 "Ndarray shouldn't be passed in via `qd.template()`, please annotate your kernel using `qd.types.ndarray(...)` instead"
@@ -315,8 +309,6 @@ def _build_argument_mem_spec_sig(
             return weakref.ref(arg)
 
         # Return value directly for other types, i.e. primitive types and all qd.Field-derived classes
-        if raise_on_templated_floats and arg_type is float:
-            raise ValueError("Floats not allowed as templated types.")
         return arg
     if annotation_type is buffer_view_type.BufferViewType:
         if not isinstance(arg, BufferViewInstance):
@@ -402,28 +394,18 @@ def _build_argument_mem_spec_sig(
     # Inlining `dataclasses.is_dataclass` and `dataclasess.fields`, which are very slow due to extra runtime checks
     dataclass_fields = getattr(annotation, _FIELDS, None)
     if dataclass_fields is not None:
-        # Some dataclasses may be declared as "frozen", which means that changing pointers of fields is not allowed.
-        # This property is sufficient to guarantee that its quadrants "mem_spec_sig" will never change and therefore can
-        # be stored as a static attribute, much like its hash which is computed once and for all during instantiation.
-        # Instead of strictly requiring being frozen, we only require the dataclass to be hashable. Any frozen dataclass
-        # is hashable, but a user can enforce a dataclass to be consider frozen for a user perspective without being
-        # truly frozen by specifying 'unsafe_hash=True'. If a user is doing this on purpose, it makes sense to honor it.
         is_runtime_schema = hasattr(annotation, "_qd_underlying_dataclass")
-        is_frozen = annotation.__hash__ is not None
-        # Strict mode must inspect constant floats even if a permissive call cached this signature.
-        #
         # Keyed by `id(annotation)` so a subclass extracted against different ancestor annotations caches a separate
         # mem_spec_sig per view; the stored annotation is identity-checked on read, so a metaclass-equal ancestor or a
         # recycled `id` cannot return the wrong mem_spec_sig.
-        if is_frozen and not raise_on_templated_floats:
-            try:
-                # Instance-level (not class-level): instances of one class may differ in memory layout. The reserved
-                # ``_qd_`` prefix avoids collision with a user field named ``_key``. Absent under ``slots=True``.
-                cached_mem_spec_sig_entry = arg._qd_mem_spec_sig.get(id(annotation))
-            except AttributeError:
-                cached_mem_spec_sig_entry = None
-            if cached_mem_spec_sig_entry is not None and cached_mem_spec_sig_entry[0] is annotation:
-                return cached_mem_spec_sig_entry[1]
+        try:
+            # Instance-level (not class-level): instances of one class may differ in memory layout. The reserved
+            # ``_qd_`` prefix avoids collision with a user field named ``_key``. Absent under ``slots=True``.
+            cached_mem_spec_sig_entry = arg._qd_mem_spec_sig.get(id(annotation))
+        except AttributeError:
+            cached_mem_spec_sig_entry = None
+        if cached_mem_spec_sig_entry is not None and cached_mem_spec_sig_entry[0] is annotation:
+            return cached_mem_spec_sig_entry[1]
         member_mem_spec_sigs = []
         for field in dataclass_fields.values():
             if field._field_type is not _FIELD:
@@ -431,20 +413,12 @@ def _build_argument_mem_spec_sig(
 
             field_value = getattr(arg, field.name)
             if is_constant_member_type(field.type):
-                if raise_on_templated_floats and isinstance(field_value, (float, np.floating)):
-                    raise ValueError(
-                        f"Floats not allowed as templated types: {annotation.__name__}.{field.name} is a "
-                        "compile-time constant. Use an array member for runtime values, or unset "
-                        "raise_on_templated_floats."
-                    )
-
                 member_mem_spec_sigs.append(
                     cached_get_constant_value_mem_spec_sig(field_value, constant_value_mem_spec_sig_by_value_id)
                 )
             else:
                 member_mem_spec_sigs.append(
                     _build_argument_mem_spec_sig(
-                        raise_on_templated_floats,
                         field_value,
                         field.type,
                         create_flat_name(arg_name, field.name),
@@ -456,21 +430,20 @@ def _build_argument_mem_spec_sig(
             mem_spec_sig = RuntimeDataclassMemorySpecializationSignature(
                 mem_spec_sig, cast(type[RuntimeDataclassSchema], annotation)
             )
-        if is_frozen and not raise_on_templated_floats:
+        try:
+            mem_spec_sig_by_annotation_id = arg._qd_mem_spec_sig
+        except AttributeError:
+            mem_spec_sig_by_annotation_id = None
+        if mem_spec_sig_by_annotation_id is None:
             try:
-                mem_spec_sig_by_annotation_id = arg._qd_mem_spec_sig
+                # FIXME: Do not modify arg. Do not use setattr.
+                object.__setattr__(arg, "_qd_mem_spec_sig", {id(annotation): (annotation, mem_spec_sig)})
             except AttributeError:
-                mem_spec_sig_by_annotation_id = None
-            if mem_spec_sig_by_annotation_id is None:
-                try:
-                    # FIXME: Do not modify arg. Do not use setattr.
-                    object.__setattr__(arg, "_qd_mem_spec_sig", {id(annotation): (annotation, mem_spec_sig)})
-                except AttributeError:
-                    # Impossible to store _qd_mem_spec_sig at instance-level if 'slots=True'. It is recomputed each
-                    # time.
-                    pass
-            else:
-                mem_spec_sig_by_annotation_id[id(annotation)] = (annotation, mem_spec_sig)
+                # Impossible to store _qd_mem_spec_sig at instance-level if 'slots=True'. It is recomputed each
+                # time.
+                pass
+        else:
+            mem_spec_sig_by_annotation_id[id(annotation)] = (annotation, mem_spec_sig)
         return mem_spec_sig
     if annotation_type is sparse_matrix_builder:
         return arg.dtype
