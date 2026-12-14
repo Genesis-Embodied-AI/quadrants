@@ -49,7 +49,6 @@ def update_kernel_dataclass_metadata(
 
 
 def build_nested_dataclass_mem_spec_sigs(
-    raise_on_templated_floats: bool,
     py_args: tuple[Any, ...],
     arg_metas: list[ArgMetadata],
     runtime_template_slot_locations: list[int],
@@ -67,7 +66,6 @@ def build_nested_dataclass_mem_spec_sigs(
             index,
             path,
             _build_argument_mem_spec_sig(
-                raise_on_templated_floats,
                 get_member_at_path(py_args[index], path),
                 schema,
                 ".".join((arg_metas[index].name, *path)),

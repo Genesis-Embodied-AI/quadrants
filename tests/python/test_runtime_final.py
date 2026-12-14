@@ -130,23 +130,6 @@ def test_used_unsupported_final_value_is_rejected() -> None:
         used(state)
 
 
-@test_utils.test(raise_on_templated_floats=True)
-def test_final_float_policy_uses_arriving_value() -> None:
-    """Reject a floating-point Final value under the float restriction even when annotated Final[int]."""
-
-    @dataclasses.dataclass(frozen=True)
-    class State:
-        value: typing.Final[int]
-
-    @qd.kernel
-    def run(state: qd.RuntimeTyped) -> qd.i32:
-        return qd.static(int(state.value))
-
-    assert run(State(3)) == 3
-    with pytest.raises(ValueError, match="Floats not allowed"):
-        run(State(1.5))
-
-
 @test_utils.test()
 def test_string_final_resolves_only_marker_in_defining_scope() -> None:
     """Resolve an inherited string Final marker in its defining scope without evaluating its inner annotation."""
@@ -386,46 +369,6 @@ def test_nested_final_field_recompiles_per_frozen_carrier_instance():
     # ``scale`` is an ordinary runtime field, so it must not add a specialisation.
     k(configs[2], out)
     assert out[0] == 20
-
-
-@test_utils.test()
-def test_reinit_with_float_restriction_rejects_previously_accepted_dataclass_argument() -> None:
-    """Check that enabling raise_on_templated_floats rejects a previously accepted dataclass argument containing a Final
-    float, and disabling it accepts the same argument again.
-    """
-    from typing import Final
-
-    arch_name = qd.lang.impl.current_cfg().arch.name
-
-    @dataclass(frozen=True)
-    class Cfg:
-        dt: Final[float]
-        n: Final[int]
-
-    def run(cfg):
-        @qd.kernel
-        def k(config: Cfg, out: qd.types.NDArray[qd.i32, 1]):
-            v = qd.static(config.n)
-            for i in out:
-                out[i] = v
-
-        k(cfg, qd.ndarray(qd.i32, shape=(2,)))
-
-    cfg = Cfg(dt=0.5, n=3)
-
-    # Cache the permissive signature before checking the same object under strict settings.
-    qd.init(arch=getattr(qd, arch_name))
-    run(cfg)
-    assert hasattr(cfg, "_qd_mem_spec_sig")
-
-    # Re-initialise with the option ON and reuse the SAME instance: the recompute must re-run the guard.
-    qd.init(arch=getattr(qd, arch_name), raise_on_templated_floats=True)
-    with pytest.raises(ValueError, match="Floats not allowed as templated types"):
-        run(cfg)
-
-    # Turning the option back off serves the still-valid cached key again (the key value was never setting-dependent).
-    qd.init(arch=getattr(qd, arch_name))
-    run(cfg)
 
 
 @pytest.mark.parametrize("spec_sig_target", [SpecSigTarget.MEMORY, SpecSigTarget.DISK], ids=["memory", "disk"])
@@ -824,31 +767,6 @@ def test_final_arguments_reuse_cache_keyed_by_argument_id_tuple(monkeypatch: pyt
     assert read(config) == 3
 
 
-# FIXME: Remove this test once PR #1228 is incorporated.
-@pytest.mark.parametrize("nested", [False, True])
-@test_utils.test(arch=qd.cpu)
-def test_strict_float_check_bypasses_cached_final_signature(nested: bool) -> None:
-    """Check that strict mode rejects Final floats even after a permissive call caches the same arguments."""
-    from quadrants.lang._kernel_specialization_mapper import KernelSpecializationMapper
-    from quadrants.lang.kernel_arguments import ArgMetadata
-
-    @dataclass(frozen=True)
-    class Config:
-        value: typing.Final[float]
-
-    @dataclass(frozen=True)
-    class Parent:
-        config: Config
-
-    config = Config(0.5)
-    arg = Parent(config) if nested else config
-    mapper = KernelSpecializationMapper([ArgMetadata(type(arg), "arg")], [])
-    mapper.build_kernel_mem_spec_sig(False, (arg,))
-    assert mapper._mapping_cache
-    with pytest.raises(ValueError, match="Floats not allowed as templated types"):
-        mapper.build_kernel_mem_spec_sig(True, (arg,))
-
-
 @pytest.mark.parametrize(
     "value_type, use_subclass, error_message",
     [
@@ -936,7 +854,7 @@ def test_final_string_values_produce_distinct_disk_cache_keys():
         scale: int
 
     r_a, r_a2, r_b = [
-        build_dataclass_disk_spec_sig(False, (), config, cached_infer_dataclass_schema(config, "config"))
+        build_dataclass_disk_spec_sig((), config, cached_infer_dataclass_schema(config, "config"))
         for config in (Cfg(name="a", scale=1), Cfg(name="a", scale=1), Cfg(name="b", scale=1))
     ]
     assert isinstance(r_a, str), "a Final[str] field must not disable the offline fastcache"

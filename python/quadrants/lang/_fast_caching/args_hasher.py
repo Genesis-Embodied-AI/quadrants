@@ -26,7 +26,7 @@ from .._runtime_typing.types import DeferredMemberType, RuntimeDataclassSchema
 from ..field import ScalarField
 from ..kernel_arguments import ArgMetadata
 from ..matrix import MatrixField, MatrixNdarray, VectorNdarray
-from ..util import is_data_oriented, is_dataclass_instance, uses_template_primitives
+from ..util import is_data_oriented, is_dataclass_instance
 from .hash_utils import hash_iterable_strings
 
 _FIELD_TYPES = (ScalarField, MatrixField)
@@ -48,13 +48,6 @@ g_num_ignored_calls = 0
 
 OuterDataclassSchemasInDataOrientedArgs: TypeAlias = Sequence[tuple[int, tuple[str, ...], type[RuntimeDataclassSchema]]]
 LaunchArgSchemaByIndexAndPath: TypeAlias = Mapping[tuple[str, ...], type[RuntimeDataclassSchema]]
-
-
-# arg_meta used when walking the children of a ``@qd.data_oriented(template_primitives=False)`` object. Its annotation
-# is non-Template (so primitive members contribute their *type* only, not their value, since they are lifted to runtime
-# scalar args rather than baked into the kernel) and non-Tensor (so a stray ``qd.field`` child still triggers the
-# warn-and-disable path, exactly as for a normal data_oriented object).
-_NON_TEMPLATE_CHILD_META = ArgMetadata(None, "")
 
 
 # Returned by ``build_argument_disk_spec_sig`` when a value cannot be safely hashed (unsupported tensor-like type, or an
@@ -188,7 +181,6 @@ def _get_used_properties(
 
 
 def _build_used_property_disk_spec_sigs(
-    raise_on_templated_floats: bool,
     index_and_path: tuple[str, ...],
     obj: object,
     pruning_paths: set[str] | None,
@@ -211,10 +203,7 @@ def _build_used_property_disk_spec_sigs(
             )
             _mark_should_warn()
             return _FAIL_FASTCACHE
-        # Properties are always baked into the kernel, even with ``template_primitives=False``, so their value is in the
-        # key.
         disk_spec_sig = build_argument_disk_spec_sig(
-            raise_on_templated_floats,
             child_index_and_path,
             value,
             ArgMetadata(Template, ""),
@@ -229,7 +218,6 @@ def _build_used_property_disk_spec_sigs(
 
 
 def build_dataclass_disk_spec_sig(
-    raise_on_templated_floats: bool,
     index_and_path: tuple[str, ...],
     arg: Any,
     schema: type[RuntimeDataclassSchema],
@@ -271,7 +259,6 @@ def build_dataclass_disk_spec_sig(
             return _FAIL_FASTCACHE
 
         disk_spec_sig = build_argument_disk_spec_sig(
-            raise_on_templated_floats,
             index_and_path + (field.name,),
             child_value,
             ArgMetadata(field.type, field.name),
@@ -312,7 +299,6 @@ def _get_array_grad_tag(py_array: "Ndarray | np.ndarray | torch.Tensor", arg_met
 
 
 def build_argument_disk_spec_sig(
-    raise_on_templated_floats: bool,
     index_and_path: tuple[str, ...],
     obj: object,
     arg_meta: ArgMetadata | None,
@@ -394,7 +380,6 @@ def build_argument_disk_spec_sig(
         if schema is None:
             return _FAIL_FASTCACHE
         return build_dataclass_disk_spec_sig(
-            raise_on_templated_floats,
             index_and_path,
             obj,
             schema,
@@ -410,10 +395,7 @@ def build_argument_disk_spec_sig(
             _dict = _asdict()
         except AttributeError:
             _dict = obj.__dict__
-        # A normal @qd.data_oriented bakes primitive members into the kernel (value in the cache key); one declared
-        # with template_primitives=False lifts them to runtime args (type only - value must NOT enter the key, or it
-        # would recompile on every value change, defeating the feature). Decide per object, since the flag is per class.
-        child_meta = ArgMetadata(Template, "") if uses_template_primitives(obj) else _NON_TEMPLATE_CHILD_META
+        child_meta = ArgMetadata(Template, "")
         for k, v in _dict.items():
             # ``QuadrantsCallable.__get__`` stashes bound callables on ``instance.__dict__``; they are not data.
             v_type = type(v)
@@ -423,7 +405,6 @@ def build_argument_disk_spec_sig(
             if not _is_path_used(pruning_paths, child_flat):
                 continue
             child_disk_spec_sig = build_argument_disk_spec_sig(
-                raise_on_templated_floats,
                 (*index_and_path, k),
                 v,
                 child_meta,
@@ -435,7 +416,6 @@ def build_argument_disk_spec_sig(
                 return _FAIL_FASTCACHE
             child_disk_spec_sigs.append(f"{k}: {child_disk_spec_sig}")
         property_disk_spec_sigs = _build_used_property_disk_spec_sigs(
-            raise_on_templated_floats,
             index_and_path,
             obj,
             pruning_paths,
@@ -448,8 +428,6 @@ def build_argument_disk_spec_sig(
         return ", ".join(child_disk_spec_sigs)
     if issubclass(arg_type, (numbers.Number, np.number)):
         if _is_template(arg_meta):
-            if raise_on_templated_floats and isinstance(obj, float):
-                raise ValueError("Floats should not be used in template parameters.")
             # cache value too
             return f"{arg_type}={obj}"
         return str(arg_type)
@@ -472,7 +450,6 @@ stringify_obj_type = build_argument_disk_spec_sig
 
 
 def build_arguments_disk_spec_sig(
-    raise_on_templated_floats: bool,
     args: Sequence[Any],
     arg_metas: Sequence[ArgMetadata | None],
     pruning_paths: set[str] | None = None,
@@ -502,7 +479,6 @@ def build_arguments_disk_spec_sig(
         # Root flat name carries no ``__qd_`` prefix, matching ``pruning.used_vars_by_func_id``.
         top_flat = arg_meta.name if arg_meta is not None else None
         arg_disk_spec_sig = build_argument_disk_spec_sig(
-            raise_on_templated_floats,
             (str(i_arg),),
             arg,
             arg_meta,

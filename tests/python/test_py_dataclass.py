@@ -3314,7 +3314,7 @@ def test_offline_dataclass_repr_does_not_modify_instance() -> None:
     for config in (PlainCfg(a=1), FinalCfg(x=1)):
         original_members = vars(config).copy()
         schema = cached_infer_dataclass_schema(config, "config")
-        assert isinstance(build_dataclass_disk_spec_sig(False, (), config, schema), str)
+        assert isinstance(build_dataclass_disk_spec_sig((), config, schema), str)
         assert vars(config) == original_members
 
 
@@ -3341,22 +3341,19 @@ def test_subclass_extra_field_offline_fastcache_uses_runtime_schema() -> None:
         name: list
 
     base = Base(scale=1)
-    base_repr = build_dataclass_disk_spec_sig(False, (), base, cached_infer_dataclass_schema(base, "config"))
+    base_repr = build_dataclass_disk_spec_sig((), base, cached_infer_dataclass_schema(base, "config"))
     assert isinstance(base_repr, str) and "scale" in base_repr
 
     config = Sub(scale=1, name=["a"])
     schema = cached_infer_dataclass_schema(config, "config")
     assert "name" in schema.__dataclass_fields__
-    assert build_dataclass_disk_spec_sig(False, (), config, schema) is _FAIL_FASTCACHE
+    assert build_dataclass_disk_spec_sig((), config, schema) is _FAIL_FASTCACHE
     used_fields = {create_flat_name("config", "scale")}
-    pruned_repr = build_dataclass_disk_spec_sig(
-        False, (), config, schema, pruning_paths=used_fields, parent_flat="config"
-    )
+    pruned_repr = build_dataclass_disk_spec_sig((), config, schema, pruning_paths=used_fields, parent_flat="config")
     assert pruned_repr == base_repr
     config2 = Sub(scale=2, name=["a"])
     assert (
         build_dataclass_disk_spec_sig(
-            False,
             (),
             config2,
             cached_infer_dataclass_schema(config2, "config"),

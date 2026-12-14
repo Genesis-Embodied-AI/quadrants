@@ -48,9 +48,8 @@ from quadrants.lang.ast.ast_transformers import graph_api
 from quadrants.lang.ast.ast_transformers.checkpoint_transformer import (
     CheckpointTransformer,
 )
-from quadrants.lang.ast.ast_transformers.data_oriented_runtime_scalar_binder import (
-    bind_data_oriented_runtime_scalars,
-    collect_runtime_members_from_data_oriented_args,
+from quadrants.lang.ast.ast_transformers.data_oriented_dataclass_collector import (
+    collect_dataclasses_in_data_oriented_args,
 )
 from quadrants.lang.ast.symbol_resolver import ASTResolver
 from quadrants.lang.buffer_view import BufferView
@@ -238,7 +237,7 @@ class FunctionDefTransformer:
                 field_mem_spec_sig = (
                     this_arg_mem_spec_sig[field_idx]
                     if this_arg_mem_spec_sig is not None
-                    else _build_argument_mem_spec_sig(False, child, field.type, flat_name)
+                    else _build_argument_mem_spec_sig(child, field.type, flat_name)
                 )
                 needs_declaration_call, value = FunctionDefTransformer._decl_and_create_variable(
                     ctx, field.type, flat_name, field_mem_spec_sig, "", child
@@ -277,9 +276,7 @@ class FunctionDefTransformer:
             runtime_arg_metas,
             ctx.kernel_compile_context.current_kernel._current_launch.outer_dataclass_schemas_in_data_oriented_args,
         )
-        scalar_members, dataclass_members = collect_runtime_members_from_data_oriented_args(
-            ctx.py_args, runtime_arg_metas
-        )
+        dataclass_members = collect_dataclasses_in_data_oriented_args(ctx.py_args, runtime_arg_metas)
         for arg_idx, path, dataclass_instance in dataclass_members:
             flat_name = create_flat_name_from_parts([runtime_arg_metas[arg_idx].name, *path])
             if ctx.kernel_compile_context.pruning.enforcing and not ctx.kernel_compile_context.pruning.is_used(
@@ -296,7 +293,6 @@ class FunctionDefTransformer:
                 (arg_idx, path, flat_name, schema)
             )
         FunctionDefTransformer._predeclare_struct_ndarrays(ctx)
-        bind_data_oriented_runtime_scalars(ctx, scalar_members)
         compiling_callable.finalize_params()
         # remove original args
         node.args.args = []

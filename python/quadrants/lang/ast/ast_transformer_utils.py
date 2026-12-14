@@ -6,7 +6,7 @@ import dataclasses
 import traceback
 from enum import Enum
 from textwrap import TextWrapper
-from typing import TYPE_CHECKING, Any, List, Literal, NamedTuple
+from typing import TYPE_CHECKING, Any, List, NamedTuple
 
 from quadrants._lib import core as _qd_core
 from quadrants._lib.core.quadrants_python import ASTBuilder
@@ -200,8 +200,6 @@ class MemberBinding(NamedTuple):
     # Result of compiling a member access: an Expr for a runtime scalar, an array representation, a Python constant, or
     # a nested dataclass instance.
     member_access_result: Any
-    # Reject every static-scope read of this member.
-    reject_in_static_scope: bool = False
 
 
 class KernelCompilePassContext:
@@ -223,8 +221,6 @@ class KernelCompilePassContext:
         # Dataclass-annotated kernel arg    Always                 Always, even if unused
         # Nested dataclass-typed field      Every declared path    Only paths kept by pruning
         self.bound_dataclass_ids: set[int] = set()
-        # (arg_id, template_arg_idx, attr_chain, kind) entries locate live values at launch; kind is 'f', 'i', or 'u'.
-        self.runtime_scalar_launch_infos: list[tuple[int, int, tuple[str, ...], Literal["f", "i", "u"]]] = []
         # Dataclass roots: (argument index, attribute path, flat name, declared type).
         self.launch_infos_for_root_dataclasses_in_data_oriented: list[tuple[int, tuple[str, ...], str, type]] = []
         # Carry caller loop depth into fresh qd.func contexts so backward-mode dynamic-range checks see outer loops.
@@ -302,7 +298,6 @@ class FuncCompilePassContext:
         ast_builder: ASTBuilder | None,
         is_real_function: bool,
         autodiff_mode: AutodiffMode,
-        raise_on_templated_floats: bool,
     ):
         from quadrants import extension  # pylint: disable=import-outside-toplevel
 
@@ -352,7 +347,6 @@ class FuncCompilePassContext:
         # start at the top of the call stack so they always begin False. Consulted (together with the local
         # `non_static_control_flow_status`) by the `requires_top_level` guard in `CallTransformer.build_Call`.
         self.inherited_non_static_control_flow: bool = False
-        self.raise_on_templated_floats = raise_on_templated_floats
         self.expanding_dataclass_call_parameters: bool = False
 
         self.adstack_enabled: bool = (
@@ -446,8 +440,6 @@ class FuncCompilePassContext:
         violates_pure, found_name = False, False
         if name in self.template_vars:
             var = self.template_vars[name]
-            if self.raise_on_templated_floats and isinstance(var, float):
-                raise ValueError("Not permitted to access floats as templated values")
             found_name = True
         elif name in self.global_vars:
             var = self.global_vars[name]
@@ -455,8 +447,6 @@ class FuncCompilePassContext:
                 reason = f"{name} is in global vars, therefore violates pure"
                 violates_pure = True
             found_name = True
-            if self.raise_on_templated_floats and isinstance(var, float):
-                raise ValueError("Not permitted to access floats as global values")
 
         if found_name:
             from quadrants.lang.matrix import (  # pylint: disable-msg=C0415
@@ -559,11 +549,6 @@ def resolve_bound_member(func_ctx: FuncCompilePassContext, parent: Any, node: as
             raise QuadrantsSyntaxError(f"Member {ast.unparse(node)!r} is absent from the declared dataclass fields")
         return None
 
-    if binding.reject_in_static_scope and func_ctx.is_in_static_scope():
-        raise QuadrantsSyntaxError(
-            f"{ast.unparse(node)!r} is a runtime kernel argument and cannot be used inside qd.static(). "
-            "Use Final for dataclass constants, or template_primitives=True for data-oriented scalars."
-        )
     pruning = func_ctx.kernel_compile_context.pruning
     if not pruning.enforcing:
         # The kernel declares this input even when a @qd.func reads it.
