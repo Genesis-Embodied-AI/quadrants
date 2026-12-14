@@ -54,7 +54,6 @@ from quadrants.lang._runtime_typing.types import (
     FinalValueMemorySpecializationSignatureCache,
     RuntimeDataclassMemorySpecializationSignature,
     RuntimeDataclassSchema,
-    is_frozen_dataclass,
 )
 from quadrants.lang.any_array import AnyArray
 from quadrants.lang.buffer_view import BufferView as BufferViewInstance
@@ -406,13 +405,13 @@ def _build_argument_mem_spec_sig(
     dataclass_fields = getattr(annotation, _FIELDS, None)
     if dataclass_fields is not None:
         is_runtime_schema = hasattr(annotation, "_qd_underlying_dataclass")
-        is_frozen = is_frozen_dataclass(annotation)
         # Strict mode must inspect Final floats even if a permissive call cached this signature.
+        # FIXME: Remove the remaining raise_on_templated_floats checks once PR #1228 is incorporated.
         #
         # Keyed by `id(annotation)` so a subclass extracted against different ancestor annotations caches a separate
         # mem_spec_sig per view; the stored annotation is identity-checked on read, so a metaclass-equal ancestor or a
         # recycled `id` cannot return the wrong mem_spec_sig.
-        if is_frozen and not raise_on_templated_floats:
+        if not raise_on_templated_floats:
             try:
                 # Instance-level (not class-level): instances of one class may differ in memory layout. The reserved
                 # ``_qd_`` prefix avoids collision with a user field named ``_key``. Absent under ``slots=True``.
@@ -476,7 +475,7 @@ def _build_argument_mem_spec_sig(
             mem_spec_sig = RuntimeDataclassMemorySpecializationSignature(
                 mem_spec_sig, cast(type[RuntimeDataclassSchema], annotation)
             )
-        if is_frozen and not raise_on_templated_floats:
+        if not raise_on_templated_floats:
             try:
                 mem_spec_sig_by_annotation_id = arg._qd_mem_spec_sig
             except AttributeError:
