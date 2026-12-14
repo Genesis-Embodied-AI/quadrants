@@ -40,20 +40,20 @@ class CallEdge:
     `pairs` holds every `(caller_arg_name, callee_param_name)` correspondence, for both positional args and kwargs; it
     drives the used-set fixpoint (a caller needs every argument it forwards into a callee parameter the callee needs).
 
-    `arg_path_pairs` holds `(callee_param_name, caller_arg_path)` for args such as `f(self)` or `f(self.dofs)`. The
-    fixpoint uses them to rewrite a callee-rooted argument path (`s.x`) into a caller-rooted one (`self.dofs.x`).
+    `callee_param_to_caller_arg_path_pairs` holds `(callee_param_name, caller_arg_path)`, such as `(s, self.dofs)`
+    for a call `f(self.dofs)` to parameter `s`. These pairs translate used paths from `s.x` to `self.dofs.x`.
 
     Edges are keyed per call site (source position), not per callee, so two call sites that forward the same argument
     into different callee slots (swapped-slot forwarding) stay independent.
     """
 
-    __slots__ = ("caller_func_id", "callee_func_id", "pairs", "arg_path_pairs")
+    __slots__ = ("caller_func_id", "callee_func_id", "pairs", "callee_param_to_caller_arg_path_pairs")
 
     def __init__(self, caller_func_id: int, callee_func_id: int) -> None:
         self.caller_func_id = caller_func_id
         self.callee_func_id = callee_func_id
         self.pairs: list[tuple[str, str]] = []
-        self.arg_path_pairs: list[tuple[str, str]] = []
+        self.callee_param_to_caller_arg_path_pairs: list[tuple[str, str]] = []
 
 
 class Pruning:
@@ -210,7 +210,7 @@ class Pruning:
             arg_path = _extract_arg_path(arg)
             if arg_path is not None:
                 callee_param_name = callee_func._declared_arg_metas[arg_id + self_offset].name  # type: ignore
-                edge.arg_path_pairs.append((callee_param_name, arg_path))
+                edge.callee_param_to_caller_arg_path_pairs.append((callee_param_name, arg_path))
         # For keywords we don't need the callee metas (whose ordering need not match ours): the
         # callee's parameter name is available directly from our own keyword node.
         for kwarg in node_keywords:
@@ -222,7 +222,7 @@ class Pruning:
             if arg_path is not None:
                 # ``kwarg.arg`` is ``None`` for ``**kwargs``, which leaves no parameter name to propagate against.
                 if kwarg.arg is not None:
-                    edge.arg_path_pairs.append((kwarg.arg, arg_path))
+                    edge.callee_param_to_caller_arg_path_pairs.append((kwarg.arg, arg_path))
 
         self.edges_by_call_site[self._call_site_key(caller_func_id, callee_func_id, node)] = edge
 
@@ -254,9 +254,9 @@ class Pruning:
                     if callee_param in callee_used and caller_arg not in caller_used:
                         caller_used.add(caller_arg)
                         grew = True
-                if callee_arg_paths and edge.arg_path_pairs:
+                if callee_arg_paths and edge.callee_param_to_caller_arg_path_pairs:
                     propagated: set[str] = set()
-                    for callee_param, caller_arg_path in edge.arg_path_pairs:
+                    for callee_param, caller_arg_path in edge.callee_param_to_caller_arg_path_pairs:
                         self._propagate_arg_paths(callee_arg_paths, callee_param, caller_arg_path, propagated)
                     if propagated:
                         caller_arg_paths = self.arg_paths_by_func_id[edge.caller_func_id]
