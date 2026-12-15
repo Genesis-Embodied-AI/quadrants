@@ -52,7 +52,7 @@ def advance(state):
 
 Quadrants infers ordinary member types from the arriving values, including nested dataclasses. Member annotations do not constrain array dtypes or dimensionality and do not cast scalar values. Except for `qd.Template`, an arriving dataclass instance takes precedence over its parameter annotation, including a concrete dataclass class or a scalar/array annotation. Quadrants uses the actual instance's class and fields, including subclass fields, without checking compatibility with the annotated class. Annotations may be omitted or chosen for Python type checking; they do not select the runtime member types.
 
-Passing a dataclass to a `qd.Template`-annotated kernel parameter raises an error. Omit the annotation or use a non-template annotation instead; member types are still inferred from the arriving values.
+The arriving dataclass determines its member types regardless of the kernel parameter annotation, including `qd.Template`.
 
 `typing.Final` and `typing.Final[T]` mark compile-time constants; any inner annotation is ignored. The actual value determines the constant type, as described below.
 

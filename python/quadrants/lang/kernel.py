@@ -67,7 +67,7 @@ from quadrants.lang.exception import (
 from quadrants.lang.impl import Program
 from quadrants.lang.kernel_arguments import ArgMetadata
 from quadrants.lang.shell import _shell_pop_print
-from quadrants.lang.util import cook_dtype, is_dataclass_instance
+from quadrants.lang.util import cook_dtype
 from quadrants.types import (
     ndarray_type,
     primitive_types,
@@ -633,17 +633,6 @@ class Kernel(FuncBase):
             key = (self.func, 0, self.autodiff_mode)
         if key in self._materialized_kernels:
             return
-
-        for arg_meta, py_arg in zip(self._declared_arg_metas, py_args):
-            annotation = arg_meta.annotation
-            if annotation is not template and type(annotation) is not template:
-                continue
-            if is_dataclass_instance(py_arg):
-                raise QuadrantsRuntimeTypeError(
-                    f"Kernel {self.func.__qualname__!r} parameter {arg_meta.name!r}: passing a dataclass to a "
-                    "qd.Template-annotated parameter is unsupported. Use qd.RuntimeTyped or the dataclass type "
-                    "as the annotation instead. Dataclass member types are inferred from the arriving values."
-                )
 
         if _kernel_coverage_enabled():
             from . import _kernel_coverage  # pylint: disable=import-outside-toplevel
