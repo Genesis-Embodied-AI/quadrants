@@ -174,3 +174,28 @@ def test_tuple_rejects_unsupported_sequences(kind: str) -> None:
     message = "Python tuple" if "plain" in kind else "data-oriented"
     with pytest.raises(Exception, match=message):
         read(values[kind])
+
+
+@test_utils.test(arch=qd.cpu)
+def test_tuple_stored_on_data_oriented_requires_direct_argument() -> None:
+    """Check that a stored tuple works as a direct kernel argument, but cannot be read through its data-oriented
+    parent.
+    """
+
+    @qd.data_oriented
+    class State:
+        def __init__(self, values: qd.Tuple) -> None:
+            self.values = values
+
+        @qd.kernel
+        def read(self) -> qd.i32:
+            return self.values[0] + self.values[1]
+
+    @qd.kernel
+    def read_direct(values) -> qd.i32:
+        return values[0] + values[1]
+
+    state = State(qd.Tuple(3, 4))
+    assert read_direct(state.values) == 7
+    with pytest.raises(qd.QuadrantsRuntimeTypeError, match="Pass the qd.Tuple directly"):
+        state.read()

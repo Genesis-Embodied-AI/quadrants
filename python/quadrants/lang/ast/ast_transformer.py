@@ -859,6 +859,12 @@ class ASTTransformer(Builder):
                 node.ptr = lifted
                 return node.ptr
             node.ptr = getattr(node.value.ptr, node.attr)
+            if isinstance(node.ptr, QdTuple) and is_data_oriented(node.value.ptr):
+                raise exception.QuadrantsRuntimeTypeError(
+                    f"Cannot read qd.Tuple member {node.attr!r} through a data-oriented object inside a kernel. "
+                    "Pass the qd.Tuple directly as a kernel argument instead."
+                )
+
             if ctx.kernel_compile_context.pruning.enforcing and is_data_oriented(node.value.ptr):
                 freeze_data_oriented_attribute(node.value.ptr, node.attr)
             reject_dataclass_member_if_not_discovered(

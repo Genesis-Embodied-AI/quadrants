@@ -486,6 +486,8 @@ Python tuples passed to `qd.Template` parameters are compile-time values. Use `q
 
 This restriction does not change Python's internal argument packet: `kernel(a, b)` still supplies two separate arguments. Existing multiple-return syntax and array-shape tuples are unaffected. This feature does not add `qd.Tuple` support to `qd.real_func`, which compiles a function as a separate device function instead of inserting its body into the caller.
 
+A kernel cannot read a `qd.Tuple` attribute through a data-oriented object. You may store the tuple on that object in Python and pass it directly, for example `kernel(data_oriented_obj.values)`.
+
 ### Reuse and caching
 
 Construct `qd.Tuple` once when possible. A stable tuple can reuse its inferred schema and specialization by identity, even after other tuples have been passed to the same kernel. Dataclasses must be frozen or declared with `unsafe_hash=True`, including nested dataclasses. Their inferred schemas are cached. Changing array contents updates the next launch without changing the structural cache key.
