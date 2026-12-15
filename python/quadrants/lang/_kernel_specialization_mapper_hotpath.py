@@ -175,7 +175,7 @@ def _build_argument_mem_spec_sig(
             return weakref.ref(arg)
         if is_data_oriented(arg):
             # Used attributes are frozen, so this instance's compiled inputs cannot change.
-            return weakref.ref(arg)
+            return (id(arg), weakref.ref(arg))
 
         # Return value directly for other types, i.e. primitive types and all qd.Field-derived classes
         return arg

@@ -224,6 +224,35 @@ def test_data_oriented_distinct_instances():
     np.testing.assert_array_equal(b_arr.to_numpy(), np.arange(1, N + 1))
 
 
+@test_utils.test(arch=qd.cpu)
+def test_equal_data_oriented_instances_keep_distinct_array_types() -> None:
+    """Check that equal data-oriented instances with different array dtypes both return their correct values."""
+
+    @qd.data_oriented
+    class State:
+        def __init__(self, values: qd.Ndarray) -> None:
+            self.values = values
+
+        def __eq__(self, other: object) -> bool:
+            return type(self) is type(other)
+
+        def __hash__(self) -> int:
+            return 123
+
+    @qd.kernel
+    def read(state: qd.Template) -> qd.f32:
+        return state.values[0]
+
+    integers = qd.ndarray(qd.i32, shape=1)
+    floats = qd.ndarray(qd.f32, shape=1)
+    integers[0], floats[0] = 3, 4.5
+    first, second = State(integers), State(floats)
+    assert first == second
+    assert read(first) == 3
+    assert read(second) == 4.5
+    assert read(first) == 3
+
+
 # ---------------------------------------------------------------------------
 # 9. Fastcache cold then warm. Per the fastcache doc (``user_guide/fastcache.md`` line 129), ``@qd.data_oriented``
 #    objects are supported in the cache key. We don't assert cross-process here (that requires a fresh interpreter); we
