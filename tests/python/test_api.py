@@ -88,6 +88,7 @@ user_api[qd] = [
     "TRACE",
     "QuadrantsAssertionError",
     "QuadrantsCompilationError",
+    "QuadrantsFrozenAttributeError",
     "QuadrantsNameError",
     "QuadrantsRuntimeError",
     "QuadrantsRuntimeTypeError",

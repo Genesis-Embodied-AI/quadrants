@@ -44,7 +44,7 @@ from quadrants._tensor_wrapper import Tensor as _TensorClass
 from quadrants.lang._constants.constant_values import (
     cached_get_constant_value_mem_spec_sig,
 )
-from quadrants.lang._name_utils import create_flat_name
+from quadrants.lang._name_utils import create_argument_path
 from quadrants.lang._ndarray import Ndarray
 from quadrants.lang._runtime_typing.types import (
     ConstantValueMemorySpecializationSignatureCache,
@@ -421,7 +421,7 @@ def _build_argument_mem_spec_sig(
                     _build_argument_mem_spec_sig(
                         field_value,
                         field.type,
-                        create_flat_name(arg_name, field.name),
+                        create_argument_path(arg_name, field.name),
                         constant_value_mem_spec_sig_by_value_id,
                     )
                 )

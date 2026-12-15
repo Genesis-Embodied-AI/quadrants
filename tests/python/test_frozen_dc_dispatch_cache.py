@@ -320,16 +320,16 @@ def test_frozen_dc_plan_id_reuse_guard():
     """Simulate id() reuse: after the original used_params set is deleted, a new set at the same address must not
     receive the stale cached plan.  CPython 3.13+ (mimalloc) makes this scenario likely in practice.
     """
-    from quadrants.lang._name_utils import create_flat_name
+    from quadrants.lang._name_utils import create_argument_path
 
     @dataclasses.dataclass(frozen=True)
     class S:
         x: qd.types.NDArray[qd.i32, 1]
 
     fields_dict = {f.name: f for f in dataclasses.fields(S)}
-    flat_x = create_flat_name("S", "x")
+    flat_x = create_argument_path("S", "x")
 
-    params_a = {flat_x, "__qd_S__qd_y"}
+    params_a = {flat_x, "S.y"}
     plan_a = _get_frozen_dc_plan(params_a, S, "S", fields_dict)
     assert len(plan_a) == 1
     assert plan_a[0][0] == "x"
@@ -338,7 +338,7 @@ def test_frozen_dc_plan_id_reuse_guard():
     saved_id = id(params_a)
     del params_a
 
-    params_b = {"__qd_S__qd_z"}
+    params_b = {"S.z"}
     if id(params_b) == saved_id:
         plan_b = _get_frozen_dc_plan(params_b, S, "S", fields_dict)
         assert plan_b == (), (

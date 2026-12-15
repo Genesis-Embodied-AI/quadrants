@@ -44,6 +44,9 @@ from quadrants.lang import impl, runtime_ops
 # construction to those free functions so this hot file doesn't accrete checkpoint-feature-specific blocks.
 from quadrants.lang import kernel_checkpoint as _checkpoint_helpers
 from quadrants.lang._fast_caching import src_hasher
+from quadrants.lang._frozen_data_oriented_attributes import (
+    freeze_data_oriented_attributes_from_used_paths,
+)
 from quadrants.lang._kernel_specialization_mapper import KernelSpecializationMapper
 from quadrants.lang._kernel_specialization_mapper_hotpath import (
     chain_has_mutable_container,
@@ -574,6 +577,11 @@ class Kernel(FuncBase):
                     prog.get_device_caps(),
                 )
                 if self._compiled_kernel_data_by_key[key]:
+                    # Loading from disk skips AST transformation, which normally freezes used attributes. Restore those
+                    # protections on the current arguments using the saved attribute paths.
+                    freeze_data_oriented_attributes_from_used_paths(
+                        args, self._current_launch.runtime_arg_metas, cache_value.used_py_dataclass_parameters
+                    )
                     self.src_keyed_cache_observations.cache_loaded = True
                     self._used_py_dataclass_parameters_by_key_enforcing[key] = cache_value.used_py_dataclass_parameters
                     # Fast-cache restore skips AST transformation, so rebuild the AST-transformer-produced metadata from
@@ -693,29 +701,29 @@ class Kernel(FuncBase):
                     assert key not in self._materialized_kernels
                     self._materialized_kernels[key] = quadrants_kernel
                     self._struct_ndarray_launch_info_by_key[key] = kernel_ctx.current_pass.struct_ndarray_launch_info
-                    # Both folds bring data_oriented member accesses into the kernel's used-flat-names set, which
-                    # dataclass-arg expansion is the only other contributor to. Without them the narrow args hash walks
+                    # Both folds bring data_oriented member accesses into the kernel's used-argument-paths set, which
+                    # dataclass-member binding is the only other contributor to. Without them the narrow args hash walks
                     # nothing for a data_oriented arg, and a change of member dtype or value cannot invalidate the cache
                     # entry.
                     pruning.fold_struct_nd_paths(
                         self._struct_ndarray_launch_info_by_key.get(key, []), self._current_launch.runtime_arg_metas
                     )
-                    pruning.fold_kernel_arg_chain_paths()
+                    pruning.fold_arg_paths()
                     # Keep this map empty without nested dataclass inputs, avoiding per-key lookups at launch.
                     if kernel_ctx.current_pass.launch_infos_for_root_dataclasses_in_data_oriented:
                         self._launch_infos_for_root_dataclasses_in_data_oriented_by_key[key] = (
                             kernel_ctx.current_pass.launch_infos_for_root_dataclasses_in_data_oriented
                         )
                 else:
-                    # Propagate used-sets across call edges to a fixpoint (order-independent) before
-                    # collapsing flat names to their used prefixes below.
+                    # Propagate used-sets across call edges to a fixpoint (order-independent) before collapsing argument
+                    # paths to their used prefixes below.
                     pruning.propagate_fixpoint()
                     for used_parameters in pruning.used_vars_by_func_id.values():
                         new_used_parameters = set()
                         for param in used_parameters:
-                            split_param = param.split("__qd_")
-                            for i in range(len(split_param), 1, -1):
-                                joined = "__qd_".join(split_param[:i])
+                            split_param = param.split(".")
+                            for i in range(len(split_param), 0, -1):
+                                joined = ".".join(split_param[:i])
                                 if joined in new_used_parameters:
                                     break
                                 new_used_parameters.add(joined)
@@ -859,11 +867,11 @@ class Kernel(FuncBase):
 
             if self._launch_infos_for_root_dataclasses_in_data_oriented_by_key:
                 launch_infos = self._launch_infos_for_root_dataclasses_in_data_oriented_by_key.get(key, ())
-                for arg_idx, path, flat_name, dataclass_type in launch_infos:
+                for arg_idx, path, argument_path, dataclass_type in launch_infos:
                     dataclass_instance = self._get_live_container_member(args, arg_idx, path)
                     num_args, cacheable = self._recursive_set_args(
                         self._used_py_dataclass_parameters_by_key_enforcing[key],
-                        flat_name,
+                        argument_path,
                         launch_ctx,
                         launch_ctx_buffer,
                         dataclass_type,

@@ -358,12 +358,12 @@ def test_args_hasher_frozen_dataclass_failure_does_not_poison_narrower_walk() ->
     arg_meta = ArgMetadata(name="state", annotation=cached_infer_dataclass_schema(state, "state"))
 
     # Kernel A: pruning set includes both fields; walking hits the qd.field and fails.
-    paths_a = {"__qd_state__qd_x", "__qd_state__qd_y"}
+    paths_a = {"state.x", "state.y"}
     h_a = args_hasher.build_arguments_disk_spec_sig([state], [arg_meta], pruning_paths=paths_a)
     assert isinstance(h_a, FastcacheSkip), f"kernel A should fail fastcache; got {h_a!r}"
 
     # Kernel B: narrower pruning set excludes the failing field. Same instance - must NOT inherit A's failure.
-    paths_b = {"__qd_state__qd_y"}
+    paths_b = {"state.y"}
     h_b = args_hasher.build_arguments_disk_spec_sig([state], [arg_meta], pruning_paths=paths_b)
     assert not isinstance(
         h_b, FastcacheSkip

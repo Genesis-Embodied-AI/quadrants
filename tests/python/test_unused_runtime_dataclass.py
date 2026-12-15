@@ -378,29 +378,18 @@ def test_deferred_debug_type_names_do_not_retain_application_class() -> None:
     assert f"(runtime type: {expected_name})" in str(error.value)
 
 
-@pytest.mark.parametrize(
-    "flat_name, dotted_argument_path",
-    [
-        ("__qd_state__qd_velocity", "state.velocity"),
-        ("__qd_state__qd_inner__qd_velocity", "state.inner.velocity"),
-        ("state", "state"),
-    ],
-)
-def test_deferred_error_dotted_argument_path(flat_name: str, dotted_argument_path: str) -> None:
+@pytest.mark.parametrize("dotted_argument_path", ["state.velocity", "state.inner.velocity", "state"])
+def test_deferred_error_dotted_argument_path(dotted_argument_path: str) -> None:
     """Report dotted argument paths in member errors and preserve paths passed directly to the error description."""
-
-    from quadrants.lang._name_utils import dotted_argument_path_from_flat_name
     from quadrants.lang._runtime_typing.types import DeferredMemberType
 
     description = DeferredMemberType(TypeError, "unsupported member")
-    assert dotted_argument_path_from_flat_name(flat_name) == dotted_argument_path
     error = description.bind(dotted_argument_path)
     assert error.member_type is description
     assert error.dotted_argument_path == dotted_argument_path
     with pytest.raises(TypeError) as raised:
         error.raise_invalid_member_exception()
     assert str(raised.value) == f"Dataclass member {dotted_argument_path!r}: unsupported member"
-    # bind() stores its input unchanged; compiler-name conversion belongs to the caller.
     assert description.bind("state.literal__qd_name").dotted_argument_path == "state.literal__qd_name"
 
 

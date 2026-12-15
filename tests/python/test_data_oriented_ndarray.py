@@ -164,73 +164,32 @@ def test_data_oriented_nested():
     np.testing.assert_array_equal(x.to_numpy(), np.arange(N) * 7)
 
 
-# ---------------------------------------------------------------------------
-# 6. Mutation: same instance, reassign ndarray attribute to a *same-shape* ndarray between calls. The launch-time
-#    stale-cache guard (``_mutable_nd_cached_val`` in kernel.py) is supposed to fold the live ndarray id into args_hash
-#    so the launch context is not served stale. We pin that behaviour here for the data_oriented case.
-# ---------------------------------------------------------------------------
-
-
+@pytest.mark.parametrize("nested", [False, True])
+@pytest.mark.parametrize("dtype, shape", [(qd.i32, (4,)), (qd.f32, (4,)), (qd.i32, (2, 3))])
 @test_utils.test(arch=qd.cpu)
-def test_data_oriented_ndarray_reassign_same_shape():
-    N = 4
+def test_used_data_oriented_ndarray_cannot_be_reassigned(nested: bool, dtype: object, shape: tuple[int, ...]) -> None:
+    """Check that a used array cannot be replaced, regardless of its nesting, replacement dtype or replacement shape."""
 
     @qd.data_oriented
     class State:
-        def __init__(self, x):
-            self.x = x
-
-    x1 = qd.ndarray(qd.i32, shape=(N,))
-    x2 = qd.ndarray(qd.i32, shape=(N,))
-    state = State(x=x1)
-
-    @qd.kernel
-    def run(s: qd.Template):
-        for i in range(N):
-            s.x[i] = i + 100
-
-    run(state)
-    np.testing.assert_array_equal(x1.to_numpy(), np.arange(100, 100 + N))
-
-    state.x = x2
-    run(state)
-    np.testing.assert_array_equal(x2.to_numpy(), np.arange(100, 100 + N))
-    np.testing.assert_array_equal(x1.to_numpy(), np.arange(100, 100 + N))  # x1 unchanged
-
-
-# ---------------------------------------------------------------------------
-# 7. Mutation cross-shape: reassign ndarray attribute to a *different-dtype* ndarray. The template-mapper specialization
-#    signature (in ``_kernel_specialization_mapper_hotpath._build_argument_mem_spec_sig``) returns ``weakref.ref(arg)``
-#    for ``is_data_oriented(arg)``; it does NOT descend into ndarray children to compute a dtype/ndim-dependent
-#    specialization signature. So a reassignment to a different dtype on an unchanged instance id must still
-#    re-specialise.
-# ---------------------------------------------------------------------------
-
-
-@test_utils.test(arch=qd.cpu)
-def test_data_oriented_ndarray_reassign_different_dtype():
-    N = 4
+        def __init__(self) -> None:
+            self.x = qd.ndarray(qd.i32, shape=4)
 
     @qd.data_oriented
-    class State:
-        def __init__(self, x):
-            self.x = x
-
-    x_i32 = qd.ndarray(qd.i32, shape=(N,))
-    x_f32 = qd.ndarray(qd.f32, shape=(N,))
-    state = State(x=x_i32)
+    class Outer:
+        def __init__(self, inner: State) -> None:
+            self.inner = inner
 
     @qd.kernel
-    def run(s: qd.Template):
-        for i in range(N):
-            s.x[i] = s.x[i] + 1
+    def read(s: qd.Template) -> qd.i32:
+        if qd.static(nested):
+            return s.inner.x[0]
+        return s.x[0]
 
-    run(state)
-    np.testing.assert_array_equal(x_i32.to_numpy(), np.array([1, 1, 1, 1], dtype=np.int32))
-
-    state.x = x_f32
-    run(state)
-    np.testing.assert_array_equal(x_f32.to_numpy(), np.array([1.0, 1.0, 1.0, 1.0], dtype=np.float32))
+    state = State()
+    assert read(Outer(state) if nested else state) == 0
+    with pytest.raises(qd.QuadrantsFrozenAttributeError, match="x is frozen"):
+        state.x = qd.ndarray(dtype, shape=shape)
 
 
 # ---------------------------------------------------------------------------
@@ -594,43 +553,6 @@ def test_data_oriented_three_level_nesting():
 
 
 # ---------------------------------------------------------------------------
-# 15. Mutation on a nested ndarray: outer.inner.x reassigned between kernel calls. Verifies the Bug 2 stale-cache guard
-#     fires even when the ndarray lives several attribute hops deep.
-# ---------------------------------------------------------------------------
-
-
-@test_utils.test(arch=qd.cpu)
-def test_data_oriented_nested_ndarray_reassign():
-    N = 4
-
-    @qd.data_oriented
-    class Inner:
-        def __init__(self, x):
-            self.x = x
-
-    @qd.data_oriented
-    class Outer:
-        def __init__(self, inner):
-            self.inner = inner
-
-    x1 = qd.ndarray(qd.i32, shape=(N,))
-    x2 = qd.ndarray(qd.i32, shape=(N,))
-    outer = Outer(inner=Inner(x=x1))
-
-    @qd.kernel
-    def run(s: qd.Template):
-        for i in range(N):
-            s.inner.x[i] = i + 200
-
-    run(outer)
-    np.testing.assert_array_equal(x1.to_numpy(), np.arange(200, 200 + N))
-
-    outer.inner.x = x2
-    run(outer)
-    np.testing.assert_array_equal(x2.to_numpy(), np.arange(200, 200 + N))
-
-
-# ---------------------------------------------------------------------------
 # 16. Same data_oriented instance, two kernels sharing it. Verifies the launch-info per-kernel bookkeeping is
 #     independent (each kernel's compile sets up its own pre-declared ndarray args).
 # ---------------------------------------------------------------------------
@@ -696,82 +618,6 @@ def test_data_oriented_ndarray_via_func():
 
     run(state)
     np.testing.assert_array_equal(x.to_numpy(), np.arange(N) * 9)
-
-
-# ---------------------------------------------------------------------------
-# 18. Reassign ndarray to a *different ndim* on the same data_oriented instance. Complementary to test 7 (different-
-#     dtype). Specialization signature must change so a 2D-specialised kernel is not reused for a 1D ndarray. Pins the
-#     Gap A fix from the dtype side.
-# ---------------------------------------------------------------------------
-
-
-@test_utils.test(arch=qd.cpu)
-def test_data_oriented_ndarray_reassign_different_ndim():
-    @qd.data_oriented
-    class State:
-        def __init__(self, x):
-            self.x = x
-
-    x_1d = qd.ndarray(qd.i32, shape=(4,))
-    x_2d = qd.ndarray(qd.i32, shape=(2, 3))
-    state = State(x=x_1d)
-
-    @qd.kernel
-    def fill_1d(s: qd.Template):
-        for i in range(4):
-            s.x[i] = i * 2
-
-    @qd.kernel
-    def fill_2d(s: qd.Template):
-        for i, j in qd.ndrange(2, 3):
-            s.x[i, j] = i * 10 + j
-
-    fill_1d(state)
-    np.testing.assert_array_equal(x_1d.to_numpy(), np.arange(4) * 2)
-
-    state.x = x_2d
-    fill_2d(state)
-    np.testing.assert_array_equal(x_2d.to_numpy(), np.array([[0, 1, 2], [10, 11, 12]], dtype=np.int32))
-
-
-# ---------------------------------------------------------------------------
-# 19. Specialization signature descent for nested data_oriented + ndarray reassign at the leaf. Confirms the recursive
-#     walker in ``_collect_struct_nd_descriptors`` reaches through nested data_oriented.
-# ---------------------------------------------------------------------------
-
-
-@test_utils.test(arch=qd.cpu)
-def test_data_oriented_nested_ndarray_reassign_different_dtype():
-    @qd.data_oriented
-    class Inner:
-        def __init__(self, x):
-            self.x = x
-
-    @qd.data_oriented
-    class Outer:
-        def __init__(self, inner):
-            self.inner = inner
-
-    x_i32 = qd.ndarray(qd.i32, shape=(4,))
-    x_f32 = qd.ndarray(qd.f32, shape=(4,))
-    outer = Outer(inner=Inner(x=x_i32))
-
-    @qd.kernel
-    def run_i32(s: qd.Template):
-        for i in range(4):
-            s.inner.x[i] = i + 1
-
-    @qd.kernel
-    def run_f32(s: qd.Template):
-        for i in range(4):
-            s.inner.x[i] = float(i) + 0.5
-
-    run_i32(outer)
-    np.testing.assert_array_equal(x_i32.to_numpy(), np.arange(1, 5))
-
-    outer.inner.x = x_f32
-    run_f32(outer)
-    np.testing.assert_array_equal(x_f32.to_numpy(), np.arange(4, dtype=np.float32) + 0.5)
 
 
 # ---------------------------------------------------------------------------
@@ -986,8 +832,8 @@ def test_data_oriented_polymorphic_attribute_set_across_instances():
     run_using_extra(state_full2)
     np.testing.assert_array_equal(state_full2.x.to_numpy(), np.array([20, 30, 50, 70], dtype=np.int32))
 
-    # The cached path list is per instance, but the leaf ids are folded in per call, so a swap must re-specialise.
-    state_full2.extra = qd.ndarray(qd.i32, shape=(N,))
+    # A new instance may supply a different array; attributes used by the previous instance stay frozen.
+    state_full2 = PolyState2(with_extra=True)
     state_full2.extra.from_numpy(np.array([11, 13, 17, 19], dtype=np.int32))
     run_using_extra(state_full2)
     np.testing.assert_array_equal(state_full2.x.to_numpy(), np.array([110, 130, 170, 190], dtype=np.int32))
