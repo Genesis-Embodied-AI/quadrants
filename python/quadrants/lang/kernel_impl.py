@@ -322,7 +322,7 @@ class _BoundedDifferentiableMethod:
         return self._adjoint(self._kernel_owner, *args, **kwargs)
 
 
-def data_oriented(cls: Any = None, *, stable_members: bool = False) -> Any:
+def data_oriented(cls: Any = None) -> Any:
     """Marks a class as Quadrants compatible.
 
     Quadrants kernels can be defined inside a decorated class. Scalar attributes are compile-time constants; use array
@@ -347,19 +347,12 @@ def data_oriented(cls: Any = None, *, stable_members: bool = False) -> Any:
 
     Args:
         cls (Class): the class to be decorated.
-        stable_members (bool): launch-context perf hint - if `True`, declares that the class's ndarray-typed members are
-            allocated once and never reassigned between kernel calls. Quadrants will skip the per-call ndarray-
-            reference walk that `Kernel.launch_kernel` uses to detect ndarray reassignment on mutable containers (~1-2
-            us/call savings on Genesis-style containers with dozens of ndarray attrs). Used attributes are protected
-            from reassignment regardless of this option; unused ndarray members must also remain fixed when this option
-            is enabled. May also be set as a class-level attribute `_qd_stable_members = True` (equivalent). Has no
-            effect on fastcache keys. See `docs/source/user_guide/compound_types.md`.
 
     Returns:
         The decorated class (or, when called with arguments, a decorator).
     """
     if cls is None:
-        return lambda c: data_oriented(c, stable_members=stable_members)
+        return data_oriented
 
     def make_kernel_indirect(fun, is_property, attr_name):
         # Capture the primal at decoration time so a call skips ``fun``'s ``wrapped_classkernel`` -> ``wrapped_func``
@@ -404,8 +397,6 @@ def data_oriented(cls: Any = None, *, stable_members: bool = False) -> Any:
                 if fun._is_classkernel and attr_type is not staticmethod:
                     setattr(cls, name, make_kernel_indirect(fun, is_property, name))
     cls._data_oriented = True
-    if stable_members:
-        cls._qd_stable_members = True
 
     return cls
 

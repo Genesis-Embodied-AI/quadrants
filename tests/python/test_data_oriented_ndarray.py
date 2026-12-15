@@ -224,6 +224,35 @@ def test_data_oriented_distinct_instances():
     np.testing.assert_array_equal(b_arr.to_numpy(), np.arange(1, N + 1))
 
 
+@test_utils.test(arch=qd.cpu)
+def test_equal_data_oriented_instances_keep_distinct_array_types() -> None:
+    """Check that equal data-oriented instances with different array dtypes both return their correct values."""
+
+    @qd.data_oriented
+    class State:
+        def __init__(self, values: qd.Ndarray) -> None:
+            self.values = values
+
+        def __eq__(self, other: object) -> bool:
+            return type(self) is type(other)
+
+        def __hash__(self) -> int:
+            return 123
+
+    @qd.kernel
+    def read(state: qd.Template) -> qd.f32:
+        return state.values[0]
+
+    integers = qd.ndarray(qd.i32, shape=1)
+    floats = qd.ndarray(qd.f32, shape=1)
+    integers[0], floats[0] = 3, 4.5
+    first, second = State(integers), State(floats)
+    assert first == second
+    assert read(first) == 3
+    assert read(second) == 4.5
+    assert read(first) == 3
+
+
 # ---------------------------------------------------------------------------
 # 9. Fastcache cold then warm. Per the fastcache doc (``user_guide/fastcache.md`` line 129), ``@qd.data_oriented``
 #    objects are supported in the cache key. We don't assert cross-process here (that requires a fresh interpreter); we
@@ -621,9 +650,7 @@ def test_data_oriented_ndarray_via_func():
 
 
 # ---------------------------------------------------------------------------
-# 20. No specialization signature regression for data_oriented containers WITHOUT ndarrays. The Gap A fix prepends
-#     ndarray descriptors only when ndarrays are present; otherwise the original ``weakref.ref(arg)`` specialization
-#     signature is preserved (one spec per instance). This test pins the no-ndarray case.
+# 20. Data-oriented containers without ndarrays retain one specialization per instance.
 # ---------------------------------------------------------------------------
 
 
@@ -738,12 +765,7 @@ def test_data_oriented_with_pydantic_like_child():
 
 @test_utils.test(arch=qd.cpu)
 def test_data_oriented_polymorphic_attr_across_instances():
-    """Some real-world ``@qd.data_oriented`` containers (Genesis FEMSolver / MPMSolver / SPHSolver, etc.) hold
-    polymorphic children whose types differ between instances - e.g. ``self.material.x`` is an ``Ndarray`` on
-    instance A and a ``qd.field`` (``MatrixField``) on instance B. The per-instance path cache walks each instance
-    fresh, but ``_collect_struct_nd_descriptors`` must additionally tolerate a path's leaf no longer being an
-    ``Ndarray`` *within a single instance's lifetime* (e.g. ``qd.Tensor`` impl swap), and silently skip the stale
-    entry rather than crash on ``v.element_type``."""
+    """Check that separate instances of one data-oriented class can hold an ndarray or a vector field."""
     N = 4
 
     @qd.data_oriented
@@ -751,7 +773,7 @@ def test_data_oriented_polymorphic_attr_across_instances():
         def __init__(self, x):
             self.x = x
 
-    # ``self.x`` is an Ndarray here, so the walker caches path ``('x',)``.
+    # The first instance holds an ndarray.
     x_nd = qd.ndarray(qd.i32, shape=(N,))
     state_a = State(x=x_nd)
 
@@ -763,7 +785,7 @@ def test_data_oriented_polymorphic_attr_across_instances():
     run(state_a)
     np.testing.assert_array_equal(x_nd.to_numpy(), np.arange(1, N + 1))
 
-    # Same class, but ``self.x`` is a field here, so the path cached from instance A points at a non-Ndarray.
+    # The second instance of the same class holds a vector field.
     f = qd.Vector.field(2, qd.i32, shape=(N,))
     state_b = State(x=f)
 
@@ -777,14 +799,7 @@ def test_data_oriented_polymorphic_attr_across_instances():
 
 @test_utils.test(arch=qd.cpu)
 def test_data_oriented_polymorphic_attribute_set_across_instances():
-    """Models the Genesis ``DataManager`` failure mode: a ``@qd.data_oriented`` class whose ``__init__`` conditionally
-    allocates attributes based on a construction flag. Different instances of the same class then have different
-    attribute *sets* (not just different value types at the same paths).
-
-    With a per-class path cache populated from the first instance walked, this would either AttributeError when the
-    second instance lacks an attribute the first had (forward direction) or silently miss an ndarray the second
-    instance has but the first didn't (inverse direction). Per-instance caching walks each instance fresh so both
-    directions work."""
+    """Check that instances of one data-oriented class may have different sets of attributes."""
     N = 4
 
     @qd.data_oriented
@@ -799,16 +814,14 @@ def test_data_oriented_polymorphic_attribute_set_across_instances():
         for i in range(N):
             s.x[i] = i + 1
 
-    # Forward direction: the first instance has 'extra' and the second doesn't, so a path cached from the first must not
-    # be applied to the second.
+    # The second instance lacks the first instance's unused extra attribute.
     state_full = PolyState(with_extra=True)
     run(state_full)
     state_lean = PolyState(with_extra=False)
     run(state_lean)
     np.testing.assert_array_equal(state_lean.x.to_numpy(), np.arange(1, N + 1))
 
-    # Inverse direction, on a fresh class so that any per-class caching starts empty. The kernel reads ``s.extra``,
-    # which is what makes a miscache observable rather than merely latent.
+    # A second class supplies the extra attribute only on later instances.
     @qd.data_oriented
     class PolyState2:
         def __init__(self, with_extra: bool):
@@ -821,8 +834,7 @@ def test_data_oriented_polymorphic_attribute_set_across_instances():
         for i in range(N):
             s.x[i] = s.extra[i] * 10
 
-    # Walk the lean instance first, so that any per-class caching sees the narrow attribute set: ``extra`` would then be
-    # absent from both args_hash and the kernel spec for the instance that has it.
+    # Start with an instance without the extra attribute, then use it on another instance.
     state_lean2 = PolyState2(with_extra=False)
     run(state_lean2)
     np.testing.assert_array_equal(state_lean2.x.to_numpy(), np.arange(1, N + 1))
@@ -1176,20 +1188,9 @@ def test_data_oriented_nested_primitive_via_qd_func_distinguishes_cache_key(tmp_
     np.testing.assert_array_equal(b.x.to_numpy()[:3], np.array([3, 4, 5], dtype=np.int32))
 
 
-# ---------------------------------------------------------------------------
-# 23. @qd.data_oriented holding a qd.Tensor wrapper around an ndarray.
-#
-# Both ``_build_struct_nd_paths`` and ``_collect_struct_nd_descriptors`` in ``_kernel_specialization_mapper_hotpath.py``
-# have an ``if
-# type(v) in _TENSOR_WRAPPER_TYPES: v = v._unwrap()`` branch that the rest of the file doesn't exercise (every other test
-# attaches a bare ``qd.ndarray``). This test covers that unwrap path for the ndarray-backed wrapper: the struct-walker
-# should treat ``state.a`` as if it were a bare ndarray (paths cached on the class, shape descriptors collected from the
-# unwrapped impl).
-# ---------------------------------------------------------------------------
-
-
 @test_utils.test(arch=qd.cpu)
 def test_data_oriented_ndarray_wrapper():
+    """Check that repeated kernel calls can write through an ndarray-backed Tensor member."""
     N = 6
 
     @qd.data_oriented

@@ -49,6 +49,7 @@ from pydantic import BaseModel
 
 import quadrants
 from quadrants import _logging
+from quadrants.lang._name_utils import ArgumentPath
 
 from .._wrap_inspect import FunctionSourceInfo
 from ..kernel_arguments import ArgMetadata
@@ -64,7 +65,7 @@ _L1_MARKER = "l1"
 _L2_MARKER = "l2"
 
 # Bump when persisted schemas or compilation rules make older cache artifacts incompatible.
-_CACHE_VALUE_SCHEMA_VERSION = "cachevalue-v18-dotted-argument-paths"
+_CACHE_VALUE_SCHEMA_VERSION = "cachevalue-v19-tuple-argument-paths"
 
 
 def _intenum_member_qualname(value: Any) -> str | None:
@@ -165,7 +166,7 @@ def build_pruned_args_disk_spec_sig(
     kernel_source_info: FunctionSourceInfo,
     args: Sequence[Any],
     arg_metas: Sequence[ArgMetadata],
-    pruning_paths: set[str] | None,
+    pruning_paths: set[ArgumentPath] | None,
     outer_dataclass_schemas_in_data_oriented_args: args_hasher.OuterDataclassSchemasInDataOrientedArgs = (),
 ) -> str | None:
     """Compute the args hash narrowed by ``pruning_paths`` (or wide if ``pruning_paths is None``), or ``None`` if an
@@ -189,9 +190,9 @@ def build_pruned_args_disk_spec_sig(
 class L1CacheValue(BaseModel):
     """Persisted L1 entry - pruning info that's args-independent (though not specialization-independent).
 
-    Pruning info is the set of *argument paths* (`<arg>.<child>...`) that the kernel actually reads. Computed during
-    compile (`Pruning.used_vars_by_func_id`); persisted here so subsequent calls can build a narrow args hash without
-    having to recompile. The stored set is the union over specializations - see "Pruning is per-specialization" in the
+    Pruning info is the set of *argument paths* (`("arg", "child", ...)`) that the kernel actually reads. Computed
+    during compile (`Pruning.used_vars_by_func_id`); persisted here so subsequent calls can build a narrow args hash
+    without having to recompile. The stored set is the union over specializations - see "Pruning is per-specialization" in the
     module docstring.
 
     `graph_do_while_levels` is only a pre-compile seed for the L1-hit / L2-miss path (the AST walk clears and rebuilds
@@ -204,7 +205,7 @@ class L1CacheValue(BaseModel):
     catch: `kernel_hash` covers only the entry point.
     """
 
-    used_py_dataclass_parameters: set[str]
+    used_py_dataclass_parameters: set[ArgumentPath]
     hashed_function_source_infos: list[HashedFunctionSourceInfo]
     graph_do_while_levels: list[tuple[str, int, int]] | None = None
 
@@ -212,7 +213,7 @@ class L1CacheValue(BaseModel):
 def store_pruning_info(
     source_config_key: str,
     function_source_infos: Iterable[FunctionSourceInfo],
-    used_py_dataclass_parameters: set[str],
+    used_py_dataclass_parameters: set[ArgumentPath],
     graph_do_while_levels: list[tuple[str, int, int]] | None = None,
 ) -> None:
     """Persist the L1 entry, or re-persist it with a grown union. See ``L1CacheValue`` for what's stored / why."""
@@ -232,10 +233,10 @@ def persist_l1_and_set_l2_key(
     *,
     l1_key: str | None,
     kernel_source_info: FunctionSourceInfo | None,
-    used_py_dataclass_parameters: set[str] | None,
+    used_py_dataclass_parameters: set[ArgumentPath] | None,
     visited_functions: Iterable[FunctionSourceInfo],
     graph_do_while_levels: list[tuple[str, int, int]] | None,
-    pruning_paths_from_l1: set[str] | None,
+    pruning_paths_from_l1: set[ArgumentPath] | None,
     fast_checksum: str | None,
     py_args: tuple[Any, ...],
     arg_metas: Sequence[ArgMetadata],
@@ -299,7 +300,7 @@ def persist_l1_and_set_l2_key(
 
 def load_pruning_info(
     source_config_key: str,
-) -> tuple[set[str], list[tuple[str, int, int]] | None] | tuple[None, None]:
+) -> tuple[set[ArgumentPath], list[tuple[str, int, int]] | None] | tuple[None, None]:
     """Look up L1 cache. Returns (pruning_paths, graph_do_while_levels) on hit, (None, None) on miss.
 
     A changed helper source invalidates the entry, which is reported as a miss so the caller cold-compiles and
@@ -328,7 +329,7 @@ class CacheValue(BaseModel):
 
     frontend_cache_key: str
     hashed_function_source_infos: list[HashedFunctionSourceInfo]
-    used_py_dataclass_parameters: set[str]
+    used_py_dataclass_parameters: set[ArgumentPath]
     # Nested graph_do_while level table as (cond_arg_name, parent_id, cond_cpp_arg_id) triples, indexed by level id.
     # None / empty for kernels without graph_do_while. ``cond_cpp_arg_id`` is the flat C++ arg-id resolved at AST-build
     # time by ``ASTTransformer._resolve_ndarray_kernel_arg_id`` and is required by the launch path to support
@@ -357,7 +358,7 @@ def store(
     frontend_cache_key: str,
     fast_cache_key: str,
     function_source_infos: Iterable[FunctionSourceInfo],
-    used_py_dataclass_parameters: set[str],
+    used_py_dataclass_parameters: set[ArgumentPath],
     graph_do_while_levels: list[tuple[str, int, int]] | None = None,
     checkpoint_yield_on_args: list[str | None] | None = None,
     checkpoint_yield_on_cpp_arg_ids: list[int] | None = None,

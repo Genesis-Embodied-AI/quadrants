@@ -20,7 +20,7 @@ from quadrants.types.ndarray_type import NdarrayType
 from .._final.final_class_identity import UncacheableFinalValueError
 from .._final.final_constant_values import get_final_value_spec_sig
 from .._final.final_dataclass_fields import final_field_names
-from .._name_utils import create_argument_path
+from .._name_utils import ArgumentPath, create_argument_path
 from .._ndarray import Ndarray, ScalarNdarray
 from .._quadrants_callable import BoundQuadrantsCallable, QuadrantsCallable
 from .._runtime_typing.types import DeferredMemberType, RuntimeDataclassSchema
@@ -127,10 +127,10 @@ def _fail_unknown_type(obj: object, index_and_path: tuple[str, ...]) -> _FailFas
     return _FAIL_FASTCACHE
 
 
-def _create_child_path(parent_path: str | None, child_name: str) -> str | None:
+def _create_child_path(parent_path: ArgumentPath | None, child_name: str) -> ArgumentPath | None:
     """Compute the argument path a kernel parameter would have if it pointed at this container's child.
 
-    `state` + `x` -> `state.x`; `state.dofs` + `x` -> `state.dofs.x`. A `None` `parent_path` means no path info is
+    `("state", "dofs")` + `"x"` -> `("state", "dofs", "x")`. A `None` `parent_path` means no path info is
     available, and propagates so the caller walks the child unconditionally.
     """
     if parent_path is None:
@@ -138,7 +138,7 @@ def _create_child_path(parent_path: str | None, child_name: str) -> str | None:
     return create_argument_path(parent_path, child_name)
 
 
-def _is_path_used(pruning_paths: set[str] | None, child_path: str | None) -> bool:
+def _is_path_used(pruning_paths: set[ArgumentPath] | None, child_path: ArgumentPath | None) -> bool:
     """Return True if a child at `child_path` should be hashed. Unknown (`None`) means hash it.
 
     Membership of the child alone also decides whether to descend into it: `Kernel.materialize`'s prefix-expansion step
@@ -150,7 +150,10 @@ def _is_path_used(pruning_paths: set[str] | None, child_path: str | None) -> boo
 
 
 def _get_used_properties(
-    index_and_path: tuple[str, ...], obj: object, parent_path: str | None, pruning_paths: set[str] | None
+    index_and_path: tuple[str, ...],
+    obj: object,
+    parent_path: ArgumentPath | None,
+    pruning_paths: set[ArgumentPath] | None,
 ) -> list[str] | _FailFastcache:
     """Names of the properties of ``obj`` the kernel reads, sorted so the key is stable."""
     seen: set[str] = set()
@@ -184,8 +187,8 @@ def _get_used_properties(
 def _build_used_property_disk_spec_sigs(
     index_and_path: tuple[str, ...],
     obj: object,
-    pruning_paths: set[str] | None,
-    parent_path: str | None,
+    pruning_paths: set[ArgumentPath] | None,
+    parent_path: ArgumentPath | None,
     launch_arg_schema_by_index_and_path: LaunchArgSchemaByIndexAndPath | None = None,
 ) -> list[str] | _FailFastcache:
     """Represents names and values of used properties as a string."""
@@ -222,8 +225,8 @@ def build_dataclass_disk_spec_sig(
     index_and_path: tuple[str, ...],
     arg: Any,
     schema: type[RuntimeDataclassSchema],
-    pruning_paths: set[str] | None = None,
-    parent_path: str | None = None,
+    pruning_paths: set[ArgumentPath] | None = None,
+    parent_path: ArgumentPath | None = None,
     launch_arg_schema_by_index_and_path: LaunchArgSchemaByIndexAndPath | None = None,
 ) -> str | _FailFastcache:
     """Hash a dataclass using its inferred schema and the fields selected by `pruning_paths` (when given).
@@ -303,8 +306,8 @@ def build_argument_disk_spec_sig(
     index_and_path: tuple[str, ...],
     obj: object,
     arg_meta: ArgMetadata | None,
-    pruning_paths: set[str] | None = None,
-    parent_path: str | None = None,
+    pruning_paths: set[ArgumentPath] | None = None,
+    parent_path: ArgumentPath | None = None,
     launch_arg_schema_by_index_and_path: LaunchArgSchemaByIndexAndPath | None = None,
 ) -> str | _FailFastcache:
     """Convert `obj` into a deterministic string that contributes to the fastcache key.
@@ -319,7 +322,7 @@ def build_argument_disk_spec_sig(
       - `pruning_paths`: kernel-accessed argument paths from the L1 cache. When provided, the container walkers descend
         only into children whose argument path is in the set - a path the kernel cannot read cannot affect codegen. See
         `docs/source/user_guide/fastcache.md` "Pruning-driven argument hashing".
-      - `parent_path`: argument-path prefix for `obj`'s children (e.g. `self`), used to build those names.
+      - `parent_path`: argument-path prefix for `obj`'s children (e.g. `("self",)`), used to build those names.
     """
     # ``Kernel.__call__`` unwraps ``qd.Tensor`` for positional / keyword args, but the walkers below reach struct fields
     # by raw ``getattr``, so a wrapper stored as a field arrives here un-stripped.
@@ -459,7 +462,7 @@ stringify_obj_type = build_argument_disk_spec_sig
 def build_arguments_disk_spec_sig(
     args: Sequence[Any],
     arg_metas: Sequence[ArgMetadata | None],
-    pruning_paths: set[str] | None = None,
+    pruning_paths: set[ArgumentPath] | None = None,
     outer_dataclass_schemas_in_data_oriented_args: OuterDataclassSchemasInDataOrientedArgs = (),
 ) -> str | FastcacheSkip:
     """Return the args hash string, or a `FastcacheSkip` explaining why hashing failed.
@@ -484,7 +487,7 @@ def build_arguments_disk_spec_sig(
         start = time.time()
         arg_meta = arg_metas[i_arg]
         # The root argument path is the parameter name, matching `pruning.used_vars_by_func_id`.
-        top_path = arg_meta.name if arg_meta is not None else None
+        top_path = (arg_meta.name,) if arg_meta is not None else None
         arg_disk_spec_sig = build_argument_disk_spec_sig(
             (str(i_arg),),
             arg,

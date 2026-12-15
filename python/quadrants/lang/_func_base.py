@@ -36,7 +36,9 @@ from quadrants.lang._final.final_dataclass_fields import (
     final_field_names,
 )
 from quadrants.lang._name_utils import (
+    ArgumentPath,
     create_argument_path,
+    format_argument_path,
 )
 from quadrants.lang._ndarray import Ndarray
 from quadrants.lang._runtime_typing.dataclass_schemas import is_dataclass_annotation
@@ -108,7 +110,9 @@ _is_cpython = sys.implementation.name == "cpython"
 #    so cache each field's unwrapped (post-``_unwrap()``) value, eliminating ``getattr`` + ``_unwrap()`` per launch.
 #    Keyed by ``id(annotated_type)`` so one instance reused under several ancestor annotations keeps a per-view entry.
 
-_frozen_dc_plans: dict[tuple[int, type, str], tuple[set[str], tuple[tuple[str, str, Any], ...]]] = {}
+_frozen_dc_plans: dict[
+    tuple[int, type, ArgumentPath], tuple[set[ArgumentPath], tuple[tuple[str, ArgumentPath, Any], ...]]
+] = {}
 
 _frozen_dc_plans_hook_registered = False
 
@@ -121,8 +125,8 @@ def _ensure_frozen_dc_plans_reset_hook():
 
 
 def _get_frozen_dc_plan(
-    used_params: set[str], struct_cls: type, basename: str, fields_dict: dict
-) -> tuple[tuple[str, str, Any], ...]:
+    used_params: set[ArgumentPath], struct_cls: type, basename: ArgumentPath, fields_dict: dict
+) -> tuple[tuple[str, ArgumentPath, Any], ...]:
     _ensure_frozen_dc_plans_reset_hook()
     key = (id(used_params), struct_cls, basename)
     entry = _frozen_dc_plans.get(key)
@@ -134,7 +138,7 @@ def _get_frozen_dc_plan(
     # ``Final[T]`` fields are baked constants with no runtime arg slot, so exclude them from the plan to keep the arg
     # count consistent.
     final_names = final_field_names(struct_cls)
-    entries: list[tuple[str, str, Any]] = []
+    entries: list[tuple[str, ArgumentPath, Any]] = []
     for field in fields_dict.values():
         if field._field_type is not _FIELD:
             continue
@@ -548,8 +552,8 @@ class FuncBase:
 
     @staticmethod
     def _recursive_set_args(
-        used_py_dataclass_parameters: set[str],
-        py_dataclass_basename: str,
+        used_py_dataclass_parameters: set[ArgumentPath],
+        py_dataclass_basename: ArgumentPath,
         launch_ctx: KernelLaunchContext,
         launch_ctx_buffer: DefaultDict[KernelBatchedArgType, list[tuple]],
         needed_arg_type: Type,
@@ -597,7 +601,7 @@ class FuncBase:
         needed_arg_type_id = id(needed_arg_type)
         needed_arg_basetype = type(needed_arg_type)
         if needed_arg_basetype is DeferredMemberType:
-            needed_arg_type.bind(py_dataclass_basename).raise_invalid_member_exception()
+            needed_arg_type.bind(format_argument_path(py_dataclass_basename)).raise_invalid_member_exception()
 
         # qd.Tensor value-dispatch at launch time. Re-target the annotation to the concrete branch resolved from the
         # runtime value, then fall through to the existing dispatch logic. Wrapper instances are unwrapped earlier (in

@@ -16,6 +16,7 @@ from typing import Any, Callable
 from weakref import ReferenceType
 
 from quadrants import _logging
+from quadrants.lang._name_utils import ArgumentPath
 
 _GRAPH_ENABLED = os.environ.get("QD_GRAPH", "1") == "1"
 
@@ -48,9 +49,6 @@ from quadrants.lang._frozen_data_oriented_attributes import (
     freeze_data_oriented_attributes_from_used_paths,
 )
 from quadrants.lang._kernel_specialization_mapper import KernelSpecializationMapper
-from quadrants.lang._kernel_specialization_mapper_hotpath import (
-    chain_has_mutable_container,
-)
 from quadrants.lang._wrap_inspect import FunctionSourceInfo, get_source_info_and_src
 from quadrants.lang.ast import (
     KernelSimplicityASTChecker,
@@ -378,20 +376,16 @@ class Kernel(FuncBase):
         # NOT for compilation. (for compilation, kernel_compile_context.pruning is used).
         # These parameters here are used to filter args passed into the already-compiled kernel.
         # used_py_dataclass_parameters_by_key_enforcing will also be serialized with fast cache.
-        self._used_py_dataclass_parameters_by_key_enforcing: dict[CompiledKernelKeyType, set[str]] = {}
+        self._used_py_dataclass_parameters_by_key_enforcing: dict[CompiledKernelKeyType, set[ArgumentPath]] = {}
 
         self.src_keyed_cache_observations: SrcKeyedCacheObservations = SrcKeyedCacheObservations()
         self.fe_ll_cache_observations: FeLlCacheObservations = FeLlCacheObservations()
 
         self._launch_context_buffer_cache = LaunchContextBufferCache()
-        self._struct_ndarray_launch_info_by_key: dict[CompiledKernelKeyType, list[tuple[int, int, tuple[str, ...]]]] = (
-            {}
-        )
+        self._struct_ndarray_launch_info_by_key: dict[CompiledKernelKeyType, list[tuple[int, int, ArgumentPath]]] = {}
         self._launch_infos_for_root_dataclasses_in_data_oriented_by_key: dict[
-            CompiledKernelKeyType, list[tuple[int, tuple[str, ...], str, type]]
+            CompiledKernelKeyType, list[tuple[int, ArgumentPath, ArgumentPath, type]]
         ] = {}
-        self._mutable_nd_cached_key: CompiledKernelKeyType | None = None
-        self._mutable_nd_cached_val: list[tuple[int, tuple[str, ...]]] = []
         self._tensor_unwrap_indices: tuple[int, ...] | None = None
         impl.on_reset(self._on_reset)
 
@@ -479,7 +473,7 @@ class Kernel(FuncBase):
         self._mapper = value
 
     @property
-    def used_py_dataclass_parameters_by_key_enforcing(self) -> dict[CompiledKernelKeyType, set[str]]:
+    def used_py_dataclass_parameters_by_key_enforcing(self) -> dict[CompiledKernelKeyType, set[ArgumentPath]]:
         """Return internal metadata for legacy Genesis integrations."""
         warnings.warn(
             "Kernel.used_py_dataclass_parameters_by_key_enforcing is deprecated; "
@@ -490,7 +484,9 @@ class Kernel(FuncBase):
         return self._used_py_dataclass_parameters_by_key_enforcing
 
     @used_py_dataclass_parameters_by_key_enforcing.setter
-    def used_py_dataclass_parameters_by_key_enforcing(self, value: dict[CompiledKernelKeyType, set[str]]) -> None:
+    def used_py_dataclass_parameters_by_key_enforcing(
+        self, value: dict[CompiledKernelKeyType, set[ArgumentPath]]
+    ) -> None:
         """Update internal metadata for legacy Genesis reset hooks."""
         warnings.warn(
             "Kernel.used_py_dataclass_parameters_by_key_enforcing is deprecated; "
@@ -519,12 +515,10 @@ class Kernel(FuncBase):
         self._used_py_dataclass_parameters_by_key_enforcing.clear()
         self._struct_ndarray_launch_info_by_key.clear()
         self._launch_infos_for_root_dataclasses_in_data_oriented_by_key.clear()
-        self._mutable_nd_cached_key = None
-        self._mutable_nd_cached_val = []
         self._tensor_unwrap_indices = None
         self._launch_context_buffer_cache = LaunchContextBufferCache()
 
-    def _try_load_fastcache(self, args: tuple[Any, ...], key: "CompiledKernelKeyType") -> set[str] | None:
+    def _try_load_fastcache(self, args: tuple[Any, ...], key: "CompiledKernelKeyType") -> set[ArgumentPath] | None:
         """Two-phase fastcache lookup: L1 (source+config, no args) for pruning info, then a narrow args walk over
         those paths for the L2 key, its entry, and the artifact.
 
@@ -721,12 +715,11 @@ class Kernel(FuncBase):
                     for used_parameters in pruning.used_vars_by_func_id.values():
                         new_used_parameters = set()
                         for param in used_parameters:
-                            split_param = param.split(".")
-                            for i in range(len(split_param), 0, -1):
-                                joined = ".".join(split_param[:i])
-                                if joined in new_used_parameters:
+                            for i in range(len(param), 0, -1):
+                                prefix = param[:i]
+                                if prefix in new_used_parameters:
                                     break
-                                new_used_parameters.add(joined)
+                                new_used_parameters.add(prefix)
                         used_parameters.clear()
                         used_parameters.update(new_used_parameters)
                     self._used_py_dataclass_parameters_by_key_enforcing[key] = pruning.used_vars_by_func_id[
@@ -776,45 +769,6 @@ class Kernel(FuncBase):
         # Special treatment for primitive types is unecessary and detrimental. See
         # 'KernelSpecializationMapper.build_kernel_mem_spec_sig' for details.
         args_hash: "ArgsHash" = (id(t_kernel), *[id(arg) for arg in args])
-        # Stale-cache guard for mutable structs containing ndarrays. Frozen dataclass fields cannot be reassigned, so
-        # id(struct) in args_hash is already sufficient. For mutable structs, ndarray attributes can change between
-        # calls while the struct id stays the same, so we fold the live ndarray id(s) into the hash.
-        #
-        # The predicate must catch any "host container in which ndarray member references can be reassigned at
-        # runtime" case. Non-frozen dataclasses have ``__hash__ is None`` (Python sets it when ``eq=True,
-        # frozen=False``), so they hit the first arm. ``@qd.data_oriented`` classes inherit ``object.__hash__`` so the
-        # ``__hash__ is None`` check is False for them — we need a separate arm. Without it, ``state.x = other_nd`` on
-        # the same data_oriented instance would not invalidate the launch-context cache and the kernel would re-launch
-        # against the stale binding.
-        #
-        # Mutability must be checked across the *entire* attr-chain, not just the top-level arg. With a frozen outer
-        # container wrapping a mutable inner container that holds the ndarray (e.g. frozen dataclass -> data_oriented
-        # -> ndarray), id(outer) alone does not capture leaf rebinding because the inner container can still reassign
-        # ``.x``. So we OR-fold the mutability check across every parent along ``chain`` from the root down to (but
-        # excluding) the leaf attribute - see ``chain_has_mutable_container``.
-        #
-        # ``@qd.data_oriented(stable_members=True)`` opts out of the walk below: the user has promised that ndarray
-        # members are never reassigned. It is a launch-time hint only, with no bearing on fastcache keys.
-        if key != self._mutable_nd_cached_key:
-            if self._struct_ndarray_launch_info_by_key:
-                struct_nd_info = self._struct_ndarray_launch_info_by_key.get(key)
-                if struct_nd_info:
-                    self._mutable_nd_cached_val = [
-                        (idx, chain)
-                        for _, idx, chain in struct_nd_info
-                        if not type(args[idx]).__dict__.get("_qd_stable_members")
-                        and chain_has_mutable_container(args, idx, chain)
-                    ]
-                else:
-                    self._mutable_nd_cached_val = []
-            else:
-                self._mutable_nd_cached_val = []
-            self._mutable_nd_cached_key = key
-        if self._mutable_nd_cached_val:
-            args_hash = (
-                *args_hash,
-                *(id(self._get_live_container_member(args, idx, chain)) for idx, chain in self._mutable_nd_cached_val),
-            )
         if not self._launch_context_buffer_cache.populate_launch_ctx_from_cache(args_hash, launch_ctx):
             launch_ctx_buffer: dict[KernelBatchedArgType, list[tuple]] = defaultdict(list)
             actual_argument_slot = 0
@@ -852,7 +806,7 @@ class Kernel(FuncBase):
                 # (`qd.graph_do_while(self.counter)`).
                 num_args_, is_launch_ctx_cacheable_ = self._recursive_set_args(
                     self._used_py_dataclass_parameters_by_key_enforcing[key],
-                    self._current_launch.runtime_arg_metas[i_in].name,
+                    (self._current_launch.runtime_arg_metas[i_in].name,),
                     launch_ctx,
                     launch_ctx_buffer,
                     needed_,
@@ -1003,11 +957,11 @@ class Kernel(FuncBase):
         raise QuadrantsRuntimeTypeError(f"Invalid return type on index={indices}")
 
     @staticmethod
-    def _get_live_container_member(args: tuple[Any, ...], template_arg_idx: int, attr_chain: tuple[str, ...]) -> Any:
+    def _get_live_container_member(args: tuple[Any, ...], template_arg_idx: int, attr_chain: ArgumentPath) -> Any:
         """Read a live member through stored attributes and unwrap a Tensor result."""
         obj = args[template_arg_idx]
         for attr_name in attr_chain:
-            obj = obj[attr_name] if type(attr_name) is int else getattr(obj, attr_name)
+            obj = obj[attr_name] if isinstance(attr_name, int) else getattr(obj, attr_name)
         if type(obj) in _TENSOR_WRAPPER_TYPES:
             obj = obj._unwrap()
         return obj
@@ -1025,7 +979,7 @@ class Kernel(FuncBase):
         for arg_id, template_arg_idx, attr_chain in launch_info:
             obj = args[template_arg_idx]
             for attr_name in attr_chain:
-                obj = obj[attr_name] if type(attr_name) is int else getattr(obj, attr_name)
+                obj = obj[attr_name] if isinstance(attr_name, int) else getattr(obj, attr_name)
             if type(obj) in _TENSOR_WRAPPER_TYPES:
                 obj = obj._unwrap()
             assert isinstance(obj, Ndarray), f"Expected Ndarray at {attr_chain}, got {type(obj)}"
