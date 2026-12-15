@@ -11,8 +11,7 @@ regardless of which impl it contains.
 Surface:
 
 - Introspection: ``shape``, ``dtype``, ``layout``, ``_unwrap()``.
-- Layout-aware host-side ``__getitem__`` / ``__setitem__`` — permutes the canonical user key to the physical slot on
-  layout-tagged ndarrays.
+- Host-side ``__getitem__`` / ``__setitem__`` with canonical keys, layout-aware on both impls (the wrapper delegates).
 - Symmetric pickle via ``__reduce__`` — round-trips through ``to_numpy()`` so it works uniformly on both backends
   (Field, which never supported pickle upstream, is picklable through the wrapper).
 - Forwards for ``to_numpy`` / ``from_numpy`` / ``to_torch`` / ``from_torch`` / ``to_dlpack`` / ``fill`` /
@@ -46,18 +45,11 @@ __all__ = [
 _any_tensor_constructed = False
 
 
-def _is_identity(layout: typing.Optional[typing.Tuple[int, ...]]) -> bool:
-    if layout is None:
-        return True
-    return tuple(layout) == tuple(range(len(layout)))
-
-
 class Tensor:
     """Backend-agnostic tensor wrapper. The public ``qd.Tensor`` class.
 
-    Holds a reference to an underlying impl (``Ndarray`` or ``Field``) and forwards a whitelisted surface. Layout-aware
-    host-side indexing lives here: the AST-level canonical->physical rewrite only fires inside ``@qd.kernel`` bodies,
-    so ``t[i, j]`` at host scope on a layout-tagged ndarray would otherwise hit the physical slot.
+    Holds a reference to an underlying impl (``Ndarray`` or ``Field``) and forwards a whitelisted surface. Both impls
+    take canonical keys for host-side indexing, so ``t[i, j]`` behaves the same under any layout.
 
     Construct via ``qd.tensor(...)`` (or its ``qd.Vector.tensor`` / ``qd.Matrix.tensor`` siblings). The wrapper rejects
     double-wrapping: the impl must be a bare ``Ndarray`` or ``Field``.
@@ -126,58 +118,14 @@ class Tensor:
         return self._impl
 
     # ------------------------------------------------------------------
-    # Layout-aware host indexing (fixes gotcha B)
+    # Host indexing (canonical keys on both impls already)
     # ------------------------------------------------------------------
 
-    def _host_physical_layout(self) -> typing.Optional[typing.Tuple[int, ...]]:
-        """Return the permutation to apply to canonical host keys.
-
-        Only ``Ndarray`` needs it: its Python-scope ``__getitem__`` / ``__setitem__`` pass the key directly to the
-        host accessor, and the canonical->physical rewrite only fires inside ``@qd.kernel``.
-
-        ``Field`` already translates canonical indices via the SNode hierarchy (``order=``) on every host access, so we
-        return ``None`` and fall through to a plain delegation.
-        """
-        from quadrants.lang._ndarray import Ndarray
-
-        if not isinstance(self._impl, Ndarray):
-            return None
-        layout = getattr(self._impl, "_qd_layout", None)
-        if _is_identity(layout):
-            return None
-        assert layout is not None
-        return tuple(layout)
-
-    @staticmethod
-    def _permute_key(key: typing.Any, layout: typing.Tuple[int, ...]) -> typing.Tuple[int, ...]:
-        """Translate a user-supplied canonical key to physical coords.
-
-        ``physical[p] = canonical[layout[p]]`` by the convention that ``layout[p]`` is the canonical axis at physical
-        nesting level ``p`` (outermost first). Only full-rank keys are supported at host scope; partial / slice
-        indexing is out of scope for the wrapper and would fall out of ``Ndarray``'s own API anyway.
-        """
-        if isinstance(key, int):
-            # Rank-1 only; for rank>1 we require a tuple/list.
-            if len(layout) != 1:
-                raise TypeError(f"layout-tagged Tensor requires a full tuple key; got int for rank {len(layout)}")
-            return (key,)
-        key_t = tuple(key)
-        if len(key_t) != len(layout):
-            raise TypeError(f"layout-tagged Tensor key has {len(key_t)} entries but rank is {len(layout)}")
-        return tuple(key_t[layout[p]] for p in range(len(layout)))
-
     def __getitem__(self, key: typing.Any) -> typing.Any:
-        layout = self._host_physical_layout()
-        if layout is None:
-            return self._impl[key]
-        return self._impl[self._permute_key(key, layout)]
+        return self._impl[key]
 
     def __setitem__(self, key: typing.Any, value: typing.Any) -> None:
-        layout = self._host_physical_layout()
-        if layout is None:
-            self._impl[key] = value
-            return
-        self._impl[self._permute_key(key, layout)] = value
+        self._impl[key] = value
 
     # ------------------------------------------------------------------
     # Interop forwards (layout-aware on both impls already)

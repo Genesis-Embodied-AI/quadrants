@@ -15,6 +15,7 @@ annotation. Dispatch sites check ``annotation is Tensor`` (the class). See ``_fu
 # (Late imports below are intentional, to break circular import cycles between the tensor entry point and the
 # lang/types subpackages.)
 
+import numbers
 from enum import IntEnum
 
 # Re-export so ``from quadrants._tensor import *`` still binds ``Tensor`` — keeps the wildcard import in
@@ -115,15 +116,11 @@ def _validate_kwargs(kwargs, *, factory_name, accepted):
         )
 
 
-def _layout_to_order(layout, ndim):
-    """Validate ``layout`` and translate it to the ``order=`` string accepted by :func:`quadrants.field`.
+def _validate_and_get_layout(layout, ndim):
+    """Validate ``layout`` against a rank-``ndim`` shape and return it as a tuple, or ``None`` for the identity.
 
     ``layout`` is a tuple of ``ndim`` ints — a permutation of ``range(ndim)`` — listing the *canonical* axis index at
-    each successive memory-nesting level, outermost first. ``layout=(1, 0)`` for a 2-D tensor means axis 1 is the
-    outer SNode, axis 0 is the inner one (i.e. transposed storage), which translates to ``order='ji'``.
-
-    Returns ``None`` for the identity permutation, so the caller can omit ``order=`` entirely (matches the unsuffixed
-    default).
+    each successive memory-nesting level, outermost first.
     """
     if not isinstance(layout, tuple):
         layout = tuple(layout)
@@ -132,8 +129,42 @@ def _layout_to_order(layout, ndim):
     if sorted(layout) != list(range(ndim)):
         raise ValueError(f"layout={layout!r} is not a permutation of range({ndim})")
     if layout == tuple(range(ndim)):
+        return None
+    return layout
+
+
+def _layout_to_order(layout, ndim):
+    """Validate ``layout`` and translate it to the ``order=`` string accepted by :func:`quadrants.field`.
+
+    ``layout=(1, 0)`` for a 2-D tensor means axis 1 is the outer SNode, axis 0 is the inner one (i.e. transposed
+    storage), which translates to ``order='ji'``. See :func:`_validate_and_get_layout` for the convention.
+
+    Returns ``None`` for the identity permutation, so the caller can omit ``order=`` entirely (matches the unsuffixed
+    default).
+    """
+    layout = _validate_and_get_layout(layout, ndim)
+    if layout is None:
         return None  # identity layout — no order= needed
     return "".join(chr(ord("i") + axis) for axis in layout)
+
+
+def _create_ndarray_with_layout(create_ndarray, shape, layout):
+    """Allocate an ndarray of canonical ``shape`` whose storage follows ``layout``. Internal.
+
+    Backs the ``layout=`` argument of ``qd.ndarray``, ``qd.Vector.ndarray`` and ``qd.Matrix.ndarray``.
+    ``create_ndarray(physical_shape)`` allocates the untagged ndarray (and its grad companion, if requested). A
+    non-identity layout allocates it at the physical (permuted) shape and tags it, so that kernel subscripts, struct-for
+    loops and the Python-side accessors translate canonical indices to physical ones. The identity layout allocates a
+    plain untagged ndarray.
+    """
+    shape_t = (shape,) if isinstance(shape, numbers.Number) else tuple(shape)
+    layout_t = _validate_and_get_layout(layout, len(shape_t))
+    if layout_t is None:
+        return create_ndarray(shape_t)
+    arr = create_ndarray(tuple(shape_t[axis] for axis in layout_t))
+    # _with_layout propagates the tag to the companion grad ndarray if one was allocated by needs_grad=True, so kernel
+    # code reading x.grad[i, j, ...] goes through the same canonical->physical AST rewrite as the primal access.
+    return _with_layout(arr, layout_t)
 
 
 def tensor(dtype, shape, *, backend=Backend.NDARRAY, layout=None, fill: _FillValue | None = None, **kwargs):
@@ -192,10 +223,9 @@ def tensor(dtype, shape, *, backend=Backend.NDARRAY, layout=None, fill: _FillVal
     # pylint: disable-next=import-outside-toplevel  # late import to break circular dependency
     from quadrants.lang import impl
 
-    shape_t = (shape,) if isinstance(shape, int) else tuple(shape)
-    order = _layout_to_order(layout, len(shape_t)) if layout is not None else None
-
     if backend is Backend.FIELD:
+        shape_t = (shape,) if isinstance(shape, int) else tuple(shape)
+        order = _layout_to_order(layout, len(shape_t)) if layout is not None else None
         if order is not None:
             forwarded["order"] = order
         f = impl.field(dtype, shape, fill=fill, **forwarded)
@@ -205,17 +235,5 @@ def tensor(dtype, shape, *, backend=Backend.NDARRAY, layout=None, fill: _FillVal
         # ``Field.layout`` reads the same attribute for introspection.
         return _wrap_impl(f)
     if backend is Backend.NDARRAY:
-        if order is None:
-            return _wrap_impl(impl.ndarray(dtype, shape, fill=fill, **forwarded))
-        # Non-identity layout: allocate at the physical (permuted) shape and tag the result so the kernel-side
-        # subscript rewrite picks up the canonical -> physical translation.
-        assert layout is not None  # implied by `order is not None`
-        layout_t = tuple(layout)
-        physical_shape = tuple(shape_t[axis] for axis in layout_t)
-        arr = impl.ndarray(dtype, physical_shape, fill=fill, **forwarded)
-        # _with_layout propagates the tag to the companion grad ndarray if one was allocated by needs_grad=True, so
-        # kernel code reading x.grad[i, j, ...] goes through the same canonical->physical AST rewrite as the primal
-        # access.
-        _with_layout(arr, layout_t)
-        return _wrap_impl(arr)
+        return _wrap_impl(impl.ndarray(dtype, shape, layout=layout, fill=fill, **forwarded))
     raise AssertionError(f"unhandled Backend member: {backend!r}")

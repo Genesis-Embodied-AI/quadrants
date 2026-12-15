@@ -414,7 +414,11 @@ class Ndarray:
 
     @python_scope
     def _normalize_index(self, key):
-        """Normalize None and scalar indices to tuples, and validate the number of indices including component axes."""
+        """Normalize None and scalar indices to tuples, and validate the number of indices including component axes.
+
+        Keys are canonical, as inside kernels: on a layout-tagged ndarray the shape axes are permuted to physical order
+        (``physical[p] = canonical[layout[p]]``), while component axes stay innermost.
+        """
         if key is None:
             key = ()
         if not isinstance(key, (tuple, list)):
@@ -423,6 +427,9 @@ class Ndarray:
             raise QuadrantsIndexError(
                 f"{len(self.arr.total_physical_shape())}d ndarray indexed with {len(key)}d indices: {key}"
             )
+        layout = self._qd_layout
+        if layout is not None:
+            key = tuple(key[axis] for axis in layout) + tuple(key[len(layout) :])
         return key
 
     @python_scope
