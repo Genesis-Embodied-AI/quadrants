@@ -110,6 +110,9 @@ class ASTTransformer(Builder):
             node._qd_arg_path = None  # type: ignore[attr-defined]
         node.violates_pure, node.ptr, node.violates_pure_reason = ctx.get_var_by_name(node.id)
         if is_data_oriented(node.ptr):
+            # Store a known argument path, or recover it by object identity when this name is a local alias.
+            # For non-captured aliases such as `local = sim.config`, the right-hand side is processed first,
+            # recording `sim.config` before any subsequent use of `local` needs to recover that path.
             if node._qd_arg_path is not None:  # type: ignore[attr-defined]
                 ctx.data_oriented_arg_path_by_id[id(node.ptr)] = (node.ptr, node._qd_arg_path)  # type: ignore[attr-defined]
             elif (entry := ctx.data_oriented_arg_path_by_id.get(id(node.ptr))) is not None:
