@@ -480,7 +480,7 @@ Tuple loops are unrolled during compilation. Indexing must select an element at 
 
 ### Python tuples and qd.Tuple
 
-Python tuples passed to `qd.Template` parameters are compile-time values. Use `qd.Tuple` for runtime-typed sequences, converting an existing Python sequence with `qd.Tuple(*existing_values)`. Nested sequences inside `qd.Tuple` must also use `qd.Tuple`. `qd.Tuple((a, b))` contains one unsupported Python tuple; use `qd.Tuple(qd.Tuple(a, b))` instead.
+Use `qd.Tuple` to pass a tuple into a kernel with any parameter annotation, or no annotation. Quadrants infers the element types from the supplied values. Python tuples require a `qd.Template` parameter. Convert an existing Python sequence with `qd.Tuple(*existing_values)`. Scalar elements of either tuple are compile-time constants. Nested sequences inside `qd.Tuple` must also use `qd.Tuple`. `qd.Tuple((a, b))` contains one unsupported Python tuple; use `qd.Tuple(qd.Tuple(a, b))` instead.
 
 `qd.Tuple` fields inside dataclasses remain unsupported. Data-oriented objects are not supported inside `qd.Tuple`. The `qd.Tuple` class cannot be decorated with `qd.data_oriented`. This includes bound methods whose instance is data-oriented and data-oriented objects reached through nested captures. Pass bare `qd.func` functions and their dataclass arguments as separate tuple elements, as in the example. External NumPy/PyTorch arrays, lists, dictionaries, and opaque objects remain unsupported tuple captures; use Quadrants arrays or tensors.
 
