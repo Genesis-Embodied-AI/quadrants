@@ -7,7 +7,13 @@ from quadrants.lang.exception import QuadrantsSyntaxError
 def get_func_signature(func: Callable, *, defer_parameter_errors: bool = False) -> inspect.Signature:
     """Resolve annotation strings, optionally deferring parameter errors until runtime inference.
 
-    Return-annotation errors are never deferred.
+    `eval_str=True` resolves annotations stored as strings by `from __future__ import annotations`, so compiler code
+    can inspect the resulting types. Unresolved references (`NameError` or `AttributeError`) and malformed expressions
+    (`SyntaxError`) become `QuadrantsSyntaxError` with the function name.
+
+    Return-annotation errors are never deferred. `TypeError` from inspecting an unsupported callable is not wrapped
+    as an annotation error. When parameter errors are deferred, `TypeError` from evaluating a parameter annotation
+    is deferred too, because runtime inference may replace that annotation.
     """
     try:
         if defer_parameter_errors:

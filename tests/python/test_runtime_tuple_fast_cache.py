@@ -57,7 +57,9 @@ def check_tuple_cache_child(args: TupleCacheArgs) -> None:
 
 @test_utils.test(arch=qd.cpu)
 def test_runtime_tuple_fastcache(tmp_path: Path) -> None:
-    """Check fresh-process reuse with new captured values and misses for changed constants, functions, or array types."""
+    """Check fresh-process reuse with new captured values and misses for changed constants, functions, or array
+    types.
+    """
     for value, constant, multiply, integer_array, expect_hit in (
         (2, 3, False, False, False),
         (5, 3, False, False, True),

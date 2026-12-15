@@ -37,7 +37,7 @@ Ordinary Python tuples, including tuple subclasses, are rejected as explicit ker
 
 `qd.Tuple` fields inside dataclasses remain unsupported. Data-oriented objects are not supported inside `qd.Tuple`. This includes bound methods whose instance is data-oriented and data-oriented objects reached through nested captures. Pass bare `qd.func` functions and their dataclass arguments as separate tuple elements, as in the example. External NumPy/PyTorch arrays, lists, dictionaries, and opaque objects remain unsupported tuple captures; use Quadrants arrays or tensors.
 
-This restriction does not change Python's internal argument packet: `kernel(a, b)` still supplies two separate arguments. Existing multiple-return syntax and array-shape tuples are unaffected. Existing `qd.real_func` restrictions remain.
+This restriction does not change Python's internal argument packet: `kernel(a, b)` still supplies two separate arguments. Existing multiple-return syntax and array-shape tuples are unaffected. This feature does not add `qd.Tuple` support to `qd.real_func`, which compiles a function as a separate device function instead of inserting its body into the caller.
 
 ## Reuse and caching
 
@@ -45,4 +45,4 @@ Construct `qd.Tuple` once when possible. A stable tuple can reuse its inferred s
 
 A fresh equivalent `qd.Tuple` can reuse compiled code, but must first establish its structure. Weak references let identity-cache entries disappear when the wrapper is collected. The wrapper has identity-based equality and hashing, rather than element-by-element equality. The schema cache does not retain the wrapper or its captured arrays.
 
-Use `@qd.kernel(fastcache=True)` for cross-process disk caching. Disk signatures describe structure, shared captures, function sources, runtime types, and compile-time constants. Captured fields and native compiler objects still disable disk fastcache for that call. The tuple signature currently describes all captured members, including unused ones.
+Use `@qd.kernel(fastcache=True)` for cross-process disk caching. Disk signatures describe structure, shared captures, function sources, runtime types, and compile-time constants. Captured fields and objects created while compiling a kernel, such as expressions for kernel variables, still disable disk fastcache for that call. The tuple signature currently describes all captured members, including unused ones.

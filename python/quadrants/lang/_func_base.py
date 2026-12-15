@@ -310,8 +310,8 @@ class FuncBase:
                         # Catch Template subclasses.
                         pass
                     elif annotation is _TensorClass:
-                        # ``qd.Tensor`` (the wrapper class) used as the polymorphic kernel-arg annotation. Behaves like a
-                        # template slot upfront; the actual dispatch happens at extract-time / AST-build-time.
+                        # `qd.Tensor` (the wrapper class) used as the polymorphic kernel-arg annotation. Behaves like
+                        # a template slot upfront; the actual dispatch happens at extract-time / AST-build-time.
                         pass
                     elif is_dataclass_annotation(annotation):
                         pass

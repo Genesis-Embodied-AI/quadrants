@@ -50,10 +50,10 @@ def test_pyfunc_template_scalars_in_static():
 
 
 @pytest.mark.parametrize("decorate", [qd.func, qd.pyfunc], ids=["func", "pyfunc"])
-@pytest.mark.parametrize("config", [[2, 3], (2, 3), {0: 2, 1: 3}], ids=["list", "tuple", "dict"])
+@pytest.mark.parametrize("config", [[2, 3], qd.Tuple(2, 3), {0: 2, 1: 3}], ids=["list", "tuple", "dict"])
 @test_utils.test()
 def test_template_compile_time_container(decorate, config):
-    """Check that funcs and pyfuncs can use elements of a list, tuple, or dict passed as qd.Template in qd.static."""
+    """Check that funcs and pyfuncs can use elements of a list, qd.Tuple, or dict in qd.static."""
 
     @decorate
     def total(items: qd.Template):
