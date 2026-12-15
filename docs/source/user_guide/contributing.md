@@ -25,8 +25,6 @@ If someone else already reported the issue, do not open a duplicate. Instead, po
 
 Other changes, including standalone typo, formatting, and documentation fixes, must be reported through an issue instead of a pull request.
 
-**You are responsible for every line you submit, whether or not you use AI tools.** You must personally review and understand all changes in your pull request and be ready to explain your motivations and reasoning. Do not submit bulk automated output or post generated code, issues, or comments that you have not checked and understood yourself.
-
 ## Good practice reminder
 
 * *testing*: Any new features or modified code should be tested. see [unit_testing.md](unit_testing.md)

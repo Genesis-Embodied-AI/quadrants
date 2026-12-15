@@ -33,4 +33,3 @@ A synthetic reproducer alone is not a real use case. -->
 
 - [ ] I, the human contributor, have read and followed the [contributor guidelines](https://github.com/Genesis-Embodied-AI/quadrants/blob/main/docs/source/user_guide/contributing.md).
 - [ ] I opened the linked issue or added my own complete report to the existing issue, describing my real use case.
-- [ ] I personally reviewed and understand every change, including any AI-generated code, and can explain my reasoning.
