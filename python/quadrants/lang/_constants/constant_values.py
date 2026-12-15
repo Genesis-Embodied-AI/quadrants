@@ -1,0 +1,107 @@
+"""Validate dataclass constant values and construct their specialization signatures."""
+
+import enum
+from typing import TYPE_CHECKING, Any
+
+import numpy as np
+
+from quadrants.lang._constants.class_identity import (
+    _is_supported_builtin_scalar_type,
+    _pack_f64,
+    _subclass_identity,
+    _unpack_u64,
+)
+from quadrants.lang._constants.enum_validation import _reject_stateful_enum_member
+from quadrants.lang._kernel_types import SpecSigTarget
+
+MEM_SPEC_SIG = SpecSigTarget.MEMORY
+
+if TYPE_CHECKING:
+    from quadrants.lang._runtime_typing.types import (
+        ConstantValueMemorySpecializationSignatureCache,
+    )
+
+# Separate constants that Python considers equal, such as True, 1, and an IntEnum member.
+_FLOAT_KEY_TAG = "f64"
+_ENUM_KEY_TAG = "enum"
+_SCALAR_KEY_TAG = "scalar"
+
+
+def _enum_member_map_key(cls: type, spec_sig_target: SpecSigTarget) -> tuple:
+    """Build a key for every enum member's name and value.
+
+    Include siblings because compiled code can access them through the selected member's class.
+    """
+    member_map = getattr(cls, "_member_map_", None)
+    if not isinstance(member_map, dict):
+        return ()
+
+    return tuple(
+        (name, get_constant_value_spec_sig(member.value, spec_sig_target)) for name, member in member_map.items()
+    )
+
+
+# FIXME: Cache enum validation and signatures under the documented immutability assumption. Benchmark before migrating
+# frequently used Genesis Config objects to dataclass fields.
+def get_constant_value_spec_sig(value: Any, spec_sig_target: SpecSigTarget) -> tuple[Any, ...]:
+    """Validate a constant value and build its specialization signature.
+
+    MEMORY uses class identity. DISK requires classes to be resolvable by their module and qualified name; otherwise
+    raise UncacheableConstantValueError so fastcache can skip this call.
+
+    Keep distinct constants separate even when Python considers them equal, such as True and 1 or an IntEnum member and
+    its integer value. Float keys preserve exact bits, including signed zero and NaN payloads.
+    """
+    if (
+        isinstance(value, np.generic)
+        and type(value) is value.dtype.type
+        and value.dtype.kind in ("b", "i", "u", "f")
+        and value.dtype.itemsize <= 8
+    ):
+        return ("numpy", value.dtype.str, value.tobytes())
+
+    if type(value) is float:
+        return (_FLOAT_KEY_TAG, _unpack_u64(_pack_f64(value))[0])
+
+    if isinstance(value, enum.Enum):
+        # Before the `float`/`int` branches so a mixed-in enum keys by identity, not value.
+        _reject_stateful_enum_member(value)
+        cls = type(value)
+        value_spec_sig = get_constant_value_spec_sig(value.value, spec_sig_target)
+        member_map_spec_sig = _enum_member_map_key(cls, spec_sig_target)
+        return (
+            _ENUM_KEY_TAG,
+            *_subclass_identity(cls, spec_sig_target),
+            value.name,
+            value_spec_sig,
+            member_map_spec_sig,
+        )
+
+    cls = type(value)
+    if not _is_supported_builtin_scalar_type(cls):
+        raise TypeError(
+            f"A constant field received {cls.__module__}.{cls.__qualname__}, which is not a supported "
+            "compile-time constant. Use an exact builtin bool, int, float or str, a supported NumPy scalar, "
+            "or a supported enum member. "
+            "Custom scalar subclasses are not supported."
+        )
+
+    return (_SCALAR_KEY_TAG, cls.__module__, cls.__qualname__, value)
+
+
+def cached_get_constant_value_mem_spec_sig(
+    value: object, constant_value_mem_spec_sig_by_value_id: "ConstantValueMemorySpecializationSignatureCache | None"
+) -> tuple[Any, ...]:
+    """Return a cached constant signature, or validate and cache it for this kernel call."""
+    cached = (
+        constant_value_mem_spec_sig_by_value_id.get(id(value))
+        if constant_value_mem_spec_sig_by_value_id is not None
+        else None
+    )
+    if cached is not None and cached[0] is value:
+        return cached[1]
+
+    specialization_signature = get_constant_value_spec_sig(value, spec_sig_target=MEM_SPEC_SIG)
+    if constant_value_mem_spec_sig_by_value_id is not None:
+        constant_value_mem_spec_sig_by_value_id[id(value)] = (value, specialization_signature)
+    return specialization_signature

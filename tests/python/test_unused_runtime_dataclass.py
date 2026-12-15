@@ -268,7 +268,7 @@ def test_used_unsupported_final_member_is_rejected(invalid_annotation: bool, in_
 
         return qd.static(config.unused[0])
 
-    with pytest.raises(Exception, match=r"config(?:\.config)?\.unused.*Final"):
+    with pytest.raises(Exception, match=r"config(?:\.config)?\.unused.*unsupported runtime type list"):
         config = Config(7, [1, 2])
         use_invalid(DataOriented(config) if in_data_oriented else config)
 
@@ -340,7 +340,7 @@ def test_deferred_runtime_type_debug_cache_isolation(debug_settings: tuple[bool,
         assert (f"(runtime type: {expected_type})" in message) == debug
         expected_error = {
             "ordinary": "unsupported runtime type set",
-            "final_value": "Final",
+            "final_value": "unsupported runtime type set",
         }[member_kind]
         assert expected_error in message
 

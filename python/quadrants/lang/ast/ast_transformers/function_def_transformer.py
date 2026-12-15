@@ -22,10 +22,6 @@ from quadrants.lang import (
     matrix,
 )
 from quadrants.lang import ops as qd_ops
-from quadrants.lang._final.final_dataclass_fields import (
-    final_field_names,
-    is_final_annotation,
-)
 from quadrants.lang._kernel_specialization_mapper_hotpath import (
     _build_argument_mem_spec_sig,
 )
@@ -37,6 +33,7 @@ from quadrants.lang._optional_annotation import OPTIONAL_ABSENT
 from quadrants.lang._runtime_typing.types import (
     DeferredMemberError,
     DeferredMemberType,
+    is_constant_member_type,
     is_runtime_dataclass_schema,
 )
 from quadrants.lang.ast.ast_transformer_utils import (
@@ -199,7 +196,6 @@ class FunctionDefTransformer:
         pass_ctx.bound_dataclass_ids.add(id(arg_value))
         # Register the full tree before pruning can skip unused nested dataclasses.
         pass_ctx.register_runtime_dataclass_schema_tree(arg_value, argument_type, argument_name)
-        final_names = final_field_names(argument_type)
         bindings = ctx.kernel_compile_context.current_pass.binding_by_member
         for field_idx, field in enumerate(dataclasses.fields(argument_type)):
             argument_path = create_argument_path(argument_name, field.name)
@@ -215,7 +211,7 @@ class FunctionDefTransformer:
             if isinstance(field.type, DeferredMemberType):
                 # Attach the member path to the deferred error; raise only if compilation accesses this member.
                 value = field.type.bind(argument_path)
-            elif field.name in final_names:
+            elif is_constant_member_type(field.type):
                 # Keep the Python value so qd.static(config.field) can evaluate it at compile time.
                 value = child
             elif dataclasses.is_dataclass(field.type):
@@ -446,11 +442,6 @@ class FunctionDefTransformer:
             ctx.create_variable(argument_name, data)
             return None
 
-        # A ``Final[T]`` leaf @qd.func arg: ``data`` already carries the resolved Python value, so bind it directly for
-        # ``qd.static(cfg.field)``. Before the ``annotations.template`` check (``Final[T]`` is not a ``template``).
-        if is_final_annotation(argument_type):
-            ctx.create_variable(argument_name, data)
-            return None
         # Template arguments are passed by reference.
         if argument_type is annotations.Template or type(argument_type) is annotations.template:
             ctx.create_variable(argument_name, data)

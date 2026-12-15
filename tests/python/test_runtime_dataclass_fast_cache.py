@@ -5,7 +5,7 @@ import subprocess
 import sys
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable, Final, TypeVar, get_type_hints
+from typing import Callable, TypeVar, get_type_hints
 
 import numpy as np
 import pytest
@@ -123,7 +123,7 @@ def nested_dataclass_aliases_allow_fastcache_reuse_child(args: NestedDataclassAl
 @test_utils.test()
 def test_nested_dataclass_aliases_allow_fastcache_reuse(num_alias_reads: int, tmp_path: Path) -> None:
     """Check cross-process fastcache reuse when neither, one, or both aliases of a nested dataclass are read."""
-    for shared_value, independent_value, expect_hit in ((3, 9, False), (5, 15, True), (7, 11, True)):
+    for shared_value, independent_value, expect_hit in ((3, 9, False), (5, 15, False), (5, 15, True)):
         _check_fastcache_in_fresh_process(
             tmp_path,
             nested_dataclass_aliases_allow_fastcache_reuse_child,
@@ -178,19 +178,19 @@ def test_nested_dataclass_alias_uses_distinct_fastcache_entry(tmp_path: Path) ->
         )
 
 
-class FastcacheDistinguishesDataclassScalarTypesAndFinalValuesArgs(_FastcacheArgs):
+class FastcacheDistinguishesDataclassScalarTypesAndValuesArgs(_FastcacheArgs):
     in_data_oriented: bool
     bias: int
     value: float | int
     expect_hit: bool
 
 
-def fastcache_distinguishes_dataclass_scalar_types_and_final_values_child(
-    args: FastcacheDistinguishesDataclassScalarTypesAndFinalValuesArgs,
+def fastcache_distinguishes_dataclass_scalar_types_and_values_child(
+    args: FastcacheDistinguishesDataclassScalarTypesAndValuesArgs,
 ) -> None:
     @dataclass(frozen=True)
     class Config:
-        bias: Final[int]
+        bias: object
         value: object
 
     @dataclass(frozen=True)
@@ -232,17 +232,15 @@ def fastcache_distinguishes_dataclass_scalar_types_and_final_values_child(
 
 @pytest.mark.parametrize("in_data_oriented", [False, True])
 @test_utils.test()
-def test_fastcache_distinguishes_dataclass_scalar_types_and_final_values(
-    tmp_path: Path, in_data_oriented: bool
-) -> None:
-    """Check cross-process fastcache hits and misses as dataclass scalar types and Final values change."""
+def test_fastcache_distinguishes_dataclass_scalar_types_and_values(tmp_path: Path, in_data_oriented: bool) -> None:
+    """Check cross-process fastcache hits and misses as dataclass scalar types and constant values change."""
     # Keep these calls in order with one cache directory: later calls reuse entries populated by earlier calls.
     # Parametrizing them would give each case its own tmp_path and remove those expected cache hits.
-    for bias, value, expect_hit in ((3, 1.25, False), (3, 2.5, True), (7, 2.5, False), (7, 2, False), (3, 1.25, True)):
+    for bias, value, expect_hit in ((3, 1.25, False), (3, 2.5, False), (7, 2.5, False), (7, 2, False), (3, 1.25, True)):
         _check_fastcache_in_fresh_process(
             tmp_path,
-            fastcache_distinguishes_dataclass_scalar_types_and_final_values_child,
-            FastcacheDistinguishesDataclassScalarTypesAndFinalValuesArgs(
+            fastcache_distinguishes_dataclass_scalar_types_and_values_child,
+            FastcacheDistinguishesDataclassScalarTypesAndValuesArgs(
                 in_data_oriented=in_data_oriented, bias=bias, value=value, expect_hit=expect_hit
             ),
         )
@@ -259,7 +257,7 @@ def unused_runtime_deferred_members_allow_fastcache_reuse_child(
 ) -> None:
     @dataclass(frozen=True)
     class State:
-        value: Final[int]
+        value: object
         output: object
         unused: object
 
@@ -279,9 +277,9 @@ def unused_runtime_deferred_members_allow_fastcache_reuse_child(
 
 @test_utils.test()
 def test_unused_runtime_deferred_members_allow_fastcache_reuse(tmp_path: Path) -> None:
-    """Check that fresh processes reuse fastcache code when an unused member changes to an unsupported value."""
+    """Check that changing a constant to an unused unsupported member selects a new disk entry, then reuses it."""
     for bias in (7, 9):
-        for unsupported, expect_hit in ((False, False), (True, True), (True, True)):
+        for unsupported, expect_hit in ((False, False), (True, False), (True, True)):
             _check_fastcache_in_fresh_process(
                 tmp_path,
                 unused_runtime_deferred_members_allow_fastcache_reuse_child,
@@ -291,16 +289,18 @@ def test_unused_runtime_deferred_members_allow_fastcache_reuse(tmp_path: Path) -
             )
 
 
-class FastcacheDistinguishesDataclassFinalValuesArgs(_FastcacheArgs):
+class FastcacheDistinguishesDataclassConstantValuesArgs(_FastcacheArgs):
     in_data_oriented: bool
     count: int
     expect_hit: bool
 
 
-def fastcache_distinguishes_dataclass_final_values_child(args: FastcacheDistinguishesDataclassFinalValuesArgs) -> None:
+def fastcache_distinguishes_dataclass_constant_values_child(
+    args: FastcacheDistinguishesDataclassConstantValuesArgs,
+) -> None:
     @dataclass(frozen=True)
     class Config:
-        count: Final[int]
+        count: object
 
     @qd.data_oriented
     class DataOriented:
@@ -329,13 +329,13 @@ def fastcache_distinguishes_dataclass_final_values_child(args: FastcacheDistingu
 
 @pytest.mark.parametrize("in_data_oriented", [False, True])
 @test_utils.test(arch=qd.cpu)
-def test_fastcache_distinguishes_dataclass_final_values(tmp_path: Path, in_data_oriented: bool) -> None:
-    """Check that fresh processes miss fastcache for a changed dataclass Final value and hit for a repeated value."""
+def test_fastcache_distinguishes_dataclass_constant_values(tmp_path: Path, in_data_oriented: bool) -> None:
+    """Check that fresh processes miss fastcache for a changed dataclass constant value and hit for a repeated value."""
     for count, expect_hit in ((3, False), (7, False), (7, True)):
         _check_fastcache_in_fresh_process(
             tmp_path,
-            fastcache_distinguishes_dataclass_final_values_child,
-            FastcacheDistinguishesDataclassFinalValuesArgs(
+            fastcache_distinguishes_dataclass_constant_values_child,
+            FastcacheDistinguishesDataclassConstantValuesArgs(
                 in_data_oriented=in_data_oriented, count=count, expect_hit=expect_hit
             ),
         )
@@ -398,18 +398,18 @@ class _ModuleMode(enum.IntEnum):
     VALUE = 3
 
 
-class FinalEnumFastcacheRequiresModuleScopeArgs(_FastcacheArgs):
+class EnumFastcacheRequiresModuleScopeArgs(_FastcacheArgs):
     module_scope: bool
     expect_hit: bool
 
 
-def final_enum_fastcache_requires_module_scope_child(args: FinalEnumFastcacheRequiresModuleScopeArgs) -> None:
+def enum_fastcache_requires_module_scope_child(args: EnumFastcacheRequiresModuleScopeArgs) -> None:
     class LocalMode(enum.IntEnum):
         VALUE = 3
 
     @dataclass(frozen=True)
     class State:
-        mode: Final
+        mode: object
 
     @qd.kernel(fastcache=True)
     def read(state: qd.RuntimeTyped) -> qd.i32:
@@ -431,15 +431,13 @@ def final_enum_fastcache_requires_module_scope_child(args: FinalEnumFastcacheReq
 
 @pytest.mark.parametrize("module_scope", [False, True], ids=["local_enum", "module_enum"])
 @test_utils.test(arch=qd.cpu)
-def test_final_enum_fastcache_requires_module_scope(tmp_path: Path, module_scope: bool) -> None:
+def test_enum_fastcache_requires_module_scope(tmp_path: Path, module_scope: bool) -> None:
     """Check that module enums reuse fastcache across processes, while local enums run with only memory-cache reuse."""
     for expect_hit in (False, True):
         _check_fastcache_in_fresh_process(
             tmp_path,
-            final_enum_fastcache_requires_module_scope_child,
-            FinalEnumFastcacheRequiresModuleScopeArgs(
-                module_scope=module_scope, expect_hit=module_scope and expect_hit
-            ),
+            enum_fastcache_requires_module_scope_child,
+            EnumFastcacheRequiresModuleScopeArgs(module_scope=module_scope, expect_hit=module_scope and expect_hit),
         )
 
 
@@ -453,11 +451,11 @@ def changing_enum_to_intenum_invalidates_fastcache_child(
     args: ChangingEnumToIntEnumInvalidatesFastcacheArgs,
 ) -> None:
     sys.path.insert(0, args.module_directory)
-    module = importlib.import_module("final_enum_kind_probe")
+    module = importlib.import_module("enum_kind_probe")
 
     @dataclass(frozen=True)
     class State:
-        mode: Final[object]
+        mode: object
 
     @qd.kernel(fastcache=True)
     def matches_integer(state: qd.RuntimeTyped) -> qd.i32:
@@ -480,7 +478,7 @@ def test_changing_enum_to_intenum_invalidates_fastcache(tmp_path: Path) -> None:
     """
     module_directory = tmp_path / "module"
     module_directory.mkdir()
-    module_file = module_directory / "final_enum_kind_probe.py"
+    module_file = module_directory / "enum_kind_probe.py"
     for base, expect_hit in (("Enum", False), ("IntEnum", False), ("IntEnum", True)):
         module_file.write_text(f"import enum\n\nclass Mode(enum.{base}):\n    A = 1\n    B = 2\n")
         _check_fastcache_in_fresh_process(
