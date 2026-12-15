@@ -42,10 +42,7 @@ from quadrants._tensor import (
 from quadrants._tensor_wrapper import _TENSOR_WRAPPER_TYPES
 from quadrants._tensor_wrapper import Tensor as _TensorClass
 from quadrants.lang._final.final_constant_values import (
-    cached_get_final_value_mem_spec_sig,
-)
-from quadrants.lang._final.final_dataclass_fields import (
-    final_field_names,
+    cached_get_constant_value_mem_spec_sig,
 )
 from quadrants.lang._name_utils import create_argument_path
 from quadrants.lang._ndarray import Ndarray
@@ -54,6 +51,7 @@ from quadrants.lang._runtime_typing.types import (
     FinalValueMemorySpecializationSignatureCache,
     RuntimeDataclassMemorySpecializationSignature,
     RuntimeDataclassSchema,
+    is_constant_member_type,
 )
 from quadrants.lang.any_array import AnyArray
 from quadrants.lang.buffer_view import BufferView as BufferViewInstance
@@ -408,44 +406,26 @@ def _build_argument_mem_spec_sig(
             cached_mem_spec_sig_entry = None
         if cached_mem_spec_sig_entry is not None and cached_mem_spec_sig_entry[0] is annotation:
             return cached_mem_spec_sig_entry[1]
-        # ``Final[T]`` fields drive the mem_spec_sig by *value*; other fields keep the recursive
-        # ``_build_argument_mem_spec_sig``. PERF: with no Final fields (the common case) we take the original
-        # comprehension verbatim.
-        final_names = final_field_names(annotation)
-        if final_names:
-            member_mem_spec_sigs = []
-            for field in dataclass_fields.values():
-                if field._field_type is not _FIELD:
-                    continue
-                field_value = getattr(arg, field.name)
-                if field.name in final_names:
-                    # Memory signatures distinguish enum classes by object identity.
-                    member_mem_spec_sigs.append(
-                        cached_get_final_value_mem_spec_sig(field_value, final_value_mem_spec_sig_by_value_id)
-                    )
-                else:
-                    member_mem_spec_sigs.append(
-                        _build_argument_mem_spec_sig(
-                            field_value,
-                            field.type,
-                            create_argument_path(arg_name, field.name),
-                            final_value_mem_spec_sig_by_value_id,
-                        )
-                    )
-            mem_spec_sig = tuple(member_mem_spec_sigs)
-        else:
-            mem_spec_sig = tuple(
-                [
+        member_mem_spec_sigs = []
+        for field in dataclass_fields.values():
+            if field._field_type is not _FIELD:
+                continue
+
+            field_value = getattr(arg, field.name)
+            if is_constant_member_type(field.type):
+                member_mem_spec_sigs.append(
+                    cached_get_constant_value_mem_spec_sig(field_value, final_value_mem_spec_sig_by_value_id)
+                )
+            else:
+                member_mem_spec_sigs.append(
                     _build_argument_mem_spec_sig(
-                        getattr(arg, field.name),
+                        field_value,
                         field.type,
                         create_argument_path(arg_name, field.name),
                         final_value_mem_spec_sig_by_value_id,
                     )
-                    for field in dataclass_fields.values()
-                    if field._field_type is _FIELD
-                ]
-            )
+                )
+        mem_spec_sig = tuple(member_mem_spec_sigs)
         if is_runtime_schema:
             mem_spec_sig = RuntimeDataclassMemorySpecializationSignature(
                 mem_spec_sig, cast(type[RuntimeDataclassSchema], annotation)

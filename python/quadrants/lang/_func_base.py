@@ -32,9 +32,6 @@ from quadrants._lib.core.quadrants_python import KernelLaunchContext
 from quadrants._tensor_wrapper import _TENSOR_WRAPPER_TYPES
 from quadrants._tensor_wrapper import Tensor as _TensorClass
 from quadrants.lang import impl
-from quadrants.lang._final.final_dataclass_fields import (
-    final_field_names,
-)
 from quadrants.lang._name_utils import (
     create_argument_path,
 )
@@ -42,6 +39,7 @@ from quadrants.lang._ndarray import Ndarray
 from quadrants.lang._runtime_typing.dataclass_schemas import is_dataclass_annotation
 from quadrants.lang._runtime_typing.types import (
     DeferredMemberType,
+    is_constant_member_type,
     is_runtime_dataclass_schema,
 )
 from quadrants.lang._signature import get_func_signature
@@ -131,14 +129,12 @@ def _get_frozen_dc_plan(
     # so a stale plan from a different kernel specialization is never returned.
     if entry is not None and entry[0] is used_params:
         return entry[1]
-    # ``Final[T]`` fields are baked constants with no runtime arg slot, so exclude them from the plan to keep the arg
-    # count consistent.
-    final_names = final_field_names(struct_cls)
+    # Constants have no runtime argument slot.
     entries: list[tuple[str, str, Any]] = []
     for field in fields_dict.values():
         if field._field_type is not _FIELD:
             continue
-        if field.name in final_names:
+        if is_constant_member_type(field.type):
             continue
         full_name = create_argument_path(basename, field.name)
         if full_name not in used_params:

@@ -3,6 +3,8 @@
 import enum
 from typing import TYPE_CHECKING, Any
 
+import numpy as np
+
 from quadrants.lang._final.final_class_identity import (
     _is_supported_builtin_scalar_type,
     _pack_f64,
@@ -89,3 +91,34 @@ def cached_get_final_value_mem_spec_sig(
     if final_value_mem_spec_sig_by_value_id is not None:
         final_value_mem_spec_sig_by_value_id[id(value)] = (value, specialization_signature)
     return specialization_signature
+
+
+def get_constant_value_spec_sig(value: Any, spec_sig_target: SpecSigTarget) -> tuple[Any, ...]:
+    """Build a scalar constant signature, including the dtype and bytes of supported NumPy scalars."""
+    if (
+        isinstance(value, np.generic)
+        and type(value) is value.dtype.type
+        and value.dtype.kind in ("b", "i", "u", "f")
+        and value.dtype.itemsize <= 8
+    ):
+        return ("numpy", value.dtype.str, value.tobytes())
+
+    return get_final_value_spec_sig(value, spec_sig_target)
+
+
+def cached_get_constant_value_mem_spec_sig(
+    value: object, final_value_mem_spec_sig_by_value_id: "FinalValueMemorySpecializationSignatureCache | None"
+) -> tuple[Any, ...]:
+    """Return or cache a scalar constant's memory signature for this kernel call."""
+    cached = (
+        final_value_mem_spec_sig_by_value_id.get(id(value))
+        if final_value_mem_spec_sig_by_value_id is not None
+        else None
+    )
+    if cached is not None and cached[0] is value:
+        return cached[1]
+
+    spec_sig = get_constant_value_spec_sig(value, spec_sig_target=MEM_SPEC_SIG)
+    if final_value_mem_spec_sig_by_value_id is not None:
+        final_value_mem_spec_sig_by_value_id[id(value)] = (value, spec_sig)
+    return spec_sig

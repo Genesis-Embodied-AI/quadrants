@@ -37,6 +37,7 @@ from quadrants.lang._optional_annotation import OPTIONAL_ABSENT
 from quadrants.lang._runtime_typing.types import (
     DeferredMemberError,
     DeferredMemberType,
+    is_constant_member_type,
     is_runtime_dataclass_schema,
 )
 from quadrants.lang.ast.ast_transformer_utils import (
@@ -199,7 +200,7 @@ class FunctionDefTransformer:
         pass_ctx.bound_dataclass_ids.add(id(arg_value))
         # Register the full tree before pruning can skip unused nested dataclasses.
         pass_ctx.register_runtime_dataclass_schema_tree(arg_value, argument_type, argument_name)
-        final_names = final_field_names(argument_type)
+        final_field_names(argument_type)
         bindings = ctx.kernel_compile_context.current_pass.binding_by_member
         for field_idx, field in enumerate(dataclasses.fields(argument_type)):
             argument_path = create_argument_path(argument_name, field.name)
@@ -215,7 +216,7 @@ class FunctionDefTransformer:
             if isinstance(field.type, DeferredMemberType):
                 # Attach the member path to the deferred error; raise only if compilation accesses this member.
                 value = field.type.bind(argument_path)
-            elif field.name in final_names:
+            elif is_constant_member_type(field.type):
                 # Keep the Python value so qd.static(config.field) can evaluate it at compile time.
                 value = child
             elif dataclasses.is_dataclass(field.type):

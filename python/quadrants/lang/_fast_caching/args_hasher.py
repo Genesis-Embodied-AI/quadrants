@@ -12,17 +12,19 @@ from quadrants._tensor_wrapper import _TENSOR_WRAPPER_TYPES
 from quadrants._tensor_wrapper import Tensor as _TensorWrapper
 from quadrants.lang._container_aliases import get_container_alias_key
 from quadrants.lang._kernel_types import SpecSigTarget
-from quadrants.types import primitive_types
 from quadrants.types.annotations import Template
 from quadrants.types.ndarray_type import NdarrayType
 
 from .._final.final_class_identity import UncacheableFinalValueError
-from .._final.final_constant_values import get_final_value_spec_sig
-from .._final.final_dataclass_fields import final_field_names
+from .._final.final_constant_values import get_constant_value_spec_sig
 from .._name_utils import create_argument_path
 from .._ndarray import Ndarray, ScalarNdarray
 from .._quadrants_callable import BoundQuadrantsCallable, QuadrantsCallable
-from .._runtime_typing.types import DeferredMemberType, RuntimeDataclassSchema
+from .._runtime_typing.types import (
+    DeferredMemberType,
+    RuntimeDataclassSchema,
+    is_constant_member_type,
+)
 from ..field import ScalarField
 from ..kernel_arguments import ArgMetadata
 from ..matrix import MatrixField, MatrixNdarray, VectorNdarray
@@ -231,7 +233,6 @@ def build_dataclass_disk_spec_sig(
     """
     if is_data_oriented(arg):
         raise TypeError("A class cannot be both a Python dataclass and data-oriented.")
-    final_names = final_field_names(schema)
     member_disk_spec_sigs = []
     for field in dataclasses.fields(schema):
         child_value = getattr(arg, field.name)
@@ -239,17 +240,14 @@ def build_dataclass_disk_spec_sig(
             if _is_path_used(pruning_paths, _create_child_path(parent_path, field.name)):
                 return _FAIL_FASTCACHE
             continue
-        if field.name in final_names:
-            # ``get_final_value_spec_sig`` rather than ``build_argument_disk_spec_sig``: the latter has no
-            # bare-``str`` case, so a ``Final[str]`` would disable fastcache for the whole arg. Included even when
-            # ``pruning_paths`` does not mention the field - the value is baked into the generated code, so a key that
-            # omits it could serve a kernel baked with a different constant.
+        if is_constant_member_type(field.type):
+            # Include constants even if pruning omits them: they can select static branches.
             try:
-                final_disk_spec_sig = get_final_value_spec_sig(child_value, spec_sig_target=SpecSigTarget.DISK)
+                constant_disk_spec_sig = get_constant_value_spec_sig(child_value, spec_sig_target=SpecSigTarget.DISK)
             except UncacheableFinalValueError:
                 return _FAIL_FASTCACHE
 
-            member_disk_spec_sigs.append(f"{field.name}: (final) = {final_disk_spec_sig}")
+            member_disk_spec_sigs.append(f"{field.name}: (constant) = {constant_disk_spec_sig}")
             continue
         child_path = _create_child_path(parent_path, field.name)
         if not _is_path_used(pruning_paths, child_path):
@@ -270,8 +268,6 @@ def build_dataclass_disk_spec_sig(
             if isinstance(child_value, _FIELD_TYPES) and field.type is not _TensorWrapper:
                 _mark_should_warn()
             return _FAIL_FASTCACHE
-        if id(field.type) in primitive_types.type_ids:
-            disk_spec_sig = f"{field.type}:{disk_spec_sig}"
         member_disk_spec_sigs.append(f"{field.name}: ({disk_spec_sig})")
     return "[" + ",".join(member_disk_spec_sigs) + "]"
 

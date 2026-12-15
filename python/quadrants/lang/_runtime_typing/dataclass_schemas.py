@@ -6,6 +6,7 @@ without modifying the user's class or its annotations.
 """
 
 import dataclasses
+import enum
 from dataclasses import _FIELD  # type: ignore[reportAttributeAccessIssue]
 from typing import TYPE_CHECKING, Any
 
@@ -16,6 +17,9 @@ from quadrants._lib.core.quadrants_python import DataTypeCxx
 from quadrants._tensor_wrapper import _TENSOR_WRAPPER_TYPES, Tensor
 from quadrants.lang import impl
 from quadrants.lang._final.final_annotation import dataclass_field_is_final
+from quadrants.lang._final.final_constant_values import (
+    cached_get_constant_value_mem_spec_sig,
+)
 from quadrants.lang._final.final_dataclass_fields import (
     validate_final_field_and_cache_mem_spec_sig,
 )
@@ -24,12 +28,14 @@ from quadrants.lang._runtime_typing.deferred_errors import (
     create_deferred_member_type_for_invalid_dataclass_member,
 )
 from quadrants.lang._runtime_typing.types import (
+    CompileTimeConstant,
     DataclassInstance,
     DeferredMemberType,
     FinalValueMemorySpecializationSignatureCache,
     InferredMemberType,
     RuntimeDataclassSchema,
     create_dataclass_schema,
+    is_constant_member_type,
     is_frozen_dataclass,
     is_runtime_dataclass_schema,
 )
@@ -154,6 +160,9 @@ def infer_member_type(
 
     # FIXME: Dataclass scalar members are frozen. Compile their values into the kernel instead of passing them as runtime
     # kernel parameters.
+    if type(py_obj) is str or isinstance(py_obj, enum.Enum):
+        return CompileTimeConstant
+
     if isinstance(py_obj, (bool, np.bool_)):
         return primitive_types.u1
 
@@ -201,6 +210,13 @@ def _infer_dataclass_runtime_member_types(
                 ancestor_ids,
                 final_value_mem_spec_sig_by_value_id,
             )
+            if is_constant_member_type(member_type):
+                try:
+                    cached_get_constant_value_mem_spec_sig(member, final_value_mem_spec_sig_by_value_id)
+                except TypeError as error:
+                    member_type = create_deferred_member_type_for_invalid_dataclass_member(
+                        TypeError, str(error), member
+                    )
         if isinstance(member_type, DeferredMemberType):
             has_deferred_error = True
         elif is_runtime_dataclass_schema(member_type):

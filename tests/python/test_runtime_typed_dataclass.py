@@ -93,10 +93,11 @@ def test_dataclass_annotation_rejects_none_default(annotation_kind: str) -> None
 def test_frozen_dataclass_values_select_and_reuse_compiled_kernels(
     location: str, in_func: bool, annotation_kind: str
 ) -> None:
-    """Check that new frozen dataclass arguments supply current values and select kernels by runtime member type.
+    """Check that new frozen dataclass arguments supply current values and select kernels by constant type and value.
 
-    Direct arguments and nested dataclass arguments reuse compiled kernels for the same types. New data-oriented
-    arguments may compile separately because their identities differ. Reads also work through nested qd.func calls.
+    Direct arguments and nested dataclass arguments reuse compiled kernels for the same types and values. New data-
+    oriented arguments may compile separately because their identities differ. Reads also work through nested qd.func
+    calls.
     """
 
     @dataclass(frozen=True)
@@ -147,7 +148,7 @@ def test_frozen_dataclass_values_select_and_reuse_compiled_kernels(
             return arg.state.value * 2
 
     arguments = []
-    for value, expected_compiled_variants in ((3, 1), (8, 1), (2.5, 2), (7, 2)):
+    for value, expected_compiled_variants in ((3, 1), (8, 2), (2.5, 3), (7, 4), (3, 4)):
         state = State(value, [])
         if location == "direct":
             py_arg = state
