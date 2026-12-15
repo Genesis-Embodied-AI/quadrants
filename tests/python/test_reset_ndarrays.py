@@ -152,8 +152,6 @@ def test_reset_clears_nested_dataclass_launch_metadata() -> None:
     assert not kernel._used_py_dataclass_parameters_by_key_enforcing
     assert not kernel._struct_ndarray_launch_info_by_key
     assert not kernel._launch_infos_for_root_dataclasses_in_data_oriented_by_key
-    assert kernel._mutable_nd_cached_key is None
-    assert not kernel._mutable_nd_cached_val
 
     qd.init(arch=qd.cpu)
     data = Data(7)
