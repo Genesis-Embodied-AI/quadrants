@@ -36,8 +36,7 @@ from quadrants.lang._final.final_dataclass_fields import (
     final_field_names,
 )
 from quadrants.lang._name_utils import (
-    create_flat_name,
-    dotted_argument_path_from_flat_name,
+    create_argument_path,
 )
 from quadrants.lang._ndarray import Ndarray
 from quadrants.lang._runtime_typing.dataclass_schemas import is_dataclass_annotation
@@ -141,7 +140,7 @@ def _get_frozen_dc_plan(
             continue
         if field.name in final_names:
             continue
-        full_name = create_flat_name(basename, field.name)
+        full_name = create_argument_path(basename, field.name)
         if full_name not in used_params:
             continue
         entries.append((field.name, full_name, field.type))
@@ -584,9 +583,7 @@ class FuncBase:
         needed_arg_type_id = id(needed_arg_type)
         needed_arg_basetype = type(needed_arg_type)
         if needed_arg_basetype is DeferredMemberType:
-            needed_arg_type.bind(
-                dotted_argument_path_from_flat_name(py_dataclass_basename)
-            ).raise_invalid_member_exception()
+            needed_arg_type.bind(py_dataclass_basename).raise_invalid_member_exception()
 
         # qd.Tensor value-dispatch at launch time. Re-target the annotation to the concrete branch resolved from the
         # runtime value, then fall through to the existing dispatch logic. Wrapper instances are unwrapped earlier (in

@@ -46,7 +46,7 @@ from quadrants.lang._final.final_constant_values import (
 from quadrants.lang._final.final_dataclass_fields import (
     final_field_names,
 )
-from quadrants.lang._name_utils import create_flat_name
+from quadrants.lang._name_utils import create_argument_path
 from quadrants.lang._ndarray import Ndarray
 from quadrants.lang._runtime_typing.types import (
     DeferredMemberType,
@@ -295,7 +295,7 @@ def _build_argument_mem_spec_sig(
                         _build_argument_mem_spec_sig(
                             field_value,
                             field.type,
-                            create_flat_name(arg_name, field.name),
+                            create_argument_path(arg_name, field.name),
                             final_value_mem_spec_sig_by_value_id,
                         )
                     )
@@ -306,7 +306,7 @@ def _build_argument_mem_spec_sig(
                     _build_argument_mem_spec_sig(
                         getattr(arg, field.name),
                         field.type,
-                        create_flat_name(arg_name, field.name),
+                        create_argument_path(arg_name, field.name),
                         final_value_mem_spec_sig_by_value_id,
                     )
                     for field in dataclass_fields.values()
