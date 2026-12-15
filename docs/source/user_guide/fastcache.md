@@ -105,7 +105,7 @@ Fastcache supports the following parameter types:
 | `numpy.ndarray` | Yes | dtype, ndim |
 | [`dataclasses.dataclass`](compound_types.md#dataclassesdataclass) | Yes | member types recursively; member values if annotated with `Final[T]` (see [Appendix - compound-type cache keying](#compound-type-cache-keying)) |
 | [`@qd.data_oriented`](compound_types.md#qddata_oriented) objects | Yes | member types recursively; primitive member types and values baked into kernel (see [Appendix - compound-type cache keying](#compound-type-cache-keying)) |
-| [`qd.Tuple`](handler_tuples.md) | Yes, without field or native compiler captures | structure, aliases, function sources, runtime types, and compile-time constants |
+| [`qd.Tuple`](compound_types.md#qdtuple) | Yes, unless it captures fields or objects created while compiling a kernel, such as expressions for kernel variables | structure, aliases, function sources, runtime types, and compile-time constants |
 | `qd.Template` primitives (int, float, bool) | Yes | type and value (baked into kernel) |
 | Non-template primitives (int, float, bool) | Yes | type only |
 | `enum.Enum` | Yes | name and value |

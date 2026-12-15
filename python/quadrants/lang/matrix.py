@@ -9,6 +9,7 @@ import numpy as np
 from quadrants._lib import core as qd_python_core
 from quadrants._lib.core.quadrants_python import DataTypeCxx
 from quadrants._lib.utils import qd_python_core as _qd_python_core
+from quadrants._tuple import Tuple as QdTuple
 from quadrants.lang import expr, impl, runtime_ops
 from quadrants.lang import ops as ops_mod
 from quadrants.lang._fill_initializer import (
@@ -1313,6 +1314,18 @@ class Vector(Matrix):
         return cast(VectorTensor, tensor(VectorType(n, dtype), shape, **kwargs))
 
 
+def _create_field_fill_tuple(values: Iterable) -> QdTuple:
+    """Convert nested fill values to qd.Tuple, using Python scalars for NumPy scalar values."""
+    items = []
+    for value in values:
+        if isinstance(value, (list, tuple)):
+            value = _create_field_fill_tuple(value)
+        elif isinstance(value, np.generic):
+            value = value.item()
+        items.append(value)
+    return QdTuple(*items)
+
+
 class MatrixField(Field):
     """Quadrants matrix field with SNode implementation.
 
@@ -1429,10 +1442,10 @@ class MatrixField(Field):
         """
         if isinstance(val, numbers.Number) or (isinstance(val, expr.Expr) and not val.is_tensor()):
             if self.ndim == 2:
-                val = tuple(tuple(val for _ in range(self.m)) for _ in range(self.n))
+                val = [[val for _ in range(self.m)] for _ in range(self.n)]
             else:
                 assert self.ndim == 1
-                val = tuple(val for _ in range(self.n))
+                val = [val for _ in range(self.n)]
         elif isinstance(val, expr.Expr) and val.is_tensor():
             assert val.n == self.n
             if self.ndim != 1:
@@ -1441,7 +1454,7 @@ class MatrixField(Field):
             if isinstance(val, Matrix):
                 val = val.to_list()
             assert isinstance(val, (list, tuple))
-            val = tuple(tuple(x) if isinstance(x, list) else x for x in val)
+            val = [list(x) if isinstance(x, (list, tuple)) else x for x in val]
             assert len(val) == self.n
             if self.ndim != 1:
                 assert len(val[0]) == self.m
@@ -1450,7 +1463,8 @@ class MatrixField(Field):
                 field_fill_python_scope,  # pylint: disable=C0415
             )
 
-            field_fill_python_scope(self, val)
+            assert isinstance(val, list)
+            field_fill_python_scope(self, _create_field_fill_tuple(val))
         else:
             from quadrants._funcs import (  # pylint: disable=C0415
                 field_fill_quadrants_scope,  # pylint: disable=C0415

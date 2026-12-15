@@ -208,7 +208,10 @@ def clear_gradients(_vars: template()):
 
 @kernel
 def field_fill_python_scope(F: template(), val: template()):
-    field_fill_quadrants_scope(F, val)
+    if static(F.ndim == 2):
+        field_fill_quadrants_scope(F, [[val[i][j] for j in range(F.m)] for i in range(F.n)])
+    else:
+        field_fill_quadrants_scope(F, [val[i] for i in range(F.n)])
 
 
 @kernel
