@@ -16,6 +16,9 @@ import numpy as np
 from quadrants._lib import core as _qd_core
 from quadrants.lang import exception, expr, impl, matrix, mesh
 from quadrants.lang import ops as qd_ops
+from quadrants.lang._frozen_data_oriented_attributes import (
+    freeze_data_oriented_attribute,
+)
 from quadrants.lang._ndrange import _Ndrange
 from quadrants.lang._runtime_typing.dataclass_in_data_oriented import (
     reject_dataclass_member_if_not_discovered,
@@ -106,6 +109,14 @@ class ASTTransformer(Builder):
         else:
             node._qd_arg_path = None  # type: ignore[attr-defined]
         node.violates_pure, node.ptr, node.violates_pure_reason = ctx.get_var_by_name(node.id)
+        if ctx.data_oriented_arg_path_by_id is not None and is_data_oriented(node.ptr):
+            # Store a known argument path, or recover it by object identity when this name is a local alias.
+            # For non-captured aliases such as `local = sim.config`, the right-hand side is processed first,
+            # recording `sim.config` before any subsequent use of `local` needs to recover that path.
+            if node._qd_arg_path is not None:  # type: ignore[attr-defined]
+                ctx.data_oriented_arg_path_by_id[id(node.ptr)] = (node.ptr, node._qd_arg_path)  # type: ignore[attr-defined]
+            elif (entry := ctx.data_oriented_arg_path_by_id.get(id(node.ptr))) is not None:
+                node._qd_arg_path = entry[1]  # type: ignore[attr-defined]
         ctx.validate_dataclass_is_kernel_argument(node.ptr)
         node.ptr = ASTTransformer._promote_ndarray_if_declared(ctx, node.ptr)
         if isinstance(node, (ast.stmt, ast.expr)) and isinstance(node.ptr, Expr):
@@ -841,6 +852,8 @@ class ASTTransformer(Builder):
                 node.ptr = lifted
                 return node.ptr
             node.ptr = getattr(node.value.ptr, node.attr)
+            if ctx.kernel_compile_context.pruning.enforcing and is_data_oriented(node.value.ptr):
+                freeze_data_oriented_attribute(node.value.ptr, node.attr)
             reject_dataclass_member_if_not_discovered(
                 node.value.ptr,
                 node.attr,
@@ -886,6 +899,8 @@ class ASTTransformer(Builder):
         if parent_path is not None:
             arg_path = f"{parent_path}.{node.attr}"
             node._qd_arg_path = arg_path  # type: ignore[attr-defined]
+            if ctx.data_oriented_arg_path_by_id is not None and is_data_oriented(node.ptr):
+                ctx.data_oriented_arg_path_by_id[id(node.ptr)] = (node.ptr, arg_path)
             pruning = ctx.kernel_compile_context.pruning
             if not pruning.enforcing and not ctx.expanding_dataclass_call_parameters:
                 pruning.mark_arg_path_used(ctx.func.func_id, arg_path)

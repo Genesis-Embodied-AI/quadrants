@@ -347,14 +347,13 @@ def data_oriented(cls: Any = None, *, stable_members: bool = False) -> Any:
 
     Args:
         cls (Class): the class to be decorated.
-        stable_members (bool): launch-context perf hint - if ``True``, declares that the class's ndarray-typed members
-            are allocated once and never reassigned between kernel calls. Quadrants will skip the per-call ndarray-
-            reference walk that ``Kernel.launch_kernel`` uses to detect ndarray reassignment on mutable containers
-            (~1-2 us/call savings on Genesis-style containers with dozens of ndarray attrs). Reassigning a member on
-            a ``stable_members`` class is undefined behaviour - the previously-compiled kernel will be reused even if
-            the new ndarray has different dtype/ndim/layout. May also be set as a class-level attribute
-            ``_qd_stable_members = True`` (equivalent). Has no effect on fastcache keys. See
-            ``docs/source/user_guide/compound_types.md``.
+        stable_members (bool): launch-context perf hint - if `True`, declares that the class's ndarray-typed members are
+            allocated once and never reassigned between kernel calls. Quadrants will skip the per-call ndarray-
+            reference walk that `Kernel.launch_kernel` uses to detect ndarray reassignment on mutable containers (~1-2
+            us/call savings on Genesis-style containers with dozens of ndarray attrs). Used attributes are protected
+            from reassignment regardless of this option; unused ndarray members must also remain fixed when this option
+            is enabled. May also be set as a class-level attribute `_qd_stable_members = True` (equivalent). Has no
+            effect on fastcache keys. See `docs/source/user_guide/compound_types.md`.
 
     Returns:
         The decorated class (or, when called with arguments, a decorator).
