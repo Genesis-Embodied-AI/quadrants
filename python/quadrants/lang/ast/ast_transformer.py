@@ -105,7 +105,7 @@ class ASTTransformer(Builder):
     def build_Name(ctx: FuncCompilePassContext, node: ast.Name):
         # Seed the argument path that `build_Attribute` extends and records in pruning.
         if node.id in ctx.kernel_args or node.id in ctx.fn_param_names:
-            node._qd_arg_path = node.id  # type: ignore[attr-defined]
+            node._qd_arg_path = (node.id,)  # type: ignore[attr-defined]
         else:
             node._qd_arg_path = None  # type: ignore[attr-defined]
         node.violates_pure, node.ptr, node.violates_pure_reason = ctx.get_var_by_name(node.id)
@@ -897,7 +897,7 @@ class ASTTransformer(Builder):
         # `Pruning.fold_arg_paths` merges these paths into the kernel's used set once both passes are done.
         parent_path = getattr(node.value, "_qd_arg_path", None)
         if parent_path is not None:
-            arg_path = f"{parent_path}.{node.attr}"
+            arg_path = (*parent_path, node.attr)
             node._qd_arg_path = arg_path  # type: ignore[attr-defined]
             if ctx.data_oriented_arg_path_by_id is not None and is_data_oriented(node.ptr):
                 ctx.data_oriented_arg_path_by_id[id(node.ptr)] = (node.ptr, arg_path)

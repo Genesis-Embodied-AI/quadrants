@@ -327,10 +327,10 @@ def test_frozen_dc_plan_id_reuse_guard():
         x: qd.types.NDArray[qd.i32, 1]
 
     fields_dict = {f.name: f for f in dataclasses.fields(S)}
-    flat_x = create_argument_path("S", "x")
+    flat_x = create_argument_path(("S",), "x")
 
-    params_a = {flat_x, "S.y"}
-    plan_a = _get_frozen_dc_plan(params_a, S, "S", fields_dict)
+    params_a = {flat_x, ("S", "y")}
+    plan_a = _get_frozen_dc_plan(params_a, S, ("S",), fields_dict)
     assert len(plan_a) == 1
     assert plan_a[0][0] == "x"
     assert plan_a[0][1] == flat_x
@@ -338,9 +338,9 @@ def test_frozen_dc_plan_id_reuse_guard():
     saved_id = id(params_a)
     del params_a
 
-    params_b = {"S.z"}
+    params_b = {("S", "z")}
     if id(params_b) == saved_id:
-        plan_b = _get_frozen_dc_plan(params_b, S, "S", fields_dict)
+        plan_b = _get_frozen_dc_plan(params_b, S, ("S",), fields_dict)
         assert plan_b == (), (
             f"id() reuse guard failed: got plan {plan_b!r} from a stale cache entry "
             f"instead of empty tuple for params_b={params_b!r}"

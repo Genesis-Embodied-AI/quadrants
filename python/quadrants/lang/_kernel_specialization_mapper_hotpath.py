@@ -46,7 +46,6 @@ from quadrants.lang._final.final_constant_values import (
 from quadrants.lang._final.final_dataclass_fields import (
     final_field_names,
 )
-from quadrants.lang._name_utils import create_argument_path
 from quadrants.lang._ndarray import Ndarray
 from quadrants.lang._runtime_typing.types import (
     DeferredMemberType,
@@ -107,7 +106,7 @@ def _is_external_array(arg: Any) -> bool:
 def _build_argument_mem_spec_sig(
     arg: Any,
     annotation: AnnotationType,
-    arg_name: str,
+    diagnostic_argument_path: str,
     final_value_mem_spec_sig_by_value_id: FinalValueMemorySpecializationSignatureCache | None = None,
 ) -> Any:
     # ``qd.Tensor`` wrappers passed as struct fields. Top-level kernel-arg unwrap in ``Kernel.__call__`` covers direct
@@ -141,14 +140,14 @@ def _build_argument_mem_spec_sig(
                 _build_argument_mem_spec_sig(
                     arg,
                     _TENSOR_T_NDARRAY_ANNOTATION,
-                    arg_name,
+                    diagnostic_argument_path,
                 )
             )
         # Fall through to the template path below by retargeting the annotation. Wrap the result with a field marker
         # so its cache entry is distinct from the ndarray branch above.
         annotation = template
         annotation_type = type(template)
-        return (_TENSOR_T_FIELD_MARKER,) + (_build_argument_mem_spec_sig(arg, template, arg_name),)
+        return (_TENSOR_T_FIELD_MARKER,) + (_build_argument_mem_spec_sig(arg, template, diagnostic_argument_path),)
     arg_type = type(arg)
     if annotation is template or annotation_type is template:
         if arg_type is SNode:
@@ -158,7 +157,7 @@ def _build_argument_mem_spec_sig(
         if arg_type is _ExprCxx:
             return arg.get_underlying_ptr_address()
         if issubclass(arg_type, tuple):  # Handle all tuple-based containers, incl. NamedTuple
-            return tuple([_build_argument_mem_spec_sig(item, annotation, arg_name) for item in arg])
+            return tuple([_build_argument_mem_spec_sig(item, annotation, diagnostic_argument_path) for item in arg])
         if issubclass(arg_type, Ndarray):
             raise QuadrantsRuntimeTypeError(
                 "Ndarray shouldn't be passed in via `qd.template()`, please annotate your kernel using `qd.types.ndarray(...)` instead"
@@ -181,12 +180,14 @@ def _build_argument_mem_spec_sig(
         return arg
     if annotation_type is buffer_view_type.BufferViewType:
         if not isinstance(arg, BufferViewInstance):
-            raise QuadrantsRuntimeTypeError(f"Argument {arg_name} expects a BufferView, got {type(arg).__name__}")
+            raise QuadrantsRuntimeTypeError(
+                f"Argument {diagnostic_argument_path} expects a BufferView, got {type(arg).__name__}"
+            )
         inner = arg.get_ndarray()
         assert isinstance(inner, Ndarray)
         assert inner.shape is not None
         if __debug__ and __builtins__["__debug__"] and annotation.dtype is not None:
-            annotation.ndarray_type.check_matched(inner.get_type(), arg_name)
+            annotation.ndarray_type.check_matched(inner.get_type(), diagnostic_argument_path)
         type_id = id(inner.element_type)
         element_type = type_id if type_id in primitive_types.type_ids else inner.element_type
         return element_type, len(inner.shape), False, annotation.ndarray_type.boundary
@@ -194,7 +195,7 @@ def _build_argument_mem_spec_sig(
         if isinstance(arg, Ndarray):
             # Allow deferring '__debug__' evaluation at runtime
             if __debug__ and __builtins__["__debug__"]:
-                annotation.check_matched(arg.get_type(), arg_name)
+                annotation.check_matched(arg.get_type(), diagnostic_argument_path)
             assert arg.shape is not None
             needs_grad = annotation.needs_grad
             if needs_grad is None:
@@ -211,13 +212,13 @@ def _build_argument_mem_spec_sig(
         if isinstance(arg, AnyArray):
             ty = arg.get_type()
             if __debug__ and __builtins__["__debug__"]:
-                annotation.check_matched(ty, arg_name)
+                annotation.check_matched(ty, diagnostic_argument_path)
             assert arg.shape is not None
             return ty.element_type, len(arg.shape), ty.needs_grad, annotation.boundary, arg._qd_layout
         # external arrays
         shape = getattr(arg, "shape", None)
         if shape is None:
-            raise QuadrantsRuntimeTypeError(f"Invalid type for argument {arg_name}, got {arg}")
+            raise QuadrantsRuntimeTypeError(f"Invalid type for argument {diagnostic_argument_path}, got {arg}")
         shape = tuple(shape)
         element_shape: tuple[int, ...] = ()
         dtype = to_quadrants_type(arg.dtype)
@@ -225,33 +226,38 @@ def _build_argument_mem_spec_sig(
             if annotation.ndim is not None:
                 if len(shape) != annotation.dtype.ndim + annotation.ndim:
                     raise ValueError(
-                        f"Invalid value for argument {arg_name} - required array has ndim={annotation.ndim} "
+                        f"Invalid value for argument {diagnostic_argument_path} "
+                        f"- required array has ndim={annotation.ndim} "
                         f"element_dim={annotation.dtype.ndim}, array with {len(shape)} dimensions is provided"
                     )
             else:
                 if len(shape) < annotation.dtype.ndim:
                     raise ValueError(
-                        f"Invalid value for argument {arg_name} - required element_dim={annotation.dtype.ndim}, "
+                        f"Invalid value for argument {diagnostic_argument_path} "
+                        f"- required element_dim={annotation.dtype.ndim}, "
                         f"array with {len(shape)} dimensions is provided"
                     )
             element_shape = shape[-annotation.dtype.ndim :]
             anno_element_shape = annotation.dtype.get_shape()
             if None not in anno_element_shape and element_shape != anno_element_shape:
                 raise ValueError(
-                    f"Invalid value for argument {arg_name} - required element_shape={anno_element_shape}, "
+                    f"Invalid value for argument {diagnostic_argument_path} "
+                    f"- required element_shape={anno_element_shape}, "
                     f"array with element shape of {element_shape} is provided"
                 )
         elif annotation.dtype is not None:
             # User specified scalar dtype
             if annotation.dtype != dtype:
                 raise ValueError(
-                    f"Invalid value for argument {arg_name} - required array has dtype={annotation.dtype.to_string()}, "
+                    f"Invalid value for argument {diagnostic_argument_path} "
+                    f"- required array has dtype={annotation.dtype.to_string()}, "
                     f"array with dtype={dtype.to_string()} is provided"
                 )
 
             if annotation.ndim is not None and len(shape) != annotation.ndim:
                 raise ValueError(
-                    f"Invalid value for argument {arg_name} - required array has ndim={annotation.ndim}, "
+                    f"Invalid value for argument {diagnostic_argument_path} "
+                    f"- required array has ndim={annotation.ndim}, "
                     f"array with {len(shape)} dimensions is provided"
                 )
         needs_grad = getattr(arg, "requires_grad", False) if annotation.needs_grad is None else annotation.needs_grad
@@ -295,7 +301,7 @@ def _build_argument_mem_spec_sig(
                         _build_argument_mem_spec_sig(
                             field_value,
                             field.type,
-                            create_argument_path(arg_name, field.name),
+                            f"{diagnostic_argument_path}.{field.name}",
                             final_value_mem_spec_sig_by_value_id,
                         )
                     )
@@ -306,7 +312,7 @@ def _build_argument_mem_spec_sig(
                     _build_argument_mem_spec_sig(
                         getattr(arg, field.name),
                         field.type,
-                        create_argument_path(arg_name, field.name),
+                        f"{diagnostic_argument_path}.{field.name}",
                         final_value_mem_spec_sig_by_value_id,
                     )
                     for field in dataclass_fields.values()

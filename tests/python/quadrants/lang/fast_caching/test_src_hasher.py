@@ -157,7 +157,7 @@ def test_src_hasher_store_validate(monkeypatch: pytest.MonkeyPatch, tmp_path: pa
 
     assert src_hasher.load(fast_cache_key) is None
 
-    some_used_vars = {"fee", "fi", "fo"}
+    some_used_vars = {("fee",), ("fi",), ("fo",)}
     src_hasher.store(kernel_cache_key, fast_cache_key, fileinfos, some_used_vars)
 
     def assert_loaded(cache_key: str) -> None:
@@ -231,7 +231,7 @@ def test_src_hasher_store_validate_round_trips_schema_v3_metadata(
         "kernel_cache_key_v3",
         fast_cache_key,
         fileinfos,
-        {"used_var"},
+        {("used_var",)},
         graph_do_while_levels=gdw_levels,
         checkpoint_yield_on_args=cp_yield_args,
         checkpoint_yield_on_cpp_arg_ids=cp_yield_cpp_ids,
@@ -280,7 +280,7 @@ def test_src_hasher_intenum_qualname_round_trip(
         "kernel_cache_key_v4",
         fast_cache_key,
         [info],
-        {"used_var"},
+        {("used_var",)},
         checkpoint_yield_on_args=["flag", None, "flag"],
         checkpoint_yield_on_cpp_arg_ids=[1, -1, 1],
         checkpoint_user_labels_by_cp_id=[_HasherTestStage.LOAD, None, _HasherTestStage.REDUCE],

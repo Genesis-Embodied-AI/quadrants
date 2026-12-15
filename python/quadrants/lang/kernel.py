@@ -16,6 +16,7 @@ from typing import Any, Callable
 from weakref import ReferenceType
 
 from quadrants import _logging
+from quadrants.lang._name_utils import ArgumentPath
 
 _GRAPH_ENABLED = os.environ.get("QD_GRAPH", "1") == "1"
 
@@ -375,7 +376,7 @@ class Kernel(FuncBase):
         # NOT for compilation. (for compilation, kernel_compile_context.pruning is used).
         # These parameters here are used to filter args passed into the already-compiled kernel.
         # used_py_dataclass_parameters_by_key_enforcing will also be serialized with fast cache.
-        self._used_py_dataclass_parameters_by_key_enforcing: dict[CompiledKernelKeyType, set[str]] = {}
+        self._used_py_dataclass_parameters_by_key_enforcing: dict[CompiledKernelKeyType, set[ArgumentPath]] = {}
 
         self.src_keyed_cache_observations: SrcKeyedCacheObservations = SrcKeyedCacheObservations()
         self.fe_ll_cache_observations: FeLlCacheObservations = FeLlCacheObservations()
@@ -385,7 +386,7 @@ class Kernel(FuncBase):
             {}
         )
         self._launch_infos_for_root_dataclasses_in_data_oriented_by_key: dict[
-            CompiledKernelKeyType, list[tuple[int, tuple[str, ...], str, type]]
+            CompiledKernelKeyType, list[tuple[int, tuple[str, ...], ArgumentPath, type]]
         ] = {}
         self._tensor_unwrap_indices: tuple[int, ...] | None = None
         impl.on_reset(self._on_reset)
@@ -474,7 +475,7 @@ class Kernel(FuncBase):
         self._mapper = value
 
     @property
-    def used_py_dataclass_parameters_by_key_enforcing(self) -> dict[CompiledKernelKeyType, set[str]]:
+    def used_py_dataclass_parameters_by_key_enforcing(self) -> dict[CompiledKernelKeyType, set[ArgumentPath]]:
         """Return internal metadata for legacy Genesis integrations."""
         warnings.warn(
             "Kernel.used_py_dataclass_parameters_by_key_enforcing is deprecated; "
@@ -485,7 +486,9 @@ class Kernel(FuncBase):
         return self._used_py_dataclass_parameters_by_key_enforcing
 
     @used_py_dataclass_parameters_by_key_enforcing.setter
-    def used_py_dataclass_parameters_by_key_enforcing(self, value: dict[CompiledKernelKeyType, set[str]]) -> None:
+    def used_py_dataclass_parameters_by_key_enforcing(
+        self, value: dict[CompiledKernelKeyType, set[ArgumentPath]]
+    ) -> None:
         """Update internal metadata for legacy Genesis reset hooks."""
         warnings.warn(
             "Kernel.used_py_dataclass_parameters_by_key_enforcing is deprecated; "
@@ -517,7 +520,7 @@ class Kernel(FuncBase):
         self._tensor_unwrap_indices = None
         self._launch_context_buffer_cache = LaunchContextBufferCache()
 
-    def _try_load_fastcache(self, args: tuple[Any, ...], key: "CompiledKernelKeyType") -> set[str] | None:
+    def _try_load_fastcache(self, args: tuple[Any, ...], key: "CompiledKernelKeyType") -> set[ArgumentPath] | None:
         """Two-phase fastcache lookup: L1 (source+config, no args) for pruning info, then a narrow args walk over
         those paths for the L2 key, its entry, and the artifact.
 
@@ -714,12 +717,11 @@ class Kernel(FuncBase):
                     for used_parameters in pruning.used_vars_by_func_id.values():
                         new_used_parameters = set()
                         for param in used_parameters:
-                            split_param = param.split(".")
-                            for i in range(len(split_param), 0, -1):
-                                joined = ".".join(split_param[:i])
-                                if joined in new_used_parameters:
+                            for i in range(len(param), 0, -1):
+                                prefix = param[:i]
+                                if prefix in new_used_parameters:
                                     break
-                                new_used_parameters.add(joined)
+                                new_used_parameters.add(prefix)
                         used_parameters.clear()
                         used_parameters.update(new_used_parameters)
                     self._used_py_dataclass_parameters_by_key_enforcing[key] = pruning.used_vars_by_func_id[
@@ -806,7 +808,7 @@ class Kernel(FuncBase):
                 # (`qd.graph_do_while(self.counter)`).
                 num_args_, is_launch_ctx_cacheable_ = self._recursive_set_args(
                     self._used_py_dataclass_parameters_by_key_enforcing[key],
-                    self._current_launch.runtime_arg_metas[i_in].name,
+                    (self._current_launch.runtime_arg_metas[i_in].name,),
                     launch_ctx,
                     launch_ctx_buffer,
                     needed_,
