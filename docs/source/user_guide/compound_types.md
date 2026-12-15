@@ -449,15 +449,7 @@ Unlike the other two compound types, `@qd.dataclass` is a real kernel-side type 
 
 Pass `qd.Tuple(a, b, ...)` as a kernel argument to group values. Each positional argument is one element. Quadrants infers the element types from the supplied values, regardless of the parameter annotation.
 
-### Where to use or store qd.Tuple
-
-| Use or storage location | Example | Behavior |
-|---|---|---|
-| Python variable | `values = qd.Tuple(a, b)` | Store the tuple and reuse it across calls. |
-| Python attribute on a data-oriented object | `data_oriented_obj.values = qd.Tuple(a, b)` | Access it in Python and pass the tuple directly: `kernel(data_oriented_obj.values)`. |
-| Kernel argument | `kernel(values)` | Use any parameter annotation, or omit it. |
-| Inline `qd.func` argument | `helper(values)` | Use any parameter annotation, or omit it. |
-| Element of another `qd.Tuple` | `qd.Tuple(qd.Tuple(a, b))` | Nest sequences. |
+A `qd.Tuple` enters a kernel through a kernel parameter, either directly or nested inside another `qd.Tuple` argument. Inside the kernel, it can be passed onward to `qd.func`. Kernel and inline `qd.func` parameters may use any annotation or omit it.
 
 ### What qd.Tuple can contain
 
