@@ -492,8 +492,6 @@ Construct `qd.Tuple` once when possible. A stable tuple can reuse its inferred s
 
 Creating an equivalent `qd.Tuple` does not require recompiling the kernel, but reusing the existing tuple avoids extra work on each call.
 
-Use `@qd.kernel(fastcache=True)` for cross-process disk caching. Disk signatures describe structure, shared captures, function sources, runtime types, and compile-time constants. Captured fields and objects created while compiling a kernel, such as expressions for kernel variables, still disable disk fastcache for that call. The tuple signature currently describes all captured members, including unused ones.
-
 ## Nesting compatibility
 
 This table summarizes which member types are allowed inside which container type. "yes" means the member is handled correctly when the container is passed to a kernel; "no" means the member is ignored or the combination raises an error.
