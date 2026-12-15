@@ -429,6 +429,28 @@
                   
   <section class="tex2jax_ignore mathjax_ignore" id="advanced-contributing-to-quadrants">
 <h1>Advanced: Contributing to quadrants<a class="headerlink" href="#advanced-contributing-to-quadrants" title="Link to this heading">#</a></h1>
+<p>The requirements in “Reporting a bug”, “Requesting a feature”, and “Contributing code” below apply to external contributors, including agents acting on their behalf. Maintainers and agents acting at their direction are exempt from these contribution eligibility requirements, including the requirements for a self-reported issue and a personal use case, and the restriction on standalone typo, formatting, and documentation PRs. The development guidance in the rest of this document applies to everyone.</p>
+<section id="reporting-a-bug">
+<h2>Reporting a bug<a class="headerlink" href="#reporting-a-bug" title="Link to this heading">#</a></h2>
+<p><strong>A good bug report is the most useful contribution you can make.</strong> The limiting factor of progress is understanding what needs to change, then reviewing, validating, and maintaining it.</p>
+<p>A bug is incorrect behavior that a script using the public Quadrants API can trigger. An internal implementation limitation that no such script reaches is not a bug; internal functions only need to handle the inputs Quadrants passes them.</p>
+<ul class="simple">
+<li><p>Search existing issues and discussions before opening an issue.</p></li>
+<li><p>Describe how the bug blocks your own practical application of Quadrants: what you are building and what fails. A synthetic reproducer alone does not demonstrate a real use case.</p></li>
+<li><p>Provide a standalone minimal reproduction script using the public Quadrants API. If that is not possible, share the relevant application code rather than only describing it in prose.</p></li>
+<li><p>Follow the bug report template, including the expected behavior and environment details.</p></li>
+</ul>
+</section>
+<section id="requesting-a-feature">
+<h2>Requesting a feature<a class="headerlink" href="#requesting-a-feature" title="Link to this heading">#</a></h2>
+<p>Describe the problem you want to solve and your real use case: what you are building with Quadrants and what is blocking you. Feature requests are prioritized against the project roadmap, with no commitment on whether or when they will be implemented.</p>
+</section>
+<section id="contributing-code">
+<h2>Contributing code<a class="headerlink" href="#contributing-code" title="Link to this heading">#</a></h2>
+<p>A pull request must address an issue that you opened, by fixing a bug as defined above or implementing a feature request. A partial fix is acceptable when it stands on its own merits, such as unblocking some use cases or fixing some failure cases.</p>
+<p>If someone else already reported the issue, do not open a duplicate. Instead, post a comment on the existing issue that meets every requirement of a new bug report or feature request, starting with how it blocks your own practical application of Quadrants. Link that comment in your pull request. Simply implementing someone else’s issue, including by passing it to an AI agent, does not meet these requirements.</p>
+<p>Other changes, including standalone typo, formatting, and documentation fixes, must be reported through an issue instead of a pull request.</p>
+</section>
 <section id="good-practice-reminder">
 <h2>Good practice reminder<a class="headerlink" href="#good-practice-reminder" title="Link to this heading">#</a></h2>
 <ul class="simple">
@@ -698,6 +720,9 @@
   </div>
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#reporting-a-bug">Reporting a bug</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#requesting-a-feature">Requesting a feature</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#contributing-code">Contributing code</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#good-practice-reminder">Good practice reminder</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#running-tests">Running tests</a><ul class="nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#kernel-compilation-cache">Kernel compilation cache</a></li>
