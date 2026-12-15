@@ -30,8 +30,6 @@ When a request combines several overlapping concepts whose interactions create a
 
 Reject unsupported combinations explicitly with clear errors, and describe the limitations. Add support for an edge case or corner case when the request explicitly requires it; do not expand support merely because the combination is possible.
 
-Code-review agents: flag unnecessary handling of combinatorial edge cases and corner cases beyond the requested scope.
-
 ## Keep user-facing docs in sync with public API changes
 
 Any change that modifies the public API in any way, or changes its usage, should have associated changes or additions to the docs in the `docs/` folder.
