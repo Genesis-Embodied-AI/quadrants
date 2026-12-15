@@ -378,7 +378,7 @@
 <tr class="row-even"><td><p><a class="reference internal" href="#quadrants.lang.kernel_impl.kernel" title="quadrants.lang.kernel_impl.kernel"><code class="xref py py-obj docutils literal notranslate"><span class="pre">kernel</span></code></a>(…)</p></td>
 <td><p>Marks a function as a Quadrants kernel.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#quadrants.lang.kernel_impl.data_oriented" title="quadrants.lang.kernel_impl.data_oriented"><code class="xref py py-obj docutils literal notranslate"><span class="pre">data_oriented</span></code></a>([cls, stable_members]) → Any</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#quadrants.lang.kernel_impl.data_oriented" title="quadrants.lang.kernel_impl.data_oriented"><code class="xref py py-obj docutils literal notranslate"><span class="pre">data_oriented</span></code></a>([cls]) → Any</p></td>
 <td><p>Marks a class as Quadrants compatible.</p></td>
 </tr>
 </tbody>
@@ -495,7 +495,7 @@ resume from via <code class="docutils literal notranslate"><span class="pre">ker
 
 <dl class="py function">
 <dt class="sig sig-object py" id="quadrants.lang.kernel_impl.data_oriented">
-<span class="sig-prename descclassname"><span class="pre">quadrants.lang.kernel_impl.</span></span><span class="sig-name descname"><span class="pre">data_oriented</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">cls</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Any</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">stable_members</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">Any</span></span></span><a class="reference internal" href="../../../../_modules/quadrants/lang/kernel_impl.html#data_oriented"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.kernel_impl.data_oriented" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">quadrants.lang.kernel_impl.</span></span><span class="sig-name descname"><span class="pre">data_oriented</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">cls</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Any</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">Any</span></span></span><a class="reference internal" href="../../../../_modules/quadrants/lang/kernel_impl.html#data_oriented"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.kernel_impl.data_oriented" title="Link to this definition">#</a></dt>
 <dd><p>Marks a class as Quadrants compatible.</p>
 <p>Quadrants kernels can be defined inside a decorated class. Scalar attributes are compile-time constants; use array
 members or separate scalar kernel parameters for values that change between launches.</p>
@@ -517,16 +517,7 @@ members or separate scalar kernel parameters for values that change between laun
 </div>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><ul class="simple">
-<li><p><strong>cls</strong> (<em>Class</em>) – the class to be decorated.</p></li>
-<li><p><strong>stable_members</strong> (<em>bool</em>) – launch-context perf hint - if <cite>True</cite>, declares that the class’s ndarray-typed members are
-allocated once and never reassigned between kernel calls. Quadrants will skip the per-call ndarray-
-reference walk that <cite>Kernel.launch_kernel</cite> uses to detect ndarray reassignment on mutable containers (~1-2
-us/call savings on Genesis-style containers with dozens of ndarray attrs). Used attributes are protected
-from reassignment regardless of this option; unused ndarray members must also remain fixed when this option
-is enabled. May also be set as a class-level attribute <cite>_qd_stable_members = True</cite> (equivalent). Has no
-effect on fastcache keys. See <cite>docs/source/user_guide/compound_types.md</cite>.</p></li>
-</ul>
+<dd class="field-odd"><p><strong>cls</strong> (<em>Class</em>) – the class to be decorated.</p>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
 <dd class="field-even"><p>The decorated class (or, when called with arguments, a decorator).</p>
