@@ -41,14 +41,14 @@ from quadrants._tensor import (
 )
 from quadrants._tensor_wrapper import _TENSOR_WRAPPER_TYPES
 from quadrants._tensor_wrapper import Tensor as _TensorClass
-from quadrants.lang._final.final_constant_values import (
+from quadrants.lang._constants.constant_values import (
     cached_get_constant_value_mem_spec_sig,
 )
 from quadrants.lang._name_utils import create_argument_path
 from quadrants.lang._ndarray import Ndarray
 from quadrants.lang._runtime_typing.types import (
+    ConstantValueMemorySpecializationSignatureCache,
     DeferredMemberType,
-    FinalValueMemorySpecializationSignatureCache,
     RuntimeDataclassMemorySpecializationSignature,
     RuntimeDataclassSchema,
     is_constant_member_type,
@@ -225,7 +225,7 @@ def _build_argument_mem_spec_sig(
     arg: Any,
     annotation: AnnotationType,
     arg_name: str,
-    final_value_mem_spec_sig_by_value_id: FinalValueMemorySpecializationSignatureCache | None = None,
+    constant_value_mem_spec_sig_by_value_id: ConstantValueMemorySpecializationSignatureCache | None = None,
 ) -> Any:
     # ``qd.Tensor`` wrappers passed as struct fields. Top-level kernel-arg unwrap in ``Kernel.__call__`` covers direct
     # args, but the dataclass-field recursion at the bottom of this function walks struct attributes via raw
@@ -414,7 +414,7 @@ def _build_argument_mem_spec_sig(
             field_value = getattr(arg, field.name)
             if is_constant_member_type(field.type):
                 member_mem_spec_sigs.append(
-                    cached_get_constant_value_mem_spec_sig(field_value, final_value_mem_spec_sig_by_value_id)
+                    cached_get_constant_value_mem_spec_sig(field_value, constant_value_mem_spec_sig_by_value_id)
                 )
             else:
                 member_mem_spec_sigs.append(
@@ -422,7 +422,7 @@ def _build_argument_mem_spec_sig(
                         field_value,
                         field.type,
                         create_argument_path(arg_name, field.name),
-                        final_value_mem_spec_sig_by_value_id,
+                        constant_value_mem_spec_sig_by_value_id,
                     )
                 )
         mem_spec_sig = tuple(member_mem_spec_sigs)

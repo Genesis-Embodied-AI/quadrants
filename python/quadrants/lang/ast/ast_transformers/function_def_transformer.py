@@ -22,10 +22,6 @@ from quadrants.lang import (
     matrix,
 )
 from quadrants.lang import ops as qd_ops
-from quadrants.lang._final.final_dataclass_fields import (
-    final_field_names,
-    is_final_annotation,
-)
 from quadrants.lang._kernel_specialization_mapper_hotpath import (
     _build_argument_mem_spec_sig,
 )
@@ -200,7 +196,6 @@ class FunctionDefTransformer:
         pass_ctx.bound_dataclass_ids.add(id(arg_value))
         # Register the full tree before pruning can skip unused nested dataclasses.
         pass_ctx.register_runtime_dataclass_schema_tree(arg_value, argument_type, argument_name)
-        final_field_names(argument_type)
         bindings = ctx.kernel_compile_context.current_pass.binding_by_member
         for field_idx, field in enumerate(dataclasses.fields(argument_type)):
             argument_path = create_argument_path(argument_name, field.name)
@@ -447,11 +442,6 @@ class FunctionDefTransformer:
             ctx.create_variable(argument_name, data)
             return None
 
-        # A ``Final[T]`` leaf @qd.func arg: ``data`` already carries the resolved Python value, so bind it directly for
-        # ``qd.static(cfg.field)``. Before the ``annotations.template`` check (``Final[T]`` is not a ``template``).
-        if is_final_annotation(argument_type):
-            ctx.create_variable(argument_name, data)
-            return None
         # Template arguments are passed by reference.
         if argument_type is annotations.Template or type(argument_type) is annotations.template:
             ctx.create_variable(argument_name, data)

@@ -5,7 +5,6 @@ from types import SimpleNamespace
 from typing import (
     Any,
     ClassVar,
-    Final,
     NamedTuple,
     NoReturn,
     Protocol,
@@ -25,7 +24,7 @@ class CompileTimeConstant:
 
 def is_constant_member_type(member_type: Any) -> bool:
     """Recognize numeric, string, and enum members that have no runtime argument slot."""
-    return member_type is Final or member_type is CompileTimeConstant or id(member_type) in primitive_types.type_ids
+    return member_type is CompileTimeConstant or id(member_type) in primitive_types.type_ids
 
 
 class DataclassOptions(Protocol):
@@ -100,7 +99,7 @@ def create_dataclass_schema(
 
 
 # Object identity maps to the retained object and its type-tagged constant specialization signature.
-FinalValueMemorySpecializationSignatureCache: TypeAlias = dict[int, tuple[Any, tuple[Any, ...]]]
+ConstantValueMemorySpecializationSignatureCache: TypeAlias = dict[int, tuple[Any, tuple[Any, ...]]]
 
 InferredMemberType: TypeAlias = (
     type | DataTypeCxx | ndarray_type.NdarrayType | buffer_view_type.BufferViewType | MatrixType
