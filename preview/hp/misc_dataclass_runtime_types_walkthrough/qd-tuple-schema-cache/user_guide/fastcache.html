@@ -578,8 +578,8 @@
 <td><p>Yes</p></td>
 <td><p>member types recursively; primitive member types and values baked into kernel (see <a class="reference internal" href="#compound-type-cache-keying">Appendix - compound-type cache keying</a>)</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="handler_tuples.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">qd.Tuple</span></code></span></a></p></td>
-<td><p>Yes, without field or native compiler captures</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="compound_types.html#qd-tuple"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">qd.Tuple</span></code></span></a></p></td>
+<td><p>Yes, unless it captures fields or objects created while compiling a kernel, such as expressions for kernel variables</p></td>
 <td><p>structure, aliases, function sources, runtime types, and compile-time constants</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">qd.Template</span></code> primitives (int, float, bool)</p></td>
