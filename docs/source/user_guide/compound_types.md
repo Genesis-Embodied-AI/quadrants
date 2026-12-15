@@ -490,7 +490,7 @@ This restriction does not change Python's internal argument packet: `kernel(a, b
 
 Construct `qd.Tuple` once when possible. A stable tuple can reuse its inferred schema and specialization by identity, even after other tuples have been passed to the same kernel. Dataclasses must be frozen or declared with `unsafe_hash=True`, including nested dataclasses. Their inferred schemas are cached. Changing array contents updates the next launch without changing the structural cache key.
 
-A fresh equivalent `qd.Tuple` can reuse compiled code, but must first establish its structure. Weak references let identity-cache entries disappear when the wrapper is collected. The wrapper has identity-based equality and hashing, rather than element-by-element equality. The schema cache does not retain the wrapper or its captured arrays.
+Creating an equivalent `qd.Tuple` does not require recompiling the kernel, but reusing the existing tuple avoids extra work on each call.
 
 Use `@qd.kernel(fastcache=True)` for cross-process disk caching. Disk signatures describe structure, shared captures, function sources, runtime types, and compile-time constants. Captured fields and objects created while compiling a kernel, such as expressions for kernel variables, still disable disk fastcache for that call. The tuple signature currently describes all captured members, including unused ones.
 
