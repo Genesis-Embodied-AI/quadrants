@@ -496,8 +496,6 @@ assert sum_groups(groups) == 6.0
 
 Indexing must select an element at compile time. Loops over a tuple are expanded during compilation. Indexing, slicing, length, iteration, and unpacking are supported; slices return `qd.Tuple`. Empty tuples are supported. A tuple's elements cannot be replaced, but arrays held by its elements can have their contents changed.
 
-Construct a `qd.Tuple` from an existing Python sequence with `qd.Tuple(*existing_values)`. To construct a nested tuple, use `qd.Tuple(qd.Tuple(a, b))`.
-
 Reuse an existing `qd.Tuple` when possible to reduce work on each call. Creating an equivalent tuple can reuse compiled kernel code.
 
 ## Nesting compatibility
