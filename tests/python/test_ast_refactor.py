@@ -724,6 +724,38 @@ def test_static_ifexp():
 
 
 @test_utils.test()
+def test_static_ifexp_skips_unselected_body_branch() -> None:
+    """Check that a conditional expression with a false static test does not compile an invalid body branch."""
+
+    @qd.kernel
+    def foo(x: qd.types.ndarray(), is_batched: qd.template()) -> qd.i32:
+        n = x.shape[1] if qd.static(is_batched) else 1
+        return n
+
+    x = qd.ndarray(qd.f32, shape=(4,))
+    assert foo(x, False) == 1
+
+    y = qd.ndarray(qd.f32, shape=(4, 3))
+    assert foo(y, True) == 3
+
+
+@test_utils.test()
+def test_static_ifexp_skips_unselected_else_branch() -> None:
+    """Check that a conditional expression with a true static test does not compile an invalid else branch."""
+
+    @qd.kernel
+    def foo(x: qd.types.ndarray(), is_single: qd.template()) -> qd.i32:
+        n = 1 if qd.static(is_single) else x.shape[1]
+        return n
+
+    x = qd.ndarray(qd.f32, shape=(4,))
+    assert foo(x, True) == 1
+
+    y = qd.ndarray(qd.f32, shape=(4, 3))
+    assert foo(y, False) == 3
+
+
+@test_utils.test()
 def test_static_assign():
     a = qd.field(qd.i32, shape=(1,))
     b = qd.field(qd.i32, shape=(1,))
