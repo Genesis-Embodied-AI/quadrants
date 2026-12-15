@@ -1,8 +1,9 @@
 """Check immutable tuple inputs and their runtime schema cache."""
 
 import gc
+import pickle
 import weakref
-from dataclasses import FrozenInstanceError, dataclass
+from dataclasses import FrozenInstanceError, dataclass, is_dataclass
 from typing import Final
 
 import pytest
@@ -59,17 +60,22 @@ def test_tuple_identity_cache_and_lifetime(monkeypatch: pytest.MonkeyPatch) -> N
 
 @test_utils.test(arch=qd.cpu)
 def test_tuple_python_sequence() -> None:
-    """Check identity equality, indexing, slicing, unpacking, weak references, and immutable storage."""
+    """Check identity equality, indexing, slicing, unpacking, pickling, weak references, and immutable storage."""
     values = qd.Tuple(1, 2)
+    assert not is_dataclass(values)
+    assert repr(values) == "Tuple(_items=(1, 2))"
     assert values != qd.Tuple(1, 2)
     assert hash(values) == object.__hash__(values)
     assert tuple(values) == (1, 2)
+    assert tuple(pickle.loads(pickle.dumps(values))) == (1, 2)
     assert values[-1] == 2
     assert isinstance(values[:1], qd.Tuple)
     assert tuple(values[:1]) == (1,)
     assert weakref.ref(values)() is values
     with pytest.raises(FrozenInstanceError):
         values._items = (3,)
+    with pytest.raises(FrozenInstanceError):
+        del values._items
     with pytest.raises(TypeError, match="reinitialized"):
         values.__init__(3)
 
