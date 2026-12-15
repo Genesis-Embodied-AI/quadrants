@@ -28,7 +28,7 @@ if TYPE_CHECKING:
 def update_kernel_dataclass_metadata(
     kernel: "Kernel", py_objs: tuple[Any, ...]
 ) -> FinalValueMemorySpecializationSignatureCache:
-    """Update kernel argument metadata and return the per-launch Final-value signature cache."""
+    """Update kernel argument metadata and return the per-launch constant-value signature cache."""
     # Per-launch cache: id(value) -> (value, specialization signature); retain the value to verify its identity.
     final_value_mem_spec_sig_by_value_id: FinalValueMemorySpecializationSignatureCache = {}
     kernel._current_launch.runtime_arg_metas = infer_kernel_dataclass_arg_types(

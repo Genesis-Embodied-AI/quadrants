@@ -163,7 +163,7 @@ def test_string_final_resolves_only_marker_in_defining_scope() -> None:
 
 @test_utils.test()
 def test_nonfinal_string_annotation_is_not_a_marker() -> None:
-    """Keep members runtime-typed when their string annotations do not resolve to an outer Final marker."""
+    """Check that unrelated string annotations still allow scalar constants with different values."""
 
     @dataclasses.dataclass(frozen=True)
     class State:
@@ -178,7 +178,7 @@ def test_nonfinal_string_annotation_is_not_a_marker() -> None:
 
     assert run(State(1, 2, 3)) == 6
     assert run(State(2, 3, 4)) == 9
-    assert len(run._primal._materialized_kernels) == 1
+    assert len(run._primal._materialized_kernels) == 2
 
 
 @test_utils.test()
@@ -222,13 +222,13 @@ def test_numpy_final_scalar_is_rejected_when_used(value: object) -> None:
 
 @test_utils.test()
 def test_final_and_non_final_fields_mix():
-    """Check that one dataclass can supply both Final constants and ordinary runtime scalar parameters to a kernel."""
+    """Check that one dataclass can supply both Final constants and ordinary scalar constants to a kernel."""
     from typing import Final
 
     @dataclass(frozen=True)
     class Params:
         scale: Final[float]  # compile-time constant
-        bias: float  # runtime scalar kernel arg
+        bias: float  # compile-time constant
 
     @qd.kernel
     def apply(p: Params, x: qd.types.NDArray[qd.f32, 1]):
@@ -240,7 +240,7 @@ def test_final_and_non_final_fields_mix():
     for i in range(3):
         x[i] = float(i)
     apply(Params(scale=2.0, bias=1.0), x)
-    # scale=2.0 baked; bias=1.0 passed at launch.
+    # Both scale=2.0 and bias=1.0 are compiled into the kernel.
     for i in range(3):
         assert abs(x[i] - (float(i) * 2.0 + 1.0)) < 1e-5
 
