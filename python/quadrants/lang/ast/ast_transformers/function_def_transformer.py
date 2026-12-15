@@ -380,7 +380,7 @@ class FunctionDefTransformer:
             if id(obj) in ctx.kernel_compile_context.current_pass.bound_dataclass_ids:
                 return
 
-            if isinstance(obj, Tuple) and not is_data_oriented(obj):
+            if isinstance(obj, Tuple):
                 for index, child in enumerate(obj):
                     if isinstance(child, _TensorClass):
                         child = child._unwrap()

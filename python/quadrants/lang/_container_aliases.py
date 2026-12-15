@@ -42,7 +42,7 @@ def _collect_container_ids_for_alias_detection(py_obj: Any) -> tuple[int, ...]:
             continue
 
         seen_ids.add(identity)
-        if isinstance(child, Tuple) and not is_data_oriented(child):
+        if isinstance(child, Tuple):
             pending.extend(child)
         elif is_dataclass:
             pending.extend(getattr(child, field.name) for field in dataclasses.fields(child))

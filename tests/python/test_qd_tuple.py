@@ -80,6 +80,12 @@ def test_tuple_python_sequence() -> None:
         values.__init__(3)
 
 
+def test_tuple_cannot_be_data_oriented() -> None:
+    """Check that qd.data_oriented rejects the qd.Tuple class."""
+    with pytest.raises(qd.QuadrantsSyntaxError, match="qd.Tuple cannot be decorated"):
+        qd.data_oriented(qd.Tuple)
+
+
 @test_utils.test()
 def test_tuple_functions_dataclasses_and_arrays() -> None:
     """Check nested iteration, starred forwarding, shared captures, and live array contents."""
