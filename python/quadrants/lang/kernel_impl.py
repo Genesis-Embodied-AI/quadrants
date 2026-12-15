@@ -322,11 +322,11 @@ class _BoundedDifferentiableMethod:
         return self._adjoint(self._kernel_owner, *args, **kwargs)
 
 
-def data_oriented(cls=None, *, stable_members: bool = False, template_primitives: bool = True):
+def data_oriented(cls: Any = None, *, stable_members: bool = False) -> Any:
     """Marks a class as Quadrants compatible.
 
-    To allow for modularized code, Quadrants provides this decorator so that
-    Quadrants kernels can be defined inside a class.
+    Quadrants kernels can be defined inside a decorated class. Scalar attributes are compile-time constants; use array
+    members or separate scalar kernel parameters for values that change between launches.
 
     See also https://docs.taichi-lang.org/docs/odop
 
@@ -347,30 +347,19 @@ def data_oriented(cls=None, *, stable_members: bool = False, template_primitives
 
     Args:
         cls (Class): the class to be decorated.
-        stable_members (bool): launch-context perf hint - if ``True``, declares that the class's ndarray-typed members
-            are allocated once and never reassigned between kernel calls. Quadrants will skip the per-call ndarray-
-            reference walk that ``Kernel.launch_kernel`` uses to detect ndarray reassignment on mutable containers
-            (~1-2 us/call savings on Genesis-style containers with dozens of ndarray attrs). Reassigning a member on
-            a ``stable_members`` class is undefined behaviour - the previously-compiled kernel will be reused even if
-            the new ndarray has different dtype/ndim/layout. May also be set as a class-level attribute
-            ``_qd_stable_members = True`` (equivalent). Has no effect on fastcache keys. See
-            ``docs/source/user_guide/compound_types.md``.
-        template_primitives (bool): controls how the primitive (``int`` / ``float`` / ``bool``)
-            members of instances of this class are treated when an instance is passed into a kernel
-            as a ``qd.template()`` argument (including as the implicit ``self`` of a member kernel).
-            When ``True`` (the default, and the historical behaviour) each primitive member is baked
-            into the compiled kernel as a compile-time constant: mutating it afterwards does not take
-            effect until the kernel is re-specialised. When ``False`` every primitive member accessed
-            by the kernel is instead lifted into a runtime scalar kernel argument, so its value is
-            read fresh on every launch and may be mutated without recompiling. A primitive lifted
-            this way may not be used inside ``qd.static(...)`` (doing so raises
-            ``QuadrantsSyntaxError``), since that context requires a compile-time constant.
+        stable_members (bool): launch-context perf hint - if `True`, declares that the class's ndarray-typed members are
+            allocated once and never reassigned between kernel calls. Quadrants will skip the per-call ndarray-
+            reference walk that `Kernel.launch_kernel` uses to detect ndarray reassignment on mutable containers (~1-2
+            us/call savings on Genesis-style containers with dozens of ndarray attrs). Used attributes are protected
+            from reassignment regardless of this option; unused ndarray members must also remain fixed when this option
+            is enabled. May also be set as a class-level attribute `_qd_stable_members = True` (equivalent). Has no
+            effect on fastcache keys. See `docs/source/user_guide/compound_types.md`.
 
     Returns:
         The decorated class (or, when called with arguments, a decorator).
     """
     if cls is None:
-        return lambda c: data_oriented(c, stable_members=stable_members, template_primitives=template_primitives)
+        return lambda c: data_oriented(c, stable_members=stable_members)
 
     def make_kernel_indirect(fun, is_property, attr_name):
         # Capture the primal at decoration time so a call skips ``fun``'s ``wrapped_classkernel`` -> ``wrapped_func``
@@ -417,7 +406,6 @@ def data_oriented(cls=None, *, stable_members: bool = False, template_primitives
     cls._data_oriented = True
     if stable_members:
         cls._qd_stable_members = True
-    cls._qd_template_primitives = template_primitives
 
     return cls
 

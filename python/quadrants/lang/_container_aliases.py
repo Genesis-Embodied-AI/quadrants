@@ -44,7 +44,8 @@ def _collect_container_ids_for_alias_detection(py_obj: Any) -> tuple[int, ...]:
         if is_dataclass:
             pending.extend(getattr(child, field.name) for field in dataclasses.fields(child))
         else:
-            members = child._asdict() if hasattr(child, "_asdict") else vars(child)
+            asdict = getattr(child, "_asdict", None)
+            members = asdict() if asdict is not None else vars(child)
             pending.extend(value for name, value in members.items() if not name.startswith("_qd_"))
     return tuple(identities)
 

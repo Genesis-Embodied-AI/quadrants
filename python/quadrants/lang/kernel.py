@@ -10,7 +10,7 @@ from dataclasses import _FIELDS  # type: ignore[reportAttributeAccessIssue]
 
 # Must import 'partial' directly instead of the entire module to avoid attribute lookup overhead.
 from functools import partial
-from typing import Any, Callable, Literal
+from typing import Any, Callable
 
 # Must import 'ReferenceType' directly instead of the entire module to avoid attribute lookup overhead.
 from weakref import ReferenceType
@@ -44,10 +44,8 @@ from quadrants.lang import impl, runtime_ops
 # construction to those free functions so this hot file doesn't accrete checkpoint-feature-specific blocks.
 from quadrants.lang import kernel_checkpoint as _checkpoint_helpers
 from quadrants.lang._fast_caching import src_hasher
-from quadrants.lang._frozen_container_references import (
-    canonicalize_bound_member_paths,
-    freeze_used_container_references,
-    rebase_used_alias_paths,
+from quadrants.lang._frozen_data_oriented_attributes import (
+    freeze_data_oriented_attributes_from_used_paths,
 )
 from quadrants.lang._kernel_specialization_mapper import KernelSpecializationMapper
 from quadrants.lang._kernel_specialization_mapper_hotpath import (
@@ -71,7 +69,7 @@ from quadrants.lang.exception import (
 from quadrants.lang.impl import Program
 from quadrants.lang.kernel_arguments import ArgMetadata
 from quadrants.lang.shell import _shell_pop_print
-from quadrants.lang.util import cook_dtype, is_data_oriented
+from quadrants.lang.util import cook_dtype, is_dataclass_instance
 from quadrants.types import (
     ndarray_type,
     primitive_types,
@@ -93,6 +91,10 @@ from ._kernel_types import (
 )
 from ._pruning import Pruning
 from ._quadrants_callable import QuadrantsCallable
+from ._used_container_paths import (
+    canonicalize_bound_member_paths,
+    rebase_used_alias_paths,
+)
 from .ast.ast_transformer_utils import KernelCompileContext, KernelCompilePassContext
 
 # Define proxies for fast lookup
@@ -236,7 +238,6 @@ class ASTGenerator:
             )
         self.current_kernel._kernel_cpp = kernel_cxx
         ctx = self.ctx
-        pruning = ctx.kernel_compile_context.pruning
         self.runtime.inside_kernel = True
         assert self.runtime._compiling_callable is None
         self.runtime._compiling_callable = kernel_cxx
@@ -393,11 +394,6 @@ class Kernel(FuncBase):
         self._launch_infos_for_root_dataclasses_in_data_oriented_by_key: dict[
             CompiledKernelKeyType, list[tuple[int, tuple[str, ...], str, type]]
         ] = {}
-        # Launch info for primitives lifted from ``@qd.data_oriented(template_primitives=False)`` template args (see
-        # ``bind_data_oriented_runtime_scalars``). Maps key -> list of ``(arg_id, template_arg_idx, attr_chain, kind)``.
-        self._runtime_scalar_launch_infos_by_compiled_kernel_key: dict[
-            CompiledKernelKeyType, list[tuple[int, int, tuple[str, ...], Literal["f", "i", "u"]]]
-        ] = {}
         self._mutable_nd_cached_key: CompiledKernelKeyType | None = None
         self._mutable_nd_cached_val: list[tuple[int, tuple[str, ...]]] = []
         self._tensor_unwrap_indices: tuple[int, ...] | None = None
@@ -512,6 +508,7 @@ class Kernel(FuncBase):
         self.runtime = impl.get_runtime()
         self._materialized_kernels = {}
         self._compiled_kernel_data_by_key = {}
+        # Placeholder to avoid handling an optional None; __call__ replaces it with the actual launch state.
         self._current_launch = KernelLaunchContext()
         self.src_keyed_cache_observations = SrcKeyedCacheObservations()
         self.fe_ll_cache_observations = FeLlCacheObservations()
@@ -519,12 +516,13 @@ class Kernel(FuncBase):
     def _on_reset(self) -> None:
         """Release cached arguments and launch metadata when the runtime publishes a reset."""
         # Specialization identifiers restart with the mapper; discard their launch metadata together.
-        self._mapper = KernelSpecializationMapper(self._declared_arg_metas, self._declared_template_slot_locations)
+        self._mapper = KernelSpecializationMapper(
+            self._declared_arg_metas, self._declared_template_slot_locations, is_kernel=self.is_kernel
+        )
         self._kernel_cpp = None
         self._used_py_dataclass_parameters_by_key_enforcing.clear()
         self._struct_ndarray_launch_info_by_key.clear()
         self._launch_infos_for_root_dataclasses_in_data_oriented_by_key.clear()
-        self._runtime_scalar_launch_infos_by_compiled_kernel_key.clear()
         self._mutable_nd_cached_key = None
         self._mutable_nd_cached_val = []
         self._tensor_unwrap_indices = None
@@ -556,11 +554,11 @@ class Kernel(FuncBase):
 
             # Phase 2: narrow args hash + L2 lookup.
             pruned_args_disk_spec_sig = src_hasher.build_pruned_args_disk_spec_sig(
-                self._current_launch.raise_on_templated_floats,
                 kernel_source_info,
                 args,
-                self._declared_arg_metas,
+                self._current_launch.runtime_arg_metas,
                 pruning_paths,
+                outer_dataclass_schemas_in_data_oriented_args=self._current_launch.outer_dataclass_schemas_in_data_oriented_args,
             )
             if pruned_args_disk_spec_sig is None:
                 # Recognised-but-unsupported tensor-like (Field / MatrixField): leaving ``fast_checksum`` None keeps any
@@ -583,6 +581,11 @@ class Kernel(FuncBase):
                     prog.get_device_caps(),
                 )
                 if self._compiled_kernel_data_by_key[key]:
+                    # Loading from disk skips AST transformation, which normally freezes used attributes. Restore those
+                    # protections on the current arguments using the saved attribute paths.
+                    freeze_data_oriented_attributes_from_used_paths(
+                        args, self._current_launch.runtime_arg_metas, cache_value.used_py_dataclass_parameters
+                    )
                     self.src_keyed_cache_observations.cache_loaded = True
                     self._used_py_dataclass_parameters_by_key_enforcing[key] = cache_value.used_py_dataclass_parameters
                     # Fast-cache restore skips AST transformation, so rebuild the AST-transformer-produced metadata from
@@ -641,27 +644,15 @@ class Kernel(FuncBase):
         if key in self._materialized_kernels:
             return
 
-        # Deprecation warning: passing a ``@dataclasses.dataclass`` instance through a ``qd.Template``-annotated kernel
-        # parameter was never an intentional Quadrants pattern. It works inadvertently because the template walker
-        # happens to handle dataclass-shaped objects, but the supported annotation for a ``@dataclasses.dataclass`` is
-        # the dataclass type itself (flat-by-fields path). We fire the warning here, after the ``materialized_kernels``
-        # cache-hit early return above, so it only runs on the first compile for each unique specialization signature -
-        # zero cost on the steady-state launch hot path. Doubly-decorated objects (``@qd.data_oriented`` over
-        # ``@dataclasses.dataclass``) are excluded because that combination is a legitimate pattern routed through the
-        # data-oriented path.
-        for arg_meta, val in zip(self._declared_arg_metas, py_args):
-            ann = arg_meta.annotation
-            if ann is not template and type(ann) is not template:
+        for arg_meta, py_arg in zip(self._declared_arg_metas, py_args):
+            annotation = arg_meta.annotation
+            if annotation is not template and type(annotation) is not template:
                 continue
-            if dataclasses.is_dataclass(val) and not isinstance(val, type) and not is_data_oriented(val):
-                warnings.warn(
-                    f"Kernel {self.func.__qualname__!r} parameter {arg_meta.name!r}: passing a "
-                    "@dataclasses.dataclass instance into a qd.Template-annotated kernel parameter was "
-                    "never intended to be supported, and only works inadvertently. Use the dataclass type "
-                    f"itself as the annotation instead (e.g. `def {self.func.__name__}({arg_meta.name}: "
-                    f"{type(val).__name__}, ...)`). In a future release this will become an error.",
-                    DeprecationWarning,
-                    stacklevel=4,
+            if is_dataclass_instance(py_arg):
+                raise QuadrantsRuntimeTypeError(
+                    f"Kernel {self.func.__qualname__!r} parameter {arg_meta.name!r}: passing a dataclass to a "
+                    "qd.Template-annotated parameter is unsupported. Use qd.RuntimeTyped or the dataclass type "
+                    "as the annotation instead. Dataclass member types are inferred from the arriving values."
                 )
 
         if _kernel_coverage_enabled():
@@ -691,7 +682,7 @@ class Kernel(FuncBase):
                 tree, ctx = self.get_tree_and_ctx(
                     kernel_compile_context=kernel_ctx,
                     py_args=py_args,
-                    template_slot_locations=self._declared_template_slot_locations,
+                    runtime_template_slot_locations=self._current_launch.runtime_template_slot_locations,
                     arg_mem_spec_sigs=arg_mem_spec_sigs,
                 )
                 runtime._current_kernel_compile_context = ctx.kernel_compile_context
@@ -714,44 +705,41 @@ class Kernel(FuncBase):
                     assert key not in self._materialized_kernels
                     self._materialized_kernels[key] = quadrants_kernel
                     self._struct_ndarray_launch_info_by_key[key] = kernel_ctx.current_pass.struct_ndarray_launch_info
-                    # Both folds bring data_oriented member accesses into the kernel's used-flat-names set, which
-                    # dataclass-arg expansion is the only other contributor to. Without them the narrow args hash walks
+                    # Both folds bring data_oriented member accesses into the kernel's used-argument-paths set, which
+                    # dataclass-member binding is the only other contributor to. Without them the narrow args hash walks
                     # nothing for a data_oriented arg, and a change of member dtype or value cannot invalidate the cache
                     # entry.
                     pruning.fold_struct_nd_paths(
-                        self._struct_ndarray_launch_info_by_key.get(key, []), self._declared_arg_metas
+                        self._struct_ndarray_launch_info_by_key.get(key, []), self._current_launch.runtime_arg_metas
                     )
                     canonicalize_bound_member_paths(
                         py_args,
-                        self._declared_arg_metas,
-                        pruning.kernel_arg_chain_paths_by_func_id[Pruning.KERNEL_FUNC_ID],
+                        self._current_launch.runtime_arg_metas,
+                        pruning.arg_paths_by_func_id[Pruning.KERNEL_FUNC_ID],
                         kernel_ctx.current_pass.binding_by_member,
                     )
-                    pruning.fold_kernel_arg_chain_paths()
-                    # Keep these maps empty for kernels without member inputs, avoiding per-key lookups at launch.
+                    pruning.fold_arg_paths()
+                    # Keep this map empty without nested dataclass inputs, avoiding per-key lookups at launch.
                     if kernel_ctx.current_pass.launch_infos_for_root_dataclasses_in_data_oriented:
                         self._launch_infos_for_root_dataclasses_in_data_oriented_by_key[key] = (
                             kernel_ctx.current_pass.launch_infos_for_root_dataclasses_in_data_oriented
                         )
-                    runtime_scalar_launch_infos = kernel_ctx.current_pass.runtime_scalar_launch_infos
-                    if runtime_scalar_launch_infos:
-                        self._runtime_scalar_launch_infos_by_compiled_kernel_key[key] = runtime_scalar_launch_infos
                 else:
-                    # Propagate used-sets across call edges to a fixpoint (order-independent) before
-                    # collapsing flat names to their used prefixes below.
+                    # Propagate used-sets across call edges to a fixpoint (order-independent) before collapsing argument
+                    # paths to their used prefixes below.
                     pruning.propagate_fixpoint()
                     rebase_used_alias_paths(
                         py_args,
-                        self._declared_arg_metas,
+                        self._current_launch.runtime_arg_metas,
                         pruning.used_vars_by_func_id[Pruning.KERNEL_FUNC_ID],
-                        pruning.kernel_arg_chain_paths_by_func_id[Pruning.KERNEL_FUNC_ID],
+                        pruning.arg_paths_by_func_id[Pruning.KERNEL_FUNC_ID],
                     )
                     for used_parameters in pruning.used_vars_by_func_id.values():
                         new_used_parameters = set()
                         for param in used_parameters:
-                            split_param = param.split("__qd_")
-                            for i in range(len(split_param), 1, -1):
-                                joined = "__qd_".join(split_param[:i])
+                            split_param = param.split(".")
+                            for i in range(len(split_param), 0, -1):
+                                joined = ".".join(split_param[:i])
                                 if joined in new_used_parameters:
                                     break
                                 new_used_parameters.add(joined)
@@ -777,9 +765,9 @@ class Kernel(FuncBase):
             or None,
             pruning_paths_from_l1=self._current_launch.pruning_paths_from_l1,
             fast_checksum=self._current_launch.fast_checksum,
-            raise_on_templated_floats=self._current_launch.raise_on_templated_floats,
             py_args=py_args,
-            arg_metas=self._declared_arg_metas,
+            arg_metas=self._current_launch.runtime_arg_metas,
+            outer_dataclass_schemas_in_data_oriented_args=self._current_launch.outer_dataclass_schemas_in_data_oriented_args,
         )
         # Assigned even when ``generated`` is False: that is also how a re-keyed L2 entry comes back.
         self._current_launch.fast_checksum = new_fast_checksum
@@ -796,8 +784,8 @@ class Kernel(FuncBase):
         _resume_from_checkpoint: int | None = None,
     ) -> Any:
         assert len(args) == len(
-            self._declared_arg_metas
-        ), f"{len(self._declared_arg_metas)} arguments needed but {len(args)} provided"
+            self._current_launch.runtime_arg_metas
+        ), f"{len(self._current_launch.runtime_arg_metas)} arguments needed but {len(args)} provided"
 
         callbacks: list[Callable[[], None]] = []
         launch_ctx = t_kernel.make_launch_context()
@@ -853,15 +841,15 @@ class Kernel(FuncBase):
             # `CheckpointTransformer.build_checkpoint_with`); no per-arg name match is needed here. The launch path
             # below forwards the table to the launch context with a single `forward_yield_on_table_to_ctx` call.
             for i_in, val in enumerate(args):
-                needed_ = self._declared_arg_metas[i_in].annotation
+                needed_ = self._current_launch.runtime_arg_metas[i_in].annotation
                 if needed_ is template or type(needed_) is template:
                     template_num += 1
                     i_out += 1
                     continue
                 if (
                     val is None
-                    and self._declared_arg_metas[i_in].optional
-                    and type(self._declared_arg_metas[i_in].annotation) is ndarray_type.NdarrayType
+                    and self._current_launch.runtime_arg_metas[i_in].optional
+                    and type(self._current_launch.runtime_arg_metas[i_in].annotation) is ndarray_type.NdarrayType
                 ):
                     # Optional ndarray + None is specialized away at compile time, so it consumes no runtime arg.
                     continue
@@ -880,7 +868,7 @@ class Kernel(FuncBase):
                 # (`qd.graph_do_while(self.counter)`).
                 num_args_, is_launch_ctx_cacheable_ = self._recursive_set_args(
                     self._used_py_dataclass_parameters_by_key_enforcing[key],
-                    self._declared_arg_metas[i_in].name,
+                    self._current_launch.runtime_arg_metas[i_in].name,
                     launch_ctx,
                     launch_ctx_buffer,
                     needed_,
@@ -895,11 +883,11 @@ class Kernel(FuncBase):
 
             if self._launch_infos_for_root_dataclasses_in_data_oriented_by_key:
                 launch_infos = self._launch_infos_for_root_dataclasses_in_data_oriented_by_key.get(key, ())
-                for arg_idx, path, flat_name, dataclass_type in launch_infos:
+                for arg_idx, path, argument_path, dataclass_type in launch_infos:
                     dataclass_instance = self._get_live_container_member(args, arg_idx, path)
                     num_args, cacheable = self._recursive_set_args(
                         self._used_py_dataclass_parameters_by_key_enforcing[key],
-                        flat_name,
+                        argument_path,
                         launch_ctx,
                         launch_ctx_buffer,
                         dataclass_type,
@@ -915,17 +903,6 @@ class Kernel(FuncBase):
             struct_nd_info = self._struct_ndarray_launch_info_by_key.get(key)
             if struct_nd_info:
                 self._set_struct_ndarray_args(struct_nd_info, args, launch_ctx_buffer, is_launch_ctx_cacheable)
-
-            # Kernels without registered scalar members skip the per-key lookup.
-            if self._runtime_scalar_launch_infos_by_compiled_kernel_key:
-                runtime_scalar_launch_infos = self._runtime_scalar_launch_infos_by_compiled_kernel_key.get(key)
-                if runtime_scalar_launch_infos:
-                    self._set_struct_primitive_args(runtime_scalar_launch_infos, args, launch_ctx_buffer)
-                    # Lifted primitives are read fresh from the live object on every launch (that is the whole point),
-                    # so the prepared launch context must not be cached under ``args_hash`` (the hash keys on object
-                    # id, not primitive value, so a cached context would serve stale values when the user mutates the
-                    # member). Marking it non-cacheable keeps this kernel correct at the cost of rebuilding each launch.
-                    is_launch_ctx_cacheable = False
 
             kernel_args_count_by_type = defaultdict(int)
             kernel_args_count_by_type.update(
@@ -1075,59 +1052,13 @@ class Kernel(FuncBase):
             else:
                 launch_ctx_buffer[_QD_ARRAY_WITH_GRAD].append((arg_id, v_primal, v_grad))
 
-    @staticmethod
-    def _set_struct_primitive_args(
-        launch_info: list,
-        args: tuple,
-        launch_ctx_buffer: dict,
-    ) -> None:
-        """Read current scalar member values and supply them to their declared kernel inputs.
-
-        Each attribute chain starts at a data-oriented argument. Values are grouped by dtype kind: ``'f'`` for float,
-        ``'i'`` for signed int, and ``'u'`` for unsigned int.
-
-        The dtype kind is frozen at first compile (see ``data_oriented_runtime_scalar_binder``). Binding a ``float`` to
-        an arg that was lifted as an integer would silently truncate (``int(1.5) == 1``), so that one lossy direction is
-        rejected here rather than corrupting the value; the lossless directions (``int``/``bool`` -> float, and ``bool``
-        <-> ``int``) still coerce, matching typed-scalar-arg semantics."""
-        for arg_id, template_arg_idx, attr_chain, kind in launch_info:
-            obj = args[template_arg_idx]
-            for attr_name in attr_chain:
-                obj = getattr(obj, attr_name)
-            if kind == "f":
-                launch_ctx_buffer[_FLOAT].append((arg_id, float(obj)))
-            else:
-                if type(obj) is float:
-                    raise TypeError(
-                        f"Scalar member '{'.'.join(attr_chain)}' of a data-oriented argument "
-                        f"was declared as an integer kernel argument, but is now a "
-                        f"float ({obj!r}); coercing it would truncate. Keep the member's type stable across launches, "
-                        f"or declare a floating-point dataclass field if fractional values are needed."
-                    )
-                if kind == "u":
-                    launch_ctx_buffer[_UINT].append((arg_id, int(obj)))
-                else:
-                    launch_ctx_buffer[_INT].append((arg_id, int(obj)))
-
     def ensure_compiled(self, *py_args: tuple[Any, ...]) -> tuple[Callable, int, AutodiffMode]:
         try:
-            instance_id, arg_mem_spec_sigs = self._mapper.build_kernel_mem_spec_sig(
-                self._current_launch.raise_on_templated_floats, py_args
-            )
+            instance_id, arg_mem_spec_sigs = self._mapper.build_kernel_mem_spec_sig(py_args, kernel=self)
         except Exception as e:
             raise type(e)(f"exception while trying to ensure compiled {self.func}:\n{e}") from e
         key = (self.func, instance_id, self.autodiff_mode)
         self.materialize(key=key, py_args=py_args, arg_mem_spec_sigs=arg_mem_spec_sigs)
-        mapping_entry = self._mapper._current_mapping_entry
-        if mapping_entry is None or not mapping_entry.references_frozen:
-            freeze_used_container_references(
-                py_args,
-                self._declared_arg_metas,
-                self._used_py_dataclass_parameters_by_key_enforcing[key],
-                self._runtime_scalar_launch_infos_by_compiled_kernel_key.get(key, ()),
-            )
-            if mapping_entry is not None:
-                mapping_entry.references_frozen = True
         return key
 
     # For small kernels (< 3us), the performance can be pretty sensitive to overhead in __call__
@@ -1162,9 +1093,10 @@ class Kernel(FuncBase):
                 "qd_stream is not compatible with autograd Tape. Launch the kernel outside the Tape "
                 "context, or omit qd_stream."
             )
-        config = impl.current_cfg()
-
-        self._current_launch = KernelLaunchContext(raise_on_templated_floats=config.raise_on_templated_floats)
+        self._current_launch = KernelLaunchContext(
+            runtime_arg_metas=self._declared_arg_metas,
+            runtime_template_slot_locations=self._declared_template_slot_locations,
+        )
         py_args = self.fuse_args(
             is_func=False, is_pyfunc=False, py_args=py_args, kwargs=kwargs, kernel_compile_context=None
         )

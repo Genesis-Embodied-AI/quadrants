@@ -28,58 +28,53 @@ def test_classfunc():
 
 
 @test_utils.test(arch=get_host_arch_list())
-def test_class_with_field():
+def test_class_with_field() -> None:
+    """Check that new data-oriented instances can allocate and use fields after an earlier instance destroys its fields.
+
+    Each instance also stores a nested data-oriented object with a field. Kernel-used attributes remain fixed for the
+    lifetime of each instance.
+    """
+
     @qd.data_oriented
     class B(object):
-        def __init__(self):
+        def __init__(self) -> None:
             self.x = qd.field(int)
             fb = qd.FieldsBuilder()
             fb.dense(qd.i, 1).place(self.x)
             self.snode_tree = fb.finalize()
 
-        def clear(self):
+        def clear(self) -> None:
             self.snode_tree.destroy()
 
     @qd.data_oriented
     class A(object):
-        def __init__(self):
+        def __init__(self) -> None:
             self.n = 12345
 
-        def init(self):
+        def init(self) -> None:
             self.b = B()
             self.x = qd.field(int)
             fb = qd.FieldsBuilder()
             fb.dense(qd.i, self.n).place(self.x)
             self.snode_tree = fb.finalize()
 
-        def clear(self):
+        def clear(self) -> None:
             self.snode_tree.destroy()
             self.b.clear()
-            del self.b
 
         @qd.kernel
-        def k(self, m: int):
+        def k(self, m: int) -> None:
             for i in range(self.n):
                 self.x[i] = m * i
                 qd.atomic_add(self.b.x[0], m)
 
-        def start(self):
-            self.init()
-            self.k(1)
-            assert self.x[34] == 34
-            assert self.b.x[0] == 12345
-            self.clear()
-            del self.x
-
-            self.init()
-            self.k(2)
-            assert self.x[34] == 68
-            assert self.b.x[0] == 24690
-            self.clear()
-            del self.x
-
-    a = A()
-    a.start()
+    for multiplier in (1, 2):
+        a = A()
+        a.init()
+        a.k(multiplier)
+        assert a.x[34] == 34 * multiplier
+        assert a.b.x[0] == 12345 * multiplier
+        a.clear()
 
 
 _DATA_ORIENTED_MODULE_SRC = textwrap.dedent(

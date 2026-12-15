@@ -1,9 +1,15 @@
-from dataclasses import dataclass
 from functools import partial
-from typing import Any, TypeAlias
+from typing import TYPE_CHECKING, Any, TypeAlias
 from weakref import ReferenceType, WeakKeyDictionary
 
 from quadrants.lang import impl
+from quadrants.lang._runtime_typing.specialization_signatures import (
+    build_nested_dataclass_mem_spec_sigs,
+    update_kernel_dataclass_metadata,
+)
+from quadrants.lang._runtime_typing.types import (
+    FinalValueMemorySpecializationSignatureCache,
+)
 from quadrants.lang.impl import Program
 from quadrants.lang.kernel_arguments import ArgMetadata
 from quadrants.lang.util import is_data_oriented
@@ -15,10 +21,12 @@ from ._kernel_specialization_mapper_hotpath import (
     _build_argument_mem_spec_sig,
     _primitive_types,
     _struct_nd_paths_for,
-    annotation_has_final_subtree,
 )
-from ._kernel_types import ArgsHash
+from ._kernel_types import ArgsHash, KernelSpecializationLaunchContext
 from ._optional_annotation import OPTIONAL_ABSENT
+
+if TYPE_CHECKING:
+    from quadrants.lang.kernel import Kernel
 
 # Whether an arg of this class contributes to the args_hash ndarray-id walk in
 # ``KernelSpecializationMapper.build_kernel_mem_spec_sig``. Only the decision is per class; the paths themselves must
@@ -45,15 +53,6 @@ def _classify_disposition(arg: Any) -> object:
 MemSpecSig: TypeAlias = tuple[Any, ...]
 
 
-@dataclass
-class _MappingCacheEntry:
-    """Keep argument-lifetime tracking and used-reference registration with the existing mapping result."""
-
-    result: tuple[int, MemSpecSig]
-    argument_weak_refs: list[ReferenceType]
-    references_frozen: bool = False
-
-
 def _destroy_callback(specialization_mapper_ref: ReferenceType["KernelSpecializationMapper"], ref: ReferenceType):
     maybe_kernel_specialization_mapper = specialization_mapper_ref()
     if maybe_kernel_specialization_mapper is not None:
@@ -64,19 +63,31 @@ def _destroy_callback(specialization_mapper_ref: ReferenceType["KernelSpecializa
 class KernelSpecializationMapper:
     """Map argument specialization signatures to kernel-specialization identifiers."""
 
-    def __init__(self, declared_arg_metas: list[ArgMetadata], declared_template_slot_locations: list[int]) -> None:
+    def __init__(
+        self,
+        declared_arg_metas: list[ArgMetadata],
+        declared_template_slot_locations: list[int],
+        *,
+        is_kernel: bool = False,
+    ) -> None:
+        self.is_kernel = is_kernel
         self._declared_arg_metas: list[ArgMetadata] = declared_arg_metas
-        self.num_args: int = len(declared_arg_metas)
         self._declared_template_slot_locations: list[int] = declared_template_slot_locations
         self.mapping: dict[MemSpecSig, int] = {}
-        self._mapping_cache: dict[ArgsHash, _MappingCacheEntry] = {}
-        self._current_mapping_entry: _MappingCacheEntry | None = None
+        self._mapping_cache: dict[
+            ArgsHash,
+            tuple[tuple[int, MemSpecSig], KernelSpecializationLaunchContext, list[ReferenceType]],
+        ] = {}
         self._prog_weakref: ReferenceType[Program] | None = None
-        self._args_have_final_fields: bool | None = None
+        self.mapper_current_launch: KernelSpecializationLaunchContext
 
-    def _build_argument_mem_spec_sigs(self, raise_on_templated_floats: bool, py_args: tuple[Any, ...]) -> MemSpecSig:
-        # Optional ndarray + None gets its own mem_spec_sig: _build_argument_mem_spec_sig's NdarrayType branch reads
-        # .shape and raises on None.
+    def _build_argument_mem_spec_sigs(
+        self,
+        py_args: tuple[Any, ...],
+        final_value_mem_spec_sig_by_value_id: FinalValueMemorySpecializationSignatureCache | None = None,
+    ) -> MemSpecSig:
+        """Build one specialization signature per direct argument, returning them as a tuple."""
+        # Optional ndarray + None has a distinct signature; the ndarray branch otherwise reads .shape and raises.
         return tuple(
             [
                 (
@@ -85,19 +96,29 @@ class KernelSpecializationMapper:
                     and kernel_arg.optional
                     and type(kernel_arg.annotation) is ndarray_type.NdarrayType
                     else _build_argument_mem_spec_sig(
-                        raise_on_templated_floats, py_arg, kernel_arg.annotation, kernel_arg.name
+                        py_arg,
+                        kernel_arg.annotation,
+                        kernel_arg.name,
+                        final_value_mem_spec_sig_by_value_id,
                     )
                 )
-                for py_arg, kernel_arg in zip(py_args, self._declared_arg_metas)
+                for py_arg, kernel_arg in zip(py_args, self.mapper_current_launch.runtime_arg_metas)
             ]
         )
 
     def build_kernel_mem_spec_sig(
-        self, raise_on_templated_floats: bool, args: tuple[Any, ...]
+        self,
+        args: tuple[Any, ...],
+        final_value_mem_spec_sig_by_value_id: FinalValueMemorySpecializationSignatureCache | None = None,
+        kernel: "Kernel | None" = None,
     ) -> tuple[int, MemSpecSig]:
-        self._current_mapping_entry = None
-        if len(args) != self.num_args:
-            raise TypeError(f"{self.num_args} argument(s) needed but {len(args)} provided.")
+        """Find or assign a specialization for the whole kernel call.
+
+        Return (specialization_id, specialization_signature).
+        """
+        num_args = len(self._declared_arg_metas)
+        if len(args) != num_args:
+            raise TypeError(f"{num_args} argument(s) needed but {len(args)} provided.")
 
         # Keep track of quadrants runtime to automatically clear cache if destroyed
         if self._prog_weakref is None:
@@ -138,45 +159,76 @@ class KernelSpecializationMapper:
                 nd_ids.append(id(v))
         if nd_ids:
             args_hash = args_hash + tuple(nd_ids)
-        # Final values need validation on every launch; a cache hit would skip it.
-        cache_disabled = self._args_have_final_fields
-        if cache_disabled is None:
-            cache_disabled = self._args_have_final_fields = any(
-                annotation_has_final_subtree(kernel_arg.annotation) for kernel_arg in self._declared_arg_metas
+        cached_entry = self._mapping_cache.get(args_hash)
+        if cached_entry is not None:
+            result, mapper_current_launch, _ = cached_entry
+            self.mapper_current_launch = mapper_current_launch
+            if self.is_kernel:
+                assert kernel is not None
+                kernel._current_launch.runtime_arg_metas = mapper_current_launch.runtime_arg_metas
+                kernel._current_launch.has_deferred_errors = mapper_current_launch.has_deferred_errors
+                kernel._current_launch.outer_dataclass_schemas_in_data_oriented_args = (
+                    mapper_current_launch.outer_dataclass_schemas_in_data_oriented_args
+                )
+                kernel._current_launch.runtime_template_slot_locations = (
+                    mapper_current_launch.runtime_template_slot_locations
+                )
+            return result
+
+        arg_metas = self._declared_arg_metas
+        runtime_template_slot_locations = self._declared_template_slot_locations
+        if self.is_kernel:
+            assert kernel is not None
+            final_value_mem_spec_sig_by_value_id = update_kernel_dataclass_metadata(kernel, args)
+            arg_metas = kernel._current_launch.runtime_arg_metas
+            runtime_template_slot_locations = kernel._current_launch.runtime_template_slot_locations
+
+        nested_signatures, outer_dataclass_schemas_in_data_oriented_args, has_deferred_errors = (
+            build_nested_dataclass_mem_spec_sigs(
+                args,
+                arg_metas,
+                runtime_template_slot_locations,
+                final_value_mem_spec_sig_by_value_id,
             )
-
-        if not cache_disabled:
-            cached_entry = self._mapping_cache.get(args_hash)
-            if cached_entry is not None:
-                self._current_mapping_entry = cached_entry
-                return cached_entry.result
-
-        # A new mapping can use references that earlier kernels left unused and therefore unfrozen.
-        alias_key = get_container_alias_key(args, refresh=True)
-        specialization_signature = self._build_argument_mem_spec_sigs(raise_on_templated_floats, args) + (alias_key,)
+        )
+        if self.is_kernel:
+            assert kernel is not None
+            kernel._current_launch.outer_dataclass_schemas_in_data_oriented_args = (
+                outer_dataclass_schemas_in_data_oriented_args
+            )
+            kernel._current_launch.has_deferred_errors |= has_deferred_errors
+            has_deferred_errors = kernel._current_launch.has_deferred_errors
+        self.mapper_current_launch = mapper_current_launch = KernelSpecializationLaunchContext(
+            arg_metas,
+            runtime_template_slot_locations,
+            has_deferred_errors,
+            outer_dataclass_schemas_in_data_oriented_args,
+        )
+        specialization_signature = (
+            self._build_argument_mem_spec_sigs(args, final_value_mem_spec_sig_by_value_id)
+            + (get_container_alias_key(args, refresh=True),)
+            + nested_signatures
+        )
         try:
             specialization_id = self.mapping[specialization_signature]
         except KeyError:
             specialization_id = self.mapping[specialization_signature] = len(self.mapping)
 
-        # Skip the store too when disabled, so the read above always misses and every launch revalidates.
-        if not cache_disabled:
+        def _evict_callback(ref: ReferenceType) -> None:
+            """Remove the cache entry when a tracked argument is destroyed."""
+            self._mapping_cache.pop(args_hash, None)
 
-            def _evict_callback(ref: ReferenceType) -> None:
-                """Remove the cache entry when a tracked argument is destroyed."""
-                self._mapping_cache.pop(args_hash, None)
-
-            try:
-                # Note that it is necessary to handle primitive types separately because it does not make sense to use
-                # these arguments to track the lifetime of the corresponding cache entry and taking weakref of primitive
-                # types if forbidden anyway.
-                argument_weak_refs = [
-                    ReferenceType(arg, _evict_callback) for arg in args if type(arg) not in _primitive_types
-                ]
-                entry = _MappingCacheEntry((specialization_id, specialization_signature), argument_weak_refs)
-                self._mapping_cache[args_hash] = entry
-                self._current_mapping_entry = entry
-            except TypeError as e:
-                _warnings.warn_uncacheable_weakref(e)
+        try:
+            # Primitive values cannot be weakly referenced; their identities distinguish them in the cache key.
+            argument_weak_refs = [
+                ReferenceType(arg, _evict_callback) for arg in args if type(arg) not in _primitive_types
+            ]
+            self._mapping_cache[args_hash] = (
+                (specialization_id, specialization_signature),
+                mapper_current_launch,
+                argument_weak_refs,
+            )
+        except TypeError as e:
+            _warnings.warn_uncacheable_weakref(e)
 
         return (specialization_id, specialization_signature)

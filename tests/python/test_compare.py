@@ -176,13 +176,15 @@ def test_static_is():
 
 @test_utils.test()
 def test_static_is_rejects_runtime_operands():
+    """Reject static None comparisons on scalar and non-optional ndarray kernel parameters."""
+
     @qd.kernel
     def scalar(value: qd.i32) -> qd.i32:
         return 1 if qd.static(value is None) else 0
 
     with pytest.raises(
         qd.QuadrantsSyntaxError,
-        match=r'Operator "is" inside `qd.static` compares a direct kernel argument against `None`',
+        match=r'Operator "is" inside `qd.static` requires a dataclass member or a direct kernel argument',
     ):
         scalar(0)
 
@@ -194,7 +196,7 @@ def test_static_is_rejects_runtime_operands():
     value = qd.ndarray(qd.i32, shape=(1,))
     with pytest.raises(
         qd.QuadrantsSyntaxError,
-        match=r'Operator "is not" inside `qd.static` compares a direct kernel argument against `None`',
+        match=r'Operator "is not" inside `qd.static` requires a dataclass member or a direct kernel argument',
     ):
         array(value)
 
@@ -204,7 +206,7 @@ def test_static_is_rejects_runtime_operands():
 
     with pytest.raises(
         qd.QuadrantsSyntaxError,
-        match=r'Operator "is" inside `qd.static` compares a direct kernel argument against `None`',
+        match=r'Operator "is" inside `qd.static` requires a dataclass member or a direct kernel argument',
     ):
         reserved_name(None)
 
@@ -217,7 +219,7 @@ def test_static_is_rejects_runtime_operands():
 
     with pytest.raises(
         qd.QuadrantsSyntaxError,
-        match=r'Operator "is" inside `qd.static` compares a direct kernel argument against `None`',
+        match=r'Operator "is" inside `qd.static` requires a dataclass member or a direct kernel argument',
     ):
         shadowed_template(7)
 
@@ -250,13 +252,15 @@ def test_static_is_accepts_optional_ndarray_presence():
 
 @test_utils.test()
 def test_static_is_rejects_non_none_identity():
+    """Reject identity comparisons inside qd.static unless one operand is literal None."""
+
     @qd.kernel
     def same(value: qd.Template) -> qd.i32:
         return 1 if qd.static(value is qd.i32) else 0
 
     with pytest.raises(
         qd.QuadrantsSyntaxError,
-        match=r'Operator "is" inside `qd.static` compares a direct kernel argument against `None`',
+        match=r'Operator "is" inside `qd.static` requires comparison against literal `None`',
     ):
         same(qd.i32)
 

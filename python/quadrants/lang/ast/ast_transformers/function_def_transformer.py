@@ -26,12 +26,19 @@ from quadrants.lang._final.final_dataclass_fields import (
     final_field_names,
     is_final_annotation,
 )
-from quadrants.lang._frozen_container_references import get_used_attribute_prefixes
 from quadrants.lang._kernel_specialization_mapper_hotpath import (
     _build_argument_mem_spec_sig,
 )
-from quadrants.lang._name_utils import create_flat_name, create_flat_name_from_parts
+from quadrants.lang._name_utils import (
+    create_argument_path,
+    create_argument_path_from_parts,
+)
 from quadrants.lang._optional_annotation import OPTIONAL_ABSENT
+from quadrants.lang._runtime_typing.types import (
+    DeferredMemberError,
+    DeferredMemberType,
+    is_runtime_dataclass_schema,
+)
 from quadrants.lang.ast.ast_transformer_utils import (
     FuncCompilePassContext,
     MemberBinding,
@@ -40,9 +47,8 @@ from quadrants.lang.ast.ast_transformers import graph_api
 from quadrants.lang.ast.ast_transformers.checkpoint_transformer import (
     CheckpointTransformer,
 )
-from quadrants.lang.ast.ast_transformers.data_oriented_runtime_scalar_binder import (
-    bind_data_oriented_runtime_scalars,
-    collect_runtime_members_from_data_oriented_args,
+from quadrants.lang.ast.ast_transformers.data_oriented_dataclass_collector import (
+    collect_dataclasses_in_data_oriented_args,
 )
 from quadrants.lang.ast.symbol_resolver import ASTResolver
 from quadrants.lang.buffer_view import BufferView
@@ -184,37 +190,41 @@ class FunctionDefTransformer:
         argument_type: Any,
         this_arg_mem_spec_sig: tuple[Any, ...] | None,
         arg_value: Any = None,
-        reject_in_static_scope: bool = False,
     ) -> None:
         """Bind a dataclass and its nested members to compiler values."""
         pruning = ctx.kernel_compile_context.pruning
         func_id = ctx.func.func_id
         ctx.create_variable(argument_name, arg_value)
-        ctx.kernel_compile_context.current_pass.bound_dataclass_ids.add(id(arg_value))
+        pass_ctx = ctx.kernel_compile_context.current_pass
+        pass_ctx.bound_dataclass_ids.add(id(arg_value))
+        # Register the full tree before pruning can skip unused nested dataclasses.
+        pass_ctx.register_runtime_dataclass_schema_tree(arg_value, argument_type, argument_name)
         final_names = final_field_names(argument_type)
         bindings = ctx.kernel_compile_context.current_pass.binding_by_member
         for field_idx, field in enumerate(dataclasses.fields(argument_type)):
-            flat_name = create_flat_name(argument_name, field.name)
-            if pruning.enforcing and flat_name not in pruning.used_vars_by_func_id[func_id]:
+            argument_path = create_argument_path(argument_name, field.name)
+            if pruning.enforcing and argument_path not in pruning.used_vars_by_func_id[func_id]:
                 continue
             member_key = (id(arg_value), field.name)
             existing = bindings.get(member_key)
             if existing is not None:
                 if existing.annotation is not field.type:
-                    raise QuadrantsSyntaxError(f"Conflicting annotations for shared member {flat_name!r}")
+                    raise QuadrantsSyntaxError(f"Conflicting annotations for shared member {argument_path!r}")
                 continue
             child = getattr(arg_value, field.name)
-            if field.name in final_names:
+            if isinstance(field.type, DeferredMemberType):
+                # Attach the member path to the deferred error; raise only if compilation accesses this member.
+                value = field.type.bind(argument_path)
+            elif field.name in final_names:
                 # Keep the Python value so qd.static(config.field) can evaluate it at compile time.
                 value = child
             elif dataclasses.is_dataclass(field.type):
                 FunctionDefTransformer._bind_dataclass(
                     ctx,
-                    flat_name,
+                    argument_path,
                     field.type,
                     this_arg_mem_spec_sig[field_idx] if this_arg_mem_spec_sig is not None else None,
                     child,
-                    reject_in_static_scope,
                 )
                 value = child
             elif is_data_oriented(child):
@@ -224,19 +234,19 @@ class FunctionDefTransformer:
                 field_mem_spec_sig = (
                     this_arg_mem_spec_sig[field_idx]
                     if this_arg_mem_spec_sig is not None
-                    else _build_argument_mem_spec_sig(False, child, field.type, flat_name)
+                    else _build_argument_mem_spec_sig(child, field.type, argument_path)
                 )
                 needs_declaration_call, value = FunctionDefTransformer._decl_and_create_variable(
-                    ctx, field.type, flat_name, field_mem_spec_sig, "", child
+                    ctx, field.type, argument_path, field_mem_spec_sig, "", child
                 )
                 if needs_declaration_call:
                     decl_type_func, type_args = value
                     value = decl_type_func(*type_args)
-            is_scalar = id(field.type) in primitive_types.type_ids or isinstance(field.type, DataTypeCxx)
-            bindings[member_key] = MemberBinding(flat_name, field.type, value, reject_in_static_scope and is_scalar)
+            bindings[member_key] = MemberBinding(argument_path, field.type, value)
 
     @staticmethod
     def _transform_as_kernel(ctx: FuncCompilePassContext, node: ast.FunctionDef, args: ast.arguments) -> None:
+        runtime_arg_metas = ctx.runtime_arg_metas
         assert ctx.func is not None
         assert ctx.arg_mem_spec_sigs is not None
         if node.returns is not None:
@@ -249,40 +259,46 @@ class FunctionDefTransformer:
         compiling_callable.finalize_rets()
 
         for i in range(len(args.args)):
-            arg_meta = ctx.func._declared_arg_metas[i]
+            runtime_arg_meta = runtime_arg_metas[i]
             FunctionDefTransformer._bind_kernel_arg(
                 ctx,
-                arg_meta.name,
-                arg_meta.annotation,
+                runtime_arg_meta.name,
+                runtime_arg_meta.annotation,
                 ctx.arg_mem_spec_sigs[i] if ctx.arg_mem_spec_sigs is not None else (),
                 ctx.py_args[i] if ctx.py_args is not None else None,
             )
 
-        pruning = ctx.kernel_compile_context.pruning
-        scalar_members, dataclass_members = collect_runtime_members_from_data_oriented_args(
+        ctx.kernel_compile_context.current_pass.register_outer_dataclass_schemas_in_data_oriented_args(
             ctx.py_args,
-            ctx.func._declared_arg_metas,
+            runtime_arg_metas,
+            ctx.kernel_compile_context.current_kernel._current_launch.outer_dataclass_schemas_in_data_oriented_args,
+        )
+        dataclass_members = collect_dataclasses_in_data_oriented_args(
+            ctx.py_args,
+            runtime_arg_metas,
             (
-                pruning.used_vars_by_func_id[ctx.func.func_id]
-                | pruning.kernel_arg_chain_paths_by_func_id[ctx.func.func_id]
-                if pruning.enforcing
+                ctx.kernel_compile_context.pruning.used_vars_by_func_id[ctx.func.func_id]
+                | ctx.kernel_compile_context.pruning.arg_paths_by_func_id[ctx.func.func_id]
+                if ctx.kernel_compile_context.pruning.enforcing
                 else None
             ),
         )
         for arg_idx, path, dataclass_instance in dataclass_members:
-            flat_name = create_flat_name_from_parts([ctx.func._declared_arg_metas[arg_idx].name, *path])
+            argument_path = create_argument_path_from_parts([runtime_arg_metas[arg_idx].name, *path])
             if ctx.kernel_compile_context.pruning.enforcing and not ctx.kernel_compile_context.pruning.is_used(
-                ctx.func.func_id, flat_name
+                ctx.func.func_id, argument_path
             ):
                 continue
-            FunctionDefTransformer._bind_dataclass(
-                ctx, flat_name, type(dataclass_instance), None, dataclass_instance, reject_in_static_scope=True
-            )
+            schema_entry = ctx.kernel_compile_context.current_pass.runtime_schema_by_id.get(id(dataclass_instance))
+            if schema_entry is None:
+                # Discovery also visits unused dataclasses, so skip binding here and reject only if accessed.
+                continue
+            schema, _ = schema_entry
+            FunctionDefTransformer._bind_dataclass(ctx, argument_path, schema, None, dataclass_instance)
             ctx.kernel_compile_context.current_pass.launch_infos_for_root_dataclasses_in_data_oriented.append(
-                (arg_idx, path, flat_name, type(dataclass_instance))
+                (arg_idx, path, argument_path, schema)
             )
         FunctionDefTransformer._predeclare_struct_ndarrays(ctx)
-        bind_data_oriented_runtime_scalars(ctx, scalar_members)
         compiling_callable.finalize_params()
         # remove original args
         node.args.args = []
@@ -303,28 +319,31 @@ class FunctionDefTransformer:
         from quadrants.lang._pruning import Pruning  # pylint: disable=C0415
         from quadrants.lang.util import cook_dtype  # pylint: disable=C0415
 
+        runtime_arg_metas = ctx.runtime_arg_metas
         cache = ctx.kernel_compile_context.current_pass.ndarray_to_any_array
         launch_info = ctx.kernel_compile_context.current_pass.struct_ndarray_launch_info
         pruning = ctx.kernel_compile_context.pruning
         used_ids = getattr(pruning, "used_struct_ndarray_ids", None)
         prune = pruning.enforcing and used_ids is not None and getattr(pruning, "pass_0_ran", False)
-        # Attribute paths distinguish a used alias from another route to the same ndarray.
-        prune_from_flat_names = pruning.enforcing
-        kernel_used_flat_names = get_used_attribute_prefixes(
-            pruning.used_vars_by_func_id[Pruning.KERNEL_FUNC_ID]
-            | pruning.kernel_arg_chain_paths_by_func_id[Pruning.KERNEL_FUNC_ID],
-            ctx.func._declared_arg_metas,
+        # Select the path read by the kernel before deduplicating shared containers by identity.
+        prune_from_argument_paths = pruning.enforcing
+        used_paths = (
+            pruning.used_vars_by_func_id[Pruning.KERNEL_FUNC_ID] | pruning.arg_paths_by_func_id[Pruning.KERNEL_FUNC_ID]
         )
+        kernel_used_argument_paths = {
+            ".".join(parts[:end])
+            for path in used_paths
+            for parts in [path.split(".")]
+            for end in range(1, len(parts) + 1)
+        }
 
         def check_used_path(arg_idx: int, path: tuple[str, ...]) -> bool:
-            """Keep discovery broad and restrict enforcement to recorded attribute routes."""
             return (
                 not pruning.enforcing
-                or create_flat_name_from_parts([ctx.func._declared_arg_metas[arg_idx].name, *path])
-                in kernel_used_flat_names
+                or create_argument_path_from_parts([runtime_arg_metas[arg_idx].name, *path])
+                in kernel_used_argument_paths
             )
 
-        # Track visited objects after filtering paths so an unused alias cannot hide a used one.
         def _walk_obj(obj, arg_idx, path, seen):
             # Already handled by _bind_dataclass.
             if id(obj) in ctx.kernel_compile_context.current_pass.bound_dataclass_ids:
@@ -366,16 +385,16 @@ class FunctionDefTransformer:
                 return
             if prune and key not in used_ids:
                 return
-            if prune_from_flat_names:
-                if arg_idx < 0 or arg_idx >= len(ctx.func._declared_arg_metas):
+            if prune_from_argument_paths:
+                if arg_idx < 0 or arg_idx >= len(runtime_arg_metas):
                     return
-                arg_name = ctx.func._declared_arg_metas[arg_idx].name
+                arg_name = runtime_arg_metas[arg_idx].name
                 if not arg_name:
                     return
-                flat = arg_name
+                argument_path = arg_name
                 for attr in attr_chain:
-                    flat = create_flat_name(flat, attr)
-                if flat not in kernel_used_flat_names:
+                    argument_path = create_argument_path(argument_path, attr)
+                if argument_path not in kernel_used_argument_paths:
                     return
             from quadrants._lib import core as _qd_core  # pylint: disable=C0415
 
@@ -398,10 +417,14 @@ class FunctionDefTransformer:
             launch_info.append((arg_id_vec[0], arg_idx, attr_chain))
 
         assert ctx.py_args is not None
-        for i, arg_meta in enumerate(ctx.func._declared_arg_metas):
-            anno = arg_meta.annotation
+        # Discover array members beneath template and Tensor arguments and create their kernel parameters.
+        for i, runtime_arg_meta in enumerate(runtime_arg_metas):
+            anno = runtime_arg_meta.annotation
             is_template = anno is annotations.template or isinstance(anno, annotations.template)
             is_tensor_anno = anno is _TensorClass
+            # This loop is only for template and Tensor arguments.
+            if is_runtime_dataclass_schema(anno):
+                continue
             if not (is_template or is_tensor_anno):
                 continue
             val = ctx.py_args[i]
@@ -428,14 +451,19 @@ class FunctionDefTransformer:
         argument_type: Any,
         data: Any,
     ) -> None:
-        # Lets ``build_Name`` seed ``_qd_arg_chain`` for chains rooted at this param, so that a member read inside a
-        # ``@qd.func`` (``static_rigid_sim_config.para_level``) reaches the kernel's pruning set - without it the
-        # args-hasher never sees the value and configurations that differ only there collide in the fastcache key.
+        # Lets `build_Name` seed `_qd_arg_path` for chains rooted at this param, so that a member read inside a
+        # `@qd.func` (`static_rigid_sim_config.para_level`) reaches the kernel's pruning set - without it the args-
+        # hasher never sees the value and configurations that differ only there collide in the fastcache key.
         ctx.fn_param_names.add(argument_name)
+        if isinstance(argument_type, DeferredMemberType):
+            # Preserve an existing deferred error's member path; otherwise attach the function parameter's name.
+            # Store the error under the function parameter's name; raise only if compilation accesses that parameter.
+            binding = data if isinstance(data, DeferredMemberError) else argument_type.bind(argument_name)
+            ctx.create_variable(argument_name, binding)
+            return None
 
-        if dataclasses.is_dataclass(argument_type):
-            if not isinstance(data, argument_type):
-                raise QuadrantsSyntaxError(f"Argument {argument_name!r} requires {argument_type.__name__}")
+        if is_runtime_dataclass_schema(argument_type):
+            assert type(data) is argument_type._qd_underlying_dataclass
             ctx.create_variable(argument_name, data)
             return None
 
@@ -456,38 +484,6 @@ class FunctionDefTransformer:
             data = FunctionDefTransformer._unwrap_tensor(data)
             promoted = ctx.kernel_compile_context.current_pass.ndarray_to_any_array.get(id(data))
             ctx.create_variable(argument_name, promoted if promoted is not None else data)
-            return None
-
-        if dataclasses.is_dataclass(argument_type):
-            for field in dataclasses.fields(argument_type):
-                flat_name = create_flat_name(argument_name, field.name)
-                data_child = FunctionDefTransformer._unwrap_tensor(getattr(data, field.name))
-                if isinstance(
-                    data_child,
-                    (
-                        _ndarray.ScalarNdarray,
-                        matrix.VectorNdarray,
-                        matrix.MatrixNdarray,
-                        any_array.AnyArray,
-                    ),
-                ):
-                    # qd.Tensor struct fields skip check_matched (the Tensor class has no such method — it is
-                    # polymorphic).
-                    if field.type is not _TensorClass and hasattr(field.type, "check_matched"):
-                        field.type.check_matched(data_child.get_type(), field.name)
-                    promoted = ctx.kernel_compile_context.current_pass.ndarray_to_any_array.get(id(data_child))
-                    ctx.create_variable(flat_name, promoted if promoted is not None else data_child)
-                elif dataclasses.is_dataclass(data_child):
-                    FunctionDefTransformer._transform_func_arg(
-                        ctx,
-                        flat_name,
-                        field.type,
-                        data_child,
-                    )
-                else:
-                    raise QuadrantsSyntaxError(
-                        f"Argument {field.name} of type {argument_type} {field.type} is not recognized."
-                    )
             return None
 
         # Ndarray arguments are passed by reference.
@@ -566,8 +562,8 @@ class FunctionDefTransformer:
         assert isinstance(ctx.func, Func)
         assert ctx.py_args is not None
         for py_arg_i, py_arg in enumerate(ctx.py_args):
-            argument = ctx.func._declared_arg_metas[py_arg_i]
-            FunctionDefTransformer._transform_func_arg(ctx, argument.name, argument.annotation, py_arg)
+            runtime_arg_meta = ctx.runtime_arg_metas[py_arg_i]
+            FunctionDefTransformer._transform_func_arg(ctx, runtime_arg_meta.name, runtime_arg_meta.annotation, py_arg)
 
     @staticmethod
     def build_FunctionDef(

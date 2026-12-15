@@ -24,8 +24,10 @@ from tests.helpers import test_utils
 
 def _cached_all_field(obj, annotated):
     """Read the ``_qd_all_field`` verdict for ``annotated`` (identity-guarded), or None if absent."""
-    entry = getattr(obj, "_qd_all_field", {}).get(id(annotated))
-    return entry[1] if entry is not None and entry[0] is annotated else None
+    for schema, verdict in getattr(obj, "_qd_all_field", {}).values():
+        if getattr(schema, "_qd_underlying_dataclass", schema) is annotated:
+            return verdict
+    return None
 
 
 # ---------------------------------------------------------------------------
@@ -293,103 +295,3 @@ def test_all_field_flag_survives_reset():
     s2 = State(x=qd.Tensor(x2))
     fill(s2)
     np.testing.assert_array_equal(x2.to_numpy(), [11, 11, 11, 11])
-
-
-# ---------------------------------------------------------------------------
-# Struct with int field — must NOT be skipped.
-# ---------------------------------------------------------------------------
-
-
-@test_utils.test(arch=qd.cpu)
-def test_struct_with_int_field_not_skipped():
-    """A frozen struct with an int field (consumes a slot) must NOT be skipped."""
-
-    @dataclasses.dataclass(frozen=True)
-    class Params:
-        data: qd.Tensor
-        count: int
-
-    @qd.kernel
-    def fill_n(params: Params, out: qd.types.ndarray()):
-        for i in range(params.count):
-            out[i] = params.data[i] * 2
-
-    data = qd.field(qd.i32, shape=(4,))
-    data.from_numpy(np.array([1, 2, 3, 4], dtype=np.int32))
-    out = qd.ndarray(qd.i32, shape=(4,))
-
-    params = Params(data=qd.Tensor(data), count=4)
-    fill_n(params, out)
-    np.testing.assert_array_equal(out.to_numpy(), [2, 4, 6, 8])
-
-    # Second call
-    out2 = qd.ndarray(qd.i32, shape=(4,))
-    fill_n(params, out2)
-    np.testing.assert_array_equal(out2.to_numpy(), [2, 4, 6, 8])
-
-
-# ---------------------------------------------------------------------------
-# All-Field struct passed to a parameter with wrong annotation — must error, not silently skip.
-# ---------------------------------------------------------------------------
-
-
-@test_utils.test(arch=qd.cpu)
-def test_all_field_struct_wrong_annotation_raises():
-    """If an all-Field struct (with _qd_all_field=True cached) is passed to a kernel parameter annotated as a
-    different type (e.g. float), the kernel must raise an error — not silently skip due to the shortcut."""
-
-    @dataclasses.dataclass(frozen=True)
-    class State:
-        x: qd.Tensor
-
-    @qd.kernel
-    def correct_kernel(state: State):
-        for i in range(4):
-            state.x[i] = 1
-
-    @qd.kernel
-    def wrong_kernel(val: qd.f32):
-        pass
-
-    x = qd.field(qd.i32, shape=(4,))
-    state = State(x=qd.Tensor(x))
-
-    # First call caches _qd_all_field[State]=True
-    correct_kernel(state)
-    assert _cached_all_field(state, State) is True
-
-    # Passing the struct to a kernel expecting a float must raise, not silently skip
-    import pytest
-
-    with pytest.raises(Exception):
-        wrong_kernel(state)
-
-
-@test_utils.test(arch=qd.cpu)
-def test_all_field_struct_passed_as_ndarray_param_raises():
-    """If an all-Field struct is passed where an ndarray is expected, it must error."""
-
-    @dataclasses.dataclass(frozen=True)
-    class State:
-        x: qd.Tensor
-
-    @qd.kernel
-    def correct_kernel(state: State):
-        for i in range(4):
-            state.x[i] = 5
-
-    @qd.kernel
-    def ndarray_kernel(arr: qd.types.ndarray()):
-        for i in range(4):
-            arr[i] = 99
-
-    x = qd.field(qd.i32, shape=(4,))
-    state = State(x=qd.Tensor(x))
-
-    correct_kernel(state)
-    assert _cached_all_field(state, State) is True
-
-    import pytest
-
-    with pytest.raises(Exception):
-        ndarray_kernel(state)

@@ -33,41 +33,11 @@ def extract_dotted_name_parts(ast_node: ast.expr) -> list[str] | None:
     return name_parts
 
 
-def create_flat_name(basename: str, child_name: str) -> str:
-    """
-    Appends child_name to basename, separated by __qd_.
-    If basename does not start with __qd_ then prefix the resulting string
-    with __qd_.
-
-    Note that we want to avoid adding prefix __qd_ if already included in `basename`,
-    to avoid duplicating said delimiter.
-
-    We'll use this when expanding py dataclass members, e.g.
-
-    @dataclasses.dataclass
-    def Foo:
-        a: int
-        b: int
-
-    foo = Foo(a=5, b=3)
-
-    When we expand out foo, we'll replace foo with the following names instead:
-    - __qd_foo__qd_a
-    - __qd_foo__qd_b
-
-    We use the __qd_ to ensure that it's easy to ensure no collision with existing user-defined
-    names. We require the user to not create any fields or variables which themselves are prefixed
-    with __qd_, and given this constraint, the names we create will not conflict with user-generated
-    names.
-    """
-    if basename.startswith("__qd_"):
-        return f"{basename}__qd_{child_name}"
-    return f"__qd_{basename}__qd_{child_name}"
+def create_argument_path(parent_path: str, member_name: str) -> str:
+    """Append a member name to an argument path, separated by a dot."""
+    return f"{parent_path}.{member_name}"
 
 
-def create_flat_name_from_parts(name_parts: list[str]) -> str:
-    """Flatten a nonempty list of names; a single name passes through unchanged."""
-    flat_name = "__qd_".join(name_parts)
-    if len(name_parts) > 1 and not name_parts[0].startswith("__qd_"):
-        flat_name = "__qd_" + flat_name
-    return flat_name
+def create_argument_path_from_parts(name_parts: list[str]) -> str:
+    """Join name components into a dotted argument path; a single name passes through unchanged."""
+    return ".".join(name_parts)

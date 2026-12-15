@@ -29,7 +29,7 @@ import dataclasses
 import sys
 import weakref
 from dataclasses import _FIELD, _FIELDS
-from typing import Any, Union
+from typing import Any, Union, cast
 
 import numpy as np
 
@@ -41,13 +41,20 @@ from quadrants._tensor import (
 )
 from quadrants._tensor_wrapper import _TENSOR_WRAPPER_TYPES
 from quadrants._tensor_wrapper import Tensor as _TensorClass
-from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
+from quadrants.lang._final.final_constant_values import (
+    cached_get_final_value_mem_spec_sig,
+)
 from quadrants.lang._final.final_dataclass_fields import (
     final_field_names,
-    subtree_has_final_fields,
 )
-from quadrants.lang._name_utils import create_flat_name
+from quadrants.lang._name_utils import create_argument_path
 from quadrants.lang._ndarray import Ndarray
+from quadrants.lang._runtime_typing.types import (
+    DeferredMemberType,
+    FinalValueMemorySpecializationSignatureCache,
+    RuntimeDataclassMemorySpecializationSignature,
+    RuntimeDataclassSchema,
+)
 from quadrants.lang.any_array import AnyArray
 from quadrants.lang.buffer_view import BufferView as BufferViewInstance
 from quadrants.lang.exception import QuadrantsRuntimeTypeError
@@ -77,15 +84,6 @@ AnnotationType = Union[
     sparse_matrix_builder,
     Any,
 ]
-
-
-def annotation_has_final_subtree(annotation: Any) -> bool:
-    """True iff ``annotation`` is a dataclass type whose transitive subtree declares a ``Final`` field. The ``_FIELDS``
-    probe is needed because ``subtree_has_final_fields`` would raise on the non-dataclass annotation shapes a kernel arg
-    can carry. ``KernelSpecializationMapper.build_kernel_mem_spec_sig`` uses it to disable its instance-keyed cache for
-    a Final-bearing mapper.
-    """
-    return getattr(annotation, _FIELDS, None) is not None and subtree_has_final_fields(annotation)
 
 
 _ExprCxx = _qd_core.ExprCxx
@@ -178,17 +176,17 @@ def _struct_nd_paths_for(arg: Any) -> list[tuple]:
 
 
 def chain_has_mutable_container(args, template_arg_idx, attr_chain) -> bool:
-    """Return True if any container along ``attr_chain`` from ``args[template_arg_idx]`` down to (but excluding) the
+    """Return True if any container along `attr_chain` from `args[template_arg_idx]` down to (but excluding) the
     leaf ndarray attribute is mutable in a way that lets it rebind its child attribute. Such a parent makes
-    ``id(args[template_arg_idx])`` alone insufficient to uniquely identify the leaf, so the leaf id must be folded
-    into the launch-context cache key.
+    `id(args[template_arg_idx])` alone insufficient to uniquely identify the leaf, so the leaf id must be folded
+    into the launch-context cache mem_spec_sig.
 
     A container is "mutable" here iff:
-    - its type has ``__hash__ is None`` (Python sets this for non-frozen ``@dataclass(eq=True)`` types), or
-    - it is a ``@qd.data_oriented`` instance (these inherit ``object.__hash__`` so the ``__hash__ is None`` check
+    - its type has `__hash__ is None` (Python sets this for non-frozen `@dataclass(eq=True)` types), or
+    - it is a `@qd.data_oriented` instance (these inherit `object.__hash__` so the `__hash__ is None` check
       misses them; they support normal attribute assignment).
 
-    Walks all parents from the root down to ``attr_chain[:-1]`` — the final entry is the leaf itself, whose own
+    Walks all parents from the root down to `attr_chain[:-1]`. The final entry is the leaf itself, whose own
     mutability does not affect rebinding by its parent. Returns on the first mutable parent.
     """
     cur = args[template_arg_idx]
@@ -226,7 +224,10 @@ def _collect_struct_nd_descriptors(arg: Any, out: list) -> None:
 
 
 def _build_argument_mem_spec_sig(
-    raise_on_templated_floats: bool, arg: Any, annotation: AnnotationType, arg_name: str
+    arg: Any,
+    annotation: AnnotationType,
+    arg_name: str,
+    final_value_mem_spec_sig_by_value_id: FinalValueMemorySpecializationSignatureCache | None = None,
 ) -> Any:
     # ``qd.Tensor`` wrappers passed as struct fields. Top-level kernel-arg unwrap in ``Kernel.__call__`` covers direct
     # args, but the dataclass-field recursion at the bottom of this function walks struct attributes via raw
@@ -244,6 +245,8 @@ def _build_argument_mem_spec_sig(
     ):  # pyright: ignore[reportOptionalMemberAccess]
         arg = arg._unwrap()
     annotation_type = type(annotation)
+    if annotation_type is DeferredMemberType:
+        return annotation
     # qd.Tensor: value-dispatch. Ndarray-shaped values flow through the ndarray feature path; everything else falls
     # through to the template path (Field, SNode, primitives). Both branches are salted with a marker so cache keys
     # disambiguate. The annotation is the wrapper *class* (``qd.Tensor``); ``arg`` is always a bare impl by the time
@@ -255,7 +258,6 @@ def _build_argument_mem_spec_sig(
         if issubclass(arg_type, (Ndarray, AnyArray)) or _is_external_array(arg):
             return (_TENSOR_T_NDARRAY_MARKER,) + tuple(
                 _build_argument_mem_spec_sig(
-                    raise_on_templated_floats,
                     arg,
                     _TENSOR_T_NDARRAY_ANNOTATION,
                     arg_name,
@@ -265,9 +267,7 @@ def _build_argument_mem_spec_sig(
         # so its cache entry is distinct from the ndarray branch above.
         annotation = template
         annotation_type = type(template)
-        return (_TENSOR_T_FIELD_MARKER,) + (
-            _build_argument_mem_spec_sig(raise_on_templated_floats, arg, template, arg_name),
-        )
+        return (_TENSOR_T_FIELD_MARKER,) + (_build_argument_mem_spec_sig(arg, template, arg_name),)
     arg_type = type(arg)
     if annotation is template or annotation_type is template:
         if arg_type is SNode:
@@ -277,9 +277,7 @@ def _build_argument_mem_spec_sig(
         if arg_type is _ExprCxx:
             return arg.get_underlying_ptr_address()
         if issubclass(arg_type, tuple):  # Handle all tuple-based containers, incl. NamedTuple
-            return tuple(
-                [_build_argument_mem_spec_sig(raise_on_templated_floats, item, annotation, arg_name) for item in arg]
-            )
+            return tuple([_build_argument_mem_spec_sig(item, annotation, arg_name) for item in arg])
         if issubclass(arg_type, Ndarray):
             raise QuadrantsRuntimeTypeError(
                 "Ndarray shouldn't be passed in via `qd.template()`, please annotate your kernel using `qd.types.ndarray(...)` instead"
@@ -313,8 +311,6 @@ def _build_argument_mem_spec_sig(
             return weakref.ref(arg)
 
         # Return value directly for other types, i.e. primitive types and all qd.Field-derived classes
-        if raise_on_templated_floats and arg_type is float:
-            raise ValueError("Floats not allowed as templated types.")
         return arg
     if annotation_type is buffer_view_type.BufferViewType:
         if not isinstance(arg, BufferViewInstance):
@@ -400,30 +396,18 @@ def _build_argument_mem_spec_sig(
     # Inlining `dataclasses.is_dataclass` and `dataclasess.fields`, which are very slow due to extra runtime checks
     dataclass_fields = getattr(annotation, _FIELDS, None)
     if dataclass_fields is not None:
-        # Some dataclasses may be declared as "frozen", which means that changing pointers of fields is not allowed.
-        # This property is sufficient to guarantee that its quadrants "mem_spec_sig" will never change and therefore can
-        # be stored as a static attribute, much like its hash which is computed once and for all during instantiation.
-        # Instead of strictly requiring being frozen, we only require the dataclass to be hashable. Any frozen dataclass
-        # is hashable, but a user can enforce a dataclass to be consider frozen for a user perspective without being
-        # truly frozen by specifying 'unsafe_hash=True'. If a user is doing this on purpose, it makes sense to honor it.
-        is_frozen = annotation.__hash__ is not None
-        # Serve the ``_qd_mem_spec_sig`` cache only in the default (non-strict) mode: the cached mem_spec_sig is
-        # setting-independent, but the ``Final[float]`` guard below is not, and an early return would also skip the
-        # recursion that runs it on nested frozen dataclasses. A Final-bearing subtree is never served either - the
-        # write below refuses to store one, so this read falls through and re-runs validation each launch.
-        #
-        # Keyed by ``id(annotation)`` so a subclass extracted against different ancestor annotations caches a separate
+        is_runtime_schema = hasattr(annotation, "_qd_underlying_dataclass")
+        # Keyed by `id(annotation)` so a subclass extracted against different ancestor annotations caches a separate
         # mem_spec_sig per view; the stored annotation is identity-checked on read, so a metaclass-equal ancestor or a
-        # recycled ``id`` cannot return the wrong mem_spec_sig.
-        if is_frozen and not raise_on_templated_floats:
-            try:
-                # Instance-level (not class-level): instances of one class may differ in memory layout. The reserved
-                # ``_qd_`` prefix avoids collision with a user field named ``_key``. Absent under ``slots=True``.
-                cached_mem_spec_sig_entry = arg._qd_mem_spec_sig.get(id(annotation))
-            except AttributeError:
-                cached_mem_spec_sig_entry = None
-            if cached_mem_spec_sig_entry is not None and cached_mem_spec_sig_entry[0] is annotation:
-                return cached_mem_spec_sig_entry[1]
+        # recycled `id` cannot return the wrong mem_spec_sig.
+        try:
+            # Instance-level (not class-level): instances of one class may differ in memory layout. The reserved
+            # ``_qd_`` prefix avoids collision with a user field named ``_key``. Absent under ``slots=True``.
+            cached_mem_spec_sig_entry = arg._qd_mem_spec_sig.get(id(annotation))
+        except AttributeError:
+            cached_mem_spec_sig_entry = None
+        if cached_mem_spec_sig_entry is not None and cached_mem_spec_sig_entry[0] is annotation:
+            return cached_mem_spec_sig_entry[1]
         # ``Final[T]`` fields drive the mem_spec_sig by *value*; other fields keep the recursive
         # ``_build_argument_mem_spec_sig``. PERF: with no Final fields (the common case) we take the original
         # comprehension verbatim.
@@ -435,26 +419,17 @@ def _build_argument_mem_spec_sig(
                     continue
                 field_value = getattr(arg, field.name)
                 if field.name in final_names:
-                    # A floating-point Final value drives specialisation, so honour ``raise_on_templated_floats`` like a
-                    # ``qd.template()`` float. The ``isinstance`` runs only in strict mode; ``bool`` is not a ``float``.
-                    if raise_on_templated_floats and (
-                        type(field_value) is float or isinstance(field_value, (float, np.floating))
-                    ):
-                        raise ValueError(
-                            f"Floats not allowed as templated types: {annotation.__name__}.{field.name} is "
-                            f"``Final[float]``, so its value is baked into the compiled kernel and each distinct "
-                            f"value compiles a separate kernel. Drop the ``Final`` to make it an ordinary runtime "
-                            f"field, or unset ``raise_on_templated_floats``."
-                        )
-                    # ``live=True``: in-process mem_spec_sig, so a subclass/enum is keyed by class identity.
-                    member_mem_spec_sigs.append(get_final_value_spec_sig(field_value, live=True))
+                    # Memory signatures distinguish enum classes by object identity.
+                    member_mem_spec_sigs.append(
+                        cached_get_final_value_mem_spec_sig(field_value, final_value_mem_spec_sig_by_value_id)
+                    )
                 else:
                     member_mem_spec_sigs.append(
                         _build_argument_mem_spec_sig(
-                            raise_on_templated_floats,
                             field_value,
                             field.type,
-                            create_flat_name(arg_name, field.name),
+                            create_argument_path(arg_name, field.name),
+                            final_value_mem_spec_sig_by_value_id,
                         )
                     )
             mem_spec_sig = tuple(member_mem_spec_sigs)
@@ -462,32 +437,33 @@ def _build_argument_mem_spec_sig(
             mem_spec_sig = tuple(
                 [
                     _build_argument_mem_spec_sig(
-                        raise_on_templated_floats,
                         getattr(arg, field.name),
                         field.type,
-                        create_flat_name(arg_name, field.name),
+                        create_argument_path(arg_name, field.name),
+                        final_value_mem_spec_sig_by_value_id,
                     )
                     for field in dataclass_fields.values()
                     if field._field_type is _FIELD
                 ]
             )
-        # Store the cache only for a ``Final``-free subtree; a Final-bearing one must revalidate every launch, so we
-        # never store one (making the read above fall through).
-        if is_frozen and not subtree_has_final_fields(annotation):
+        if is_runtime_schema:
+            mem_spec_sig = RuntimeDataclassMemorySpecializationSignature(
+                mem_spec_sig, cast(type[RuntimeDataclassSchema], annotation)
+            )
+        try:
+            mem_spec_sig_by_annotation_id = arg._qd_mem_spec_sig
+        except AttributeError:
+            mem_spec_sig_by_annotation_id = None
+        if mem_spec_sig_by_annotation_id is None:
             try:
-                mem_spec_sig_by_annotation_id = arg._qd_mem_spec_sig
+                # FIXME: Do not modify arg. Do not use setattr.
+                object.__setattr__(arg, "_qd_mem_spec_sig", {id(annotation): (annotation, mem_spec_sig)})
             except AttributeError:
-                mem_spec_sig_by_annotation_id = None
-            if mem_spec_sig_by_annotation_id is None:
-                try:
-                    # FIXME: Do not modify arg. Do not use setattr.
-                    object.__setattr__(arg, "_qd_mem_spec_sig", {id(annotation): (annotation, mem_spec_sig)})
-                except AttributeError:
-                    # Impossible to store _qd_mem_spec_sig at instance-level if 'slots=True'. It is recomputed each
-                    # time.
-                    pass
-            else:
-                mem_spec_sig_by_annotation_id[id(annotation)] = (annotation, mem_spec_sig)
+                # Impossible to store _qd_mem_spec_sig at instance-level if 'slots=True'. It is recomputed each
+                # time.
+                pass
+        else:
+            mem_spec_sig_by_annotation_id[id(annotation)] = (annotation, mem_spec_sig)
         return mem_spec_sig
     if annotation_type is sparse_matrix_builder:
         return arg.dtype

@@ -23,7 +23,7 @@ def test_baseline_typed_dataclass_kernel_arg_calls_qd_func():
     """Baseline: typed-dataclass kernel arg + qd.func taking same dataclass type - works."""
     N = 4
 
-    @dataclasses.dataclass
+    @dataclasses.dataclass(frozen=True)
     class State:
         x: qd.types.NDArray[qd.i32, 1]
         y: qd.types.NDArray[qd.i32, 1]
@@ -53,7 +53,7 @@ def test_data_oriented_method_calls_qd_func_with_dataclass_member():
     """data_oriented holds a dataclass; self-kernel calls a @qd.func taking that dataclass."""
     N = 4
 
-    @dataclasses.dataclass
+    @dataclasses.dataclass(frozen=True)
     class State:
         x: qd.types.NDArray[qd.i32, 1]
         y: qd.types.NDArray[qd.i32, 1]
@@ -85,7 +85,7 @@ def test_data_oriented_method_calls_qd_func_with_keyword_dataclass_member():
     """Same as above but the qd.func arg is passed by keyword (Genesis pattern)."""
     N = 4
 
-    @dataclasses.dataclass
+    @dataclasses.dataclass(frozen=True)
     class State:
         x: qd.types.NDArray[qd.i32, 1]
 
@@ -113,7 +113,7 @@ def test_data_oriented_stable_members_method_calls_qd_func_with_dataclass_member
     """Same as above but with stable_members=True (the FPS-relevant case)."""
     N = 4
 
-    @dataclasses.dataclass
+    @dataclasses.dataclass(frozen=True)
     class State:
         x: qd.types.NDArray[qd.i32, 1]
 
@@ -141,11 +141,11 @@ def test_data_oriented_method_calls_qd_func_with_two_dataclass_members():
     """Two dataclass members, qd.func takes both - Genesis-shaped scenario."""
     N = 4
 
-    @dataclasses.dataclass
+    @dataclasses.dataclass(frozen=True)
     class StateA:
         a: qd.types.NDArray[qd.i32, 1]
 
-    @dataclasses.dataclass
+    @dataclasses.dataclass(frozen=True)
     class StateB:
         b: qd.types.NDArray[qd.i32, 1]
 
@@ -180,11 +180,11 @@ def test_data_oriented_method_calls_qd_func_with_nested_dataclass_member():
     nested dataclass into flat leaves on both sides."""
     N = 4
 
-    @dataclasses.dataclass
+    @dataclasses.dataclass(frozen=True)
     class Inner:
         x: qd.types.NDArray[qd.i32, 1]
 
-    @dataclasses.dataclass
+    @dataclasses.dataclass(frozen=True)
     class Outer:
         inner: Inner
 
@@ -212,11 +212,11 @@ def test_data_oriented_method_calls_qd_func_with_nested_dataclass_kwarg():
     """Same as above but the dataclass arg is passed by keyword."""
     N = 4
 
-    @dataclasses.dataclass
+    @dataclasses.dataclass(frozen=True)
     class Inner:
         x: qd.types.NDArray[qd.i32, 1]
 
-    @dataclasses.dataclass
+    @dataclasses.dataclass(frozen=True)
     class Outer:
         inner: Inner
 
@@ -249,7 +249,7 @@ def test_data_oriented_method_qd_func_chain_with_dataclass_member():
     body) uses self.X. The two inner call sites use the typed-arg path that already worked."""
     N = 4
 
-    @dataclasses.dataclass
+    @dataclasses.dataclass(frozen=True)
     class State:
         x: qd.types.NDArray[qd.i32, 1]
 
@@ -282,11 +282,11 @@ def test_data_oriented_method_qd_func_chain_with_nested_dataclass_member():
     self-method via self.outer."""
     N = 4
 
-    @dataclasses.dataclass
+    @dataclasses.dataclass(frozen=True)
     class Inner:
         x: qd.types.NDArray[qd.i32, 1]
 
-    @dataclasses.dataclass
+    @dataclasses.dataclass(frozen=True)
     class Outer:
         inner: Inner
 
@@ -324,7 +324,7 @@ def test_data_oriented_bound_qd_func_method_called_positionally_with_dataclass_m
     """
     N = 4
 
-    @dataclasses.dataclass
+    @dataclasses.dataclass(frozen=True)
     class State:
         x: qd.types.NDArray[qd.i32, 1]
         y: qd.types.NDArray[qd.i32, 1]
@@ -356,11 +356,11 @@ def test_data_oriented_bound_qd_func_method_called_positionally_with_two_datacla
     """Bound @qd.func method taking two dataclass args positionally, both passed as `self.<attr>`."""
     N = 4
 
-    @dataclasses.dataclass
+    @dataclasses.dataclass(frozen=True)
     class State:
         x: qd.types.NDArray[qd.i32, 1]
 
-    @dataclasses.dataclass
+    @dataclasses.dataclass(frozen=True)
     class Config:
         scale: qd.types.NDArray[qd.i32, 1]
 

@@ -16,8 +16,14 @@ import numpy as np
 from quadrants._lib import core as _qd_core
 from quadrants.lang import exception, expr, impl, matrix, mesh
 from quadrants.lang import ops as qd_ops
-from quadrants.lang._name_utils import create_flat_name
+from quadrants.lang._frozen_data_oriented_attributes import (
+    freeze_data_oriented_attribute,
+)
 from quadrants.lang._ndrange import _Ndrange
+from quadrants.lang._runtime_typing.dataclass_in_data_oriented import (
+    reject_dataclass_member_if_not_discovered,
+)
+from quadrants.lang._runtime_typing.types import DeferredMemberType
 from quadrants.lang._unpacked import _UnpackedVectorRef
 from quadrants.lang.ast.ast_transformer_utils import (
     Builder,
@@ -50,7 +56,7 @@ from quadrants.lang.field import Field
 from quadrants.lang.matrix import Matrix, MatrixType
 from quadrants.lang.snode import append, deactivate, length
 from quadrants.lang.struct import Struct, StructType
-from quadrants.lang.util import is_data_oriented
+from quadrants.lang.util import is_data_oriented, is_dataclass_instance
 from quadrants.lang.util import (
     is_from_quadrants_module as _is_from_quadrants_module,
 )
@@ -97,33 +103,21 @@ def boundary_type_cast_warning(expression: Expr) -> None:
 class ASTTransformer(Builder):
     @staticmethod
     def build_Name(ctx: FuncCompilePassContext, node: ast.Name):
-        pruning = ctx.kernel_compile_context.pruning
-        if not pruning.enforcing and not ctx.expanding_dataclass_call_parameters and node.id.startswith("__qd_"):
-            ctx.kernel_compile_context.pruning.mark_used(ctx.func.func_id, node.id)
-        # Seed the chain annotation that ``build_Attribute`` extends and records in pruning. Only non-flattened
-        # parameters need it - a data_oriented kernel arg (``self``), or a ``qd.template()`` func param; dataclass args
-        # arrive here already flattened and are handled by ``mark_used`` above.
-        if not node.id.startswith("__qd_") and (node.id in ctx.kernel_args or node.id in ctx.fn_param_names):
-            node._qd_arg_chain = node.id  # type: ignore[attr-defined]
+        # Seed the argument path that `build_Attribute` extends and records in pruning.
+        if node.id in ctx.kernel_args or node.id in ctx.fn_param_names:
+            node._qd_arg_path = node.id  # type: ignore[attr-defined]
         else:
-            node._qd_arg_chain = None  # type: ignore[attr-defined]
+            node._qd_arg_path = None  # type: ignore[attr-defined]
         node.violates_pure, node.ptr, node.violates_pure_reason = ctx.get_var_by_name(node.id)
-        # Dataclass fields can arrive as flattened names instead of attribute accesses.
-        if (
-            # Check after discovery has determined which members are used.
-            pruning.enforcing
-            # Restrict this check to known dataclass members, not ordinary variables.
-            and node.id in ctx.struct_locals
-            # Reject a data-oriented object stored in the member.
-            and is_data_oriented(node.ptr)
-        ):
-            raise exception.QuadrantsRuntimeTypeError(
-                "Data-oriented objects inside Python dataclass fields are unsupported. "
-                "Store the dataclass on the data-oriented object instead."
-            )
-        # Flattened struct fields (``__qd_foo__qd_bar``) injected by ``populate_global_vars_from_dataclass`` are raw
-        # ``Ndarray`` instances.  ``build_Attribute`` already promotes these via ``_promote_ndarray_if_declared`` but
-        # the flattened-name path bypasses ``build_Attribute`` entirely, so we must promote here too.
+        if ctx.data_oriented_arg_path_by_id is not None and is_data_oriented(node.ptr):
+            # Store a known argument path, or recover it by object identity when this name is a local alias.
+            # For non-captured aliases such as `local = sim.config`, the right-hand side is processed first,
+            # recording `sim.config` before any subsequent use of `local` needs to recover that path.
+            if node._qd_arg_path is not None:  # type: ignore[attr-defined]
+                ctx.data_oriented_arg_path_by_id[id(node.ptr)] = (node.ptr, node._qd_arg_path)  # type: ignore[attr-defined]
+            elif (entry := ctx.data_oriented_arg_path_by_id.get(id(node.ptr))) is not None:
+                node._qd_arg_path = entry[1]  # type: ignore[attr-defined]
+        ctx.validate_dataclass_is_kernel_argument(node.ptr)
         node.ptr = ASTTransformer._promote_ndarray_if_declared(ctx, node.ptr)
         if isinstance(node, (ast.stmt, ast.expr)) and isinstance(node.ptr, Expr):
             node.ptr.dbg_info = _qd_core.DebugInfo(ctx.memoized_get_formatted_location_with_source_context(node))
@@ -374,6 +368,7 @@ class ASTTransformer(Builder):
             if len(node.slice.ptr) == len(layout):
                 node.slice.ptr = [node.slice.ptr[axis] for axis in layout]
         node.ptr = impl.subscript(ctx.ast_builder, node.value.ptr, *node.slice.ptr)
+        ctx.validate_dataclass_is_kernel_argument(node.ptr)
         node.violates_pure = node.value.violates_pure
         if node.violates_pure:
             node.violates_pure_reason = node.value.violates_pure_reason
@@ -539,7 +534,13 @@ class ASTTransformer(Builder):
 
     @staticmethod
     def build_Call(ctx: FuncCompilePassContext, node: ast.Call) -> Any | None:
-        return CallTransformer.build_Call(ctx, node, build_stmt, build_stmts)
+        return_value = CallTransformer.build_Call(ctx, node, build_stmt, build_stmts)
+        if is_dataclass_instance(return_value) or is_data_oriented(return_value):
+            raise exception.QuadrantsRuntimeTypeError(
+                "Calls returning Python dataclass or data-oriented instances are unsupported inside kernels. "
+                "Create these objects in Python and pass them as kernel arguments or through stored attributes."
+            )
+        return return_value
 
     @staticmethod
     def build_FunctionDef(ctx: FuncCompilePassContext, node: ast.FunctionDef) -> None:
@@ -769,19 +770,18 @@ class ASTTransformer(Builder):
         if ASTTransformer.build_attribute_if_is_dynamic_snode_method(ctx, node):
             return node.ptr
 
-        # Extend the chain annotation seeded by ``build_Name`` (``self`` -> ``__qd_self__qd_x`` -> ...) and record it.
-        # Not via ``mark_used``: ``used_vars_by_func_id`` becomes ``struct_locals`` on the enforcing pass, where
-        # ``FlattenAttributeNameTransformer`` would rewrite ``self.x`` to a ``Name('__qd_self__qd_x')`` that no scope
-        # defines. ``Pruning.fold_kernel_arg_chain_paths`` merges the two sets once both passes are done.
-        parent_chain = getattr(node.value, "_qd_arg_chain", None)
-        if parent_chain is not None:
-            flat = create_flat_name(parent_chain, node.attr)
-            node._qd_arg_chain = flat  # type: ignore[attr-defined]
+        # Extend the argument-path annotation seeded by `build_Name` (`self` -> `self.x` -> ...) and record it.
+        # `Pruning.fold_arg_paths` merges these paths into the kernel's used set once both passes are done.
+        parent_path = getattr(node.value, "_qd_arg_path", None)
+        if parent_path is not None:
+            arg_path = f"{parent_path}.{node.attr}"
+            node._qd_arg_path = arg_path  # type: ignore[attr-defined]
             pruning = ctx.kernel_compile_context.pruning
             if not pruning.enforcing and not ctx.expanding_dataclass_call_parameters:
-                pruning.mark_kernel_arg_chain_used(ctx.func.func_id, flat)
+                pruning.mark_arg_path_used(ctx.func.func_id, arg_path)
         else:
-            node._qd_arg_chain = None  # type: ignore[attr-defined]
+            node._qd_arg_path = None  # type: ignore[attr-defined]
+
         if isinstance(node.value.ptr, Expr) and not hasattr(node.value.ptr, node.attr):
             if node.attr in Matrix._swizzle_to_keygroup:
                 keygroup = Matrix._swizzle_to_keygroup[node.attr]
@@ -814,6 +814,13 @@ class ASTTransformer(Builder):
                 node.ptr = getattr(tensor_ops, node.attr)
                 setattr(node, "caller", node.value.ptr)
         elif dataclasses.is_dataclass(node.value.ptr):
+            schema_entry = ctx.kernel_compile_context.current_pass.runtime_schema_by_id.get(id(node.value.ptr))
+            assert schema_entry is not None
+            schema, path = schema_entry
+            field = schema.__dataclass_fields__.get(node.attr)
+            if field is not None and isinstance(field.type, DeferredMemberType):
+                field.type.bind(f"{path}.{node.attr}").raise_invalid_member_exception()
+
             if is_data_oriented(node.value.ptr):
                 raise exception.QuadrantsRuntimeTypeError(
                     "A class cannot be both a Python dataclass and data-oriented."
@@ -828,6 +835,12 @@ class ASTTransformer(Builder):
             if lifted is not None:
                 return node.ptr
 
+            reject_dataclass_member_if_not_discovered(
+                node.value.ptr,
+                node.attr,
+                node.ptr,
+                ctx.kernel_compile_context.current_pass.discovered_outer_dataclass_parent_id_attribute_name_pair_set,
+            )
             from quadrants._tensor_wrapper import (  # pylint: disable=C0415
                 Tensor as _TensorClass,
             )
@@ -851,6 +864,14 @@ class ASTTransformer(Builder):
                 node.ptr = lifted
                 return node.ptr
             node.ptr = getattr(node.value.ptr, node.attr)
+            if ctx.kernel_compile_context.pruning.enforcing and is_data_oriented(node.value.ptr):
+                freeze_data_oriented_attribute(node.value.ptr, node.attr)
+            reject_dataclass_member_if_not_discovered(
+                node.value.ptr,
+                node.attr,
+                node.ptr,
+                ctx.kernel_compile_context.current_pass.discovered_outer_dataclass_parent_id_attribute_name_pair_set,
+            )
             # ``qd.Tensor`` wrappers reached via attribute access on a ``@qd.data_oriented`` struct field at AST-build
             # time. The IR layer downstream (``build_Subscript`` -> ``impl.subscript``) only knows about ``Ndarray`` /
             # ``Field`` / ``Expr``; the wrapper is host-side. Unwrap here so ``state.a[i, j]`` inside a kernel body
@@ -884,6 +905,9 @@ class ASTTransformer(Builder):
                             warnings.warn(message)
                         else:
                             raise exception.QuadrantsCompilationError(message)
+        if is_data_oriented(node.ptr) and node._qd_arg_path is not None:  # type: ignore[attr-defined]
+            ctx.data_oriented_arg_path_by_id[id(node.ptr)] = (node.ptr, node._qd_arg_path)  # type: ignore[attr-defined]
+        ctx.validate_dataclass_is_kernel_argument(node.ptr)
         return node.ptr
 
     @staticmethod
@@ -1006,10 +1030,11 @@ class ASTTransformer(Builder):
         operands = [node.left.ptr] + [comparator.ptr for comparator in node.comparators]
         operand_nodes = (node.left, *node.comparators)
         val = True
+        # node.ops contains one operator for x < 10, two for 0 < x <= 10, and more for longer comparison chains.
         for i, node_op in enumerate(node.ops):
             if not ctx.is_in_static_scope() and isinstance(node_op, (ast.Is, ast.IsNot)):
                 name = "is" if isinstance(node_op, ast.Is) else "is not"
-                raise QuadrantsSyntaxError(f'Operator "{name}" in Quadrants scope is not supported.')
+                raise QuadrantsSyntaxError(f'Operator "{name}" in non-static scope is not supported.')
             l = operands[i]
             r = operands[i + 1]
             op = ops.get(type(node_op))
@@ -1029,10 +1054,20 @@ class ASTTransformer(Builder):
                     template_node = r_node
                     template_side = "right"
                 else:
-                    template_node = None
-                    template_side = None
-                template_arg_names = {ctx.func._declared_arg_metas[index].name for index in ctx.template_slot_locations}
-                if (
+                    raise QuadrantsSyntaxError(
+                        f'Operator "{name}" inside `qd.static` requires comparison against literal `None`.'
+                    )
+
+                template_arg_names = {
+                    ctx.func._declared_arg_metas[index].name for index in ctx.runtime_template_slot_locations
+                }
+                is_dataclass_member = isinstance(template_node, ast.Attribute) and is_dataclass_instance(
+                    template_node.value.ptr
+                )
+                if is_dataclass_member:
+                    assert id(template_node.value.ptr) in ctx.kernel_compile_context.current_pass.runtime_schema_by_id
+
+                if not is_dataclass_member and (
                     not ctx.is_kernel
                     or not isinstance(template_node, ast.Name)
                     or template_node.id.startswith("__qd_")
@@ -1041,11 +1076,14 @@ class ASTTransformer(Builder):
                     or template_node.id not in ctx.template_vars
                 ):
                     raise QuadrantsSyntaxError(
-                        f'Operator "{name}" inside `qd.static` compares a direct kernel argument against `None`. '
-                        "The argument must be annotated `qd.Tensor | None`, `qd.types.Template | None`, "
-                        "or `qd.types.NDArray[...] | None`."
+                        f'Operator "{name}" inside `qd.static` requires a dataclass member or a direct kernel argument '
+                        "compared against `None`. Direct arguments must be annotated `qd.Tensor | None`, "
+                        "`qd.types.Template | None`, or `qd.types.NDArray[...] | None`."
                     )
-                if template_side == "left":
+                if is_dataclass_member:
+                    # The results in l and r are already ready to compare.
+                    pass
+                elif template_side == "left":
                     l = ctx.template_vars[template_node.id]
                 else:
                     r = ctx.template_vars[template_node.id]
