@@ -104,6 +104,13 @@ def boundary_type_cast_warning(expression: Expr) -> None:
 
 class ASTTransformer(Builder):
     @staticmethod
+    def _reject_captured_tuple(value: Any, is_captured: bool) -> None:
+        if isinstance(value, QdTuple) and is_captured:
+            raise QuadrantsSyntaxError(
+                "Captured qd.Tuple values are unsupported. Pass the tuple as a kernel argument instead."
+            )
+
+    @staticmethod
     def build_Name(ctx: FuncCompilePassContext, node: ast.Name):
         # Seed the argument path that `build_Attribute` extends and records in pruning.
         if node.id in ctx.kernel_args or node.id in ctx.fn_param_names:
@@ -111,6 +118,7 @@ class ASTTransformer(Builder):
         else:
             node._qd_arg_path = None  # type: ignore[attr-defined]
         node.violates_pure, node.ptr, node.violates_pure_reason = ctx.get_var_by_name(node.id)
+        ASTTransformer._reject_captured_tuple(node.ptr, node.violates_pure)
         if ctx.data_oriented_arg_path_by_id is not None and is_data_oriented(node.ptr):
             # Store a known argument path, or recover it by object identity when this name is a local alias.
             # For non-captured aliases such as `local = sim.config`, the right-hand side is processed first,
@@ -375,6 +383,7 @@ class ASTTransformer(Builder):
             if len(node.slice.ptr) == len(layout):
                 node.slice.ptr = [node.slice.ptr[axis] for axis in layout]
         node.ptr = impl.subscript(ctx.ast_builder, node.value.ptr, *node.slice.ptr)
+        ASTTransformer._reject_captured_tuple(node.ptr, node.value.violates_pure)
         ctx.validate_dataclass_is_kernel_argument(node.ptr)
         node.violates_pure = node.value.violates_pure
         if node.violates_pure:
@@ -859,6 +868,7 @@ class ASTTransformer(Builder):
                 node.ptr = lifted
                 return node.ptr
             node.ptr = getattr(node.value.ptr, node.attr)
+            ASTTransformer._reject_captured_tuple(node.ptr, node.value.violates_pure)
             if isinstance(node.ptr, QdTuple) and is_data_oriented(node.value.ptr):
                 raise exception.QuadrantsRuntimeTypeError(
                     f"Cannot read qd.Tuple member {node.attr!r} through a data-oriented object inside a kernel. "

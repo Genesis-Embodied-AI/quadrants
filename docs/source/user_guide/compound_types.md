@@ -447,7 +447,7 @@ Unlike the other two compound types, `@qd.dataclass` is a real kernel-side type 
 
 ## qd.Tuple
 
-Use `qd.Tuple(a, b, ...)` to group values into one kernel argument. Each positional argument is one element. Quadrants infers the element types from the supplied values, regardless of the parameter annotation.
+Pass `qd.Tuple(a, b, ...)` as a kernel argument to group values. Each positional argument is one element. Quadrants infers the element types from the supplied values, regardless of the parameter annotation.
 
 ### Where to use or store qd.Tuple
 

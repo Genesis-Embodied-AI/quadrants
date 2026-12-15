@@ -199,3 +199,26 @@ def test_tuple_stored_on_data_oriented_requires_direct_argument() -> None:
     assert read_direct(state.values) == 7
     with pytest.raises(qd.QuadrantsRuntimeTypeError, match="Pass the qd.Tuple directly"):
         state.read()
+
+
+@pytest.mark.parametrize("location", ["name", "attribute", "item"])
+@test_utils.test(arch=qd.cpu)
+def test_tuple_capture_is_rejected(location: str) -> None:
+    """Check that kernels reject tuples captured directly or through a Python attribute or collection."""
+    from types import SimpleNamespace
+
+    values = qd.Tuple(3, 4)
+    holder = SimpleNamespace(values=values)
+    collection = [values]
+
+    @qd.kernel
+    def read() -> qd.i32:
+        if qd.static(location == "name"):
+            return values[0]
+        elif qd.static(location == "attribute"):
+            return holder.values[0]
+        else:
+            return collection[0][0]
+
+    with pytest.raises(qd.QuadrantsSyntaxError, match="Captured qd.Tuple"):
+        read()
