@@ -28,6 +28,19 @@ Without `qd.static`, the condition would be evaluated at runtime for every threa
 
 `is None` and `is not None` are supported inside `qd.static()` for direct `qd.Template` and `qd.Tensor` kernel arguments, and for optional [`qd.types.NDArray`](tensor_types.md) arguments declared `qd.types.NDArray[...] | None`. Passing `None` specializes away any branch guarded with `if qd.static(some_nullable_param is not None):`. Other identity comparisons and runtime operands remain unsupported.
 
+### Static conditional expressions
+
+`qd.static()` also works in inline conditional expressions (`a if qd.static(cond) else b`). As with `if qd.static(cond):` statements, only the selected branch is compiled, so the unselected branch can reference attributes or shapes that are only valid when `cond` holds:
+
+```python
+@qd.kernel
+def get_cols(x: qd.Template, out: qd.Template) -> None:
+    cols = x.shape[1] if qd.static(len(x.shape) == 2) else 1
+    out[0] = cols
+```
+
+In contrast, a runtime conditional expression (`a if cond else b`) compiles both branches and selects between them at runtime, so both expressions must be valid regardless of `cond`.
+
 ## Loop unrolling
 
 ```python
