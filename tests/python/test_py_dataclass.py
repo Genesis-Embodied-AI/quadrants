@@ -2563,9 +2563,9 @@ def test_pruning_reuse_func_same_kernel_diff_call() -> None:
     assert sorted(
         list(k1_primal._used_py_dataclass_parameters_by_key_enforcing[k1_primal._current_launch.compiled_kernel_key])
     ) == [
-        "struct_k1",
-        "struct_k1._f1_no_flag",
-        "struct_k1._k1",
+        ("struct_k1",),
+        ("struct_k1", "_f1_no_flag"),
+        ("struct_k1", "_k1"),
     ]
 
     my_struct = make_struct()
@@ -2579,9 +2579,9 @@ def test_pruning_reuse_func_same_kernel_diff_call() -> None:
     assert sorted(
         list(k1_primal._used_py_dataclass_parameters_by_key_enforcing[k1_primal._current_launch.compiled_kernel_key])
     ) == [
-        "struct_k1",
-        "struct_k1._f1_no_flag",
-        "struct_k1._k1",
+        ("struct_k1",),
+        ("struct_k1", "_f1_no_flag"),
+        ("struct_k1", "_k1"),
     ]
 
     my_struct = make_struct()
@@ -2595,9 +2595,9 @@ def test_pruning_reuse_func_same_kernel_diff_call() -> None:
     assert sorted(
         list(k1_primal._used_py_dataclass_parameters_by_key_enforcing[k1_primal._current_launch.compiled_kernel_key])
     ) == [
-        "struct_k1",
-        "struct_k1._f1_with_flag",
-        "struct_k1._k1",
+        ("struct_k1",),
+        ("struct_k1", "_f1_with_flag"),
+        ("struct_k1", "_k1"),
     ]
 
     my_struct = make_struct()
@@ -2611,9 +2611,9 @@ def test_pruning_reuse_func_same_kernel_diff_call() -> None:
     assert sorted(
         list(k1_primal._used_py_dataclass_parameters_by_key_enforcing[k1_primal._current_launch.compiled_kernel_key])
     ) == [
-        "struct_k1",
-        "struct_k1._f1_no_flag",
-        "struct_k1._k1",
+        ("struct_k1",),
+        ("struct_k1", "_f1_no_flag"),
+        ("struct_k1", "_k1"),
     ]
 
     my_struct = make_struct()
@@ -2627,9 +2627,9 @@ def test_pruning_reuse_func_same_kernel_diff_call() -> None:
     assert sorted(
         list(k1_primal._used_py_dataclass_parameters_by_key_enforcing[k1_primal._current_launch.compiled_kernel_key])
     ) == [
-        "struct_k1",
-        "struct_k1._f1_with_flag",
-        "struct_k1._k1",
+        ("struct_k1",),
+        ("struct_k1", "_f1_with_flag"),
+        ("struct_k1", "_k1"),
     ]
 
 
@@ -3348,8 +3348,8 @@ def test_subclass_extra_field_offline_fastcache_uses_runtime_schema() -> None:
     schema = cached_infer_dataclass_schema(config, "config")
     assert "name" in schema.__dataclass_fields__
     assert build_dataclass_disk_spec_sig((), config, schema) is _FAIL_FASTCACHE
-    used_fields = {create_argument_path("config", "scale")}
-    pruned_repr = build_dataclass_disk_spec_sig((), config, schema, pruning_paths=used_fields, parent_path="config")
+    used_fields = {create_argument_path(("config",), "scale")}
+    pruned_repr = build_dataclass_disk_spec_sig((), config, schema, pruning_paths=used_fields, parent_path=("config",))
     assert pruned_repr == base_repr
     config2 = Sub(scale=2, name=["a"])
     assert (
@@ -3358,7 +3358,7 @@ def test_subclass_extra_field_offline_fastcache_uses_runtime_schema() -> None:
             config2,
             cached_infer_dataclass_schema(config2, "config"),
             pruning_paths=used_fields,
-            parent_path="config",
+            parent_path=("config",),
         )
         != base_repr
     ), "a Final field still distinguishes the offline key by value"

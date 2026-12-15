@@ -30,8 +30,10 @@ from quadrants.lang._kernel_specialization_mapper_hotpath import (
     _build_argument_mem_spec_sig,
 )
 from quadrants.lang._name_utils import (
+    ArgumentPath,
     create_argument_path,
     create_argument_path_from_parts,
+    format_argument_path,
 )
 from quadrants.lang._optional_annotation import OPTIONAL_ABSENT
 from quadrants.lang._runtime_typing.types import (
@@ -166,7 +168,9 @@ class FunctionDefTransformer:
     ) -> None:
         """Bind a direct kernel argument, delegating dataclasses to the shared member binder."""
         if dataclasses.is_dataclass(argument_type):
-            FunctionDefTransformer._bind_dataclass(ctx, argument_name, argument_type, this_arg_mem_spec_sig, arg_value)
+            FunctionDefTransformer._bind_dataclass(
+                ctx, (argument_name,), argument_type, this_arg_mem_spec_sig, arg_value
+            )
             return
 
         needs_declaration_call, obj = FunctionDefTransformer._decl_and_create_variable(
@@ -186,7 +190,7 @@ class FunctionDefTransformer:
     @staticmethod
     def _bind_dataclass(
         ctx: FuncCompilePassContext,
-        argument_name: str,
+        parent_argument_path: ArgumentPath,
         argument_type: Any,
         this_arg_mem_spec_sig: tuple[Any, ...] | None,
         arg_value: Any = None,
@@ -194,27 +198,32 @@ class FunctionDefTransformer:
         """Bind a dataclass and its nested members to compiler values."""
         pruning = ctx.kernel_compile_context.pruning
         func_id = ctx.func.func_id
-        ctx.create_variable(argument_name, arg_value)
+        ctx.create_variable(format_argument_path(parent_argument_path), arg_value)
         pass_ctx = ctx.kernel_compile_context.current_pass
         pass_ctx.bound_dataclass_ids.add(id(arg_value))
         # Register the full tree before pruning can skip unused nested dataclasses.
-        pass_ctx.register_runtime_dataclass_schema_tree(arg_value, argument_type, argument_name)
+        pass_ctx.register_runtime_dataclass_schema_tree(
+            arg_value, argument_type, format_argument_path(parent_argument_path)
+        )
         final_names = final_field_names(argument_type)
         bindings = ctx.kernel_compile_context.current_pass.binding_by_member
         for field_idx, field in enumerate(dataclasses.fields(argument_type)):
-            argument_path = create_argument_path(argument_name, field.name)
+            argument_path = create_argument_path(parent_argument_path, field.name)
             if pruning.enforcing and argument_path not in pruning.used_vars_by_func_id[func_id]:
                 continue
             member_key = (id(arg_value), field.name)
             existing = bindings.get(member_key)
             if existing is not None:
                 if existing.annotation is not field.type:
-                    raise QuadrantsSyntaxError(f"Conflicting annotations for shared member {argument_path!r}")
+                    raise QuadrantsSyntaxError(
+                        f"Conflicting annotations for shared member {format_argument_path(argument_path)!r}"
+                    )
+
                 continue
             child = getattr(arg_value, field.name)
             if isinstance(field.type, DeferredMemberType):
                 # Attach the member path to the deferred error; raise only if compilation accesses this member.
-                value = field.type.bind(argument_path)
+                value = field.type.bind(format_argument_path(argument_path))
             elif field.name in final_names:
                 # Keep the Python value so qd.static(config.field) can evaluate it at compile time.
                 value = child
@@ -234,10 +243,10 @@ class FunctionDefTransformer:
                 field_mem_spec_sig = (
                     this_arg_mem_spec_sig[field_idx]
                     if this_arg_mem_spec_sig is not None
-                    else _build_argument_mem_spec_sig(child, field.type, argument_path)
+                    else _build_argument_mem_spec_sig(child, field.type, format_argument_path(argument_path))
                 )
                 needs_declaration_call, value = FunctionDefTransformer._decl_and_create_variable(
-                    ctx, field.type, argument_path, field_mem_spec_sig, "", child
+                    ctx, field.type, format_argument_path(argument_path), field_mem_spec_sig, "", child
                 )
                 if needs_declaration_call:
                     decl_type_func, type_args = value
@@ -370,7 +379,7 @@ class FunctionDefTransformer:
                 arg_name = runtime_arg_metas[arg_idx].name
                 if not arg_name:
                     return
-                argument_path = arg_name
+                argument_path = (arg_name,)
                 for attr in attr_chain:
                     argument_path = create_argument_path(argument_path, attr)
                 if argument_path not in kernel_used_argument_paths:

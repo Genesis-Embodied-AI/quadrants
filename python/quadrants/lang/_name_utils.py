@@ -1,6 +1,10 @@
 """Extract AST name components and format internal argument names."""
 
 import ast
+from collections.abc import Sequence
+
+# The kernel or function parameter name, followed by its member names.
+ArgumentPath = tuple[str, ...]
 
 
 def extract_dotted_name_parts(ast_node: ast.expr) -> list[str] | None:
@@ -33,11 +37,16 @@ def extract_dotted_name_parts(ast_node: ast.expr) -> list[str] | None:
     return name_parts
 
 
-def create_argument_path(parent_path: str, member_name: str) -> str:
-    """Append a member name to an argument path, separated by a dot."""
-    return f"{parent_path}.{member_name}"
+def create_argument_path(parent_path: ArgumentPath, member_name: str) -> ArgumentPath:
+    """Append a member name to an argument path."""
+    return (*parent_path, member_name)
 
 
-def create_argument_path_from_parts(name_parts: list[str]) -> str:
-    """Join name components into a dotted argument path; a single name passes through unchanged."""
-    return ".".join(name_parts)
+def create_argument_path_from_parts(name_parts: Sequence[str]) -> ArgumentPath:
+    """Return the ordered argument name and member names as a tuple."""
+    return tuple(name_parts)
+
+
+def format_argument_path(argument_path: ArgumentPath) -> str:
+    """Format an argument path for diagnostics or a native parameter name."""
+    return ".".join(argument_path)
