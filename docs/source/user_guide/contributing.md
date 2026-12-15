@@ -1,6 +1,6 @@
 # Advanced: Contributing to quadrants
 
-Reading and following these guidelines is required for all contributors.
+The requirements in "Reporting a bug", "Requesting a feature", and "Contributing code" below apply to external contributors, including agents acting on their behalf. Maintainers and agents acting at their direction are exempt from these contribution eligibility requirements, including the requirements for a self-reported issue and a personal use case, and the restriction on standalone typo, formatting, and documentation PRs. The development guidance in the rest of this document applies to everyone.
 
 ## Reporting a bug
 
