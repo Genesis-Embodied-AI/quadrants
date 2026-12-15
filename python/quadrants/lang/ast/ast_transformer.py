@@ -14,7 +14,7 @@ from typing import Any, Generator, Sequence, Type, TypeAlias
 import numpy as np
 
 from quadrants._lib import core as _qd_core
-from quadrants._tuple import Tuple
+from quadrants._tuple import Tuple as QdTuple
 from quadrants.lang import exception, expr, impl, matrix, mesh
 from quadrants.lang import ops as qd_ops
 from quadrants.lang._frozen_data_oriented_attributes import (
@@ -311,7 +311,7 @@ class ASTTransformer(Builder):
     def is_qd_tuple(node: Any) -> bool:
         # Recognize index components supplied through the user-facing qd.Tuple wrapper.
         index = node.value.ptr if isinstance(node, ast.Index) else node.ptr
-        return isinstance(index, Tuple)
+        return isinstance(index, QdTuple)
 
     @staticmethod
     def _unpack_layout_vector_index(ast_builder: _qd_core.ASTBuilder | None, index: _LayoutIndex) -> list[_LayoutIndex]:
