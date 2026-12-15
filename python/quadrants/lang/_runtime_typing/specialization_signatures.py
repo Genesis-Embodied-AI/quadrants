@@ -15,6 +15,7 @@ from quadrants.lang._runtime_typing.types import (
     FinalValueMemorySpecializationSignatureCache,
     is_runtime_dataclass_schema,
 )
+from quadrants.lang._tuple_annotation import TupleAnnotation
 from quadrants.lang.kernel_arguments import ArgMetadata
 from quadrants.lang.util import get_member_at_path
 
@@ -44,7 +45,7 @@ def update_kernel_dataclass_metadata(
         schema = arg_meta.annotation
         if is_runtime_dataclass_schema(schema):
             has_deferred_error |= schema._qd_has_deferred_errors
-        elif getattr(schema, "_qd_tuple_plan", None) is not None:
+        elif isinstance(schema, TupleAnnotation):
             if i not in kernel._current_launch.runtime_template_slot_locations:
                 kernel._current_launch.runtime_template_slot_locations.append(i)
     kernel._current_launch.has_deferred_errors = has_deferred_error

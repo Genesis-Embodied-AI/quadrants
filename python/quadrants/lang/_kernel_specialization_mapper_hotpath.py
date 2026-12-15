@@ -53,6 +53,7 @@ from quadrants.lang._runtime_typing.types import (
     RuntimeDataclassMemorySpecializationSignature,
     RuntimeDataclassSchema,
 )
+from quadrants.lang._tuple_annotation import TupleAnnotation
 from quadrants.lang.any_array import AnyArray
 from quadrants.lang.buffer_view import BufferView as BufferViewInstance
 from quadrants.lang.exception import QuadrantsRuntimeTypeError
@@ -76,6 +77,7 @@ from quadrants.types import (
 _TENSOR_T_NDARRAY_ANNOTATION = ndarray_type.NdarrayType()
 
 AnnotationType = Union[
+    TupleAnnotation,
     template,
     ndarray_type.NdarrayType,
     sparse_matrix_builder,
@@ -149,10 +151,10 @@ def _build_argument_mem_spec_sig(
         annotation_type = type(template)
         return (_TENSOR_T_FIELD_MARKER,) + (_build_argument_mem_spec_sig(arg, template, diagnostic_argument_path),)
     arg_type = type(arg)
+    if isinstance(annotation, TupleAnnotation):
+        return annotation.plan.key
+
     if annotation is template or annotation_type is template:
-        plan = getattr(annotation, "_qd_tuple_plan", None)
-        if plan is not None:
-            return plan.key
         if arg_type is SNode:
             return arg.ptr
         if arg_type is Expr:
