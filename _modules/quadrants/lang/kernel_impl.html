@@ -693,14 +693,13 @@
 
 <span class="sd">    Args:</span>
 <span class="sd">        cls (Class): the class to be decorated.</span>
-<span class="sd">        stable_members (bool): launch-context perf hint - if ``True``, declares that the class's ndarray-typed members</span>
-<span class="sd">            are allocated once and never reassigned between kernel calls. Quadrants will skip the per-call ndarray-</span>
-<span class="sd">            reference walk that ``Kernel.launch_kernel`` uses to detect ndarray reassignment on mutable containers</span>
-<span class="sd">            (~1-2 us/call savings on Genesis-style containers with dozens of ndarray attrs). Reassigning a member on</span>
-<span class="sd">            a ``stable_members`` class is undefined behaviour - the previously-compiled kernel will be reused even if</span>
-<span class="sd">            the new ndarray has different dtype/ndim/layout. May also be set as a class-level attribute</span>
-<span class="sd">            ``_qd_stable_members = True`` (equivalent). Has no effect on fastcache keys. See</span>
-<span class="sd">            ``docs/source/user_guide/compound_types.md``.</span>
+<span class="sd">        stable_members (bool): launch-context perf hint - if `True`, declares that the class's ndarray-typed members are</span>
+<span class="sd">            allocated once and never reassigned between kernel calls. Quadrants will skip the per-call ndarray-</span>
+<span class="sd">            reference walk that `Kernel.launch_kernel` uses to detect ndarray reassignment on mutable containers (~1-2</span>
+<span class="sd">            us/call savings on Genesis-style containers with dozens of ndarray attrs). Used attributes are protected</span>
+<span class="sd">            from reassignment regardless of this option; unused ndarray members must also remain fixed when this option</span>
+<span class="sd">            is enabled. May also be set as a class-level attribute `_qd_stable_members = True` (equivalent). Has no</span>
+<span class="sd">            effect on fastcache keys. See `docs/source/user_guide/compound_types.md`.</span>
 
 <span class="sd">    Returns:</span>
 <span class="sd">        The decorated class (or, when called with arguments, a decorator).</span>
