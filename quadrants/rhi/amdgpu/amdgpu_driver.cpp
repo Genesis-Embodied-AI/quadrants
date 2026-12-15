@@ -17,6 +17,26 @@ namespace quadrants {
 namespace lang {
 
 #if defined(QD_PLATFORM_LINUX)
+// Return the path of the first libamdhip64 already mapped into the process,
+// or an empty string. A name-based dlopen cannot find this copy reliably:
+// the name resolves through the search path, and a second installation of the
+// same soname (e.g. a system ROCm next to a torch wheel's bundled runtime)
+// would resolve to the *other* file (Genesis-Embodied-AI/Genesis#3351).
+static std::string find_mapped_hip_runtime() {
+  std::string found;
+  dl_iterate_phdr(
+      [](struct dl_phdr_info *info, size_t /*size*/, void *data) {
+        if (info->dlpi_name != nullptr && info->dlpi_name[0] != '\0' &&
+            std::strstr(info->dlpi_name, "libamdhip64.so") != nullptr) {
+          *static_cast<std::string *>(data) = info->dlpi_name;
+          return 1;
+        }
+        return 0;
+      },
+      &found);
+  return found;
+}
+
 // Warn when more than one distinct libamdhip64 is mapped into the process: a
 // second HIP runtime from another ROCm installation (for example a torch
 // wheel's bundled copy next to a system ROCm) makes module loading target the
@@ -69,6 +89,21 @@ bool AMDGPUDriverBase::load_lib(std::string lib_linux) {
   auto lib_name = lib_linux;
 #else
   static_assert(false, "Quadrants AMDGPU driver supports only Linux.");
+#endif
+
+#if defined(QD_PLATFORM_LINUX)
+  // A HIP runtime already mapped into the process (a torch wheel's bundled
+  // one, or an earlier init) must be reused: loading a second copy makes
+  // module loading target the wrong runtime (Genesis-Embodied-AI/Genesis#3351).
+  const std::string mapped = find_mapped_hip_runtime();
+  if (!mapped.empty()) {
+    loader_ = std::make_unique<DynamicLoader>(mapped, /*reuse_if_loaded=*/true);
+    if (loader_->loaded()) {
+      QD_TRACE("{} already mapped, reusing!", mapped);
+      warn_on_duplicate_hip_runtime();
+      return true;
+    }
+  }
 #endif
 
   loader_ = std::make_unique<DynamicLoader>(lib_name, /*reuse_if_loaded=*/true);
