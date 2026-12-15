@@ -447,7 +447,31 @@ Unlike the other two compound types, `@qd.dataclass` is a real kernel-side type 
 
 ## qd.Tuple
 
-Use `qd.Tuple(a, b, ...)` to pass a fixed sequence of functions, dataclasses, scalars, or Quadrants arrays into a kernel. Each positional argument is one element. The arriving values determine their types; kernel and inline `qd.func` parameters may omit their annotations.
+Use `qd.Tuple(a, b, ...)` to group values into one kernel argument. Each positional argument is one element. Quadrants infers the element types from the supplied values, regardless of the parameter annotation.
+
+### Where to use or store qd.Tuple
+
+| Use or storage location | Example | Behavior |
+|---|---|---|
+| Python variable | `values = qd.Tuple(a, b)` | Store the tuple and reuse it across calls. |
+| Python attribute on a data-oriented object | `data_oriented_obj.values = qd.Tuple(a, b)` | Access it in Python and pass the tuple directly: `kernel(data_oriented_obj.values)`. |
+| Kernel argument | `kernel(values)` | Use any parameter annotation, or omit it. |
+| Inline `qd.func` argument | `helper(values)` | Use any parameter annotation, or omit it. |
+| Element of another `qd.Tuple` | `qd.Tuple(qd.Tuple(a, b))` | Nest sequences. |
+
+### What qd.Tuple can contain
+
+| Element | Behavior |
+|---|---|
+| Python `bool`, `int`, and `float` values | Compile-time constants. |
+| Python `str` and `bytes` values | Compile-time constants. |
+| `None` | A compile-time value, usable in `qd.static` checks. |
+| `qd.func` functions | Call the function from the kernel, as in the example below. |
+| Quadrants ndarrays and ndarray-backed tensors | Pass the element to a `qd.func` array parameter to read its current contents. |
+| Python dataclass instances declared with `frozen=True` or `unsafe_hash=True` | Follow the same rules as dataclasses passed directly to a kernel. Their array members supply current array contents on each launch. |
+| Other `qd.Tuple` instances | Nest tuples, including empty tuples. |
+
+### Example
 
 ```python
 from dataclasses import dataclass
@@ -476,23 +500,13 @@ groups = qd.Tuple(qd.Tuple(evaluate, State(values, 3.0)))
 assert sum_groups(groups) == 6.0
 ```
 
-Tuple loops are unrolled during compilation. Indexing must select an element at compile time. Python indexing, slicing, length, iteration, and unpacking are supported; slices return `qd.Tuple`. Empty and nested `qd.Tuple` values are supported. A tuple's elements cannot be replaced, but objects referenced by those elements may remain mutable.
+### Using tuples
 
-### Python tuples and qd.Tuple
+Indexing must select an element at compile time. Loops over a tuple are expanded during compilation. Indexing, slicing, length, iteration, and unpacking are supported; slices return `qd.Tuple`. Empty tuples are supported. A tuple's elements cannot be replaced, but arrays held by its elements can have their contents changed.
 
-Use `qd.Tuple` to pass a tuple into a kernel with any parameter annotation, or no annotation. Quadrants infers the element types from the supplied values. Python tuples require a `qd.Template` parameter. Convert an existing Python sequence with `qd.Tuple(*existing_values)`. Scalar elements of either tuple are compile-time constants. Nested sequences inside `qd.Tuple` must also use `qd.Tuple`. `qd.Tuple((a, b))` contains one unsupported Python tuple; use `qd.Tuple(qd.Tuple(a, b))` instead.
+Python tuples are supported on `qd.Template` parameters. Construct a `qd.Tuple` from an existing Python sequence with `qd.Tuple(*existing_values)`. To construct a nested tuple, use `qd.Tuple(qd.Tuple(a, b))`.
 
-`qd.Tuple` fields inside dataclasses are unsupported. Data-oriented objects are not supported inside `qd.Tuple`. Pass bare `qd.func` functions and their dataclass arguments as separate tuple elements, as in the example. External NumPy/PyTorch arrays, lists, dictionaries, and opaque objects are unsupported tuple elements; use Quadrants arrays or tensors.
-
-This restriction does not change Python's internal argument packet: `kernel(a, b)` still supplies two separate arguments. Existing multiple-return syntax and array-shape tuples are unaffected. This feature does not add `qd.Tuple` support to `qd.real_func`, which compiles a function as a separate device function instead of inserting its body into the caller.
-
-A kernel cannot read a `qd.Tuple` attribute through a data-oriented object. You may store the tuple on that object in Python and pass it directly, for example `kernel(data_oriented_obj.values)`.
-
-### Reuse and caching
-
-Construct `qd.Tuple` once when possible. A stable tuple can reuse its inferred schema and specialization by identity, even after other tuples have been passed to the same kernel. Dataclasses must be frozen or declared with `unsafe_hash=True`, including nested dataclasses. Their inferred schemas are cached. Changing array contents updates the next launch without changing the structural cache key.
-
-Creating an equivalent `qd.Tuple` does not require recompiling the kernel, but reusing the existing tuple avoids extra work on each call.
+Reuse an existing `qd.Tuple` when possible to reduce work on each call. Creating an equivalent tuple can reuse compiled kernel code.
 
 ## Nesting compatibility
 
