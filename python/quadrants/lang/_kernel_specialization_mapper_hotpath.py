@@ -226,33 +226,38 @@ def _build_argument_mem_spec_sig(
             if annotation.ndim is not None:
                 if len(shape) != annotation.dtype.ndim + annotation.ndim:
                     raise ValueError(
-                        f"Invalid value for argument {diagnostic_argument_path} - required array has ndim={annotation.ndim} "
+                        f"Invalid value for argument {diagnostic_argument_path} "
+                        f"- required array has ndim={annotation.ndim} "
                         f"element_dim={annotation.dtype.ndim}, array with {len(shape)} dimensions is provided"
                     )
             else:
                 if len(shape) < annotation.dtype.ndim:
                     raise ValueError(
-                        f"Invalid value for argument {diagnostic_argument_path} - required element_dim={annotation.dtype.ndim}, "
+                        f"Invalid value for argument {diagnostic_argument_path} "
+                        f"- required element_dim={annotation.dtype.ndim}, "
                         f"array with {len(shape)} dimensions is provided"
                     )
             element_shape = shape[-annotation.dtype.ndim :]
             anno_element_shape = annotation.dtype.get_shape()
             if None not in anno_element_shape and element_shape != anno_element_shape:
                 raise ValueError(
-                    f"Invalid value for argument {diagnostic_argument_path} - required element_shape={anno_element_shape}, "
+                    f"Invalid value for argument {diagnostic_argument_path} "
+                    f"- required element_shape={anno_element_shape}, "
                     f"array with element shape of {element_shape} is provided"
                 )
         elif annotation.dtype is not None:
             # User specified scalar dtype
             if annotation.dtype != dtype:
                 raise ValueError(
-                    f"Invalid value for argument {diagnostic_argument_path} - required array has dtype={annotation.dtype.to_string()}, "
+                    f"Invalid value for argument {diagnostic_argument_path} "
+                    f"- required array has dtype={annotation.dtype.to_string()}, "
                     f"array with dtype={dtype.to_string()} is provided"
                 )
 
             if annotation.ndim is not None and len(shape) != annotation.ndim:
                 raise ValueError(
-                    f"Invalid value for argument {diagnostic_argument_path} - required array has ndim={annotation.ndim}, "
+                    f"Invalid value for argument {diagnostic_argument_path} "
+                    f"- required array has ndim={annotation.ndim}, "
                     f"array with {len(shape)} dimensions is provided"
                 )
         needs_grad = getattr(arg, "requires_grad", False) if annotation.needs_grad is None else annotation.needs_grad

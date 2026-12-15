@@ -192,8 +192,8 @@ class L1CacheValue(BaseModel):
 
     Pruning info is the set of *argument paths* (`("arg", "child", ...)`) that the kernel actually reads. Computed
     during compile (`Pruning.used_vars_by_func_id`); persisted here so subsequent calls can build a narrow args hash
-    without having to recompile. The stored set is the union over specializations - see "Pruning is per-specialization" in the
-    module docstring.
+    without having to recompile. The stored set is the union over specializations - see "Pruning is per-specialization"
+    in the module docstring.
 
     `graph_do_while_levels` is only a pre-compile seed for the L1-hit / L2-miss path (the AST walk clears and rebuilds
     the table anyway); a fast-cache *restore* takes the table from `CacheValue` instead, since a `qd.graph_do_while`
