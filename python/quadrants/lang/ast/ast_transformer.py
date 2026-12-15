@@ -803,7 +803,7 @@ class ASTTransformer(Builder):
 
                 node.ptr = getattr(tensor_ops, node.attr)
                 setattr(node, "caller", node.value.ptr)
-        elif dataclasses.is_dataclass(node.value.ptr) and not isinstance(node.value.ptr, Tuple):
+        elif dataclasses.is_dataclass(node.value.ptr):
             schema_entry = ctx.kernel_compile_context.current_pass.runtime_schema_by_id.get(id(node.value.ptr))
             assert schema_entry is not None
             schema, path = schema_entry
