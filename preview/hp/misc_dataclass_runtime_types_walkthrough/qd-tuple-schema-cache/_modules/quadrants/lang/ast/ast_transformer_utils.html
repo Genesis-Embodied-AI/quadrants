@@ -343,6 +343,7 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">quadrants._lib</span><span class="w"> </span><span class="kn">import</span> <span class="n">core</span> <span class="k">as</span> <span class="n">_qd_core</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">quadrants._lib.core.quadrants_python</span><span class="w"> </span><span class="kn">import</span> <span class="n">ASTBuilder</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">quadrants.lang</span><span class="w"> </span><span class="kn">import</span> <span class="n">impl</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">quadrants.lang._name_utils</span><span class="w"> </span><span class="kn">import</span> <span class="n">ArgumentPath</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">quadrants.lang._ndrange</span><span class="w"> </span><span class="kn">import</span> <span class="n">ndrange</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">quadrants.lang.ast.symbol_resolver</span><span class="w"> </span><span class="kn">import</span> <span class="n">ASTResolver</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">quadrants.lang.exception</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
@@ -641,11 +642,11 @@
 <div class="viewcode-block" id="MemberBinding">
 <a class="viewcode-back" href="../../../../autoapi/quadrants/lang/ast/ast_transformer_utils/index.html#quadrants.lang.ast.ast_transformer_utils.MemberBinding">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">MemberBinding</span><span class="p">(</span><span class="n">NamedTuple</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">"""A member's pruning name, declared type, and result of compiling an access."""</span>
+<span class="w">    </span><span class="sd">"""A member's pruning path, declared type, and result of compiling an access."""</span>
 
-<div class="viewcode-block" id="MemberBinding.name">
-<a class="viewcode-back" href="../../../../autoapi/quadrants/lang/ast/ast_transformer_utils/index.html#quadrants.lang.ast.ast_transformer_utils.MemberBinding.name">[docs]</a>
-    <span class="n">name</span><span class="p">:</span> <span class="nb">str</span></div>
+<div class="viewcode-block" id="MemberBinding.argument_path">
+<a class="viewcode-back" href="../../../../autoapi/quadrants/lang/ast/ast_transformer_utils/index.html#quadrants.lang.ast.ast_transformer_utils.MemberBinding.argument_path">[docs]</a>
+    <span class="n">argument_path</span><span class="p">:</span> <span class="n">ArgumentPath</span></div>
 
 <div class="viewcode-block" id="MemberBinding.annotation">
 <a class="viewcode-back" href="../../../../autoapi/quadrants/lang/ast/ast_transformer_utils/index.html#quadrants.lang.ast.ast_transformer_utils.MemberBinding.annotation">[docs]</a>
@@ -676,7 +677,7 @@
 
 <div class="viewcode-block" id="KernelCompilePassContext.struct_ndarray_launch_info">
 <a class="viewcode-back" href="../../../../autoapi/quadrants/lang/ast/ast_transformer_utils/index.html#quadrants.lang.ast.ast_transformer_utils.KernelCompilePassContext.struct_ndarray_launch_info">[docs]</a>
-        <span class="bp">self</span><span class="o">.</span><span class="n">struct_ndarray_launch_info</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]]]</span> <span class="o">=</span> <span class="p">[]</span></div>
+        <span class="bp">self</span><span class="o">.</span><span class="n">struct_ndarray_launch_info</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">,</span> <span class="n">ArgumentPath</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span></div>
 
         <span class="c1"># (parent ID, attribute name) pairs for outermost dataclasses stored on data-oriented instances.</span>
         <span class="c1"># Used to reject dataclass accesses through undiscovered attributes, such as properties.</span>
@@ -702,10 +703,10 @@
 <a class="viewcode-back" href="../../../../autoapi/quadrants/lang/ast/ast_transformer_utils/index.html#quadrants.lang.ast.ast_transformer_utils.KernelCompilePassContext.bound_dataclass_ids">[docs]</a>
         <span class="bp">self</span><span class="o">.</span><span class="n">bound_dataclass_ids</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span></div>
 
-        <span class="c1"># Dataclass roots: (argument index, attribute path, dotted argument path, declared type).</span>
+        <span class="c1"># Dataclass roots: (argument index, attribute path, argument path, declared type).</span>
 <div class="viewcode-block" id="KernelCompilePassContext.launch_infos_for_root_dataclasses_in_data_oriented">
 <a class="viewcode-back" href="../../../../autoapi/quadrants/lang/ast/ast_transformer_utils/index.html#quadrants.lang.ast.ast_transformer_utils.KernelCompilePassContext.launch_infos_for_root_dataclasses_in_data_oriented">[docs]</a>
-        <span class="bp">self</span><span class="o">.</span><span class="n">launch_infos_for_root_dataclasses_in_data_oriented</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">],</span> <span class="nb">str</span><span class="p">,</span> <span class="nb">type</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span></div>
+        <span class="bp">self</span><span class="o">.</span><span class="n">launch_infos_for_root_dataclasses_in_data_oriented</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="n">ArgumentPath</span><span class="p">,</span> <span class="n">ArgumentPath</span><span class="p">,</span> <span class="nb">type</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span></div>
 
         <span class="c1"># Carry caller loop depth into fresh qd.func contexts so backward-mode dynamic-range checks see outer loops.</span>
         <span class="c1"># Saved and restored around each call.</span>
@@ -934,7 +935,7 @@
         <span class="n">kernel</span> <span class="o">=</span> <span class="n">kernel_compile_context</span><span class="o">.</span><span class="n">current_kernel</span>
 <div class="viewcode-block" id="FuncCompilePassContext.data_oriented_arg_path_by_id">
 <a class="viewcode-back" href="../../../../autoapi/quadrants/lang/ast/ast_transformer_utils/index.html#quadrants.lang.ast.ast_transformer_utils.FuncCompilePassContext.data_oriented_arg_path_by_id">[docs]</a>
-        <span class="bp">self</span><span class="o">.</span><span class="n">data_oriented_arg_path_by_id</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Any</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">data_oriented_arg_path_by_id</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Any</span><span class="p">,</span> <span class="n">ArgumentPath</span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="p">(</span>
             <span class="p">{}</span>
             <span class="k">if</span> <span class="n">kernel</span><span class="o">.</span><span class="n">runtime</span><span class="o">.</span><span class="n">src_keyed_cache</span> <span class="ow">and</span> <span class="n">kernel</span><span class="o">.</span><span class="n">quadrants_callable</span> <span class="ow">and</span> <span class="n">kernel</span><span class="o">.</span><span class="n">quadrants_callable</span><span class="o">.</span><span class="n">is_pure</span>
             <span class="k">else</span> <span class="kc">None</span>
@@ -1231,7 +1232,7 @@
     <span class="n">pruning</span> <span class="o">=</span> <span class="n">func_ctx</span><span class="o">.</span><span class="n">kernel_compile_context</span><span class="o">.</span><span class="n">pruning</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">pruning</span><span class="o">.</span><span class="n">enforcing</span><span class="p">:</span>
         <span class="c1"># The kernel declares this input even when a @qd.func reads it.</span>
-        <span class="n">pruning</span><span class="o">.</span><span class="n">mark_used</span><span class="p">(</span><span class="n">pruning</span><span class="o">.</span><span class="n">KERNEL_FUNC_ID</span><span class="p">,</span> <span class="n">binding</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="n">pruning</span><span class="o">.</span><span class="n">mark_used</span><span class="p">(</span><span class="n">pruning</span><span class="o">.</span><span class="n">KERNEL_FUNC_ID</span><span class="p">,</span> <span class="n">binding</span><span class="o">.</span><span class="n">argument_path</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">binding</span><span class="o">.</span><span class="n">member_access_result</span></div>
 
 </pre></div>

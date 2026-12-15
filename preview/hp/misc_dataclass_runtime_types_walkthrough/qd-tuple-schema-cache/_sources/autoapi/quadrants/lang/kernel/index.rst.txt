@@ -227,7 +227,7 @@ Module Contents
 
 
    .. py:property:: used_py_dataclass_parameters_by_key_enforcing
-      :type: dict[quadrants.lang._kernel_types.CompiledKernelKeyType, set[str]]
+      :type: dict[quadrants.lang._kernel_types.CompiledKernelKeyType, set[quadrants.lang._name_utils.ArgumentPath]]
 
 
       Return internal metadata for legacy Genesis integrations.

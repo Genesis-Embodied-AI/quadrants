@@ -114,7 +114,12 @@ Module Contents
 
 
 
-   .. py:method:: is_tuple(node)
+   .. py:method:: is_python_tuple(node: Any) -> bool
+      :staticmethod:
+
+
+
+   .. py:method:: is_qd_tuple(node: Any) -> bool
       :staticmethod:
 
 
