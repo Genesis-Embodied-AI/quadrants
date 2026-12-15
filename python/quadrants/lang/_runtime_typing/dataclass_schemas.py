@@ -42,7 +42,11 @@ from quadrants.lang.exception import QuadrantsRuntimeTypeError
 from quadrants.lang.field import Field
 from quadrants.lang.kernel_arguments import ArgMetadata
 from quadrants.lang.matrix import Matrix, MatrixType, VectorType
-from quadrants.lang.util import is_data_oriented, to_quadrants_type
+from quadrants.lang.util import (
+    is_data_oriented,
+    is_dataclass_instance,
+    to_quadrants_type,
+)
 from quadrants.types import buffer_view_type, ndarray_type, primitive_types
 from quadrants.types.annotations import RuntimeTyped
 
@@ -312,7 +316,7 @@ def infer_kernel_dataclass_arg_types(
                 arg_meta.default,
                 optional=arg_meta.optional,
             )
-        elif hasattr(type(py_obj), "__dataclass_fields__"):
+        elif is_dataclass_instance(py_obj):
             arg_meta = ArgMetadata(
                 cached_infer_dataclass_schema(
                     py_obj,
