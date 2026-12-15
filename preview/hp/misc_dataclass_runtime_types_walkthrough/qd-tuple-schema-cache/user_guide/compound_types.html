@@ -877,41 +877,8 @@ my_struct.b[37] 5
 </section>
 <section id="qd-tuple">
 <span id="qdtuple"></span><h2>qd.Tuple<a class="headerlink" href="#qd-tuple" title="Link to this heading">#</a></h2>
-<p>Use <code class="docutils literal notranslate"><span class="pre">qd.Tuple(a,</span> <span class="pre">b,</span> <span class="pre">...)</span></code> to group values into one kernel argument. Each positional argument is one element. Quadrants infers the element types from the supplied values, regardless of the parameter annotation.</p>
-<section id="where-to-use-or-store-qd-tuple">
-<span id="where-to-use-or-store-qdtuple"></span><h3>Where to use or store qd.Tuple<a class="headerlink" href="#where-to-use-or-store-qd-tuple" title="Link to this heading">#</a></h3>
-<div class="pst-scrollable-table-container"><table class="table">
-<thead>
-<tr class="row-odd"><th class="head"><p>Use or storage location</p></th>
-<th class="head"><p>Example</p></th>
-<th class="head"><p>Behavior</p></th>
-</tr>
-</thead>
-<tbody>
-<tr class="row-even"><td><p>Python variable</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">values</span> <span class="pre">=</span> <span class="pre">qd.Tuple(a,</span> <span class="pre">b)</span></code></p></td>
-<td><p>Store the tuple and reuse it across calls.</p></td>
-</tr>
-<tr class="row-odd"><td><p>Python attribute on a data-oriented object</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">data_oriented_obj.values</span> <span class="pre">=</span> <span class="pre">qd.Tuple(a,</span> <span class="pre">b)</span></code></p></td>
-<td><p>Access it in Python and pass the tuple directly: <code class="docutils literal notranslate"><span class="pre">kernel(data_oriented_obj.values)</span></code>.</p></td>
-</tr>
-<tr class="row-even"><td><p>Kernel argument</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">kernel(values)</span></code></p></td>
-<td><p>Use any parameter annotation, or omit it.</p></td>
-</tr>
-<tr class="row-odd"><td><p>Inline <code class="docutils literal notranslate"><span class="pre">qd.func</span></code> argument</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">helper(values)</span></code></p></td>
-<td><p>Use any parameter annotation, or omit it.</p></td>
-</tr>
-<tr class="row-even"><td><p>Element of another <code class="docutils literal notranslate"><span class="pre">qd.Tuple</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">qd.Tuple(qd.Tuple(a,</span> <span class="pre">b))</span></code></p></td>
-<td><p>Nest sequences.</p></td>
-</tr>
-</tbody>
-</table>
-</div>
-</section>
+<p>Pass <code class="docutils literal notranslate"><span class="pre">qd.Tuple(a,</span> <span class="pre">b,</span> <span class="pre">...)</span></code> as a kernel argument to group values. Each positional argument is one element. Quadrants infers the element types from the supplied values, regardless of the parameter annotation.</p>
+<p>A <code class="docutils literal notranslate"><span class="pre">qd.Tuple</span></code> enters a kernel through a kernel parameter, either directly or nested inside another <code class="docutils literal notranslate"><span class="pre">qd.Tuple</span></code> argument. Inside the kernel, it can be passed onward to <code class="docutils literal notranslate"><span class="pre">qd.func</span></code>. Kernel and inline <code class="docutils literal notranslate"><span class="pre">qd.func</span></code> parameters may use any annotation or omit it.</p>
 <section id="what-qd-tuple-can-contain">
 <span id="what-qdtuple-can-contain"></span><h3>What qd.Tuple can contain<a class="headerlink" href="#what-qd-tuple-can-contain" title="Link to this heading">#</a></h3>
 <div class="pst-scrollable-table-container"><table class="table">
@@ -978,7 +945,6 @@ my_struct.b[37] 5
 <section id="using-tuples">
 <h3>Using tuples<a class="headerlink" href="#using-tuples" title="Link to this heading">#</a></h3>
 <p>Indexing must select an element at compile time. Loops over a tuple are expanded during compilation. Indexing, slicing, length, iteration, and unpacking are supported; slices return <code class="docutils literal notranslate"><span class="pre">qd.Tuple</span></code>. Empty tuples are supported. A tuple’s elements cannot be replaced, but arrays held by its elements can have their contents changed.</p>
-<p>Python tuples are supported on <code class="docutils literal notranslate"><span class="pre">qd.Template</span></code> parameters. Construct a <code class="docutils literal notranslate"><span class="pre">qd.Tuple</span></code> from an existing Python sequence with <code class="docutils literal notranslate"><span class="pre">qd.Tuple(*existing_values)</span></code>. To construct a nested tuple, use <code class="docutils literal notranslate"><span class="pre">qd.Tuple(qd.Tuple(a,</span> <span class="pre">b))</span></code>.</p>
 <p>Reuse an existing <code class="docutils literal notranslate"><span class="pre">qd.Tuple</span></code> when possible to reduce work on each call. Creating an equivalent tuple can reuse compiled kernel code.</p>
 </section>
 </section>
@@ -1144,7 +1110,6 @@ my_struct.b[37] 5
 </ul>
 </li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#qd-tuple">qd.Tuple</a><ul class="nav section-nav flex-column">
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#where-to-use-or-store-qd-tuple">Where to use or store qd.Tuple</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#what-qd-tuple-can-contain">What qd.Tuple can contain</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id3">Example</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#using-tuples">Using tuples</a></li>
