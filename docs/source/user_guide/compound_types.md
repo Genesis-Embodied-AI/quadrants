@@ -52,7 +52,7 @@ Quadrants infers ordinary member types from the arriving values, including neste
 
 Passing a dataclass to a `qd.Template`-annotated kernel parameter raises an error. Use `qd.RuntimeTyped` or the dataclass type instead; member types are still inferred from the arriving values.
 
-Dataclass member annotations are ignored except for `typing.Final` and `typing.Final[T]`, which retain their validation rules. Numeric scalars, strings, and enum members are compile-time constants; the arriving value determines their type.
+Dataclass member annotations, including `typing.Final` and `typing.Final[T]`, are ignored. Numeric scalars, strings, and enum members are compile-time constants; the arriving value determines their type.
 
 Python `int` and `float` members use `qd.init`'s default integer precision (`default_ip`) and floating-point precision (`default_fp`); NumPy scalars retain their dtype. Arrays retain their runtime dtype and dimensions. External NumPy and PyTorch arrays are interpreted as arrays of scalars, since their values do not distinguish vector/matrix element axes from array axes. Passing a different scalar type or value selects a different compiled kernel. Repeating the same scalar types and values can reuse the compiled kernel.
 
@@ -211,7 +211,7 @@ Do not bypass a frozen dataclass's assignment restrictions with `object.__setatt
 
 ### Compile-time constant fields
 
-Numeric scalars, strings, and enum members in a Python dataclass are compiled into the kernel. They occupy no runtime argument slots and can be used in `qd.static(...)`, including inside `@qd.func`. `typing.Final` is not required to make a scalar constant. It still applies the additional validation described below.
+Numeric scalars, strings, and enum members in a Python dataclass are compiled into the kernel. They occupy no runtime argument slots and can be used in `qd.static(...)`, including inside `@qd.func`. Member annotations do not change this behavior; `typing.Final` is unnecessary and has no special meaning to Quadrants.
 
 ```python
 import dataclasses
@@ -238,57 +238,6 @@ Supported constants are exact Python `bool`, `int`, `float`, and `str` values, N
 Array contents remain runtime data and can change between launches. For frequently changing numeric values, use an array member or a separate scalar kernel parameter to avoid recompilation. Matrix/vector members also remain runtime values.
 
 Enum members must be scalar-valued and have no custom state or behavior. Within one process, enum members and their class definitions must remain unchanged after their first use in a kernel; modifying them results in undefined behavior. Enum definitions may change between process launches, and the disk cache accounts for those changes. Define enums at module scope to be compatible with [fastcache](fastcache.md). Local enums can reuse compiled kernels in memory but cannot use fastcache.
-
-### Compile-time constant fields: `typing.Final`
-
-Within one process, enum members used in `Final` fields, and their enum class definitions, must remain unchanged after their first use in a kernel. Modifying them afterward results in undefined behavior. Enum definitions may change between process launches; the disk cache accounts for those changes.
-
-Final field values must be exact Python `bool`, `int`, `float`, or `str` objects, or supported enum members. NumPy scalars and custom non-enum scalar subclasses are rejected, including as enum underlying values. Convert NumPy scalars to the corresponding built-in Python type explicitly.
-
-Floating-point template arguments and `Final` fields are supported. Each distinct value can select a separate compiled kernel. Use an ordinary runtime argument or an array member for frequently changing values.
-
-
-Both ordinary scalar members and fields annotated with `typing.Final` or `typing.Final[T]` are compile-time constants. For `Final[T]`, Quadrants ignores `T` and uses the arriving value and its actual Python type:
-
-```python
-import dataclasses
-from typing import Final
-
-@dataclasses.dataclass(frozen=True)
-class SimConfig:
-    enable_gravity: Final        # compile-time constant
-    n_substeps: Final[int]        # also a compile-time constant; int is ignored by Quadrants
-    gain: int                     # also a compile-time constant
-
-@qd.kernel
-def integrate(config: SimConfig, positions: qd.types.NDArray[qd.i32, 1]):
-    # qd.static accepts these compile-time constants.
-    steps = qd.static(config.n_substeps)
-    for i in positions:
-        # This branch is resolved at compile time; the untaken side is not compiled at all.
-        if qd.static(config.enable_gravity):
-            positions[i] -= 1
-        positions[i] += config.gain * steps   # gain is also compiled into the kernel
-
-integrate(SimConfig(enable_gravity=True, n_substeps=4, gain=3), positions)
-```
-
-This is the recommended pattern for **static configuration objects** - bags of flags and sizes that are fixed once at setup time and used to specialize kernels. It replaces the older approach of declaring such a config as `@qd.data_oriented` and passing it via `qd.Template` purely to obtain compile-time member reads.
-
-Semantics of a `Final` or `Final[T]` field:
-
-- **Baked into the kernel.** `config.field` inside a kernel body (or inside a `@qd.func` called from one) resolves at compile time to the field's actual Python value.
-- **The actual type and value select the compiled kernel.** For example, `True`, `1`, and `1.0` select distinct versions, even though Python compares them as equal. Repeating the same type and value reuses its compiled version.
-- **Not a runtime kernel argument.** A `Final` field occupies no runtime kernel argument slot. Quadrants still validates it and selects a compiled version before launch.
-- **Mixing is fine.** Final and ordinary fields coexist in the same dataclass, at any nesting depth.
-
-Restrictions:
-
-- **Every class on the path to the field must be frozen** (`frozen=True`, or `unsafe_hash=True` with the caller responsible for never reassigning fields). Replacing a containing dataclass could change a baked constant, so mutable ancestors are also rejected.
-- **The arriving value must be a supported constant**: an exact built-in `bool`, `int`, `float`, `str`, or a supported member of an `enum.Enum` subclass. Custom non-enum scalar subclasses and NumPy scalars are rejected. Convert NumPy scalars to the corresponding built-in Python type explicitly. The optional inner annotation is ignored. Arrays, `qd.dataclass` structs, [`qd.Tensor`](tensor.md), nested dataclasses and arbitrary objects are rejected. To make a nested dataclass's leaves compile-time, mark those leaf fields `Final` rather than the nested field itself.
-- **An `enum` baked this way must be *plain*: state-free, behavior-free and scalar-valued.** Quadrants keys a baked member on its class plus its name/value, so it rejects (at first launch) any enum that carries something a kernel could additionally observe but the key cannot capture: per-member state (attributes set in `__init__`, or a populated `__slots__` slot - e.g. `config.mode.unit`), user-defined methods, properties, class variables or overridden operators on the class (e.g. `config.mode.label`, a custom `==`), or a member `value` that is not itself a bakeable scalar. Plain `Enum` / `IntEnum` / `IntFlag` members (including composites) are fine. A locally defined or otherwise dynamically recreated enum class is still accepted, but disables [fastcache](fastcache.md), which loads compiled kernels from disk without re-analyzing their Python source, for that call. Calls within the same process can still reuse compiled kernels held in memory. Define enums at module scope to be compatible with fastcache.
-- **String and postponed annotations are supported.** Quadrants recognizes `Final`, `typing.Final`, `typing_extensions.Final`, and aliases available in the defining module or class. Only the outer marker is resolved: `"Final[UnknownType]"` works without defining `UnknownType`, and expressions inside the brackets are not evaluated. Function-local aliases must remain available in the module or class namespace, or use a canonical spelling. Unrelated string annotations are ignored; arriving scalar values are still compile-time constants.
-
 
 ### Under the hood
 

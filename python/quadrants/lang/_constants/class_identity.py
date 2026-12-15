@@ -1,4 +1,4 @@
-"""Identify Final constant classes and snapshot their compile-time-observable structure."""
+"""Identify dataclass constant classes and snapshot their compile-time-observable structure."""
 
 import enum
 import struct
@@ -12,12 +12,12 @@ MEM_SPEC_SIG = SpecSigTarget.MEMORY
 
 _MISSING = object()  # Distinguish missing attributes from attributes whose value is None.
 
-# Pack/unpack a ``float`` as its exact IEEE-754 bits (see ``get_final_value_spec_sig``).
+# Pack/unpack a `float` as its exact IEEE-754 bits (see `get_constant_value_spec_sig`).
 _pack_f64 = struct.Struct("<d").pack
 _unpack_u64 = struct.Struct("<Q").unpack
 
 
-# Exact built-in scalar types accepted as Final constants.
+# Exact built-in scalar types accepted as dataclass constants.
 _SUPPORTED_BUILTIN_SCALAR_TYPES = (bool, int, float, str)
 
 
@@ -55,6 +55,7 @@ def _observable_metaclass_attr(mcls: type) -> "str | None":
     for name in vars(mcls):
         if name not in _CLASS_METADATA_ATTRS:
             return name
+
     return None
 
 
@@ -66,8 +67,10 @@ def _slot_names(klass: type) -> tuple[str, ...]:
     slots = getattr(klass, "__slots__", ())
     if isinstance(slots, str):
         return (slots,)
+
     if not hasattr(slots, "__iter__"):
         return ()
+
     # Ignored non-string entries still affect the class key through its __slots__ attribute.
     return tuple(s for s in slots if isinstance(s, str))
 
@@ -78,16 +81,20 @@ def _class_not_uniquely_identified(obj: Any) -> bool:
     qualname = getattr(obj, "__qualname__", None)
     if not isinstance(module_name, str) or not isinstance(qualname, str):
         return True
+
     module = sys.modules.get(module_name)
     if module is None:
         return True
+
     resolved: Any = module
     for part in qualname.split("."):
         if part == "<locals>":
             return True
+
         resolved = getattr(resolved, part, _MISSING)
         if resolved is _MISSING:
             return True
+
     return resolved is not obj
 
 
@@ -116,8 +123,8 @@ class _ClassRef:
         return f"<_ClassRef 0x{id(self.cls):x}>"  # identity only; the memory signature is never serialized
 
 
-class UncacheableFinalValueError(ValueError):
-    """Indicate that a valid Final value cannot have a reusable disk specialization signature."""
+class UncacheableConstantValueError(ValueError):
+    """Indicate that a valid Constant value cannot have a reusable disk specialization signature."""
 
 
 def _identity_component(obj: Any, spec_sig_target: SpecSigTarget) -> _ClassRef | None:
@@ -126,8 +133,8 @@ def _identity_component(obj: Any, spec_sig_target: SpecSigTarget) -> _ClassRef |
         return _ClassRef(obj)
 
     if _class_not_uniquely_identified(obj):
-        raise UncacheableFinalValueError(
-            "Final values with locally defined or dynamically recreated classes cannot use fastcache. "
+        raise UncacheableConstantValueError(
+            "Constant values with locally defined or dynamically recreated classes cannot use fastcache. "
             "Define the class at module scope to enable fastcache."
         )
 
@@ -142,7 +149,7 @@ _KEYED_STRUCTURAL_ATTRS = (
     "__firstlineno__",
     "__static_attributes__",
 )
-_ATTR_ABSENT = "<qd:attr-absent>"  # not a valid identifier, so it can never equal a real ``__slots__`` name/value
+_ATTR_ABSENT = "<qd:attr-absent>"  # not a valid identifier, so it can never equal a real `__slots__` name/value
 
 # Built-in descriptors can be keyed by type, name, and owner instead of their memory address.
 _DESCRIPTOR_ATTR_TYPES = (
@@ -169,9 +176,9 @@ def _reject_structural_subclass(val: Any) -> NoReturn:
     """Reject built-in subclasses whose extra state would be lost in a class attribute key."""
     cls = type(val)
     raise TypeError(
-        f"A ``Final``-baked class carries a structural attribute holding a {cls.__module__}.{cls.__qualname__} "
+        f"A constant-baked class carries a structural attribute holding a {cls.__module__}.{cls.__qualname__} "
         f"instance (a builtin subclass), which cannot be keyed faithfully: a kernel can read it at compile time "
-        f"(``cfg.x.__class__.<attr>``) and the subclass may add per-instance state or identity, so reusing a "
+        f"(`cfg.x.__class__.<attr>`) and the subclass may add per-instance state or identity, so reusing a "
         f"specialization across a change would be unsound. Use a plain builtin value instead."
     )
 
@@ -184,35 +191,44 @@ def _canonical_attr_value(val: Any, spec_sig_target: SpecSigTarget) -> Any:
     """
     if val is None:
         return None
+
     # Scalar subclasses and enums need state validation and class identity in their keys.
     if (isinstance(val, (bool, int, float, str)) and type(val) not in (bool, int, float, str)) or isinstance(
         val, enum.Enum
     ):
         # Scalar keys include class identity too. Import only for this recursive case, after both modules are loaded.
         # pylint: disable-next=import-outside-toplevel
-        from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
+        from quadrants.lang._constants.constant_values import (
+            get_constant_value_spec_sig,
+        )
 
-        return ("scalarsub", get_final_value_spec_sig(val, spec_sig_target))
-    if isinstance(val, float):  # exact float (subclasses routed above); IEEE bits so ``0.0``/``-0.0`` never collapse
+        return ("scalarsub", get_constant_value_spec_sig(val, spec_sig_target))
+
+    if isinstance(val, float):  # exact float (subclasses routed above); IEEE bits so `0.0`/`-0.0` never collapse
         return (type(val).__qualname__, _unpack_u64(_pack_f64(val))[0])
+
     if isinstance(val, complex):
-        if type(val) is not complex:  # a ``complex`` subclass may add state/identity the bare bits drop
+        if type(val) is not complex:  # a `complex` subclass may add state/identity the bare bits drop
             _reject_structural_subclass(val)
         return (type(val).__qualname__, _unpack_u64(_pack_f64(val.real))[0], _unpack_u64(_pack_f64(val.imag))[0])
+
     if isinstance(val, (bool, int, str, bytes)):
         # Reject subclasses; only exact built-in types are accepted here.
         if type(val) not in (bool, int, str, bytes):
             _reject_structural_subclass(val)
         # Include the type name because implicit type coercion makes values such as True and 1 compare equal.
         return (type(val).__qualname__, val)
+
     if isinstance(val, (tuple, list)):
         if type(val) not in (tuple, list):  # a container subclass may add per-instance state / a distinct identity
             _reject_structural_subclass(val)
         return (type(val).__qualname__, tuple(_canonical_attr_value(v, spec_sig_target) for v in val))
+
     if isinstance(val, (set, frozenset)):
         if type(val) not in (set, frozenset):
             _reject_structural_subclass(val)
         return (type(val).__qualname__, frozenset(_canonical_attr_value(v, spec_sig_target) for v in val))
+
     if isinstance(val, dict):
         if type(val) is not dict:
             _reject_structural_subclass(val)
@@ -221,6 +237,7 @@ def _canonical_attr_value(val: Any, spec_sig_target: SpecSigTarget) -> Any:
             for k, v in val.items()
         )
         return ("dict", items)
+
     if isinstance(val, _DESCRIPTOR_ATTR_TYPES):
         # Include the descriptor's owner so descriptors borrowed from different classes remain distinct.
         owner = getattr(val, "__objclass__", None)
@@ -232,19 +249,21 @@ def _canonical_attr_value(val: Any, spec_sig_target: SpecSigTarget) -> Any:
             getattr(identified, "__qualname__", None),
             _identity_component(identified, spec_sig_target),
         )
+
     if isinstance(val, _IDENTIFIED_ATTR_TYPES):
         # These objects can change behavior without changing identity, making cached compiled code stale.
         cls = type(val)
         raise TypeError(
-            f"A ``Final``-baked class carries a structural attribute holding a {cls.__qualname__} "
+            f"A constant-baked class carries a structural attribute holding a {cls.__qualname__} "
             f"({getattr(val, '__module__', None)}.{getattr(val, '__qualname__', None)}), a class/callable whose "
-            f"mutable behavior a kernel can read at compile time (``cfg.x.__class__.<attr>``) but the key cannot "
+            f"mutable behavior a kernel can read at compile time (`cfg.x.__class__.<attr>`) but the key cannot "
             f"capture, so reusing a specialization across a change to it would be unsound. Use a plain value "
             f"(scalar/str/tuple/list/set/dict of such) instead."
         )
+
     raise TypeError(
-        f"A ``Final``-baked class carries a structural attribute holding {val!r} (type {type(val).__qualname__}), "
-        f"which cannot be keyed faithfully. A kernel can read it at compile time (``cfg.x.__class__.<attr>``), so "
+        f"A constant-baked class carries a structural attribute holding {val!r} (type {type(val).__qualname__}), "
+        f"which cannot be keyed faithfully. A kernel can read it at compile time (`cfg.x.__class__.<attr>`), so "
         f"reusing a specialization across a change to it would be unsound. Use a plain value (scalar/str/tuple/"
         f"list/set/dict of such)."
     )
@@ -254,6 +273,7 @@ def _attr_kind(klass: type, name: str, spec_sig_target: SpecSigTarget) -> Any:
     """Build a key for a class attribute, distinguishing missing attributes from present values."""
     if name not in klass.__dict__:
         return _ATTR_ABSENT
+
     return _canonical_attr_value(klass.__dict__[name], spec_sig_target)
 
 
@@ -264,6 +284,7 @@ def _kind_entry(klass: type, spec_sig_target: SpecSigTarget) -> tuple:
     """
     if not klass.__flags__ & _HEAPTYPE_FLAG:
         return (klass.__module__, klass.__qualname__)
+
     return (
         klass.__module__,
         klass.__qualname__,
@@ -279,7 +300,7 @@ def _class_kind(cls: type, spec_sig_target: SpecSigTarget) -> tuple:
 
     A class can keep its module and qualified name while its bases, metaclass, or structural attributes change.
     """
-    metaclass: type = type(cls)  # annotate as instance so ``.__mro__`` is the tuple, not the descriptor (pyright)
+    metaclass: type = type(cls)  # annotate as instance so `.__mro__` is the tuple, not the descriptor (pyright)
     base_kind = tuple(_kind_entry(base, spec_sig_target) for base in cls.__mro__)
     meta_kind = tuple(_kind_entry(meta, spec_sig_target) for meta in metaclass.__mro__)
     return (base_kind, meta_kind)

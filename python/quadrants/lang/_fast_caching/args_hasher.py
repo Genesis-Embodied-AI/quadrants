@@ -15,8 +15,8 @@ from quadrants.lang._kernel_types import SpecSigTarget
 from quadrants.types.annotations import Template
 from quadrants.types.ndarray_type import NdarrayType
 
-from .._final.final_class_identity import UncacheableFinalValueError
-from .._final.final_constant_values import get_constant_value_spec_sig
+from .._constants.class_identity import UncacheableConstantValueError
+from .._constants.constant_values import get_constant_value_spec_sig
 from .._name_utils import create_argument_path
 from .._ndarray import Ndarray, ScalarNdarray
 from .._quadrants_callable import BoundQuadrantsCallable, QuadrantsCallable
@@ -244,7 +244,7 @@ def build_dataclass_disk_spec_sig(
             # Include constants even if pruning omits them: they can select static branches.
             try:
                 constant_disk_spec_sig = get_constant_value_spec_sig(child_value, spec_sig_target=SpecSigTarget.DISK)
-            except UncacheableFinalValueError:
+            except UncacheableConstantValueError:
                 return _FAIL_FASTCACHE
 
             member_disk_spec_sigs.append(f"{field.name}: (constant) = {constant_disk_spec_sig}")
