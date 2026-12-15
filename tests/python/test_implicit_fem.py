@@ -53,8 +53,8 @@ def test_implicit_fem():
         for I in qd.grouped(qd.ndrange(*(n_cube - 1))):
             e = ((I.x * (n_cube[1] - 1) + I.y) * (n_cube[2] - 1) + I.z) * 5
             for i, j in qd.static(enumerate([0, 3, 5, 6])):
-                set_element(e + i, I, qd.Tuple(j, j ^ 1, j ^ 2, j ^ 4))
-            set_element(e + 4, I, qd.Tuple(1, 2, 4, 7))
+                set_element(e + i, I, (j, j ^ 1, j ^ 2, j ^ 4))
+            set_element(e + 4, I, (1, 2, 4, 7))
         for I in qd.grouped(qd.ndrange(*(n_cube))):
             F_ox[i2p(I)] = I * dx
 

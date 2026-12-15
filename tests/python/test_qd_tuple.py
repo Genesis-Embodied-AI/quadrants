@@ -150,10 +150,10 @@ def test_tuple_frozen_descendants_and_final_values() -> None:
     assert read(qd.Tuple(State(child, 7))) == 9.5
 
 
-@pytest.mark.parametrize("kind", ["plain", "nested_plain", "data_oriented", "bound_method"])
+@pytest.mark.parametrize("kind", ["nested_plain", "data_oriented", "bound_method"])
 @test_utils.test(arch=qd.cpu)
 def test_tuple_rejects_unsupported_sequences(kind: str) -> None:
-    """Check migration errors for Python tuples and rejection of data-oriented tuple members."""
+    """Check that qd.Tuple rejects Python tuples and data-oriented objects as members."""
 
     @qd.data_oriented
     class Object:
@@ -167,7 +167,6 @@ def test_tuple_rejects_unsupported_sequences(kind: str) -> None:
 
     instance = Object()
     values = {
-        "plain": (1, 2),
         "nested_plain": qd.Tuple(qd.Tuple((1, 2))),
         "data_oriented": qd.Tuple(instance),
         "bound_method": qd.Tuple(instance.method),

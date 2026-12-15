@@ -325,9 +325,7 @@ def test_dataclass_array_member_disk_signatures(member_kind: str) -> None:
 
 
 @test_utils.test()
-def test_fastcache_kernel_rejects_named_tuple_argument() -> None:
-    """Check that a fastcache kernel rejects Python named tuples, including data-oriented ones."""
-
+def test_args_hasher_named_tuple() -> None:
     @qd.data_oriented
     class Geom(NamedTuple):
         pos: qd.Template
@@ -339,8 +337,8 @@ def test_fastcache_kernel_rejects_named_tuple_argument() -> None:
                 geom.pos[I][j] = value[(*I, j)]
 
     geom = Geom(pos=qd.field(dtype=qd.types.vector(3, qd.f32), shape=(1,)))
-    with pytest.raises(qd.QuadrantsRuntimeTypeError, match="use qd.Tuple"):
-        set_pos(geom, np.ones((1, 3), dtype=np.float32))
+    set_pos(geom, np.ones((1, 3), dtype=np.float32))
+    assert np.all(geom.pos.to_numpy() == np.ones((1, 3), dtype=np.float32))
 
 
 @test_utils.test()

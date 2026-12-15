@@ -127,9 +127,6 @@ class Func(FuncBase):
                     )
                 continue
             py_arg = py_arg_by_name[meta.name]
-            if isinstance(py_arg, tuple):
-                raise QuadrantsRuntimeTypeError(f"Argument {meta.name!r}: use qd.Tuple(*value), not a Python tuple")
-
             if is_dataclass_instance(py_arg):
                 runtime_annotation: Any = cached_infer_dataclass_schema(py_arg, meta.name)
             elif isinstance(py_arg, Tuple) and not self.is_real_function:

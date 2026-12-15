@@ -305,9 +305,6 @@ def infer_kernel_dataclass_arg_types(
     """Replace kernel dataclass parameter annotations with schemas inferred from their arriving values."""
     resolved_arg_metas = []
     for arg_meta, py_obj in zip(arg_metas, py_objs):
-        if isinstance(py_obj, tuple):
-            raise QuadrantsRuntimeTypeError(f"Argument {arg_meta.name!r}: use qd.Tuple(*value), not a Python tuple")
-
         if isinstance(py_obj, Tuple):
             arg_meta = ArgMetadata(
                 create_tuple_annotation(py_obj, arg_meta.name),
