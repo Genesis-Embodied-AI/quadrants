@@ -41,3 +41,19 @@ def create_argument_path(parent_path: str, member_name: str) -> str:
 def create_argument_path_from_parts(name_parts: list[str]) -> str:
     """Join name components into a dotted argument path; a single name passes through unchanged."""
     return ".".join(name_parts)
+
+
+def format_argument_path_for_diagnostic(argument_name: str, path: tuple[str | int, ...] = ()) -> str:
+    """Display tuple indices in brackets and attributes after dots, e.g. groups[0][1].values.
+
+    Numeric components in an internal dotted argument name also represent tuple indices.
+    This changes only the displayed path, not the stored lookup path or cache key.
+    """
+    root, *components = argument_name.split(".")
+    result = root
+    for component in (*components, *path):
+        if isinstance(component, int) or component.isdecimal():
+            result += f"[{component}]"
+        else:
+            result += f".{component}"
+    return result

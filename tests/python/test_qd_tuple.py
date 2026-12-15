@@ -147,7 +147,7 @@ def test_tuple_frozen_descendants_and_final_values() -> None:
 @pytest.mark.parametrize("kind", ["plain", "nested_plain", "data_oriented", "bound_method"])
 @test_utils.test(arch=qd.cpu)
 def test_tuple_rejects_unsupported_sequences(kind: str) -> None:
-    """Check migration errors for Python tuples and rejection of data-oriented tuple members."""
+    """Check that rejected tuple inputs report their indices and attributes in Python notation."""
 
     @qd.data_oriented
     class Object:
@@ -167,5 +167,31 @@ def test_tuple_rejects_unsupported_sequences(kind: str) -> None:
         "bound_method": qd.Tuple(instance.method),
     }
     message = "Python tuple" if "plain" in kind else "data-oriented"
-    with pytest.raises(Exception, match=message):
+    with pytest.raises(Exception, match=message) as error:
         read(values[kind])
+    expected_path = {
+        "plain": "values",
+        "nested_plain": "values[0][0]",
+        "data_oriented": "values[0]",
+        "bound_method": "values[0].instance",
+    }[kind]
+    assert expected_path in str(error.value)
+
+
+@pytest.mark.parametrize("frozen", [False, True])
+@test_utils.test(arch=qd.cpu)
+def test_tuple_dataclass_errors_show_indices(frozen: bool) -> None:
+    """Check bracketed tuple indices in schema-inference and deferred member errors."""
+
+    @dataclass(frozen=frozen)
+    class State:
+        value: object
+
+    @qd.kernel
+    def read(groups) -> qd.i32:
+        return groups[0][0].value
+
+    expected_path = "groups[0][0].value" if frozen else "groups[0][0]"
+    with pytest.raises(Exception) as error:
+        read(qd.Tuple(qd.Tuple(State("unsupported" if frozen else 1))))
+    assert expected_path in str(error.value)

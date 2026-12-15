@@ -14,6 +14,7 @@ from typing import (
 )
 
 from quadrants._lib.core.quadrants_python import DataTypeCxx
+from quadrants.lang._name_utils import format_argument_path_for_diagnostic
 from quadrants.lang.matrix import MatrixType
 from quadrants.types import buffer_view_type, ndarray_type
 
@@ -138,7 +139,8 @@ class DeferredMemberError(NamedTuple):
 
     def raise_invalid_member_exception(self) -> NoReturn:
         """Raise the recorded error, formatting optional debug type names only when the member is used."""
-        message = f"Dataclass member {self.dotted_argument_path!r}: {self.member_type.message}"
+        member_path = format_argument_path_for_diagnostic(self.dotted_argument_path)
+        message = f"Dataclass member {member_path!r}: {self.member_type.message}"
         if self.member_type.runtime_type_names is not None:
             module, qualname = self.member_type.runtime_type_names
             message += f" (runtime type: {module}.{qualname})"

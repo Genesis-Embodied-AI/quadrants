@@ -33,6 +33,7 @@ from quadrants.lang._kernel_specialization_mapper_hotpath import (
 from quadrants.lang._name_utils import (
     create_argument_path,
     create_argument_path_from_parts,
+    format_argument_path_for_diagnostic,
 )
 from quadrants.lang._optional_annotation import OPTIONAL_ABSENT
 from quadrants.lang._quadrants_callable import BoundQuadrantsCallable
@@ -264,7 +265,7 @@ class FunctionDefTransformer:
                 parent = get_member_at_path(ctx.py_args[arg_idx], path[:-1])
                 pass_ctx.discovered_outer_dataclass_parent_id_attribute_name_pair_set.add((id(parent), path[-1]))
                 obj = get_member_at_path(ctx.py_args[arg_idx], path)
-                name = ".".join((meta.name, *map(str, path)))
+                name = format_argument_path_for_diagnostic(meta.name, path)
                 schema = cached_infer_dataclass_schema(obj, name)
                 pass_ctx.register_runtime_dataclass_schema_tree(obj, schema, name)
                 flat_name = create_argument_path_from_parts([meta.name, *map(str, path)])

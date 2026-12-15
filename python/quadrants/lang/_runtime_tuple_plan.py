@@ -17,6 +17,7 @@ from quadrants.lang._kernel_specialization_mapper_hotpath import (
     _ExprCxx,
 )
 from quadrants.lang._kernel_types import SpecSigTarget
+from quadrants.lang._name_utils import format_argument_path_for_diagnostic
 from quadrants.lang._ndarray import Ndarray
 from quadrants.lang._quadrants_callable import BoundQuadrantsCallable, QuadrantsCallable
 from quadrants.lang._runtime_typing.dataclass_schemas import (
@@ -49,14 +50,19 @@ class TuplePlan:
     def _describe(self, value: Any, path: tuple[str | int, ...], runtime_scalar: bool = False) -> tuple:
         if runtime_scalar and isinstance(value, Tuple):
             raise QuadrantsRuntimeTypeError(
-                f"Tuple member {self.name}{path}: qd.Tuple inside a dataclass field is unsupported"
+                f"Tuple member {format_argument_path_for_diagnostic(self.name, path)}: "
+                "qd.Tuple inside a dataclass field is unsupported"
             )
 
         if isinstance(value, tuple):
-            raise QuadrantsRuntimeTypeError(f"Tuple member {self.name}{path}: use qd.Tuple(*value), not a Python tuple")
+            raise QuadrantsRuntimeTypeError(
+                f"Tuple member {format_argument_path_for_diagnostic(self.name, path)}: use qd.Tuple(*value), not a Python tuple"
+            )
 
         if is_data_oriented(value):
-            raise QuadrantsRuntimeTypeError(f"Tuple member {self.name}{path}: data-oriented objects are unsupported")
+            raise QuadrantsRuntimeTypeError(
+                f"Tuple member {format_argument_path_for_diagnostic(self.name, path)}: data-oriented objects are unsupported"
+            )
 
         if isinstance(value, Tensor):
             value = value._unwrap()
@@ -74,7 +80,9 @@ class TuplePlan:
             return ("constant", type(value), value)
         if isinstance(value, QuadrantsCallable):
             if not value._is_quadrants_function:
-                raise QuadrantsRuntimeTypeError(f"Tuple member {self.name}{path} must be a qd.func, not a kernel")
+                raise QuadrantsRuntimeTypeError(
+                    f"Tuple member {format_argument_path_for_diagnostic(self.name, path)} must be a qd.func, not a kernel"
+                )
             return ("function", ref(value.wrapper))
         if isinstance(value, BoundQuadrantsCallable):
             return (
@@ -95,10 +103,12 @@ class TuplePlan:
         if is_dataclass_instance(value) and not isinstance(value, Tuple):
             if not runtime_scalar:
                 self.dataclass_paths.append(path)
-            cached_infer_dataclass_schema(value, f"{self.name}{path}")
+            cached_infer_dataclass_schema(value, format_argument_path_for_diagnostic(self.name, path))
         identity = id(value)
         if identity in self._visiting:
-            raise QuadrantsRuntimeTypeError(f"Tuple member {self.name}{path} contains a cycle")
+            raise QuadrantsRuntimeTypeError(
+                f"Tuple member {format_argument_path_for_diagnostic(self.name, path)} contains a cycle"
+            )
         if identity in self._seen:
             return ("alias", self._seen[identity])
         self._seen[identity] = len(self._seen)
@@ -139,7 +149,7 @@ class TuplePlan:
         finally:
             self._visiting.remove(identity)
         raise QuadrantsRuntimeTypeError(
-            f"Tuple member {self.name}{path} has unsupported runtime type {type(value).__name__}"
+            f"Tuple member {format_argument_path_for_diagnostic(self.name, path)} has unsupported runtime type {type(value).__name__}"
         )
 
     def _constant_key(self, value: Any) -> tuple:
