@@ -320,7 +320,7 @@ class FuncBase:
                     elif annotation_type is buffer_view_type.BufferViewType:
                         pass
                     elif annotation is BufferViewInstance:
-                        # v: BufferView (no dtype) — infer dtype from the passed argument
+                        # v: BufferView (no dtype) - infer dtype from the passed argument
                         annotation = buffer_view_type.BufferViewType()
                     else:
                         raise QuadrantsSyntaxError(
