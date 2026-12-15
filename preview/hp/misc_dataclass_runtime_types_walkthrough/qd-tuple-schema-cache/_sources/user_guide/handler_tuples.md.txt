@@ -41,7 +41,7 @@ This restriction does not change Python's internal argument packet: `kernel(a, b
 
 ## Reuse and caching
 
-Construct `qd.Tuple` once when possible. A stable tuple can reuse its inferred schema and specialization by identity, even after other tuples have been passed to the same kernel. Frozen dataclasses reuse the existing dataclass schema checks. A mutable descendant or a `Final` member requiring validation keeps its required checks. Changing array contents updates the next launch without changing the structural cache key.
+Construct `qd.Tuple` once when possible. A stable tuple can reuse its inferred schema and specialization by identity, even after other tuples have been passed to the same kernel. Dataclasses must be frozen or declared with `unsafe_hash=True`, including nested dataclasses. Their inferred schemas are cached. Changing array contents updates the next launch without changing the structural cache key.
 
 A fresh equivalent `qd.Tuple` can reuse compiled code, but must first establish its structure. Weak references let identity-cache entries disappear when the wrapper is collected. The wrapper has identity-based equality and hashing, rather than element-by-element equality. The schema cache does not retain the wrapper or its captured arrays.
 

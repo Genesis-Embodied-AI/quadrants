@@ -278,12 +278,6 @@ Module Contents
       :type:  Any
 
 
-   .. py:attribute:: reject_in_static_scope
-      :type:  bool
-      :value: False
-
-
-
 .. py:class:: KernelCompilePassContext(pass_idx: int)
 
    State shared by the kernel and its function calls during one compilation pass.
@@ -319,12 +313,6 @@ Module Contents
       :type:  set[int]
 
 
-   .. py:attribute:: runtime_scalar_launch_infos
-      :type:  list[tuple[int, int, tuple[str, ...], Literal['f', 'i', 'u']]]
-      :value: []
-
-
-
    .. py:attribute:: launch_infos_for_root_dataclasses_in_data_oriented
       :type:  list[tuple[int, tuple[str, ...], str, type]]
       :value: []
@@ -352,7 +340,7 @@ Module Contents
 
 
 
-.. py:class:: FuncCompilePassContext(kernel_compile_context: KernelCompileContext, runtime_template_slot_locations, end_lineno: int, is_kernel: bool, func: quadrants.lang._func_base.FuncBase, runtime_arg_metas: list[quadrants.lang.kernel_arguments.ArgMetadata], arg_mem_spec_sigs: list[tuple[Any, ...]] | None, global_vars: dict[str, Any], template_vars: dict[str, Any], is_pure: bool, py_args: tuple[Any, ...], file: str, src: list[str], start_lineno: int, ast_builder: quadrants._lib.core.quadrants_python.ASTBuilder | None, is_real_function: bool, autodiff_mode: AutodiffMode, raise_on_templated_floats: bool)
+.. py:class:: FuncCompilePassContext(kernel_compile_context: KernelCompileContext, runtime_template_slot_locations, end_lineno: int, is_kernel: bool, func: quadrants.lang._func_base.FuncBase, runtime_arg_metas: list[quadrants.lang.kernel_arguments.ArgMetadata], arg_mem_spec_sigs: list[tuple[Any, ...]] | None, global_vars: dict[str, Any], template_vars: dict[str, Any], is_pure: bool, py_args: tuple[Any, ...], file: str, src: list[str], start_lineno: int, ast_builder: quadrants._lib.core.quadrants_python.ASTBuilder | None, is_real_function: bool, autodiff_mode: AutodiffMode)
 
    State for compiling one kernel or qd.func invocation during one compiler pass.
 
@@ -408,10 +396,6 @@ Module Contents
 
    .. py:attribute:: template_vars
       :type:  dict[str, Any]
-
-
-   .. py:attribute:: struct_locals
-      :type:  set[str]
 
 
    .. py:attribute:: is_pure
@@ -486,6 +470,10 @@ Module Contents
       :type:  set[str]
 
 
+   .. py:attribute:: data_oriented_arg_path_by_id
+      :type:  dict[int, tuple[Any, str]] | None
+
+
    .. py:attribute:: only_parse_function_def
       :type:  bool
       :value: False
@@ -505,9 +493,6 @@ Module Contents
       :type:  bool
       :value: False
 
-
-
-   .. py:attribute:: raise_on_templated_floats
 
 
    .. py:attribute:: expanding_dataclass_call_parameters

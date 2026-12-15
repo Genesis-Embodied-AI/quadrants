@@ -4,14 +4,14 @@
 
 We test the following systems in our CI servers:
 - Python 3.12-Python 3.14
-- Mac OS X 14 and 15
+- Mac OS X 15 and 26
 - Ubuntu 22.04 and Ubuntu 24.04
 - Windows Server 2025
 
 ## Supported systems:
 
 ### Operating systems
-- Mac Silicon 14 or 15
+- Mac Silicon 15 and above
 - Ubuntu 22.04 and 24.04 (x64 and ARM64)
 - Windows 10 or later (x86 only)
 
