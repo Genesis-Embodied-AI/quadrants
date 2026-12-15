@@ -1,4 +1,4 @@
-from ast import Name, expr, keyword
+from ast import Attribute, Name, expr, keyword
 from collections import defaultdict, deque
 from typing import TYPE_CHECKING, Any
 
@@ -89,7 +89,7 @@ class Pruning:
         if kernel_used_parameters is not None:
             self.used_vars_by_func_id[Pruning.KERNEL_FUNC_ID].update(kernel_used_parameters)
         # One entry per call site (source position), recorded during discovery. Consumed by propagate_fixpoint() (used-
-        # set + argument-path propagation).
+        # set propagation).
         self.edges_by_call_site: dict[CallSiteKey, CallEdge] = {}
         # ids of struct ndarrays a chain like ``self.x.y`` resolved to on the first pass. On the enforcing pass
         # ``_predeclare_struct_ndarrays`` registers only these, dropping reachable-but-unused ndarrays from the kernel's
@@ -98,18 +98,19 @@ class Pruning:
         # A fastcache hit skips pass 0, leaving ``used_struct_ndarray_ids`` unpopulated rather than empty-because-
         # unused; ``_predeclare_struct_ndarrays`` then has to register every reachable ndarray.
         self.pass_0_ran: bool = False
-        # Argument paths used by each func, in dotted form (`self.dofs.x`). `Pruning.fold_arg_paths` merges them into
-        # the kernel's used paths after both passes, for fastcache's benefit.
-        self.arg_paths_by_func_id: dict[int, set[str]] = defaultdict(set)
+        # Collect paths separately for each inlined call: recursive calls share a func_id but read different objects.
+        # Completed calls propagate their paths to the caller, so a finite call tree produces a finite set of paths.
+        self.kernel_arg_paths: set[str] = set()
+        self.current_call_arg_paths = self.kernel_arg_paths
 
     def mark_used(self, func_id: int, argument_path: str) -> None:
         assert not self.enforcing
         self.used_vars_by_func_id[func_id].add(argument_path)
 
-    def mark_arg_path_used(self, func_id: int, arg_path: str) -> None:
+    def mark_arg_path_used(self, arg_path: str) -> None:
         """Record an argument-rooted attribute path (e.g. `self.dofs.x`)."""
         assert not self.enforcing
-        self.arg_paths_by_func_id[func_id].add(arg_path)
+        self.current_call_arg_paths.add(arg_path)
 
     def fold_struct_nd_paths(
         self, struct_ndarray_launch_info: list[tuple[Any, int, tuple[str, ...]]], arg_metas: list[ArgMetadata]
@@ -135,17 +136,12 @@ class Pruning:
                 kernel_used.add(argument_path)
 
     def fold_arg_paths(self) -> None:
-        """
-        Merge the kernel's argument paths into `used_vars_by_func_id[KERNEL_FUNC_ID]`.
+        """Merge the kernel's argument paths into `used_vars_by_func_id[KERNEL_FUNC_ID]`.
 
-        Must run after both compile passes - see `arg_paths_by_func_id`. Fastcache's L1 entry sees the merged paths
-        because `used_py_dataclass_parameters_by_key_enforcing[key]` holds the same set by reference.
+        Fastcache's L1 entry sees the merged paths because `used_py_dataclass_parameters_by_key_enforcing[key]` holds
+        the same set by reference.
         """
-        kernel_arg_paths = self.arg_paths_by_func_id.get(Pruning.KERNEL_FUNC_ID)
-        if not kernel_arg_paths:
-            return
-
-        self.used_vars_by_func_id[Pruning.KERNEL_FUNC_ID].update(kernel_arg_paths)
+        self.used_vars_by_func_id[Pruning.KERNEL_FUNC_ID].update(self.kernel_arg_paths)
 
     @staticmethod
     def _propagate_arg_paths(
@@ -181,12 +177,13 @@ class Pruning:
         node: "ast.Call",
         node_args: list[expr],
         node_keywords: list[keyword],
+        caller_arg_paths: set[str],
     ) -> None:
         """
         called from build_Call, after making the call, in the discovery pass (pass 0)
 
-        Records the call-graph edge for this call site (handles both args and kwargs). Used-set
-        propagation is deferred to ``propagate_fixpoint``; nothing here mutates the used-sets.
+        Records the call-graph edge for this call site (handles both args and kwargs). Used-set propagation is deferred
+        to `propagate_fixpoint`. Attribute paths propagate from this completed call only.
         """
         if type(func) not in {QuadrantsCallable, BoundQuadrantsCallable}:
             return
@@ -201,12 +198,18 @@ class Pruning:
         self_offset = 1 if has_self else 0
 
         edge = CallEdge(caller_func_id, callee_func_id)
+        # Bound methods omit self from node_args. Connect it to the receiver so self.x becomes obj.x in the caller.
+        if has_self and isinstance(node.func, Attribute):
+            receiver_path = _extract_arg_path(node.func.value)
+            if receiver_path is not None:
+                self_param_name = callee_func._declared_arg_metas[0].name
+                edge.callee_param_to_caller_arg_path_pairs.append((self_param_name, receiver_path))
         for arg_id, arg in enumerate(node_args):
             if type(arg) in {Name}:
                 caller_arg_name = arg.id  # type: ignore
                 callee_param_name = callee_func._declared_arg_metas[arg_id + self_offset].name  # type: ignore
                 edge.pairs.append((caller_arg_name, callee_param_name))
-            # Argument paths (`f(self)`, `f(self.dofs)`) that `propagate_fixpoint` rewrites into caller-rooted form.
+            # Argument paths (`f(self)`, `f(self.dofs)`) that this completed call rewrites into caller-rooted form.
             arg_path = _extract_arg_path(arg)
             if arg_path is not None:
                 callee_param_name = callee_func._declared_arg_metas[arg_id + self_offset].name  # type: ignore
@@ -224,29 +227,30 @@ class Pruning:
                 if kwarg.arg is not None:
                     edge.callee_param_to_caller_arg_path_pairs.append((kwarg.arg, arg_path))
 
+        for callee_param, caller_arg_path in edge.callee_param_to_caller_arg_path_pairs:
+            self._propagate_arg_paths(self.current_call_arg_paths, callee_param, caller_arg_path, caller_arg_paths)
         self.edges_by_call_site[self._call_site_key(caller_func_id, callee_func_id, node)] = edge
 
     def propagate_fixpoint(self) -> None:
         """
-        Propagate used-sets and kernel-arg chain paths from callees up to callers along the recorded call edges, until
-        they stop growing. Run once after the discovery pass, before the enforcing pass.
+        Propagate used-sets from callees up to callers along the recorded call edges, until they stop growing. Run once
+        after the discovery pass, before the enforcing pass.
 
-        A caller needs every argument it forwards into a callee parameter that the callee needs. Both kinds of set only
-        grow, and the argument-path rewrite adds no new suffixes, so this terminates. See the class docstring for why a
-        fixpoint is required rather than a forward copy at record time.
+        A caller needs every argument it forwards into a callee parameter that the callee needs. These sets only grow
+        over the finite names in the call edges, so this terminates. See the class docstring for why a fixpoint is
+        required rather than a forward copy at record time.
         """
         assert not self.enforcing
         edges_by_callee: dict[int, list[CallEdge]] = defaultdict(list)
         for edge in self.edges_by_call_site.values():
             edges_by_callee[edge.callee_func_id].append(edge)
 
-        worklist: deque[int] = deque({*self.used_vars_by_func_id, *self.arg_paths_by_func_id})
+        worklist: deque[int] = deque(self.used_vars_by_func_id)
         queued: set[int] = set(worklist)
         while worklist:
             callee_func_id = worklist.popleft()
             queued.discard(callee_func_id)
             callee_used = self.used_vars_by_func_id[callee_func_id]
-            callee_arg_paths = self.arg_paths_by_func_id.get(callee_func_id)
             for edge in edges_by_callee.get(callee_func_id, ()):
                 caller_used = self.used_vars_by_func_id[edge.caller_func_id]
                 grew = False
@@ -254,15 +258,6 @@ class Pruning:
                     if callee_param in callee_used and caller_arg not in caller_used:
                         caller_used.add(caller_arg)
                         grew = True
-                if callee_arg_paths and edge.callee_param_to_caller_arg_path_pairs:
-                    propagated: set[str] = set()
-                    for callee_param, caller_arg_path in edge.callee_param_to_caller_arg_path_pairs:
-                        self._propagate_arg_paths(callee_arg_paths, callee_param, caller_arg_path, propagated)
-                    if propagated:
-                        caller_arg_paths = self.arg_paths_by_func_id[edge.caller_func_id]
-                        if not propagated <= caller_arg_paths:
-                            caller_arg_paths |= propagated
-                            grew = True
                 if grew and edge.caller_func_id not in queued:
                     worklist.append(edge.caller_func_id)
                     queued.add(edge.caller_func_id)

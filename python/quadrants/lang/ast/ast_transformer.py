@@ -888,7 +888,7 @@ class ASTTransformer(Builder):
             node._qd_arg_path = arg_path  # type: ignore[attr-defined]
             pruning = ctx.kernel_compile_context.pruning
             if not pruning.enforcing and not ctx.expanding_dataclass_call_parameters:
-                pruning.mark_arg_path_used(ctx.func.func_id, arg_path)
+                pruning.mark_arg_path_used(arg_path)
         else:
             node._qd_arg_path = None  # type: ignore[attr-defined]
         ctx.validate_dataclass_is_kernel_argument(node.ptr)
