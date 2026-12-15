@@ -702,7 +702,7 @@
 <a class="viewcode-back" href="../../../../autoapi/quadrants/lang/ast/ast_transformer_utils/index.html#quadrants.lang.ast.ast_transformer_utils.KernelCompilePassContext.bound_dataclass_ids">[docs]</a>
         <span class="bp">self</span><span class="o">.</span><span class="n">bound_dataclass_ids</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span></div>
 
-        <span class="c1"># Dataclass roots: (argument index, attribute path, flat name, declared type).</span>
+        <span class="c1"># Dataclass roots: (argument index, attribute path, dotted argument path, declared type).</span>
 <div class="viewcode-block" id="KernelCompilePassContext.launch_infos_for_root_dataclasses_in_data_oriented">
 <a class="viewcode-back" href="../../../../autoapi/quadrants/lang/ast/ast_transformer_utils/index.html#quadrants.lang.ast.ast_transformer_utils.KernelCompilePassContext.launch_infos_for_root_dataclasses_in_data_oriented">[docs]</a>
         <span class="bp">self</span><span class="o">.</span><span class="n">launch_infos_for_root_dataclasses_in_data_oriented</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">],</span> <span class="nb">str</span><span class="p">,</span> <span class="nb">type</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span></div>
@@ -847,10 +847,6 @@
 <a class="viewcode-back" href="../../../../autoapi/quadrants/lang/ast/ast_transformer_utils/index.html#quadrants.lang.ast.ast_transformer_utils.FuncCompilePassContext.template_vars">[docs]</a>
         <span class="bp">self</span><span class="o">.</span><span class="n">template_vars</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="n">template_vars</span></div>
 
-<div class="viewcode-block" id="FuncCompilePassContext.struct_locals">
-<a class="viewcode-back" href="../../../../autoapi/quadrants/lang/ast/ast_transformer_utils/index.html#quadrants.lang.ast.ast_transformer_utils.FuncCompilePassContext.struct_locals">[docs]</a>
-        <span class="bp">self</span><span class="o">.</span><span class="n">struct_locals</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span></div>
-
 <div class="viewcode-block" id="FuncCompilePassContext.is_pure">
 <a class="viewcode-back" href="../../../../autoapi/quadrants/lang/ast/ast_transformer_utils/index.html#quadrants.lang.ast.ast_transformer_utils.FuncCompilePassContext.is_pure">[docs]</a>
         <span class="bp">self</span><span class="o">.</span><span class="n">is_pure</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="n">is_pure</span></div>
@@ -924,17 +920,25 @@
 <a class="viewcode-back" href="../../../../autoapi/quadrants/lang/ast/ast_transformer_utils/index.html#quadrants.lang.ast.ast_transformer_utils.FuncCompilePassContext.kernel_args">[docs]</a>
         <span class="bp">self</span><span class="o">.</span><span class="n">kernel_args</span><span class="p">:</span> <span class="nb">list</span> <span class="o">=</span> <span class="p">[]</span></div>
 
-        <span class="c1"># Bare (non-flattened) parameter names of the ``@qd.func`` being processed, so ``build_Name`` can seed</span>
-        <span class="c1"># ``_qd_arg_chain`` for chains rooted at them. Kept apart from ``kernel_args`` rather than appended to it, which</span>
-        <span class="c1"># would make the "kernel arg is immutable" diagnostic fire for func params.</span>
+        <span class="c1"># Parameter names of the `@qd.func` being processed, so `build_Name` can seed `_qd_arg_path` for chains rooted</span>
+        <span class="c1"># at them. Kept apart from `kernel_args` rather than appended to it, which would make the "kernel arg is</span>
+        <span class="c1"># immutable" diagnostic fire for func params.</span>
 <div class="viewcode-block" id="FuncCompilePassContext.fn_param_names">
 <a class="viewcode-back" href="../../../../autoapi/quadrants/lang/ast/ast_transformer_utils/index.html#quadrants.lang.ast.ast_transformer_utils.FuncCompilePassContext.fn_param_names">[docs]</a>
         <span class="bp">self</span><span class="o">.</span><span class="n">fn_param_names</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span></div>
 
-        <span class="c1"># Retain argument paths through local aliases; retaining the objects prevents identity reuse during compilation.</span>
-<div class="viewcode-block" id="FuncCompilePassContext.data_oriented_arg_chain_by_id">
-<a class="viewcode-back" href="../../../../autoapi/quadrants/lang/ast/ast_transformer_utils/index.html#quadrants.lang.ast.ast_transformer_utils.FuncCompilePassContext.data_oriented_arg_chain_by_id">[docs]</a>
-        <span class="bp">self</span><span class="o">.</span><span class="n">data_oriented_arg_chain_by_id</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Any</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span></div>
+        <span class="c1"># In order to freeze used data-oriented members after loading a kernel from disk, record their paths from kernel</span>
+        <span class="c1"># arguments. data_oriented_arg_path_by_id maps object identities to paths, so a local alias such as</span>
+        <span class="c1"># `local = sim.config` lets us record `local.count` as `sim.config.count`.</span>
+        <span class="c1"># This tracking is only needed for fastcache-enabled kernels; None disables it for other kernels.</span>
+        <span class="n">kernel</span> <span class="o">=</span> <span class="n">kernel_compile_context</span><span class="o">.</span><span class="n">current_kernel</span>
+<div class="viewcode-block" id="FuncCompilePassContext.data_oriented_arg_path_by_id">
+<a class="viewcode-back" href="../../../../autoapi/quadrants/lang/ast/ast_transformer_utils/index.html#quadrants.lang.ast.ast_transformer_utils.FuncCompilePassContext.data_oriented_arg_path_by_id">[docs]</a>
+        <span class="bp">self</span><span class="o">.</span><span class="n">data_oriented_arg_path_by_id</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Any</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="p">{}</span>
+            <span class="k">if</span> <span class="n">kernel</span><span class="o">.</span><span class="n">runtime</span><span class="o">.</span><span class="n">src_keyed_cache</span> <span class="ow">and</span> <span class="n">kernel</span><span class="o">.</span><span class="n">quadrants_callable</span> <span class="ow">and</span> <span class="n">kernel</span><span class="o">.</span><span class="n">quadrants_callable</span><span class="o">.</span><span class="n">is_pure</span>
+            <span class="k">else</span> <span class="kc">None</span>
+        <span class="p">)</span></div>
 
 <div class="viewcode-block" id="FuncCompilePassContext.only_parse_function_def">
 <a class="viewcode-back" href="../../../../autoapi/quadrants/lang/ast/ast_transformer_utils/index.html#quadrants.lang.ast.ast_transformer_utils.FuncCompilePassContext.only_parse_function_def">[docs]</a>
