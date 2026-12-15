@@ -471,7 +471,7 @@ Module Contents
 
 
    .. py:attribute:: data_oriented_arg_path_by_id
-      :type:  dict[int, tuple[Any, str]]
+      :type:  dict[int, tuple[Any, str]] | None
 
 
    .. py:attribute:: only_parse_function_def
