@@ -273,7 +273,16 @@ class FunctionDefTransformer:
             runtime_arg_metas,
             ctx.kernel_compile_context.current_kernel._current_launch.outer_dataclass_schemas_in_data_oriented_args,
         )
-        dataclass_members = collect_dataclasses_in_data_oriented_args(ctx.py_args, runtime_arg_metas)
+        dataclass_members = collect_dataclasses_in_data_oriented_args(
+            ctx.py_args,
+            runtime_arg_metas,
+            (
+                ctx.kernel_compile_context.pruning.used_vars_by_func_id[ctx.func.func_id]
+                | ctx.kernel_compile_context.pruning.arg_paths_by_func_id[ctx.func.func_id]
+                if ctx.kernel_compile_context.pruning.enforcing
+                else None
+            ),
+        )
         for arg_idx, path, dataclass_instance in dataclass_members:
             argument_path = create_argument_path_from_parts([runtime_arg_metas[arg_idx].name, *path])
             if ctx.kernel_compile_context.pruning.enforcing and not ctx.kernel_compile_context.pruning.is_used(
@@ -316,17 +325,25 @@ class FunctionDefTransformer:
         pruning = ctx.kernel_compile_context.pruning
         used_ids = getattr(pruning, "used_struct_ndarray_ids", None)
         prune = pruning.enforcing and used_ids is not None and getattr(pruning, "pass_0_ran", False)
-        # A fastcache hit skips pass 0, so there are no ids to prune by - but the cached argument-path set describes the
-        # same ndarrays, and must be used: registering every reachable ndarray instead would bind the kernel's arg slots
-        # to different ndarrays than the compile that produced the artifact.
-        prune_from_argument_paths = pruning.enforcing and not getattr(pruning, "pass_0_ran", False)
-        kernel_used_argument_paths = (
-            pruning.used_vars_by_func_id.get(Pruning.KERNEL_FUNC_ID, set()) if prune_from_argument_paths else None
+        # Select the path read by the kernel before deduplicating shared containers by identity.
+        prune_from_argument_paths = pruning.enforcing
+        used_paths = (
+            pruning.used_vars_by_func_id[Pruning.KERNEL_FUNC_ID] | pruning.arg_paths_by_func_id[Pruning.KERNEL_FUNC_ID]
         )
+        kernel_used_argument_paths = {
+            ".".join(parts[:end])
+            for path in used_paths
+            for parts in [path.split(".")]
+            for end in range(1, len(parts) + 1)
+        }
 
-        # ``seen`` is required, not defensive: Genesis object graphs have cross-references (solver <-> scene <-> sim).
-        # Sharing it across the whole arg is safe because the ndarray set rooted at a node does not depend on the path
-        # taken to reach it.
+        def check_used_path(arg_idx: int, path: tuple[str, ...]) -> bool:
+            return (
+                not pruning.enforcing
+                or create_argument_path_from_parts([runtime_arg_metas[arg_idx].name, *path])
+                in kernel_used_argument_paths
+            )
+
         def _walk_obj(obj, arg_idx, path, seen):
             # Already handled by _bind_dataclass.
             if id(obj) in ctx.kernel_compile_context.current_pass.bound_dataclass_ids:
@@ -340,6 +357,8 @@ class FunctionDefTransformer:
                     if isinstance(child, _ndarray.Ndarray):
                         _register_ndarray(child, arg_idx, (*path, field.name))
                     elif is_dataclass_instance(child) or is_data_oriented(child):
+                        if not check_used_path(arg_idx, (*path, field.name)):
+                            continue
                         child_id = id(child)
                         if child_id in seen:
                             continue
@@ -352,6 +371,8 @@ class FunctionDefTransformer:
                     if isinstance(attr_val, _ndarray.Ndarray):
                         _register_ndarray(attr_val, arg_idx, (*path, attr_name))
                     elif is_dataclass_instance(attr_val) or is_data_oriented(attr_val):
+                        if not check_used_path(arg_idx, (*path, attr_name)):
+                            continue
                         attr_id = id(attr_val)
                         if attr_id in seen:
                             continue

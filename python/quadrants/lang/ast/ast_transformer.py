@@ -770,6 +770,18 @@ class ASTTransformer(Builder):
         if ASTTransformer.build_attribute_if_is_dynamic_snode_method(ctx, node):
             return node.ptr
 
+        # Extend the argument-path annotation seeded by `build_Name` (`self` -> `self.x` -> ...) and record it.
+        # `Pruning.fold_arg_paths` merges these paths into the kernel's used set once both passes are done.
+        parent_path = getattr(node.value, "_qd_arg_path", None)
+        if parent_path is not None:
+            arg_path = f"{parent_path}.{node.attr}"
+            node._qd_arg_path = arg_path  # type: ignore[attr-defined]
+            pruning = ctx.kernel_compile_context.pruning
+            if not pruning.enforcing and not ctx.expanding_dataclass_call_parameters:
+                pruning.mark_arg_path_used(ctx.func.func_id, arg_path)
+        else:
+            node._qd_arg_path = None  # type: ignore[attr-defined]
+
         if isinstance(node.value.ptr, Expr) and not hasattr(node.value.ptr, node.attr):
             if node.attr in Matrix._swizzle_to_keygroup:
                 keygroup = Matrix._swizzle_to_keygroup[node.attr]
@@ -893,19 +905,8 @@ class ASTTransformer(Builder):
                             warnings.warn(message)
                         else:
                             raise exception.QuadrantsCompilationError(message)
-        # Extend the argument-path annotation seeded by `build_Name` (`self` -> `self.x` -> ...) and record it.
-        # `Pruning.fold_arg_paths` merges these paths into the kernel's used set once both passes are done.
-        parent_path = getattr(node.value, "_qd_arg_path", None)
-        if parent_path is not None:
-            arg_path = f"{parent_path}.{node.attr}"
-            node._qd_arg_path = arg_path  # type: ignore[attr-defined]
-            if ctx.data_oriented_arg_path_by_id is not None and is_data_oriented(node.ptr):
-                ctx.data_oriented_arg_path_by_id[id(node.ptr)] = (node.ptr, arg_path)
-            pruning = ctx.kernel_compile_context.pruning
-            if not pruning.enforcing and not ctx.expanding_dataclass_call_parameters:
-                pruning.mark_arg_path_used(ctx.func.func_id, arg_path)
-        else:
-            node._qd_arg_path = None  # type: ignore[attr-defined]
+        if is_data_oriented(node.ptr) and node._qd_arg_path is not None:  # type: ignore[attr-defined]
+            ctx.data_oriented_arg_path_by_id[id(node.ptr)] = (node.ptr, node._qd_arg_path)  # type: ignore[attr-defined]
         ctx.validate_dataclass_is_kernel_argument(node.ptr)
         return node.ptr
 

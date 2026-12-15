@@ -16,7 +16,7 @@ from quadrants.lang.util import is_data_oriented
 from quadrants.types import ndarray_type
 
 from .. import _warnings
-from ._container_aliases import cached_get_container_alias_key
+from ._container_aliases import get_container_alias_key
 from ._kernel_specialization_mapper_hotpath import (
     _build_argument_mem_spec_sig,
     _primitive_types,
@@ -206,7 +206,7 @@ class KernelSpecializationMapper:
         )
         specialization_signature = (
             self._build_argument_mem_spec_sigs(args, final_value_mem_spec_sig_by_value_id)
-            + (cached_get_container_alias_key(args),)
+            + (get_container_alias_key(args, refresh=True),)
             + nested_signatures
         )
         try:

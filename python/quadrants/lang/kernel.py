@@ -91,6 +91,10 @@ from ._kernel_types import (
 )
 from ._pruning import Pruning
 from ._quadrants_callable import QuadrantsCallable
+from ._used_container_paths import (
+    canonicalize_bound_member_paths,
+    rebase_used_alias_paths,
+)
 from .ast.ast_transformer_utils import KernelCompileContext, KernelCompilePassContext
 
 # Define proxies for fast lookup
@@ -708,6 +712,12 @@ class Kernel(FuncBase):
                     pruning.fold_struct_nd_paths(
                         self._struct_ndarray_launch_info_by_key.get(key, []), self._current_launch.runtime_arg_metas
                     )
+                    canonicalize_bound_member_paths(
+                        py_args,
+                        self._current_launch.runtime_arg_metas,
+                        pruning.arg_paths_by_func_id[Pruning.KERNEL_FUNC_ID],
+                        kernel_ctx.current_pass.binding_by_member,
+                    )
                     pruning.fold_arg_paths()
                     # Keep this map empty without nested dataclass inputs, avoiding per-key lookups at launch.
                     if kernel_ctx.current_pass.launch_infos_for_root_dataclasses_in_data_oriented:
@@ -718,6 +728,12 @@ class Kernel(FuncBase):
                     # Propagate used-sets across call edges to a fixpoint (order-independent) before collapsing argument
                     # paths to their used prefixes below.
                     pruning.propagate_fixpoint()
+                    rebase_used_alias_paths(
+                        py_args,
+                        self._current_launch.runtime_arg_metas,
+                        pruning.used_vars_by_func_id[Pruning.KERNEL_FUNC_ID],
+                        pruning.arg_paths_by_func_id[Pruning.KERNEL_FUNC_ID],
+                    )
                     for used_parameters in pruning.used_vars_by_func_id.values():
                         new_used_parameters = set()
                         for param in used_parameters:

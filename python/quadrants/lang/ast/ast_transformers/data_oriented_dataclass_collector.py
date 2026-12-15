@@ -15,6 +15,8 @@ def _collect_dataclasses_in_data_oriented(
     path: tuple[str, ...],
     seen_ids: set[int],
     dataclass_members: list[tuple[int, tuple[str, ...], DataclassInstance]],
+    argument_name: str,
+    used_paths: set[str] | None,
 ) -> None:
     """Walk stored data-oriented attributes, stopping at outermost dataclasses."""
     obj_id = id(py_obj)
@@ -32,6 +34,9 @@ def _collect_dataclasses_in_data_oriented(
     for attr_name, attr_val in items:
         if attr_name.startswith("_qd_"):
             continue
+        member_path = ".".join((argument_name, *path, attr_name))
+        if used_paths is not None and member_path not in used_paths:
+            continue
         if isinstance(attr_val, _TensorClass):
             attr_val = attr_val._unwrap()
         if is_dataclass_instance(attr_val):
@@ -45,11 +50,13 @@ def _collect_dataclasses_in_data_oriented(
                 (*path, attr_name),
                 seen_ids,
                 dataclass_members,
+                argument_name,
+                used_paths,
             )
 
 
 def collect_dataclasses_in_data_oriented_args(
-    py_args: tuple[Any, ...], arg_metas: list[ArgMetadata]
+    py_args: tuple[Any, ...], arg_metas: list[ArgMetadata], used_paths: set[str] | None = None
 ) -> list[tuple[int, tuple[str, ...], DataclassInstance]]:
     """Return outermost dataclasses found beneath data-oriented arguments."""
     data_oriented_args: list[tuple[int, Any]] = []
@@ -67,5 +74,7 @@ def collect_dataclasses_in_data_oriented_args(
 
     dataclass_members: list[tuple[int, tuple[str, ...], DataclassInstance]] = []
     for arg_idx, val in data_oriented_args:
-        _collect_dataclasses_in_data_oriented(val, arg_idx, (), set(), dataclass_members)
+        _collect_dataclasses_in_data_oriented(
+            val, arg_idx, (), set(), dataclass_members, arg_metas[arg_idx].name, used_paths
+        )
     return dataclass_members
