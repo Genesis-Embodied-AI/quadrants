@@ -5,7 +5,9 @@ from quadrants.lang.exception import QuadrantsSyntaxError
 
 
 def get_func_signature(func: Callable, *, defer_parameter_errors: bool = False) -> inspect.Signature:
-    """Resolve annotation strings, optionally deferring parameter errors until runtime inference.
+    """Resolve annotation strings, optionally deferring errors from evaluating parameter annotation strings.
+
+    This function does not validate whether Quadrants supports the annotations.
 
     `eval_str=True` resolves annotations stored as strings by `from __future__ import annotations`, so compiler code
     can inspect the resulting types. Unresolved references (`NameError` or `AttributeError`) and malformed expressions
