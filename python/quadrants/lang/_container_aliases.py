@@ -119,7 +119,7 @@ def cached_get_container_alias_key(py_args: tuple[Any, ...]) -> AliasKey:
     """
     global _cache_capacity, _num_cache_evictions
     if any(isinstance(arg, Tuple) for arg in py_args):
-        # Tuple captures may be replaced between launches, so their alias graph is not cached.
+        # For qd.Tuple arguments, recompute which contained tuples and dataclasses are shared across arguments.
         serials: dict[int, int] = {}
         return tuple(
             tuple(
