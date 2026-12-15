@@ -263,11 +263,11 @@ Module Contents
    Bases: :py:obj:`NamedTuple`
 
 
-   A member's pruning name, declared type, and result of compiling an access.
+   A member's pruning path, declared type, and result of compiling an access.
 
 
-   .. py:attribute:: name
-      :type:  str
+   .. py:attribute:: argument_path
+      :type:  quadrants.lang._name_utils.ArgumentPath
 
 
    .. py:attribute:: annotation
@@ -314,7 +314,7 @@ Module Contents
 
 
    .. py:attribute:: launch_infos_for_root_dataclasses_in_data_oriented
-      :type:  list[tuple[int, tuple[str, ...], str, type]]
+      :type:  list[tuple[int, tuple[str, ...], quadrants.lang._name_utils.ArgumentPath, type]]
       :value: []
 
 
@@ -471,7 +471,7 @@ Module Contents
 
 
    .. py:attribute:: data_oriented_arg_path_by_id
-      :type:  dict[int, tuple[Any, str]] | None
+      :type:  dict[int, tuple[Any, quadrants.lang._name_utils.ArgumentPath]] | None
 
 
    .. py:attribute:: only_parse_function_def
