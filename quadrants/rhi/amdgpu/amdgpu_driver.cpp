@@ -1,11 +1,55 @@
 #include "quadrants/rhi/amdgpu/amdgpu_driver.h"
 
+#include <algorithm>
+#include <cstring>
+#include <string>
+#include <vector>
+
+#if defined(QD_PLATFORM_LINUX)
+#include <link.h>
+#endif
+
 #include "quadrants/common/dynamic_loader.h"
 #include "quadrants/rhi/amdgpu/amdgpu_context.h"
 #include "quadrants/util/environ_config.h"
 
 namespace quadrants {
 namespace lang {
+
+#if defined(QD_PLATFORM_LINUX)
+// Warn when more than one distinct libamdhip64 is mapped into the process: a
+// second HIP runtime from another ROCm installation (for example a torch
+// wheel's bundled copy next to a system ROCm) makes module loading target the
+// wrong runtime, which surfaces far downstream as an empty kernel table
+// (Genesis-Embodied-AI/Genesis#3351).
+static void warn_on_duplicate_hip_runtime() {
+  std::vector<std::string> copies;
+  dl_iterate_phdr(
+      [](struct dl_phdr_info *info, size_t /*size*/, void *data) {
+        if (info->dlpi_name != nullptr && std::strstr(info->dlpi_name, "libamdhip64.so") != nullptr) {
+          auto *out = static_cast<std::vector<std::string> *>(data);
+          std::string path = info->dlpi_name[0] != '\0' ? info->dlpi_name : "(resolved by soname)";
+          if (std::find(out->begin(), out->end(), path) == out->end()) {
+            out->push_back(path);
+          }
+        }
+        return 0;
+      },
+      &copies);
+  if (copies.size() > 1) {
+    std::string joined;
+    for (const auto &path : copies) {
+      if (!joined.empty()) {
+        joined += ", ";
+      }
+      joined += path;
+    }
+    QD_WARN("more than one HIP runtime is mapped into this process ({}); "
+            "module loading can target the wrong one (Genesis-Embodied-AI/Genesis#3351)",
+            joined);
+  }
+}
+#endif
 
 std::string get_amdgpu_error_message(uint32 err) {
   auto err_name_ptr = AMDGPUDriver::get_instance_without_context().get_error_name(err);
@@ -27,12 +71,15 @@ bool AMDGPUDriverBase::load_lib(std::string lib_linux) {
   static_assert(false, "Quadrants AMDGPU driver supports only Linux.");
 #endif
 
-  loader_ = std::make_unique<DynamicLoader>(lib_name);
+  loader_ = std::make_unique<DynamicLoader>(lib_name, /*reuse_if_loaded=*/true);
   if (!loader_->loaded()) {
     QD_WARN("{} lib not found.", lib_name);
     return false;
   } else {
-    QD_TRACE("{} loaded!", lib_name);
+    QD_TRACE("{} {}!", lib_name, loader_->reused() ? "already mapped, reusing" : "loaded");
+#if defined(QD_PLATFORM_LINUX)
+    warn_on_duplicate_hip_runtime();
+#endif
     return true;
   }
 }
@@ -42,7 +89,9 @@ bool AMDGPUDriver::detected() {
 }
 
 AMDGPUDriver::AMDGPUDriver() {
-  if (!load_lib("libamdhip64.so"))
+  // Prefer the runtime SONAME: the unversioned name is a development symlink
+  // that minimal installations (and unregistered /opt/rocm/lib layouts) lack.
+  if (!load_lib("libamdhip64.so.7") && !load_lib("libamdhip64.so"))
     return;
 
   loader_->load_function("hipGetErrorName", get_error_name);

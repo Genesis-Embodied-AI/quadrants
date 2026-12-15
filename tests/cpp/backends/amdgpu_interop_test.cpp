@@ -76,6 +76,24 @@ TEST(AMDGPUInterop, RejectFailedRuntimeVersionQuery) {
   driver.runtime_get_version = original;
 }
 
+// Check that a HIP runtime already mapped into the process is reused, not mapped a second time.
+TEST(AMDGPUInterop, ReusePreloadedHipRuntime) {
+#ifndef WIN32
+  // The first mapping stands in for a torch wheel's bundled runtime.
+  DynamicLoader first("libamdhip64.so.7");
+  ASSERT_TRUE(first.loaded());
+  DynamicLoader reuse("libamdhip64.so.7", /*reuse_if_loaded=*/true);
+  ASSERT_TRUE(reuse.loaded());
+  EXPECT_TRUE(reuse.reused());
+  // Both handles resolve the same runtime entry point, to the same address.
+  uint32 (*get_error_name_a)(uint32, const char **);
+  uint32 (*get_error_name_b)(uint32, const char **);
+  first.load_function("hipGetErrorName", get_error_name_a);
+  reuse.load_function("hipGetErrorName", get_error_name_b);
+  EXPECT_EQ((void *)get_error_name_a, (void *)get_error_name_b);
+#endif
+}
+
 // Check that reporting exactly HIP 6.0 allows context initialization on the installed runtime.
 TEST(AMDGPUInterop, AcceptMinimumRuntimeVersion) {
   auto &driver = AMDGPUDriver::get_instance_without_context();
