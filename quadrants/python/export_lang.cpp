@@ -177,9 +177,6 @@ void export_lang(nb::module_ &m) {
       .def_rw("opt_level", &CompileConfig::opt_level,
               "Quadrants IR optimization level. At 0, IR-level optimizations such as common-subexpression elimination "
               "are disabled; any value above 0 enables them. This is not an LLVM -O level.")
-      .def_rw("raise_on_templated_floats", &CompileConfig::raise_on_templated_floats,
-              "Raise an error instead of silently specializing a kernel on a Python float it reads as a templated "
-              "argument or a captured global variable (each distinct value would otherwise force its own compile).")
       .def_rw("print_ir", &CompileConfig::print_ir,
               "Trace each kernel's IR through compilation by printing it at labeled checkpoints across the pipeline "
               "(for debugging the compiler), rather than as a single dump at the end. Coverage is not exhaustive: some "

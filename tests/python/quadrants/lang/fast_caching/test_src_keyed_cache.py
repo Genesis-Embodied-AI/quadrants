@@ -408,7 +408,7 @@ def test_src_keyed_cache_self_arg_checked(tmp_path: pathlib.Path) -> None:
 def test_prune_used_parameters_fastcache_forward_same_name_same_call_two_slots(tmp_path: pathlib.Path) -> None:
     """Passing one dataclass twice to a function needs one ndarray slot on both a cold compile and a disk hit."""
 
-    @dataclasses.dataclass
+    @dataclasses.dataclass(frozen=True)
     class MyDataclass:
         x: qd.types.NDArray[qd.i32, 1]
 
@@ -438,7 +438,7 @@ def test_prune_used_parameters_fastcache_forward_same_name_same_call_two_slots(t
 def test_nested_scalar_disk_cache(tmp_path: pathlib.Path) -> None:
     """Disk reuse distinguishes alias layouts but accepts new scalar values in the same layout."""
 
-    @dataclasses.dataclass
+    @dataclasses.dataclass(frozen=True)
     class State:
         value: int
 
@@ -461,9 +461,9 @@ def test_nested_scalar_disk_cache(tmp_path: pathlib.Path) -> None:
 @pytest.mark.parametrize("in_data_oriented", [False, True])
 @test_utils.test(arch=qd.cpu)
 def test_nested_scalar_cross_argument_alias(tmp_path: pathlib.Path, in_data_oriented: bool) -> None:
-    """Shared dataclasses survive disk reuse and live scalar updates through either argument route."""
+    """Check that shared dataclasses survive disk reuse with different scalar values through either argument route."""
 
-    @dataclasses.dataclass
+    @dataclasses.dataclass(frozen=True)
     class State:
         value: int
 
@@ -491,7 +491,6 @@ def test_nested_scalar_cross_argument_alias(tmp_path: pathlib.Path, in_data_orie
         args = (DataOriented(first), DataOriented(second)) if in_data_oriented else (first, second)
         assert read(*args) == (2 * value if shared else 2 * value + 1)
         assert read._primal.src_keyed_cache_observations.cache_loaded == expect_hit
-        first.value += 1
         assert read(*args) == first.value + second.value
 
 
@@ -499,7 +498,7 @@ def test_nested_scalar_cross_argument_alias(tmp_path: pathlib.Path, in_data_orie
 def test_src_keyed_cache_distinguishes_dataclass_alias_layouts(tmp_path: pathlib.Path) -> None:
     """A shared pair and a separate pair each need their own disk entry."""
 
-    @dataclasses.dataclass
+    @dataclasses.dataclass(frozen=True)
     class State:
         value: int
 
@@ -677,18 +676,15 @@ def test_src_keyed_cache_pruning_union_across_static_branches(tmp_path: pathlib.
     np.testing.assert_array_equal(y_values, np.full(N, 2, dtype=np.int32))
 
 
-@pytest.mark.parametrize("template_primitives", [True, False])
 @pytest.mark.parametrize("fastcache", [True, False])
 @test_utils.test()
-def test_src_keyed_cache_data_oriented_property_value_in_key(
-    tmp_path: pathlib.Path, fastcache: bool, template_primitives: bool
-) -> None:
+def test_src_keyed_cache_data_oriented_property_value_in_key(tmp_path: pathlib.Path, fastcache: bool) -> None:
     """Pin: a member a kernel reads only through a ``@property`` of a ``@qd.data_oriented`` template arg keys the
     fastcache via the property's value, and results match with fastcache off.
     """
     arch = getattr(qd, qd.lang.impl.current_cfg().arch.name)
 
-    @qd.data_oriented(template_primitives=template_primitives)
+    @qd.data_oriented
     class Config:
         def __init__(self, flag: bool) -> None:
             self.flag = flag
@@ -717,11 +713,10 @@ def test_src_keyed_cache_data_oriented_property_value_in_key(
         assert loaded == (fastcache and cached), f"flag={flag}: cache_loaded={loaded}"
 
 
-@pytest.mark.parametrize("template_primitives", [True, False])
 @pytest.mark.parametrize("fastcache", [True, False])
 @test_utils.test()
 def test_src_keyed_cache_data_oriented_unhashable_property_disables_fastcache(
-    tmp_path: pathlib.Path, capfd, fastcache: bool, template_primitives: bool
+    tmp_path: pathlib.Path, capfd, fastcache: bool
 ) -> None:
     """A kernel-read property whose value fastcache cannot hash disables fastcache for the call rather than being left
     out of the key, like any other kernel-read value of an unrecognised type."""
@@ -729,7 +724,7 @@ def test_src_keyed_cache_data_oriented_unhashable_property_disables_fastcache(
     args_hasher.reset_unknown_type_warn_state()
     arch = getattr(qd, qd.lang.impl.current_cfg().arch.name)
 
-    @qd.data_oriented(template_primitives=template_primitives)
+    @qd.data_oriented
     class Config:
         def __init__(self, n: int) -> None:
             self.n = n
@@ -761,32 +756,17 @@ def test_src_keyed_cache_data_oriented_unhashable_property_disables_fastcache(
         assert ("[FASTCACHE][UNKNOWN_TYPE]" in err) == fastcache
 
 
-@pytest.mark.parametrize(
-    "template_primitives",
-    [
-        True,
-        pytest.param(
-            False,
-            marks=pytest.mark.xfail(
-                strict=True,
-                raises=qd.QuadrantsSyntaxError,
-                reason="with template_primitives=False, a computed cached_property sits in __dict__ and is lifted to a "
-                "runtime arg, which qd.static() rejects - with or without fastcache",
-            ),
-        ),
-    ],
-)
 @pytest.mark.parametrize("fastcache", [True, False])
 @test_utils.test(arch=qd.cpu)
 def test_src_keyed_cache_data_oriented_cached_property_disables_fastcache(
-    tmp_path: pathlib.Path, capfd, fastcache: bool, template_primitives: bool
+    tmp_path: pathlib.Path, capfd, fastcache: bool
 ) -> None:
     """A kernel-read ``functools.cached_property`` disables fastcache for the call, with a warning: once read it is
     stored as a member, so the same object would give different keys before and after its first read."""
     # The warning is once per process, so an earlier test on this worker may already have printed it.
     args_hasher.reset_unknown_type_warn_state()
 
-    @qd.data_oriented(template_primitives=template_primitives)
+    @qd.data_oriented
     class Config:
         def __init__(self, n: int) -> None:
             self.n = n
@@ -963,3 +943,58 @@ def test_torch_gradient_disk_cache(tmp_path: pathlib.Path, annotation_needs_grad
         assert a.item() == 7.0
         assert write._primal.src_keyed_cache_observations.cache_key_generated
         assert write._primal.src_keyed_cache_observations.cache_loaded == expect_hit
+
+
+class FrozenDataOrientedAttributesArgs(pydantic.BaseModel):
+    cache_dir: str
+    expect_hit: bool
+    use_local_alias: bool
+
+
+def src_keyed_cache_freezes_used_data_oriented_attributes_child(args: FrozenDataOrientedAttributesArgs) -> None:
+    qd.init(arch=qd.cpu, offline_cache=True, offline_cache_file_path=args.cache_dir)
+
+    @qd.data_oriented
+    class Config:
+        def __init__(self) -> None:
+            self.value = 3
+            self.unused = 4
+
+    @qd.data_oriented
+    class Simulation:
+        def __init__(self) -> None:
+            self.config = Config()
+
+    @qd.func
+    def get_value(config: qd.Template) -> qd.i32:
+        return config.value
+
+    @qd.kernel(fastcache=True)
+    def read(sim: qd.Template, use_local_alias: qd.Template) -> qd.i32:
+        if qd.static(use_local_alias):
+            local = sim.config
+            return local.value
+        return get_value(sim.config)
+
+    sim = Simulation()
+    assert read(sim, args.use_local_alias) == 3
+    assert read._primal.src_keyed_cache_observations.cache_loaded == args.expect_hit
+    sim.config.unused = 7
+    assert sim.config.unused == 7
+    for parent, name in ((sim, "config"), (sim.config, "value")):
+        with pytest.raises(qd.QuadrantsFrozenAttributeError, match=f"{name} is frozen"):
+            setattr(parent, name, None)
+
+
+@pytest.mark.parametrize("use_local_alias", [False, True])
+def test_src_keyed_cache_freezes_used_data_oriented_attributes(tmp_path: pathlib.Path, use_local_alias: bool) -> None:
+    """Check that compiled and disk-loaded kernels freeze attributes read through local aliases or inlined functions,
+    while unused attributes remain writable and retain their assigned values.
+    """
+    for expect_hit in (False, True):
+        run_in_fresh_process(
+            src_keyed_cache_freezes_used_data_oriented_attributes_child,
+            FrozenDataOrientedAttributesArgs(
+                cache_dir=str(tmp_path), expect_hit=expect_hit, use_local_alias=use_local_alias
+            ),
+        )

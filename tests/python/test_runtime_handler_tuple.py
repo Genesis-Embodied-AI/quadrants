@@ -44,28 +44,11 @@ def test_runtime_tuple_unrolling_and_calls(annotation: object) -> None:
     assert sum_nested(qd.Tuple(qd.Tuple(1, 2), qd.Tuple(), qd.Tuple(3))) == 4
 
 
-@test_utils.test(raise_on_templated_floats=True)
-def test_runtime_handler_tuple_float_policy():
-    from typing import Final
-
-    @dataclasses.dataclass(frozen=True)
-    class Data:
-        bias: Final[float]
-
-    @qd.kernel
-    def run(values: tuple):
-        for value in values:
-            qd.static_print(value)
-
-    with pytest.raises(ValueError, match="Floats not allowed"):
-        run(qd.Tuple(Data(1.5)))
-
-
 @test_utils.test()
 def test_unannotated_dataclass_and_tuple_arguments() -> None:
     """Check that unannotated dataclass and tuple arguments use arriving values while scalar arguments still fail."""
 
-    @dataclasses.dataclass
+    @dataclasses.dataclass(frozen=True)
     class State:
         value: int
 
@@ -82,7 +65,7 @@ def test_unannotated_dataclass_and_tuple_arguments() -> None:
 
     state = State(3)
     assert run(state, qd.Tuple(double)) == 6
-    state.value = 5
+    state = State(5)
     assert run(state, qd.Tuple()) == 5
     assert run(state, qd.Tuple(double)) == 10
     with pytest.raises(qd.QuadrantsSyntaxError, match="must be type annotated"):

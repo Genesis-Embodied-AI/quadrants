@@ -34,11 +34,9 @@ from quadrants._tensor_wrapper import Tensor as _TensorClass
 from quadrants.lang import impl
 from quadrants.lang._final.final_dataclass_fields import (
     final_field_names,
-    subtree_has_final_fields,
 )
 from quadrants.lang._name_utils import (
-    create_flat_name,
-    dotted_argument_path_from_flat_name,
+    create_argument_path,
 )
 from quadrants.lang._ndarray import Ndarray
 from quadrants.lang._runtime_typing.dataclass_schemas import is_dataclass_annotation
@@ -142,7 +140,7 @@ def _get_frozen_dc_plan(
             continue
         if field.name in final_names:
             continue
-        full_name = create_flat_name(basename, field.name)
+        full_name = create_argument_path(basename, field.name)
         if full_name not in used_params:
             continue
         entries.append((field.name, full_name, field.type))
@@ -171,18 +169,7 @@ def _get_frozen_dc_unwrapped(v: Any, struct_cls: type, fields_dict: dict) -> dic
     per view. The stored ``(struct_cls, ...)`` tuple is identity-checked on read, so a recycled ``id`` or a metaclass
     that makes two ancestors compare/hash equal cannot serve the wrong view.
 
-    A ``Final``-bearing subtree is exempt from the cache (and from the ``_qd_all_field`` shortcut): like the
-    specialization signature/offline-repr/mapper caches it must re-read every launch so ``Final``-value validation
-    re-runs, and an ``unsafe_hash=True`` instance may also mutate an *ordinary* field between launches - a stale cache
-    would keep sending the first-launch value. (Such a config always has a non-``Field`` scalar leaf, so
-    ``_qd_all_field`` would be ``False`` anyway; leaving it unset defaults to ``False``, i.e. the full
-    ``_recursive_set_args`` path.)
-
-    The Final gate uses the annotated ``struct_cls``, not ``type(v)``: only the base's fields reach the kernel, so a
-    subclass's application-only ``Final`` field (e.g. an unbakeable ``Final[list]``) must be ignored, not validated.
     """
-    if subtree_has_final_fields(struct_cls):
-        return _compute_frozen_dc_unwrapped(v, fields_dict)
     cache = getattr(v, "_qd_dc_unwrapped", None)
     if cache is not None:
         hit = cache.get(id(struct_cls))
@@ -433,8 +420,6 @@ class FuncBase:
                 py_args=py_args,
             )
 
-        raise_on_templated_floats = impl.current_cfg().raise_on_templated_floats
-
         ctx = FuncCompilePassContext(
             kernel_compile_context=kernel_compile_context,  # type: ignore[arg-type]
             runtime_template_slot_locations=runtime_template_slot_locations,
@@ -453,7 +438,6 @@ class FuncBase:
             ast_builder=ast_builder,
             is_real_function=is_real_function,
             autodiff_mode=autodiff_mode,
-            raise_on_templated_floats=raise_on_templated_floats,
         )
         if not is_kernel:
             # Seed the func context with the caller's `loop_depth` so a non-static `range(...)` inside the func body
@@ -613,9 +597,7 @@ class FuncBase:
         needed_arg_type_id = id(needed_arg_type)
         needed_arg_basetype = type(needed_arg_type)
         if needed_arg_basetype is DeferredMemberType:
-            needed_arg_type.bind(
-                dotted_argument_path_from_flat_name(py_dataclass_basename)
-            ).raise_invalid_member_exception()
+            needed_arg_type.bind(py_dataclass_basename).raise_invalid_member_exception()
 
         # qd.Tensor value-dispatch at launch time. Re-target the annotation to the concrete branch resolved from the
         # runtime value, then fall through to the existing dispatch logic. Wrapper instances are unwrapped earlier (in
@@ -656,53 +638,15 @@ class FuncBase:
             expected_type = needed_arg_type._qd_underlying_dataclass
             assert provided_arg_type is expected_type
             idx = 0
-            if not needed_arg_type._qd_needs_member_check:
-                # PERF: Frozen-dataclass fast path. Uses the pre-computed field plan (which fields are active for this
-                # kernel) and the per-instance unwrapped-value cache (which eliminates getattr + _unwrap per field).
-                # Together these reduce per-launch cost from O(all_fields) with getattr/unwrap to O(active_fields) with
-                # direct dict lookups. See module-level comment on ``_frozen_dc_plans``.
-                plan = _get_frozen_dc_plan(
-                    used_py_dataclass_parameters, needed_arg_type, py_dataclass_basename, needed_arg_fields
-                )
-                unwrapped = _get_frozen_dc_unwrapped(v, needed_arg_type, needed_arg_fields)
-                for field_name, field_full_name, field_type in plan:
-                    field_value = unwrapped[field_name]
-                    num_args_, _ = FuncBase._recursive_set_args(
-                        used_py_dataclass_parameters,
-                        field_full_name,
-                        launch_ctx,
-                        launch_ctx_buffer,
-                        field_type,
-                        type(field_value),
-                        field_value,
-                        index + idx,
-                        actual_argument_slot,
-                        callbacks,
-                    )
-                    idx += num_args_
-                # A Final-bearing subtree must not cache its launch context (``args_hash`` keys on ``id(arg)``, so a
-                # cached buffer would resend the first-launch values): re-read every launch so a mutated ordinary field
-                # supplies its new value and ``get_final_value_spec_sig`` re-validates. Matches
-                # ``args_hasher``'s repr gate.
-                return idx, not subtree_has_final_fields(needed_arg_type)
-            # Non-frozen dataclass: original path. No ``Final`` handling - ``final_field_names`` rejects ``Final`` on a
-            # non-frozen class, so such a class already failed during template mapping.
-            is_launch_ctx_cacheable = False
-            for field in needed_arg_fields.values():
-                if field._field_type is not _FIELD:
-                    continue
-                # Final values are compiled into the kernel, so they need no runtime argument slot.
-                if field.name in final_field_names(needed_arg_type):
-                    continue
-                field_name = field.name
-                field_full_name = create_flat_name(py_dataclass_basename, field_name)
-                if field_full_name not in used_py_dataclass_parameters:
-                    continue
-                # Storing attribute in a temporary to avoid repeated attribute lookup (~20ns penalty)
-                field_type = field.type
-                assert not isinstance(field_type, str)
-                field_value = getattr(v, field_name)
-                num_args_, is_launch_ctx_cacheable_ = FuncBase._recursive_set_args(
+            is_launch_ctx_cacheable = True
+            # PERF: Cache active field paths and unwrapped values to avoid scanning unused fields on each launch.
+            plan = _get_frozen_dc_plan(
+                used_py_dataclass_parameters, needed_arg_type, py_dataclass_basename, needed_arg_fields
+            )
+            unwrapped = _get_frozen_dc_unwrapped(v, needed_arg_type, needed_arg_fields)
+            for field_name, field_full_name, field_type in plan:
+                field_value = unwrapped[field_name]
+                num_args_, is_member_cacheable = FuncBase._recursive_set_args(
                     used_py_dataclass_parameters,
                     field_full_name,
                     launch_ctx,
@@ -715,8 +659,10 @@ class FuncBase:
                     callbacks,
                 )
                 idx += num_args_
-                is_launch_ctx_cacheable &= is_launch_ctx_cacheable_
+                # Frozen scalar members cannot change; other members may still have mutable contents.
+                is_launch_ctx_cacheable &= is_member_cacheable or id(field_type) in primitive_types.type_ids
             return idx, is_launch_ctx_cacheable
+
         if needed_arg_basetype is buffer_view_type.BufferViewType and isinstance(v, BufferViewInstance):
             inner = v.get_ndarray()
             assert isinstance(inner, Ndarray)

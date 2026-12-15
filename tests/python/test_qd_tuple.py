@@ -110,28 +110,30 @@ def test_tuple_functions_dataclasses_and_arrays() -> None:
 
 
 @test_utils.test()
-def test_tuple_mutable_descendants_and_final_values() -> None:
-    """Check that tuple caching preserves mutable descendant checks and Final specialization."""
+def test_tuple_frozen_descendants_and_final_values() -> None:
+    """Check that new frozen descendants supply their runtime values and Final specialization."""
 
-    @dataclass
-    class Mutable:
+    @dataclass(frozen=True)
+    class Child:
         value: object
 
     @dataclass(frozen=True)
     class State:
-        child: Mutable
+        child: Child
         bias: Final[int]
 
     @qd.kernel
     def read(values) -> qd.f32:
         return values[0].child.value + values[0].bias
 
-    child = Mutable(2)
+    child = Child(2)
     values = qd.Tuple(State(child, 1))
     assert read(values) == 3
-    child.value = 4
+    child = Child(4)
+    values = qd.Tuple(State(child, 1))
     assert read(values) == 5
-    child.value = 2.5
+    child = Child(2.5)
+    values = qd.Tuple(State(child, 1))
     assert read(values) == 3.5
     assert read(qd.Tuple(State(child, 7))) == 9.5
 

@@ -899,7 +899,7 @@ def test_checkpoint_yield_on_dataclass_member_metadata():
 
     N = 4
 
-    @dataclasses.dataclass
+    @dataclasses.dataclass(frozen=True)
     class Params:
         x: qd.types.NDArray[qd.i32, 1]
         flag: qd.types.NDArray[qd.i32, 0]
@@ -941,7 +941,7 @@ def test_checkpoint_yield_on_dataclass_member_yields_and_resumes():
         pytest.skip("backend does not implement checkpoint yield/resume")
     N = 4
 
-    @dataclasses.dataclass
+    @dataclasses.dataclass(frozen=True)
     class Params:
         x: qd.types.NDArray[qd.i32, 1]
         flag: qd.types.NDArray[qd.i32, 0]

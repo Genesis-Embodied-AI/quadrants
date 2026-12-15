@@ -108,7 +108,7 @@ def test_optional_unsupported_family_is_rejected() -> None:
     """Check that None still rejects an optional dataclass annotation during runtime metadata inference."""
     import dataclasses
 
-    @dataclasses.dataclass
+    @dataclasses.dataclass(frozen=True)
     class State:
         a: qd.Tensor
 

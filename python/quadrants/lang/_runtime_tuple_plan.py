@@ -1,4 +1,4 @@
-"""Build structural specialization keys for mutable tuple capture graphs."""
+"""Build structural specialization keys for tuple capture graphs."""
 
 import dataclasses
 from typing import Any
@@ -27,7 +27,7 @@ from quadrants.lang.exception import QuadrantsRuntimeTypeError
 from quadrants.lang.expr import Expr
 from quadrants.lang.field import Field
 from quadrants.lang.snode import SNode
-from quadrants.lang.util import is_data_oriented
+from quadrants.lang.util import is_data_oriented, is_dataclass_instance
 from quadrants.types.annotations import template
 from quadrants.types.ndarray_type import NdarrayType
 
@@ -37,13 +37,12 @@ _ARRAY_ANNOTATION = NdarrayType()
 class TuplePlan:
     _spec_sig_target = SpecSigTarget.MEMORY
 
-    def __init__(self, value: Any, name: str, raise_on_templated_floats: bool = False) -> None:
+    def __init__(self, value: Any, name: str) -> None:
         self.needs_member_check = False
         self.dataclass_paths = []
         self._seen = {}
         self._visiting = set()
         self.name = name
-        self.raise_on_templated_floats = raise_on_templated_floats
         self.key = self._describe(value, ())
         del self._seen, self._visiting
 
@@ -65,7 +64,7 @@ class TuplePlan:
             return ("none",)
         if isinstance(value, (bool, int, float, np.number, np.bool_)):
             if runtime_scalar:
-                dtype, _ = infer_member_type(value, self.name, frozenset())
+                dtype = infer_member_type(value, self.name, frozenset())
                 return ("scalar", dtype)
             return (
                 "constant",
@@ -91,13 +90,12 @@ class TuplePlan:
             return (
                 "native",
                 type(value),
-                _build_argument_mem_spec_sig(False, value, template, self.name),
+                _build_argument_mem_spec_sig(value, template, self.name),
             )
-        if dataclasses.is_dataclass(value) and not isinstance(value, Tuple):
+        if is_dataclass_instance(value) and not isinstance(value, Tuple):
             if not runtime_scalar:
                 self.dataclass_paths.append(path)
-            schema = cached_infer_dataclass_schema(value, f"{self.name}{path}")
-            self.needs_member_check |= schema._qd_needs_member_check
+            cached_infer_dataclass_schema(value, f"{self.name}{path}")
         identity = id(value)
         if identity in self._visiting:
             raise QuadrantsRuntimeTypeError(f"Tuple member {self.name}{path} contains a cycle")
@@ -107,7 +105,7 @@ class TuplePlan:
         if isinstance(value, Ndarray):
             return (
                 "array",
-                _build_argument_mem_spec_sig(False, value, _ARRAY_ANNOTATION, self.name),
+                _build_argument_mem_spec_sig(value, _ARRAY_ANNOTATION, self.name),
             )
         self._visiting.add(identity)
         try:
@@ -146,7 +144,4 @@ class TuplePlan:
 
     def _constant_key(self, value: Any) -> tuple:
         self.needs_member_check |= type(value) not in (bool, int, float, str)
-        if self.raise_on_templated_floats and isinstance(value, (float, np.floating)):
-            raise ValueError("Floats not allowed as templated types.")
-
         return get_final_value_spec_sig(value, spec_sig_target=self._spec_sig_target)

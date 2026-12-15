@@ -43,8 +43,6 @@ _FINAL_MARKER = typing.cast("_SpecialForm", typing.Final)
 
 def validate_final_field_and_cache_mem_spec_sig(
     py_obj: object,
-    non_frozen_ancestor_path: str | None,
-    name: str,
     final_value_mem_spec_sig_by_value_id: "FinalValueMemorySpecializationSignatureCache | None" = None,
 ) -> "_SpecialForm | DeferredMemberType":
     """Validate a Final field and cache its value's specialization signature when a cache is supplied.
@@ -53,24 +51,9 @@ def validate_final_field_and_cache_mem_spec_sig(
 
     Args:
         py_obj: The actual Python object stored in the Final field, such as 7.
-        non_frozen_ancestor_path: Dotted path from a reassignable dataclass to the dataclass containing this field,
-            such as "State.config". None means no reassignable dataclass was found on the path.
-        name: The field's name as a string, such as "count", used in error messages.
-        final_value_mem_spec_sig_by_value_id: Optional cache shared within the current kernel call,
-            mapping id(py_obj) to (py_obj, specialization_signature). Stores computed specialization signatures for
-            reuse later in the call.
-            Only successfully validated objects are cached. Passing the cache lets validation and compiled-kernel
-            selection share these keys within one call. A fresh cache is needed for each call because objects can
-            change between calls.
+        final_value_mem_spec_sig_by_value_id: Cache mapping id(value) to (value, memory specialization signature).
+            Schema inference and kernel selection share successfully validated signatures within the current call.
     """
-    if non_frozen_ancestor_path is not None:
-        parent_name = non_frozen_ancestor_path.split(".", 1)[0]
-        return create_deferred_member_type_for_invalid_dataclass_member(
-            TypeError,
-            f"{parent_name} is not frozen but reaches the ``Final`` field {non_frozen_ancestor_path}.{name}. "
-            "No dataclass on the path to a used Final value may be reassignable.",
-            py_obj,
-        )
     try:
         spec_sig = get_final_value_spec_sig(py_obj, spec_sig_target=MEM_SPEC_SIG)
         if final_value_mem_spec_sig_by_value_id is not None:

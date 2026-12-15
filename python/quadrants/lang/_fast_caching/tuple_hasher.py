@@ -30,7 +30,6 @@ class _DiskTuplePlan(TuplePlan):
 
         if kind == "array":
             signature = build_argument_disk_spec_sig(
-                self.raise_on_templated_floats,
                 tuple(map(str, path)),
                 value,
                 ArgMetadata(NdarrayType(), self.name),
@@ -55,10 +54,10 @@ class _DiskTuplePlan(TuplePlan):
         return key
 
 
-def build_tuple_disk_spec_sig(value: Tuple, name: str, raise_on_templated_floats: bool) -> str | _FailFastcache:
+def build_tuple_disk_spec_sig(value: Tuple, name: str) -> str | _FailFastcache:
     """Hash tuple captures with the same constant/runtime distinction as their memory signature."""
     try:
-        return repr(_DiskTuplePlan(value, name, raise_on_templated_floats).key)
+        return repr(_DiskTuplePlan(value, name).key)
 
     except (UncacheableFinalValueError, OSError):
         # Fields and functions without readable source retain the normal compilation path.
