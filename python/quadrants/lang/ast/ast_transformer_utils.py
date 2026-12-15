@@ -338,7 +338,9 @@ class FuncCompilePassContext:
         # at them. Kept apart from `kernel_args` rather than appended to it, which would make the "kernel arg is
         # immutable" diagnostic fire for func params.
         self.fn_param_names: set[str] = set()
-        # Retain argument paths through local aliases; retaining the objects prevents identity reuse during compilation.
+        # In order to freeze used data-oriented members after loading a kernel from disk, record their paths from kernel
+        # arguments. data_oriented_arg_path_by_id maps object identities to paths, so a local alias such as
+        # `local = sim.config` lets us record `local.count` as `sim.config.count`.
         self.data_oriented_arg_path_by_id: dict[int, tuple[Any, str]] = {}
         self.only_parse_function_def: bool = False
         self.autodiff_mode = autodiff_mode
