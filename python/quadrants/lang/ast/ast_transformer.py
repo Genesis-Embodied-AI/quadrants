@@ -299,14 +299,17 @@ class ASTTransformer(Builder):
         return node.ptr
 
     @staticmethod
-    def is_tuple(node):
+    def is_multi_component_index(node: Any) -> bool:
+        # Python represents indexing syntax such as array[i, j] with an ast.Tuple.
         if isinstance(node, ast.Tuple):
             return True
-        if isinstance(node, ast.Index) and isinstance(node.value.ptr, (tuple, Tuple)):
-            return True
-        if isinstance(node.ptr, (tuple, Tuple)):
-            return True
-        return False
+
+        index = node.value.ptr if isinstance(node, ast.Index) else node.ptr
+        # A Python tuple holds index components already evaluated by the compiler.
+        is_python_tuple = isinstance(index, tuple)
+        # A qd.Tuple supplies index components through the user-facing sequence wrapper.
+        is_qd_tuple = isinstance(index, Tuple)
+        return is_python_tuple or is_qd_tuple
 
     @staticmethod
     def _unpack_layout_vector_index(ast_builder: _qd_core.ASTBuilder | None, index: _LayoutIndex) -> list[_LayoutIndex]:
@@ -346,7 +349,7 @@ class ASTTransformer(Builder):
             if node.violates_pure:
                 node.violates_pure_reason = node.value.violates_pure_reason
             return node.ptr
-        if not ASTTransformer.is_tuple(node.slice):
+        if not ASTTransformer.is_multi_component_index(node.slice):
             node.slice.ptr = [node.slice.ptr]
         # Tensors layout: a layout-tagged Ndarray or Field with a non-identity ``_qd_layout`` has its canonical indices
         # permuted into physical-storage order before forwarding. ``None`` and identity layouts are handled
