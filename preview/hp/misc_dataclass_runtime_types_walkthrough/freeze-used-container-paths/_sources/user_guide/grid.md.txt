@@ -8,16 +8,9 @@ Grid ops live under `qd.simt.grid`. The namespace currently contains a single op
 
 | Op                        | CUDA | AMDGPU | Vulkan | Metal |
 |---------------------------|------|--------|--------|-------|
-| `qd.simt.grid.mem_fence()`| yes  | yes    | yes    | yes\* |
+| `qd.simt.grid.mem_fence()`| yes  | yes    | yes\*  | yes   |
 
-\* On Metal, `grid.mem_fence()` lowers (via MoltenVK / SPIRV-Cross → MSL) to `atomic_thread_fence(metal::memory_scope_device)`. Per the Metal Shading Language specification, that builtin only synchronizes *atomic* and *relaxed-atomic* memory accesses across the device, not plain (non-atomic) loads / stores. So a Metal-portable cross-workgroup producer-consumer pattern needs the produced value itself to be published through an atomic op (e.g. `qd.atomic_or(a[i], 1)`); CUDA, AMDGPU, and native Vulkan (Linux / Windows) order non-atomic stores around `grid.mem_fence()` strictly. The same caveat applies to **Vulkan on macOS**, since on macOS Vulkan is really MoltenVK lowering SPIR-V to MSL — treat `qd.vulkan` on Darwin the same as `qd.metal` for `grid.mem_fence()` purposes. Empirically validate any other pattern, or split into two kernel launches.
-
-Per-backend lowering:
-
-- **CUDA**: `__threadfence()` (NVVM intrinsic `nvvm_membar_gl`).
-- **AMDGPU**: an LLVM IR `fence syncscope("agent") acq_rel` synthesized in `llvm_context.cpp::patch_fence` after the bitcode is retargeted to AMDGCN. (We can't use `__builtin_amdgcn_fence` directly because the runtime stubs are compiled host-side.)
-- **Vulkan**: SPIR-V `OpMemoryBarrier(ScopeDevice, AcquireRelease | UniformMemory)` emitted by `spirv_codegen.cpp` for the `gridMemoryBarrier` internal op.
-- **Metal**: same SPIR-V op as Vulkan; MoltenVK / SPIRV-Cross translates it to MSL `atomic_thread_fence(memory_scope_device)`. Available since MSL 2.0 (macOS 10.13+ / iOS 11+).
+\* Vulkan on Linux/Windows supports device-scope memory fences. Vulkan on macOS uses MoltenVK, a Vulkan-to-Metal translation layer. Use separate kernel launches for publication on that path because its cross-block fence behavior has not been verified. Metal uses Metal Shading Language (MSL) 3.2 on macOS 15+ and supports device-scope fences that order both non-atomic and atomic memory accesses.
 
 ### Naming and deprecated alias
 
@@ -25,7 +18,7 @@ The op was previously named `qd.simt.grid.memfence()` (no underscore). It is sti
 
 ## Barrier vs fence at grid scope
 
-There is no `grid.sync()` — Quadrants does not expose a thread-converging barrier across blocks within a single kernel launch. The reasons are practical: CUDA cooperative groups need launch-time opt-in, AMDGPU and SPIR-V either lack a comparable primitive or expose it only under non-portable extensions, and the latency of an in-kernel grid barrier is comparable to a kernel relaunch on most hardware.
+There is no `grid.sync()`: Quadrants does not provide a barrier that makes all blocks wait for one another within a single kernel launch. Finish the kernel and launch another when you need all blocks to complete before the next phase begins.
 
 What Quadrants does provide at grid scope is a pure **memory fence**:
 
@@ -36,9 +29,9 @@ What Quadrants does provide at grid scope is a pure **memory fence**:
 
 ### `qd.simt.grid.mem_fence()`
 
-A device-scope memory fence. Lowering on each backend is described in "Per-backend lowering" above. No convergence requirement on any backend — safe to call from divergent control flow (e.g. inside `if tid == 0`).
+A device-scope memory fence. Threads do not need to reach this call together, so it is safe to call from a conditional such as `if tid == 0`. Backend implementation details are in [the advanced section](#under-the-hood-advanced).
 
-Use this when one block (or one thread per block) needs to publish data to global memory and have the publication be visible to other blocks **without** waiting at a kernel boundary. The canonical use case is the decoupled-look-back pattern in Onesweep-style device scans:
+Use this when one block (or one thread per block) needs to publish data to global memory and have the publication be visible to other blocks **without** waiting at a kernel boundary. For example, each block can publish a partial sum and read the partial sums produced by preceding blocks. In the sketch below, [`qd.simt.block.global_thread_idx()`](block.md#blockglobal_thread_idx) returns the thread's index across the entire kernel launch:
 
 ```python
 @qd.kernel
@@ -71,18 +64,18 @@ The three `grid.mem_fence()` calls are doing different jobs:
 
 The fence does not require thread convergence, which is why it appears inside `if tid == 0` without deadlocking — `qd.simt.block.sync()` would deadlock there; `grid.mem_fence()` is safe.
 
-> **Metal / Vulkan-on-macOS portability:** the example as written above relies on the producer's plain (non-atomic) store `flags[bid] = STATE_AGGREGATE` becoming visible to other workgroups once `grid.mem_fence()` retires. CUDA, AMDGPU, and native Vulkan honor this strictly; Metal (and therefore Vulkan-on-macOS) does **not** — `atomic_thread_fence(memory_scope_device)` only orders atomic accesses across the device. To make this idiom Metal-portable, publish through an atomic store (`qd.atomic_or(flags[bid], STATE_AGGREGATE)`) or split the producer and consumer phases into separate kernel launches.
+> **Metal publication:** MSL 3.2 device fences order non-atomic payload accesses; the payload does not need to be atomic solely because the backend is Metal. Use the [atomic-flag publication protocol](atomics.md#publishing-other-data): write the payload, fence, update the flag atomically; observe the flag atomically, fence, read the payload. Vulkan on macOS follows MoltenVK's separate translation path; use separate kernel launches there until its device-fence lowering is verified.
 
 #### Spin-wait gotcha
 
-Quadrants ndarray reads compile to plain LLVM loads with no ordering or volatility. A naive spin-wait
+An ordinary array read does not tell the compiler that another thread may change the value. A naive spin-wait
 
 ```python
 while flags[prev] == STATE_INVALID:
     pass
 ```
 
-is therefore unsafe: LLVM's loop-invariant-code-motion will hoist the load out of the loop (the loop body has no aliasing writes), so once the first read sees `STATE_INVALID` the loop never observes the producer's update — it spins forever. Three correct approaches, in order of preference:
+is therefore unsafe: the compiler may read the flag once and reuse that value on every iteration. If the first read sees `STATE_INVALID`, the loop can spin forever. The following approaches differ in the guarantees they provide:
 
 - **Volatile load** (recommended; cross-backend, cheapest):
 
@@ -91,7 +84,7 @@ is therefore unsafe: LLVM's loop-invariant-code-motion will hoist the load out o
       pass
   ```
 
-  `qd.volatile_load` lowers to LLVM `load volatile` on CUDA / AMDGPU and to `OpLoad` with the SPIR-V `Volatile` `MemoryAccess` mask on Vulkan / Metal — the optimizer is forbidden from hoisting / merging the load on every backend, with no per-iteration cache-flush or atomic-RMW overhead. See [atomics](atomics.md) for the full primitive description, including the producer-side pairing requirements (atomic store, or plain store + fence on non-Metal backends).
+  `qd.volatile_load` prevents the compiler from replacing repeated reads with a previously read value. This alone does not synchronize access to a separate payload; follow the [atomic-flag publication protocol](atomics.md#publishing-other-data). Instruction-level details are in the [advanced volatile-load reference](atomics.md#qdvolatile_load-lowering).
 
 - **Fence inside the loop body** (used in the example above; legacy approach):
 
@@ -100,7 +93,7 @@ is therefore unsafe: LLVM's loop-invariant-code-motion will hoist the load out o
       qd.simt.grid.mem_fence()
   ```
 
-  The fence has compiler-visible global side effects, which prevents LICM from hoisting the `flags[prev]` load across it; each iteration is forced to re-fetch from global memory. Cost: one fence per spin iteration (an order of magnitude more than a volatile load). Works on CUDA, AMDGPU, and native Vulkan; **does not work on Metal / Vulkan-on-macOS** (the producer's plain store may never become visible — see the portability note above). Prefer `qd.volatile_load` for new code.
+  Cost: one fence per spin iteration. A fence is an ordering primitive, not a replacement for atomic flag accesses in the publication protocol. Prefer atomic flag polling with a producer fence before publication and a reader fence after observing the flag, as described in [atomics](atomics.md#publishing-other-data).
 
 - **Atomic load via `atomic_or` with zero** (legacy approach):
 
@@ -109,14 +102,23 @@ is therefore unsafe: LLVM's loop-invariant-code-motion will hoist the load out o
       pass
   ```
 
-  `qd.atomic_or(x, 0)` is an atomic op that returns the current value without modifying it, which forces a real memory access on every iteration and additionally pins down ordering. Cheaper than a per-iteration full grid fence but still pays the atomic-RMW hardware cost (and contention with concurrent stores on the same cell). Was previously the only Metal-portable approach; `qd.volatile_load` now covers Metal too and is preferred for new code. Useful as a paired idiom with an atomic *store* on the producer side (`qd.atomic_or(flags[bid], STATE_AGGREGATE)`) when the producer also wants atomic-store semantics.
+  `qd.atomic_or(x, 0)` is an atomic op that returns the current value without modifying it, which forces a real memory access on every iteration and additionally pins down ordering. Cheaper than a per-iteration full grid fence but still pays the atomic read-modify-write cost (and contention with concurrent stores on the same cell). Was previously the only Metal-portable approach; `qd.volatile_load` now covers Metal too and is preferred for new code. Useful as a paired idiom with an atomic *store* on the producer side (`qd.atomic_or(flags[bid], STATE_AGGREGATE)`) when the producer also wants atomic-store semantics.
 
 ## Performance and portability notes
 
-- **GPU-portable.** All four GPU backends implement `grid.mem_fence()` natively (see "Per-backend lowering"). The one residual portability gap is Metal / Vulkan-on-macOS only ordering *atomic* memory accesses across the device — patterns relying on plain stores becoming visible across workgroups must publish through atomics on those targets.
-- **Cost scales with the global-cache invalidation domain.** A grid fence drains the L2 (and on some GPUs the L1) caches of all SMs / CUs touching the address. On A100 / H100 the cost is on the order of tens to low hundreds of nanoseconds per call; AMDGPU `acq_rel` agent fences and Vulkan `OpMemoryBarrier(ScopeDevice)` are in the same ballpark on contemporary hardware. In tight loops, prefer batching multiple cross-block updates per fence.
+- **GPU portability.** CUDA, AMDGPU, Vulkan on Linux/Windows, and Metal with MSL 3.2 provide device-scope memory fences. Vulkan on macOS depends on MoltenVK's separate translation; use separate kernel launches until its device-fence lowering is verified.
+- **Fence cost varies by device and workload.** In tight loops, batch multiple payload writes before the publication fence where the synchronization protocol allows it.
 - **Pair with the right ordering of memory ops.** The fence orders the *calling thread*'s memory ops; readers in other blocks need their own fence (or an atomic load) to refresh their view. The producer-fence + consumer-fence pattern is the canonical idiom.
 - **Not a substitute for atomics on contended locations.** A fence orders writes but does not serialize them. If multiple blocks write to the same location, you need an atomic regardless of how the fence is placed.
+
+## Under the hood (advanced)
+
+### Per-backend lowering
+
+- **CUDA**: `__threadfence()` (NVVM intrinsic `nvvm_membar_gl`).
+- **AMDGPU**: an LLVM IR `fence syncscope("agent") acq_rel` synthesized in `llvm_context.cpp::patch_fence` after the bitcode is retargeted to AMDGCN. (We can't use `__builtin_amdgcn_fence` directly because the runtime stubs are compiled host-side.)
+- **Vulkan**: SPIR-V `OpMemoryBarrier(ScopeDevice, AcquireRelease | UniformMemory)` emitted by `spirv_codegen.cpp` for the `gridMemoryBarrier` internal op.
+- **Metal**: same SPIR-V op as Vulkan; SPIRV-Cross targets MSL 3.2 and emits `atomic_thread_fence(mem_flags::mem_device | mem_flags::mem_threadgroup, memory_order_seq_cst, thread_scope_device)`. This orders both non-atomic and atomic memory accesses on Apple Silicon with macOS 15+.
 
 ## Related
 

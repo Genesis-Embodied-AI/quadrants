@@ -13,6 +13,7 @@ Exceptions
    quadrants.lang.exception.QuadrantsSyntaxError
    quadrants.lang.exception.QuadrantsNameError
    quadrants.lang.exception.QuadrantsTypeError
+   quadrants.lang.exception.QuadrantsFrozenAttributeError
    quadrants.lang.exception.QuadrantsRuntimeError
    quadrants.lang.exception.QuadrantsAssertionError
    quadrants.lang.exception.QuadrantsRuntimeTypeError
@@ -51,6 +52,14 @@ Module Contents
 
 
    Thrown when a type mismatch is found during compilation.
+
+
+.. py:exception:: QuadrantsFrozenAttributeError
+
+   Bases: :py:obj:`AttributeError`
+
+
+   Raised when assigning to or deleting a data-oriented attribute frozen by kernel use.
 
 
 .. py:exception:: QuadrantsRuntimeError

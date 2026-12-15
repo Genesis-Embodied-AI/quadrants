@@ -238,13 +238,13 @@ Module Contents
       :type:  str
 
 
-.. py:class:: KernelCompileContext(current_kernel: Kernel, pruning: quadrants.lang._pruning.Pruning, currently_compiling_materialize_key)
+.. py:class:: KernelCompileContext(current_kernel: quadrants.lang.kernel.Kernel, pruning: quadrants.lang._pruning.Pruning, currently_compiling_materialize_key)
 
    State shared by all passes of one kernel compilation.
 
 
    .. py:attribute:: current_kernel
-      :type:  Kernel
+      :type:  quadrants.lang.kernel.Kernel
 
 
    .. py:attribute:: pruning
@@ -278,12 +278,6 @@ Module Contents
       :type:  Any
 
 
-   .. py:attribute:: reject_in_static_scope
-      :type:  bool
-      :value: False
-
-
-
 .. py:class:: KernelCompilePassContext(pass_idx: int)
 
    State shared by the kernel and its function calls during one compilation pass.
@@ -303,18 +297,20 @@ Module Contents
 
 
 
+   .. py:attribute:: discovered_outer_dataclass_parent_id_attribute_name_pair_set
+      :type:  set[tuple[int, str]]
+
+
+   .. py:attribute:: runtime_schema_by_id
+      :type:  dict[int, tuple[type, str]]
+
+
    .. py:attribute:: binding_by_member
       :type:  dict[tuple[int, str], MemberBinding]
 
 
    .. py:attribute:: bound_dataclass_ids
       :type:  set[int]
-
-
-   .. py:attribute:: runtime_scalar_launch_infos
-      :type:  list[tuple[int, int, tuple[str, ...], Literal['f', 'i', 'u']]]
-      :value: []
-
 
 
    .. py:attribute:: launch_infos_for_root_dataclasses_in_data_oriented
@@ -335,9 +331,24 @@ Module Contents
 
 
 
-.. py:class:: FuncCompilePassContext(kernel_compile_context: KernelCompileContext, template_slot_locations, end_lineno: int, is_kernel: bool, func: quadrants.lang._func_base.FuncBase, arg_mem_spec_sigs: list[tuple[Any, ...]] | None, global_vars: dict[str, Any], template_vars: dict[str, Any], is_pure: bool, py_args: tuple[Any, ...], file: str, src: list[str], start_lineno: int, ast_builder: quadrants._lib.core.quadrants_python.ASTBuilder | None, is_real_function: bool, autodiff_mode: AutodiffMode, raise_on_templated_floats: bool)
+   .. py:method:: register_outer_dataclass_schemas_in_data_oriented_args(py_args: tuple[Any, ...], arg_metas: list[quadrants.lang.kernel_arguments.ArgMetadata], outer_dataclass_schemas_in_data_oriented_args: quadrants.lang._fast_caching.args_hasher.OuterDataclassSchemasInDataOrientedArgs) -> None
+
+
+   .. py:method:: register_runtime_dataclass_schema_tree(dataclass_instance: quadrants.lang._runtime_typing.types.DataclassInstance, schema: type, name: str) -> None
+
+      Register this dataclass's schema and all nested dataclass schemas for this pass.
+
+
+
+.. py:class:: FuncCompilePassContext(kernel_compile_context: KernelCompileContext, runtime_template_slot_locations, end_lineno: int, is_kernel: bool, func: quadrants.lang._func_base.FuncBase, runtime_arg_metas: list[quadrants.lang.kernel_arguments.ArgMetadata], arg_mem_spec_sigs: list[tuple[Any, ...]] | None, global_vars: dict[str, Any], template_vars: dict[str, Any], is_pure: bool, py_args: tuple[Any, ...], file: str, src: list[str], start_lineno: int, ast_builder: quadrants._lib.core.quadrants_python.ASTBuilder | None, is_real_function: bool, autodiff_mode: AutodiffMode)
 
    State for compiling one kernel or qd.func invocation during one compiler pass.
+
+
+   .. py:method:: validate_dataclass_is_kernel_argument(py_obj: Any) -> None
+
+      Reject captured dataclass classes and instances.
+
 
 
    .. py:attribute:: kernel_compile_context
@@ -346,6 +357,9 @@ Module Contents
 
    .. py:attribute:: func
       :type:  quadrants.lang._func_base.FuncBase
+
+
+   .. py:attribute:: runtime_arg_metas
 
 
    .. py:attribute:: local_scopes
@@ -360,7 +374,7 @@ Module Contents
 
 
 
-   .. py:attribute:: template_slot_locations
+   .. py:attribute:: runtime_template_slot_locations
 
 
    .. py:attribute:: is_kernel
@@ -382,10 +396,6 @@ Module Contents
 
    .. py:attribute:: template_vars
       :type:  dict[str, Any]
-
-
-   .. py:attribute:: struct_locals
-      :type:  set[str]
 
 
    .. py:attribute:: is_pure
@@ -460,6 +470,10 @@ Module Contents
       :type:  set[str]
 
 
+   .. py:attribute:: data_oriented_arg_path_by_id
+      :type:  dict[int, tuple[Any, str]]
+
+
    .. py:attribute:: only_parse_function_def
       :type:  bool
       :value: False
@@ -479,9 +493,6 @@ Module Contents
       :type:  bool
       :value: False
 
-
-
-   .. py:attribute:: raise_on_templated_floats
 
 
    .. py:attribute:: expanding_dataclass_call_parameters
