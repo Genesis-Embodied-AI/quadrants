@@ -341,8 +341,13 @@ class FuncCompilePassContext:
         # In order to freeze used data-oriented members after loading a kernel from disk, record their paths from kernel
         # arguments. data_oriented_arg_path_by_id maps object identities to paths, so a local alias such as
         # `local = sim.config` lets us record `local.count` as `sim.config.count`.
-        # This tracking is only needed for fastcache-enabled kernels, but currently runs for all kernels.
-        self.data_oriented_arg_path_by_id: dict[int, tuple[Any, str]] = {}
+        # This tracking is only needed for fastcache-enabled kernels; None disables it for other kernels.
+        kernel = kernel_compile_context.current_kernel
+        self.data_oriented_arg_path_by_id: dict[int, tuple[Any, str]] | None = (
+            {}
+            if kernel.runtime.src_keyed_cache and kernel.quadrants_callable and kernel.quadrants_callable.is_pure
+            else None
+        )
         self.only_parse_function_def: bool = False
         self.autodiff_mode = autodiff_mode
         self.loop_depth: int = 0
