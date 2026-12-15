@@ -69,7 +69,7 @@ from quadrants.lang.exception import (
 from quadrants.lang.impl import Program
 from quadrants.lang.kernel_arguments import ArgMetadata
 from quadrants.lang.shell import _shell_pop_print
-from quadrants.lang.util import cook_dtype, is_dataclass_instance
+from quadrants.lang.util import cook_dtype, is_data_oriented, is_dataclass_instance
 from quadrants.types import (
     ndarray_type,
     primitive_types,
@@ -124,7 +124,7 @@ class LaunchContextBufferCache:
         # The cache key corresponds to the hash of the (packed) python-side input arguments of the kernel.
         # * '_launch_ctx_cache' is storing a backup of the launch context BEFORE ever calling the kernel.
         # * '_launch_ctx_cache_tracker' is used for bounding the lifetime of a cache entry to its corresponding set of
-        #   input arguments. Internally, this is done by wrapping all Quadrants ndarrays as weak reference.
+        #   input arguments. Arrays and container arguments are tracked by weak references.
         # * '_prog_weakref'is used for bounding the lifetime of the entire cache to the Quadrants programm managing all
         #   the launch context being stored in cache.
         # See 'launch_kernel' for details regarding the intended use of caching.
@@ -143,13 +143,13 @@ class LaunchContextBufferCache:
         self,
         t_kernel,
         args_hash: "ArgsHash",
+        py_args: tuple[Any, ...],
         launch_ctx: KernelLaunchContextCxx,
         launch_ctx_buffer: dict[KernelBatchedArgType, list[tuple]],
     ) -> None:
         # TODO: It some rare occurrences, arguments can be cached yet not hashable. Ignoring for now...
         cached_launch_ctx = t_kernel.make_launch_context()
         cached_launch_ctx.copy(launch_ctx)
-        self._launch_ctx_cache[args_hash] = cached_launch_ctx
 
         # Note that the clearing callback will only be called once despite being registered for each tracked
         # objects, because all the weakrefs get deallocated right away, and their respective callback vanishes
@@ -164,6 +164,17 @@ class LaunchContextBufferCache:
             _self._launch_ctx_cache.pop(_hash, None)
             _self._launch_ctx_cache_tracker.pop(_hash, None)
 
+        # Container IDs are part of the key. Expire the entry before Python can reuse an argument's ID.
+        try:
+            launch_ctx_cache_tracker_ += [
+                ReferenceType(py_arg, _evict_callback)
+                for py_arg in py_args
+                if is_dataclass_instance(py_arg) or is_data_oriented(py_arg)
+            ]
+        except TypeError:
+            # Containers without weak-reference support cannot safely use this identity cache.
+            return
+
         if launch_ctx_args := launch_ctx_buffer.get(_QD_ARRAY):
             _, arrs = zip(*launch_ctx_args)
             launch_ctx_cache_tracker_ += [ReferenceType(arr, _evict_callback) for arr in arrs]
@@ -171,6 +182,7 @@ class LaunchContextBufferCache:
             _, arrs, arrs_grad = zip(*launch_ctx_args)
             launch_ctx_cache_tracker_ += [ReferenceType(arr, _evict_callback) for arr in arrs]
             launch_ctx_cache_tracker_ += [ReferenceType(arr_grad, _evict_callback) for arr_grad in arrs_grad]
+        self._launch_ctx_cache[args_hash] = cached_launch_ctx
         self._launch_ctx_cache_tracker[args_hash] = launch_ctx_cache_tracker_
 
     def populate_launch_ctx_from_cache(self, args_hash: "ArgsHash", launch_ctx: KernelLaunchContextCxx) -> bool:
@@ -911,7 +923,7 @@ class Kernel(FuncBase):
                 launch_ctx.set_args_ndarray_with_grad(*zip(*launch_ctx_args))  # type: ignore
 
             if is_launch_ctx_cacheable and args_hash is not None:
-                self._launch_context_buffer_cache.cache(t_kernel, args_hash, launch_ctx, launch_ctx_buffer)
+                self._launch_context_buffer_cache.cache(t_kernel, args_hash, args, launch_ctx, launch_ctx_buffer)
 
         try:
             prog = impl.get_runtime().prog
