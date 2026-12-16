@@ -1,7 +1,6 @@
 """Build and cache schemas describing qd.Tuple contents and specialization signatures."""
 
 from typing import Any, cast
-from weakref import ref
 
 import numpy as np
 
@@ -76,21 +75,12 @@ class TupleSchema:
             )
         if isinstance(value, (str, bytes)):
             return ("constant", type(value), value)
-        if isinstance(value, QuadrantsCallable):
-            if not value._is_quadrants_function:
-                raise QuadrantsRuntimeTypeError(f"Tuple member {self.name}{path} must be a qd.func, not a kernel")
-            return ("function", ref(value.wrapper))
-        if isinstance(value, BoundQuadrantsCallable):
-            if is_data_oriented(value.instance):
-                raise QuadrantsRuntimeTypeError(
-                    "Pass the data-oriented object as a tuple element, not its bound method"
-                )
-
-            return (
-                "bound_function",
-                ref(value.wrapper),
-                self._describe(value.instance, (*path, "instance")),
+        if isinstance(value, (QuadrantsCallable, BoundQuadrantsCallable)):
+            raise QuadrantsRuntimeTypeError(
+                f"Tuple member {self.name}{path}: functions and bound methods are unsupported; "
+                "pass a callable data-oriented object instead"
             )
+
         if isinstance(value, Field):
             self.needs_member_check = True
             return ("field", value)

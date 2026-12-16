@@ -88,10 +88,8 @@ def test_tuple_cannot_be_data_oriented() -> None:
 
 
 @test_utils.test()
-def test_tuple_functions_data_oriented_and_arrays() -> None:
-    """Check nested tuples forward functions and shared data-oriented objects, with live arrays and frozen used
-    attributes.
-    """
+def test_tuple_shared_data_oriented_and_arrays() -> None:
+    """Check nested tuples forward shared data-oriented objects, with live arrays and frozen used attributes."""
 
     @qd.data_oriented
     class State:
@@ -105,8 +103,8 @@ def test_tuple_functions_data_oriented_and_arrays() -> None:
         return state.values[0] * state.scale
 
     @qd.func
-    def forward(function: qd.Template, state):
-        return function(state)
+    def forward(state):
+        return add(state)
 
     @qd.kernel
     def run(groups: "UnresolvedAnnotation") -> qd.f32:
@@ -118,7 +116,7 @@ def test_tuple_functions_data_oriented_and_arrays() -> None:
     array = qd.ndarray(qd.f32, shape=1)
     array[0] = 2
     state = State(array, 3.0)
-    group = qd.Tuple(add, state)
+    group = qd.Tuple(state)
     groups = qd.Tuple(group, group)
     assert run(groups) == 12
     array[0] = 5
@@ -159,10 +157,10 @@ def test_tuple_data_oriented_dataclass_members() -> None:
     assert read(qd.Tuple(State(child, 7))) == 9.5
 
 
-@pytest.mark.parametrize("kind", ["nested_plain", "dataclass", "nested_dataclass", "bound_method"])
+@pytest.mark.parametrize("kind", ["nested_plain", "dataclass", "nested_dataclass", "bound_method", "function"])
 @test_utils.test(arch=qd.cpu)
 def test_tuple_rejects_unsupported_sequences(kind: str) -> None:
-    """Check that tuple elements reject Python tuples, dataclasses, and bound data-oriented methods."""
+    """Check that tuple elements reject Python tuples, dataclasses, functions, and bound methods."""
 
     @qd.data_oriented
     class Object:
@@ -178,14 +176,21 @@ def test_tuple_rejects_unsupported_sequences(kind: str) -> None:
     class State:
         value: int
 
+    @qd.func
+    def function() -> int:
+        return 1
+
     instance = Object()
     values = {
         "nested_plain": qd.Tuple(qd.Tuple((1, 2))),
         "dataclass": qd.Tuple(State(1)),
         "nested_dataclass": qd.Tuple(qd.Tuple(State(1))),
         "bound_method": qd.Tuple(instance.method),
+        "function": qd.Tuple(function),
     }
-    message = "Python tuple" if "plain" in kind else "dataclass" if "dataclass" in kind else "bound method"
+    message = (
+        "Python tuple" if "plain" in kind else "dataclass" if "dataclass" in kind else "functions and bound methods"
+    )
     with pytest.raises(Exception, match=message):
         read(values[kind])
 

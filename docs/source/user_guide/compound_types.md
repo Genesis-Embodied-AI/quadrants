@@ -6,7 +6,7 @@ It can be useful to combine multiple ndarrays or fields together into a single s
 
 The following compound types are available:
 
-- [`qd.Tuple`](#qdtuple) - a fixed sequence of functions, dataclasses, scalars, or Quadrants arrays
+- [`qd.Tuple`](#qdtuple) - a fixed sequence of data-oriented objects, scalars, or Quadrants arrays
 - `@dataclasses.dataclass` — lightweight container of tensors and primitives; can contain ndarrays
 - `@qd.data_oriented` — enables object-oriented programming with Quadrants: `@qd.kernel` can decorate instance methods, with tensors stored on `self` instead of being passed in as kernel arguments or held as global fields
 - `@qd.dataclass` — for structures that are embedded into the kernel, and don't contain ndarrays
@@ -512,9 +512,9 @@ The parent container is at the top; the member type is on the left. "Yes" means 
 | Scalar | Yes | Yes | Yes | Yes |
 | `str` / `bytes` | With `Final` | - | Yes | Yes |
 | `None` | Yes | - | Yes | Yes |
-| `qd.func` | - | - | Yes | Unbound functions |
+| `qd.func` | - | - | Yes | - |
 
-"Scalar" means a `bool`, `int`, or `float` value. The `qd.func` row describes functions stored directly as members. "Unbound functions" excludes values such as `instance.method`. Callable data-oriented instances belong to the data-oriented row: their `@qd.func`-decorated `__call__` methods can be invoked as shown above.
+"Scalar" means a `bool`, `int`, or `float` value. A data-oriented tuple element can be a callable handler, as shown above.
 
 Python dataclasses must use `frozen=True` or `unsafe_hash=True`. A data-oriented tuple element can have dataclass attributes, following the data-oriented column above. A dataclass cannot itself be a tuple element.
 

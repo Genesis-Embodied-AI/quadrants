@@ -14,14 +14,12 @@ from quadrants.lang._runtime_typing.dataclass_in_data_oriented import (
 from quadrants.lang._runtime_typing.dataclass_schemas import (
     cached_infer_dataclass_schema,
 )
-from quadrants.lang._wrap_inspect import get_source_info_and_src
 from quadrants.lang.kernel_arguments import ArgMetadata
 from quadrants.lang.util import get_member_at_path, is_data_oriented
 from quadrants.types.annotations import Template
 from quadrants.types.ndarray_type import NdarrayType
 
 from .args_hasher import _FailFastcache, build_argument_disk_spec_sig
-from .function_hasher import hash_kernel
 
 
 class _DiskTupleSchema(TupleSchema):
@@ -82,11 +80,6 @@ class _DiskTupleSchema(TupleSchema):
 
             return (kind, signature)
 
-        if kind in ("function", "bound_function"):
-            source_info, _ = get_source_info_and_src(value.wrapper.func)
-            function_key = (source_info.filepath, source_info.start_lineno, hash_kernel(source_info))
-            return (kind, function_key, *key[2:])
-
         if kind == "tuple" or (kind == "constant" and isinstance(key[1], type)):
             cls = key[1]
             return (kind, (cls.__module__, cls.__qualname__), *key[2:])
@@ -106,5 +99,5 @@ def build_tuple_disk_spec_sig(
         return repr(_DiskTupleSchema(value, name, index_and_path, pruning_paths, parent_path).key)
 
     except (UncacheableFinalValueError, OSError):
-        # Fields and functions without readable source retain the normal compilation path.
+        # Fields and handlers without readable source retain the normal compilation path.
         return _FailFastcache()
