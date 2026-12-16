@@ -15,16 +15,21 @@ from quadrants.types.ndarray_type import NDArray
 def _triplet(t: NDArray, i, component):
     # Keep mutually exclusive static branches: each array layout needs different indexing in Quadrants.
     # pylint: disable=no-else-return
-    if static(len(t.element_shape()) == 1):
+    if static(len(t.element_shape()) == 1):  # pyright: ignore[reportAttributeAccessIssue]
         return t[i][component]
-    elif static(len(t.shape) == 2):
+    elif static(len(t.shape) == 2):  # pyright: ignore[reportAttributeAccessIssue]
         return t[i, component]
     else:
         return t[3 * i + component]
 
 
 @kernel
-def _assemble(matrix: _KernelSparseMatrix, triplets: NDArray, count: i32, cursor: NDArray[i32, 1]):
+def _assemble(
+    matrix: _KernelSparseMatrix,
+    triplets: NDArray,
+    count: i32,  # pyright: ignore[reportInvalidTypeForm]
+    cursor: NDArray[i32, 1],
+):
     for row in range(matrix.rows + 1):
         matrix.row_offsets[row] = 0
     for i in range(count):
@@ -74,8 +79,8 @@ class _DeviceSparseMatrix:
 
     def _allocate(self, capacity):
         return _KernelSparseMatrix(
-            ScalarNdarray(i32, (self.rows + 1,)),
-            ScalarNdarray(i32, (max(1, capacity),)),
+            ScalarNdarray(i32, (self.rows + 1,)),  # pyright: ignore[reportArgumentType]
+            ScalarNdarray(i32, (max(1, capacity),)),  # pyright: ignore[reportArgumentType]
             ScalarNdarray(self.dtype, (max(1, capacity),)),
             self.rows,
             self.columns,
