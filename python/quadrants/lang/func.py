@@ -13,6 +13,7 @@ from quadrants.lang._runtime_typing.dataclass_schemas import (
     cached_infer_dataclass_schema,
     is_dataclass_annotation,
 )
+from quadrants.lang._runtime_typing.qd_tuple_schemas import cached_infer_qd_tuple_schema
 from quadrants.lang.any_array import AnyArray
 from quadrants.lang.ast import (
     transform_tree,
@@ -107,7 +108,7 @@ class Func(FuncBase):
         return ret
 
     def _infer_dataclass_runtime_arg_metas(self, py_args: Sequence[Any], keywords: dict[str, Any]) -> list[ArgMetadata]:
-        """Infer dataclass schemas and inline tuple metadata from arriving values."""
+        """Infer dataclass and inline tuple schemas from arriving values."""
         runtime_arg_metas = list(self._declared_arg_metas)
         py_arg_by_name = {meta.name: py_arg for meta, py_arg in zip(runtime_arg_metas, py_args)}
         py_arg_by_name.update(keywords)
@@ -130,8 +131,7 @@ class Func(FuncBase):
             if is_dataclass_instance(py_arg):
                 runtime_annotation: Any = cached_infer_dataclass_schema(py_arg, meta.name)
             elif isinstance(py_arg, Tuple) and not self.is_real_function:
-                # The outer kernel already planned captures; inline calls only need the tuple itself.
-                runtime_annotation = template()
+                runtime_annotation = cached_infer_qd_tuple_schema(py_arg, meta.name)
             elif meta.annotation_error is not None:
                 raise meta.annotation_error
 

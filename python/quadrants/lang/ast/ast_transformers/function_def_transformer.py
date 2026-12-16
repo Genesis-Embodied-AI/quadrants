@@ -520,8 +520,8 @@ class FunctionDefTransformer:
         if is_final_annotation(argument_type):
             ctx.create_variable(argument_name, data)
             return None
-        # Template arguments are passed by reference.
-        if argument_type is annotations.Template or type(argument_type) is annotations.template:
+        # Template and qd.Tuple arguments are passed by reference.
+        if argument_type is annotations.Template or type(argument_type) in (annotations.template, QdTupleSchema):
             ctx.create_variable(argument_name, data)
             return None
 
