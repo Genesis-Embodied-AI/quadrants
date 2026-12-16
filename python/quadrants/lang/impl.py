@@ -22,7 +22,7 @@ from quadrants.lang._fill_initializer import (
 )
 from quadrants.lang._ndarray import Ndarray, ScalarNdarray
 from quadrants.lang._ndrange import GroupedNDRange, _Ndrange
-from quadrants.lang._qd_tuples import Tuple
+from quadrants.lang._qd_tuple import Tuple
 from quadrants.lang.any_array import AnyArray
 from quadrants.lang.buffer_view import BufferView
 from quadrants.lang.exception import (

@@ -8,7 +8,7 @@ from quadrants._lib.core.quadrants_python import (
 )
 from quadrants._lib.core.quadrants_python import FunctionKey
 from quadrants.lang import impl, ops
-from quadrants.lang._qd_tuples import Tuple
+from quadrants.lang._qd_tuple import Tuple
 from quadrants.lang._runtime_typing.dataclass_schemas import (
     cached_infer_dataclass_schema,
     is_dataclass_annotation,

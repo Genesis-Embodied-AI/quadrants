@@ -17,7 +17,7 @@ from quadrants.lang._kernel_specialization_mapper_hotpath import (
 )
 from quadrants.lang._kernel_types import SpecSigTarget
 from quadrants.lang._ndarray import Ndarray
-from quadrants.lang._qd_tuples import Tuple
+from quadrants.lang._qd_tuple import Tuple
 from quadrants.lang._quadrants_callable import BoundQuadrantsCallable, QuadrantsCallable
 from quadrants.lang._runtime_typing.dataclass_schemas import (
     cached_infer_dataclass_schema,

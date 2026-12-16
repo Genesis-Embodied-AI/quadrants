@@ -12,7 +12,7 @@ from quadrants._tensor_wrapper import _TENSOR_WRAPPER_TYPES
 from quadrants._tensor_wrapper import Tensor as _TensorWrapper
 from quadrants.lang._container_aliases import get_container_alias_key
 from quadrants.lang._kernel_types import SpecSigTarget
-from quadrants.lang._qd_tuples import Tuple
+from quadrants.lang._qd_tuple import Tuple
 from quadrants.types import primitive_types
 from quadrants.types.annotations import Template
 from quadrants.types.ndarray_type import NdarrayType

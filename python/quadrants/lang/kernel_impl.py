@@ -6,7 +6,7 @@ from functools import update_wrapper, wraps
 from typing import Any, Callable, TypeVar, cast, overload
 
 from quadrants.lang import impl
-from quadrants.lang._qd_tuples import Tuple
+from quadrants.lang._qd_tuple import Tuple
 from quadrants.lang.exception import (
     QuadrantsCompilationError,
     QuadrantsRuntimeError,
