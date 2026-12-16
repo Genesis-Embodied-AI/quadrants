@@ -468,12 +468,12 @@ class FunctionDefTransformer:
         for i, runtime_arg_meta in enumerate(runtime_arg_metas):
             anno = runtime_arg_meta.annotation
             is_template = anno is annotations.template or isinstance(anno, annotations.template)
-            is_tuple = isinstance(anno, QdTupleSchema)
+            is_qd_tuple = isinstance(anno, QdTupleSchema)
             is_tensor_anno = anno is _TensorClass
             # This loop is only for template, tuple, and Tensor arguments.
             if is_runtime_dataclass_schema(anno):
                 continue
-            if not (is_template or is_tuple or is_tensor_anno):
+            if not (is_template or is_qd_tuple or is_tensor_anno):
                 continue
             val = ctx.py_args[i]
             if isinstance(val, _TensorClass):
