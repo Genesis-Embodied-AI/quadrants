@@ -31,25 +31,25 @@ def _collect_container_ids_for_alias_detection(py_obj: Any) -> tuple[int, ...]:
     seen_ids: set[int] = set()
     pending = [py_obj]
     while pending:
-        child = pending.pop()
-        is_dataclass = is_dataclass_instance(child)
-        if not is_dataclass and not is_data_oriented(child) and not isinstance(child, QdTuple):
+        py_obj = pending.pop()
+        is_dataclass = is_dataclass_instance(py_obj)
+        if not is_dataclass and not is_data_oriented(py_obj) and not isinstance(py_obj, QdTuple):
             continue
 
-        identity = id(child)
+        identity = id(py_obj)
         identities.append(identity)
         if identity in seen_ids:
             continue
 
         seen_ids.add(identity)
-        if isinstance(child, QdTuple):
-            # Add the children of child to pending.
-            pending.extend(child)
+        if isinstance(py_obj, QdTuple):
+            # Add the children of py_obj to pending.
+            pending.extend(py_obj)
         elif is_dataclass:
-            pending.extend(getattr(child, field.name) for field in dataclasses.fields(child))
+            pending.extend(getattr(py_obj, field.name) for field in dataclasses.fields(py_obj))
         else:
-            asdict = getattr(child, "_asdict", None)
-            members = asdict() if asdict is not None else vars(child)
+            asdict = getattr(py_obj, "_asdict", None)
+            members = asdict() if asdict is not None else vars(py_obj)
             pending.extend(value for name, value in members.items() if not name.startswith("_qd_"))
     return tuple(identities)
 
