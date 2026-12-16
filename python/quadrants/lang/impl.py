@@ -1275,45 +1275,37 @@ Axis = _qd_core.Axis
 
 
 def static(x, *xs) -> Any:
-    """Evaluates a Quadrants-scope expression at compile time.
+    """Evaluate an expression while compiling the kernel, rather than each time the kernel runs.
 
-    `static()` is what enables the so-called metaprogramming in Quadrants. It is
-    in many ways similar to ``constexpr`` in C++.
+    For a condition::
 
-    See also https://docs.taichi-lang.org/docs/meta.
+        if qd.static(config.enabled):
+            do_work()
+        else:
+            do_other_work()
+
+    The compiler checks `config.enabled` and includes only the selected branch in the compiled kernel. There is no
+    runtime condition check.
+
+    For a loop::
+
+        for i in qd.static(range(3)):
+            process(i)
+
+    The compiler expands it into three copies::
+
+        process(0)
+        process(1)
+        process(2)
+
+    The expression must be available during compilation. `qd.static` cannot turn a value that is only known during
+    kernel execution into a compile-time value.
+
+    It also does not freeze the Python object or automatically guarantee recompilation when that object changes.
 
     Args:
-        x (Any): an expression to be evaluated
-        *xs (Any): for Python-ish swapping assignment
-
-    Example:
-        The most common usage of `static()` is for compile-time evaluation::
-
-            >>> cond = False
-            >>>
-            >>> @qd.kernel
-            >>> def run():
-            >>>     if qd.static(cond):
-            >>>         do_a()
-            >>>     else:
-            >>>         do_b()
-
-        Depending on the value of ``cond``, ``run()`` will be directly compiled into either ``do_a()`` or ``do_b()``.
-        Thus there won't be a runtime condition check.
-
-        Another common usage is for compile-time loop unrolling::
-
-            >>> @qd.kernel
-            >>> def run():
-            >>>     for i in qd.static(range(3)):
-            >>>         print(i)
-            >>>
-            >>> # The above will be unrolled to:
-            >>> @qd.kernel
-            >>> def run():
-            >>>     print(0)
-            >>>     print(1)
-            >>>     print(2)
+        x (Any): The expression to evaluate during compilation.
+        *xs (Any): Additional expressions, for assignments such as `x, y = qd.static(y, x)`.
     """
     if len(xs):  # for python-ish pointer assign: x, y = qd.static(y, x)
         return [static(x)] + [static(x) for x in xs]
