@@ -681,6 +681,11 @@
 <div class="viewcode-block" id="Kernel">
 <a class="viewcode-back" href="../../../autoapi/quadrants/lang/kernel/index.html#quadrants.lang.kernel.Kernel">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">Kernel</span><span class="p">(</span><span class="n">FuncBase</span><span class="p">):</span>
+    <span class="c1"># Compatibility for Genesis's fast-launch eligibility check. Member references are now frozen, so there are no</span>
+    <span class="c1"># mutable ndarray paths to include in launch-cache keys. Keep an empty immutable value without per-call allocation.</span>
+    <span class="c1"># FIXME: Remove this shim once Genesis is updated to the latest Quadrants and no longer reads this attribute.</span>
+    <span class="n">_mutable_nd_cached_val</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[()]</span> <span class="o">=</span> <span class="p">()</span>
+
 <div class="viewcode-block" id="Kernel.counter">
 <a class="viewcode-back" href="../../../autoapi/quadrants/lang/kernel/index.html#quadrants.lang.kernel.Kernel.counter">[docs]</a>
     <span class="n">counter</span> <span class="o">=</span> <span class="mi">0</span></div>
