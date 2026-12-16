@@ -316,7 +316,6 @@ class ASTTransformer(Builder):
 
     @staticmethod
     def is_qd_tuple(node: Any) -> bool:
-        # Recognize index components supplied through the user-facing qd.Tuple wrapper.
         return isinstance(node.ptr, QdTuple)
 
     @staticmethod
