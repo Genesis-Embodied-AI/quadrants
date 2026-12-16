@@ -308,11 +308,11 @@ class ASTTransformer(Builder):
 
     @staticmethod
     def is_python_tuple(node: Any) -> bool:
-        # Check whether the source uses tuple syntax, such as (a, b).
+        # Tuple syntax in the source.
         if isinstance(node, ast.Tuple):
             return True
 
-        # Check whether the node's evaluated value is a Python tuple.
+        # An evaluated value that is a Python tuple.
         return isinstance(node.ptr, tuple)
 
     @staticmethod
