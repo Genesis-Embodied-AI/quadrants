@@ -1,7 +1,6 @@
 """Describe shared containers so cached kernels retain compatible member bindings."""
 
 import atexit
-import dataclasses
 from collections.abc import Sequence
 from functools import partial
 from typing import Any, TypeAlias
@@ -9,6 +8,7 @@ from weakref import ReferenceType, ref
 
 from quadrants import _logging, _warnings
 from quadrants.lang import impl
+from quadrants.lang._container_members import walk_containers
 from quadrants.lang._qd_tuple import QdTuple
 from quadrants.lang._weak_identity_cache import WeakIdentityCache
 from quadrants.lang.util import is_data_oriented, is_dataclass_instance
@@ -27,32 +27,8 @@ _graph_ids_by_instance: WeakIdentityCache[tuple[int, ...]] = WeakIdentityCache()
 
 
 def _collect_container_ids_for_alias_detection(py_obj: Any) -> tuple[int, ...]:
-    """Walk stored dataclass and data-oriented attributes, recording shared references and stopping at cycles."""
-    identities: list[int] = []
-    seen_ids: set[int] = set()
-    pending = [py_obj]
-    while pending:
-        py_obj = pending.pop()
-        is_dataclass = is_dataclass_instance(py_obj)
-        if not is_dataclass and not is_data_oriented(py_obj) and not isinstance(py_obj, QdTuple):
-            continue
-
-        identity = id(py_obj)
-        identities.append(identity)
-        if identity in seen_ids:
-            continue
-
-        seen_ids.add(identity)
-        if isinstance(py_obj, QdTuple):
-            # Add the children of py_obj to pending.
-            pending.extend(py_obj)
-        elif is_dataclass_instance(py_obj):
-            pending.extend(getattr(py_obj, field.name) for field in dataclasses.fields(py_obj))
-        else:
-            asdict = getattr(py_obj, "_asdict", None)
-            members = asdict() if asdict is not None else vars(py_obj)
-            pending.extend(value for name, value in members.items() if not name.startswith("_qd_"))
-    return tuple(identities)
+    """Record container identities, including repeated references, in traversal order."""
+    return tuple(id(container) for _, container in walk_containers(py_obj, None))
 
 
 def get_container_alias_key(py_args: Sequence[Any]) -> AliasKey:
