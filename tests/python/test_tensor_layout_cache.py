@@ -1,8 +1,8 @@
 """Layout participates in the kernel cache key.
 
-an earlier change plumbed the ``_qd_layout`` slot through ``KernelSpecializationMapper`` specialization signatures,
+an earlier change plumbed the `_qd_layout` slot through `KernelSpecializationMapper` specialization signatures,
 making it part of the kernel cache key automatically. This file pins that contract down via direct
-``Kernel._mapper.mapping`` inspection so a future refactor that drops the slot would surface immediately.
+`Kernel._mapper.mapping` inspection so a future refactor that drops the slot would surface immediately.
 
 Why this matters: if two different layouts shared a single compiled kernel, the AST subscript rewrite would happen
 exactly once (for the layout chosen at first compile time), and subsequent calls with a different layout would either
@@ -24,7 +24,7 @@ from tests.helpers.runtime import qd_init_same_arch
 
 
 def _allocate(M, N, layout=None, dtype=qd.i32):
-    """Allocate at the physical shape for ``layout`` and tag if non-None."""
+    """Allocate at the physical shape for `layout` and tag if non-None."""
     if layout is None:
         a = qd.tensor(dtype, shape=(M, N), backend=qd.Backend.NDARRAY)
         return a
@@ -62,7 +62,7 @@ def test_untagged_vs_identity_tagged_are_different_cache_entries():
     """layout=None and layout=(0, 1) are distinct cache entries.
 
     They produce byte-identical IR (the AST hook short-circuits on identity), but they're keyed differently because
-    ``None != (0, 1)``. Documenting this so a future "normalise identity to None" refactor is a deliberate decision
+    `None != (0, 1)`. Documenting this so a future "normalise identity to None" refactor is a deliberate decision
     rather than an accident.
     """
 

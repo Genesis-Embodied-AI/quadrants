@@ -12,7 +12,7 @@ MEM_SPEC_SIG = SpecSigTarget.MEMORY
 
 _MISSING = object()  # Distinguish missing attributes from attributes whose value is None.
 
-# Pack/unpack a ``float`` as its exact IEEE-754 bits (see ``get_final_value_spec_sig``).
+# Pack/unpack a `float` as its exact IEEE-754 bits (see `get_final_value_spec_sig`).
 _pack_f64 = struct.Struct("<d").pack
 _unpack_u64 = struct.Struct("<Q").unpack
 
@@ -142,7 +142,7 @@ _KEYED_STRUCTURAL_ATTRS = (
     "__firstlineno__",
     "__static_attributes__",
 )
-_ATTR_ABSENT = "<qd:attr-absent>"  # not a valid identifier, so it can never equal a real ``__slots__`` name/value
+_ATTR_ABSENT = "<qd:attr-absent>"  # not a valid identifier, so it can never equal a real `__slots__` name/value
 
 # Built-in descriptors can be keyed by type, name, and owner instead of their memory address.
 _DESCRIPTOR_ATTR_TYPES = (
@@ -169,9 +169,9 @@ def _reject_structural_subclass(val: Any) -> NoReturn:
     """Reject built-in subclasses whose extra state would be lost in a class attribute key."""
     cls = type(val)
     raise TypeError(
-        f"A ``Final``-baked class carries a structural attribute holding a {cls.__module__}.{cls.__qualname__} "
+        f"A `Final`-baked class carries a structural attribute holding a {cls.__module__}.{cls.__qualname__} "
         f"instance (a builtin subclass), which cannot be keyed faithfully: a kernel can read it at compile time "
-        f"(``cfg.x.__class__.<attr>``) and the subclass may add per-instance state or identity, so reusing a "
+        f"(`cfg.x.__class__.<attr>`) and the subclass may add per-instance state or identity, so reusing a "
         f"specialization across a change would be unsound. Use a plain builtin value instead."
     )
 
@@ -193,10 +193,10 @@ def _canonical_attr_value(val: Any, spec_sig_target: SpecSigTarget) -> Any:
         from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
 
         return ("scalarsub", get_final_value_spec_sig(val, spec_sig_target))
-    if isinstance(val, float):  # exact float (subclasses routed above); IEEE bits so ``0.0``/``-0.0`` never collapse
+    if isinstance(val, float):  # exact float (subclasses routed above); IEEE bits so `0.0`/`-0.0` never collapse
         return (type(val).__qualname__, _unpack_u64(_pack_f64(val))[0])
     if isinstance(val, complex):
-        if type(val) is not complex:  # a ``complex`` subclass may add state/identity the bare bits drop
+        if type(val) is not complex:  # a `complex` subclass may add state/identity the bare bits drop
             _reject_structural_subclass(val)
         return (type(val).__qualname__, _unpack_u64(_pack_f64(val.real))[0], _unpack_u64(_pack_f64(val.imag))[0])
     if isinstance(val, (bool, int, str, bytes)):
@@ -236,15 +236,15 @@ def _canonical_attr_value(val: Any, spec_sig_target: SpecSigTarget) -> Any:
         # These objects can change behavior without changing identity, making cached compiled code stale.
         cls = type(val)
         raise TypeError(
-            f"A ``Final``-baked class carries a structural attribute holding a {cls.__qualname__} "
+            f"A `Final`-baked class carries a structural attribute holding a {cls.__qualname__} "
             f"({getattr(val, '__module__', None)}.{getattr(val, '__qualname__', None)}), a class/callable whose "
-            f"mutable behavior a kernel can read at compile time (``cfg.x.__class__.<attr>``) but the key cannot "
+            f"mutable behavior a kernel can read at compile time (`cfg.x.__class__.<attr>`) but the key cannot "
             f"capture, so reusing a specialization across a change to it would be unsound. Use a plain value "
             f"(scalar/str/tuple/list/set/dict of such) instead."
         )
     raise TypeError(
-        f"A ``Final``-baked class carries a structural attribute holding {val!r} (type {type(val).__qualname__}), "
-        f"which cannot be keyed faithfully. A kernel can read it at compile time (``cfg.x.__class__.<attr>``), so "
+        f"A `Final`-baked class carries a structural attribute holding {val!r} (type {type(val).__qualname__}), "
+        f"which cannot be keyed faithfully. A kernel can read it at compile time (`cfg.x.__class__.<attr>`), so "
         f"reusing a specialization across a change to it would be unsound. Use a plain value (scalar/str/tuple/"
         f"list/set/dict of such)."
     )
@@ -279,7 +279,7 @@ def _class_kind(cls: type, spec_sig_target: SpecSigTarget) -> tuple:
 
     A class can keep its module and qualified name while its bases, metaclass, or structural attributes change.
     """
-    metaclass: type = type(cls)  # annotate as instance so ``.__mro__`` is the tuple, not the descriptor (pyright)
+    metaclass: type = type(cls)  # annotate as instance so `.__mro__` is the tuple, not the descriptor (pyright)
     base_kind = tuple(_kind_entry(base, spec_sig_target) for base in cls.__mro__)
     meta_kind = tuple(_kind_entry(meta, spec_sig_target) for meta in metaclass.__mro__)
     return (base_kind, meta_kind)

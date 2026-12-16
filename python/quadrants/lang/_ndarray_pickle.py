@@ -17,15 +17,15 @@ def serialize(ndarray: Any) -> dict[str, Any]:
     """Serialize an ndarray to a plain dict for pickling.
 
     Note: This creates a full NumPy copy of the underlying data via
-    ``ndarray.to_numpy()``, temporarily doubling memory usage for
+    `ndarray.to_numpy()`, temporarily doubling memory usage for
     large arrays. This is necessary because the device memory backing
     the ndarray could change before the pickled bytes are written.
     """
     dtype_name = _DTYPE_TO_NAME.get(ndarray.dtype)
     if dtype_name is None:
         raise TypeError(f"Cannot pickle ndarray with dtype {ndarray.dtype!r}")
-    # Use the canonical shape so it matches the canonical view returned by ``to_numpy()``. Layout tags are
-    # intentionally dropped on pickle (a separate ``_qd_layout`` round-trip is tracked as a follow-up): the
+    # Use the canonical shape so it matches the canonical view returned by `to_numpy()`. Layout tags are
+    # intentionally dropped on pickle (a separate `_qd_layout` round-trip is tracked as a follow-up): the
     # restored ndarray is always layout-free, but its element values at every canonical index match the original.
     return {
         "version": _PICKLE_VERSION,

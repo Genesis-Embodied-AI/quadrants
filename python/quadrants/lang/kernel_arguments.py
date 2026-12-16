@@ -27,7 +27,7 @@ class ArgMetadata:
         self.annotation = annotation
         self.name = name
         self.default = default
-        # ``None`` is an accepted value for this slot (spelled ``T | None``); ``annotation`` is the unwrapped ``T``.
+        # `None` is an accepted value for this slot (spelled `T | None`); `annotation` is the unwrapped `T`.
         self.optional = optional
 
     def __repr__(self) -> str:

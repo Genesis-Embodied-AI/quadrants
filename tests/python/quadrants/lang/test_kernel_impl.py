@@ -148,7 +148,7 @@ def test_pure_kernel_parameter() -> None:
 @test_utils.test()
 def test_member_kernel_rejects_foreign_owner() -> None:
     """Pin the "you forgot @qd.data_oriented" diagnostic for both routes into a member kernel: the per-class closure
-    ``data_oriented`` installs, reached by an unbound ``SomeClass.member(other)``, and the generic class-kernel
+    `data_oriented` installs, reached by an unbound `SomeClass.member(other)`, and the generic class-kernel
     wrapper, reached by a class that was never decorated.
     """
     a = qd.ndarray(qd.i32, (10,))

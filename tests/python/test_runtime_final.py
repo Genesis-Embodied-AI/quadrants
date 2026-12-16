@@ -281,9 +281,9 @@ def test_final_field_on_non_frozen_dataclass_is_rejected():
     with pytest.raises(TypeError, match="but is not frozen"):
         final_field_names(Mutable)
 
-    # ``eq=False`` inherits ``object.__hash__``, so the codebase-wide ``__hash__ is not None`` frozen proxy reads this
-    # plain mutable class as frozen. It must still be rejected: ``config.x = 9`` on such a class raises nothing, and
-    # the ``id(arg)``-keyed lookup cache would then keep using the kernel baked with the old value.
+    # `eq=False` inherits `object.__hash__`, so the codebase-wide `__hash__ is not None` frozen proxy reads this
+    # plain mutable class as frozen. It must still be rejected: `config.x = 9` on such a class raises nothing, and
+    # the `id(arg)`-keyed lookup cache would then keep using the kernel baked with the old value.
     @dataclass(eq=False)
     class EqFalse:
         x: Final[int]
@@ -359,14 +359,14 @@ def test_nested_final_field_recompiles_per_frozen_carrier_instance():
     # Held in a list rather than passed as temporaries: the launch-context cache is keyed on the argument ids, and a
     # temporary carrier is freed straight after its launch, so the next one can be allocated at the same address and
     # collide with the previous entry. That is orthogonal to Final (it applies to any dataclass carrying a runtime
-    # scalar), but it would make the ``scale`` assertion below flaky.
+    # scalar), but it would make the `scale` assertion below flaky.
     configs = [Outer(child=Inner(n=3), scale=2), Outer(child=Inner(n=5), scale=2), Outer(child=Inner(n=5), scale=4)]
 
     k(configs[0], out)
     assert out[0] == 6
     k(configs[1], out)
     assert out[0] == 10, f"nested Final value change did not recompile: got {out[0]}, expected 10"
-    # ``scale`` is an ordinary runtime field, so it must not add a specialisation.
+    # `scale` is an ordinary runtime field, so it must not add a specialisation.
     k(configs[2], out)
     assert out[0] == 20
 
@@ -580,7 +580,7 @@ def test_get_final_value_spec_sig_live_preserves_class_identity_across_module_re
     mod = types.ModuleType(mod_name)
     sys.modules[mod_name] = mod
     try:
-        # Bind a class so it is uniquely resolvable via ``module``/``qualname`` (offline id component is None).
+        # Bind a class so it is uniquely resolvable via `module`/`qualname` (offline id component is None).
         old = enum.IntEnum("Foo", {"VALUE": 1}, module=mod_name, qualname="Foo")
         mod.Foo = old
         old_offline = get_final_value_spec_sig(old(1), spec_sig_target=SpecSigTarget.DISK)
@@ -596,7 +596,7 @@ def test_get_final_value_spec_sig_live_preserves_class_identity_across_module_re
         # Offline: both resolvable while bound, so both carry a None id component and collide. That is the safe,
         # process-stable strategy - it only fails to distinguish a (rare) reload, and never causes a wrong reuse.
         assert old_offline == new_offline
-        # In-process: ``id(cls)`` keeps the two distinct classes apart.
+        # In-process: `id(cls)` keeps the two distinct classes apart.
         assert old_live != new_live
         # Same class -> stable in-process key across launches, so legitimate kernel reuse is preserved.
         assert get_final_value_spec_sig(old(1), spec_sig_target=SpecSigTarget.MEMORY) == old_live
@@ -656,7 +656,7 @@ def test_final_first_final_path_tracks_visited_by_identity():
     class Inner(metaclass=DcMeta):
         x: Final[int]
 
-    @dcs.dataclass  # NOT frozen: a mutable ancestor of the Final leaf ``Inner.x``
+    @dcs.dataclass  # NOT frozen: a mutable ancestor of the Final leaf `Inner.x`
     class Outer(metaclass=DcMeta):
         inner: Inner
 
@@ -673,7 +673,7 @@ def test_final_enum_rejects_observable_metaclass_state():
     from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
 
     class LabeledMeta(en.EnumMeta):
-        label = "x"  # observable via ``Mode.label`` / ``cfg.mode.__class__.label``, absent from the key
+        label = "x"  # observable via `Mode.label` / `cfg.mode.__class__.label`, absent from the key
 
     class Mode(en.Enum, metaclass=LabeledMeta):
         A = 1
@@ -682,7 +682,7 @@ def test_final_enum_rejects_observable_metaclass_state():
     with pytest.raises(TypeError, match="observable class-level behavior"):
         get_final_value_spec_sig(Mode.A, spec_sig_target=SpecSigTarget.MEMORY)
 
-    class Plain(en.Enum):  # metaclass is the framework ``EnumMeta`` -> not inspected -> accepted
+    class Plain(en.Enum):  # metaclass is the framework `EnumMeta` -> not inspected -> accepted
         A = 1
         B = 2
 
@@ -718,7 +718,7 @@ def test_final_subtree_has_final_fields_predicate():
         n: Final[int]
 
     @dataclass(frozen=True)
-    class OuterViaInner:  # no own Final field; reaches one only through the nested ``Inner``
+    class OuterViaInner:  # no own Final field; reaches one only through the nested `Inner`
         child: Inner
 
     @dataclass(frozen=True)

@@ -1,14 +1,14 @@
-"""Tests for ``qd.algorithms.*`` device-wide primitives.
+"""Tests for `qd.algorithms.*` device-wide primitives.
 
 Covers:
 
-- ``qd.algorithms.reduce_{add,min,max}`` - composable tree reduction emitted inside a user ``@qd.kernel``.
-- ``qd.algorithms.exclusive_scan_{add,min,max}`` - composable three-pass scan.
-- ``qd.algorithms.select`` - composable scan-based stream compaction.
-- ``qd.algorithms.sort`` - composable LSB radix sort built on ``block.radix_rank_match_atomic_or``.
-- ``qd.algorithms.reduce_by_key_add`` - composable scan + scatter + atomic_add reduce-by-key.
+- `qd.algorithms.reduce_{add,min,max}` - composable tree reduction emitted inside a user `@qd.kernel`.
+- `qd.algorithms.exclusive_scan_{add,min,max}` - composable three-pass scan.
+- `qd.algorithms.select` - composable scan-based stream compaction.
+- `qd.algorithms.sort` - composable LSB radix sort built on `block.radix_rank_match_atomic_or`.
+- `qd.algorithms.reduce_by_key_add` - composable scan + scatter + atomic_add reduce-by-key.
 
-Each test runs across the full ``arch=qd.gpu`` parametrization so the kernels are exercised on CUDA, AMDGPU, Vulkan,
+Each test runs across the full `arch=qd.gpu` parametrization so the kernels are exercised on CUDA, AMDGPU, Vulkan,
 and Metal (where the host supports each).
 """
 
@@ -25,7 +25,7 @@ from quadrants.lang.util import to_numpy_type
 from tests.helpers import test_utils
 
 # ---------------------------------------------------------------------------
-# Scratch-width helper. ``_FOURBYTE_DTYPES`` selects the u32-vs-u64 scratch element width used by the composable
+# Scratch-width helper. `_FOURBYTE_DTYPES` selects the u32-vs-u64 scratch element width used by the composable
 # composition tests (4-byte dtypes stage through u32 scratch; 8-byte dtypes through u64).
 # ---------------------------------------------------------------------------
 
@@ -40,7 +40,7 @@ _FOURBYTE_DTYPES = (qd.i32, qd.u32, qd.f32)
 _RADIX_KEY_DTYPES = [qd.u32, qd.i32, qd.f32, qd.u64, qd.i64, qd.f64]
 
 
-# Numpy-dtype lookup. Used by every test that allocates a host buffer for ``from_numpy``.
+# Numpy-dtype lookup. Used by every test that allocates a host buffer for `from_numpy`.
 _DTYPE_TO_NP = {
     qd.i32: np.int32,
     qd.u32: np.uint32,
@@ -75,7 +75,7 @@ _MAX_IDENTITY = {
 # Backend dtype-support matrix + skip helpers.
 # ---------------------------------------------------------------------------
 #
-# Anything outside the ``supported`` column is unsupported at the lang tier (the spirv / metal IR builders bail with
+# Anything outside the `supported` column is unsupported at the lang tier (the spirv / metal IR builders bail with
 # "Type X not supported"), so every device-tier test must skip those (arch, platform, dtype) triples.
 #
 #   arch                  | platform | supported dtypes
@@ -96,11 +96,11 @@ def _is_apple_gpu_backend():
 
 
 def _unsupported_dtype_reason(dtype):
-    """Return a human-readable reason if ``dtype`` is unsupported on the current backend, else None.
+    """Return a human-readable reason if `dtype` is unsupported on the current backend, else None.
 
-    Single source of truth for "should we skip this dtype?". ``_skip_if_dtype_unsupported`` wraps it for
+    Single source of truth for "should we skip this dtype?". `_skip_if_dtype_unsupported` wraps it for
     parametrized-test skipping; tests that iterate dtypes inside the body check the return value directly to
-    ``continue`` past unsupported dtypes.
+    `continue` past unsupported dtypes.
     """
     if _is_apple_gpu_backend():
         if dtype in (qd.i64, qd.u64):
@@ -111,8 +111,8 @@ def _unsupported_dtype_reason(dtype):
 
 
 def _skip_if_dtype_unsupported(dtype):
-    """Skip the calling test if ``dtype`` is unsupported on the current backend. Mirrors the gate used in
-    ``test_simt.py`` so device-tier dtype coverage matches block / subgroup-tier coverage."""
+    """Skip the calling test if `dtype` is unsupported on the current backend. Mirrors the gate used in
+    `test_simt.py` so device-tier dtype coverage matches block / subgroup-tier coverage."""
     reason = _unsupported_dtype_reason(dtype)
     if reason is not None:
         pytest.skip(reason)
@@ -122,21 +122,21 @@ def _skip_if_dtype_unsupported(dtype):
 # Tolerance contract for f32 / f64 reduce / scan / RBK assertions.
 # ---------------------------------------------------------------------------
 #
-# Block-tree reduce: error scales as ``O(log N * eps_f32)``. At N=1M, log2(N)*eps_f32 ~ 2e-6, well under any
-# tolerance below; we use ``_F32_REDUCE_*`` for the parametrized N<=200K dtype sweep and ``_F32_LARGE_N_*`` for the
+# Block-tree reduce: error scales as `O(log N * eps_f32)`. At N=1M, log2(N)*eps_f32 ~ 2e-6, well under any
+# tolerance below; we use `_F32_REDUCE_*` for the parametrized N<=200K dtype sweep and `_F32_LARGE_N_*` for the
 # qipc N=1M hot path (slightly looser to absorb MoltenVK fast-math reordering headroom on the big sums).
 #
-# Block-tree scan: error scales as ``O(sqrt(N) * eps_f32)`` (Higham 2002, "Accuracy and Stability of Numerical
-# Algorithms", Sec. 4.2 on pairwise / tree summation). The ``2e-5`` constant in ``_f32_scan_tol`` is a 2x headroom over
-# the strict-IEEE bound (``eps_f32 ~ 1.2e-7``), there to absorb MoltenVK's more-aggressive fast-math reordering of
+# Block-tree scan: error scales as `O(sqrt(N) * eps_f32)` (Higham 2002, "Accuracy and Stability of Numerical
+# Algorithms", Sec. 4.2 on pairwise / tree summation). The `2e-5` constant in `_f32_scan_tol` is a 2x headroom over
+# the strict-IEEE bound (`eps_f32 ~ 1.2e-7`), there to absorb MoltenVK's more-aggressive fast-math reordering of
 # f32 partial sums without papering over actual algorithmic regressions on CUDA / Linux Vulkan / AMDGPU. Two asserts
 # inside the function pin the contract in plain language: at <= 100 elements f32 stays under 0.1% rel; at <= 100K
 # under 1% rel; the qipc hot-path N=1M lands at ~2% rel.
 #
 # Reduce-by-key (f32 values): adds an atomic_add reordering layer on top of scan-style scatter; uses the
-# ``_F32_LARGE_N_*`` floor so MoltenVK's reordering stays comfortably bounded.
+# `_F32_LARGE_N_*` floor so MoltenVK's reordering stays comfortably bounded.
 #
-# f64: strict-IEEE ``eps_f64 ~ 2.2e-16`` dominates everything; reordering is irrelevant at f64 precision for any
+# f64: strict-IEEE `eps_f64 ~ 2.2e-16` dominates everything; reordering is irrelevant at f64 precision for any
 # tested N.
 
 _F32_REDUCE_RTOL = 1e-4  # tree reduce: log(N)*eps_f32 ~ 2e-6 at N=1M; 1e-4 is plenty for the N<=200K dtype sweep
@@ -148,7 +148,7 @@ _F64_ATOL = 1e-9
 
 
 def _f32_scan_tol(N):
-    """Return ``(rtol, atol)`` for the f32 scan ``assert_allclose``. Scales rtol with sqrt(N); atol is constant.
+    """Return `(rtol, atol)` for the f32 scan `assert_allclose`. Scales rtol with sqrt(N); atol is constant.
 
     See the module-level comment block above for the derivation of the constant and the contract asserts below."""
     rtol = 2e-5 * math.sqrt(N)
@@ -187,7 +187,7 @@ def test_bit_cast_round_trips_f32():
 @test_utils.test(arch=qd.gpu)
 def test_bit_cast_round_trips_f64():
     """Smoke: feed exact-known f64 bit patterns into the kernel, bit_cast through a u64 buffer, read back. Mirrors
-    ``test_bit_cast_round_trips_f32`` for the 8-byte-dtype path used by 64-bit ``reduce_*`` / scan.
+    `test_bit_cast_round_trips_f32` for the 8-byte-dtype path used by 64-bit `reduce_*` / scan.
 
     We push the host-computed bit pattern in via a u64 source field rather than arithmetic on f64 literals to dodge
     kernel-side fp-contract / FMA-reassociation that can offset the result by 1 ulp from the host-side value.
@@ -224,7 +224,7 @@ def _np_dtype_for(qd_dtype):
 
 
 def _fill_field(f, vals):
-    """Host-side initialization of a Field from a numpy array. Uses ``from_numpy`` so layout permutations are handled
+    """Host-side initialization of a Field from a numpy array. Uses `from_numpy` so layout permutations are handled
     correctly."""
     f.from_numpy(np.asarray(vals, dtype=_np_dtype_for(f.dtype)))
 
@@ -254,7 +254,7 @@ _REDUCE_OPS = ["add", "min", "max"]
 def _reduce_host(rng, op, dtype, N):
     """Generate the test input for a reduce of `op` on `dtype` x N values.
 
-    ``add`` uses small uniform / bounded values so float sums stay representable; ``min`` and ``max`` use a wider
+    `add` uses small uniform / bounded values so float sums stay representable; `min` and `max` use a wider
     range (-10..10 for floats, +-10000 for ints) since picking-an-element is bitwise-exact regardless of magnitude.
     """
     if op == "add":
@@ -269,9 +269,9 @@ def _reduce_host(rng, op, dtype, N):
 @pytest.mark.parametrize("dtype", [qd.i32, qd.f32, qd.u64])
 @test_utils.test(arch=qd.gpu)
 def test_reduce_composition(op, dtype, N):
-    """``reduce_{add,min,max}`` compose at the **top level** of a user ``@qd.kernel`` with a device-resident count
-    (``count[0]``) and a compile-time ``log256_max_n``, matching the host ``reduce_*`` entries. This pins the
-    graph-composable path qipc uses: the count flows as a device ``Expr`` while ``log256_max_n`` fixes the launch
+    """`reduce_{add,min,max}` compose at the **top level** of a user `@qd.kernel` with a device-resident count
+    (`count[0]`) and a compile-time `log256_max_n`, matching the host `reduce_*` entries. This pins the
+    graph-composable path qipc uses: the count flows as a device `Expr` while `log256_max_n` fixes the launch
     topology.
     """
     _skip_if_dtype_unsupported(dtype)
@@ -350,7 +350,7 @@ _SCAN_OPS = ["add", "min", "max"]
 
 
 def _scan_host(rng, op, dtype, N):
-    """Generate the test input for a scan of `op` on `dtype` x N values. Same rationale as ``_reduce_host``."""
+    """Generate the test input for a scan of `op` on `dtype` x N values. Same rationale as `_reduce_host`."""
     if op == "add":
         return _rand_reduce_host(rng, dtype, N, bound=100)
     if _is_float(dtype):
@@ -359,10 +359,10 @@ def _scan_host(rng, op, dtype, N):
 
 
 def _verify_scan(got, op, dtype, N, host):
-    """Assert ``got`` matches ``numpy.<op>.accumulate``-shifted of ``host``.
+    """Assert `got` matches `numpy.<op>.accumulate`-shifted of `host`.
 
-    Shared by the ``exclusive_scan_{op}`` composition test. Like the reduce family, ``add`` accumulates (overflow /
-    precision care) while ``min`` / ``max`` are bitwise-exact in both float and int paths.
+    Shared by the `exclusive_scan_{op}` composition test. Like the reduce family, `add` accumulates (overflow /
+    precision care) while `min` / `max` are bitwise-exact in both float and int paths.
     """
     np_dt = _DTYPE_TO_NP[dtype]
     if op == "add":
@@ -406,10 +406,10 @@ def _verify_scan(got, op, dtype, N, host):
 @pytest.mark.parametrize("dtype", [qd.i32, qd.f32, qd.u64])
 @test_utils.test(arch=qd.gpu)
 def test_exclusive_scan_composition(op, dtype, N):
-    """``exclusive_scan_{add,min,max}`` compose at the **top level** of a user ``@qd.kernel`` with a device-resident
-    count (``count[0]``) and a compile-time ``log256_max_n``, matching the host ``exclusive_scan_*`` entries. This pins
-    the graph-composable path qipc uses: the count flows as a device ``Expr`` while ``log256_max_n`` fixes the launch
-    topology (out-of-place ``arr`` -> ``out`` with a caller-sized partials staircase in ``scratch``)."""
+    """`exclusive_scan_{add,min,max}` compose at the **top level** of a user `@qd.kernel` with a device-resident
+    count (`count[0]`) and a compile-time `log256_max_n`, matching the host `exclusive_scan_*` entries. This pins
+    the graph-composable path qipc uses: the count flows as a device `Expr` while `log256_max_n` fixes the launch
+    topology (out-of-place `arr` -> `out` with a caller-sized partials staircase in `scratch`)."""
     _skip_if_dtype_unsupported(dtype)
     from quadrants.algorithms._reduce import _reduce_depth_for_n
 
@@ -455,9 +455,9 @@ def test_exclusive_scan_composition(op, dtype, N):
 @pytest.mark.parametrize("dtype", [qd.i32, qd.f32, qd.u64])
 @test_utils.test(arch=qd.gpu)
 def test_select_composition(dtype, N):
-    """``select`` composes at the **top level** of a user ``@qd.kernel`` with a device-resident count (``count[0]``) and
-    a compile-time ``log256_max_n``, matching the host ``select`` entry. This pins the graph-composable compaction path
-    qipc uses: the count flows as a device ``Expr`` while ``log256_max_n`` fixes the launch topology (the scan-of-flags
+    """`select` composes at the **top level** of a user `@qd.kernel` with a device-resident count (`count[0]`) and
+    a compile-time `log256_max_n`, matching the host `select` entry. This pins the graph-composable compaction path
+    qipc uses: the count flows as a device `Expr` while `log256_max_n` fixes the launch topology (the scan-of-flags
     staircase + scatter + count all emit inside one kernel)."""
     _skip_if_dtype_unsupported(dtype)
     from quadrants.algorithms._reduce import _reduce_depth_for_n
@@ -539,10 +539,10 @@ def _gen_keys(rng, dtype, N):
 @pytest.mark.parametrize("dtype", _RADIX_KEY_DTYPES)
 @test_utils.test(arch=qd.gpu)
 def test_sort_composition(dtype, N):
-    """``sort`` composes at the **top level** of a user ``@qd.kernel`` with a device-resident 0-d count (read as
-    ``n[()]``) and compile-time ``key_dtype`` / ``has_values`` / ``end_bit`` / ``log256_max_n`` - the exact
-    graph-composable contract qipc chains inside its LBVH / broadphase pipelines (see ``sort`` docstring). Pins the
-    public func against the reference ``numpy`` argsort: keys come back ascending and the ``u32`` payload follows the
+    """`sort` composes at the **top level** of a user `@qd.kernel` with a device-resident 0-d count (read as
+    `n[()]`) and compile-time `key_dtype` / `has_values` / `end_bit` / `log256_max_n` - the exact
+    graph-composable contract qipc chains inside its LBVH / broadphase pipelines (see `sort` docstring). Pins the
+    public func against the reference `numpy` argsort: keys come back ascending and the `u32` payload follows the
     stable argsort. The reduce / scan / select / reduce-by-key families have matching composition tests."""
     _skip_if_dtype_unsupported(dtype)
     from quadrants.algorithms._radix_sort import _min_log256_for_n
@@ -566,7 +566,7 @@ def test_sort_composition(dtype, N):
         n: i32_0d,
     ):
         # Compile-time params (dtype / end_bit / depth) are captured Python constants, exactly as qipc's graph sort
-        # bakes ``qd.u32, True, SORT_END_BIT, SORT_LOG256_MAX_N`` into ``sort``.
+        # bakes `qd.u32, True, SORT_END_BIT, SORT_LOG256_MAX_N` into `sort`.
         qd.algorithms.sort(keys, tmp_keys, values, tmp_values, scratch, n, dtype, True, end_bit, log256_max_n)
 
     keys = qd.ndarray(dtype, shape=(N,))
@@ -592,7 +592,7 @@ def test_sort_composition(dtype, N):
 
 
 def _ref_rbk_add(keys, values):
-    """Reference reduce-by-key: collapse consecutive runs of equal keys, returning ``(unique_keys, sums)``."""
+    """Reference reduce-by-key: collapse consecutive runs of equal keys, returning `(unique_keys, sums)`."""
     if len(keys) == 0:
         return np.array([], dtype=keys.dtype), np.array([], dtype=values.dtype)
     uniq_keys = [keys[0]]
@@ -634,10 +634,10 @@ def _gen_run_keys(rng, dtype, N):
 @pytest.mark.parametrize("val_dtype", [qd.i32, qd.f32])
 @test_utils.test(arch=qd.gpu)
 def test_reduce_by_key_add_composition(key_dtype, val_dtype, N):
-    """``reduce_by_key_add`` composes at the **top level** of a user ``@qd.kernel`` with a device-resident count
-    (``count[0]``), a compile-time ``log256_max_n``, and the values dtype as a template (needed only for the zero-init
-    of ``values_out``). Pins the graph-composable reduce-by-key path: count flows as a device ``Expr`` while
-    ``log256_max_n`` fixes the launch topology (head flags + in-place scan + zero + scatter + count all emit inside one
+    """`reduce_by_key_add` composes at the **top level** of a user `@qd.kernel` with a device-resident count
+    (`count[0]`), a compile-time `log256_max_n`, and the values dtype as a template (needed only for the zero-init
+    of `values_out`). Pins the graph-composable reduce-by-key path: count flows as a device `Expr` while
+    `log256_max_n` fixes the launch topology (head flags + in-place scan + zero + scatter + count all emit inside one
     kernel)."""
     from quadrants.algorithms._reduce import _reduce_depth_for_n
 
@@ -688,9 +688,9 @@ def test_reduce_by_key_add_composition(key_dtype, val_dtype, N):
 
 
 # ---------------------------------------------------------------------------
-# Scratch-slot sizing contract: every public ``*_scratch_slots`` helper returns at least 1 so its result can size a
-# ``qd.field`` / ``qd.ndarray`` allocation directly (zero-sized allocations are illegal). The trivial / single-tile
-# cases that used to return 0 (and forced callers to wrap the count in ``max(..., 1)``) must now return 1.
+# Scratch-slot sizing contract: every public `*_scratch_slots` helper returns at least 1 so its result can size a
+# `qd.field` / `qd.ndarray` allocation directly (zero-sized allocations are illegal). The trivial / single-tile
+# cases that used to return 0 (and forced callers to wrap the count in `max(..., 1)`) must now return 1.
 # ---------------------------------------------------------------------------
 
 

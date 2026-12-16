@@ -16,7 +16,7 @@ from quadrants.lang.struct import Struct
 
 
 def _is_tile(value):
-    """Return True if ``value`` is an instance of any registered tile dataclass."""
+    """Return True if `value` is an instance of any registered tile dataclass."""
     return any(isinstance(value, t) for t in _tile_cache.values())
 
 
