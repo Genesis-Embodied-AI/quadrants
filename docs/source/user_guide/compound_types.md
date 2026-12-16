@@ -509,6 +509,8 @@ The parent container is on the left; the child member is at the top. "Yes" means
 | Data-oriented object | Yes | Yes | Yes | No | Yes | Yes | Yes |
 | `qd.Tuple` | No | No | Yes | Yes | Via `qd.func` | Yes | Yes |
 
+"Primitive" means a scalar `bool`, `int`, or `float` value.
+
 Python dataclasses must use `frozen=True` or `unsafe_hash=True`. A data-oriented tuple element can have dataclass attributes, following the data-oriented row above. A dataclass cannot itself be a tuple element. For an ndarray element of `qd.Tuple`, pass the element to a `qd.func` array parameter to read its contents.
 
 ### Outer kernel-arg annotation
