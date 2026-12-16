@@ -437,11 +437,11 @@
 
 <span class="sd">    Backend lowering:</span>
 
-<span class="sd">    * CUDA: `__ballot_sync(0xFFFFFFFF, predicate)` — the warp is always 32 lanes, so the `u32` result naturally</span>
+<span class="sd">    * CUDA: `__ballot_sync(0xFFFFFFFF, predicate)` - the warp is always 32 lanes, so the `u32` result naturally</span>
 <span class="sd">      packs every lane.</span>
 <span class="sd">    * AMDGPU: `llvm.amdgcn.ballot.i64` followed by `trunc to i32`; bits `[32, 64)` of the i64 (lanes 32..63 on</span>
 <span class="sd">      wave64) are always discarded, matching the `ballot_first_n(p, n &lt;= 32)` contract.  This is a workaround for</span>
-<span class="sd">      an LLVM AMDGPU isel bug — `ballot.i32` is documented as well-defined on wave64 (PR</span>
+<span class="sd">      an LLVM AMDGPU isel bug - `ballot.i32` is documented as well-defined on wave64 (PR</span>
 <span class="sd">      https://github.com/llvm/llvm-project/pull/71556) but in practice still fails `Cannot select` on gfx942 in</span>
 <span class="sd">      LLVM 20 / 22 for non-constant predicates.  See `codegen_amdgpu.cpp` for the full bug + workaround comment.</span>
 <span class="sd">    * SPIR-V: `OpGroupNonUniformBallot` (returns a uvec4); we extract component 0 = lanes 0..31's ballot.</span>
@@ -473,9 +473,9 @@
 
 <span class="sd">    Backend lowering:</span>
 
-<span class="sd">    * CUDA: `__ballot_sync(0xFFFFFFFF, predicate)` zero-extended to `u64` — the warp is 32 lanes so the high half</span>
+<span class="sd">    * CUDA: `__ballot_sync(0xFFFFFFFF, predicate)` zero-extended to `u64` - the warp is 32 lanes so the high half</span>
 <span class="sd">      is always zero.</span>
-<span class="sd">    * AMDGPU: `llvm.amdgcn.ballot.i64` — returns the full 64-bit ballot on wave64; on wave32 the AMDGPU backend</span>
+<span class="sd">    * AMDGPU: `llvm.amdgcn.ballot.i64` - returns the full 64-bit ballot on wave64; on wave32 the AMDGPU backend</span>
 <span class="sd">      lowers it to the wave32 ballot zero-extended to 64 bits, so the API stays uniform across wavefront modes.  The</span>
 <span class="sd">      i64 form selects cleanly in current LLVM (unlike the i32 form's isel bug noted in `ballot_first_n`); see</span>
 <span class="sd">      https://github.com/llvm/llvm-project/pull/71556 and `codegen_amdgpu.cpp` for the full background.</span>
@@ -555,7 +555,7 @@
 <span class="sd">    of the group iff every lane in the group has a non-zero `predicate`, else `0`.</span>
 
 <span class="sd">    Caller must ensure `2**log2_size` does not exceed the active subgroup size on the target (32 on CUDA / Metal, 64</span>
-<span class="sd">    on AMDGPU — wave64 is forced on every AMDGPU target).  `log2_size` is a compile-time template; the body is fully</span>
+<span class="sd">    on AMDGPU - wave64 is forced on every AMDGPU target).  `log2_size` is a compile-time template; the body is fully</span>
 <span class="sd">    unrolled.</span>
 <span class="sd">    """</span>
     <span class="n">p</span> <span class="o">=</span> <span class="n">i32</span><span class="p">(</span><span class="n">predicate</span> <span class="o">!=</span> <span class="mi">0</span><span class="p">)</span>
@@ -641,12 +641,12 @@
 <div class="viewcode-block" id="lanemask_lt">
 <a class="viewcode-back" href="../../../../autoapi/quadrants/lang/simt/subgroup/index.html#quadrants.lang.simt.subgroup.lanemask_lt">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">lanemask_lt</span><span class="p">(</span><span class="n">lane_id</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">"""Bitmask of lanes strictly below `lane_id` — bit `i` is set iff `i &lt; lane_id`.</span>
+<span class="w">    </span><span class="sd">"""Bitmask of lanes strictly below `lane_id` - bit `i` is set iff `i &lt; lane_id`.</span>
 
 <span class="sd">    Pass `invocation_id()` for the classic CUDA `__lanemask_lt()` (current lane's mask).  Equivalent to</span>
 <span class="sd">    `(u32(1) &lt;&lt; u32(lane_id)) - u32(1)`; inlined at compile time into 1 shift + 1 subtract.</span>
 
-<span class="sd">    See the module-level note for the `lane_id ∈ [0, 31]` contract and the AMDGPU CDNA wave64 caveat.</span>
+<span class="sd">    See the module-level note for the `lane_id in [0, 31]` contract and the AMDGPU CDNA wave64 caveat.</span>
 <span class="sd">    """</span>
     <span class="k">return</span> <span class="p">(</span><span class="n">u32</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span> <span class="o">&lt;&lt;</span> <span class="n">u32</span><span class="p">(</span><span class="n">lane_id</span><span class="p">))</span> <span class="o">-</span> <span class="n">u32</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span></div>
 
@@ -656,7 +656,7 @@
 <div class="viewcode-block" id="lanemask_le">
 <a class="viewcode-back" href="../../../../autoapi/quadrants/lang/simt/subgroup/index.html#quadrants.lang.simt.subgroup.lanemask_le">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">lanemask_le</span><span class="p">(</span><span class="n">lane_id</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">"""Bitmask of lanes `&lt;= lane_id` — bit `i` is set iff `i &lt;= lane_id`.</span>
+<span class="w">    </span><span class="sd">"""Bitmask of lanes `&lt;= lane_id` - bit `i` is set iff `i &lt;= lane_id`.</span>
 
 <span class="sd">    Equivalent to `lanemask_lt(lane_id) | lanemask_eq(lane_id)`.  See `lanemask_lt` for the contract.</span>
 <span class="sd">    """</span>
@@ -669,7 +669,7 @@
 <div class="viewcode-block" id="lanemask_eq">
 <a class="viewcode-back" href="../../../../autoapi/quadrants/lang/simt/subgroup/index.html#quadrants.lang.simt.subgroup.lanemask_eq">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">lanemask_eq</span><span class="p">(</span><span class="n">lane_id</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">"""Bitmask with exactly one bit set at `lane_id` — equivalent to `u32(1) &lt;&lt; u32(lane_id)`.</span>
+<span class="w">    </span><span class="sd">"""Bitmask with exactly one bit set at `lane_id` - equivalent to `u32(1) &lt;&lt; u32(lane_id)`.</span>
 
 <span class="sd">    See `lanemask_lt` for the contract.</span>
 <span class="sd">    """</span>
@@ -681,7 +681,7 @@
 <div class="viewcode-block" id="lanemask_gt">
 <a class="viewcode-back" href="../../../../autoapi/quadrants/lang/simt/subgroup/index.html#quadrants.lang.simt.subgroup.lanemask_gt">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">lanemask_gt</span><span class="p">(</span><span class="n">lane_id</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">"""Bitmask of lanes strictly above `lane_id` — bit `i` is set iff `i &gt; lane_id`.</span>
+<span class="w">    </span><span class="sd">"""Bitmask of lanes strictly above `lane_id` - bit `i` is set iff `i &gt; lane_id`.</span>
 
 <span class="sd">    Equivalent to `~lanemask_le(lane_id)`.  See `lanemask_lt` for the contract.</span>
 <span class="sd">    """</span>
@@ -694,7 +694,7 @@
 <div class="viewcode-block" id="lanemask_ge">
 <a class="viewcode-back" href="../../../../autoapi/quadrants/lang/simt/subgroup/index.html#quadrants.lang.simt.subgroup.lanemask_ge">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">lanemask_ge</span><span class="p">(</span><span class="n">lane_id</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">"""Bitmask of lanes `&gt;= lane_id` — bit `i` is set iff `i &gt;= lane_id`.</span>
+<span class="w">    </span><span class="sd">"""Bitmask of lanes `&gt;= lane_id` - bit `i` is set iff `i &gt;= lane_id`.</span>
 
 <span class="sd">    Equivalent to `~lanemask_lt(lane_id)`.  See `lanemask_lt` for the contract.</span>
 <span class="sd">    """</span>

@@ -439,7 +439,7 @@ A field member is a Python Expr wrapping a C++ FieldExpression.</p>
 <p>Mirrors <code class="xref py py-attr docutils literal notranslate"><span class="pre">Ndarray.layout</span></code>: returns the same value the caller passed to <cite>qd.tensor(…, layout=…)</cite>
 (or <cite>None</cite> if that kwarg was omitted / was the identity permutation). Lets downstream code introspect the
 physical layout without having to know which backend produced the tensor.</p>
-<p>Fields constructed directly via <cite>qd.field(…, order=…)</cite> also report their layout here — the <cite>order=</cite>
+<p>Fields constructed directly via <cite>qd.field(…, order=…)</cite> also report their layout here - the <cite>order=</cite>
 axis-string is translated into an integer permutation and stashed on the same <cite>_qd_layout</cite> attribute that
 layout-tagged ndarrays use.</p>
 </dd></dl>

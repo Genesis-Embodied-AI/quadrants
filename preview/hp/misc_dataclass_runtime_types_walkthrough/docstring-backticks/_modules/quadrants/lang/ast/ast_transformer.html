@@ -682,7 +682,7 @@
 
 <span class="sd">        - Python `list` / `tuple`, including indices passed through a `@qd.func`.</span>
 <span class="sd">        - `Matrix` (Python class) indices supplied from Python scope.</span>
-<span class="sd">        - `Expr` with tensor shape `(N,)` — produced by `matrix.make_matrix(loop_indices, ...)` in</span>
+<span class="sd">        - `Expr` with tensor shape `(N,)` - produced by `matrix.make_matrix(loop_indices, ...)` in</span>
 <span class="sd">          :func:`build_struct_for` / :func:`build_grouped_ndrange_for`, which is what real kernels see for</span>
 <span class="sd">          `for I in qd.grouped(...)`.</span>
 <span class="sd">        """</span>
@@ -722,7 +722,7 @@
         <span class="c1"># Both backends use the same attribute name (`_qd_layout`) and the same storage contract: the underlying</span>
         <span class="c1"># buffer is allocated at the permuted physical shape (`[shape[a] for a in layout]`) with natural axis order,</span>
         <span class="c1"># and the rewrite here translates each user-supplied canonical index tuple `(i0, ..., i_{N-1})` into</span>
-        <span class="c1"># `(i_{layout[0]}, ..., i_{layout[N-1]})` — the physical index tuple that the flat rank-N SNode / Ndarray</span>
+        <span class="c1"># `(i_{layout[0]}, ..., i_{layout[N-1]})` - the physical index tuple that the flat rank-N SNode / Ndarray</span>
         <span class="c1"># expects.</span>
         <span class="c1">#</span>
         <span class="c1"># Two indexing forms must be permuted:</span>
