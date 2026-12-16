@@ -5,11 +5,11 @@ from typing import TYPE_CHECKING, Any
 from quadrants.lang._kernel_specialization_mapper_hotpath import (
     _build_argument_mem_spec_sig,
 )
+from quadrants.lang._runtime_typing.argument_types import (
+    infer_kernel_runtime_arg_metas,
+)
 from quadrants.lang._runtime_typing.dataclass_in_data_oriented import (
     collect_dataclass_schemas_in_data_oriented_args,
-)
-from quadrants.lang._runtime_typing.dataclass_schemas import (
-    infer_kernel_dataclass_arg_types,
 )
 from quadrants.lang._runtime_typing.types import (
     FinalValueMemorySpecializationSignatureCache,
@@ -31,7 +31,7 @@ def update_kernel_dataclass_metadata(
     """Update kernel argument metadata and return the per-launch Final-value signature cache."""
     # Per-launch cache: id(value) -> (value, specialization signature); retain the value to verify its identity.
     final_value_mem_spec_sig_by_value_id: FinalValueMemorySpecializationSignatureCache = {}
-    kernel._current_launch.runtime_arg_metas = infer_kernel_dataclass_arg_types(
+    kernel._current_launch.runtime_arg_metas = infer_kernel_runtime_arg_metas(
         kernel._declared_arg_metas, py_objs, final_value_mem_spec_sig_by_value_id
     )
     kernel._current_launch.runtime_template_slot_locations = [

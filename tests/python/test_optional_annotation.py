@@ -6,8 +6,8 @@ import numpy as np
 import pytest
 
 import quadrants as qd
-from quadrants.lang._runtime_typing.dataclass_schemas import (
-    infer_kernel_dataclass_arg_types,
+from quadrants.lang._runtime_typing.argument_types import (
+    infer_kernel_runtime_arg_metas,
 )
 from quadrants.lang.exception import QuadrantsSyntaxError
 from quadrants.types.ndarray_type import NdarrayType
@@ -90,7 +90,7 @@ def test_union_without_none_is_rejected() -> None:
         pass
 
     with pytest.raises(QuadrantsSyntaxError, match=r"T \| None"):
-        infer_kernel_dataclass_arg_types([_arg0(k)], (1,))
+        infer_kernel_runtime_arg_metas([_arg0(k)], (1,))
 
 
 def test_multi_member_optional_union_is_rejected() -> None:
@@ -101,7 +101,7 @@ def test_multi_member_optional_union_is_rejected() -> None:
         pass
 
     with pytest.raises(QuadrantsSyntaxError, match=r"T \| None"):
-        infer_kernel_dataclass_arg_types([_arg0(k)], (1,))
+        infer_kernel_runtime_arg_metas([_arg0(k)], (1,))
 
 
 def test_optional_unsupported_family_is_rejected() -> None:
@@ -117,7 +117,7 @@ def test_optional_unsupported_family_is_rejected() -> None:
         pass
 
     with pytest.raises(QuadrantsSyntaxError, match="only supported for qd.Tensor"):
-        infer_kernel_dataclass_arg_types([_arg0(k)], (None,))
+        infer_kernel_runtime_arg_metas([_arg0(k)], (None,))
 
 
 # Runtime: qd.Tensor | None works end to end (both branches), just like the bare spelling.

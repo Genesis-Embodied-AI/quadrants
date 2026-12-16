@@ -39,11 +39,9 @@ from quadrants.lang.any_array import AnyArray
 from quadrants.lang.buffer_view import BufferView
 from quadrants.lang.exception import QuadrantsRuntimeTypeError
 from quadrants.lang.field import Field
-from quadrants.lang.kernel_arguments import ArgMetadata
 from quadrants.lang.matrix import Matrix, MatrixType, VectorType
 from quadrants.lang.util import (
     is_data_oriented,
-    is_dataclass_instance,
     to_quadrants_type,
 )
 from quadrants.types import buffer_view_type, ndarray_type, primitive_types
@@ -298,46 +296,3 @@ def cached_infer_dataclass_schema(
         _schema_by_dataclass_type_and_member_types[dataclass_type_and_member_types] = schema
     _store_schema_in_instance_cache(dataclass_instance, schema)
     return schema
-
-
-def infer_kernel_dataclass_arg_types(
-    arg_metas: list[ArgMetadata],
-    py_objs: tuple[Any, ...],
-    final_value_mem_spec_sig_by_value_id: FinalValueMemorySpecializationSignatureCache | None = None,
-) -> list[ArgMetadata]:
-    """Replace kernel dataclass parameter annotations with schemas inferred from their arriving values."""
-    resolved_arg_metas = []
-    for arg_meta, py_obj in zip(arg_metas, py_objs):
-        if isinstance(py_obj, Tuple):
-            # Tuple and dataclass schema inference depend on each other; import after module initialization.
-            # pylint: disable=import-outside-toplevel
-            from quadrants.lang._runtime_typing.qd_tuple_schemas import (
-                create_tuple_annotation,
-            )
-
-            arg_meta = ArgMetadata(
-                create_tuple_annotation(py_obj, arg_meta.name),
-                arg_meta.name,
-                arg_meta.default,
-                optional=arg_meta.optional,
-            )
-        elif is_dataclass_instance(py_obj):
-            arg_meta = ArgMetadata(
-                cached_infer_dataclass_schema(
-                    py_obj,
-                    arg_meta.name,
-                    final_value_mem_spec_sig_by_value_id=final_value_mem_spec_sig_by_value_id,
-                ),
-                arg_meta.name,
-                arg_meta.default,
-                optional=arg_meta.optional,
-            )
-        elif arg_meta.annotation_error is not None:
-            raise arg_meta.annotation_error
-
-        elif is_dataclass_annotation(arg_meta.annotation):
-            raise QuadrantsRuntimeTypeError(
-                f"Argument {arg_meta.name!r} requires a Python dataclass instance, got {type(py_obj).__name__}"
-            )
-        resolved_arg_metas.append(arg_meta)
-    return resolved_arg_metas

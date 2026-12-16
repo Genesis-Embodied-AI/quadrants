@@ -40,12 +40,12 @@ def test_tuple_identity_cache_and_lifetime(monkeypatch: pytest.MonkeyPatch) -> N
 
     with monkeypatch.context() as patch:
         patch.setattr(qd_tuple_schemas, "create_tuple_annotation", reject_discovery)
-        from quadrants.lang._runtime_typing import dataclass_schemas
+        from quadrants.lang._runtime_typing import argument_types
 
-        patch.setattr(dataclass_schemas, "infer_kernel_dataclass_arg_types", reject_discovery)
+        patch.setattr(argument_types, "infer_kernel_runtime_arg_metas", reject_discovery)
         from quadrants.lang._runtime_typing import specialization_signatures
 
-        patch.setattr(specialization_signatures, "infer_kernel_dataclass_arg_types", reject_discovery)
+        patch.setattr(specialization_signatures, "infer_kernel_runtime_arg_metas", reject_discovery)
         assert read(first) == 3
         assert read(second) == 7
         assert read(first) == 3
