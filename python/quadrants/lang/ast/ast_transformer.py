@@ -383,6 +383,7 @@ class ASTTransformer(Builder):
             if len(node.slice.ptr) == len(layout):
                 node.slice.ptr = [node.slice.ptr[axis] for axis in layout]
         node.ptr = impl.subscript(ctx.ast_builder, node.value.ptr, *node.slice.ptr)
+        node.ptr = ASTTransformer._promote_ndarray_if_declared(ctx, node.ptr)
         if ctx.data_oriented_arg_path_by_id is not None and is_data_oriented(node.ptr):
             entry = ctx.data_oriented_arg_path_by_id.get(id(node.ptr))
             if entry is not None:

@@ -122,3 +122,45 @@ def test_runtime_tuple_fastcache(tmp_path: Path, dataclass_payload: bool) -> Non
                 dataclass_payload=dataclass_payload,
             ),
         )
+
+
+class TupleArrayIndexArgs(BaseModel):
+    cache_path: str
+    value: int
+    expect_hit: bool
+
+
+def check_tuple_array_index_child(args: TupleArrayIndexArgs) -> None:
+    qd.init(arch=qd.cpu, offline_cache=True, offline_cache_file_path=args.cache_path, src_keyed_cache=True)
+
+    @qd.kernel(fastcache=True)
+    def update(arrays) -> qd.i32:
+        arrays[0][0] += arrays[1][0][0]
+        return arrays[0][0]
+
+    first = qd.ndarray(qd.i32, shape=1)
+    second = qd.ndarray(qd.i32, shape=1)
+    unused = qd.ndarray(qd.f32, shape=1)
+    first[0] = args.value
+    second[0] = 3
+    arrays = qd.Tuple(first, qd.Tuple(second), unused)
+    assert update(arrays) == args.value + 3
+    assert first[0] == args.value + 3
+    observations = update._primal.src_keyed_cache_observations
+    assert observations.cache_key_generated, observations
+    assert observations.cache_loaded == args.expect_hit, observations
+    assert observations.cache_loaded or observations.cache_stored, observations
+    qd.reset()
+
+
+@test_utils.test(arch=qd.cpu)
+def test_tuple_array_index(tmp_path: Path) -> None:
+    """Check direct reads and writes of arrays in nested tuples, including disk-cache reuse in a fresh process.
+
+    New array contents are read on the cached launch, and an unused array does not disturb argument binding.
+    """
+    for value, expect_hit in ((2, False), (7, True)):
+        run_in_fresh_process(
+            check_tuple_array_index_child,
+            TupleArrayIndexArgs(cache_path=str(tmp_path), value=value, expect_hit=expect_hit),
+        )

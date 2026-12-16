@@ -507,7 +507,7 @@ The parent container is at the top; the member type is on the left. "Yes" means 
 | `@qd.dataclass` | - | Yes | Yes | - |
 | Data-oriented object | - | - | Yes | Yes |
 | `qd.Tuple` | - | - | - | Yes |
-| `ndarray` | Yes | - | Yes | Via `qd.func` |
+| `ndarray` | Yes | - | Yes | Yes |
 | `field` | Yes | - | Yes | Yes |
 | Scalar | Yes | Yes | Yes | Yes |
 | `str` / `bytes` | With `Final` | - | Yes | Yes |
@@ -516,7 +516,7 @@ The parent container is at the top; the member type is on the left. "Yes" means 
 
 "Scalar" means a `bool`, `int`, or `float` value. The `qd.func` row describes functions stored directly as members. "Unbound functions" excludes values such as `instance.method`. Callable data-oriented instances belong to the data-oriented row: their `@qd.func`-decorated `__call__` methods can be invoked as shown above.
 
-Python dataclasses must use `frozen=True` or `unsafe_hash=True`. A data-oriented tuple element can have dataclass attributes, following the data-oriented column above. A dataclass cannot itself be a tuple element. For an ndarray element of `qd.Tuple`, pass the element to a `qd.func` array parameter to read its contents.
+Python dataclasses must use `frozen=True` or `unsafe_hash=True`. A data-oriented tuple element can have dataclass attributes, following the data-oriented column above. A dataclass cannot itself be a tuple element.
 
 ### Outer kernel-arg annotation
 
