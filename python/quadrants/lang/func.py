@@ -115,18 +115,21 @@ class Func(FuncBase):
         for i, meta in enumerate(runtime_arg_metas):
             # The caller omitted this parameter: use its default, or let argument binding report a missing required arg.
             if meta.name not in py_arg_by_name:
-                if hasattr(type(meta.default), "__dataclass_fields__"):
-                    raise QuadrantsRuntimeTypeError(
-                        f"Omitted dataclass defaults are not supported in @qd.func. Pass {meta.name!r} explicitly."
-                    )
-                # Defaults do not undergo runtime type inference, so raise any saved annotation error.
-                if meta.annotation_error is not None and meta.default is not Parameter.empty:
-                    raise meta.annotation_error
+                if meta.default is not Parameter.empty:
+                    if hasattr(type(meta.default), "__dataclass_fields__"):
+                        raise QuadrantsRuntimeTypeError(
+                            f"Omitted dataclass defaults are not supported in @qd.func. Pass {meta.name!r} explicitly."
+                        )
 
-                if is_dataclass_annotation(meta.annotation) and meta.default is not Parameter.empty:
-                    raise QuadrantsRuntimeTypeError(
-                        f"Argument {meta.name!r} requires a Python dataclass instance, got {type(meta.default).__name__}"
-                    )
+                    # Defaults do not undergo runtime type inference, so raise any saved annotation error.
+                    if meta.annotation_error is not None:
+                        raise meta.annotation_error
+
+                    if is_dataclass_annotation(meta.annotation):
+                        raise QuadrantsRuntimeTypeError(
+                            f"Argument {meta.name!r} requires a Python dataclass instance, got {type(meta.default).__name__}"
+                        )
+
                 continue
             py_arg = py_arg_by_name[meta.name]
             if is_dataclass_instance(py_arg):
