@@ -13,7 +13,11 @@ from quadrants.lang._runtime_typing.dataclass_schemas import (
     cached_infer_dataclass_schema,
     is_dataclass_annotation,
 )
-from quadrants.lang._runtime_typing.qd_tuple_schemas import cached_infer_qd_tuple_schema
+from quadrants.lang._runtime_typing.qd_tuple_schemas import (
+    QdTupleSchema,
+    cached_infer_qd_tuple_schema,
+)
+from quadrants.lang._runtime_typing.types import RuntimeDataclassSchema
 from quadrants.lang.any_array import AnyArray
 from quadrants.lang.ast import (
     transform_tree,
@@ -133,7 +137,9 @@ class Func(FuncBase):
                 continue
             py_arg = py_arg_by_name[meta.name]
             if is_dataclass_instance(py_arg):
-                runtime_annotation: Any = cached_infer_dataclass_schema(py_arg, meta.name)
+                runtime_annotation: type[RuntimeDataclassSchema] | QdTupleSchema = cached_infer_dataclass_schema(
+                    py_arg, meta.name
+                )
             elif isinstance(py_arg, QdTuple) and not self.is_real_function:
                 runtime_annotation = cached_infer_qd_tuple_schema(py_arg, meta.name)
             elif meta.annotation_error is not None:
