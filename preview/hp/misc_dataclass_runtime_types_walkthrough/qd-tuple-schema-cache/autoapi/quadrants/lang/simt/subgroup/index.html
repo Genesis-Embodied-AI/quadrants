@@ -403,19 +403,19 @@
 <td><p>Return <code class="docutils literal notranslate"><span class="pre">1</span></code> (<code class="docutils literal notranslate"><span class="pre">i32</span></code>) on every lane in each <code class="docutils literal notranslate"><span class="pre">2**log2_size</span></code> group iff every lane in the group has the same</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#quadrants.lang.simt.subgroup.lanemask_lt" title="quadrants.lang.simt.subgroup.lanemask_lt"><code class="xref py py-obj docutils literal notranslate"><span class="pre">lanemask_lt</span></code></a>(lane_id)</p></td>
-<td><p>Bitmask of lanes strictly below <code class="docutils literal notranslate"><span class="pre">lane_id</span></code> — bit <code class="docutils literal notranslate"><span class="pre">i</span></code> is set iff <code class="docutils literal notranslate"><span class="pre">i</span> <span class="pre">&lt;</span> <span class="pre">lane_id</span></code>.</p></td>
+<td><p>Bitmask of lanes strictly below <code class="docutils literal notranslate"><span class="pre">lane_id</span></code> - bit <code class="docutils literal notranslate"><span class="pre">i</span></code> is set iff <code class="docutils literal notranslate"><span class="pre">i</span> <span class="pre">&lt;</span> <span class="pre">lane_id</span></code>.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#quadrants.lang.simt.subgroup.lanemask_le" title="quadrants.lang.simt.subgroup.lanemask_le"><code class="xref py py-obj docutils literal notranslate"><span class="pre">lanemask_le</span></code></a>(lane_id)</p></td>
-<td><p>Bitmask of lanes <code class="docutils literal notranslate"><span class="pre">&lt;=</span> <span class="pre">lane_id</span></code> — bit <code class="docutils literal notranslate"><span class="pre">i</span></code> is set iff <code class="docutils literal notranslate"><span class="pre">i</span> <span class="pre">&lt;=</span> <span class="pre">lane_id</span></code>.</p></td>
+<td><p>Bitmask of lanes <code class="docutils literal notranslate"><span class="pre">&lt;=</span> <span class="pre">lane_id</span></code> - bit <code class="docutils literal notranslate"><span class="pre">i</span></code> is set iff <code class="docutils literal notranslate"><span class="pre">i</span> <span class="pre">&lt;=</span> <span class="pre">lane_id</span></code>.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#quadrants.lang.simt.subgroup.lanemask_eq" title="quadrants.lang.simt.subgroup.lanemask_eq"><code class="xref py py-obj docutils literal notranslate"><span class="pre">lanemask_eq</span></code></a>(lane_id)</p></td>
-<td><p>Bitmask with exactly one bit set at <code class="docutils literal notranslate"><span class="pre">lane_id</span></code> — equivalent to <code class="docutils literal notranslate"><span class="pre">u32(1)</span> <span class="pre">&lt;&lt;</span> <span class="pre">u32(lane_id)</span></code>.</p></td>
+<td><p>Bitmask with exactly one bit set at <code class="docutils literal notranslate"><span class="pre">lane_id</span></code> - equivalent to <code class="docutils literal notranslate"><span class="pre">u32(1)</span> <span class="pre">&lt;&lt;</span> <span class="pre">u32(lane_id)</span></code>.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#quadrants.lang.simt.subgroup.lanemask_gt" title="quadrants.lang.simt.subgroup.lanemask_gt"><code class="xref py py-obj docutils literal notranslate"><span class="pre">lanemask_gt</span></code></a>(lane_id)</p></td>
-<td><p>Bitmask of lanes strictly above <code class="docutils literal notranslate"><span class="pre">lane_id</span></code> — bit <code class="docutils literal notranslate"><span class="pre">i</span></code> is set iff <code class="docutils literal notranslate"><span class="pre">i</span> <span class="pre">&gt;</span> <span class="pre">lane_id</span></code>.</p></td>
+<td><p>Bitmask of lanes strictly above <code class="docutils literal notranslate"><span class="pre">lane_id</span></code> - bit <code class="docutils literal notranslate"><span class="pre">i</span></code> is set iff <code class="docutils literal notranslate"><span class="pre">i</span> <span class="pre">&gt;</span> <span class="pre">lane_id</span></code>.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#quadrants.lang.simt.subgroup.lanemask_ge" title="quadrants.lang.simt.subgroup.lanemask_ge"><code class="xref py py-obj docutils literal notranslate"><span class="pre">lanemask_ge</span></code></a>(lane_id)</p></td>
-<td><p>Bitmask of lanes <code class="docutils literal notranslate"><span class="pre">&gt;=</span> <span class="pre">lane_id</span></code> — bit <code class="docutils literal notranslate"><span class="pre">i</span></code> is set iff <code class="docutils literal notranslate"><span class="pre">i</span> <span class="pre">&gt;=</span> <span class="pre">lane_id</span></code>.</p></td>
+<td><p>Bitmask of lanes <code class="docutils literal notranslate"><span class="pre">&gt;=</span> <span class="pre">lane_id</span></code> - bit <code class="docutils literal notranslate"><span class="pre">i</span></code> is set iff <code class="docutils literal notranslate"><span class="pre">i</span> <span class="pre">&gt;=</span> <span class="pre">lane_id</span></code>.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#quadrants.lang.simt.subgroup.broadcast_first" title="quadrants.lang.simt.subgroup.broadcast_first"><code class="xref py py-obj docutils literal notranslate"><span class="pre">broadcast_first</span></code></a>(value)</p></td>
 <td><p>Broadcast lane 0's <code class="docutils literal notranslate"><span class="pre">value</span></code> to every lane in the subgroup.</p></td>
@@ -510,11 +510,11 @@ Pass <code class="docutils literal notranslate"><span class="pre">n</span> <span
 every other consumer of the u32 ballot in this module).</p>
 <p>Backend lowering:</p>
 <ul class="simple">
-<li><p>CUDA: <code class="docutils literal notranslate"><span class="pre">__ballot_sync(0xFFFFFFFF,</span> <span class="pre">predicate)</span></code> — the warp is always 32 lanes, so the <code class="docutils literal notranslate"><span class="pre">u32</span></code> result naturally
+<li><p>CUDA: <code class="docutils literal notranslate"><span class="pre">__ballot_sync(0xFFFFFFFF,</span> <span class="pre">predicate)</span></code> - the warp is always 32 lanes, so the <code class="docutils literal notranslate"><span class="pre">u32</span></code> result naturally
 packs every lane.</p></li>
 <li><p>AMDGPU: <code class="docutils literal notranslate"><span class="pre">llvm.amdgcn.ballot.i64</span></code> followed by <code class="docutils literal notranslate"><span class="pre">trunc</span> <span class="pre">to</span> <span class="pre">i32</span></code>; bits <code class="docutils literal notranslate"><span class="pre">[32,</span> <span class="pre">64)</span></code> of the i64 (lanes 32..63 on
 wave64) are always discarded, matching the <code class="docutils literal notranslate"><span class="pre">ballot_first_n(p,</span> <span class="pre">n</span> <span class="pre">&lt;=</span> <span class="pre">32)</span></code> contract.  This is a workaround for
-an LLVM AMDGPU isel bug — <code class="docutils literal notranslate"><span class="pre">ballot.i32</span></code> is documented as well-defined on wave64 (PR
+an LLVM AMDGPU isel bug - <code class="docutils literal notranslate"><span class="pre">ballot.i32</span></code> is documented as well-defined on wave64 (PR
 <a class="github reference external" href="https://github.com/llvm/llvm-project/pull/71556">llvm/llvm-project#71556</a>) but in practice still fails <code class="docutils literal notranslate"><span class="pre">Cannot</span> <span class="pre">select</span></code> on gfx942 in
 LLVM 20 / 22 for non-constant predicates.  See <code class="docutils literal notranslate"><span class="pre">codegen_amdgpu.cpp</span></code> for the full bug + workaround comment.</p></li>
 <li><p>SPIR-V: <code class="docutils literal notranslate"><span class="pre">OpGroupNonUniformBallot</span></code> (returns a uvec4); we extract component 0 = lanes 0..31’s ballot.</p></li>
@@ -537,9 +537,9 @@ are meaningful.  Use this when you need a subgroup-wide population count, prefix
 cover more than 32 lanes; use <cite>ballot_first_n</cite> when you only care about the first 32 lanes.</p>
 <p>Backend lowering:</p>
 <ul class="simple">
-<li><p>CUDA: <code class="docutils literal notranslate"><span class="pre">__ballot_sync(0xFFFFFFFF,</span> <span class="pre">predicate)</span></code> zero-extended to <code class="docutils literal notranslate"><span class="pre">u64</span></code> — the warp is 32 lanes so the high half
+<li><p>CUDA: <code class="docutils literal notranslate"><span class="pre">__ballot_sync(0xFFFFFFFF,</span> <span class="pre">predicate)</span></code> zero-extended to <code class="docutils literal notranslate"><span class="pre">u64</span></code> - the warp is 32 lanes so the high half
 is always zero.</p></li>
-<li><p>AMDGPU: <code class="docutils literal notranslate"><span class="pre">llvm.amdgcn.ballot.i64</span></code> — returns the full 64-bit ballot on wave64; on wave32 the AMDGPU backend
+<li><p>AMDGPU: <code class="docutils literal notranslate"><span class="pre">llvm.amdgcn.ballot.i64</span></code> - returns the full 64-bit ballot on wave64; on wave32 the AMDGPU backend
 lowers it to the wave32 ballot zero-extended to 64 bits, so the API stays uniform across wavefront modes.  The
 i64 form selects cleanly in current LLVM (unlike the i32 form’s isel bug noted in <code class="docutils literal notranslate"><span class="pre">ballot_first_n</span></code>); see
 <a class="github reference external" href="https://github.com/llvm/llvm-project/pull/71556">llvm/llvm-project#71556</a> and <code class="docutils literal notranslate"><span class="pre">codegen_amdgpu.cpp</span></code> for the full background.</p></li>
@@ -565,7 +565,7 @@ release; rename call sites to <code class="docutils literal notranslate"><span c
 <dd><p>AND-reduce <code class="docutils literal notranslate"><span class="pre">predicate</span> <span class="pre">!=</span> <span class="pre">0</span></code> across <code class="docutils literal notranslate"><span class="pre">2**log2_size</span></code> consecutive lanes.  Returns <code class="docutils literal notranslate"><span class="pre">1</span></code> (<code class="docutils literal notranslate"><span class="pre">i32</span></code>) on every lane
 of the group iff every lane in the group has a non-zero <code class="docutils literal notranslate"><span class="pre">predicate</span></code>, else <code class="docutils literal notranslate"><span class="pre">0</span></code>.</p>
 <p>Caller must ensure <code class="docutils literal notranslate"><span class="pre">2**log2_size</span></code> does not exceed the active subgroup size on the target (32 on CUDA / Metal, 64
-on AMDGPU — wave64 is forced on every AMDGPU target).  <code class="docutils literal notranslate"><span class="pre">log2_size</span></code> is a compile-time template; the body is fully
+on AMDGPU - wave64 is forced on every AMDGPU target).  <code class="docutils literal notranslate"><span class="pre">log2_size</span></code> is a compile-time template; the body is fully
 unrolled.</p>
 </dd></dl>
 
@@ -593,37 +593,37 @@ CUDA at <code class="docutils literal notranslate"><span class="pre">log2_size</
 <dl class="py function">
 <dt class="sig sig-object py" id="quadrants.lang.simt.subgroup.lanemask_lt">
 <span class="sig-prename descclassname"><span class="pre">quadrants.lang.simt.subgroup.</span></span><span class="sig-name descname"><span class="pre">lanemask_lt</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">lane_id</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../../_modules/quadrants/lang/simt/subgroup.html#lanemask_lt"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.simt.subgroup.lanemask_lt" title="Link to this definition">#</a></dt>
-<dd><p>Bitmask of lanes strictly below <code class="docutils literal notranslate"><span class="pre">lane_id</span></code> — bit <code class="docutils literal notranslate"><span class="pre">i</span></code> is set iff <code class="docutils literal notranslate"><span class="pre">i</span> <span class="pre">&lt;</span> <span class="pre">lane_id</span></code>.</p>
+<dd><p>Bitmask of lanes strictly below <code class="docutils literal notranslate"><span class="pre">lane_id</span></code> - bit <code class="docutils literal notranslate"><span class="pre">i</span></code> is set iff <code class="docutils literal notranslate"><span class="pre">i</span> <span class="pre">&lt;</span> <span class="pre">lane_id</span></code>.</p>
 <p>Pass <code class="docutils literal notranslate"><span class="pre">invocation_id()</span></code> for the classic CUDA <code class="docutils literal notranslate"><span class="pre">__lanemask_lt()</span></code> (current lane’s mask).  Equivalent to
 <code class="docutils literal notranslate"><span class="pre">(u32(1)</span> <span class="pre">&lt;&lt;</span> <span class="pre">u32(lane_id))</span> <span class="pre">-</span> <span class="pre">u32(1)</span></code>; inlined at compile time into 1 shift + 1 subtract.</p>
-<p>See the module-level note for the <code class="docutils literal notranslate"><span class="pre">lane_id</span> <span class="pre">∈</span> <span class="pre">[0,</span> <span class="pre">31]</span></code> contract and the AMDGPU CDNA wave64 caveat.</p>
+<p>See the module-level note for the <code class="docutils literal notranslate"><span class="pre">lane_id</span> <span class="pre">in</span> <span class="pre">[0,</span> <span class="pre">31]</span></code> contract and the AMDGPU CDNA wave64 caveat.</p>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="quadrants.lang.simt.subgroup.lanemask_le">
 <span class="sig-prename descclassname"><span class="pre">quadrants.lang.simt.subgroup.</span></span><span class="sig-name descname"><span class="pre">lanemask_le</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">lane_id</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../../_modules/quadrants/lang/simt/subgroup.html#lanemask_le"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.simt.subgroup.lanemask_le" title="Link to this definition">#</a></dt>
-<dd><p>Bitmask of lanes <code class="docutils literal notranslate"><span class="pre">&lt;=</span> <span class="pre">lane_id</span></code> — bit <code class="docutils literal notranslate"><span class="pre">i</span></code> is set iff <code class="docutils literal notranslate"><span class="pre">i</span> <span class="pre">&lt;=</span> <span class="pre">lane_id</span></code>.</p>
+<dd><p>Bitmask of lanes <code class="docutils literal notranslate"><span class="pre">&lt;=</span> <span class="pre">lane_id</span></code> - bit <code class="docutils literal notranslate"><span class="pre">i</span></code> is set iff <code class="docutils literal notranslate"><span class="pre">i</span> <span class="pre">&lt;=</span> <span class="pre">lane_id</span></code>.</p>
 <p>Equivalent to <code class="docutils literal notranslate"><span class="pre">lanemask_lt(lane_id)</span> <span class="pre">|</span> <span class="pre">lanemask_eq(lane_id)</span></code>.  See <cite>lanemask_lt</cite> for the contract.</p>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="quadrants.lang.simt.subgroup.lanemask_eq">
 <span class="sig-prename descclassname"><span class="pre">quadrants.lang.simt.subgroup.</span></span><span class="sig-name descname"><span class="pre">lanemask_eq</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">lane_id</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../../_modules/quadrants/lang/simt/subgroup.html#lanemask_eq"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.simt.subgroup.lanemask_eq" title="Link to this definition">#</a></dt>
-<dd><p>Bitmask with exactly one bit set at <code class="docutils literal notranslate"><span class="pre">lane_id</span></code> — equivalent to <code class="docutils literal notranslate"><span class="pre">u32(1)</span> <span class="pre">&lt;&lt;</span> <span class="pre">u32(lane_id)</span></code>.</p>
+<dd><p>Bitmask with exactly one bit set at <code class="docutils literal notranslate"><span class="pre">lane_id</span></code> - equivalent to <code class="docutils literal notranslate"><span class="pre">u32(1)</span> <span class="pre">&lt;&lt;</span> <span class="pre">u32(lane_id)</span></code>.</p>
 <p>See <cite>lanemask_lt</cite> for the contract.</p>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="quadrants.lang.simt.subgroup.lanemask_gt">
 <span class="sig-prename descclassname"><span class="pre">quadrants.lang.simt.subgroup.</span></span><span class="sig-name descname"><span class="pre">lanemask_gt</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">lane_id</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../../_modules/quadrants/lang/simt/subgroup.html#lanemask_gt"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.simt.subgroup.lanemask_gt" title="Link to this definition">#</a></dt>
-<dd><p>Bitmask of lanes strictly above <code class="docutils literal notranslate"><span class="pre">lane_id</span></code> — bit <code class="docutils literal notranslate"><span class="pre">i</span></code> is set iff <code class="docutils literal notranslate"><span class="pre">i</span> <span class="pre">&gt;</span> <span class="pre">lane_id</span></code>.</p>
+<dd><p>Bitmask of lanes strictly above <code class="docutils literal notranslate"><span class="pre">lane_id</span></code> - bit <code class="docutils literal notranslate"><span class="pre">i</span></code> is set iff <code class="docutils literal notranslate"><span class="pre">i</span> <span class="pre">&gt;</span> <span class="pre">lane_id</span></code>.</p>
 <p>Equivalent to <code class="docutils literal notranslate"><span class="pre">~lanemask_le(lane_id)</span></code>.  See <cite>lanemask_lt</cite> for the contract.</p>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="quadrants.lang.simt.subgroup.lanemask_ge">
 <span class="sig-prename descclassname"><span class="pre">quadrants.lang.simt.subgroup.</span></span><span class="sig-name descname"><span class="pre">lanemask_ge</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">lane_id</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../../_modules/quadrants/lang/simt/subgroup.html#lanemask_ge"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.simt.subgroup.lanemask_ge" title="Link to this definition">#</a></dt>
-<dd><p>Bitmask of lanes <code class="docutils literal notranslate"><span class="pre">&gt;=</span> <span class="pre">lane_id</span></code> — bit <code class="docutils literal notranslate"><span class="pre">i</span></code> is set iff <code class="docutils literal notranslate"><span class="pre">i</span> <span class="pre">&gt;=</span> <span class="pre">lane_id</span></code>.</p>
+<dd><p>Bitmask of lanes <code class="docutils literal notranslate"><span class="pre">&gt;=</span> <span class="pre">lane_id</span></code> - bit <code class="docutils literal notranslate"><span class="pre">i</span></code> is set iff <code class="docutils literal notranslate"><span class="pre">i</span> <span class="pre">&gt;=</span> <span class="pre">lane_id</span></code>.</p>
 <p>Equivalent to <code class="docutils literal notranslate"><span class="pre">~lanemask_lt(lane_id)</span></code>.  See <cite>lanemask_lt</cite> for the contract.</p>
 </dd></dl>
 
