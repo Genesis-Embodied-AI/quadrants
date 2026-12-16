@@ -22,7 +22,7 @@ from quadrants.lang._fill_initializer import (
 )
 from quadrants.lang._ndarray import Ndarray, ScalarNdarray
 from quadrants.lang._ndrange import GroupedNDRange, _Ndrange
-from quadrants.lang._qd_tuple import Tuple
+from quadrants.lang._qd_tuple import QdTuple
 from quadrants.lang.any_array import AnyArray
 from quadrants.lang.buffer_view import BufferView
 from quadrants.lang.exception import (
@@ -123,7 +123,7 @@ def expr_init(rhs):
         if groups is not None:
             setattr(new_struct, "_qd_unpacked_groups", groups)
         return new_struct
-    if isinstance(rhs, Tuple):
+    if isinstance(rhs, QdTuple):
         return rhs
 
     if isinstance(rhs, list):
@@ -1321,7 +1321,7 @@ def static(x, *xs) -> Any:
                 range,
                 list,
                 tuple,
-                Tuple,
+                QdTuple,
                 enumerate,
                 GroupedNDRange,
                 _Ndrange,

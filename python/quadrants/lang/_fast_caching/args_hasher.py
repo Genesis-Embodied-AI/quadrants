@@ -12,7 +12,7 @@ from quadrants._tensor_wrapper import _TENSOR_WRAPPER_TYPES
 from quadrants._tensor_wrapper import Tensor as _TensorWrapper
 from quadrants.lang._container_aliases import get_container_alias_key
 from quadrants.lang._kernel_types import SpecSigTarget
-from quadrants.lang._qd_tuple import Tuple
+from quadrants.lang._qd_tuple import QdTuple
 from quadrants.lang._runtime_typing.qd_tuple_schemas import QdTupleSchema
 from quadrants.types import primitive_types
 from quadrants.types.annotations import Template
@@ -341,7 +341,7 @@ def build_argument_disk_spec_sig(
         # pylint: disable=import-outside-toplevel
         from .tuple_hasher import build_tuple_disk_spec_sig
 
-        return build_tuple_disk_spec_sig(cast(Tuple, obj), arg_meta.name, index_and_path, pruning_paths, parent_path)
+        return build_tuple_disk_spec_sig(cast(QdTuple, obj), arg_meta.name, index_and_path, pruning_paths, parent_path)
 
     arg_type = type(obj)
     if arg_type is QuadrantsCallable:

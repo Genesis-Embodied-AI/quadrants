@@ -6,7 +6,7 @@ from reprlib import recursive_repr
 from typing import overload
 
 
-class Tuple:
+class QdTuple:
     """Hold positional elements without freezing the objects they reference."""
 
     __slots__ = ("_items", "__weakref__")
@@ -32,7 +32,7 @@ class Tuple:
     def __repr__(self) -> str:
         return f"Tuple(_items={self._items!r})"
 
-    def __reduce__(self) -> tuple[type["Tuple"], tuple[object, ...]]:
+    def __reduce__(self) -> tuple[type["QdTuple"], tuple[object, ...]]:
         return type(self), self._items
 
     def __len__(self) -> int:
@@ -45,13 +45,13 @@ class Tuple:
     def __getitem__(self, index: int) -> object: ...
 
     @overload
-    def __getitem__(self, index: slice) -> "Tuple": ...
+    def __getitem__(self, index: slice) -> "QdTuple": ...
 
     def __getitem__(self, index: int | slice) -> object:
         if isinstance(index, slice):
-            return Tuple(*self._items[index])
+            return QdTuple(*self._items[index])
 
         return self._items[index]
 
 
-__all__ = ["Tuple"]
+__all__ = ["QdTuple"]

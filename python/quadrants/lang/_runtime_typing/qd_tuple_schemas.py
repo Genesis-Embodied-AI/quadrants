@@ -12,7 +12,7 @@ from quadrants.lang._final.final_constant_values import (
 )
 from quadrants.lang._kernel_types import SpecSigTarget
 from quadrants.lang._ndarray import Ndarray
-from quadrants.lang._qd_tuple import Tuple
+from quadrants.lang._qd_tuple import QdTuple
 from quadrants.lang._quadrants_callable import BoundQuadrantsCallable, QuadrantsCallable
 from quadrants.lang._weak_identity_cache import WeakIdentityCache
 from quadrants.lang.exception import QuadrantsRuntimeTypeError
@@ -108,7 +108,7 @@ class QdTupleSchema:
             )
         self._visiting.add(identity)
         try:
-            if isinstance(value, Tuple):
+            if isinstance(value, QdTuple):
                 return (
                     "tuple",
                     type(value),
@@ -129,7 +129,7 @@ _schemas: WeakIdentityCache[QdTupleSchema] = WeakIdentityCache()
 _reset_registered = False
 
 
-def cached_infer_qd_tuple_schema(value: Tuple, name: str) -> QdTupleSchema:
+def cached_infer_qd_tuple_schema(value: QdTuple, name: str) -> QdTupleSchema:
     global _reset_registered
     if not _reset_registered:
         impl.on_reset(_schemas.clear)

@@ -20,7 +20,7 @@ from quadrants.lang._final.final_dataclass_fields import (
     validate_final_field_and_cache_mem_spec_sig,
 )
 from quadrants.lang._ndarray import Ndarray
-from quadrants.lang._qd_tuple import Tuple
+from quadrants.lang._qd_tuple import QdTuple
 from quadrants.lang._runtime_typing.deferred_errors import (
     create_deferred_member_type_for_invalid_dataclass_member,
 )
@@ -125,7 +125,7 @@ def infer_member_type(
     if type(py_obj) in _TENSOR_WRAPPER_TYPES:
         return infer_member_type(py_obj._unwrap(), path, ancestor_ids, final_value_mem_spec_sig_by_value_id)
 
-    if isinstance(py_obj, Tuple):
+    if isinstance(py_obj, QdTuple):
         return (
             create_deferred_member_type_for_invalid_dataclass_member(
                 QuadrantsRuntimeTypeError, "qd.Tuple inside a dataclass field is unsupported", py_obj

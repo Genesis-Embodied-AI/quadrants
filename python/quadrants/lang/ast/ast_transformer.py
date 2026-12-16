@@ -20,7 +20,7 @@ from quadrants.lang._frozen_data_oriented_attributes import (
     freeze_data_oriented_attribute,
 )
 from quadrants.lang._ndrange import _Ndrange
-from quadrants.lang._qd_tuple import Tuple as QdTuple
+from quadrants.lang._qd_tuple import QdTuple
 from quadrants.lang._runtime_typing.dataclass_in_data_oriented import (
     reject_dataclass_member_if_not_discovered,
 )

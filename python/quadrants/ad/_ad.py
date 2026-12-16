@@ -15,7 +15,7 @@ import quadrants.types.primitive_types as types
 from quadrants import _snode
 from quadrants.lang import impl
 from quadrants.lang._ndarray import Ndarray
-from quadrants.lang._qd_tuple import Tuple
+from quadrants.lang._qd_tuple import QdTuple
 from quadrants.lang.expr import Expr
 from quadrants.lang.field import Field, ScalarField
 from quadrants.lang.kernel_impl import kernel
@@ -296,7 +296,7 @@ def clear_all_gradients(gradient_type=SNodeGradType.ADJOINT):
         if places:
             from quadrants._kernels import clear_gradients  # pylint: disable=C0415
 
-            clear_gradients(Tuple(*places))
+            clear_gradients(QdTuple(*places))
 
     for root_fb in _snode.FieldsBuilder._finalized_roots():
         visit(root_fb)

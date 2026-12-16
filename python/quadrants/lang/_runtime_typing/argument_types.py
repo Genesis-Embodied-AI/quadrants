@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from quadrants.lang._qd_tuple import Tuple
+from quadrants.lang._qd_tuple import QdTuple
 from quadrants.lang.exception import QuadrantsRuntimeTypeError
 from quadrants.lang.kernel_arguments import ArgMetadata
 from quadrants.lang.util import is_dataclass_instance
@@ -20,7 +20,7 @@ def infer_kernel_runtime_arg_metas(
     """Return runtime argument metadata, inferring dataclass and tuple annotations from arriving values."""
     resolved_arg_metas = []
     for arg_meta, py_obj in zip(arg_metas, py_objs):
-        if isinstance(py_obj, Tuple):
+        if isinstance(py_obj, QdTuple):
             schema = cached_infer_qd_tuple_schema(py_obj, arg_meta.name)
         elif is_dataclass_instance(py_obj):
             schema = cached_infer_dataclass_schema(

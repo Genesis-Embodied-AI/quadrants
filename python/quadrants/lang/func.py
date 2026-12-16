@@ -8,7 +8,7 @@ from quadrants._lib.core.quadrants_python import (
 )
 from quadrants._lib.core.quadrants_python import FunctionKey
 from quadrants.lang import impl, ops
-from quadrants.lang._qd_tuple import Tuple
+from quadrants.lang._qd_tuple import QdTuple
 from quadrants.lang._runtime_typing.dataclass_schemas import (
     cached_infer_dataclass_schema,
     is_dataclass_annotation,
@@ -134,7 +134,7 @@ class Func(FuncBase):
             py_arg = py_arg_by_name[meta.name]
             if is_dataclass_instance(py_arg):
                 runtime_annotation: Any = cached_infer_dataclass_schema(py_arg, meta.name)
-            elif isinstance(py_arg, Tuple) and not self.is_real_function:
+            elif isinstance(py_arg, QdTuple) and not self.is_real_function:
                 runtime_annotation = cached_infer_qd_tuple_schema(py_arg, meta.name)
             elif meta.annotation_error is not None:
                 raise meta.annotation_error
