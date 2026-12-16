@@ -50,7 +50,7 @@ OuterDataclassSchemasInDataOrientedArgs: TypeAlias = Sequence[tuple[int, tuple[s
 LaunchArgSchemaByIndexAndPath: TypeAlias = Mapping[tuple[str, ...], type[RuntimeDataclassSchema]]
 
 
-# Returned by ``build_argument_disk_spec_sig`` when a value cannot be safely hashed (unsupported tensor-like type, or an
+# Returned by ``build_arg_disk_spec_sig`` when a value cannot be safely hashed (unsupported tensor-like type, or an
 # unrecognised type at a kernel-read path). Every container walker has to propagate it upward: fastcache is then off for
 # the whole call and the caller writes the diagnostic.
 class _FailFastcache:
@@ -75,7 +75,7 @@ class FastcacheSkip(enum.Enum):
 
 
 # Set when the skip is worth warning about, as opposed to a ``Field`` arriving through a ``qd.Tensor`` annotation, which
-# is a normal silent path. Reset at the start of each ``build_arguments_disk_spec_sig`` call.
+# is a normal silent path. Reset at the start of each ``build_args_disk_spec_sig`` call.
 _should_warn = False
 
 
@@ -119,7 +119,7 @@ def _fail_unknown_type(obj: object, index_and_path: tuple[str, ...]) -> _FailFas
         _logging.warn(
             f"[FASTCACHE][UNKNOWN_TYPE] Unrecognised type {qualname} reached at kernel-read path {index_and_path}. "
             f"Fastcache is disabled for this call. Add explicit handling for this type to "
-            f"``quadrants/lang/_fast_caching/args_hasher.py::build_argument_disk_spec_sig``, or refactor the kernel "
+            f"``quadrants/lang/_fast_caching/args_hasher.py::build_arg_disk_spec_sig``, or refactor the kernel "
             f"so it does not read this member."
         )
     _mark_should_warn()
@@ -206,7 +206,7 @@ def _build_used_property_disk_spec_sigs(
             )
             _mark_should_warn()
             return _FAIL_FASTCACHE
-        disk_spec_sig = build_argument_disk_spec_sig(
+        disk_spec_sig = build_arg_disk_spec_sig(
             child_index_and_path,
             value,
             ArgMetadata(Template, ""),
@@ -243,7 +243,7 @@ def build_dataclass_disk_spec_sig(
                 return _FAIL_FASTCACHE
             continue
         if field.name in final_names:
-            # ``get_final_value_spec_sig`` rather than ``build_argument_disk_spec_sig``: the latter has no
+            # ``get_final_value_spec_sig`` rather than ``build_arg_disk_spec_sig``: the latter has no
             # bare-``str`` case, so a ``Final[str]`` would disable fastcache for the whole arg. Included even when
             # ``pruning_paths`` does not mention the field - the value is baked into the generated code, so a key that
             # omits it could serve a kernel baked with a different constant.
@@ -261,7 +261,7 @@ def build_dataclass_disk_spec_sig(
         if is_data_oriented(child_value):
             return _FAIL_FASTCACHE
 
-        disk_spec_sig = build_argument_disk_spec_sig(
+        disk_spec_sig = build_arg_disk_spec_sig(
             index_and_path + (field.name,),
             child_value,
             ArgMetadata(field.type, field.name),
@@ -301,7 +301,7 @@ def _get_array_grad_tag(py_array: "Ndarray | np.ndarray | torch.Tensor", arg_met
     return "-g" if needs_grad else ""
 
 
-def build_argument_disk_spec_sig(
+def build_arg_disk_spec_sig(
     index_and_path: tuple[str, ...],
     obj: object,
     arg_meta: ArgMetadata | None,
@@ -407,7 +407,7 @@ def build_argument_disk_spec_sig(
             child_path = _create_child_path(parent_path, k)
             if not _is_path_used(pruning_paths, child_path):
                 continue
-            child_disk_spec_sig = build_argument_disk_spec_sig(
+            child_disk_spec_sig = build_arg_disk_spec_sig(
                 (*index_and_path, k),
                 v,
                 child_meta,
@@ -449,10 +449,10 @@ def build_argument_disk_spec_sig(
 
 
 # FIXME: Remove this compatibility alias once Genesis has been upgraded to remove its monkey patch.
-stringify_obj_type = build_argument_disk_spec_sig
+stringify_obj_type = build_arg_disk_spec_sig
 
 
-def build_arguments_disk_spec_sig(
+def build_args_disk_spec_sig(
     args: Sequence[Any],
     arg_metas: Sequence[ArgMetadata | None],
     pruning_paths: set[ArgumentPath] | None = None,
@@ -481,7 +481,7 @@ def build_arguments_disk_spec_sig(
         arg_meta = arg_metas[i_arg]
         # The root argument path is the parameter name, matching `pruning.used_vars_by_func_id`.
         top_path = (arg_meta.name,) if arg_meta is not None else None
-        arg_disk_spec_sig = build_argument_disk_spec_sig(
+        arg_disk_spec_sig = build_arg_disk_spec_sig(
             (str(i_arg),),
             arg,
             arg_meta,
