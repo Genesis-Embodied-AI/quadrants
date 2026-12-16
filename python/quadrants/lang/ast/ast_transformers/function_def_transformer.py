@@ -13,7 +13,6 @@ from quadrants._tensor import (
     _TENSOR_T_NDARRAY_MARKER,
 )
 from quadrants._tensor_wrapper import Tensor as _TensorClass
-from quadrants._tuple import Tuple
 from quadrants.lang import (
     _ndarray,
     any_array,
@@ -43,6 +42,7 @@ from quadrants.lang._runtime_typing.types import (
     DeferredMemberType,
     is_runtime_dataclass_schema,
 )
+from quadrants.lang._tuple import Tuple
 from quadrants.lang.ast.ast_transformer_utils import (
     FuncCompilePassContext,
     MemberBinding,

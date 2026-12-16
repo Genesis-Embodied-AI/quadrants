@@ -14,7 +14,6 @@ import numpy as np
 from quadrants import _warnings
 from quadrants._lib.core.quadrants_python import DataTypeCxx
 from quadrants._tensor_wrapper import _TENSOR_WRAPPER_TYPES, Tensor
-from quadrants._tuple import Tuple
 from quadrants.lang import impl
 from quadrants.lang._final.final_annotation import dataclass_field_is_final
 from quadrants.lang._final.final_dataclass_fields import (
@@ -35,6 +34,7 @@ from quadrants.lang._runtime_typing.types import (
     is_frozen_dataclass,
     is_runtime_dataclass_schema,
 )
+from quadrants.lang._tuple import Tuple
 from quadrants.lang._weak_identity_cache import WeakIdentityCache
 from quadrants.lang.any_array import AnyArray
 from quadrants.lang.buffer_view import BufferView

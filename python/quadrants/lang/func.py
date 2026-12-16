@@ -7,12 +7,12 @@ from quadrants._lib.core.quadrants_python import (
     Function as FunctionCxx,
 )
 from quadrants._lib.core.quadrants_python import FunctionKey
-from quadrants._tuple import Tuple
 from quadrants.lang import impl, ops
 from quadrants.lang._runtime_typing.dataclass_schemas import (
     cached_infer_dataclass_schema,
     is_dataclass_annotation,
 )
+from quadrants.lang._tuple import Tuple
 from quadrants.lang.any_array import AnyArray
 from quadrants.lang.ast import (
     transform_tree,

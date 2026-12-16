@@ -2,8 +2,8 @@
 
 from typing import TYPE_CHECKING, Any, cast
 
-from quadrants._tuple import Tuple
 from quadrants.lang import impl
+from quadrants.lang._tuple import Tuple
 from quadrants.lang._weak_identity_cache import WeakIdentityCache
 from quadrants.types.annotations import template
 

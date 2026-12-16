@@ -14,7 +14,6 @@ from typing import Any, Generator, Sequence, Type, TypeAlias
 import numpy as np
 
 from quadrants._lib import core as _qd_core
-from quadrants._tuple import Tuple as QdTuple
 from quadrants.lang import exception, expr, impl, matrix, mesh
 from quadrants.lang import ops as qd_ops
 from quadrants.lang._frozen_data_oriented_attributes import (
@@ -25,6 +24,7 @@ from quadrants.lang._runtime_typing.dataclass_in_data_oriented import (
     reject_dataclass_member_if_not_discovered,
 )
 from quadrants.lang._runtime_typing.types import DeferredMemberType
+from quadrants.lang._tuple import Tuple as QdTuple
 from quadrants.lang._unpacked import _UnpackedVectorRef
 from quadrants.lang.ast.ast_transformer_utils import (
     Builder,

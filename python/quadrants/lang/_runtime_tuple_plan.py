@@ -7,7 +7,6 @@ from weakref import ref
 import numpy as np
 
 from quadrants._tensor_wrapper import Tensor
-from quadrants._tuple import Tuple
 from quadrants.lang._final.final_constant_values import (
     get_final_value_spec_sig,
 )
@@ -23,6 +22,7 @@ from quadrants.lang._runtime_typing.dataclass_schemas import (
     cached_infer_dataclass_schema,
     infer_member_type,
 )
+from quadrants.lang._tuple import Tuple
 from quadrants.lang.exception import QuadrantsRuntimeTypeError
 from quadrants.lang.expr import Expr
 from quadrants.lang.field import Field

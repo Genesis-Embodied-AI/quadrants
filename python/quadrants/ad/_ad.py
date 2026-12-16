@@ -13,9 +13,9 @@ import numpy as np
 
 import quadrants.types.primitive_types as types
 from quadrants import _snode
-from quadrants._tuple import Tuple
 from quadrants.lang import impl
 from quadrants.lang._ndarray import Ndarray
+from quadrants.lang._tuple import Tuple
 from quadrants.lang.expr import Expr
 from quadrants.lang.field import Field, ScalarField
 from quadrants.lang.kernel_impl import kernel
