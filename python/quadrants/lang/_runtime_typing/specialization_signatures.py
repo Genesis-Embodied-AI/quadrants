@@ -35,6 +35,9 @@ def update_kernel_dataclass_metadata(
     kernel._current_launch.runtime_arg_metas = infer_kernel_runtime_arg_metas(
         kernel._declared_arg_metas, py_objs, final_value_mem_spec_sig_by_value_id
     )
+    # Exclude dataclass schemas so their scalar members can be passed as runtime kernel arguments. Keep qd.Tuple
+    # schemas: their scalars are compile-time constants and their arrays are passed separately. The loop below adds
+    # tuple positions that were not declared as templates; this list describes internal handling, not user annotations.
     kernel._current_launch.runtime_template_slot_locations = [
         i
         for i in kernel._declared_template_slot_locations
