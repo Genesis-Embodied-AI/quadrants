@@ -147,7 +147,7 @@ def test_src_hasher_store_validate(monkeypatch: pytest.MonkeyPatch, tmp_path: pa
     fileinfos = get_fileinfos([mod.f1.fn, mod.f2.fn])
     # L2 key: source+config (L1) + narrow-args-hash. Use an empty narrow-args-hash since the test isn't exercising args
     # at all - it tests the helper-source-change invalidation logic, which lives in L2.
-    disk_spec_sig = src_hasher.build_kernel_disk_spec_sig(
+    disk_spec_sig = src_hasher.build_disk_spec_sig(
         src_hasher.make_source_config_key(kernel_info), pruned_args_disk_spec_sig=""
     )
 
@@ -219,7 +219,7 @@ def test_src_hasher_store_validate_round_trips_schema_v3_metadata(
     l1_key = src_hasher.make_source_config_key(info)
     pruned_args_disk_spec_sig = src_hasher.build_pruned_args_disk_spec_sig(info, [], [], None)
     assert pruned_args_disk_spec_sig is not None
-    disk_spec_sig = src_hasher.build_kernel_disk_spec_sig(l1_key, pruned_args_disk_spec_sig)
+    disk_spec_sig = src_hasher.build_disk_spec_sig(l1_key, pruned_args_disk_spec_sig)
     assert disk_spec_sig is not None
 
     gdw_levels = [("self.outer", -1, 4), ("self.inner", 0, 5)]
@@ -272,7 +272,7 @@ def test_src_hasher_intenum_qualname_round_trip(
     l1_key = src_hasher.make_source_config_key(info)
     pruned_args_disk_spec_sig = src_hasher.build_pruned_args_disk_spec_sig(info, [], [], None)
     assert pruned_args_disk_spec_sig is not None
-    disk_spec_sig = src_hasher.build_kernel_disk_spec_sig(l1_key, pruned_args_disk_spec_sig)
+    disk_spec_sig = src_hasher.build_disk_spec_sig(l1_key, pruned_args_disk_spec_sig)
     assert disk_spec_sig is not None
 
     # Reference the module-level enum below so it has a real importable qualname.

@@ -17,7 +17,7 @@ from quadrants.types import ndarray_type
 from .. import _warnings
 from ._container_aliases import cached_get_container_alias_key
 from ._kernel_specialization_mapper_hotpath import (
-    _build_argument_mem_spec_sig,
+    _build_arg_mem_spec_sig,
     _primitive_types,
 )
 from ._kernel_types import ArgsHash, KernelSpecializationLaunchContext
@@ -57,7 +57,7 @@ class KernelSpecializationMapper:
         self._prog_weakref: ReferenceType[Program] | None = None
         self.mapper_current_launch: KernelSpecializationLaunchContext
 
-    def _build_argument_mem_spec_sigs(
+    def _build_arg_mem_spec_sigs(
         self,
         py_args: tuple[Any, ...],
         final_value_mem_spec_sig_by_value_id: FinalValueMemorySpecializationSignatureCache | None = None,
@@ -71,7 +71,7 @@ class KernelSpecializationMapper:
                     if py_arg is None
                     and kernel_arg.optional
                     and type(kernel_arg.annotation) is ndarray_type.NdarrayType
-                    else _build_argument_mem_spec_sig(
+                    else _build_arg_mem_spec_sig(
                         py_arg,
                         kernel_arg.annotation,
                         kernel_arg.name,
@@ -82,7 +82,7 @@ class KernelSpecializationMapper:
             ]
         )
 
-    def build_kernel_mem_spec_sig(
+    def build_mem_spec_sig(
         self,
         args: tuple[Any, ...],
         final_value_mem_spec_sig_by_value_id: FinalValueMemorySpecializationSignatureCache | None = None,
@@ -155,7 +155,7 @@ class KernelSpecializationMapper:
             outer_dataclass_schemas_in_data_oriented_args,
         )
         mem_spec_sig = (
-            self._build_argument_mem_spec_sigs(args, final_value_mem_spec_sig_by_value_id)
+            self._build_arg_mem_spec_sigs(args, final_value_mem_spec_sig_by_value_id)
             + (cached_get_container_alias_key(args),)
             + nested_mem_spec_sigs
         )

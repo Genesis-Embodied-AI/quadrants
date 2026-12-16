@@ -556,7 +556,7 @@ class Kernel(FuncBase):
                 # Recognised-but-unsupported tensor-like (Field / MatrixField): leaving `disk_spec_sig` None keeps any
                 # L2 entry from being written for this call.
                 return None
-            self._current_launch.disk_spec_sig = src_hasher.build_kernel_disk_spec_sig(
+            self._current_launch.disk_spec_sig = src_hasher.build_disk_spec_sig(
                 self._current_launch.l1_key, pruned_args_disk_spec_sig
             )
             self.src_keyed_cache_observations.cache_key_generated = True
@@ -729,13 +729,13 @@ class Kernel(FuncBase):
                     ]
                 runtime._current_kernel_compile_context = None
 
-            self._maybe_persist_pruning_info_and_build_kernel_disk_spec_sig(key, py_args)
+            self._maybe_persist_pruning_info_and_build_disk_spec_sig(key, py_args)
 
-    def _maybe_persist_pruning_info_and_build_kernel_disk_spec_sig(
+    def _maybe_persist_pruning_info_and_build_disk_spec_sig(
         self, key: "CompiledKernelKeyType", py_args: tuple[Any, ...]
     ) -> None:
         """Persist pruning information and update this launch's disk specialization signature."""
-        new_disk_spec_sig, generated = src_hasher.persist_pruning_info_and_build_kernel_disk_spec_sig(
+        new_disk_spec_sig, generated = src_hasher.persist_pruning_info_and_build_disk_spec_sig(
             l1_key=self._current_launch.l1_key,
             kernel_source_info=getattr(self, "_kernel_source_info_cached", None),
             used_py_dataclass_parameters=self._used_py_dataclass_parameters_by_key_enforcing.get(key),
@@ -771,7 +771,7 @@ class Kernel(FuncBase):
         callbacks: list[Callable[[], None]] = []
         launch_ctx = t_kernel.make_launch_context()
         # Special treatment for primitive types is unecessary and detrimental. See
-        # 'KernelSpecializationMapper.build_kernel_mem_spec_sig' for details.
+        # 'KernelSpecializationMapper.build_mem_spec_sig' for details.
         args_hash: "ArgsHash" = (id(t_kernel), *[id(arg) for arg in args])
         if not self._launch_context_buffer_cache.populate_launch_ctx_from_cache(args_hash, launch_ctx):
             launch_ctx_buffer: dict[KernelBatchedArgType, list[tuple]] = defaultdict(list)
@@ -996,7 +996,7 @@ class Kernel(FuncBase):
 
     def ensure_compiled(self, *py_args: tuple[Any, ...]) -> tuple[Callable, int, AutodiffMode]:
         try:
-            instance_id, arg_mem_spec_sigs = self._mapper.build_kernel_mem_spec_sig(py_args, kernel=self)
+            instance_id, arg_mem_spec_sigs = self._mapper.build_mem_spec_sig(py_args, kernel=self)
         except Exception as e:
             raise type(e)(f"exception while trying to ensure compiled {self.func}:\n{e}") from e
         key = (self.func, instance_id, self.autodiff_mode)

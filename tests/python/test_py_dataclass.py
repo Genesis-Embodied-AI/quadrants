@@ -1192,18 +1192,18 @@ def test_substruct_deep_nesting() -> None:
 @pytest.mark.parametrize("use_slots", [False, True])
 @test_utils.test()
 def test_kernel_specialization_mapper_cache(use_slots, monkeypatch):
-    # Mock '_build_argument_mem_spec_sig' to track the number of (recursive) calls
+    # Mock '_build_arg_mem_spec_sig' to track the number of (recursive) calls
     counter = 0
-    _build_argument_mem_spec_sig_orig = qd.lang._kernel_specialization_mapper_hotpath._build_argument_mem_spec_sig
+    _build_arg_mem_spec_sig_orig = qd.lang._kernel_specialization_mapper_hotpath._build_arg_mem_spec_sig
 
-    def _build_argument_mem_spec_sig(*args, **kwargs):
+    def _build_arg_mem_spec_sig(*args, **kwargs):
         nonlocal counter
         counter += 1
-        return _build_argument_mem_spec_sig_orig(*args, **kwargs)
+        return _build_arg_mem_spec_sig_orig(*args, **kwargs)
 
     monkeypatch.setattr(
-        "quadrants.lang._kernel_specialization_mapper_hotpath._build_argument_mem_spec_sig",
-        _build_argument_mem_spec_sig,
+        "quadrants.lang._kernel_specialization_mapper_hotpath._build_arg_mem_spec_sig",
+        _build_arg_mem_spec_sig,
     )
 
     @dataclass(frozen=True, slots=use_slots)

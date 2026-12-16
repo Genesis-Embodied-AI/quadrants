@@ -11,7 +11,7 @@ Pruning information, already produced during compile, is exposed as a first-clas
     `graph_do_while_levels` table (also a kernel-source property). The argument-path set is the *union* over every
     specialization compiled so far, not the reads of one specialization - see "Pruning is per-specialization" below.
 
-  - L2 (`build_kernel_disk_spec_sig` + `load_full` / `store_full`): keyed by L1 key + the *narrow* args hash computed with
+  - L2 (`build_disk_spec_sig` + `load_full` / `store_full`): keyed by L1 key + the *narrow* args hash computed with
     pruning info from L1. Stores the C++ `frontend_cache_key` that names the compiled artifact.
 
 Lookup flow on a warm call: L1 lookup -> narrow args hash (paths from L1) -> L2 lookup -> load artifact.
@@ -23,7 +23,7 @@ Safety implication
 
 A kernel-unused path's contents (any type, including unrecognised tensor-likes) is *guaranteed* not to affect kernel
 codegen, so dropping it from the hash is correct by construction. Paths the kernel *does* read still go through
-`args_hasher.build_argument_disk_spec_sig`; if it encounters an unrecognised type at such a path it fails the call's
+`args_hasher.build_arg_disk_spec_sig`; if it encounters an unrecognised type at such a path it fails the call's
 fastcache loudly (one-shot `[FASTCACHE][UNKNOWN_TYPE]` warning identifying the offending `type(v).__qualname__`), so a
 missed type registration is impossible to miss and cannot serve stale cached results.
 
@@ -155,7 +155,7 @@ def make_source_config_key(kernel_source_info: FunctionSourceInfo) -> str:
     )
 
 
-def build_kernel_disk_spec_sig(source_config_key: str, pruned_args_disk_spec_sig: str) -> str:
+def build_disk_spec_sig(source_config_key: str, pruned_args_disk_spec_sig: str) -> str:
     """Build the kernel disk specialization signature from the source/config key and used arguments."""
     return hash_iterable_strings(
         (_L2_MARKER, source_config_key, pruned_args_disk_spec_sig, _CACHE_VALUE_SCHEMA_VERSION)
@@ -172,7 +172,7 @@ def build_pruned_args_disk_spec_sig(
     """Compute the args hash narrowed by ``pruning_paths`` (or wide if ``pruning_paths is None``), or ``None`` if an
     unsupported type forces fastcache off for this call.
     """
-    args_disk_spec_sig = args_hasher.build_arguments_disk_spec_sig(
+    args_disk_spec_sig = args_hasher.build_args_disk_spec_sig(
         args, arg_metas, pruning_paths, outer_dataclass_schemas_in_data_oriented_args
     )
     if isinstance(args_disk_spec_sig, FastcacheSkip):
@@ -229,7 +229,7 @@ def store_pruning_info(
     cache.store(source_config_key, cache_value.model_dump_json())
 
 
-def persist_pruning_info_and_build_kernel_disk_spec_sig(
+def persist_pruning_info_and_build_disk_spec_sig(
     *,
     l1_key: str | None,
     kernel_source_info: FunctionSourceInfo | None,
@@ -294,7 +294,7 @@ def persist_pruning_info_and_build_kernel_disk_spec_sig(
             outer_dataclass_schemas_in_data_oriented_args,
         )
         if pruned_args_disk_spec_sig is not None:
-            return build_kernel_disk_spec_sig(l1_key, pruned_args_disk_spec_sig), not had_disk_spec_sig
+            return build_disk_spec_sig(l1_key, pruned_args_disk_spec_sig), not had_disk_spec_sig
     return disk_spec_sig, False
 
 
