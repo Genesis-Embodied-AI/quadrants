@@ -1,8 +1,8 @@
 """Resolve Python dataclass values to the field descriptions consumed by the existing flattening pipeline.
 
-Descriptions are private schema objects, never user objects. Interning them by
-structure lets compilation, inlined calls, dispatch and launch packing share precisely the same field order/types
-without modifying the user's class or its annotations.
+Descriptions are private schema objects, never user objects. Interning them by structure lets compilation, inlined calls,
+dispatch and launch packing share precisely the same field order/types without modifying the user's class or its
+annotations.
 """
 
 import dataclasses

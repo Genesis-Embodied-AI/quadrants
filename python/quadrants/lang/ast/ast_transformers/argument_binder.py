@@ -62,7 +62,7 @@ def _decl_and_create_variable(
     ctx: FuncCompilePassContext,
     annotation: Any,
     name: str,
-    this_arg_mem_spec_sig: tuple[tuple[Any, ...], ...] | None,
+    this_arg_mem_spec_sig: tuple[Any, ...] | None,
     prefix_name: str,
     py_value: Any = None,
 ) -> tuple[bool, Any]:
@@ -272,7 +272,7 @@ def declare_args_for_ndarrays_in_containers(ctx: FuncCompilePassContext) -> None
     # `seen` is required, not defensive: Genesis object graphs have cross-references (solver <-> scene <-> sim).
     # Sharing it across the whole arg is safe because the ndarray set rooted at a node does not depend on the path taken
     # to reach it.
-    def _walk_obj(obj, arg_idx, path, seen):
+    def _walk_obj(obj: Any, arg_idx: int, path: tuple[str, ...], seen: set[int]) -> None:
         # Already handled by bind_dataclass.
         if id(obj) in ctx.kernel_compile_context.current_pass.bound_dataclass_ids:
             return
@@ -303,13 +303,13 @@ def declare_args_for_ndarrays_in_containers(ctx: FuncCompilePassContext) -> None
                     seen.add(attr_id)
                     _walk_obj(attr_val, arg_idx, (*path, attr_name), seen)
 
-    def _register_ndarray(nd, arg_idx, attr_chain):
+    def _register_ndarray(nd: _ndarray.Ndarray, arg_idx: int, attr_chain: tuple[str, ...]) -> None:
         key = id(nd)
         if key in cache:
             return
-        if prune and key not in used_ids:
+        if prune and used_ids is not None and key not in used_ids:
             return
-        if prune_from_argument_paths:
+        if kernel_used_argument_paths is not None:
             if arg_idx < 0 or arg_idx >= len(runtime_arg_metas):
                 return
             arg_name = runtime_arg_metas[arg_idx].name
