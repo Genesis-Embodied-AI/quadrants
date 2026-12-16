@@ -308,10 +308,11 @@ class ASTTransformer(Builder):
 
     @staticmethod
     def is_python_tuple(node: Any) -> bool:
-        # Recognize Python index syntax such as array[i, j] and its evaluated tuple value.
+        # Check whether the source uses tuple syntax, such as (a, b).
         if isinstance(node, ast.Tuple):
             return True
 
+        # Check whether the node's evaluated value is a Python tuple.
         return isinstance(node.ptr, tuple)
 
     @staticmethod
