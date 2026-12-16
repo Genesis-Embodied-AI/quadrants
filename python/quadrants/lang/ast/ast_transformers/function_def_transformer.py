@@ -298,30 +298,30 @@ class FunctionDefTransformer:
             ctx.kernel_compile_context.current_pass.launch_infos_for_root_dataclasses_in_data_oriented.append(
                 (arg_idx, path, argument_path, schema)
             )
-        FunctionDefTransformer._predeclare_struct_ndarrays(ctx)
+        FunctionDefTransformer._declare_args_for_ndarrays_in_containers(ctx)
         compiling_callable.finalize_params()
         # remove original args
         node.args.args = []
 
     @staticmethod
-    def _predeclare_struct_ndarrays(ctx: FuncCompilePassContext) -> None:
-        """Walk template args that are structs and pre-declare any ``Ndarray`` attributes as kernel args (via
-        ``decl_ndarray_arg``) so they are registered before ``finalize_params``. The resulting ``AnyArray`` objects are
-        cached on the kernel compilation context for later lookup by ``build_Attribute``.
+    def _declare_args_for_ndarrays_in_containers(ctx: FuncCompilePassContext) -> None:
+        """Walk template args that are structs and pre-declare any `Ndarray` attributes as kernel args (via
+        `decl_ndarray_arg`) so they are registered before `finalize_params`. The resulting `AnyArray` objects are
+        cached on the kernel compilation context for later lookup by `build_Attribute`.
 
-        At launch, the kernel uses the current pass's ``struct_ndarray_launch_info`` entries to fill argument slots.
-        Each entry contains ``(arg_id, template_arg_idx, attr_chain)``.
+        At launch, the kernel uses the current pass's `argument_slots_and_paths_for_ndarrays_in_containers` entries to
+        fill argument slots. Each entry contains `(arg_id, template_arg_idx, attr_chain)`.
 
         Pruning: the enforcing pass registers only the ndarrays the first pass saw accessed
-        (``pruning.used_struct_ndarray_ids``), dropping the rest from the kernel's parameter list. The first pass must
-        register everything, since that is what lets ``build_Attribute`` resolve the accesses that populate the set.
+        (`pruning.used_struct_ndarray_ids`), dropping the rest from the kernel's parameter list. The first pass must
+        register everything, since that is what lets `build_Attribute` resolve the accesses that populate the set.
         """
         from quadrants.lang._pruning import Pruning  # pylint: disable=C0415
         from quadrants.lang.util import cook_dtype  # pylint: disable=C0415
 
         runtime_arg_metas = ctx.runtime_arg_metas
         cache = ctx.kernel_compile_context.current_pass.ndarray_to_any_array
-        launch_info = ctx.kernel_compile_context.current_pass.struct_ndarray_launch_info
+        launch_info = ctx.kernel_compile_context.current_pass.argument_slots_and_paths_for_ndarrays_in_containers
         pruning = ctx.kernel_compile_context.pruning
         used_ids = getattr(pruning, "used_struct_ndarray_ids", None)
         prune = pruning.enforcing and used_ids is not None and getattr(pruning, "pass_0_ran", False)

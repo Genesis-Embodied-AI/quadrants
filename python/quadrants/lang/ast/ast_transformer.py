@@ -707,12 +707,13 @@ class ASTTransformer(Builder):
 
     @staticmethod
     def _promote_ndarray_if_declared(ctx: FuncCompilePassContext, value: Any) -> Any:
-        """If *value* is a bare ``Ndarray`` that was pre-declared as a kernel arg (in ``_predeclare_struct_ndarrays``),
-        return the ``AnyArray`` proxy from the cache. Otherwise return *value* unchanged.
+        """If *value* is a bare `Ndarray` that was pre-declared as a kernel arg (in
+        `_declare_args_for_ndarrays_in_containers`), return the `AnyArray` proxy from the cache. Otherwise return
+        *value* unchanged.
 
-        Also records the source ndarray id in ``pruning.used_struct_ndarray_ids`` on the non-enforcing first pass, so
-        that the enforcing pass can skip ndarrays the kernel never accesses. An already-promoted ``AnyArray`` (tagged
-        with ``_qd_source_ndarray_id``) counts too: that is how accesses inside an inlined ``@qd.func`` body arrive.
+        Also records the source ndarray id in `pruning.used_struct_ndarray_ids` on the non-enforcing first pass, so
+        that the enforcing pass can skip ndarrays the kernel never accesses. An already-promoted `AnyArray` (tagged
+        with `_qd_source_ndarray_id`) counts too: that is how accesses inside an inlined `@qd.func` body arrive.
         """
         from quadrants.lang._ndarray import Ndarray  # pylint: disable=C0415
 

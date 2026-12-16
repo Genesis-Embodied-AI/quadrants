@@ -209,7 +209,7 @@ class KernelCompilePassContext:
     def __init__(self, pass_idx: int) -> None:
         self.pass_idx: int = pass_idx
         self.ndarray_to_any_array: dict[int, Any] = {}
-        self.struct_ndarray_launch_info: list[tuple[int, int, tuple[str, ...]]] = []
+        self.argument_slots_and_paths_for_ndarrays_in_containers: list[tuple[int, int, tuple[str, ...]]] = []
         # (parent ID, attribute name) pairs for outermost dataclasses stored on data-oriented instances.
         # Used to reject dataclass accesses through undiscovered attributes, such as properties.
         self.discovered_outer_dataclass_parent_id_attribute_name_pair_set: set[tuple[int, str]] = set()
