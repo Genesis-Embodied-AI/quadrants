@@ -36,9 +36,9 @@ def get_func_signature(func: Callable, *, defer_parameter_errors: bool = False) 
                 return_annotation=annotations.get("return", signature.return_annotation),
             )
 
-        # `eval_str=True` resolves annotations stored as strings by `from __future__ import annotations`, so compiler code
-        # can inspect the resulting types. Unresolved references (`NameError` or `AttributeError`) and malformed expressions
-        # (`SyntaxError`) become `QuadrantsSyntaxError` with the function name.
+        # `eval_str=True` evaluates string annotations so compiler code can inspect their types. Unresolved references
+        # (`NameError` or `AttributeError`) and malformed expressions (`SyntaxError`) become `QuadrantsSyntaxError` with
+        # the function name.
         return inspect.signature(func, eval_str=True)
     except (NameError, AttributeError, SyntaxError) as e:
         qualname = getattr(func, "__qualname__", repr(func))
