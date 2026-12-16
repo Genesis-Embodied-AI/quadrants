@@ -264,7 +264,7 @@ def register_data_oriented_paths_in_qd_tuples(ctx: FuncCompilePassContext) -> No
         # Tuple loops and unpacking create local names without an attribute-access expression.
         for path in meta.annotation.data_oriented_paths:
             data_oriented_obj = get_member_at_path(ctx.py_args[arg_idx], path)
-            ctx.data_oriented_arg_path_by_id[id(data_oriented_obj)] = (data_oriented_obj, (meta.name, *path))
+            ctx.register_data_oriented_arg_path(data_oriented_obj, (meta.name, *path))
 
 
 def bind_nested_dataclasses(ctx: FuncCompilePassContext) -> None:

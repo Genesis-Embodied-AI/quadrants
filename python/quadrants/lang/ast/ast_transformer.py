@@ -124,7 +124,7 @@ class ASTTransformer(Builder):
             # For non-captured aliases such as `local = sim.config`, the right-hand side is processed first,
             # recording `sim.config` before any subsequent use of `local` needs to recover that path.
             if node._qd_arg_path is not None:  # type: ignore[attr-defined]
-                ctx.data_oriented_arg_path_by_id[id(node.ptr)] = (node.ptr, node._qd_arg_path)  # type: ignore[attr-defined]
+                ctx.register_data_oriented_arg_path(node.ptr, node._qd_arg_path)  # type: ignore[attr-defined]
             elif (entry := ctx.data_oriented_arg_path_by_id.get(id(node.ptr))) is not None:
                 node._qd_arg_path = entry[1]  # type: ignore[attr-defined]
         ctx.validate_dataclass_is_kernel_argument(node.ptr)
@@ -922,7 +922,7 @@ class ASTTransformer(Builder):
             arg_path = (*parent_path, node.attr)
             node._qd_arg_path = arg_path  # type: ignore[attr-defined]
             if ctx.data_oriented_arg_path_by_id is not None and is_data_oriented(node.ptr):
-                ctx.data_oriented_arg_path_by_id[id(node.ptr)] = (node.ptr, arg_path)
+                ctx.register_data_oriented_arg_path(node.ptr, arg_path)
             pruning = ctx.kernel_compile_context.pruning
             if not pruning.enforcing and not ctx.expanding_dataclass_call_parameters:
                 pruning.mark_arg_path_used(ctx.func.func_id, arg_path)
