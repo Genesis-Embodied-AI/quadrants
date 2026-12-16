@@ -28,7 +28,7 @@ _graph_ids_by_instance: WeakIdentityCache[tuple[int, ...]] = WeakIdentityCache()
 
 def _collect_container_ids_for_alias_detection(py_obj: Any) -> tuple[int, ...]:
     """Record container identities, including repeated references, in traversal order."""
-    return tuple(id(container) for _, container in walk_containers(py_obj))
+    return tuple(id(container) for _, container in walk_containers(py_obj, None))
 
 
 def get_container_alias_key(py_args: Sequence[Any]) -> AliasKey:

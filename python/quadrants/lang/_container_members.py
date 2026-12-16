@@ -2,7 +2,7 @@
 
 import dataclasses
 from collections.abc import Iterator
-from typing import Any
+from typing import Any, overload
 
 from quadrants.lang._name_utils import ArgumentPath
 from quadrants.lang._qd_tuple import QdTuple
@@ -25,9 +25,18 @@ def iter_container_members(py_obj: Any) -> Iterator[tuple[str | int, Any]] | Non
     return None
 
 
-def walk_containers(py_obj: Any, argument_path: ArgumentPath = ()) -> Iterator[tuple[ArgumentPath, Any]]:
+@overload
+def walk_containers(py_obj: Any, argument_path: ArgumentPath = ()) -> Iterator[tuple[ArgumentPath, Any]]: ...
+
+
+@overload
+def walk_containers(py_obj: Any, argument_path: None) -> Iterator[tuple[None, Any]]: ...
+
+
+def walk_containers(py_obj: Any, argument_path: ArgumentPath | None = ()) -> Iterator[tuple[ArgumentPath | None, Any]]:
     """Yield containers and their paths, recording repeated references but expanding each identity only once.
 
+    Pass None to skip path construction; yielded paths then stay None. An empty tuple tracks paths from the root.
     Visit stored members in reverse order, matching container-alias numbering. Scalars and arrays are leaves.
     Properties are not evaluated. This traversal does not validate whether a container combination is supported.
     """
@@ -46,4 +55,4 @@ def walk_containers(py_obj: Any, argument_path: ArgumentPath = ()) -> Iterator[t
 
         seen_ids.add(identity)
         yield path, py_obj
-        pending.extend(((*path, name), member) for name, member in members)
+        pending.extend((None if path is None else (*path, name), member) for name, member in members)
