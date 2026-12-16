@@ -20,6 +20,7 @@ from quadrants.lang._final.final_dataclass_fields import (
     validate_final_field_and_cache_mem_spec_sig,
 )
 from quadrants.lang._ndarray import Ndarray
+from quadrants.lang._qd_tuples import Tuple
 from quadrants.lang._runtime_tuple import create_tuple_annotation
 from quadrants.lang._runtime_typing.deferred_errors import (
     create_deferred_member_type_for_invalid_dataclass_member,
@@ -34,7 +35,6 @@ from quadrants.lang._runtime_typing.types import (
     is_frozen_dataclass,
     is_runtime_dataclass_schema,
 )
-from quadrants.lang._tuple import Tuple
 from quadrants.lang._weak_identity_cache import WeakIdentityCache
 from quadrants.lang.any_array import AnyArray
 from quadrants.lang.buffer_view import BufferView

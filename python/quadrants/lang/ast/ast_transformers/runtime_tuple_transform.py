@@ -4,7 +4,7 @@ import ast
 from collections.abc import Callable
 from typing import Any
 
-from quadrants.lang._tuple import Tuple
+from quadrants.lang._qd_tuples import Tuple
 
 
 def build_tuple_for(

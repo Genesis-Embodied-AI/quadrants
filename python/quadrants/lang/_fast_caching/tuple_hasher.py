@@ -5,8 +5,8 @@ from typing import Any
 from quadrants._tensor_wrapper import Tensor
 from quadrants.lang._final.final_class_identity import UncacheableFinalValueError
 from quadrants.lang._kernel_types import SpecSigTarget
+from quadrants.lang._qd_tuples import Tuple
 from quadrants.lang._runtime_tuple_plan import TuplePlan
-from quadrants.lang._tuple import Tuple
 from quadrants.lang._wrap_inspect import get_source_info_and_src
 from quadrants.lang.kernel_arguments import ArgMetadata
 from quadrants.types.ndarray_type import NdarrayType

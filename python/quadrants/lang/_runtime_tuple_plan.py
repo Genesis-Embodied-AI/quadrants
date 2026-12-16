@@ -17,12 +17,12 @@ from quadrants.lang._kernel_specialization_mapper_hotpath import (
 )
 from quadrants.lang._kernel_types import SpecSigTarget
 from quadrants.lang._ndarray import Ndarray
+from quadrants.lang._qd_tuples import Tuple
 from quadrants.lang._quadrants_callable import BoundQuadrantsCallable, QuadrantsCallable
 from quadrants.lang._runtime_typing.dataclass_schemas import (
     cached_infer_dataclass_schema,
     infer_member_type,
 )
-from quadrants.lang._tuple import Tuple
 from quadrants.lang.exception import QuadrantsRuntimeTypeError
 from quadrants.lang.expr import Expr
 from quadrants.lang.field import Field

@@ -37,7 +37,7 @@ from quadrants._tensor_wrapper import (
     VectorTensor,
     wrap,
 )
-from quadrants.lang._tuple import Tuple as Tuple
+from quadrants.lang._qd_tuples import Tuple as Tuple
 
 # Backward-compatible aliases for the prefixed tensor wrapper names.
 _Tensor = Tensor

@@ -36,13 +36,13 @@ from quadrants.lang._name_utils import (
     format_argument_path,
 )
 from quadrants.lang._optional_annotation import OPTIONAL_ABSENT
+from quadrants.lang._qd_tuples import Tuple
 from quadrants.lang._quadrants_callable import BoundQuadrantsCallable
 from quadrants.lang._runtime_typing.types import (
     DeferredMemberError,
     DeferredMemberType,
     is_runtime_dataclass_schema,
 )
-from quadrants.lang._tuple import Tuple
 from quadrants.lang.ast.ast_transformer_utils import (
     FuncCompilePassContext,
     MemberBinding,
