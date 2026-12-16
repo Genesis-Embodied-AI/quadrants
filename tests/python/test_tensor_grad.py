@@ -1,7 +1,7 @@
-"""Tests for ``needs_grad=True`` on the tensor factories.
+"""Tests for `needs_grad=True` on the tensor factories.
 
-The factories pass ``needs_grad`` through to ``qd.field`` / ``qd.ndarray`` via ``**kwargs``; ``qd.Vector.ndarray`` /
-``qd.Matrix.ndarray`` accept ``needs_grad`` and allocate a companion grad ndarray of matching shape and element type
+The factories pass `needs_grad` through to `qd.field` / `qd.ndarray` via `**kwargs`; `qd.Vector.ndarray` /
+`qd.Matrix.ndarray` accept `needs_grad` and allocate a companion grad ndarray of matching shape and element type
 (real-only). These tests lock that behaviour as part of the public contract on every (factory, backend) combination.
 
 Behavioural tests are parametrized over both backends. The int-dtype rejection check is NDARRAY-only because the FIELD
@@ -196,13 +196,13 @@ def test_tensor_mat_ndarray_needs_grad_rejects_int_dtype():
 @pytest.mark.parametrize("backend", BACKENDS, ids=BACKEND_IDS)
 @test_utils.test()
 def test_has_grad_has_dual_reflect_storage_allocation(backend):
-    """``Tensor.has_grad()`` / ``has_dual()`` report whether the adjoint / dual storage is actually allocated.
+    """`Tensor.has_grad()` / `has_dual()` report whether the adjoint / dual storage is actually allocated.
 
-    Internal details: on the FIELD backend ``self.grad`` / ``self.dual`` are non-``None`` for every real-dtype field
-    (the wrapper is allocated up-front so ``qd.root.lazy_grad()`` / ``qd.root.lazy_dual()`` can populate it later), so
-    callers cannot rely on a plain ``is not None`` check to distinguish "allocated and writable" from "wrapper present
-    but un-placed". Pin that ``has_grad`` / ``has_dual`` mirror the SNode-level truth on FIELD and the storage-presence
-    truth on NDARRAY (where the grad ndarray is only allocated when ``needs_grad=True``).
+    Internal details: on the FIELD backend `self.grad` / `self.dual` are non-`None` for every real-dtype field
+    (the wrapper is allocated up-front so `qd.root.lazy_grad()` / `qd.root.lazy_dual()` can populate it later), so
+    callers cannot rely on a plain `is not None` check to distinguish "allocated and writable" from "wrapper present
+    but un-placed". Pin that `has_grad` / `has_dual` mirror the SNode-level truth on FIELD and the storage-presence
+    truth on NDARRAY (where the grad ndarray is only allocated when `needs_grad=True`).
     """
     x = qd.tensor(dtype=qd.f32, shape=(4,), backend=backend)
     assert not x.has_grad()

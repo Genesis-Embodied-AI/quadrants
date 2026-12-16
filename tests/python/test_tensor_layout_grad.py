@@ -2,7 +2,7 @@
 layouts on both backends.
 
 Pre-impl POC Q3b established this works on FIELD (axis_seq propagation to the grad SNode); the NDARRAY equivalent is
-the ``_qd_layout`` tag being copied onto the companion grad ndarray. These tests pin both contracts in the suite so
+the `_qd_layout` tag being copied onto the companion grad ndarray. These tests pin both contracts in the suite so
 an upstream regression surfaces immediately.
 """
 
@@ -19,9 +19,9 @@ BACKEND_IDS = ["field", "ndarray"]
 
 
 def _to_numpy_shape(canonical, layout, backend):
-    """Shape of ``a.to_numpy()`` after a layout-tagged allocation.
+    """Shape of `a.to_numpy()` after a layout-tagged allocation.
 
-    Both FIELD and NDARRAY return the canonical view from ``to_numpy()``; the layout is purely an internal storage
+    Both FIELD and NDARRAY return the canonical view from `to_numpy()`; the layout is purely an internal storage
     hint. The signature is kept for backwards compatibility with the rest of this file.
     """
     del layout, backend  # the canonical view is the same on both backends

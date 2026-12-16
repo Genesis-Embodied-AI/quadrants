@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
 """Render all PR change report artifacts from prepared inputs and identified function ranges.
 
-Phase 1 is ``build_inputs.py``; phase 2 (this script) consumes those outputs plus the agent's JSONL output. The agent
+Phase 1 is `build_inputs.py`; phase 2 (this script) consumes those outputs plus the agent's JSONL output. The agent
 supplies function names and line ranges; counts are computed deterministically from the diffs and HEAD/base contents
-using the same counting rules as ``build_inputs.py``.
+using the same counting rules as `build_inputs.py`.
 
 JSONL input (one object per line) -- emitted by the agent::
 
   {"path": "<path>", "name": "<func>", "head": [<start>, <end>] | null, "base": [<start>, <end>] | null}
 
-Output ``report.md`` contains the complete report: group totals, then each group's file table followed by its per-file
-function breakdowns. All tables use ``render_table``. Functions are split into New, Existing, and Deleted sections and
-sorted by added lines descending, then removed lines descending. ``report_header.md`` contains compact file summaries.
+Output `report.md` contains the complete report: group totals, then each group's file table followed by its per-file
+function breakdowns. All tables use `render_table`. Functions are split into New, Existing, and Deleted sections and
+sorted by added lines descending, then removed lines descending. `report_header.md` contains compact file summaries.
 
 The LoC column is the BASE (pre-PR) counted-line total: file size before the PR or function body size before the PR.
 Newly added files and functions have LoC 0; deleted files and functions retain their original size. Added and Removed
@@ -26,7 +26,7 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-# Allow importing helper functions from ``build_inputs.py`` (in the same directory).
+# Allow importing helper functions from `build_inputs.py` (in the same directory).
 sys.path.insert(0, str(Path(__file__).parent))
 from build_inputs import (  # noqa: E402  (import after sys.path tweak)
     FileSummary,
@@ -222,7 +222,7 @@ class _FileBookkeeping:
 def _load_function_ranges(jsonl_path: Path) -> dict[str, list[_FunctionEntry]]:
     """Parse the agent's JSONL and group entries by file path. Malformed lines are skipped.
 
-    Identical ``(path, name, head, base)`` tuples are deduplicated -- some agents (e.g.
+    Identical `(path, name, head, base)` tuples are deduplicated -- some agents (e.g.
     composer-2) occasionally emit the entire JSONL stream twice, which would otherwise
     cause the coalesce-by-name step to double the per-function counts.
     """
@@ -304,11 +304,11 @@ def _build_file_bookkeeping(summary: FileSummary, output_dir: Path) -> _FileBook
 
 
 def _attribute_function(entry: _FunctionEntry, book: _FileBookkeeping) -> tuple[int, int, int, bool, bool]:
-    """Return ``(total, added, removed, is_new, is_deleted)`` for a single function entry.
+    """Return `(total, added, removed, is_new, is_deleted)` for a single function entry.
 
-    ``total`` is the number of code lines in the function's BASE (pre-PR) body, i.e. how big
-    this function was before this PR. For NEW functions (no base body) this is 0. ``added`` /
-    ``removed`` are the number of ``+`` / ``-`` diff lines that fall inside the function's
+    `total` is the number of code lines in the function's BASE (pre-PR) body, i.e. how big
+    this function was before this PR. For NEW functions (no base body) this is 0. `added` /
+    `removed` are the number of `+` / `-` diff lines that fall inside the function's
     HEAD / base range AND are themselves code lines (excluding comments / blank lines / Python
     multi-line strings).
     """
@@ -329,7 +329,7 @@ def _attribute_function(entry: _FunctionEntry, book: _FileBookkeeping) -> tuple[
 
 @dataclass
 class _AttributedEntry:
-    """A ``_FunctionEntry`` plus its computed total / added / removed counts."""
+    """A `_FunctionEntry` plus its computed total / added / removed counts."""
 
     entry: _FunctionEntry
     total: int
@@ -350,9 +350,9 @@ def _attribute_all(entries: list[_FunctionEntry], book: _FileBookkeeping) -> lis
 
 
 def _coalesce_by_name(attributed: list[_AttributedEntry]) -> list[_AttributedEntry]:
-    """Merge attributed entries that share the same ``name`` by summing counts.
+    """Merge attributed entries that share the same `name` by summing counts.
 
-    The agent legitimately emits multiple ``<module>`` entries when module-level changes
+    The agent legitimately emits multiple `<module>` entries when module-level changes
     are scattered between function definitions; collapsing them into one row per file is
     cleaner than showing the same name several times. Counts are summed (assumes the
     agent's ranges within a file are disjoint, per the prompt's overlap rule).
@@ -382,10 +382,10 @@ def _impact_sort_key(a: _AttributedEntry) -> tuple[int, int, str]:
 
 
 def _function_label(name: str) -> str:
-    """Append ``()`` only when the agent did not already supply a parenthesized signature.
+    """Append `()` only when the agent did not already supply a parenthesized signature.
 
-    For overloads like ``Foo::visit(RangeForStmt*)`` the agent's parameter list is the
-    disambiguating part; we keep it verbatim instead of producing ``Foo::visit(...)()``.
+    For overloads like `Foo::visit(RangeForStmt*)` the agent's parameter list is the
+    disambiguating part; we keep it verbatim instead of producing `Foo::visit(...)()`.
     """
     return name if name.rstrip().endswith(")") else f"{name}()"
 

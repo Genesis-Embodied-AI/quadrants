@@ -10,7 +10,7 @@ class BufferViewType:
         dtype: Element data type (e.g. qd.f32).
         boundary: Boundary mode for the underlying ndarray ("unsafe", "clamp").
 
-    Prefer using the ``BufferView[dtype]`` square-bracket syntax::
+    Prefer using the `BufferView[dtype]` square-bracket syntax::
 
         from quadrants import BufferView
 

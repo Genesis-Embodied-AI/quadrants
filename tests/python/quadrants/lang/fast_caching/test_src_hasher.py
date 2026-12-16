@@ -196,10 +196,10 @@ def test_src_hasher_store_validate(monkeypatch: pytest.MonkeyPatch, tmp_path: pa
 def test_src_hasher_store_validate_round_trips_schema_v3_metadata(
     monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path, temporary_module
 ) -> None:
-    """Schema v3 (`cachevalue-v3-ast-resolved-ids`) added AST-resolved arg-id fields to the persisted ``CacheValue`` so
+    """Schema v3 (`cachevalue-v3-ast-resolved-ids`) added AST-resolved arg-id fields to the persisted `CacheValue` so
     the launch path can forward them after a fast-cache restore (which skips AST transformation). This test pins the
-    round-trip for the new fields -- ``graph_do_while_levels`` as 3-tuples carrying ``cond_cpp_arg_id``, plus
-    ``checkpoint_yield_on_args`` / ``checkpoint_yield_on_cpp_arg_ids`` / ``checkpoint_user_labels_by_cp_id``. Without
+    round-trip for the new fields -- `graph_do_while_levels` as 3-tuples carrying `cond_cpp_arg_id`, plus
+    `checkpoint_yield_on_args` / `checkpoint_yield_on_cpp_arg_ids` / `checkpoint_user_labels_by_cp_id`. Without
     this, a schema bug (wrong tuple arity, dropped field, mis-typed BaseModel default) would only surface via a hard-to-
     debug functional regression in a fast-cached checkpoint / graph_do_while kernel."""
     test_files_path = pathlib.Path("tests/python/quadrants/lang/fast_caching/test_files")
@@ -215,7 +215,7 @@ def test_src_hasher_store_validate_round_trips_schema_v3_metadata(
     mod = temporary_module("child_diff_schema_v3")
     info, _src = _wrap_inspect.get_source_info_and_src(mod.f1.fn)
     fileinfos = [info]
-    # L2 key (source+config, then the args-narrow tail) - the layer ``store`` / ``load`` operate on.
+    # L2 key (source+config, then the args-narrow tail) - the layer `store` / `load` operate on.
     l1_key = src_hasher.make_source_config_key(info)
     pruned_args_disk_spec_sig = src_hasher.build_pruned_args_disk_spec_sig(info, [], [], None)
     assert pruned_args_disk_spec_sig is not None
@@ -254,9 +254,9 @@ def test_src_hasher_intenum_qualname_round_trip(
     monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path, temporary_module
 ) -> None:
     """Schema v4 (`cachevalue-v4-intenum-qualnames`) added a parallel `checkpoint_user_label_enum_qualnames` column so
-    an ``IntEnum`` cp_id round-trips through fast-cache restore as the original enum member rather than the underlying
-    int. ``src_hasher.store`` derives the qualname column from the live label list (which still holds the original
-    ``IntEnum`` instances) before pydantic int-coerces them; ``_resolve_intenum_member`` re-imports the enum class on
+    an `IntEnum` cp_id round-trips through fast-cache restore as the original enum member rather than the underlying
+    int. `src_hasher.store` derives the qualname column from the live label list (which still holds the original
+    `IntEnum` instances) before pydantic int-coerces them; `_resolve_intenum_member` re-imports the enum class on
     load. This test covers both the store-side derivation (mixed IntEnum / plain int / None) and the load-side
     resolution (verifies identity is preserved, not just int equality)."""
     test_files_path = pathlib.Path("tests/python/quadrants/lang/fast_caching/test_files")
@@ -268,7 +268,7 @@ def test_src_hasher_intenum_qualname_round_trip(
     shutil.copy2(test_files_path / "child_diff_base.py", temp_import_path / "child_diff_v4_intenum.py")
     mod = temporary_module("child_diff_v4_intenum")
     info, _src = _wrap_inspect.get_source_info_and_src(mod.f1.fn)
-    # L2 key (source+config, then the args-narrow tail) - the layer ``store`` / ``load`` operate on.
+    # L2 key (source+config, then the args-narrow tail) - the layer `store` / `load` operate on.
     l1_key = src_hasher.make_source_config_key(info)
     pruned_args_disk_spec_sig = src_hasher.build_pruned_args_disk_spec_sig(info, [], [], None)
     assert pruned_args_disk_spec_sig is not None

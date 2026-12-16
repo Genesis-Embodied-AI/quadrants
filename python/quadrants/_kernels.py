@@ -46,9 +46,9 @@ def tensor_to_ext_arr(tensor: template(), arr: ndarray_type.ndarray()):
 
 @kernel
 def ndarray_to_ext_arr(ndarray: ndarray_type.ndarray(), arr: ndarray_type.ndarray()):
-    # Iterate via ``arr`` (always untagged, canonical-shaped) so that subscripting ``ndarray[I]`` on a layout-tagged
+    # Iterate via `arr` (always untagged, canonical-shaped) so that subscripting `ndarray[I]` on a layout-tagged
     # source applies the canonical->physical permutation correctly and writes land at the canonical positions in
-    # ``arr``. For untagged sources both sides share a shape so behaviour is identical to ``grouped(ndarray)``.
+    # `arr`. For untagged sources both sides share a shape so behaviour is identical to `grouped(ndarray)`.
     for I in grouped(arr):
         arr[I] = ndarray[I]
 
@@ -102,7 +102,7 @@ def ndarray_to_ndarray(ndarray: ndarray_type.ndarray(), other: ndarray_type.ndar
 
 @kernel
 def ext_arr_to_ndarray(arr: ndarray_type.ndarray(), ndarray: ndarray_type.ndarray()):
-    # Symmetric to ``ndarray_to_ext_arr``: iterate via the untagged, canonical-shaped ``arr``. ``ndarray[I]`` then
+    # Symmetric to `ndarray_to_ext_arr`: iterate via the untagged, canonical-shaped `arr`. `ndarray[I]` then
     # permutes I from canonical to physical on layout-tagged destinations.
     for I in grouped(arr):
         ndarray[I] = arr[I]
@@ -285,12 +285,12 @@ def warp_shfl_up_i32(val: template()):
 
 @func
 def subgroup_inclusive_add_warp_i32(val: template()):
-    """Single-arg adapter around ``subgroup.inclusive_add_tiled(val, 5)``.
+    """Single-arg adapter around `subgroup.inclusive_add_tiled(val, 5)`.
 
-    The prefix-sum kernel ``scan_add_inclusive`` takes its scan primitive as a ``template()`` callable invoked with
-    one argument ``fn(val)``.  The portable ``subgroup.inclusive_add_tiled`` takes ``(value, log2_size)`` - this
-    adapter pre-binds ``log2_size=5`` to scan a full 32-lane warp/wave, matching ``WARP_SZ`` in
-    ``scan_add_inclusive``.
+    The prefix-sum kernel `scan_add_inclusive` takes its scan primitive as a `template()` callable invoked with
+    one argument `fn(val)`.  The portable `subgroup.inclusive_add_tiled` takes `(value, log2_size)` - this
+    adapter pre-binds `log2_size=5` to scan a full 32-lane warp/wave, matching `WARP_SZ` in
+    `scan_add_inclusive`.
     """
     return subgroup.inclusive_add_tiled(val, 5)
 

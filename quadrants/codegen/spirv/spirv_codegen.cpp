@@ -1488,11 +1488,11 @@ void TaskCodegen::visit(InternalFuncStmt *stmt) {
 
   // Note: the SPIR-V-only `subgroupAdd` / `subgroupMul` / `subgroupMin` / `subgroupMax` / `subgroupAnd` /
   // `subgroupOr` / `subgroupXor` reductions have been removed.  Likewise the
-  // `subgroupInclusive{Add,Mul,Min,Max,And,Or,Xor}` ops are gone: all seven are implemented as portable ``@qd.func``
+  // `subgroupInclusive{Add,Mul,Min,Max,And,Or,Xor}` ops are gone: all seven are implemented as portable `@qd.func`
   // Hillis-Steele scans over `subgroupShuffleUp` in Python, so the SPIR-V codegen branch and the matching internal-op
-  // registrations have been removed.  An ``InternalFuncStmt`` carrying one of those removed names would fall through
-  // the dispatcher below and hit the final ``QD_ERROR``, surfacing the mismatch instead of registering a
-  // default-constructed ``spirv::Value`` and producing invalid SPIR-V at run time.
+  // registrations have been removed.  An `InternalFuncStmt` carrying one of those removed names would fall through
+  // the dispatcher below and hit the final `QD_ERROR`, surfacing the mismatch instead of registering a
+  // default-constructed `spirv::Value` and producing invalid SPIR-V at run time.
 
   const std::unordered_set<std::string> shuffle_ops{"subgroupShuffleDown", "subgroupShuffleUp", "subgroupShuffle"};
 
@@ -1559,8 +1559,8 @@ void TaskCodegen::visit(InternalFuncStmt *stmt) {
     val = ir_->make_value(spv::OpGroupNonUniformBroadcast, value.stype,
                           ir_->int_immediate_number(ir_->i32_type(), spv::ScopeSubgroup), value, index);
   } else if (stmt->func_name == "subgroupBallotU32") {
-    // ``OpGroupNonUniformBallot`` produces a uvec4 of 128 ballot bits.  Component 0 covers lanes 0..31, which is
-    // exactly what the ``u32`` ballot form ( ``ballot_first_n``) advertises; lanes 32..63 (on wave64 backends) are not
+    // `OpGroupNonUniformBallot` produces a uvec4 of 128 ballot bits.  Component 0 covers lanes 0..31, which is
+    // exactly what the `u32` ballot form ( `ballot_first_n`) advertises; lanes 32..63 (on wave64 backends) are not
     // represented in the u32 result, matching the AMDGPU / CUDA u32 forms.
     auto predicate = ir_->query_value(stmt->args[0]->raw_name());
     auto pred_bool =
@@ -1570,7 +1570,7 @@ void TaskCodegen::visit(InternalFuncStmt *stmt) {
     val = ir_->make_value(spv::OpCompositeExtract, ir_->u32_type(), ballot_vec, 0);
   } else if (stmt->func_name == "subgroupBallotU64") {
     // For the full-subgroup u64 form we extract components 0 and 1 (lanes 0..31 and 32..63 respectively) and pack
-    // them into a single u64: ``u64(hi) << 32 | u64(lo)``.  On wave32 component 1 is naturally zero (no lanes 32+
+    // them into a single u64: `u64(hi) << 32 | u64(lo)`.  On wave32 component 1 is naturally zero (no lanes 32+
     // exist), so the high half of the result is zero and the API is uniform across wavefront modes.
     auto predicate = ir_->query_value(stmt->args[0]->raw_name());
     auto pred_bool =

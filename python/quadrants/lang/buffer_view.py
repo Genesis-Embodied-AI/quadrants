@@ -73,7 +73,7 @@ class BufferView:
 
         sub = view.subview(offset=4, size=8)
 
-    Annotate kernel/func parameters with ``BufferView[dtype]`` or plain ``BufferView``::
+    Annotate kernel/func parameters with `BufferView[dtype]` or plain `BufferView`::
 
         @qd.kernel
         def k(v: BufferView[qd.f32]):
@@ -85,7 +85,7 @@ class BufferView:
 
     @classmethod
     def __class_getitem__(cls, dtype):
-        """Enable ``BufferView[qd.f32]`` as a kernel/func type annotation."""
+        """Enable `BufferView[qd.f32]` as a kernel/func type annotation."""
         if isinstance(dtype, tuple):
             return BufferViewType(*dtype)
         return BufferViewType(dtype)
@@ -126,7 +126,7 @@ class BufferView:
 
     @property
     def shape(self):
-        """Returns the shape of this view as a tuple, e.g. ``(16,)``."""
+        """Returns the shape of this view as a tuple, e.g. `(16,)`."""
         return (self.size,)
 
     def subview(self, offset, size):
@@ -175,7 +175,7 @@ class BufferView:
         return BufferView(self.arr, new_offset, size_expr)
 
     def __getitem__(self, key):
-        """Slice a view to create a subview (host-side only): ``view[2:6]``.
+        """Slice a view to create a subview (host-side only): `view[2:6]`.
 
         In kernels, slicing goes through impl.subscript() -> subview() instead.
         """

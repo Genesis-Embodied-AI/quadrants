@@ -1541,13 +1541,13 @@ def test_vec_proxy_syr_sub_3d(TILE, make_tile, tdim, m_size, tensor_type):
 def test_vec_proxy_non_identity_dtype(TILE, make_tile, tdim, m_size):
     """Regression: vec-proxy resolve must not depend on the register dtype's object identity.
 
-    ``qd.init(default_fp=...)`` stores a *deep copy* of the dtype as the runtime default_fp (see misc.py), and a
-    deep-copied ``DataType`` compares equal to ``qd.f32`` (same hash) but has an ``id`` outside
-    ``primitive_types.type_ids``.  ``_resolve_vec2d``/``_resolve_vec3d`` used to seed their per-thread scalar with
-    ``dtype(0.0)``, which the AST transformer only rewrites into a typed constant when ``id(dtype)`` is registered --
-    otherwise it falls through to a raw call and raises ``QuadrantsSyntaxError: Quadrants data types cannot be called
-    outside Quadrants kernels``.  Combined with the value-keyed, process-global tile cache (first-insert-wins, shared
-    across ``qd.init`` cycles), this surfaced as an xdist-order-dependent flake.  Build a tile from such a
+    `qd.init(default_fp=...)` stores a *deep copy* of the dtype as the runtime default_fp (see misc.py), and a
+    deep-copied `DataType` compares equal to `qd.f32` (same hash) but has an `id` outside
+    `primitive_types.type_ids`.  `_resolve_vec2d`/`_resolve_vec3d` used to seed their per-thread scalar with
+    `dtype(0.0)`, which the AST transformer only rewrites into a typed constant when `id(dtype)` is registered --
+    otherwise it falls through to a raw call and raises `QuadrantsSyntaxError: Quadrants data types cannot be called
+    outside Quadrants kernels`.  Combined with the value-keyed, process-global tile cache (first-insert-wins, shared
+    across `qd.init` cycles), this surfaced as an xdist-order-dependent flake.  Build a tile from such a
     non-identity dtype and exercise both the 2D and 3D vec-proxy paths.
     """
     nonid_dtype = copy.deepcopy(qd.f32)

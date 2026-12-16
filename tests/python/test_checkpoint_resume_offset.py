@@ -1,19 +1,19 @@
-"""End-to-end tests for the ``qd.checkpoint`` yield-resume loop, mirroring the qipc ``test_resume_offset.cu`` scenarios.
+"""End-to-end tests for the `qd.checkpoint` yield-resume loop, mirroring the qipc `test_resume_offset.cu` scenarios.
 
 Two cross-product axes:
 
   - **Scenario A**: three sequential checkpoints (no enclosing WHILE).
-  - **Scenario B**: three checkpoints inside a ``qd.graph.do_while`` body.
+  - **Scenario B**: three checkpoints inside a `qd.graph.do_while` body.
 
-  - **YieldResume::This**: ``kernel.resume(from_checkpoint=status.checkpoint)`` -- re-run the yielding cp.
+  - **YieldResume::This**: `kernel.resume(from_checkpoint=status.checkpoint)` -- re-run the yielding cp.
   - **YieldResume::Next**: the user labels every checkpoint AND the "next" one they want to resume past the yielder
     into; on yield they resume from the latter. With the new auto-wrap API the user can't compute
-    ``status.checkpoint + 1`` because labels are opaque and implicit checkpoints between yielders carry ``None`` --
+    `status.checkpoint + 1` because labels are opaque and implicit checkpoints between yielders carry `None` --
     instead the canonical pattern is to label both the yielder and the immediately-following resume target, then pass
     the target label explicitly.
 
 The qipc test's nested-WHILE Scenario C is out of scope for now because Quadrants does not yet support nesting of
-``qd.graph.do_while``.
+`qd.graph.do_while`.
 
 All tests gate on backends that implement the host-side yield/resume contract; backends without it (e.g. older CUDA)
 skip rather than asserting.
@@ -63,7 +63,7 @@ def _make_buffers():
 
 class _CP(IntEnum):
     """Source-order checkpoint labels for the scenarios below. The two yielders are LOAD / SIM; AFTER_LOAD / AFTER_SIM
-    are explicit resume targets the host loop uses for the ``YieldResume::Next`` variant (skip past the yielder)."""
+    are explicit resume targets the host loop uses for the `YieldResume::Next` variant (skip past the yielder)."""
 
     LOAD = 0
     AFTER_LOAD = 1
@@ -77,7 +77,7 @@ def test_resume_offset_sequential_this():
 
     Layout: one explicit yielder on the first counter; the second and third counters auto-wrap into implicit
     checkpoints. cp LOAD yields once on the first launch, the host clears the flag and calls
-    ``resume(from_checkpoint=LOAD)``, which re-runs LOAD (this time without yielding because the host cleared the flag)
+    `resume(from_checkpoint=LOAD)`, which re-runs LOAD (this time without yielding because the host cleared the flag)
     and the trailing implicit checkpoints.
 
     Expected: A hit 2x (yield + resume), B and C hit 1x each (resume launch only). One host yield callback.
@@ -121,7 +121,7 @@ def test_resume_offset_sequential_next():
     """Scenario A, YieldResume::Next: yielding cp is skipped on the resume launch.
 
     Layout: an implicit (over A) then the SIM yielder (over B) then an explicit resume target AFTER_SIM (over C). On
-    yield from SIM the host loops back with ``resume(from_checkpoint=AFTER_SIM)``, which skips A's implicit, SIM, and
+    yield from SIM the host loops back with `resume(from_checkpoint=AFTER_SIM)`, which skips A's implicit, SIM, and
     runs AFTER_SIM. To make AFTER_SIM addressable as a label, it has to be an explicit checkpoint -- a bare for-loop
     would auto-wrap as None-labelled and the user couldn't name it. This is the canonical Next-variant pattern under
     the new label-based API.
@@ -169,10 +169,10 @@ def test_resume_offset_sequential_next():
 
 @test_utils.test()
 def test_resume_offset_loop_this():
-    """Scenario B, YieldResume::This: yield inside a ``qd.graph.do_while`` re-runs the yielding cp.
+    """Scenario B, YieldResume::This: yield inside a `qd.graph.do_while` re-runs the yielding cp.
 
     Three checkpoints inside a WHILE loop of 3 iterations: SIM yields on the first iteration of the first launch; the
-    WHILE exits early. The host calls ``resume(from_checkpoint=SIM)``. On the resume's first iteration, the leading
+    WHILE exits early. The host calls `resume(from_checkpoint=SIM)`. On the resume's first iteration, the leading
     implicit is skipped and SIM, the trailing implicit (with counter decrement) all run. The cond-with-yield kernel
     resets resume_point to 0 at end of that iteration, so iters 2 and 3 run the full body.
 
@@ -218,9 +218,9 @@ def test_resume_offset_loop_this():
 
 @test_utils.test()
 def test_resume_offset_loop_next():
-    """Scenario B, YieldResume::Next: yield in ``qd.graph.do_while`` skips yielding cp on resume.
+    """Scenario B, YieldResume::Next: yield in `qd.graph.do_while` skips yielding cp on resume.
 
-    Same shape as ``_loop_this`` but with an explicit AFTER_SIM checkpoint after the yielder, so the host can resume
+    Same shape as `_loop_this` but with an explicit AFTER_SIM checkpoint after the yielder, so the host can resume
     past SIM. The labels make the resume target stable across renumbering of any neighbouring implicit checkpoints.
 
     Iter 1 (yield launch): implicit (A+=1), SIM (B+=1, yields), exit WHILE.

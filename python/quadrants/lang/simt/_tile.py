@@ -4,14 +4,14 @@
 Register-resident NxN tile operations.
 
 Each tile is an NxN matrix distributed across N threads in a subgroup, one row per thread, with each row stored in N
-scalar registers held in an unpacked vector field (``self.r``).  Cross-thread communication uses subgroup shuffles --
+scalar registers held in an unpacked vector field (`self.r`).  Cross-thread communication uses subgroup shuffles --
 no shared memory needed.
 
-A single factory ``_make_tile_class(N, dtype)`` builds the tile dataclass for both supported tile sizes (N == 16 and
-N == 32).  The user-facing entry points are the proxies ``qd.simt.Tile16x16`` and ``qd.simt.Tile32x32``, which defer
-dtype resolution to kernel compile time (defaulting to the runtime ``default_fp``).
+A single factory `_make_tile_class(N, dtype)` builds the tile dataclass for both supported tile sizes (N == 16 and
+N == 32).  The user-facing entry points are the proxies `qd.simt.Tile16x16` and `qd.simt.Tile32x32`, which defer
+dtype resolution to kernel compile time (defaulting to the runtime `default_fp`).
 
-The thread's lane index (tid) is obtained internally via ``subgroup.invocation_id()``, so callers never need to pass
+The thread's lane index (tid) is obtained internally via `subgroup.invocation_id()`, so callers never need to pass
 it.  See docs/source/user_guide/tile.md for usage documentation.
 """
 
@@ -57,7 +57,7 @@ if _TYPE_CHECKING:
 class _OuterProduct:
     """Deferred outer product proxy for use with augmented assignment on a Tile.
 
-    Created by qd.outer(a, b). Not a quadrants expression -- only valid as the RHS of ``tile -= qd.outer(a, b)``.
+    Created by qd.outer(a, b). Not a quadrants expression -- only valid as the RHS of `tile -= qd.outer(a, b)`.
     """
 
     _qd_is_deferred = True
@@ -116,7 +116,7 @@ class _DeferredProxyMixin:
 class _TileSliceProxy(_DeferredProxyMixin):
     """Deferred 2D/3D array slice for tile load/store.
 
-    Created by subscripting a Field or ndarray with 2D slices, e.g. ``arr[row_start:row_stop, col_start:col_stop]``.
+    Created by subscripting a Field or ndarray with 2D slices, e.g. `arr[row_start:row_stop, col_start:col_stop]`.
     Not a quadrants expression -- only valid as the RHS of a tile assignment (load) or as the LHS target (store).
     """
 
@@ -144,8 +144,8 @@ class _TileSliceProxy(_DeferredProxyMixin):
 class _VecSliceProxy(_DeferredProxyMixin):
     """Deferred column-vector load from a 2D/3D array.
 
-    Created by ``arr[row_start:row_stop, col]`` or ``arr[batch_idx, row_start:row_stop, col]``.  Each subgroup thread
-    loads one element; out-of-range threads get 0.  Only valid as an argument to ``qd.outer()`` in tile augmented
+    Created by `arr[row_start:row_stop, col]` or `arr[batch_idx, row_start:row_stop, col]`.  Each subgroup thread
+    loads one element; out-of-range threads get 0.  Only valid as an argument to `qd.outer()` in tile augmented
     assignment.
     """
 
@@ -163,7 +163,7 @@ class _VecSliceProxy(_DeferredProxyMixin):
 class _TileRefProxy:
     """Proxy returned by tile[:] for the LHS of a load assignment.
 
-    Enables ``tile[:] = arr[r:r+N, c:n]``.  The ``[:]`` is required to distinguish in-place tile loads from variable
+    Enables `tile[:] = arr[r:r+N, c:n]`.  The `[:]` is required to distinguish in-place tile loads from variable
     rebinding.
     """
 
@@ -191,7 +191,7 @@ _tile_cache: dict = {}
 def _make_tile(N: int, dtype=None) -> "type[_TileProto]":
     """Create a TileNxN dataclass whose registers use the given scalar dtype (qd.f32 or qd.f64).
 
-    This is an internal factory.  Use ``qd.simt.Tile16x16`` / ``qd.simt.Tile32x32`` (the proxies) instead.
+    This is an internal factory.  Use `qd.simt.Tile16x16` / `qd.simt.Tile32x32` (the proxies) instead.
     """
     if dtype is None:
         dtype = qd.f32
@@ -208,7 +208,7 @@ def _make_tile_class(N: int, dtype):
 
     class _Tile:
         """An NxN tile distributed one row per subgroup thread, with each row held in N scalar registers via an unpacked
-        vector field.  ``TileNxN()`` creates a zero tile."""
+        vector field.  `TileNxN()` creates a zero tile."""
 
         r: qd.types.vector(N, dtype, unpacked=True)
 
@@ -310,19 +310,19 @@ def _make_tile_class(N: int, dtype):
             On return, the lower triangle holds L such that A = L @ L^T.  Each pivot is floored as
             sqrt(max(value, eps)) for numerical stability.
 
-            ``eps`` may be uniform or per-lane.  It is read only on the single lane that owns pivot ``k`` (the
-            ``tid == k`` branch below), so passing a thread-varying value floors pivot ``k`` with lane ``k``'s own
-            ``eps`` at no extra cost (no shuffle, no broadcast).  A caller that wants the floor relative to each row's
-            original diagonal should pass ``eps_rel * A_orig[k]`` per lane, where ``A_orig[k]`` is the ORIGINAL
-            diagonal it supplies: in a blocked factorization ``self.r[k]`` here is the Schur complement of the diagonal
+            `eps` may be uniform or per-lane.  It is read only on the single lane that owns pivot `k` (the
+            `tid == k` branch below), so passing a thread-varying value floors pivot `k` with lane `k`'s own
+            `eps` at no extra cost (no shuffle, no broadcast).  A caller that wants the floor relative to each row's
+            original diagonal should pass `eps_rel * A_orig[k]` per lane, where `A_orig[k]` is the ORIGINAL
+            diagonal it supplies: in a blocked factorization `self.r[k]` here is the Schur complement of the diagonal
             block, not the original A[k][k], so flooring against it would instead give a floor relative to the Schur
             complement.
             """
-            # ``k`` and ``j`` are wrapped in qd.static so the ``if k > j`` predicate folds at compile time and the
-            # ``self.r[k]`` / ``self.r[j]`` accesses resolve to a single unpacked-register slot per use (no runtime
-            # cascade).  The per-lane row-norm used for the diagonal update is carried in ``my_norm_sq``, so each
-            # diagonal step is O(1) rather than O(k).  The off-diagonal ``dot`` is split into two interleaved partial
-            # sums (``dot0`` / ``dot1``) so the back-to-back FMA dependency chain is cut in half, exposing more ILP.
+            # `k` and `j` are wrapped in qd.static so the `if k > j` predicate folds at compile time and the
+            # `self.r[k]` / `self.r[j]` accesses resolve to a single unpacked-register slot per use (no runtime
+            # cascade).  The per-lane row-norm used for the diagonal update is carried in `my_norm_sq`, so each
+            # diagonal step is O(1) rather than O(k).  The off-diagonal `dot` is split into two interleaved partial
+            # sums (`dot0` / `dot1`) so the back-to-back FMA dependency chain is cut in half, exposing more ILP.
             tid = qd.i32(qd.simt.subgroup.invocation_id())
             my_norm_sq = qd.cast(0.0, dtype)
             for k in qd.static(range(N)):
@@ -354,13 +354,13 @@ def _make_tile_class(N: int, dtype):
 
         @qd.func
         def _get_col(self, k):
-            """Read register column ``k`` at runtime via a static-unrolled cascade.
+            """Read register column `k` at runtime via a static-unrolled cascade.
 
-            The unpacked vector field rejects runtime indices, so the cascade is emitted explicitly.  With ``k`` a
-            runtime int and ``kk`` a python-int from ``qd.static``, the body of each iteration becomes a guarded
-            single-slot read; LLVM later selects on ``k`` to pick the matching slot.  Used by ``_trsm`` so the outer
-            loop can be a runtime ``range(N)`` (LLVM picks the unroll factor) rather than the fully-unrolled
-            ``qd.static(range(N))`` that spikes register pressure.
+            The unpacked vector field rejects runtime indices, so the cascade is emitted explicitly.  With `k` a
+            runtime int and `kk` a python-int from `qd.static`, the body of each iteration becomes a guarded
+            single-slot read; LLVM later selects on `k` to pick the matching slot.  Used by `_trsm` so the outer
+            loop can be a runtime `range(N)` (LLVM picks the unroll factor) rather than the fully-unrolled
+            `qd.static(range(N))` that spikes register pressure.
             """
             val = qd.cast(0.0, dtype)
             for kk in qd.static(range(N)):
@@ -370,7 +370,7 @@ def _make_tile_class(N: int, dtype):
 
         @qd.func
         def _set_col(self, k, val):
-            """Write register column ``k`` at runtime via a static-unrolled cascade.  See ``_get_col`` for rationale."""
+            """Write register column `k` at runtime via a static-unrolled cascade.  See `_get_col` for rationale."""
             for kk in qd.static(range(N)):
                 if k == kk:
                     self.r[kk] = val
@@ -382,12 +382,12 @@ def _make_tile_class(N: int, dtype):
             L is a TileNxN holding the lower-triangular Cholesky factor (from cholesky_).  On return, self holds the
             solution X.
 
-            The outer loop uses ``range(N)`` (runtime), not ``qd.static(range(N))``, so LLVM can pick the unroll
+            The outer loop uses `range(N)` (runtime), not `qd.static(range(N))`, so LLVM can pick the unroll
             factor: fully unrolling the N*N body fully explodes the live set and pushes ~37% more registers into the
             kernel, causing measurable perf loss on the blocked Cholesky benchmark (e.g. ~9% slower on
-            ``misc/demos/cholesky_blocked.py`` for N=92).  The inner ``j`` loop is also ``range(N)`` for the same
-            reason.  Runtime access into the unpacked-vector field goes through ``_get_col`` / ``_set_col`` which emit
-            explicit cascades over ``self.r[kk]`` for static ``kk``.
+            `misc/demos/cholesky_blocked.py` for N=92).  The inner `j` loop is also `range(N)` for the same
+            reason.  Runtime access into the unpacked-vector field goes through `_get_col` / `_set_col` which emit
+            explicit cascades over `self.r[kk]` for static `kk`.
             """
             for c in range(N):
                 dot = qd.cast(0.0, dtype)
@@ -488,8 +488,8 @@ def _make_tile_class(N: int, dtype):
 class _TileProxy:
     """Proxy for dtype-at-point-of-use tile creation.
 
-    Use as ``qd.simt.Tile16x16.zeros(dtype=qd.f32)`` or ``qd.simt.Tile32x32.zeros(dtype=qd.f32)`` inside a kernel.
-    The dtype is resolved at kernel compilation time, defaulting to the compile config's ``default_fp`` if omitted.
+    Use as `qd.simt.Tile16x16.zeros(dtype=qd.f32)` or `qd.simt.Tile32x32.zeros(dtype=qd.f32)` inside a kernel.
+    The dtype is resolved at kernel compilation time, defaulting to the compile config's `default_fp` if omitted.
     """
 
     def __init__(self, N: int) -> None:

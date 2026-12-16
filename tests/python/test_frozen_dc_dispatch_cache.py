@@ -1,7 +1,7 @@
 """Tests for frozen-dataclass dispatch caching.
 
-Verifies that the per-launch field plan cache (``_frozen_dc_plans``) and the per-instance unwrapped-value cache
-(``_qd_dc_unwrapped``) in ``_func_base._recursive_set_args`` work correctly for frozen dataclasses with ndarray
+Verifies that the per-launch field plan cache (`_frozen_dc_plans`) and the per-instance unwrapped-value cache
+(`_qd_dc_unwrapped`) in `_func_base._recursive_set_args` work correctly for frozen dataclasses with ndarray
 fields. The caching must be transparent: calling a kernel multiple times with the same frozen struct instance must
 produce identical results, and the cached values must not interfere when the same struct type is used with different
 kernel instances or when a new struct instance is created.

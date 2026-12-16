@@ -1,4 +1,4 @@
-"""Unwrap the optional (``T | None``) spelling of a kernel-argument annotation."""
+"""Unwrap the optional (`T | None`) spelling of a kernel-argument annotation."""
 
 import types
 import typing
@@ -11,7 +11,7 @@ _NoneType = type(None)
 
 
 class _OptionalAbsent:
-    """specialization signature sentinel for an optional ndarray slot passed ``None``.
+    """specialization signature sentinel for an optional ndarray slot passed `None`.
 
     A distinct, hashable singleton so the absent case gets its own specialization signature.
     """
@@ -26,19 +26,19 @@ OPTIONAL_ABSENT = _OptionalAbsent()
 
 
 def _is_optional_capable(inner) -> bool:
-    """The families with an absent-value path; ``T | None`` on anything else has no runtime meaning."""
+    """The families with an absent-value path; `T | None` on anything else has no runtime meaning."""
     if inner is _TensorClass:
         return True
     if inner is template or isinstance(inner, template):
         return True
-    # NDArray annotations are instances (``NDArray[dtype, ndim]``), so accept the bare class too.
+    # NDArray annotations are instances (`NDArray[dtype, ndim]`), so accept the bare class too.
     if inner is ndarray_type.NdarrayType or type(inner) is ndarray_type.NdarrayType:
         return True
     return False
 
 
 def split_optional(annotation):
-    """Return ``(inner, optional)``, stripping ``None`` from an optional ``T | None`` annotation.
+    """Return `(inner, optional)`, stripping `None` from an optional `T | None` annotation.
 
     Rejecting optionality on unsupported families here surfaces a bad annotation at kernel registration
     instead of deep inside launch.
