@@ -22,7 +22,7 @@ The following compound types are available:
 | Kernel-arg annotation               | optional; inferred from arriving values       | `qd.Template`                       | `MyStruct` (the struct type)        |
 | Primitive members are               | runtime args, or compile-time constants when annotated [`Final[T]`](#compile-time-constant-fields-typingfinal) | compile-time constants | fields of the in-kernel struct |
 
-See [Supported member types](#supported-member-types) below for a per-container × per-member-type breakdown, including the constraints on the outer kernel-arg annotation and ndarray reassignment.
+See [Supported member types](#supported-member-types) below for a per-container x per-member-type breakdown, including the constraints on the outer kernel-arg annotation and ndarray reassignment.
 
 ## How to choose a compound type?
 
