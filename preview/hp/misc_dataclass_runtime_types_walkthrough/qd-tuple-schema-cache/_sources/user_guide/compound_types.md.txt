@@ -22,7 +22,7 @@ The following compound types are available:
 | Kernel-arg annotation               | optional; inferred from arriving values       | `qd.Template`                       | `MyStruct` (the struct type)        |
 | Primitive members are               | runtime args, or compile-time constants when annotated [`Final[T]`](#compile-time-constant-fields-typingfinal) | compile-time constants | fields of the in-kernel struct |
 
-See [Nesting compatibility](#nesting-compatibility) below for a per-container × per-member-type breakdown, including the constraints on the outer kernel-arg annotation and ndarray reassignment.
+See [Supported member types](#supported-member-types) below for a per-container × per-member-type breakdown, including the constraints on the outer kernel-arg annotation and ndarray reassignment.
 
 ## How to choose a compound type?
 
@@ -451,45 +451,44 @@ Pass `qd.Tuple(a, b, ...)` as a kernel argument to group values. Each positional
 
 A `qd.Tuple` enters a kernel through a kernel parameter, either directly or nested inside another `qd.Tuple` argument. Inside the kernel, it can be passed onward to `qd.func`. Kernel and inline `qd.func` parameters may use any annotation or omit it.
 
-### What qd.Tuple can contain
-
-| Element | Behavior |
-|---|---|
-| Python `bool`, `int`, and `float` values | Compile-time constants. |
-| Python `str` and `bytes` values | Compile-time constants. |
-| `None` | A compile-time value, usable in `qd.static` checks. |
-| `qd.func` functions | Call the function from the kernel, as in the example below. |
-| Quadrants ndarrays and ndarray-backed tensors | Pass the element to a `qd.func` array parameter to read its current contents. |
-| Python dataclass instances declared with `frozen=True` or `unsafe_hash=True` | Follow the same rules as dataclasses passed directly to a kernel. Their array members supply current array contents on each launch. |
-| Other `qd.Tuple` instances | Nest tuples, including empty tuples. |
+See [Supported member types](#supported-member-types) for allowed tuple elements. Scalar, `str`, and `bytes` elements have fixed values in compiled kernels. `None` can be used in `qd.static` checks.
 
 ### Example
 
+A data-oriented handler can store a function and its data, then forward calls through a `@qd.func`-decorated `__call__` method. The tuple stores handler instances. Calling `handler(value)` invokes the method on that instance.
+
 ```python
-from dataclasses import dataclass
 import quadrants as qd
 
-@dataclass(frozen=True)
-class State:
-    values: object
-    scale: float
+@qd.func
+def add(value: qd.f32, amounts: qd.types.NDArray) -> qd.f32:
+    return value + amounts[0]
 
 @qd.func
-def evaluate(state):
-    return state.values[0] * state.scale
+def multiply(value: qd.f32, amounts: qd.types.NDArray) -> qd.f32:
+    return value * amounts[0]
+
+@qd.data_oriented
+class Handler:
+    def __init__(self, function, amounts):
+        self.function = function
+        self.amounts = amounts
+
+    @qd.func
+    def __call__(self, value: qd.f32) -> qd.f32:
+        return self.function(value, self.amounts)
 
 @qd.kernel
-def sum_groups(groups) -> qd.f32:
-    result = 0.0
-    for group in groups:
-        function, state = group
-        result += function(state)
-    return result
+def apply_handlers(handlers) -> qd.f32:
+    value = 1.0
+    for handler in handlers:
+        value = handler(value)
+    return value
 
-values = qd.ndarray(qd.f32, shape=1)
-values[0] = 2.0
-groups = qd.Tuple(qd.Tuple(evaluate, State(values, 3.0)))
-assert sum_groups(groups) == 6.0
+amounts = qd.ndarray(qd.f32, shape=1)
+amounts[0] = 2.0
+handlers = qd.Tuple(Handler(add, amounts), Handler(multiply, amounts))
+assert apply_handlers(handlers) == 6.0
 ```
 
 ### Using tuples
@@ -498,15 +497,26 @@ Indexing must select an element at compile time. Loops over a tuple are expanded
 
 Reuse an existing `qd.Tuple` when possible to reduce work on each call. Creating an equivalent tuple can reuse compiled kernel code.
 
-## Nesting compatibility
+## Supported member types
 
-This table summarizes which member types are allowed inside which container type. "yes" means the member is handled correctly when the container is passed to a kernel; "no" means the member is ignored or the combination raises an error.
+The parent container is at the top; the member type is on the left. "Yes" means the kernel can access that member through the container. "-" means that access is unsupported; Python can still store the object and pass it separately as a kernel argument.
 
-| Container ↓ &nbsp;&nbsp;&nbsp; / &nbsp;&nbsp;&nbsp; Member → | `qd.ndarray` | `qd.field` | primitive | `dataclasses.dataclass` | `@qd.data_oriented` | `@qd.dataclass` |
-|---|:---:|:---:|:---:|:---:|:---:|:---:|
-| `dataclasses.dataclass`         | yes | yes | yes | yes | no | yes |
-| `@qd.data_oriented`             | yes | yes | yes | yes | yes      | yes |
-| `@qd.dataclass`                 | no  | yes | yes | no  | no       | yes |
+| Member / Parent | Python dataclass | `@qd.dataclass` | Data-oriented object | `qd.Tuple` |
+|---|:---:|:---:|:---:|:---:|
+| Python dataclass | Yes | - | Yes | - |
+| `@qd.dataclass` | - | Yes | Yes | - |
+| Data-oriented object | - | - | Yes | Yes |
+| `qd.Tuple` | - | - | - | Yes |
+| `ndarray` | Yes | - | Yes | Yes |
+| `field` | Yes | - | Yes | Yes |
+| Scalar | Yes | Yes | Yes | Yes |
+| `str` / `bytes` | With `Final` | - | Yes | Yes |
+| `None` | Yes | - | Yes | Yes |
+| `qd.func` | - | - | Yes | Unbound functions |
+
+"Scalar" means a `bool`, `int`, or `float` value. The `qd.func` row describes functions stored directly as members. "Unbound functions" excludes values such as `instance.method`. Callable data-oriented instances belong to the data-oriented row: their `@qd.func`-decorated `__call__` methods can be invoked as shown above.
+
+Python dataclasses must use `frozen=True` or `unsafe_hash=True`. A data-oriented tuple element can have dataclass attributes, following the data-oriented column above. A dataclass cannot itself be a tuple element.
 
 ### Outer kernel-arg annotation
 

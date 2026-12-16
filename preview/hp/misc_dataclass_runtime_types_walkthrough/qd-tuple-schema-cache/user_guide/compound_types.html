@@ -491,7 +491,7 @@
 </tbody>
 </table>
 </div>
-<p>See <a class="reference internal" href="#nesting-compatibility">Nesting compatibility</a> below for a per-container × per-member-type breakdown, including the constraints on the outer kernel-arg annotation and ndarray reassignment.</p>
+<p>See <a class="reference internal" href="#supported-member-types">Supported member types</a> below for a per-container × per-member-type breakdown, including the constraints on the outer kernel-arg annotation and ndarray reassignment.</p>
 </section>
 <section id="how-to-choose-a-compound-type">
 <h2>How to choose a compound type?<a class="headerlink" href="#how-to-choose-a-compound-type" title="Link to this heading">#</a></h2>
@@ -879,66 +879,41 @@ my_struct.b[37] 5
 <span id="qdtuple"></span><h2>qd.Tuple<a class="headerlink" href="#qd-tuple" title="Link to this heading">#</a></h2>
 <p>Pass <code class="docutils literal notranslate"><span class="pre">qd.Tuple(a,</span> <span class="pre">b,</span> <span class="pre">...)</span></code> as a kernel argument to group values. Each positional argument is one element. Quadrants infers the element types from the supplied values, regardless of the parameter annotation.</p>
 <p>A <code class="docutils literal notranslate"><span class="pre">qd.Tuple</span></code> enters a kernel through a kernel parameter, either directly or nested inside another <code class="docutils literal notranslate"><span class="pre">qd.Tuple</span></code> argument. Inside the kernel, it can be passed onward to <code class="docutils literal notranslate"><span class="pre">qd.func</span></code>. Kernel and inline <code class="docutils literal notranslate"><span class="pre">qd.func</span></code> parameters may use any annotation or omit it.</p>
-<section id="what-qd-tuple-can-contain">
-<span id="what-qdtuple-can-contain"></span><h3>What qd.Tuple can contain<a class="headerlink" href="#what-qd-tuple-can-contain" title="Link to this heading">#</a></h3>
-<div class="pst-scrollable-table-container"><table class="table">
-<thead>
-<tr class="row-odd"><th class="head"><p>Element</p></th>
-<th class="head"><p>Behavior</p></th>
-</tr>
-</thead>
-<tbody>
-<tr class="row-even"><td><p>Python <code class="docutils literal notranslate"><span class="pre">bool</span></code>, <code class="docutils literal notranslate"><span class="pre">int</span></code>, and <code class="docutils literal notranslate"><span class="pre">float</span></code> values</p></td>
-<td><p>Compile-time constants.</p></td>
-</tr>
-<tr class="row-odd"><td><p>Python <code class="docutils literal notranslate"><span class="pre">str</span></code> and <code class="docutils literal notranslate"><span class="pre">bytes</span></code> values</p></td>
-<td><p>Compile-time constants.</p></td>
-</tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">None</span></code></p></td>
-<td><p>A compile-time value, usable in <code class="docutils literal notranslate"><span class="pre">qd.static</span></code> checks.</p></td>
-</tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">qd.func</span></code> functions</p></td>
-<td><p>Call the function from the kernel, as in the example below.</p></td>
-</tr>
-<tr class="row-even"><td><p>Quadrants ndarrays and ndarray-backed tensors</p></td>
-<td><p>Pass the element to a <code class="docutils literal notranslate"><span class="pre">qd.func</span></code> array parameter to read its current contents.</p></td>
-</tr>
-<tr class="row-odd"><td><p>Python dataclass instances declared with <code class="docutils literal notranslate"><span class="pre">frozen=True</span></code> or <code class="docutils literal notranslate"><span class="pre">unsafe_hash=True</span></code></p></td>
-<td><p>Follow the same rules as dataclasses passed directly to a kernel. Their array members supply current array contents on each launch.</p></td>
-</tr>
-<tr class="row-even"><td><p>Other <code class="docutils literal notranslate"><span class="pre">qd.Tuple</span></code> instances</p></td>
-<td><p>Nest tuples, including empty tuples.</p></td>
-</tr>
-</tbody>
-</table>
-</div>
-</section>
+<p>See <a class="reference internal" href="#supported-member-types">Supported member types</a> for allowed tuple elements. Scalar, <code class="docutils literal notranslate"><span class="pre">str</span></code>, and <code class="docutils literal notranslate"><span class="pre">bytes</span></code> elements have fixed values in compiled kernels. <code class="docutils literal notranslate"><span class="pre">None</span></code> can be used in <code class="docutils literal notranslate"><span class="pre">qd.static</span></code> checks.</p>
 <section id="id3">
 <span id="example-1"></span><h3>Example<a class="headerlink" href="#id3" title="Link to this heading">#</a></h3>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span>
-<span class="kn">import</span><span class="w"> </span><span class="nn">quadrants</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">qd</span>
-
-<span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-<span class="k">class</span><span class="w"> </span><span class="nc">State</span><span class="p">:</span>
-    <span class="n">values</span><span class="p">:</span> <span class="nb">object</span>
-    <span class="n">scale</span><span class="p">:</span> <span class="nb">float</span>
+<p>A data-oriented handler can store a function and its data, then forward calls through a <code class="docutils literal notranslate"><span class="pre">&#64;qd.func</span></code>-decorated <code class="docutils literal notranslate"><span class="pre">__call__</span></code> method. The tuple stores handler instances. Calling <code class="docutils literal notranslate"><span class="pre">handler(value)</span></code> invokes the method on that instance.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">quadrants</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">qd</span>
 
 <span class="nd">@qd</span><span class="o">.</span><span class="n">func</span>
-<span class="k">def</span><span class="w"> </span><span class="nf">evaluate</span><span class="p">(</span><span class="n">state</span><span class="p">):</span>
-    <span class="k">return</span> <span class="n">state</span><span class="o">.</span><span class="n">values</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">*</span> <span class="n">state</span><span class="o">.</span><span class="n">scale</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">add</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="n">qd</span><span class="o">.</span><span class="n">f32</span><span class="p">,</span> <span class="n">amounts</span><span class="p">:</span> <span class="n">qd</span><span class="o">.</span><span class="n">types</span><span class="o">.</span><span class="n">NDArray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">qd</span><span class="o">.</span><span class="n">f32</span><span class="p">:</span>
+    <span class="k">return</span> <span class="n">value</span> <span class="o">+</span> <span class="n">amounts</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+
+<span class="nd">@qd</span><span class="o">.</span><span class="n">func</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">multiply</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="n">qd</span><span class="o">.</span><span class="n">f32</span><span class="p">,</span> <span class="n">amounts</span><span class="p">:</span> <span class="n">qd</span><span class="o">.</span><span class="n">types</span><span class="o">.</span><span class="n">NDArray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">qd</span><span class="o">.</span><span class="n">f32</span><span class="p">:</span>
+    <span class="k">return</span> <span class="n">value</span> <span class="o">*</span> <span class="n">amounts</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+
+<span class="nd">@qd</span><span class="o">.</span><span class="n">data_oriented</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">Handler</span><span class="p">:</span>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">function</span><span class="p">,</span> <span class="n">amounts</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">function</span> <span class="o">=</span> <span class="n">function</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">amounts</span> <span class="o">=</span> <span class="n">amounts</span>
+
+    <span class="nd">@qd</span><span class="o">.</span><span class="n">func</span>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__call__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="n">qd</span><span class="o">.</span><span class="n">f32</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">qd</span><span class="o">.</span><span class="n">f32</span><span class="p">:</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">function</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">amounts</span><span class="p">)</span>
 
 <span class="nd">@qd</span><span class="o">.</span><span class="n">kernel</span>
-<span class="k">def</span><span class="w"> </span><span class="nf">sum_groups</span><span class="p">(</span><span class="n">groups</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">qd</span><span class="o">.</span><span class="n">f32</span><span class="p">:</span>
-    <span class="n">result</span> <span class="o">=</span> <span class="mf">0.0</span>
-    <span class="k">for</span> <span class="n">group</span> <span class="ow">in</span> <span class="n">groups</span><span class="p">:</span>
-        <span class="n">function</span><span class="p">,</span> <span class="n">state</span> <span class="o">=</span> <span class="n">group</span>
-        <span class="n">result</span> <span class="o">+=</span> <span class="n">function</span><span class="p">(</span><span class="n">state</span><span class="p">)</span>
-    <span class="k">return</span> <span class="n">result</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">apply_handlers</span><span class="p">(</span><span class="n">handlers</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">qd</span><span class="o">.</span><span class="n">f32</span><span class="p">:</span>
+    <span class="n">value</span> <span class="o">=</span> <span class="mf">1.0</span>
+    <span class="k">for</span> <span class="n">handler</span> <span class="ow">in</span> <span class="n">handlers</span><span class="p">:</span>
+        <span class="n">value</span> <span class="o">=</span> <span class="n">handler</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">value</span>
 
-<span class="n">values</span> <span class="o">=</span> <span class="n">qd</span><span class="o">.</span><span class="n">ndarray</span><span class="p">(</span><span class="n">qd</span><span class="o">.</span><span class="n">f32</span><span class="p">,</span> <span class="n">shape</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
-<span class="n">values</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">=</span> <span class="mf">2.0</span>
-<span class="n">groups</span> <span class="o">=</span> <span class="n">qd</span><span class="o">.</span><span class="n">Tuple</span><span class="p">(</span><span class="n">qd</span><span class="o">.</span><span class="n">Tuple</span><span class="p">(</span><span class="n">evaluate</span><span class="p">,</span> <span class="n">State</span><span class="p">(</span><span class="n">values</span><span class="p">,</span> <span class="mf">3.0</span><span class="p">)))</span>
-<span class="k">assert</span> <span class="n">sum_groups</span><span class="p">(</span><span class="n">groups</span><span class="p">)</span> <span class="o">==</span> <span class="mf">6.0</span>
+<span class="n">amounts</span> <span class="o">=</span> <span class="n">qd</span><span class="o">.</span><span class="n">ndarray</span><span class="p">(</span><span class="n">qd</span><span class="o">.</span><span class="n">f32</span><span class="p">,</span> <span class="n">shape</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+<span class="n">amounts</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">=</span> <span class="mf">2.0</span>
+<span class="n">handlers</span> <span class="o">=</span> <span class="n">qd</span><span class="o">.</span><span class="n">Tuple</span><span class="p">(</span><span class="n">Handler</span><span class="p">(</span><span class="n">add</span><span class="p">,</span> <span class="n">amounts</span><span class="p">),</span> <span class="n">Handler</span><span class="p">(</span><span class="n">multiply</span><span class="p">,</span> <span class="n">amounts</span><span class="p">))</span>
+<span class="k">assert</span> <span class="n">apply_handlers</span><span class="p">(</span><span class="n">handlers</span><span class="p">)</span> <span class="o">==</span> <span class="mf">6.0</span>
 </pre></div>
 </div>
 </section>
@@ -948,48 +923,84 @@ my_struct.b[37] 5
 <p>Reuse an existing <code class="docutils literal notranslate"><span class="pre">qd.Tuple</span></code> when possible to reduce work on each call. Creating an equivalent tuple can reuse compiled kernel code.</p>
 </section>
 </section>
-<section id="nesting-compatibility">
-<h2>Nesting compatibility<a class="headerlink" href="#nesting-compatibility" title="Link to this heading">#</a></h2>
-<p>This table summarizes which member types are allowed inside which container type. “yes” means the member is handled correctly when the container is passed to a kernel; “no” means the member is ignored or the combination raises an error.</p>
+<section id="supported-member-types">
+<h2>Supported member types<a class="headerlink" href="#supported-member-types" title="Link to this heading">#</a></h2>
+<p>The parent container is at the top; the member type is on the left. “Yes” means the kernel can access that member through the container. “-” means that access is unsupported; Python can still store the object and pass it separately as a kernel argument.</p>
 <div class="pst-scrollable-table-container"><table class="table">
 <thead>
-<tr class="row-odd"><th class="head"><p>Container ↓     /     Member →</p></th>
-<th class="head text-center"><p><code class="docutils literal notranslate"><span class="pre">qd.ndarray</span></code></p></th>
-<th class="head text-center"><p><code class="docutils literal notranslate"><span class="pre">qd.field</span></code></p></th>
-<th class="head text-center"><p>primitive</p></th>
-<th class="head text-center"><p><code class="docutils literal notranslate"><span class="pre">dataclasses.dataclass</span></code></p></th>
-<th class="head text-center"><p><code class="docutils literal notranslate"><span class="pre">&#64;qd.data_oriented</span></code></p></th>
+<tr class="row-odd"><th class="head"><p>Member / Parent</p></th>
+<th class="head text-center"><p>Python dataclass</p></th>
 <th class="head text-center"><p><code class="docutils literal notranslate"><span class="pre">&#64;qd.dataclass</span></code></p></th>
+<th class="head text-center"><p>Data-oriented object</p></th>
+<th class="head text-center"><p><code class="docutils literal notranslate"><span class="pre">qd.Tuple</span></code></p></th>
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">dataclasses.dataclass</span></code></p></td>
-<td class="text-center"><p>yes</p></td>
-<td class="text-center"><p>yes</p></td>
-<td class="text-center"><p>yes</p></td>
-<td class="text-center"><p>yes</p></td>
-<td class="text-center"><p>no</p></td>
-<td class="text-center"><p>yes</p></td>
+<tr class="row-even"><td><p>Python dataclass</p></td>
+<td class="text-center"><p>Yes</p></td>
+<td class="text-center"><p>-</p></td>
+<td class="text-center"><p>Yes</p></td>
+<td class="text-center"><p>-</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">&#64;qd.data_oriented</span></code></p></td>
-<td class="text-center"><p>yes</p></td>
-<td class="text-center"><p>yes</p></td>
-<td class="text-center"><p>yes</p></td>
-<td class="text-center"><p>yes</p></td>
-<td class="text-center"><p>yes</p></td>
-<td class="text-center"><p>yes</p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">&#64;qd.dataclass</span></code></p></td>
+<td class="text-center"><p>-</p></td>
+<td class="text-center"><p>Yes</p></td>
+<td class="text-center"><p>Yes</p></td>
+<td class="text-center"><p>-</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">&#64;qd.dataclass</span></code></p></td>
-<td class="text-center"><p>no</p></td>
-<td class="text-center"><p>yes</p></td>
-<td class="text-center"><p>yes</p></td>
-<td class="text-center"><p>no</p></td>
-<td class="text-center"><p>no</p></td>
-<td class="text-center"><p>yes</p></td>
+<tr class="row-even"><td><p>Data-oriented object</p></td>
+<td class="text-center"><p>-</p></td>
+<td class="text-center"><p>-</p></td>
+<td class="text-center"><p>Yes</p></td>
+<td class="text-center"><p>Yes</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">qd.Tuple</span></code></p></td>
+<td class="text-center"><p>-</p></td>
+<td class="text-center"><p>-</p></td>
+<td class="text-center"><p>-</p></td>
+<td class="text-center"><p>Yes</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">ndarray</span></code></p></td>
+<td class="text-center"><p>Yes</p></td>
+<td class="text-center"><p>-</p></td>
+<td class="text-center"><p>Yes</p></td>
+<td class="text-center"><p>Yes</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">field</span></code></p></td>
+<td class="text-center"><p>Yes</p></td>
+<td class="text-center"><p>-</p></td>
+<td class="text-center"><p>Yes</p></td>
+<td class="text-center"><p>Yes</p></td>
+</tr>
+<tr class="row-even"><td><p>Scalar</p></td>
+<td class="text-center"><p>Yes</p></td>
+<td class="text-center"><p>Yes</p></td>
+<td class="text-center"><p>Yes</p></td>
+<td class="text-center"><p>Yes</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">str</span></code> / <code class="docutils literal notranslate"><span class="pre">bytes</span></code></p></td>
+<td class="text-center"><p>With <code class="docutils literal notranslate"><span class="pre">Final</span></code></p></td>
+<td class="text-center"><p>-</p></td>
+<td class="text-center"><p>Yes</p></td>
+<td class="text-center"><p>Yes</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">None</span></code></p></td>
+<td class="text-center"><p>Yes</p></td>
+<td class="text-center"><p>-</p></td>
+<td class="text-center"><p>Yes</p></td>
+<td class="text-center"><p>Yes</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">qd.func</span></code></p></td>
+<td class="text-center"><p>-</p></td>
+<td class="text-center"><p>-</p></td>
+<td class="text-center"><p>Yes</p></td>
+<td class="text-center"><p>Unbound functions</p></td>
 </tr>
 </tbody>
 </table>
 </div>
+<p>“Scalar” means a <code class="docutils literal notranslate"><span class="pre">bool</span></code>, <code class="docutils literal notranslate"><span class="pre">int</span></code>, or <code class="docutils literal notranslate"><span class="pre">float</span></code> value. The <code class="docutils literal notranslate"><span class="pre">qd.func</span></code> row describes functions stored directly as members. “Unbound functions” excludes values such as <code class="docutils literal notranslate"><span class="pre">instance.method</span></code>. Callable data-oriented instances belong to the data-oriented row: their <code class="docutils literal notranslate"><span class="pre">&#64;qd.func</span></code>-decorated <code class="docutils literal notranslate"><span class="pre">__call__</span></code> methods can be invoked as shown above.</p>
+<p>Python dataclasses must use <code class="docutils literal notranslate"><span class="pre">frozen=True</span></code> or <code class="docutils literal notranslate"><span class="pre">unsafe_hash=True</span></code>. A data-oriented tuple element can have dataclass attributes, following the data-oriented column above. A dataclass cannot itself be a tuple element.</p>
 <section id="outer-kernel-arg-annotation">
 <h3>Outer kernel-arg annotation<a class="headerlink" href="#outer-kernel-arg-annotation" title="Link to this heading">#</a></h3>
 <p>Choose the kernel parameter annotation as follows:</p>
@@ -1110,12 +1121,11 @@ my_struct.b[37] 5
 </ul>
 </li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#qd-tuple">qd.Tuple</a><ul class="nav section-nav flex-column">
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#what-qd-tuple-can-contain">What qd.Tuple can contain</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id3">Example</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#using-tuples">Using tuples</a></li>
 </ul>
 </li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nesting-compatibility">Nesting compatibility</a><ul class="nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#supported-member-types">Supported member types</a><ul class="nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#outer-kernel-arg-annotation">Outer kernel-arg annotation</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#reassigning-ndarray-members">Reassigning ndarray members</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#restrictions">Restrictions</a></li>
