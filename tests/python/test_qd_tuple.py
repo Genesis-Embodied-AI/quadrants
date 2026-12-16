@@ -9,7 +9,7 @@ from typing import Final
 import pytest
 
 import quadrants as qd
-from quadrants.lang import _runtime_tuple
+from quadrants.lang import _qd_tuple_schemas
 
 from tests.helpers import test_utils
 
@@ -38,7 +38,7 @@ def test_tuple_identity_cache_and_lifetime(monkeypatch: pytest.MonkeyPatch) -> N
         pytest.fail("A stable tuple was rediscovered")
 
     with monkeypatch.context() as patch:
-        patch.setattr(_runtime_tuple, "create_tuple_annotation", reject_discovery)
+        patch.setattr(_qd_tuple_schemas, "create_tuple_annotation", reject_discovery)
         from quadrants.lang._runtime_typing import dataclass_schemas
 
         patch.setattr(dataclass_schemas, "infer_kernel_dataclass_arg_types", reject_discovery)
@@ -53,9 +53,9 @@ def test_tuple_identity_cache_and_lifetime(monkeypatch: pytest.MonkeyPatch) -> N
     del first
     gc.collect()
     assert reference() is None
-    assert identity not in _runtime_tuple._schemas._entries
+    assert identity not in _qd_tuple_schemas._schemas._entries
     qd.reset()
-    assert not _runtime_tuple._schemas._entries
+    assert not _qd_tuple_schemas._schemas._entries
 
 
 @test_utils.test(arch=qd.cpu)

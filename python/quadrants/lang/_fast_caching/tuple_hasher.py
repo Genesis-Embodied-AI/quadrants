@@ -6,7 +6,7 @@ from quadrants._tensor_wrapper import Tensor
 from quadrants.lang._final.final_class_identity import UncacheableFinalValueError
 from quadrants.lang._kernel_types import SpecSigTarget
 from quadrants.lang._qd_tuple import Tuple
-from quadrants.lang._runtime_tuple_plan import TuplePlan
+from quadrants.lang._qd_tuple_schemas import TupleSchema
 from quadrants.lang._wrap_inspect import get_source_info_and_src
 from quadrants.lang.kernel_arguments import ArgMetadata
 from quadrants.types.ndarray_type import NdarrayType
@@ -15,7 +15,7 @@ from .args_hasher import _FailFastcache, build_argument_disk_spec_sig
 from .function_hasher import hash_kernel
 
 
-class _DiskTuplePlan(TuplePlan):
+class _DiskTupleSchema(TupleSchema):
     """Keep the tuple traversal and alias numbering, replacing process-local key components."""
 
     _spec_sig_target = SpecSigTarget.DISK
@@ -57,7 +57,7 @@ class _DiskTuplePlan(TuplePlan):
 def build_tuple_disk_spec_sig(value: Tuple, name: str) -> str | _FailFastcache:
     """Hash tuple captures with the same constant/runtime distinction as their memory signature."""
     try:
-        return repr(_DiskTuplePlan(value, name).key)
+        return repr(_DiskTupleSchema(value, name).key)
 
     except (UncacheableFinalValueError, OSError):
         # Fields and functions without readable source retain the normal compilation path.

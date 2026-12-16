@@ -265,11 +265,11 @@ class FunctionDefTransformer:
 
         pass_ctx = ctx.kernel_compile_context.current_pass
         for arg_idx, meta in enumerate(ctx.runtime_arg_metas):
-            plan = getattr(meta.annotation, "_qd_tuple_plan", None)
-            if plan is None:
+            tuple_schema = getattr(meta.annotation, "_qd_tuple_schema", None)
+            if tuple_schema is None:
                 continue
 
-            for path in plan.dataclass_paths:
+            for path in tuple_schema.dataclass_paths:
                 parent = get_member_at_path(ctx.py_args[arg_idx], path[:-1])
                 pass_ctx.discovered_outer_dataclass_parent_id_attribute_name_pair_set.add((id(parent), path[-1]))
                 obj = get_member_at_path(ctx.py_args[arg_idx], path)

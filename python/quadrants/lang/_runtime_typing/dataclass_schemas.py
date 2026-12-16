@@ -21,7 +21,6 @@ from quadrants.lang._final.final_dataclass_fields import (
 )
 from quadrants.lang._ndarray import Ndarray
 from quadrants.lang._qd_tuple import Tuple
-from quadrants.lang._runtime_tuple import create_tuple_annotation
 from quadrants.lang._runtime_typing.deferred_errors import (
     create_deferred_member_type_for_invalid_dataclass_member,
 )
@@ -310,6 +309,10 @@ def infer_kernel_dataclass_arg_types(
     resolved_arg_metas = []
     for arg_meta, py_obj in zip(arg_metas, py_objs):
         if isinstance(py_obj, Tuple):
+            # Tuple and dataclass schema inference depend on each other; import after module initialization.
+            # pylint: disable=import-outside-toplevel
+            from quadrants.lang._qd_tuple_schemas import create_tuple_annotation
+
             arg_meta = ArgMetadata(
                 create_tuple_annotation(py_obj, arg_meta.name),
                 arg_meta.name,

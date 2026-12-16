@@ -1,12 +1,13 @@
-"""Build structural specialization keys for tuple capture graphs."""
+"""Build and cache schemas describing qd.Tuple contents and specialization signatures."""
 
 import dataclasses
-from typing import Any
+from typing import Any, cast
 from weakref import ref
 
 import numpy as np
 
 from quadrants._tensor_wrapper import Tensor
+from quadrants.lang import impl
 from quadrants.lang._final.final_constant_values import (
     get_final_value_spec_sig,
 )
@@ -23,6 +24,7 @@ from quadrants.lang._runtime_typing.dataclass_schemas import (
     cached_infer_dataclass_schema,
     infer_member_type,
 )
+from quadrants.lang._weak_identity_cache import WeakIdentityCache
 from quadrants.lang.exception import QuadrantsRuntimeTypeError
 from quadrants.lang.expr import Expr
 from quadrants.lang.field import Field
@@ -34,7 +36,7 @@ from quadrants.types.ndarray_type import NdarrayType
 _ARRAY_ANNOTATION = NdarrayType()
 
 
-class TuplePlan:
+class TupleSchema:
     _spec_sig_target = SpecSigTarget.MEMORY
 
     def __init__(self, value: Any, name: str) -> None:
@@ -145,3 +147,22 @@ class TuplePlan:
     def _constant_key(self, value: Any) -> tuple:
         self.needs_member_check |= type(value) not in (bool, int, float, str)
         return get_final_value_spec_sig(value, spec_sig_target=self._spec_sig_target)
+
+
+_schemas: WeakIdentityCache[TupleSchema] = WeakIdentityCache()
+_reset_registered = False
+
+
+def create_tuple_annotation(value: Tuple, name: str) -> template:
+    global _reset_registered
+    if not _reset_registered:
+        impl.on_reset(_schemas.clear)
+        _reset_registered = True
+    schema = _schemas.get(value)
+    if schema is None:
+        schema = TupleSchema(value, name)
+        if not schema.needs_member_check:
+            _schemas[value] = schema
+    annotation = template()
+    cast(Any, annotation)._qd_tuple_schema = schema
+    return annotation
