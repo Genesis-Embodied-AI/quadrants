@@ -198,10 +198,10 @@ def _svd3d(A, dt, iters=None):
                 V[i, j] = V_entries[i * 3 + j]
             sig_v[i] = sig_entries[i]
         # Sort sig_v descending via selection sort, swapping matching columns of U and V together so
-        # A = U · diag(sig_v) · Vᵀ is preserved across each swap. Sifakis already gives det(U) = det(V) = +1 (the sign
-        # of det(A) is absorbed into σ); each pairwise column swap flips both determinants, so an odd total number of
+        # A = U * diag(sig_v) * V^T is preserved across each swap. Sifakis already gives det(U) = det(V) = +1 (the sign
+        # of det(A) is absorbed into sigma); each column swap flips both determinants, so an odd total number of
         # swaps requires negating column 0 of U and V at the end to restore det(U) = det(V) = +1. That fix-up preserves
-        # A because the two negations of column 0 cancel out in U_j0 · σ_0 · V_k0.
+        # A because the two negations of column 0 cancel out in U_j0 * sigma_0 * V_k0.
         swap_parity = 0
         for i in static(range(3)):
             max_idx = i
@@ -347,7 +347,7 @@ def sym_eig(A, dt=None):
 
     Mathematical concept refers to https://en.wikipedia.org/wiki/Eigendecomposition_of_a_matrix.
 
-    All sizes ``2 ≤ A.n ≤ 6`` use cyclic Jacobi (:func:`quadrants._funcs_sym_eig_general.sym_eig_general`).
+    All sizes ``2 <= A.n <= 6`` use cyclic Jacobi (:func:`quadrants._funcs_sym_eig_general.sym_eig_general`).
 
     Args:
         A (qd.Matrix(n, n)): Symmetric Matrix for which the eigenvalues and right eigenvectors will be computed.
@@ -369,10 +369,10 @@ def sym_eig(A, dt=None):
 
 def make_spd(A, dt=None):
     """Project a symmetric matrix ``A`` to the nearest positive semi-definite matrix in the Frobenius norm sense,
-    by clamping its eigenvalues to ``≥ 0``.
+    by clamping its eigenvalues to ``>= 0``.
 
-    Implemented as ``Q · diag(max(λ, 0)) · Qᵀ`` where ``A = Q diag(λ) Qᵀ`` is the symmetric eigendecomposition computed
-    by :func:`sym_eig`. Supports the same sizes as :func:`sym_eig` (``A.n ≤ 6``).
+    Implemented as ``Q * diag(max(lambda, 0)) * Q^T`` where ``A = Q diag(lambda) Q^T`` is the decomposition computed
+    by :func:`sym_eig`. Supports the same sizes as :func:`sym_eig` (``A.n <= 6``).
 
     Args:
         A (qd.Matrix(n, n)): Symmetric matrix.

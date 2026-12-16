@@ -212,7 +212,7 @@ def test_sym_eig3x3_f64(a00):
 
 
 # ---------------------------------------------------------------------------
-# Symmetric eigendecomposition for N >= 4 (cyclic Jacobi). Supported sizes are capped at 6×6 (N=4 unrolled, N=5/6
+# Symmetric eigendecomposition for N >= 4 (cyclic Jacobi). Supported sizes are capped at 6x6 (N=4 unrolled, N=5/6
 # runtime sweep loop); larger blocks are intentionally unsupported because the inner Givens steps stay unrolled and
 # compile time grows steeply.
 # ---------------------------------------------------------------------------
@@ -235,7 +235,7 @@ def _sym_eig_factory_spd(n, dt):
 
 
 def _sym_eig_factory_indefinite(n, dt):
-    """Symmetric matrix with mix of positive and negative eigenvalues — exercises make_spd's clamping path."""
+    """Symmetric matrix with mix of positive and negative eigenvalues - exercises make_spd's clamping path."""
     np_dt = np.float32 if dt == qd.f32 else np.float64
     rng = np.random.default_rng(0xCAFE + n)
     Q, _ = np.linalg.qr(rng.standard_normal((n, n)))
@@ -244,7 +244,7 @@ def _sym_eig_factory_indefinite(n, dt):
 
 
 def _sym_eig_factory_diagonal(n, dt):
-    """Diagonal matrix — eigenvalues / vectors are trivial (sanity check)."""
+    """Diagonal matrix - eigenvalues / vectors are trivial (sanity check)."""
     np_dt = np.float32 if dt == qd.f32 else np.float64
     return np.diag(np.linspace(1.0, float(n), n).astype(np_dt))
 
@@ -259,7 +259,7 @@ def _sym_eig_factory_repeated_eigs(n, dt):
 
 
 def _sym_eig_factory_negative_definite(n, dt):
-    """Symmetric with all-negative eigenvalues — make_spd should produce a zero matrix."""
+    """Symmetric with all-negative eigenvalues - make_spd should produce a zero matrix."""
     np_dt = np.float32 if dt == qd.f32 else np.float64
     rng = np.random.default_rng(0xBEEF + n)
     Q, _ = np.linalg.qr(rng.standard_normal((n, n)))
@@ -268,7 +268,7 @@ def _sym_eig_factory_negative_definite(n, dt):
 
 
 def _sym_eig_factory_equal_diag_block(n, dt):
-    """Equal-diagonal pair (``A[0,0] == A[1,1]``) with a negative off-diagonal — drives the degenerate Jacobi
+    """Equal-diagonal pair (``A[0,0] == A[1,1]``) with a negative off-diagonal - drives the degenerate Jacobi
     rotation where ``|A[p,p] - A[q,q]| < eps`` and ``A[p,q] < 0``, so the rotation angle is pinned to ``tau = -1``."""
     np_dt = np.float32 if dt == qd.f32 else np.float64
     A = np.diag(np.arange(2, 2 + n, dtype=np_dt))
@@ -420,19 +420,19 @@ def _test_sym_eig_trivial(n, dt, A_np, expected_eigvals):
 @pytest.mark.parametrize("alpha", [0.0, 1.0, -2.5])
 @test_utils.test(require=qd.extension.data64, arch=qd.gpu, default_fp=qd.f64, fast_math=False)
 def test_sym_eig_alpha_identity_f64(n, alpha):
-    """``α·I`` has every eigenvalue equal to ``α``. Covers the all-equal / fully-degenerate case that the random /
-    repeated factories don't hit (``α=0`` also covers the zero-matrix case)."""
+    """``alpha*I`` has all eigenvalues equal to ``alpha``. Covers the all-equal / degenerate case that the random /
+    repeated factories don't hit (``alpha=0`` also covers the zero-matrix case)."""
     A_np = (alpha * np.eye(n)).astype(np.float64)
     expected = np.full(n, alpha, dtype=np.float64)
     _test_sym_eig_trivial(n, qd.f64, A_np, expected)
 
 
 def _test_make_spd_idempotent(n, dt, factory):
-    """``make_spd(make_spd(A)) ≈ make_spd(A)`` — defining property of a projector.
+    """``make_spd(make_spd(A)) ~= make_spd(A)`` - defining property of a projector.
 
     Uses an ndarray-arg parametric kernel so ``qd.make_spd`` is JIT-compiled exactly once and called twice
-    (``A → A_spd_1`` and ``A_spd_1 → A_spd_2``). Compiling it twice at the larger sizes on CUDA blows past the per-test
-    timeout — one compile fits comfortably.
+    (``A -> A_spd_1`` and ``A_spd_1 -> A_spd_2``). Compiling twice at the larger sizes on CUDA blows past the per-test
+    timeout - one compile fits comfortably.
     """
     np_dt = np.float32 if dt == qd.f32 else np.float64
     mat_t = qd.types.matrix(n, n, dt)
@@ -470,8 +470,8 @@ def test_make_spd_idempotent_f64(n, factory):
 @pytest.mark.parametrize("n", [4, 6])
 @test_utils.test(require=qd.extension.data64, arch=qd.gpu, default_fp=qd.f64, fast_math=False)
 def test_make_spd_negative_definite_zero_f64(n):
-    """A symmetric matrix with all-negative eigenvalues projects to the zero matrix (``Q · diag(max(λ, 0)) · Qᵀ``
-    with all ``λ < 0``)."""
+    """A symmetric matrix with all-negative eigenvalues projects to the zero matrix (``Q * diag(max(lambda, 0)) * Q^T``
+    with all ``lambda < 0``)."""
     np_dt = np.float64
     A_np = _sym_eig_factory_negative_definite(n, qd.f64)
     A = qd.Matrix.field(n, n, dtype=qd.f64, shape=())

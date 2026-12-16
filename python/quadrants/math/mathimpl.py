@@ -35,12 +35,12 @@ from quadrants.types.primitive_types import f64, i32, u32, u64
 cfg = impl.default_cfg
 
 e = math.e
-"""The mathematical constant e = 2.718281….
+"""The mathematical constant e = 2.718281....
 Directly imported from the Python standard library `math`.
 """
 
 pi = math.pi
-"""The mathematical constant π = 3.141592….
+"""The mathematical constant pi = 3.141592....
 Directly imported from the Python standard library `math`.
 """
 
