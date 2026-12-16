@@ -71,7 +71,7 @@ class _Ndrange:
             # Type-check each entry before sorting / permutation checks, so mixed-type or
             # non-integer entries surface a Quadrants error instead of Python's raw
             # ``TypeError`` from ``sorted``. ``bool`` is rejected explicitly even though it is
-            # an ``int`` subclass — accepting ``True`` / ``False`` as axis indices would be a
+            # an ``int`` subclass - accepting ``True`` / ``False`` as axis indices would be a
             # foot-gun.
             for e in axes_t:
                 if isinstance(e, bool) or not isinstance(e, (int, np.integer)):
@@ -149,7 +149,7 @@ def ndrange(*args, axes=None) -> Iterable:
             a permutation of ``range(N)``. ``None`` (default) and the identity permutation are
             equivalent and reproduce the default order in which the **last argument is the
             innermost / fastest-varying axis**. The yielded loop variables stay bound to
-            canonical axes 0, 1, ..., N-1 regardless of ``axes`` — only the visit order changes.
+            canonical axes 0, 1, ..., N-1 regardless of ``axes`` - only the visit order changes.
             ``axes=`` is independent of the loop body; it controls iteration order whether the
             body touches a field, ndarray, tensor, vector/matrix variant, or no tensor at all.
             The motivating use case is aligning iteration with a non-default physical memory

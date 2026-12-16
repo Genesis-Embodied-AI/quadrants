@@ -249,7 +249,7 @@ def test_none_argument_populates_specialization_signature_cache():
     """
     A ``None`` in a ``qd.Tensor`` slot must land in the template mapper's specialization signature cache.
 
-    ``KernelSpecializationMapper.build_kernel_mem_spec_sig`` skips ``weakref``-tracking any argument whose type is in
+    ``KernelSpecializationMapper.build_mem_spec_sig`` skips ``weakref``-tracking any argument whose type is in
     ``_primitive_types``. ``NoneType`` is in that set, so ``weakref.ref(None)`` - which raises ``TypeError`` - is never
     attempted and the entry is stored. Were ``NoneType`` absent, the ``TypeError`` would drop the entry and every
     ``None`` launch would re-run full specialization signature extraction instead of hitting the cache.
@@ -348,13 +348,13 @@ def test_tensor_is_in_qd_namespace():
 # Module-scope kernel decl with qd.Tensor annotation.
 #
 # This is the *Genesis* pattern: every Genesis kernel is a module-level global, decorated with ``@qd.kernel`` at import
-# time — long before ``qd.init()`` runs and long before any tensor is allocated. The tests above all decorate inside
+# time - long before ``qd.init()`` runs and long before any tensor is allocated. The tests above all decorate inside
 # the test body (after ``@test_utils.test`` has called ``qd.init()``), so they don't exercise this code path.
 #
 # Pinning here that:
 # - The decorator is happy with ``qd.Tensor`` evaluated at module load time (i.e. before any qd.init).
 # - First call lazily compiles for whatever backend / layout the arg actually has.
-# - The four (backend × layout) combinations called against the *same* module-level kernel object produce four distinct
+# - The four (backend x layout) combinations called against the *same* module-level kernel object produce four distinct
 #   cache entries with no fragmentation, and each writes the right canonical values.
 # Runs on whatever archs the test runner targets (no ``arch=`` filter) so cpu and gpu codegen are both covered.
 # ----------------------------------------------------------------------------
@@ -392,7 +392,7 @@ def test_module_level_qd_tensor_kernel(backend, layout):
 
 @test_utils.test()
 def test_module_level_qd_tensor_kernel_all_combos_share_decl():
-    """The same module-level kernel object, called against all four (backend × layout) combos, must produce correct
+    """The same module-level kernel object, called against all four (backend x layout) combos, must produce correct
     canonical values *and* not fragment the JIT cache beyond what each backend genuinely needs.
 
     Cache-entry expectations (per backend):

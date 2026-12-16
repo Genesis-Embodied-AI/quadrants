@@ -1,7 +1,7 @@
 # pyright: reportAttributeAccessIssue=false
 
 """
-This function '_build_argument_mem_spec_sig' is called so often during physics simulation with Genesis that it becomes a
+This function '_build_arg_mem_spec_sig' is called so often during physics simulation with Genesis that it becomes a
 major bottleneck for simple scenes running faster than 10M FPS. In practice, it adds about 100% overhead when running
 20M FPS, and things get worst as FPS increases. At this scale, it is necessary to chase not just us (microseconds) but
 also ns (nanoseconds). This requires special optimization technics, to name a few:
@@ -88,7 +88,7 @@ AnnotationType = Union[
 _ExprCxx = _qd_core.ExprCxx
 _composite_mutable_types = {list, dict, set}
 # ``type(None)`` belongs here so ``None`` arguments are treated like other primitives and excluded from the
-# weakref-based specialization signature cache tracker in ``KernelSpecializationMapper.build_kernel_mem_spec_sig``:
+# weakref-based specialization signature cache tracker in ``KernelSpecializationMapper.build_mem_spec_sig``:
 # ``weakref.ref(None)`` raises ``TypeError``, and ``None`` is an immortal singleton that never needs lifetime tracking.
 # Without it, the specialization signature cache entry for a ``None`` argument is dropped and every such launch re-runs
 # full specialization signature extraction.
@@ -105,7 +105,7 @@ def _is_external_array(arg: Any) -> bool:
     return False
 
 
-def _build_argument_mem_spec_sig(
+def _build_arg_mem_spec_sig(
     arg: Any,
     annotation: AnnotationType,
     diagnostic_argument_path: str,
@@ -120,7 +120,7 @@ def _build_argument_mem_spec_sig(
     #
     # PERF-CRITICAL: The _any_tensor_constructed guard makes this check zero-cost when no qd.Tensor has been created.
     # This function runs on *every* argument of *every* kernel invocation. ``type(arg) in _TENSOR_WRAPPER_TYPES`` is
-    # used instead of ``isinstance`` because it is a pointer comparison (~10 ns) vs an MRO walk (~100–200 ns). Do not
+    # used instead of ``isinstance`` because it is a pointer comparison (~10 ns) vs an MRO walk (~100-200 ns). Do not
     # replace with isinstance or remove the guard.
     if (
         _tensor_wrapper._any_tensor_constructed and type(arg) in _TENSOR_WRAPPER_TYPES
@@ -139,7 +139,7 @@ def _build_argument_mem_spec_sig(
         arg_type = type(arg)
         if issubclass(arg_type, (Ndarray, AnyArray)) or _is_external_array(arg):
             return (_TENSOR_T_NDARRAY_MARKER,) + tuple(
-                _build_argument_mem_spec_sig(
+                _build_arg_mem_spec_sig(
                     arg,
                     _TENSOR_T_NDARRAY_ANNOTATION,
                     diagnostic_argument_path,
@@ -149,7 +149,7 @@ def _build_argument_mem_spec_sig(
         # so its cache entry is distinct from the ndarray branch above.
         annotation = template
         annotation_type = type(template)
-        return (_TENSOR_T_FIELD_MARKER,) + (_build_argument_mem_spec_sig(arg, template, diagnostic_argument_path),)
+        return (_TENSOR_T_FIELD_MARKER,) + (_build_arg_mem_spec_sig(arg, template, diagnostic_argument_path),)
     arg_type = type(arg)
     if annotation_type is QdTupleSchema:
         return annotation.spec_sig
@@ -162,7 +162,7 @@ def _build_argument_mem_spec_sig(
         if arg_type is _ExprCxx:
             return arg.get_underlying_ptr_address()
         if issubclass(arg_type, tuple):  # Handle all tuple-based containers, incl. NamedTuple
-            return tuple([_build_argument_mem_spec_sig(item, annotation, diagnostic_argument_path) for item in arg])
+            return tuple([_build_arg_mem_spec_sig(item, annotation, diagnostic_argument_path) for item in arg])
         if issubclass(arg_type, Ndarray):
             raise QuadrantsRuntimeTypeError(
                 "Ndarray shouldn't be passed in via `qd.template()`, please annotate your kernel using `qd.types.ndarray(...)` instead"
@@ -287,7 +287,7 @@ def _build_argument_mem_spec_sig(
         if cached_mem_spec_sig_entry is not None and cached_mem_spec_sig_entry[0] is annotation:
             return cached_mem_spec_sig_entry[1]
         # ``Final[T]`` fields drive the mem_spec_sig by *value*; other fields keep the recursive
-        # ``_build_argument_mem_spec_sig``. PERF: with no Final fields (the common case) we take the original
+        # ``_build_arg_mem_spec_sig``. PERF: with no Final fields (the common case) we take the original
         # comprehension verbatim.
         final_names = final_field_names(annotation)
         if final_names:
@@ -303,7 +303,7 @@ def _build_argument_mem_spec_sig(
                     )
                 else:
                     member_mem_spec_sigs.append(
-                        _build_argument_mem_spec_sig(
+                        _build_arg_mem_spec_sig(
                             field_value,
                             field.type,
                             f"{diagnostic_argument_path}.{field.name}",
@@ -314,7 +314,7 @@ def _build_argument_mem_spec_sig(
         else:
             mem_spec_sig = tuple(
                 [
-                    _build_argument_mem_spec_sig(
+                    _build_arg_mem_spec_sig(
                         getattr(arg, field.name),
                         field.type,
                         f"{diagnostic_argument_path}.{field.name}",

@@ -3,7 +3,7 @@
 from typing import TYPE_CHECKING, Any
 
 from quadrants.lang._kernel_specialization_mapper_hotpath import (
-    _build_argument_mem_spec_sig,
+    _build_arg_mem_spec_sig,
 )
 from quadrants.lang._runtime_typing.argument_types import (
     infer_kernel_runtime_arg_metas,
@@ -72,7 +72,7 @@ def build_nested_dataclass_mem_spec_sigs(
         (
             index,
             path,
-            _build_argument_mem_spec_sig(
+            _build_arg_mem_spec_sig(
                 get_member_at_path(py_args[index], path),
                 schema,
                 ".".join((arg_metas[index].name, *path)),

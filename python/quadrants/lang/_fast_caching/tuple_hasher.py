@@ -19,7 +19,7 @@ from quadrants.lang.util import get_member_at_path, is_data_oriented
 from quadrants.types.annotations import Template
 from quadrants.types.ndarray_type import NdarrayType
 
-from .args_hasher import _FailFastcache, build_argument_disk_spec_sig
+from .args_hasher import _FailFastcache, build_arg_disk_spec_sig
 
 
 class _DiskQdTupleSchema(QdTupleSchema):
@@ -49,7 +49,7 @@ class _DiskQdTupleSchema(QdTupleSchema):
                 )
                 for child_path in _cached_collect_dataclass_paths_in_data_oriented(value)
             }
-            signature = build_argument_disk_spec_sig(
+            signature = build_arg_disk_spec_sig(
                 child_index_and_path,
                 value,
                 ArgMetadata(Template, self.name),
@@ -70,7 +70,7 @@ class _DiskQdTupleSchema(QdTupleSchema):
             raise UncacheableFinalValueError("Tuple captures contain a field or native compiler object")
 
         if kind == "array":
-            signature = build_argument_disk_spec_sig(
+            signature = build_arg_disk_spec_sig(
                 tuple(map(str, path)),
                 value,
                 ArgMetadata(NdarrayType(), self.name),

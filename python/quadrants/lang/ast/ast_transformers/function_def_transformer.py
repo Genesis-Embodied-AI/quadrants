@@ -27,7 +27,7 @@ from quadrants.lang._final.final_dataclass_fields import (
     is_final_annotation,
 )
 from quadrants.lang._kernel_specialization_mapper_hotpath import (
-    _build_argument_mem_spec_sig,
+    _build_arg_mem_spec_sig,
 )
 from quadrants.lang._name_utils import (
     ArgumentPath,
@@ -247,7 +247,7 @@ class FunctionDefTransformer:
                 field_mem_spec_sig = (
                     this_arg_mem_spec_sig[field_idx]
                     if this_arg_mem_spec_sig is not None
-                    else _build_argument_mem_spec_sig(child, field.type, format_argument_path(argument_path))
+                    else _build_arg_mem_spec_sig(child, field.type, format_argument_path(argument_path))
                 )
                 needs_declaration_call, value = FunctionDefTransformer._decl_and_create_variable(
                     ctx, field.type, format_argument_path(argument_path), field_mem_spec_sig, "", child
@@ -551,7 +551,7 @@ class FunctionDefTransformer:
             return None
 
         # BufferView arguments are passed by reference. Dtype validation happens at the kernel boundary
-        # (_kernel_specialization_mapper_hotpath._build_argument_mem_spec_sig), not here - data.arr is an Expr node
+        # (_kernel_specialization_mapper_hotpath._build_arg_mem_spec_sig), not here - data.arr is an Expr node
         # during func compilation, not a real Ndarray.
         if isinstance(argument_type, buffer_view_type.BufferViewType):
             if not isinstance(data, BufferView):

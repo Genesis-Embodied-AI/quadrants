@@ -592,7 +592,7 @@ class FuncBase:
         #
         # PERF-CRITICAL: The _any_tensor_constructed guard makes this check zero-cost when no qd.Tensor has been
         # created. ``type(v) in _TENSOR_WRAPPER_TYPES`` is used instead of ``isinstance`` because it is a pointer
-        # comparison (~10 ns) vs an MRO walk (~100–200 ns). Do not replace with isinstance or remove the guard.
+        # comparison (~10 ns) vs an MRO walk (~100-200 ns). Do not replace with isinstance or remove the guard.
         if (
             _tensor_wrapper._any_tensor_constructed and type(v) in _TENSOR_WRAPPER_TYPES
         ):  # pyright: ignore[reportOptionalMemberAccess]

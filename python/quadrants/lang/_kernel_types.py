@@ -77,7 +77,7 @@ class KernelLaunchContext:
     has_deferred_errors: bool = False
     l1_key: str | None = None
     pruning_paths_from_l1: set[ArgumentPath] | None = None
-    fast_checksum: str | None = None
+    disk_spec_sig: str | None = None
     compiled_kernel_key: CompiledKernelKeyType | None = None
     compiled_kernel_data: "CompiledKernelData | None" = None
     launch_observations: LaunchObservations = field(default_factory=LaunchObservations)

@@ -44,7 +44,7 @@ class QdTupleSchema:
         # The signature builder also recognizes QdTupleSchema; import after module initialization.
         # pylint: disable=import-outside-toplevel
         from quadrants.lang._kernel_specialization_mapper_hotpath import (
-            _build_argument_mem_spec_sig,
+            _build_arg_mem_spec_sig,
         )
 
         if is_dataclass_instance(value):
@@ -66,7 +66,7 @@ class QdTupleSchema:
             self.dataclass_paths.extend(
                 (*path, *child_path) for child_path in _cached_collect_dataclass_paths_in_data_oriented(value)
             )
-            return ("data_oriented", _build_argument_mem_spec_sig(value, template, self.name))
+            return ("data_oriented", _build_arg_mem_spec_sig(value, template, self.name))
 
         if isinstance(value, Tensor):
             value = value._unwrap()
@@ -93,7 +93,7 @@ class QdTupleSchema:
             return (
                 "native",
                 type(value),
-                _build_argument_mem_spec_sig(value, template, self.name),
+                _build_arg_mem_spec_sig(value, template, self.name),
             )
         identity = id(value)
         if identity in self._visiting:
@@ -104,7 +104,7 @@ class QdTupleSchema:
         if isinstance(value, Ndarray):
             return (
                 "array",
-                _build_argument_mem_spec_sig(value, _ARRAY_ANNOTATION, self.name),
+                _build_arg_mem_spec_sig(value, _ARRAY_ANNOTATION, self.name),
             )
         self._visiting.add(identity)
         try:

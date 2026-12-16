@@ -487,7 +487,7 @@ class FuncCompilePassContext:
     def _get_formatted_location_with_source_context(self, node: ast.AST) -> str:
         """
         Returns a formatted string: a source-location snippet for node, consisting of a location header, the relevant
-        source line(s), and a caret (^) underline marking the exact columns the node spans — the same shape as a
+        source line(s), and a caret (^) underline marking the exact columns the node spans - the same shape as a
         Python traceback frame.
         """
         msg = f'File "{self.file}", line {node.lineno + self.lineno_offset}, in {self.func.func.__name__}:\n'
