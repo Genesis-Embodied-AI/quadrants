@@ -3,7 +3,7 @@
 # type: ignore
 
 import dataclasses
-from typing import Any
+from typing import Any, cast
 
 from quadrants._lib.core.quadrants_python import (
     BoundaryMode,
@@ -323,7 +323,7 @@ def declare_args_for_ndarrays_in_containers(ctx: FuncCompilePassContext) -> None
         from quadrants._lib import core as _qd_core  # pylint: disable=C0415
 
         element_type = cook_dtype(nd.element_type)
-        ndim = len(nd._physical_shape)
+        ndim = len(cast(tuple[int, ...], nd._physical_shape))
         needs_grad = nd.grad is not None
         layout = getattr(nd, "_qd_layout", None)
         name = f"__qd_struct_nd_{key}"
