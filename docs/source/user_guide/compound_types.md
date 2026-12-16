@@ -22,7 +22,7 @@ The following compound types are available:
 | Kernel-arg annotation               | optional; inferred from arriving values       | `qd.Template`                       | `MyStruct` (the struct type)        |
 | Primitive members are               | runtime args, or compile-time constants when annotated [`Final[T]`](#compile-time-constant-fields-typingfinal) | compile-time constants | fields of the in-kernel struct |
 
-See [Nesting compatibility](#nesting-compatibility) below for a per-container × per-member-type breakdown, including the constraints on the outer kernel-arg annotation and ndarray reassignment.
+See [Supported member types](#supported-member-types) below for a per-container × per-member-type breakdown, including the constraints on the outer kernel-arg annotation and ndarray reassignment.
 
 ## How to choose a compound type?
 
@@ -498,7 +498,7 @@ Indexing must select an element at compile time. Loops over a tuple are expanded
 
 Reuse an existing `qd.Tuple` when possible to reduce work on each call. Creating an equivalent tuple can reuse compiled kernel code.
 
-## Nesting compatibility
+## Supported member types
 
 The parent container is on the left; the child member is at the top. "Yes" means the kernel can access the child through the parent. "-" means that access is unsupported; Python can still store the object and pass it separately as a kernel argument.
 
