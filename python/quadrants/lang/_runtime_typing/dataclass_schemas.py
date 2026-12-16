@@ -311,7 +311,9 @@ def infer_kernel_dataclass_arg_types(
         if isinstance(py_obj, Tuple):
             # Tuple and dataclass schema inference depend on each other; import after module initialization.
             # pylint: disable=import-outside-toplevel
-            from quadrants.lang._qd_tuple_schemas import create_tuple_annotation
+            from quadrants.lang._runtime_typing._qd_tuple_schemas import (
+                create_tuple_annotation,
+            )
 
             arg_meta = ArgMetadata(
                 create_tuple_annotation(py_obj, arg_meta.name),

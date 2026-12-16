@@ -8,7 +8,7 @@ from dataclasses import FrozenInstanceError, dataclass, is_dataclass
 import pytest
 
 import quadrants as qd
-from quadrants.lang import _qd_tuple_schemas
+from quadrants.lang._runtime_typing import _qd_tuple_schemas
 
 from tests.helpers import test_utils
 
