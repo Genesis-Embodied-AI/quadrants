@@ -11,7 +11,13 @@ from quadrants.lang.ast.ast_transformer_utils import (
     FuncCompilePassContext,
 )
 from quadrants.lang.ast.ast_transformers import graph_api
-from quadrants.lang.ast.ast_transformers.argument_binder import ArgumentBinder
+from quadrants.lang.ast.ast_transformers.argument_binder import (
+    bind_func_arg,
+    bind_kernel_arg,
+    bind_nested_dataclasses,
+    declare_args_for_ndarrays_in_containers,
+    register_data_oriented_paths_in_qd_tuples,
+)
 from quadrants.lang.ast.ast_transformers.checkpoint_transformer import (
     CheckpointTransformer,
 )
@@ -39,7 +45,7 @@ class FunctionDefTransformer:
 
         for i in range(len(args.args)):
             runtime_arg_meta = runtime_arg_metas[i]
-            ArgumentBinder.bind_kernel_arg(
+            bind_kernel_arg(
                 ctx,
                 runtime_arg_meta.name,
                 runtime_arg_meta.annotation,
@@ -47,9 +53,9 @@ class FunctionDefTransformer:
                 ctx.py_args[i] if ctx.py_args is not None else None,
             )
 
-        ArgumentBinder.register_data_oriented_paths_in_qd_tuples(ctx)
-        ArgumentBinder.bind_nested_dataclasses(ctx)
-        ArgumentBinder.declare_args_for_ndarrays_in_containers(ctx)
+        register_data_oriented_paths_in_qd_tuples(ctx)
+        bind_nested_dataclasses(ctx)
+        declare_args_for_ndarrays_in_containers(ctx)
         compiling_callable.finalize_params()
         # remove original args
         node.args.args = []
@@ -63,7 +69,7 @@ class FunctionDefTransformer:
         assert ctx.py_args is not None
         for py_arg_i, py_arg in enumerate(ctx.py_args):
             runtime_arg_meta = ctx.runtime_arg_metas[py_arg_i]
-            ArgumentBinder.bind_func_arg(ctx, runtime_arg_meta.name, runtime_arg_meta.annotation, py_arg)
+            bind_func_arg(ctx, runtime_arg_meta.name, runtime_arg_meta.annotation, py_arg)
 
     @staticmethod
     def build_FunctionDef(
