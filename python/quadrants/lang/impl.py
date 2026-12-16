@@ -1308,7 +1308,7 @@ def static(x, *xs) -> Any:
         *xs (Any): Additional expressions, for assignments such as `x, y = qd.static(y, x)`.
     """
     # The AST transformer handles compile-time branch selection and loop expansion. This function only validates
-    # supported inputs and returns them.
+    # supported inputs and returns them; it does not do the "magic" itself.
     if len(xs):  # for python-ish pointer assign: x, y = qd.static(y, x)
         return [static(x)] + [static(x) for x in xs]
 
