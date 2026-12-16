@@ -397,7 +397,7 @@
 <p>A matrix is a 2-D rectangular array with scalar entries, it’s row-majored, and is aligned continuously. We
 recommend only use matrix with no more than 32 elements for efficiency considerations.</p>
 <p>Note: in quadrants a matrix is strictly two-dimensional and only stores scalars.</p>
-<p>Subclasses must preserve the shape and recorded <cite>dtype</cite> when element values change.</p>
+<p>Subclasses must preserve the shape and recorded <code class="code docutils literal notranslate"><span class="pre">dtype</span></code> when element values change.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -447,8 +447,8 @@ you can even initialize a matrix with an empty list:
 <dl class="py method">
 <dt class="sig sig-object py" id="quadrants.lang.matrix.Matrix.to_list">
 <span class="sig-name descname"><span class="pre">to_list</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/quadrants/lang/matrix.html#Matrix.to_list"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.matrix.Matrix.to_list" title="Link to this definition">#</a></dt>
-<dd><p>Return this matrix as a 1D <cite>list</cite>.</p>
-<p>This is similar to <cite>numpy.ndarray</cite>’s <cite>flatten</cite> and <cite>ravel</cite> methods,
+<dd><p>Return this matrix as a 1D <code class="code docutils literal notranslate"><span class="pre">list</span></code>.</p>
+<p>This is similar to <code class="code docutils literal notranslate"><span class="pre">numpy.ndarray</span></code>’s <code class="code docutils literal notranslate"><span class="pre">flatten</span></code> and <code class="code docutils literal notranslate"><span class="pre">ravel</span></code> methods,
 the difference is that this function always returns a new list.</p>
 </dd></dl>
 
@@ -521,8 +521,8 @@ returned matrix.</p>
 <span class="sig-name descname"><span class="pre">normalized</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">eps</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/quadrants/lang/matrix.html#Matrix.normalized"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.matrix.Matrix.normalized" title="Link to this definition">#</a></dt>
 <dd><p>Normalize a vector, i.e. matrices with the second dimension being
 equal to one.</p>
-<p>The normalization of a vector <cite>v</cite> is a vector of length 1
-and has the same direction with <cite>v</cite>. It’s equal to <cite>v/|v|</cite>.</p>
+<p>The normalization of a vector <code class="code docutils literal notranslate"><span class="pre">v</span></code> is a vector of length 1
+and has the same direction with <code class="code docutils literal notranslate"><span class="pre">v</span></code>. It’s equal to <code class="code docutils literal notranslate"><span class="pre">v/|v|</span></code>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>eps</strong> (<em>float</em>) – a safe-guard value for sqrt, usually 0.</p>
@@ -580,7 +580,7 @@ and has the same direction with <cite>v</cite>. It’s equal to <cite>v/|v|</cit
 <dl class="py method">
 <dt class="sig sig-object py" id="quadrants.lang.matrix.Matrix.diag">
 <span class="property"><span class="k"><span class="pre">static</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">diag</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">dim</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">val</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/quadrants/lang/matrix.html#Matrix.diag"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.matrix.Matrix.diag" title="Link to this definition">#</a></dt>
-<dd><p>Returns a diagonal square matrix with the diagonals filled with <cite>val</cite>.</p>
+<dd><p>Returns a diagonal square matrix with the diagonals filled with <code class="code docutils literal notranslate"><span class="pre">val</span></code>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -648,7 +648,7 @@ of its elements.</p>
 <dd class="field-odd"><p><strong>eps</strong> (<em>float</em>) – a safe-guard value for sqrt, usually 0.</p>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p>The inverse of the matrix/vector <cite>norm</cite>.</p>
+<dd class="field-even"><p>The inverse of the matrix/vector <code class="code docutils literal notranslate"><span class="pre">norm</span></code>.</p>
 </dd>
 </dl>
 </dd></dl>
@@ -664,10 +664,10 @@ of its elements.</p>
 <span class="sig-name descname"><span class="pre">frobenius_inner</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">other</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/quadrants/lang/matrix.html#Matrix.frobenius_inner"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.matrix.Matrix.frobenius_inner" title="Link to this definition">#</a></dt>
 <dd><p>Returns the Frobenius inner product <span class="math notranslate nohighlight">\(\langle A, B \rangle = \sum_{ij} A_{ij} B_{ij}\)</span>.</p>
 <p>Both operands must have the same shape. Defined for any tensor shape (vector or matrix); for matrices this
-is the standard Frobenius inner product, and <a class="reference internal" href="#quadrants.lang.matrix.Matrix.norm_sqr" title="quadrants.lang.matrix.Matrix.norm_sqr"><code class="xref py py-meth docutils literal notranslate"><span class="pre">norm_sqr()</span></code></a> is the special case <cite>A.frobenius_inner(A)</cite>.</p>
+is the standard Frobenius inner product, and <a class="reference internal" href="#quadrants.lang.matrix.Matrix.norm_sqr" title="quadrants.lang.matrix.Matrix.norm_sqr"><code class="xref py py-meth docutils literal notranslate"><span class="pre">norm_sqr()</span></code></a> is the special case <code class="code docutils literal notranslate"><span class="pre">A.frobenius_inner(A)</span></code>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>other</strong> (<code class="xref py py-class docutils literal notranslate"><span class="pre">Matrix</span></code>) – The other operand. Must have the same shape as <cite>self</cite>.</p>
+<dd class="field-odd"><p><strong>other</strong> (<code class="xref py py-class docutils literal notranslate"><span class="pre">Matrix</span></code>) – The other operand. Must have the same shape as <code class="code docutils literal notranslate"><span class="pre">self</span></code>.</p>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
 <dd class="field-even"><p>The scalar Frobenius inner product.</p>
@@ -703,7 +703,7 @@ is the standard Frobenius inner product, and <a class="reference internal" href=
 <dd><p>Test whether any element not equal zero.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
-<dd class="field-odd"><p><cite>True</cite> if any element is not equal zero, <cite>False</cite> otherwise.</p>
+<dd class="field-odd"><p><code class="code docutils literal notranslate"><span class="pre">True</span></code> if any element is not equal zero, <code class="code docutils literal notranslate"><span class="pre">False</span></code> otherwise.</p>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
 <dd class="field-even"><p>bool</p>
@@ -723,7 +723,7 @@ is the standard Frobenius inner product, and <a class="reference internal" href=
 <dd><p>Test whether all element not equal zero.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
-<dd class="field-odd"><p><cite>True</cite> if all elements are not equal zero, <cite>False</cite> otherwise.</p>
+<dd class="field-odd"><p><code class="code docutils literal notranslate"><span class="pre">True</span></code> if all elements are not equal zero, <code class="code docutils literal notranslate"><span class="pre">False</span></code> otherwise.</p>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
 <dd class="field-even"><p>bool</p>
@@ -821,7 +821,7 @@ is the standard Frobenius inner product, and <a class="reference internal" href=
 <dl class="py method">
 <dt class="sig sig-object py" id="quadrants.lang.matrix.Matrix.unit">
 <span class="property"><span class="k"><span class="pre">static</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">unit</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">n</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">i</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dt</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/quadrants/lang/matrix.html#Matrix.unit"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.matrix.Matrix.unit" title="Link to this definition">#</a></dt>
-<dd><p>Constructs a n-D vector with the <cite>i</cite>-th entry being equal to one and
+<dd><p>Constructs a n-D vector with the <code class="code docutils literal notranslate"><span class="pre">i</span></code>-th entry being equal to one and
 the remaining entries are all zeros.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -858,7 +858,7 @@ the remaining entries are all zeros.</p>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p>An <cite>n x n</cite> identity matrix.</p>
+<dd class="field-even"><p>An <code class="code docutils literal notranslate"><span class="pre">n</span> <span class="pre">x</span> <span class="pre">n</span></code> identity matrix.</p>
 </dd>
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><code class="xref py py-class docutils literal notranslate"><span class="pre">Matrix</span></code></p>
@@ -899,7 +899,7 @@ the remaining entries are all zeros.</p>
 <dt class="sig sig-object py" id="quadrants.lang.matrix.Matrix.ndarray">
 <span class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">ndarray</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">n</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">m</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dtype</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">shape</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">needs_grad</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">fill</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">quadrants.lang._fill_initializer._FillValue</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/quadrants/lang/matrix.html#Matrix.ndarray"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.matrix.Matrix.ndarray" title="Link to this definition">#</a></dt>
 <dd><p>Defines a Quadrants ndarray with matrix elements.
-This function must be called in Python scope, and after <cite>qd.init</cite> is called.</p>
+This function must be called in Python scope, and after <code class="code docutils literal notranslate"><span class="pre">qd.init</span></code> is called.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -908,7 +908,7 @@ This function must be called in Python scope, and after <cite>qd.init</cite> is 
 <li><p><strong>dtype</strong> (<em>DataType</em>) – Data type of each value.</p></li>
 <li><p><strong>shape</strong> (<em>Union</em><em>[</em><em>int</em><em>, </em><em>tuple</em><em>[</em><em>int</em><em>]</em><em>]</em>) – Shape of the ndarray.</p></li>
 <li><p><strong>needs_grad</strong> (<em>bool</em><em>, </em><a class="reference internal" href="../kernel_arguments/index.html#quadrants.lang.kernel_arguments.ArgMetadata.optional" title="quadrants.lang.kernel_arguments.ArgMetadata.optional"><em>optional</em></a>) – If True, allocate a companion grad ndarray of the same shape and dtype,
-accessible via <cite>arr.grad</cite>. Requires <cite>dtype</cite> to be a real (floating-point) type. Defaults to False.</p></li>
+accessible via <code class="code docutils literal notranslate"><span class="pre">arr.grad</span></code>. Requires <code class="code docutils literal notranslate"><span class="pre">dtype</span></code> to be a real (floating-point) type. Defaults to False.</p></li>
 <li><p><strong>fill</strong> (<a class="reference internal" href="../kernel_arguments/index.html#quadrants.lang.kernel_arguments.ArgMetadata.optional" title="quadrants.lang.kernel_arguments.ArgMetadata.optional"><em>optional</em></a>) – Initial scalar or per-component values, submitted during allocation. Defaults to None.</p></li>
 </ul>
 </dd>
@@ -924,20 +924,20 @@ accessible via <cite>arr.grad</cite>. Requires <cite>dtype</cite> to be a real (
 <dl class="py method">
 <dt class="sig sig-object py" id="quadrants.lang.matrix.Matrix.tensor">
 <span class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">tensor</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">n</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">m</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dtype</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">shape</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/quadrants/lang/matrix.html#Matrix.tensor"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.matrix.Matrix.tensor" title="Link to this definition">#</a></dt>
-<dd><p>Allocate a tensor whose elements are <cite>n</cite>-by-<cite>m</cite> matrices.</p>
-<p>Equivalent to <cite>qd.tensor(qd.types.matrix(n, m, dtype), shape, **kwargs)</cite>.</p>
+<dd><p>Allocate a tensor whose elements are <code class="code docutils literal notranslate"><span class="pre">n</span></code>-by-<code class="code docutils literal notranslate"><span class="pre">m</span></code> matrices.</p>
+<p>Equivalent to <code class="code docutils literal notranslate"><span class="pre">qd.tensor(qd.types.matrix(n,</span> <span class="pre">m,</span> <span class="pre">dtype),</span> <span class="pre">shape,</span> <span class="pre">**kwargs)</span></code>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>n</strong> (<em>int</em>) – Number of rows of each matrix element.</p></li>
 <li><p><strong>m</strong> (<em>int</em>) – Number of columns of each matrix element.</p></li>
-<li><p><strong>dtype</strong> – Element data type (e.g. <cite>qd.f32</cite>).</p></li>
-<li><p><strong>shape</strong> – Shape of the tensor (excluding the matrix dimensions) as an <cite>int</cite> or tuple of <cite>int</cite>.</p></li>
-<li><p><strong>backend</strong> (<em>qd.Backend</em><em>, </em><a class="reference internal" href="../kernel_arguments/index.html#quadrants.lang.kernel_arguments.ArgMetadata.optional" title="quadrants.lang.kernel_arguments.ArgMetadata.optional"><em>optional</em></a>) – Storage backend. Defaults to <cite>qd.Backend.NDARRAY</cite>.</p></li>
+<li><p><strong>dtype</strong> – Element data type (e.g. <code class="code docutils literal notranslate"><span class="pre">qd.f32</span></code>).</p></li>
+<li><p><strong>shape</strong> – Shape of the tensor (excluding the matrix dimensions) as an <code class="code docutils literal notranslate"><span class="pre">int</span></code> or tuple of <code class="code docutils literal notranslate"><span class="pre">int</span></code>.</p></li>
+<li><p><strong>backend</strong> (<em>qd.Backend</em><em>, </em><a class="reference internal" href="../kernel_arguments/index.html#quadrants.lang.kernel_arguments.ArgMetadata.optional" title="quadrants.lang.kernel_arguments.ArgMetadata.optional"><em>optional</em></a>) – Storage backend. Defaults to <code class="code docutils literal notranslate"><span class="pre">qd.Backend.NDARRAY</span></code>.</p></li>
 <li><p><strong>layout</strong> (<em>tuple</em><em> of </em><em>int</em><em>, </em><a class="reference internal" href="../kernel_arguments/index.html#quadrants.lang.kernel_arguments.ArgMetadata.optional" title="quadrants.lang.kernel_arguments.ArgMetadata.optional"><em>optional</em></a>) – Permutation of shape axes, outermost first. Matrix component axes stay
 innermost. Defaults to the natural axis order.</p></li>
-<li><p><strong>fill</strong> (<a class="reference internal" href="../kernel_arguments/index.html#quadrants.lang.kernel_arguments.ArgMetadata.optional" title="quadrants.lang.kernel_arguments.ArgMetadata.optional"><em>optional</em></a>) – Initial scalar or per-component values, as in <cite>qd.tensor(…, fill=…)</cite>.</p></li>
-<li><p><strong>**kwargs</strong> – Additional options such as <cite>needs_grad</cite>, forwarded to <cite>qd.tensor</cite>.</p></li>
+<li><p><strong>fill</strong> (<a class="reference internal" href="../kernel_arguments/index.html#quadrants.lang.kernel_arguments.ArgMetadata.optional" title="quadrants.lang.kernel_arguments.ArgMetadata.optional"><em>optional</em></a>) – Initial scalar or per-component values, as in <code class="code docutils literal notranslate"><span class="pre">qd.tensor(...,</span> <span class="pre">fill=...)</span></code>.</p></li>
+<li><p><strong>**kwargs</strong> – Additional options such as <code class="code docutils literal notranslate"><span class="pre">needs_grad</span></code>, forwarded to <code class="code docutils literal notranslate"><span class="pre">qd.tensor</span></code>.</p></li>
 </ul>
 </dd>
 </dl>
@@ -1036,8 +1036,8 @@ innermost. Defaults to the natural axis order.</p></li>
 <span class="sig-name descname"><span class="pre">cross</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">other</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/quadrants/lang/matrix.html#Matrix.cross"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.matrix.Matrix.cross" title="Link to this definition">#</a></dt>
 <dd><p>Performs the cross product with the input vector (1-D Matrix).</p>
 <p>Both two vectors must have the same dimension &lt;= 3.</p>
-<p>For two 2d vectors (x1, y1) and (x2, y2), the return value is the scalar <cite>x1*y2 - x2*y1</cite>.</p>
-<p>For two 3d vectors <cite>v</cite> and <cite>w</cite>, the return value is the 3d vector <cite>v x w</cite>.</p>
+<p>For two 2d vectors (x1, y1) and (x2, y2), the return value is the scalar <code class="code docutils literal notranslate"><span class="pre">x1*y2</span> <span class="pre">-</span> <span class="pre">x2*y1</span></code>.</p>
+<p>For two 3d vectors <code class="code docutils literal notranslate"><span class="pre">v</span></code> and <code class="code docutils literal notranslate"><span class="pre">w</span></code>, the return value is the 3d vector <code class="code docutils literal notranslate"><span class="pre">v</span> <span class="pre">x</span> <span class="pre">w</span></code>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>other</strong> (<code class="xref py py-class docutils literal notranslate"><span class="pre">Matrix</span></code>) – The input Vector.</p>
@@ -1055,9 +1055,9 @@ innermost. Defaults to the natural axis order.</p></li>
 <dt class="sig sig-object py" id="quadrants.lang.matrix.Matrix.outer_product">
 <span class="sig-name descname"><span class="pre">outer_product</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">other</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/quadrants/lang/matrix.html#Matrix.outer_product"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.matrix.Matrix.outer_product" title="Link to this definition">#</a></dt>
 <dd><p>Performs the outer product with the input Vector (1-D Matrix).</p>
-<p>The outer_product of two vectors <cite>v = (x1, x2, …, xn)</cite>,
-<cite>w = (y1, y2, …, yn)</cite> is a <cite>n</cite> times <cite>n</cite> square matrix, and its <cite>(i, j)</cite>
-entry is equal to <cite>xi*yj</cite>.</p>
+<p>The outer_product of two vectors <code class="code docutils literal notranslate"><span class="pre">v</span> <span class="pre">=</span> <span class="pre">(x1,</span> <span class="pre">x2,</span> <span class="pre">...,</span> <span class="pre">xn)</span></code>,
+<code class="code docutils literal notranslate"><span class="pre">w</span> <span class="pre">=</span> <span class="pre">(y1,</span> <span class="pre">y2,</span> <span class="pre">...,</span> <span class="pre">yn)</span></code> is a <code class="code docutils literal notranslate"><span class="pre">n</span></code> times <code class="code docutils literal notranslate"><span class="pre">n</span></code> square matrix, and its <code class="code docutils literal notranslate"><span class="pre">(i,</span> <span class="pre">j)</span></code>
+entry is equal to <code class="code docutils literal notranslate"><span class="pre">xi*yj</span></code>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>other</strong> (<code class="xref py py-class docutils literal notranslate"><span class="pre">Matrix</span></code>) – The input Vector.</p>
@@ -1078,7 +1078,7 @@ entry is equal to <cite>xi*yj</cite>.</p>
 <span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">quadrants.lang.matrix.</span></span><span class="sig-name descname"><span class="pre">Vector</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">arr</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dt</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/quadrants/lang/matrix.html#Vector"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.matrix.Vector" title="Link to this definition">#</a></dt>
 <dd><p>Bases: <a class="reference internal" href="#quadrants.lang.matrix.Matrix" title="quadrants.lang.matrix.Matrix"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Matrix</span></code></a></p>
 <p>A vector of scalar elements.</p>
-<p>Subclasses must preserve the shape and recorded <cite>dtype</cite> when element values change.</p>
+<p>Subclasses must preserve the shape and recorded <code class="code docutils literal notranslate"><span class="pre">dtype</span></code> when element values change.</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="quadrants.lang.matrix.Vector.get_shape">
 <span class="sig-name descname"><span class="pre">get_shape</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/quadrants/lang/matrix.html#Vector.get_shape"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.matrix.Vector.get_shape" title="Link to this definition">#</a></dt>
@@ -1101,7 +1101,7 @@ entry is equal to <cite>xi*yj</cite>.</p>
 <li><p><strong>dtype</strong> (<em>DataType</em>) – Data type of each value.</p></li>
 <li><p><strong>shape</strong> (<em>Union</em><em>[</em><em>int</em><em>, </em><em>tuple</em><em>[</em><em>int</em><em>]</em><em>]</em>) – Shape of the ndarray.</p></li>
 <li><p><strong>needs_grad</strong> (<em>bool</em><em>, </em><a class="reference internal" href="../kernel_arguments/index.html#quadrants.lang.kernel_arguments.ArgMetadata.optional" title="quadrants.lang.kernel_arguments.ArgMetadata.optional"><em>optional</em></a>) – If True, allocate a companion grad ndarray of the same shape and dtype,
-accessible via <cite>arr.grad</cite>. Requires <cite>dtype</cite> to be a real (floating-point) type. Defaults to False.</p></li>
+accessible via <code class="code docutils literal notranslate"><span class="pre">arr.grad</span></code>. Requires <code class="code docutils literal notranslate"><span class="pre">dtype</span></code> to be a real (floating-point) type. Defaults to False.</p></li>
 <li><p><strong>fill</strong> (<a class="reference internal" href="../kernel_arguments/index.html#quadrants.lang.kernel_arguments.ArgMetadata.optional" title="quadrants.lang.kernel_arguments.ArgMetadata.optional"><em>optional</em></a>) – Initial scalar or per-component values, submitted during allocation. Defaults to None.</p></li>
 </ul>
 </dd>
@@ -1116,19 +1116,19 @@ accessible via <cite>arr.grad</cite>. Requires <cite>dtype</cite> to be a real (
 <dl class="py method">
 <dt class="sig sig-object py" id="quadrants.lang.matrix.Vector.tensor">
 <span class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">tensor</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">n</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dtype</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">shape</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/quadrants/lang/matrix.html#Vector.tensor"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.matrix.Vector.tensor" title="Link to this definition">#</a></dt>
-<dd><p>Allocate a tensor whose elements are length-<cite>n</cite> vectors.</p>
-<p>Equivalent to <cite>qd.tensor(qd.types.vector(n, dtype), shape, **kwargs)</cite>.</p>
+<dd><p>Allocate a tensor whose elements are length-<code class="code docutils literal notranslate"><span class="pre">n</span></code> vectors.</p>
+<p>Equivalent to <code class="code docutils literal notranslate"><span class="pre">qd.tensor(qd.types.vector(n,</span> <span class="pre">dtype),</span> <span class="pre">shape,</span> <span class="pre">**kwargs)</span></code>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>n</strong> (<em>int</em>) – Length of each vector element.</p></li>
-<li><p><strong>dtype</strong> – Element data type (e.g. <cite>qd.f32</cite>).</p></li>
-<li><p><strong>shape</strong> – Shape of the tensor (excluding the vector dimension) as an <cite>int</cite> or tuple of <cite>int</cite>.</p></li>
-<li><p><strong>backend</strong> (<em>qd.Backend</em><em>, </em><a class="reference internal" href="../kernel_arguments/index.html#quadrants.lang.kernel_arguments.ArgMetadata.optional" title="quadrants.lang.kernel_arguments.ArgMetadata.optional"><em>optional</em></a>) – Storage backend. Defaults to <cite>qd.Backend.NDARRAY</cite>.</p></li>
+<li><p><strong>dtype</strong> – Element data type (e.g. <code class="code docutils literal notranslate"><span class="pre">qd.f32</span></code>).</p></li>
+<li><p><strong>shape</strong> – Shape of the tensor (excluding the vector dimension) as an <code class="code docutils literal notranslate"><span class="pre">int</span></code> or tuple of <code class="code docutils literal notranslate"><span class="pre">int</span></code>.</p></li>
+<li><p><strong>backend</strong> (<em>qd.Backend</em><em>, </em><a class="reference internal" href="../kernel_arguments/index.html#quadrants.lang.kernel_arguments.ArgMetadata.optional" title="quadrants.lang.kernel_arguments.ArgMetadata.optional"><em>optional</em></a>) – Storage backend. Defaults to <code class="code docutils literal notranslate"><span class="pre">qd.Backend.NDARRAY</span></code>.</p></li>
 <li><p><strong>layout</strong> (<em>tuple</em><em> of </em><em>int</em><em>, </em><a class="reference internal" href="../kernel_arguments/index.html#quadrants.lang.kernel_arguments.ArgMetadata.optional" title="quadrants.lang.kernel_arguments.ArgMetadata.optional"><em>optional</em></a>) – Permutation of shape axes, outermost first. Vector components stay
 innermost. Defaults to the natural axis order.</p></li>
-<li><p><strong>fill</strong> (<a class="reference internal" href="../kernel_arguments/index.html#quadrants.lang.kernel_arguments.ArgMetadata.optional" title="quadrants.lang.kernel_arguments.ArgMetadata.optional"><em>optional</em></a>) – Initial scalar or per-component values, as in <cite>qd.tensor(…, fill=…)</cite>.</p></li>
-<li><p><strong>**kwargs</strong> – Additional options such as <cite>needs_grad</cite>, forwarded to <cite>qd.tensor</cite>.</p></li>
+<li><p><strong>fill</strong> (<a class="reference internal" href="../kernel_arguments/index.html#quadrants.lang.kernel_arguments.ArgMetadata.optional" title="quadrants.lang.kernel_arguments.ArgMetadata.optional"><em>optional</em></a>) – Initial scalar or per-component values, as in <code class="code docutils literal notranslate"><span class="pre">qd.tensor(...,</span> <span class="pre">fill=...)</span></code>.</p></li>
+<li><p><strong>**kwargs</strong> – Additional options such as <code class="code docutils literal notranslate"><span class="pre">needs_grad</span></code>, forwarded to <code class="code docutils literal notranslate"><span class="pre">qd.tensor</span></code>.</p></li>
 </ul>
 </dd>
 </dl>
@@ -1183,7 +1183,7 @@ innermost. Defaults to the natural axis order.</p></li>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>versioned</strong> – If True, emit a DLPack v1 capsule (writable numpy arrays). If False (default), emit v0
-(required by <cite>torch.utils.dlpack.from_dlpack</cite>). See <code class="xref py py-meth docutils literal notranslate"><span class="pre">ScalarField.to_dlpack()</span></code>.</p>
+(required by <code class="code docutils literal notranslate"><span class="pre">torch.utils.dlpack.from_dlpack</span></code>). See <code class="xref py py-meth docutils literal notranslate"><span class="pre">ScalarField.to_dlpack()</span></code>.</p>
 </dd>
 </dl>
 <p>Note: caller is responsible for calling qd.sync() between modifying the field and reading it.</p>
@@ -1213,7 +1213,7 @@ innermost. Defaults to the natural axis order.</p></li>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>val</strong> (<em>Union</em><em>[</em><em>Number</em><em>, </em><em>Expr</em><em>, </em><em>List</em><em>, </em><em>Tuple</em><em>, </em><a class="reference internal" href="#quadrants.lang.matrix.Matrix" title="quadrants.lang.matrix.Matrix"><em>Matrix</em></a><em>]</em>) – Values to fill,
-should have consistent dimension consistent with <cite>self</cite>.</p>
+should have consistent dimension consistent with <code class="code docutils literal notranslate"><span class="pre">self</span></code>.</p>
 </dd>
 </dl>
 </dd></dl>
@@ -1230,8 +1230,8 @@ matrix field, the numpy array always has n+2 dims, even for 1x1, 1xn, nx1 matrix
 keep_dims=False, the resulting numpy array should skip the matrix dims with size 1. For example, a 4x1
 or 1x4 matrix field with 5x6x7 elements results in an array of shape 5x6x7x4.</p></li>
 <li><p><strong>dtype</strong> (<em>DataType</em><em>, </em><a class="reference internal" href="../kernel_arguments/index.html#quadrants.lang.kernel_arguments.ArgMetadata.optional" title="quadrants.lang.kernel_arguments.ArgMetadata.optional"><em>optional</em></a>) – The desired data type of returned numpy array.</p></li>
-<li><p><strong>copy</strong> – <cite>True</cite> (default) returns an independent copy, <cite>False</cite> requires zero-copy or raises,
-<cite>None</cite> uses zero-copy when available and falls back to a copy otherwise.</p></li>
+<li><p><strong>copy</strong> – <code class="code docutils literal notranslate"><span class="pre">True</span></code> (default) returns an independent copy, <code class="code docutils literal notranslate"><span class="pre">False</span></code> requires zero-copy or raises,
+<code class="code docutils literal notranslate"><span class="pre">None</span></code> uses zero-copy when available and falls back to a copy otherwise.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
@@ -1253,8 +1253,8 @@ or 1x4 matrix field with 5x6x7 elements results in an array of shape 5x6x7x4.</p
 <li><p><strong>device</strong> (<em>torch.device</em><em>, </em><a class="reference internal" href="../kernel_arguments/index.html#quadrants.lang.kernel_arguments.ArgMetadata.optional" title="quadrants.lang.kernel_arguments.ArgMetadata.optional"><em>optional</em></a>) – The desired device of returned tensor.</p></li>
 <li><p><strong>keep_dims</strong> (<em>bool</em><em>, </em><a class="reference internal" href="../kernel_arguments/index.html#quadrants.lang.kernel_arguments.ArgMetadata.optional" title="quadrants.lang.kernel_arguments.ArgMetadata.optional"><em>optional</em></a>) – Whether to keep the dimension after conversion.
 See <code class="xref py py-meth docutils literal notranslate"><span class="pre">to_numpy()</span></code> for more detailed explanation.</p></li>
-<li><p><strong>copy</strong> – <cite>True</cite> (default) returns an independent copy, <cite>False</cite> requires zero-copy or raises,
-<cite>None</cite> uses zero-copy when available and falls back to a copy otherwise.</p></li>
+<li><p><strong>copy</strong> – <code class="code docutils literal notranslate"><span class="pre">True</span></code> (default) returns an independent copy, <code class="code docutils literal notranslate"><span class="pre">False</span></code> requires zero-copy or raises,
+<code class="code docutils literal notranslate"><span class="pre">None</span></code> uses zero-copy when available and falls back to a copy otherwise.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
@@ -1269,7 +1269,7 @@ See <code class="xref py py-meth docutils literal notranslate"><span class="pre"
 <dl class="py method">
 <dt class="sig sig-object py" id="quadrants.lang.matrix.MatrixField.from_numpy">
 <span class="sig-name descname"><span class="pre">from_numpy</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">arr</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/quadrants/lang/matrix.html#MatrixField.from_numpy"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.matrix.MatrixField.from_numpy" title="Link to this definition">#</a></dt>
-<dd><p>Copies an <cite>numpy.ndarray</cite> into this field.</p>
+<dd><p>Copies an <code class="code docutils literal notranslate"><span class="pre">numpy.ndarray</span></code> into this field.</p>
 <p>Example:</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">m</span> <span class="o">=</span> <span class="n">qd</span><span class="o">.</span><span class="n">Matrix</span><span class="o">.</span><span class="n">field</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="n">qd</span><span class="o">.</span><span class="n">f32</span><span class="p">,</span> <span class="n">shape</span><span class="o">=</span><span class="p">(</span><span class="mi">3</span><span class="p">,</span> <span class="mi">3</span><span class="p">))</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">arr</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">ones</span><span class="p">((</span><span class="mi">3</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">2</span><span class="p">))</span>
@@ -1339,11 +1339,11 @@ See <code class="xref py py-meth docutils literal notranslate"><span class="pre"
 <dl class="py method">
 <dt class="sig sig-object py" id="quadrants.lang.matrix.MatrixNdarray.to_numpy">
 <span class="sig-name descname"><span class="pre">to_numpy</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">dtype</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">copy</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/quadrants/lang/matrix.html#MatrixNdarray.to_numpy"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.matrix.MatrixNdarray.to_numpy" title="Link to this definition">#</a></dt>
-<dd><p>Converts this ndarray to a <cite>numpy.ndarray</cite>.</p>
+<dd><p>Converts this ndarray to a <code class="code docutils literal notranslate"><span class="pre">numpy.ndarray</span></code>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>copy</strong> – <cite>True</cite> (default) returns an independent copy, <cite>False</cite> requires zero-copy or raises,
-<cite>None</cite> uses zero-copy when available and falls back to a copy otherwise.</p>
+<dd class="field-odd"><p><strong>copy</strong> – <code class="code docutils literal notranslate"><span class="pre">True</span></code> (default) returns an independent copy, <code class="code docutils literal notranslate"><span class="pre">False</span></code> requires zero-copy or raises,
+<code class="code docutils literal notranslate"><span class="pre">None</span></code> uses zero-copy when available and falls back to a copy otherwise.</p>
 </dd>
 </dl>
 <p>Example:</p>
@@ -1361,7 +1361,7 @@ See <code class="xref py py-meth docutils literal notranslate"><span class="pre"
 <dl class="py method">
 <dt class="sig sig-object py" id="quadrants.lang.matrix.MatrixNdarray.from_numpy">
 <span class="sig-name descname"><span class="pre">from_numpy</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">arr</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/quadrants/lang/matrix.html#MatrixNdarray.from_numpy"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.matrix.MatrixNdarray.from_numpy" title="Link to this definition">#</a></dt>
-<dd><p>Copies the data of a <cite>numpy.ndarray</cite> into this array.</p>
+<dd><p>Copies the data of a <code class="code docutils literal notranslate"><span class="pre">numpy.ndarray</span></code> into this array.</p>
 <p>Example:</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">m</span> <span class="o">=</span> <span class="n">qd</span><span class="o">.</span><span class="n">MatrixNdarray</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="n">qd</span><span class="o">.</span><span class="n">f32</span><span class="p">,</span> <span class="n">shape</span><span class="o">=</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span> <span class="n">layout</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">arr</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">ones</span><span class="p">((</span><span class="mi">2</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">2</span><span class="p">))</span>
@@ -1373,12 +1373,12 @@ See <code class="xref py py-meth docutils literal notranslate"><span class="pre"
 <dl class="py method">
 <dt class="sig sig-object py" id="quadrants.lang.matrix.MatrixNdarray.to_torch">
 <span class="sig-name descname"><span class="pre">to_torch</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">device</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">copy</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/quadrants/lang/matrix.html#MatrixNdarray.to_torch"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.matrix.MatrixNdarray.to_torch" title="Link to this definition">#</a></dt>
-<dd><p>Convert this matrix ndarray to a <cite>torch.Tensor</cite> of shape <cite>self.shape + (n, m)</cite>.</p>
+<dd><p>Convert this matrix ndarray to a <code class="code docutils literal notranslate"><span class="pre">torch.Tensor</span></code> of shape <code class="code docutils literal notranslate"><span class="pre">self.shape</span> <span class="pre">+</span> <span class="pre">(n,</span> <span class="pre">m)</span></code>.</p>
 <p>Mirrors <a class="reference internal" href="#quadrants.lang.matrix.MatrixField.to_torch" title="quadrants.lang.matrix.MatrixField.to_torch"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MatrixField.to_torch()</span></code></a>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>copy</strong> – <cite>True</cite> (default) returns an independent copy, <cite>False</cite> requires zero-copy or raises,
-<cite>None</cite> uses zero-copy when available and falls back to a copy otherwise.</p>
+<dd class="field-odd"><p><strong>copy</strong> – <code class="code docutils literal notranslate"><span class="pre">True</span></code> (default) returns an independent copy, <code class="code docutils literal notranslate"><span class="pre">False</span></code> requires zero-copy or raises,
+<code class="code docutils literal notranslate"><span class="pre">None</span></code> uses zero-copy when available and falls back to a copy otherwise.</p>
 </dd>
 </dl>
 </dd></dl>
@@ -1386,7 +1386,7 @@ See <code class="xref py py-meth docutils literal notranslate"><span class="pre"
 <dl class="py method">
 <dt class="sig sig-object py" id="quadrants.lang.matrix.MatrixNdarray.from_torch">
 <span class="sig-name descname"><span class="pre">from_torch</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">arr</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/quadrants/lang/matrix.html#MatrixNdarray.from_torch"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.matrix.MatrixNdarray.from_torch" title="Link to this definition">#</a></dt>
-<dd><p>Load all entries from a <cite>torch.Tensor</cite> of shape <cite>self.shape + (n, m)</cite>. Mirrors
+<dd><p>Load all entries from a <code class="code docutils literal notranslate"><span class="pre">torch.Tensor</span></code> of shape <code class="code docutils literal notranslate"><span class="pre">self.shape</span> <span class="pre">+</span> <span class="pre">(n,</span> <span class="pre">m)</span></code>. Mirrors
 <code class="xref py py-meth docutils literal notranslate"><span class="pre">MatrixField.from_torch()</span></code>.</p>
 </dd></dl>
 
@@ -1445,11 +1445,11 @@ See <code class="xref py py-meth docutils literal notranslate"><span class="pre"
 <dl class="py method">
 <dt class="sig sig-object py" id="quadrants.lang.matrix.VectorNdarray.to_numpy">
 <span class="sig-name descname"><span class="pre">to_numpy</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">dtype</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">copy</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/quadrants/lang/matrix.html#VectorNdarray.to_numpy"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.matrix.VectorNdarray.to_numpy" title="Link to this definition">#</a></dt>
-<dd><p>Converts this vector ndarray to a <cite>numpy.ndarray</cite>.</p>
+<dd><p>Converts this vector ndarray to a <code class="code docutils literal notranslate"><span class="pre">numpy.ndarray</span></code>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>copy</strong> – <cite>True</cite> (default) returns an independent copy, <cite>False</cite> requires zero-copy or raises,
-<cite>None</cite> uses zero-copy when available and falls back to a copy otherwise.</p>
+<dd class="field-odd"><p><strong>copy</strong> – <code class="code docutils literal notranslate"><span class="pre">True</span></code> (default) returns an independent copy, <code class="code docutils literal notranslate"><span class="pre">False</span></code> requires zero-copy or raises,
+<code class="code docutils literal notranslate"><span class="pre">None</span></code> uses zero-copy when available and falls back to a copy otherwise.</p>
 </dd>
 </dl>
 <p>Example:</p>
@@ -1467,8 +1467,8 @@ See <code class="xref py py-meth docutils literal notranslate"><span class="pre"
 <dl class="py method">
 <dt class="sig sig-object py" id="quadrants.lang.matrix.VectorNdarray.from_numpy">
 <span class="sig-name descname"><span class="pre">from_numpy</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">arr</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/quadrants/lang/matrix.html#VectorNdarray.from_numpy"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.matrix.VectorNdarray.from_numpy" title="Link to this definition">#</a></dt>
-<dd><p>Copies the data from a <cite>numpy.ndarray</cite> into this ndarray.</p>
-<p>The shape and data type of <cite>arr</cite> must match this ndarray.</p>
+<dd><p>Copies the data from a <code class="code docutils literal notranslate"><span class="pre">numpy.ndarray</span></code> into this ndarray.</p>
+<p>The shape and data type of <code class="code docutils literal notranslate"><span class="pre">arr</span></code> must match this ndarray.</p>
 <p>Example:</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">a</span> <span class="o">=</span> <span class="n">qd</span><span class="o">.</span><span class="n">VectorNdarray</span><span class="p">(</span><span class="mi">3</span><span class="p">,</span> <span class="n">qd</span><span class="o">.</span><span class="n">f32</span><span class="p">,</span> <span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="mi">2</span><span class="p">),</span> <span class="mi">0</span><span class="p">)</span>
@@ -1481,12 +1481,12 @@ See <code class="xref py py-meth docutils literal notranslate"><span class="pre"
 <dl class="py method">
 <dt class="sig sig-object py" id="quadrants.lang.matrix.VectorNdarray.to_torch">
 <span class="sig-name descname"><span class="pre">to_torch</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">device</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">copy</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/quadrants/lang/matrix.html#VectorNdarray.to_torch"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.matrix.VectorNdarray.to_torch" title="Link to this definition">#</a></dt>
-<dd><p>Convert this vector ndarray to a <cite>torch.Tensor</cite> of shape <cite>self.shape + (n,)</cite>.</p>
+<dd><p>Convert this vector ndarray to a <code class="code docutils literal notranslate"><span class="pre">torch.Tensor</span></code> of shape <code class="code docutils literal notranslate"><span class="pre">self.shape</span> <span class="pre">+</span> <span class="pre">(n,)</span></code>.</p>
 <p>Mirrors <a class="reference internal" href="#quadrants.lang.matrix.MatrixField.to_torch" title="quadrants.lang.matrix.MatrixField.to_torch"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MatrixField.to_torch()</span></code></a> on the vector code path.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>copy</strong> – <cite>True</cite> (default) returns an independent copy, <cite>False</cite> requires zero-copy or raises,
-<cite>None</cite> uses zero-copy when available and falls back to a copy otherwise.</p>
+<dd class="field-odd"><p><strong>copy</strong> – <code class="code docutils literal notranslate"><span class="pre">True</span></code> (default) returns an independent copy, <code class="code docutils literal notranslate"><span class="pre">False</span></code> requires zero-copy or raises,
+<code class="code docutils literal notranslate"><span class="pre">None</span></code> uses zero-copy when available and falls back to a copy otherwise.</p>
 </dd>
 </dl>
 </dd></dl>
@@ -1494,7 +1494,7 @@ See <code class="xref py py-meth docutils literal notranslate"><span class="pre"
 <dl class="py method">
 <dt class="sig sig-object py" id="quadrants.lang.matrix.VectorNdarray.from_torch">
 <span class="sig-name descname"><span class="pre">from_torch</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">arr</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/quadrants/lang/matrix.html#VectorNdarray.from_torch"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.matrix.VectorNdarray.from_torch" title="Link to this definition">#</a></dt>
-<dd><p>Load all entries from a <cite>torch.Tensor</cite> of shape <cite>self.shape + (n,)</cite>.</p>
+<dd><p>Load all entries from a <code class="code docutils literal notranslate"><span class="pre">torch.Tensor</span></code> of shape <code class="code docutils literal notranslate"><span class="pre">self.shape</span> <span class="pre">+</span> <span class="pre">(n,)</span></code>.</p>
 </dd></dl>
 
 </dd></dl>

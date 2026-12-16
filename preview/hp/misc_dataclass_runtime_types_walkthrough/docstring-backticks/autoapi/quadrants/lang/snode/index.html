@@ -381,22 +381,22 @@
 <td><p>Rescales the index 'I' of field (or SNode) 'a' to match the shape of SNode 'b'.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#quadrants.lang.snode.append" title="quadrants.lang.snode.append"><code class="xref py py-obj docutils literal notranslate"><span class="pre">append</span></code></a>(node, indices, val)</p></td>
-<td><p>Append a value <cite>val</cite> to a SNode <cite>node</cite> at index <cite>indices</cite>.</p></td>
+<td><p>Append a value <code class="code docutils literal notranslate"><span class="pre">val</span></code> to a SNode <code class="code docutils literal notranslate"><span class="pre">node</span></code> at index <code class="code docutils literal notranslate"><span class="pre">indices</span></code>.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#quadrants.lang.snode.is_active" title="quadrants.lang.snode.is_active"><code class="xref py py-obj docutils literal notranslate"><span class="pre">is_active</span></code></a>(node, indices)</p></td>
-<td><p>Explicitly query whether a cell in a SNode <cite>node</cite> at location</p></td>
+<td><p>Explicitly query whether a cell in a SNode <code class="code docutils literal notranslate"><span class="pre">node</span></code> at location</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#quadrants.lang.snode.activate" title="quadrants.lang.snode.activate"><code class="xref py py-obj docutils literal notranslate"><span class="pre">activate</span></code></a>(node, indices)</p></td>
-<td><p>Explicitly activate a cell of <cite>node</cite> at location <cite>indices</cite>.</p></td>
+<td><p>Explicitly activate a cell of <code class="code docutils literal notranslate"><span class="pre">node</span></code> at location <code class="code docutils literal notranslate"><span class="pre">indices</span></code>.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#quadrants.lang.snode.deactivate" title="quadrants.lang.snode.deactivate"><code class="xref py py-obj docutils literal notranslate"><span class="pre">deactivate</span></code></a>(node, indices)</p></td>
-<td><p>Explicitly deactivate a cell of <cite>node</cite> at location <cite>indices</cite>.</p></td>
+<td><p>Explicitly deactivate a cell of <code class="code docutils literal notranslate"><span class="pre">node</span></code> at location <code class="code docutils literal notranslate"><span class="pre">indices</span></code>.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#quadrants.lang.snode.length" title="quadrants.lang.snode.length"><code class="xref py py-obj docutils literal notranslate"><span class="pre">length</span></code></a>(node, indices)</p></td>
-<td><p>Return the length of the dynamic SNode <cite>node</cite> at index <cite>indices</cite>.</p></td>
+<td><p>Return the length of the dynamic SNode <code class="code docutils literal notranslate"><span class="pre">node</span></code> at index <code class="code docutils literal notranslate"><span class="pre">indices</span></code>.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#quadrants.lang.snode.get_addr" title="quadrants.lang.snode.get_addr"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_addr</span></code></a>(f, indices)</p></td>
-<td><p>Query the memory address (on CUDA/x64) of field <cite>f</cite> at index <cite>indices</cite>.</p></td>
+<td><p>Query the memory address (on CUDA/x64) of field <code class="code docutils literal notranslate"><span class="pre">f</span></code> at index <code class="code docutils literal notranslate"><span class="pre">indices</span></code>.</p></td>
 </tr>
 </tbody>
 </table>
@@ -426,7 +426,7 @@ these references:</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="quadrants.lang.snode.SNode.dense">
 <span class="sig-name descname"><span class="pre">dense</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">axes</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">list</span><span class="p"><span class="pre">[</span></span><span class="pre">quadrants._lib.core.quadrants_python.Axis</span><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dimensions</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">list</span><span class="p"><span class="pre">[</span></span><span class="pre">int</span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">int</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference internal" href="#quadrants.lang.snode.SNode" title="quadrants.lang.snode.SNode"><span class="pre">SNode</span></a></span></span><a class="reference internal" href="../../../../_modules/quadrants/lang/snode.html#SNode.dense"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.snode.SNode.dense" title="Link to this definition">#</a></dt>
-<dd><p>Adds a dense SNode as a child component of <cite>self</cite>.</p>
+<dd><p>Adds a dense SNode as a child component of <code class="code docutils literal notranslate"><span class="pre">self</span></code>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -443,7 +443,7 @@ these references:</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="quadrants.lang.snode.SNode.pointer">
 <span class="sig-name descname"><span class="pre">pointer</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">axes</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">list</span><span class="p"><span class="pre">[</span></span><span class="pre">quadrants._lib.core.quadrants_python.Axis</span><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dimensions</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">list</span><span class="p"><span class="pre">[</span></span><span class="pre">int</span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">int</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference internal" href="#quadrants.lang.snode.SNode" title="quadrants.lang.snode.SNode"><span class="pre">SNode</span></a></span></span><a class="reference internal" href="../../../../_modules/quadrants/lang/snode.html#SNode.pointer"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.snode.SNode.pointer" title="Link to this definition">#</a></dt>
-<dd><p>Adds a pointer SNode as a child component of <cite>self</cite>.</p>
+<dd><p>Adds a pointer SNode as a child component of <code class="code docutils literal notranslate"><span class="pre">self</span></code>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -460,7 +460,7 @@ these references:</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="quadrants.lang.snode.SNode.dynamic">
 <span class="sig-name descname"><span class="pre">dynamic</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">axis</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">list</span><span class="p"><span class="pre">[</span></span><span class="pre">quadrants._lib.core.quadrants_python.Axis</span><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dimension</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">chunk_size</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference internal" href="#quadrants.lang.snode.SNode" title="quadrants.lang.snode.SNode"><span class="pre">SNode</span></a></span></span><a class="reference internal" href="../../../../_modules/quadrants/lang/snode.html#SNode.dynamic"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.snode.SNode.dynamic" title="Link to this definition">#</a></dt>
-<dd><p>Adds a dynamic SNode as a child component of <cite>self</cite>.</p>
+<dd><p>Adds a dynamic SNode as a child component of <code class="code docutils literal notranslate"><span class="pre">self</span></code>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -478,7 +478,7 @@ these references:</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="quadrants.lang.snode.SNode.bitmasked">
 <span class="sig-name descname"><span class="pre">bitmasked</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">axes</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">list</span><span class="p"><span class="pre">[</span></span><span class="pre">quadrants._lib.core.quadrants_python.Axis</span><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dimensions</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">list</span><span class="p"><span class="pre">[</span></span><span class="pre">int</span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">int</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference internal" href="#quadrants.lang.snode.SNode" title="quadrants.lang.snode.SNode"><span class="pre">SNode</span></a></span></span><a class="reference internal" href="../../../../_modules/quadrants/lang/snode.html#SNode.bitmasked"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.snode.SNode.bitmasked" title="Link to this definition">#</a></dt>
-<dd><p>Adds a bitmasked SNode as a child component of <cite>self</cite>.</p>
+<dd><p>Adds a bitmasked SNode as a child component of <code class="code docutils literal notranslate"><span class="pre">self</span></code>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -495,7 +495,7 @@ these references:</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="quadrants.lang.snode.SNode.quant_array">
 <span class="sig-name descname"><span class="pre">quant_array</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">axes</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">list</span><span class="p"><span class="pre">[</span></span><span class="pre">quadrants._lib.core.quadrants_python.Axis</span><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dimensions</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">list</span><span class="p"><span class="pre">[</span></span><span class="pre">int</span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">int</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">max_num_bits</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference internal" href="#quadrants.lang.snode.SNode" title="quadrants.lang.snode.SNode"><span class="pre">SNode</span></a></span></span><a class="reference internal" href="../../../../_modules/quadrants/lang/snode.html#SNode.quant_array"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.snode.SNode.quant_array" title="Link to this definition">#</a></dt>
-<dd><p>Adds a quant_array SNode as a child component of <cite>self</cite>.</p>
+<dd><p>Adds a quant_array SNode as a child component of <code class="code docutils literal notranslate"><span class="pre">self</span></code>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -513,7 +513,7 @@ these references:</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="quadrants.lang.snode.SNode.place">
 <span class="sig-name descname"><span class="pre">place</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="o"><span class="pre">*</span></span><span class="n"><span class="pre">args</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">offset</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">numbers.Number</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">numbers.Number</span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference internal" href="#quadrants.lang.snode.SNode" title="quadrants.lang.snode.SNode"><span class="pre">SNode</span></a></span></span><a class="reference internal" href="../../../../_modules/quadrants/lang/snode.html#SNode.place"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.snode.SNode.place" title="Link to this definition">#</a></dt>
-<dd><p>Places a list of Quadrants fields under the <cite>self</cite> container.</p>
+<dd><p>Places a list of Quadrants fields under the <code class="code docutils literal notranslate"><span class="pre">self</span></code> container.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -522,7 +522,7 @@ these references:</p>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p>The <cite>self</cite> container.</p>
+<dd class="field-even"><p>The <code class="code docutils literal notranslate"><span class="pre">self</span></code> container.</p>
 </dd>
 </dl>
 </dd></dl>
@@ -531,10 +531,10 @@ these references:</p>
 <dt class="sig sig-object py" id="quadrants.lang.snode.SNode.lazy_grad">
 <span class="sig-name descname"><span class="pre">lazy_grad</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/quadrants/lang/snode.html#SNode.lazy_grad"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.snode.SNode.lazy_grad" title="Link to this definition">#</a></dt>
 <dd><p>Automatically place the adjoint fields following the layout of their primal fields.</p>
-<p>Users don’t need to specify <cite>needs_grad</cite> when they define scalar/vector/matrix fields (primal fields) using autodiff.
-When all the primal fields are defined, using <cite>quadrants.root.lazy_grad()</cite> could automatically generate
+<p>Users don’t need to specify <code class="code docutils literal notranslate"><span class="pre">needs_grad</span></code> when they define scalar/vector/matrix fields (primal fields) using autodiff.
+When all the primal fields are defined, using <code class="code docutils literal notranslate"><span class="pre">quadrants.root.lazy_grad()</span></code> could automatically generate
 their corresponding adjoint fields (gradient field).</p>
-<p>To know more details about primal, adjoint fields and <cite>lazy_grad()</cite>,
+<p>To know more details about primal, adjoint fields and <code class="code docutils literal notranslate"><span class="pre">lazy_grad()</span></code>,
 please see Page 4 and Page 13-14 of DiffQuadrants Paper: <a class="reference external" href="https://arxiv.org/pdf/1910.00935.pdf">https://arxiv.org/pdf/1910.00935.pdf</a></p>
 </dd></dl>
 
@@ -547,13 +547,13 @@ please see Page 4 and Page 13-14 of DiffQuadrants Paper: <a class="reference ext
 <dl class="py method">
 <dt class="sig sig-object py" id="quadrants.lang.snode.SNode.parent">
 <span class="sig-name descname"><span class="pre">parent</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">n</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/quadrants/lang/snode.html#SNode.parent"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.snode.SNode.parent" title="Link to this definition">#</a></dt>
-<dd><p>Gets an ancestor of <cite>self</cite> in the SNode tree.</p>
+<dd><p>Gets an ancestor of <code class="code docutils literal notranslate"><span class="pre">self</span></code> in the SNode tree.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>n</strong> (<em>int</em>) – the number of levels going up from <cite>self</cite>.</p>
+<dd class="field-odd"><p><strong>n</strong> (<em>int</em>) – the number of levels going up from <code class="code docutils literal notranslate"><span class="pre">self</span></code>.</p>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p>The n-th parent of <cite>self</cite>.</p>
+<dd class="field-even"><p>The n-th parent of <code class="code docutils literal notranslate"><span class="pre">self</span></code>.</p>
 </dd>
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p>Union[None, _Root, <a class="reference internal" href="#quadrants.lang.snode.SNode" title="quadrants.lang.snode.SNode">SNode</a>]</p>
@@ -564,10 +564,10 @@ please see Page 4 and Page 13-14 of DiffQuadrants Paper: <a class="reference ext
 <dl class="py property">
 <dt class="sig sig-object py" id="quadrants.lang.snode.SNode.shape">
 <span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">shape</span></span><a class="reference internal" href="../../../../_modules/quadrants/lang/snode.html#SNode.shape"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.snode.SNode.shape" title="Link to this definition">#</a></dt>
-<dd><p>Gets the number of elements from root in each axis of <cite>self</cite>.</p>
+<dd><p>Gets the number of elements from root in each axis of <code class="code docutils literal notranslate"><span class="pre">self</span></code>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
-<dd class="field-odd"><p>The number of elements from root in each axis of <cite>self</cite>.</p>
+<dd class="field-odd"><p>The number of elements from root in each axis of <code class="code docutils literal notranslate"><span class="pre">self</span></code>.</p>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
 <dd class="field-even"><p>Tuple[int]</p>
@@ -578,7 +578,7 @@ please see Page 4 and Page 13-14 of DiffQuadrants Paper: <a class="reference ext
 <dl class="py method">
 <dt class="sig sig-object py" id="quadrants.lang.snode.SNode.deactivate_all">
 <span class="sig-name descname"><span class="pre">deactivate_all</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/quadrants/lang/snode.html#SNode.deactivate_all"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.snode.SNode.deactivate_all" title="Link to this definition">#</a></dt>
-<dd><p>Recursively deactivate all children components of <cite>self</cite>.</p>
+<dd><p>Recursively deactivate all children components of <code class="code docutils literal notranslate"><span class="pre">self</span></code>.</p>
 </dd></dl>
 
 </dd></dl>
@@ -607,7 +607,7 @@ please see Page 4 and Page 13-14 of DiffQuadrants Paper: <a class="reference ext
 <dl class="py function">
 <dt class="sig sig-object py" id="quadrants.lang.snode.append">
 <span class="sig-prename descclassname"><span class="pre">quadrants.lang.snode.</span></span><span class="sig-name descname"><span class="pre">append</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">node</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">indices</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">val</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/quadrants/lang/snode.html#append"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.snode.append" title="Link to this definition">#</a></dt>
-<dd><p>Append a value <cite>val</cite> to a SNode <cite>node</cite> at index <cite>indices</cite>.</p>
+<dd><p>Append a value <code class="code docutils literal notranslate"><span class="pre">val</span></code> to a SNode <code class="code docutils literal notranslate"><span class="pre">node</span></code> at index <code class="code docutils literal notranslate"><span class="pre">indices</span></code>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -622,8 +622,8 @@ please see Page 4 and Page 13-14 of DiffQuadrants Paper: <a class="reference ext
 <dl class="py function">
 <dt class="sig sig-object py" id="quadrants.lang.snode.is_active">
 <span class="sig-prename descclassname"><span class="pre">quadrants.lang.snode.</span></span><span class="sig-name descname"><span class="pre">is_active</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">node</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">indices</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/quadrants/lang/snode.html#is_active"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.snode.is_active" title="Link to this definition">#</a></dt>
-<dd><p>Explicitly query whether a cell in a SNode <cite>node</cite> at location
-<cite>indices</cite> is active or not.</p>
+<dd><p>Explicitly query whether a cell in a SNode <code class="code docutils literal notranslate"><span class="pre">node</span></code> at location
+<code class="code docutils literal notranslate"><span class="pre">indices</span></code> is active or not.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -632,7 +632,7 @@ please see Page 4 and Page 13-14 of DiffQuadrants Paper: <a class="reference ext
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p>the cell <cite>node[indices]</cite> is active or not.</p>
+<dd class="field-even"><p>the cell <code class="code docutils literal notranslate"><span class="pre">node[indices]</span></code> is active or not.</p>
 </dd>
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p>bool</p>
@@ -643,7 +643,7 @@ please see Page 4 and Page 13-14 of DiffQuadrants Paper: <a class="reference ext
 <dl class="py function">
 <dt class="sig sig-object py" id="quadrants.lang.snode.activate">
 <span class="sig-prename descclassname"><span class="pre">quadrants.lang.snode.</span></span><span class="sig-name descname"><span class="pre">activate</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">node</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">indices</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/quadrants/lang/snode.html#activate"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.snode.activate" title="Link to this definition">#</a></dt>
-<dd><p>Explicitly activate a cell of <cite>node</cite> at location <cite>indices</cite>.</p>
+<dd><p>Explicitly activate a cell of <code class="code docutils literal notranslate"><span class="pre">node</span></code> at location <code class="code docutils literal notranslate"><span class="pre">indices</span></code>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -657,7 +657,7 @@ please see Page 4 and Page 13-14 of DiffQuadrants Paper: <a class="reference ext
 <dl class="py function">
 <dt class="sig sig-object py" id="quadrants.lang.snode.deactivate">
 <span class="sig-prename descclassname"><span class="pre">quadrants.lang.snode.</span></span><span class="sig-name descname"><span class="pre">deactivate</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">node</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">indices</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/quadrants/lang/snode.html#deactivate"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.snode.deactivate" title="Link to this definition">#</a></dt>
-<dd><p>Explicitly deactivate a cell of <cite>node</cite> at location <cite>indices</cite>.</p>
+<dd><p>Explicitly deactivate a cell of <code class="code docutils literal notranslate"><span class="pre">node</span></code> at location <code class="code docutils literal notranslate"><span class="pre">indices</span></code>.</p>
 <p>After deactivation, the Quadrants runtime automatically recycles and zero-fills
 the memory of the deactivated cell.</p>
 <dl class="field-list simple">
@@ -673,7 +673,7 @@ the memory of the deactivated cell.</p>
 <dl class="py function">
 <dt class="sig sig-object py" id="quadrants.lang.snode.length">
 <span class="sig-prename descclassname"><span class="pre">quadrants.lang.snode.</span></span><span class="sig-name descname"><span class="pre">length</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">node</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">indices</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/quadrants/lang/snode.html#length"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.snode.length" title="Link to this definition">#</a></dt>
-<dd><p>Return the length of the dynamic SNode <cite>node</cite> at index <cite>indices</cite>.</p>
+<dd><p>Return the length of the dynamic SNode <code class="code docutils literal notranslate"><span class="pre">node</span></code> at index <code class="code docutils literal notranslate"><span class="pre">indices</span></code>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -682,7 +682,7 @@ the memory of the deactivated cell.</p>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p>the length of cell <cite>node[indices]</cite>.</p>
+<dd class="field-even"><p>the length of cell <code class="code docutils literal notranslate"><span class="pre">node[indices]</span></code>.</p>
 </dd>
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p>int</p>
@@ -693,7 +693,7 @@ the memory of the deactivated cell.</p>
 <dl class="py function">
 <dt class="sig sig-object py" id="quadrants.lang.snode.get_addr">
 <span class="sig-prename descclassname"><span class="pre">quadrants.lang.snode.</span></span><span class="sig-name descname"><span class="pre">get_addr</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">f</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">indices</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/quadrants/lang/snode.html#get_addr"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.snode.get_addr" title="Link to this definition">#</a></dt>
-<dd><p>Query the memory address (on CUDA/x64) of field <cite>f</cite> at index <cite>indices</cite>.</p>
+<dd><p>Query the memory address (on CUDA/x64) of field <code class="code docutils literal notranslate"><span class="pre">f</span></code> at index <code class="code docutils literal notranslate"><span class="pre">indices</span></code>.</p>
 <p>Currently, this function can only be called inside a quadrants kernel.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -703,7 +703,7 @@ the memory of the deactivated cell.</p>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p>The memory address of <cite>f[indices]</cite>.</p>
+<dd class="field-even"><p>The memory address of <code class="code docutils literal notranslate"><span class="pre">f[indices]</span></code>.</p>
 </dd>
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p>qd.u64</p>

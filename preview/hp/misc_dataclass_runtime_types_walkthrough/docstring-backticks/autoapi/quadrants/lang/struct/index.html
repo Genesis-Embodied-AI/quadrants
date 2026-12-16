@@ -484,14 +484,14 @@ has this struct as its type.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>members</strong> (<em>dict</em>) – a dict, each item is like <cite>name: type</cite>.</p></li>
+<li><p><strong>members</strong> (<em>dict</em>) – a dict, each item is like <code class="code docutils literal notranslate"><span class="pre">name:</span> <span class="pre">type</span></code>.</p></li>
 <li><p><strong>methods</strong> (<em>dict</em>) – a dict of methods that should be included with
 the field.  Each struct item of the field will have the
 methods as instance functions.</p></li>
 <li><p><strong>shape</strong> (<em>Tuple</em><em>[</em><em>int</em><em>]</em>) – width and height of the field.</p></li>
 <li><p><strong>offset</strong> (<em>Tuple</em><em>[</em><em>int</em><em>]</em>) – offset of the indices of the created field.
-For example if <cite>offset=(-10, -10)</cite> the indices of the field
-will start at <cite>(-10, -10)</cite>, not <cite>(0, 0)</cite>.</p></li>
+For example if <code class="code docutils literal notranslate"><span class="pre">offset=(-10,</span> <span class="pre">-10)</span></code> the indices of the field
+will start at <code class="code docutils literal notranslate"><span class="pre">(-10,</span> <span class="pre">-10)</span></code>, not <code class="code docutils literal notranslate"><span class="pre">(0,</span> <span class="pre">0)</span></code>.</p></li>
 <li><p><strong>needs_grad</strong> (<em>bool</em>) – enabling grad field (reverse mode autodiff) or not.</p></li>
 <li><p><strong>needs_dual</strong> (<em>bool</em>) – enabling dual field (forward mode autodiff) or not.</p></li>
 <li><p><strong>layout</strong> – AOS or SOA.</p></li>
@@ -531,7 +531,7 @@ will start at <cite>(-10, -10)</cite>, not <cite>(0, 0)</cite>.</p></li>
 <p>Quadrants struct field with SNode implementation.</p>
 <blockquote>
 <div><p>Instead of directly constraining Expr entries, the StructField object
-directly hosts members as <cite>Field</cite> instances to support nested structs.</p>
+directly hosts members as <code class="code docutils literal notranslate"><span class="pre">Field</span></code> instances to support nested structs.</p>
 </div></blockquote>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -586,7 +586,7 @@ to each struct instance in the field.</p></li>
 <dt class="sig sig-object py" id="quadrants.lang.struct.StructField.copy_from">
 <span class="sig-name descname"><span class="pre">copy_from</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">other</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#quadrants.lang.struct.StructField" title="quadrants.lang.struct.StructField"><span class="pre">StructField</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="reference internal" href="../../../../_modules/quadrants/lang/struct.html#StructField.copy_from"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.struct.StructField.copy_from" title="Link to this definition">#</a></dt>
 <dd><p>Copies all elements from another field.</p>
-<p>The shape of the other field needs to be the same as <cite>self</cite>.</p>
+<p>The shape of the other field needs to be the same as <code class="code docutils literal notranslate"><span class="pre">self</span></code>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>other</strong> (<a class="reference internal" href="../field/index.html#quadrants.lang.field.Field" title="quadrants.lang.field.Field"><em>Field</em></a>) – The source field.</p>
@@ -625,8 +625,8 @@ to each struct instance in the field.</p></li>
 <dl class="py method">
 <dt class="sig sig-object py" id="quadrants.lang.struct.StructField.from_numpy">
 <span class="sig-name descname"><span class="pre">from_numpy</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">array_dict</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">collections.abc.Mapping</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">Any</span><span class="p"><span class="pre">]</span></span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="reference internal" href="../../../../_modules/quadrants/lang/struct.html#StructField.from_numpy"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.struct.StructField.from_numpy" title="Link to this definition">#</a></dt>
-<dd><p>Copies the data from a set of <cite>numpy.array</cite> into this field.</p>
-<p>The argument <cite>array_dict</cite> must be a dictionay-like object, it
+<dd><p>Copies the data from a set of <code class="code docutils literal notranslate"><span class="pre">numpy.array</span></code> into this field.</p>
+<p>The argument <code class="code docutils literal notranslate"><span class="pre">array_dict</span></code> must be a dictionay-like object, it
 contains all the keys in this field and the copying process
 between corresponding items can be performed.</p>
 </dd></dl>
@@ -634,8 +634,8 @@ between corresponding items can be performed.</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="quadrants.lang.struct.StructField.from_torch">
 <span class="sig-name descname"><span class="pre">from_torch</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">array_dict</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">collections.abc.Mapping</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">Any</span><span class="p"><span class="pre">]</span></span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="reference internal" href="../../../../_modules/quadrants/lang/struct.html#StructField.from_torch"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.struct.StructField.from_torch" title="Link to this definition">#</a></dt>
-<dd><p>Copies the data from a set of <cite>torch.tensor</cite> into this field.</p>
-<p>The argument <cite>array_dict</cite> must be a dictionay-like object, it
+<dd><p>Copies the data from a set of <code class="code docutils literal notranslate"><span class="pre">torch.tensor</span></code> into this field.</p>
+<p>The argument <code class="code docutils literal notranslate"><span class="pre">array_dict</span></code> must be a dictionay-like object, it
 contains all the keys in this field and the copying process
 between corresponding items can be performed.</p>
 </dd></dl>
@@ -647,8 +647,8 @@ between corresponding items can be performed.</p>
 <p>The dictionary may be nested when converting nested structs.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>copy</strong> – <cite>True</cite> (default) returns independent copies, <cite>False</cite> requires zero-copy or raises,
-<cite>None</cite> uses zero-copy when available and falls back to a copy otherwise (per member).</p>
+<dd class="field-odd"><p><strong>copy</strong> – <code class="code docutils literal notranslate"><span class="pre">True</span></code> (default) returns independent copies, <code class="code docutils literal notranslate"><span class="pre">False</span></code> requires zero-copy or raises,
+<code class="code docutils literal notranslate"><span class="pre">None</span></code> uses zero-copy when available and falls back to a copy otherwise (per member).</p>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
 <dd class="field-even"><p>The result NumPy array.</p>
@@ -668,8 +668,8 @@ between corresponding items can be performed.</p>
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>device</strong> (<em>torch.device</em><em>, </em><a class="reference internal" href="../kernel_arguments/index.html#quadrants.lang.kernel_arguments.ArgMetadata.optional" title="quadrants.lang.kernel_arguments.ArgMetadata.optional"><em>optional</em></a>) – The desired device of returned tensor.</p></li>
-<li><p><strong>copy</strong> – <cite>True</cite> (default) returns independent copies, <cite>False</cite> requires zero-copy or raises,
-<cite>None</cite> uses zero-copy when available and falls back to a copy otherwise (per member).</p></li>
+<li><p><strong>copy</strong> – <code class="code docutils literal notranslate"><span class="pre">True</span></code> (default) returns independent copies, <code class="code docutils literal notranslate"><span class="pre">False</span></code> requires zero-copy or raises,
+<code class="code docutils literal notranslate"><span class="pre">None</span></code> uses zero-copy when available and falls back to a copy otherwise (per member).</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>

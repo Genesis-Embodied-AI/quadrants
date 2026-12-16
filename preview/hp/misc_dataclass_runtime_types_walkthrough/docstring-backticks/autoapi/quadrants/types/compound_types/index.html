@@ -413,8 +413,8 @@
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>n</strong> (<em>int</em>) – dimension of the vector.</p></li>
 <li><p><strong>dtype</strong> (<a class="reference internal" href="../primitive_types/index.html#module-quadrants.types.primitive_types" title="quadrants.types.primitive_types"><code class="xref py py-mod docutils literal notranslate"><span class="pre">primitive_types</span></code></a>) – vector data type.</p></li>
-<li><p><strong>unpacked</strong> (<em>bool</em>) – per-thread storage-layout marker. When <cite>True</cite>, the type is only valid as a
-<cite>&#64;qd.dataclass</cite> field annotation, where it expands into <cite>n</cite> independent scalar slots (one <cite>alloca</cite>
+<li><p><strong>unpacked</strong> (<em>bool</em>) – per-thread storage-layout marker. When <code class="code docutils literal notranslate"><span class="pre">True</span></code>, the type is only valid as a
+<code class="code docutils literal notranslate"><span class="pre">&#64;qd.dataclass</span></code> field annotation, where it expands into <code class="code docutils literal notranslate"><span class="pre">n</span></code> independent scalar slots (one <code class="code docutils literal notranslate"><span class="pre">alloca</span></code>
 per slot) instead of one packed slot. The unpacked layout lets the optimiser promote slots to registers
 independently and spill only the ones it has to. See <a class="reference internal" href="../../../../user_guide/matrix_vector.html"><span class="doc">Matrix and Vector</span></a> for details.</p></li>
 </ul>

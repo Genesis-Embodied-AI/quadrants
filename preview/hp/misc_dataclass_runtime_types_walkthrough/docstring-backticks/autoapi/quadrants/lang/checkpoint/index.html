@@ -362,11 +362,11 @@
                   
   <section id="module-quadrants.lang.checkpoint">
 <span id="quadrants-lang-checkpoint"></span><h1>quadrants.lang.checkpoint<a class="headerlink" href="#module-quadrants.lang.checkpoint" title="Link to this heading">#</a></h1>
-<p>User-facing <cite>qd.checkpoint</cite> context-manager and its no-op Python-runtime stub.</p>
-<p>Mirrors <cite>graph_status.py</cite>, which holds the other half of the same feature surface (<cite>GraphStatus</cite>). Kept in its own
-module to keep <cite>lang/misc.py</cite> from growing further – the AST transformer and the C++ runtime are doing all the actual
+<p>User-facing <code class="code docutils literal notranslate"><span class="pre">qd.checkpoint</span></code> context-manager and its no-op Python-runtime stub.</p>
+<p>Mirrors <code class="code docutils literal notranslate"><span class="pre">graph_status.py</span></code>, which holds the other half of the same feature surface (<code class="code docutils literal notranslate"><span class="pre">GraphStatus</span></code>). Kept in its own
+module to keep <code class="code docutils literal notranslate"><span class="pre">lang/misc.py</span></code> from growing further – the AST transformer and the C++ runtime are doing all the actual
 implementation work; this file is just the public API entry point.</p>
-<p>Re-exported via <cite>qd.lang.misc</cite> (and therefore as <cite>qd.checkpoint</cite>) for the user-facing canonical import path.</p>
+<p>Re-exported via <code class="code docutils literal notranslate"><span class="pre">qd.lang.misc</span></code> (and therefore as <code class="code docutils literal notranslate"><span class="pre">qd.checkpoint</span></code>) for the user-facing canonical import path.</p>
 <section id="functions">
 <h2>Functions<a class="headerlink" href="#functions" title="Link to this heading">#</a></h2>
 <div class="pst-scrollable-table-container"><table class="autosummary longtable table">
@@ -386,46 +386,46 @@ implementation work; this file is just the public API entry point.</p>
 <dd><p>Marks a section of a graph kernel as a pause / resume point.</p>
 <div class="admonition warning">
 <p class="admonition-title">Warning</p>
-<p><strong>Experimental.</strong> <cite>qd.checkpoint</cite> (together with <cite>qd.GraphStatus</cite> and
-<cite>kernel.resume(from_checkpoint=…)</cite>) is an experimental API. The signature, the lowering across backends, the
+<p><strong>Experimental.</strong> <code class="code docutils literal notranslate"><span class="pre">qd.checkpoint</span></code> (together with <code class="code docutils literal notranslate"><span class="pre">qd.GraphStatus</span></code> and
+<code class="code docutils literal notranslate"><span class="pre">kernel.resume(from_checkpoint=...)</span></code>) is an experimental API. The signature, the lowering across backends, the
 error messages, and the host-side yield/resume contract may change in any future release without a deprecation
 cycle.</p>
 </div>
-<p>Used as <cite>with qd.checkpoint(cp_id, yield_on=flag):</cite> inside a <cite>&#64;qd.kernel(graph=True, checkpoints=True)</cite> kernel
-body. When the body writes a non-zero value into <cite>flag</cite>, the kernel pauses at this checkpoint and returns a
-<cite>GraphStatus</cite> to the host carrying <cite>status.checkpoint == cp_id</cite>. The host can then fix things up and call
-<cite>kernel.resume(…, from_checkpoint=cp_id)</cite> to continue from the same point on the next launch.</p>
+<p>Used as <code class="code docutils literal notranslate"><span class="pre">with</span> <span class="pre">qd.checkpoint(cp_id,</span> <span class="pre">yield_on=flag):</span></code> inside a <code class="code docutils literal notranslate"><span class="pre">&#64;qd.kernel(graph=True,</span> <span class="pre">checkpoints=True)</span></code> kernel
+body. When the body writes a non-zero value into <code class="code docutils literal notranslate"><span class="pre">flag</span></code>, the kernel pauses at this checkpoint and returns a
+<code class="code docutils literal notranslate"><span class="pre">GraphStatus</span></code> to the host carrying <code class="code docutils literal notranslate"><span class="pre">status.checkpoint</span> <span class="pre">==</span> <span class="pre">cp_id</span></code>. The host can then fix things up and call
+<code class="code docutils literal notranslate"><span class="pre">kernel.resume(...,</span> <span class="pre">from_checkpoint=cp_id)</span></code> to continue from the same point on the next launch.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>cp_id</strong> – User-facing label identifying this checkpoint to the host. Must be an <cite>int</cite> literal or an <cite>IntEnum</cite>
+<li><p><strong>cp_id</strong> – User-facing label identifying this checkpoint to the host. Must be an <code class="code docutils literal notranslate"><span class="pre">int</span></code> literal or an <code class="code docutils literal notranslate"><span class="pre">IntEnum</span></code>
 value, and must be unique within the kernel. The value is preserved as-is end-to-end – if you pass
-<cite>Stage.SIM</cite> (an <cite>IntEnum</cite> member), <cite>status.checkpoint</cite> round-trips back as <cite>Stage.SIM</cite> rather than
+<code class="code docutils literal notranslate"><span class="pre">Stage.SIM</span></code> (an <code class="code docutils literal notranslate"><span class="pre">IntEnum</span></code> member), <code class="code docutils literal notranslate"><span class="pre">status.checkpoint</span></code> round-trips back as <code class="code docutils literal notranslate"><span class="pre">Stage.SIM</span></code> rather than
 the raw int.</p></li>
-<li><p><strong>yield_on</strong> – Name of a kernel parameter that is a 0-d <cite>qd.types.ndarray(qd.i32, ndim=0)</cite>. The body may write a
+<li><p><strong>yield_on</strong> – Name of a kernel parameter that is a 0-d <code class="code docutils literal notranslate"><span class="pre">qd.types.ndarray(qd.i32,</span> <span class="pre">ndim=0)</span></code>. The body may write a
 non-zero value into it to signal “pause here, host needs to handle something”. The framework never writes
-into this buffer – the host owns it end-to-end and must initialise it to <cite>0</cite> before the first launch
-(<cite>qd.ndarray</cite> is not zero-initialised) AND reset it to <cite>0</cite> before each <cite>kernel.resume(…)</cite> call
+into this buffer – the host owns it end-to-end and must initialise it to <code class="code docutils literal notranslate"><span class="pre">0</span></code> before the first launch
+(<code class="code docutils literal notranslate"><span class="pre">qd.ndarray</span></code> is not zero-initialised) AND reset it to <code class="code docutils literal notranslate"><span class="pre">0</span></code> before each <code class="code docutils literal notranslate"><span class="pre">kernel.resume(...)</span></code> call
 (otherwise the same checkpoint sees the stale non-zero value and yields again).</p></li>
 </ul>
 </dd>
 </dl>
 <dl class="simple">
 <dt>Restrictions (enforced at kernel compile time):</dt><dd><ul class="simple">
-<li><p>Must be used inside <cite>&#64;qd.kernel(graph=True, checkpoints=True)</cite>.</p></li>
-<li><p><cite>cp_id</cite> must be an <cite>int</cite> (or <cite>IntEnum</cite> value), and must be unique across the kernel.</p></li>
-<li><p><cite>yield_on</cite> must name a kernel parameter that is a 0-d <cite>qd.types.ndarray(qd.i32, ndim=0)</cite>.</p></li>
-<li><p>Checkpoints cannot be nested inside other checkpoints. Checkpoints inside a <cite>qd.graph.do_while</cite> body are fine.</p></li>
-<li><p>Cannot be combined with <cite>qd.stream_parallel()</cite> in the same kernel.</p></li>
+<li><p>Must be used inside <code class="code docutils literal notranslate"><span class="pre">&#64;qd.kernel(graph=True,</span> <span class="pre">checkpoints=True)</span></code>.</p></li>
+<li><p><code class="code docutils literal notranslate"><span class="pre">cp_id</span></code> must be an <code class="code docutils literal notranslate"><span class="pre">int</span></code> (or <code class="code docutils literal notranslate"><span class="pre">IntEnum</span></code> value), and must be unique across the kernel.</p></li>
+<li><p><code class="code docutils literal notranslate"><span class="pre">yield_on</span></code> must name a kernel parameter that is a 0-d <code class="code docutils literal notranslate"><span class="pre">qd.types.ndarray(qd.i32,</span> <span class="pre">ndim=0)</span></code>.</p></li>
+<li><p>Checkpoints cannot be nested inside other checkpoints. Checkpoints inside a <code class="code docutils literal notranslate"><span class="pre">qd.graph.do_while</span></code> body are fine.</p></li>
+<li><p>Cannot be combined with <code class="code docutils literal notranslate"><span class="pre">qd.stream_parallel()</span></code> in the same kernel.</p></li>
 <li><p>The body cannot contain bare top-level statements (assignments, expressions); wrap them in
-<cite>for _ in range(1):</cite> so the lowering surfaces the per-statement task cost.</p></li>
+<code class="code docutils literal notranslate"><span class="pre">for</span> <span class="pre">_</span> <span class="pre">in</span> <span class="pre">range(1):</span></code> so the lowering surfaces the per-statement task cost.</p></li>
 </ul>
 </dd>
 </dl>
 <p>This function should not be called directly at runtime; it is recognised and transformed during AST compilation. At
 Python runtime (outside kernels), this is a no-op context manager so that doctests / type-checking can import the
 symbol freely.</p>
-<p>See <cite>docs/source/user_guide/graph.md</cite> for the host-side yield/resume loop and cross-backend semantics.</p>
+<p>See <code class="code docutils literal notranslate"><span class="pre">docs/source/user_guide/graph.md</span></code> for the host-side yield/resume loop and cross-backend semantics.</p>
 </dd></dl>
 
 </section>

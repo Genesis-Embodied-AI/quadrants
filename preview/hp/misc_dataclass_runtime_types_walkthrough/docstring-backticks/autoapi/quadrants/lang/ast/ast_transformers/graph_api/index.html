@@ -369,25 +369,25 @@
   <section id="module-quadrants.lang.ast.ast_transformers.graph_api">
 <span id="quadrants-lang-ast-ast-transformers-graph-api"></span><h1>quadrants.lang.ast.ast_transformers.graph_api<a class="headerlink" href="#module-quadrants.lang.ast.ast_transformers.graph_api" title="Link to this heading">#</a></h1>
 <p>Shared syntactic recognition of the graph-structuring kernel constructs, covering both the canonical
-<cite>qd.graph.&lt;name&gt;</cite> namespace spelling and the deprecated flat <cite>qd.graph_&lt;name&gt;</cite> spelling.</p>
-<p>These constructs (<cite>do_while</cite>, <cite>parallel_context</cite>, <cite>parallel</cite>) are lowered at compile time and never actually
+<code class="code docutils literal notranslate"><span class="pre">qd.graph.&lt;name&gt;</span></code> namespace spelling and the deprecated flat <code class="code docutils literal notranslate"><span class="pre">qd.graph_&lt;name&gt;</span></code> spelling.</p>
+<p>These constructs (<code class="code docutils literal notranslate"><span class="pre">do_while</span></code>, <code class="code docutils literal notranslate"><span class="pre">parallel_context</span></code>, <code class="code docutils literal notranslate"><span class="pre">parallel</span></code>) are lowered at compile time and never actually
 called, so the AST transformers recognize them purely by their source spelling. Matching both spellings lives here in
-one place so the several detection sites (<cite>ast_transformer.py</cite>, <cite>graph_parallel_transformer.py</cite>,
-<cite>function_def_transformer.py</cite>) stay in sync. Using the deprecated flat spelling emits a <cite>DeprecationWarning</cite> at
-compile time (see <cite>warn_if_deprecated</cite>), which is the only place a warning can fire: the flat functions are recognized
+one place so the several detection sites (<code class="code docutils literal notranslate"><span class="pre">ast_transformer.py</span></code>, <code class="code docutils literal notranslate"><span class="pre">graph_parallel_transformer.py</span></code>,
+<code class="code docutils literal notranslate"><span class="pre">function_def_transformer.py</span></code>) stay in sync. Using the deprecated flat spelling emits a <code class="code docutils literal notranslate"><span class="pre">DeprecationWarning</span></code> at
+compile time (see <code class="code docutils literal notranslate"><span class="pre">warn_if_deprecated</span></code>), which is the only place a warning can fire: the flat functions are recognized
 by the AST transformer and never executed inside a kernel.</p>
 <section id="functions">
 <h2>Functions<a class="headerlink" href="#functions" title="Link to this heading">#</a></h2>
 <div class="pst-scrollable-table-container"><table class="autosummary longtable table">
 <tbody>
 <tr class="row-odd"><td><p><a class="reference internal" href="#quadrants.lang.ast.ast_transformers.graph_api.is_deprecated_spelling" title="quadrants.lang.ast.ast_transformers.graph_api.is_deprecated_spelling"><code class="xref py py-obj docutils literal notranslate"><span class="pre">is_deprecated_spelling</span></code></a>(func, name) → bool</p></td>
-<td><p>True if <em>func</em> uses the deprecated flat <cite>qd.graph_&lt;name&gt;</cite> spelling (attribute <cite>x.graph_&lt;name&gt;</cite> or bare name</p></td>
+<td><p>True if <em>func</em> uses the deprecated flat <code class="code docutils literal notranslate"><span class="pre">qd.graph_&lt;name&gt;</span></code> spelling (attribute <code class="code docutils literal notranslate"><span class="pre">x.graph_&lt;name&gt;</span></code> or bare name</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#quadrants.lang.ast.ast_transformers.graph_api.matches" title="quadrants.lang.ast.ast_transformers.graph_api.matches"><code class="xref py py-obj docutils literal notranslate"><span class="pre">matches</span></code></a>(func, name) → bool</p></td>
-<td><p>True if <em>func</em> refers to the construct <em>name</em>, in either the canonical <cite>qd.graph.&lt;name&gt;</cite> spelling or the</p></td>
+<td><p>True if <em>func</em> refers to the construct <em>name</em>, in either the canonical <code class="code docutils literal notranslate"><span class="pre">qd.graph.&lt;name&gt;</span></code> spelling or the</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#quadrants.lang.ast.ast_transformers.graph_api.warn_if_deprecated" title="quadrants.lang.ast.ast_transformers.graph_api.warn_if_deprecated"><code class="xref py py-obj docutils literal notranslate"><span class="pre">warn_if_deprecated</span></code></a>(func, name) → None</p></td>
-<td><p>If <em>func</em> uses the deprecated flat <cite>qd.graph_&lt;name&gt;</cite> spelling, emit a <cite>DeprecationWarning</cite> pointing at the</p></td>
+<td><p>If <em>func</em> uses the deprecated flat <code class="code docutils literal notranslate"><span class="pre">qd.graph_&lt;name&gt;</span></code> spelling, emit a <code class="code docutils literal notranslate"><span class="pre">DeprecationWarning</span></code> pointing at the</p></td>
 </tr>
 </tbody>
 </table>
@@ -398,23 +398,23 @@ by the AST transformer and never executed inside a kernel.</p>
 <dl class="py function">
 <dt class="sig sig-object py" id="quadrants.lang.ast.ast_transformers.graph_api.is_deprecated_spelling">
 <span class="sig-prename descclassname"><span class="pre">quadrants.lang.ast.ast_transformers.graph_api.</span></span><span class="sig-name descname"><span class="pre">is_deprecated_spelling</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">func</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">ast.expr</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">name</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">bool</span></span></span><a class="reference internal" href="../../../../../../_modules/quadrants/lang/ast/ast_transformers/graph_api.html#is_deprecated_spelling"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.ast.ast_transformers.graph_api.is_deprecated_spelling" title="Link to this definition">#</a></dt>
-<dd><p>True if <em>func</em> uses the deprecated flat <cite>qd.graph_&lt;name&gt;</cite> spelling (attribute <cite>x.graph_&lt;name&gt;</cite> or bare name
-<cite>graph_&lt;name&gt;</cite>).</p>
+<dd><p>True if <em>func</em> uses the deprecated flat <code class="code docutils literal notranslate"><span class="pre">qd.graph_&lt;name&gt;</span></code> spelling (attribute <code class="code docutils literal notranslate"><span class="pre">x.graph_&lt;name&gt;</span></code> or bare name
+<code class="code docutils literal notranslate"><span class="pre">graph_&lt;name&gt;</span></code>).</p>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="quadrants.lang.ast.ast_transformers.graph_api.matches">
 <span class="sig-prename descclassname"><span class="pre">quadrants.lang.ast.ast_transformers.graph_api.</span></span><span class="sig-name descname"><span class="pre">matches</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">func</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">ast.expr</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">name</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">bool</span></span></span><a class="reference internal" href="../../../../../../_modules/quadrants/lang/ast/ast_transformers/graph_api.html#matches"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.ast.ast_transformers.graph_api.matches" title="Link to this definition">#</a></dt>
-<dd><p>True if <em>func</em> refers to the construct <em>name</em>, in either the canonical <cite>qd.graph.&lt;name&gt;</cite> spelling or the
-deprecated flat <cite>qd.graph_&lt;name&gt;</cite> spelling. <cite>name</cite> is one of <cite>do_while</cite> / <cite>parallel_context</cite> / <cite>parallel</cite>.</p>
+<dd><p>True if <em>func</em> refers to the construct <em>name</em>, in either the canonical <code class="code docutils literal notranslate"><span class="pre">qd.graph.&lt;name&gt;</span></code> spelling or the
+deprecated flat <code class="code docutils literal notranslate"><span class="pre">qd.graph_&lt;name&gt;</span></code> spelling. <code class="code docutils literal notranslate"><span class="pre">name</span></code> is one of <code class="code docutils literal notranslate"><span class="pre">do_while</span></code> / <code class="code docutils literal notranslate"><span class="pre">parallel_context</span></code> / <code class="code docutils literal notranslate"><span class="pre">parallel</span></code>.</p>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="quadrants.lang.ast.ast_transformers.graph_api.warn_if_deprecated">
 <span class="sig-prename descclassname"><span class="pre">quadrants.lang.ast.ast_transformers.graph_api.</span></span><span class="sig-name descname"><span class="pre">warn_if_deprecated</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">func</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">ast.expr</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">name</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="reference internal" href="../../../../../../_modules/quadrants/lang/ast/ast_transformers/graph_api.html#warn_if_deprecated"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.ast.ast_transformers.graph_api.warn_if_deprecated" title="Link to this definition">#</a></dt>
-<dd><p>If <em>func</em> uses the deprecated flat <cite>qd.graph_&lt;name&gt;</cite> spelling, emit a <cite>DeprecationWarning</cite> pointing at the
-canonical <cite>qd.graph.&lt;name&gt;</cite> spelling. Called once from each construct’s lowering entry point so the warning fires
-per use-site (deduplicated to once per message by the <cite>filterwarnings(‘once’, …)</cite> set up in <cite>lang/misc.py</cite>).</p>
+<dd><p>If <em>func</em> uses the deprecated flat <code class="code docutils literal notranslate"><span class="pre">qd.graph_&lt;name&gt;</span></code> spelling, emit a <code class="code docutils literal notranslate"><span class="pre">DeprecationWarning</span></code> pointing at the
+canonical <code class="code docutils literal notranslate"><span class="pre">qd.graph.&lt;name&gt;</span></code> spelling. Called once from each construct’s lowering entry point so the warning fires
+per use-site (deduplicated to once per message by the <code class="code docutils literal notranslate"><span class="pre">filterwarnings('once',</span> <span class="pre">...)</span></code> set up in <code class="code docutils literal notranslate"><span class="pre">lang/misc.py</span></code>).</p>
 </dd></dl>
 
 </section>

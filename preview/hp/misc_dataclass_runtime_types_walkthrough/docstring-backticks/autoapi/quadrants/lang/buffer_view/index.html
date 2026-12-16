@@ -392,7 +392,7 @@
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">sub</span> <span class="o">=</span> <span class="n">view</span><span class="o">.</span><span class="n">subview</span><span class="p">(</span><span class="n">offset</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="mi">8</span><span class="p">)</span>
 </pre></div>
 </div>
-<p>Annotate kernel/func parameters with <cite>BufferView[dtype]</cite> or plain <cite>BufferView</cite>:</p>
+<p>Annotate kernel/func parameters with <code class="code docutils literal notranslate"><span class="pre">BufferView[dtype]</span></code> or plain <code class="code docutils literal notranslate"><span class="pre">BufferView</span></code>:</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="nd">@qd</span><span class="o">.</span><span class="n">kernel</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">k</span><span class="p">(</span><span class="n">v</span><span class="p">:</span> <span class="n">BufferView</span><span class="p">[</span><span class="n">qd</span><span class="o">.</span><span class="n">f32</span><span class="p">]):</span>
     <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">v</span><span class="o">.</span><span class="n">size</span><span class="p">):</span>
@@ -417,7 +417,7 @@
 <dl class="py property">
 <dt class="sig sig-object py" id="quadrants.lang.buffer_view.BufferView.shape">
 <span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">shape</span></span><a class="reference internal" href="../../../../_modules/quadrants/lang/buffer_view.html#BufferView.shape"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.buffer_view.BufferView.shape" title="Link to this definition">#</a></dt>
-<dd><p>Returns the shape of this view as a tuple, e.g. <cite>(16,)</cite>.</p>
+<dd><p>Returns the shape of this view as a tuple, e.g. <code class="code docutils literal notranslate"><span class="pre">(16,)</span></code>.</p>
 </dd></dl>
 
 <dl class="py method">
