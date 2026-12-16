@@ -43,6 +43,7 @@ from quadrants.lang._runtime_typing.dataclass_schemas import (
 )
 from quadrants.lang._runtime_typing.qd_tuple_schemas import QdTupleSchema
 from quadrants.lang._runtime_typing.types import (
+    DataclassInstance,
     DeferredMemberError,
     DeferredMemberType,
     is_runtime_dataclass_schema,
@@ -261,35 +262,60 @@ class FunctionDefTransformer:
             bindings[member_key] = MemberBinding(argument_path, field.type, value)
 
     @staticmethod
-    def _bind_tuple_members(ctx: FuncCompilePassContext) -> None:
-        pass_ctx = ctx.kernel_compile_context.current_pass
+    def _register_data_oriented_paths_in_qd_tuples(ctx: FuncCompilePassContext) -> None:
+        if ctx.data_oriented_arg_path_by_id is None:
+            return
+
         for arg_idx, meta in enumerate(ctx.runtime_arg_metas):
             if not isinstance(meta.annotation, QdTupleSchema):
                 continue
 
-            tuple_schema = meta.annotation
-            if ctx.data_oriented_arg_path_by_id is not None:
-                # Tuple loops and unpacking create local names without an attribute-access expression.
-                for path in tuple_schema.data_oriented_paths:
-                    data_oriented_obj = get_member_at_path(ctx.py_args[arg_idx], path)
-                    ctx.data_oriented_arg_path_by_id[id(data_oriented_obj)] = (data_oriented_obj, (meta.name, *path))
-            for path in tuple_schema.dataclass_paths:
+            # Tuple loops and unpacking create local names without an attribute-access expression.
+            for path in meta.annotation.data_oriented_paths:
+                data_oriented_obj = get_member_at_path(ctx.py_args[arg_idx], path)
+                ctx.data_oriented_arg_path_by_id[id(data_oriented_obj)] = (data_oriented_obj, (meta.name, *path))
+
+    @staticmethod
+    def _bind_nested_dataclasses(ctx: FuncCompilePassContext) -> None:
+        """Bind dataclasses reached through data-oriented or qd.Tuple arguments and record their launch paths."""
+        pass_ctx = ctx.kernel_compile_context.current_pass
+        runtime_arg_metas = ctx.runtime_arg_metas
+        pass_ctx.register_outer_dataclass_schemas_in_data_oriented_args(
+            ctx.py_args,
+            runtime_arg_metas,
+            ctx.kernel_compile_context.current_kernel._current_launch.outer_dataclass_schemas_in_data_oriented_args,
+        )
+        dataclass_members: list[tuple[int, ArgumentPath, DataclassInstance]] = list(
+            collect_dataclasses_in_data_oriented_args(ctx.py_args, runtime_arg_metas)
+        )
+        for arg_idx, meta in enumerate(runtime_arg_metas):
+            if not isinstance(meta.annotation, QdTupleSchema):
+                continue
+
+            for path in meta.annotation.dataclass_paths:
                 parent = get_member_at_path(ctx.py_args[arg_idx], path[:-1])
                 pass_ctx.discovered_outer_dataclass_parent_id_attribute_name_pair_set.add((id(parent), path[-1]))
-                obj = get_member_at_path(ctx.py_args[arg_idx], path)
-                argument_path = create_argument_path_from_parts([meta.name, *path])
-                name = format_argument_path(argument_path)
-                schema = cached_infer_dataclass_schema(obj, name)
-                pass_ctx.register_runtime_dataclass_schema_tree(obj, schema, name)
-                if ctx.kernel_compile_context.pruning.enforcing and not ctx.kernel_compile_context.pruning.is_used(
-                    ctx.func.func_id, argument_path
-                ):
-                    continue
+                dataclass_instance = get_member_at_path(ctx.py_args[arg_idx], path)
+                name = format_argument_path(create_argument_path_from_parts([meta.name, *path]))
+                schema = cached_infer_dataclass_schema(dataclass_instance, name)
+                pass_ctx.register_runtime_dataclass_schema_tree(dataclass_instance, schema, name)
+                dataclass_members.append((arg_idx, path, dataclass_instance))
 
-                FunctionDefTransformer._bind_dataclass(ctx, argument_path, schema, None, obj)
-                pass_ctx.launch_infos_for_root_dataclasses_in_data_oriented.append(
-                    (arg_idx, path, argument_path, schema)
-                )
+        for arg_idx, path, dataclass_instance in dataclass_members:
+            argument_path = create_argument_path_from_parts([runtime_arg_metas[arg_idx].name, *path])
+            if ctx.kernel_compile_context.pruning.enforcing and not ctx.kernel_compile_context.pruning.is_used(
+                ctx.func.func_id, argument_path
+            ):
+                continue
+
+            schema_entry = pass_ctx.runtime_schema_by_id.get(id(dataclass_instance))
+            if schema_entry is None:
+                # Discovery also visits unused dataclasses, so skip binding here and reject only if accessed.
+                continue
+
+            schema, _ = schema_entry
+            FunctionDefTransformer._bind_dataclass(ctx, argument_path, schema, None, dataclass_instance)
+            pass_ctx.launch_infos_for_root_dataclasses_in_data_oriented.append((arg_idx, path, argument_path, schema))
 
     @staticmethod
     def _transform_as_kernel(ctx: FuncCompilePassContext, node: ast.FunctionDef, args: ast.arguments) -> None:
@@ -315,28 +341,8 @@ class FunctionDefTransformer:
                 ctx.py_args[i] if ctx.py_args is not None else None,
             )
 
-        ctx.kernel_compile_context.current_pass.register_outer_dataclass_schemas_in_data_oriented_args(
-            ctx.py_args,
-            runtime_arg_metas,
-            ctx.kernel_compile_context.current_kernel._current_launch.outer_dataclass_schemas_in_data_oriented_args,
-        )
-        dataclass_members = collect_dataclasses_in_data_oriented_args(ctx.py_args, runtime_arg_metas)
-        for arg_idx, path, dataclass_instance in dataclass_members:
-            argument_path = create_argument_path_from_parts([runtime_arg_metas[arg_idx].name, *path])
-            if ctx.kernel_compile_context.pruning.enforcing and not ctx.kernel_compile_context.pruning.is_used(
-                ctx.func.func_id, argument_path
-            ):
-                continue
-            schema_entry = ctx.kernel_compile_context.current_pass.runtime_schema_by_id.get(id(dataclass_instance))
-            if schema_entry is None:
-                # Discovery also visits unused dataclasses, so skip binding here and reject only if accessed.
-                continue
-            schema, _ = schema_entry
-            FunctionDefTransformer._bind_dataclass(ctx, argument_path, schema, None, dataclass_instance)
-            ctx.kernel_compile_context.current_pass.launch_infos_for_root_dataclasses_in_data_oriented.append(
-                (arg_idx, path, argument_path, schema)
-            )
-        FunctionDefTransformer._bind_tuple_members(ctx)
+        FunctionDefTransformer._register_data_oriented_paths_in_qd_tuples(ctx)
+        FunctionDefTransformer._bind_nested_dataclasses(ctx)
         FunctionDefTransformer._declare_args_for_ndarrays_in_containers(ctx)
         compiling_callable.finalize_params()
         # remove original args
