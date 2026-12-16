@@ -96,7 +96,7 @@ def build_tuple_disk_spec_sig(
 ) -> str | _FailFastcache:
     """Hash tuple captures with the same constant/runtime distinction as their memory signature."""
     try:
-        return repr(_DiskQdTupleSchema(value, name, index_and_path, pruning_paths, parent_path).key)
+        return repr(_DiskQdTupleSchema(value, name, index_and_path, pruning_paths, parent_path).spec_sig)
 
     except (UncacheableFinalValueError, OSError):
         # Fields and handlers without readable source retain the normal compilation path.

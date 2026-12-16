@@ -37,7 +37,7 @@ class QdTupleSchema:
         self._seen = {}
         self._visiting = set()
         self.name = name
-        self.key = self._describe(value, ())
+        self.spec_sig = self._describe(value, ())
         del self._seen, self._visiting
 
     def _describe(self, value: Any, path: tuple[str | int, ...]) -> tuple:
