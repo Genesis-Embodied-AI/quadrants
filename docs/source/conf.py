@@ -43,6 +43,8 @@ myst_enable_extensions = ["colon_fence", "dollarmath", "amsmath"]
 # https://github.com/executablebooks/MyST-Parser/issues/519#issuecomment-1037239655
 myst_heading_anchors = 4
 
+default_role = "code"
+
 templates_path = ["_templates"]
 # exclude_patterns = ["user_guide/reference/_autosummary/*"]
 
