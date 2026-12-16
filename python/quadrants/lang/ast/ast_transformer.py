@@ -312,14 +312,12 @@ class ASTTransformer(Builder):
         if isinstance(node, ast.Tuple):
             return True
 
-        index = node.value.ptr if isinstance(node, ast.Index) else node.ptr
-        return isinstance(index, tuple)
+        return isinstance(node.ptr, tuple)
 
     @staticmethod
     def is_qd_tuple(node: Any) -> bool:
         # Recognize index components supplied through the user-facing qd.Tuple wrapper.
-        index = node.value.ptr if isinstance(node, ast.Index) else node.ptr
-        return isinstance(index, QdTuple)
+        return isinstance(node.ptr, QdTuple)
 
     @staticmethod
     def _unpack_layout_vector_index(ast_builder: _qd_core.ASTBuilder | None, index: _LayoutIndex) -> list[_LayoutIndex]:
@@ -498,11 +496,6 @@ class ASTTransformer(Builder):
         result = {}
         ASTTransformer.process_generators(ctx, node, 0, ASTTransformer.process_dictcomp, result)
         node.ptr = result
-        return node.ptr
-
-    @staticmethod
-    def build_Index(ctx: FuncCompilePassContext, node: ast.Index):
-        node.ptr = build_stmt(ctx, node.value)
         return node.ptr
 
     @staticmethod
