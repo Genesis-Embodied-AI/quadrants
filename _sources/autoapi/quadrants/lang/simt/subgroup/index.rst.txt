@@ -91,11 +91,11 @@ Module Contents
 
    Backend lowering:
 
-   * CUDA: ``__ballot_sync(0xFFFFFFFF, predicate)`` — the warp is always 32 lanes, so the ``u32`` result naturally
+   * CUDA: ``__ballot_sync(0xFFFFFFFF, predicate)`` - the warp is always 32 lanes, so the ``u32`` result naturally
      packs every lane.
    * AMDGPU: ``llvm.amdgcn.ballot.i64`` followed by ``trunc to i32``; bits ``[32, 64)`` of the i64 (lanes 32..63 on
      wave64) are always discarded, matching the ``ballot_first_n(p, n <= 32)`` contract.  This is a workaround for
-     an LLVM AMDGPU isel bug — ``ballot.i32`` is documented as well-defined on wave64 (PR
+     an LLVM AMDGPU isel bug - ``ballot.i32`` is documented as well-defined on wave64 (PR
      https://github.com/llvm/llvm-project/pull/71556) but in practice still fails ``Cannot select`` on gfx942 in
      LLVM 20 / 22 for non-constant predicates.  See ``codegen_amdgpu.cpp`` for the full bug + workaround comment.
    * SPIR-V: ``OpGroupNonUniformBallot`` (returns a uvec4); we extract component 0 = lanes 0..31's ballot.
@@ -119,9 +119,9 @@ Module Contents
 
    Backend lowering:
 
-   * CUDA: ``__ballot_sync(0xFFFFFFFF, predicate)`` zero-extended to ``u64`` — the warp is 32 lanes so the high half
+   * CUDA: ``__ballot_sync(0xFFFFFFFF, predicate)`` zero-extended to ``u64`` - the warp is 32 lanes so the high half
      is always zero.
-   * AMDGPU: ``llvm.amdgcn.ballot.i64`` — returns the full 64-bit ballot on wave64; on wave32 the AMDGPU backend
+   * AMDGPU: ``llvm.amdgcn.ballot.i64`` - returns the full 64-bit ballot on wave64; on wave32 the AMDGPU backend
      lowers it to the wave32 ballot zero-extended to 64 bits, so the API stays uniform across wavefront modes.  The
      i64 form selects cleanly in current LLVM (unlike the i32 form's isel bug noted in ``ballot_first_n``); see
      https://github.com/llvm/llvm-project/pull/71556 and ``codegen_amdgpu.cpp`` for the full background.
@@ -147,7 +147,7 @@ Module Contents
    of the group iff every lane in the group has a non-zero ``predicate``, else ``0``.
 
    Caller must ensure ``2**log2_size`` does not exceed the active subgroup size on the target (32 on CUDA / Metal, 64
-   on AMDGPU — wave64 is forced on every AMDGPU target).  ``log2_size`` is a compile-time template; the body is fully
+   on AMDGPU - wave64 is forced on every AMDGPU target).  ``log2_size`` is a compile-time template; the body is fully
    unrolled.
 
 
@@ -175,38 +175,38 @@ Module Contents
 
 .. py:function:: lanemask_lt(lane_id)
 
-   Bitmask of lanes strictly below ``lane_id`` — bit ``i`` is set iff ``i < lane_id``.
+   Bitmask of lanes strictly below ``lane_id`` - bit ``i`` is set iff ``i < lane_id``.
 
    Pass ``invocation_id()`` for the classic CUDA ``__lanemask_lt()`` (current lane's mask).  Equivalent to
    ``(u32(1) << u32(lane_id)) - u32(1)``; inlined at compile time into 1 shift + 1 subtract.
 
-   See the module-level note for the ``lane_id ∈ [0, 31]`` contract and the AMDGPU CDNA wave64 caveat.
+   See the module-level note for the ``lane_id in [0, 31]`` contract and the AMDGPU CDNA wave64 caveat.
 
 
 .. py:function:: lanemask_le(lane_id)
 
-   Bitmask of lanes ``<= lane_id`` — bit ``i`` is set iff ``i <= lane_id``.
+   Bitmask of lanes ``<= lane_id`` - bit ``i`` is set iff ``i <= lane_id``.
 
    Equivalent to ``lanemask_lt(lane_id) | lanemask_eq(lane_id)``.  See `lanemask_lt` for the contract.
 
 
 .. py:function:: lanemask_eq(lane_id)
 
-   Bitmask with exactly one bit set at ``lane_id`` — equivalent to ``u32(1) << u32(lane_id)``.
+   Bitmask with exactly one bit set at ``lane_id`` - equivalent to ``u32(1) << u32(lane_id)``.
 
    See `lanemask_lt` for the contract.
 
 
 .. py:function:: lanemask_gt(lane_id)
 
-   Bitmask of lanes strictly above ``lane_id`` — bit ``i`` is set iff ``i > lane_id``.
+   Bitmask of lanes strictly above ``lane_id`` - bit ``i`` is set iff ``i > lane_id``.
 
    Equivalent to ``~lanemask_le(lane_id)``.  See `lanemask_lt` for the contract.
 
 
 .. py:function:: lanemask_ge(lane_id)
 
-   Bitmask of lanes ``>= lane_id`` — bit ``i`` is set iff ``i >= lane_id``.
+   Bitmask of lanes ``>= lane_id`` - bit ``i`` is set iff ``i >= lane_id``.
 
    Equivalent to ``~lanemask_lt(lane_id)``.  See `lanemask_lt` for the contract.
 

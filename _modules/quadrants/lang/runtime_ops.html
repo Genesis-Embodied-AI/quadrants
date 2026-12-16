@@ -341,7 +341,7 @@
 <span class="w">    </span><span class="sd">"""Synchronizes the default stream.</span>
 
 <span class="sd">    Blocks the calling thread until all work on the default GPU stream has completed.  Kernels launched on explicit</span>
-<span class="sd">    streams created via :func:`quadrants.create_stream` are **not** waited on — call ``stream.synchronize()`` for those.</span>
+<span class="sd">    streams created via :func:`quadrants.create_stream` are **not** waited on - call ``stream.synchronize()`` for those.</span>
 <span class="sd">    """</span>
     <span class="n">impl</span><span class="o">.</span><span class="n">get_runtime</span><span class="p">()</span><span class="o">.</span><span class="n">sync</span><span class="p">()</span></div>
 
