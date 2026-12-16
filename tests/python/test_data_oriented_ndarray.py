@@ -1,4 +1,4 @@
-"""Tests for `@qd.data_oriented` classes whose members are raw `qd.ndarray` (not `qd.field`, not `qd.Tensor`
+"""Tests for ``@qd.data_oriented`` classes whose members are raw ``qd.ndarray`` (not ``qd.field``, not ``qd.Tensor``
 wrappers).
 
 The user-guide doc `docs/source/user_guide/compound_types.md` claims this pattern is not supported ("can contain

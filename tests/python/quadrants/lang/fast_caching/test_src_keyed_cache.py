@@ -574,8 +574,8 @@ def test_src_keyed_cache_hit_declare_args_for_ndarrays_in_containers_pruned(tmp_
     `id(nd)`-keyed used-ndarray set is therefore empty: registration has to be gated on the cached flat-name set
     instead, so that the same ndarray set is registered as by the compile that produced the artifact.
 
-    Registering every reachable ndarray instead scrambles the arg-slot bindings, and the write lands in `state.a`
-    (first in insertion order) rather than `state.b`. Both the cold and hot paths run here via `qd.reset()`.
+    Registering every reachable ndarray instead scrambles the arg-slot bindings, and the write lands in ``state.a``
+    (first in insertion order) rather than ``state.b``. Both the cold and hot paths run here via ``qd.reset()``.
     """
     arch = getattr(qd, qd.lang.impl.current_cfg().arch.name)
     N = 4
