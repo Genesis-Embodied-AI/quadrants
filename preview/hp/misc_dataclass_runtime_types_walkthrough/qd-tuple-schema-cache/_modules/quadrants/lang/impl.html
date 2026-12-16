@@ -426,6 +426,13 @@
 
 <span class="nd">@quadrants_scope</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">expr_init</span><span class="p">(</span><span class="n">rhs</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Prepare a value for local variable initialization during kernel compilation.</span>
+
+<span class="sd">    Create compiler-side local variables for scalars and expressions, and recursively initialize elements of Python</span>
+<span class="sd">    lists, tuples, and dictionaries. Matrices and structs are copied, initializing their elements as kernel-local</span>
+<span class="sd">    variables. Objects handled by reference, such as data-oriented objects and array views, are returned unchanged.</span>
+<span class="sd">    None creates an uninitialized local variable.</span>
+<span class="sd">    """</span>
     <span class="n">compiling_callable</span> <span class="o">=</span> <span class="n">get_runtime</span><span class="p">()</span><span class="o">.</span><span class="n">compiling_callable</span>
     <span class="k">if</span> <span class="n">rhs</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">Expr</span><span class="p">(</span>
@@ -1629,46 +1636,40 @@
 <div class="viewcode-block" id="static">
 <a class="viewcode-back" href="../../../autoapi/quadrants/lang/impl/index.html#quadrants.lang.impl.static">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">static</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="o">*</span><span class="n">xs</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""Evaluates a Quadrants-scope expression at compile time.</span>
+<span class="w">    </span><span class="sd">"""Evaluate an expression while compiling the kernel, rather than each time the kernel runs.</span>
 
-<span class="sd">    `static()` is what enables the so-called metaprogramming in Quadrants. It is</span>
-<span class="sd">    in many ways similar to ``constexpr`` in C++.</span>
+<span class="sd">    For a condition::</span>
 
-<span class="sd">    See also https://docs.taichi-lang.org/docs/meta.</span>
+<span class="sd">        if qd.static(config.enabled):</span>
+<span class="sd">            do_work()</span>
+<span class="sd">        else:</span>
+<span class="sd">            do_other_work()</span>
+
+<span class="sd">    The compiler checks `config.enabled` and includes only the selected branch in the compiled kernel. There is no</span>
+<span class="sd">    runtime condition check.</span>
+
+<span class="sd">    For a loop::</span>
+
+<span class="sd">        for i in qd.static(range(3)):</span>
+<span class="sd">            process(i)</span>
+
+<span class="sd">    The compiler expands it into three copies::</span>
+
+<span class="sd">        process(0)</span>
+<span class="sd">        process(1)</span>
+<span class="sd">        process(2)</span>
+
+<span class="sd">    The expression must be available during compilation. `qd.static` cannot turn a value that is only known during</span>
+<span class="sd">    kernel execution into a compile-time value.</span>
+
+<span class="sd">    It also does not freeze the Python object or automatically guarantee recompilation when that object changes.</span>
 
 <span class="sd">    Args:</span>
-<span class="sd">        x (Any): an expression to be evaluated</span>
-<span class="sd">        *xs (Any): for Python-ish swapping assignment</span>
-
-<span class="sd">    Example:</span>
-<span class="sd">        The most common usage of `static()` is for compile-time evaluation::</span>
-
-<span class="sd">            &gt;&gt;&gt; cond = False</span>
-<span class="sd">            &gt;&gt;&gt;</span>
-<span class="sd">            &gt;&gt;&gt; @qd.kernel</span>
-<span class="sd">            &gt;&gt;&gt; def run():</span>
-<span class="sd">            &gt;&gt;&gt;     if qd.static(cond):</span>
-<span class="sd">            &gt;&gt;&gt;         do_a()</span>
-<span class="sd">            &gt;&gt;&gt;     else:</span>
-<span class="sd">            &gt;&gt;&gt;         do_b()</span>
-
-<span class="sd">        Depending on the value of ``cond``, ``run()`` will be directly compiled into either ``do_a()`` or ``do_b()``.</span>
-<span class="sd">        Thus there won't be a runtime condition check.</span>
-
-<span class="sd">        Another common usage is for compile-time loop unrolling::</span>
-
-<span class="sd">            &gt;&gt;&gt; @qd.kernel</span>
-<span class="sd">            &gt;&gt;&gt; def run():</span>
-<span class="sd">            &gt;&gt;&gt;     for i in qd.static(range(3)):</span>
-<span class="sd">            &gt;&gt;&gt;         print(i)</span>
-<span class="sd">            &gt;&gt;&gt;</span>
-<span class="sd">            &gt;&gt;&gt; # The above will be unrolled to:</span>
-<span class="sd">            &gt;&gt;&gt; @qd.kernel</span>
-<span class="sd">            &gt;&gt;&gt; def run():</span>
-<span class="sd">            &gt;&gt;&gt;     print(0)</span>
-<span class="sd">            &gt;&gt;&gt;     print(1)</span>
-<span class="sd">            &gt;&gt;&gt;     print(2)</span>
+<span class="sd">        x (Any): The expression to evaluate during compilation.</span>
+<span class="sd">        *xs (Any): Additional expressions, for assignments such as `x, y = qd.static(y, x)`.</span>
 <span class="sd">    """</span>
+    <span class="c1"># The AST transformer handles compile-time branch selection and loop expansion. This function only validates</span>
+    <span class="c1"># supported inputs and returns them; it does not do the "magic" itself.</span>
     <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">xs</span><span class="p">):</span>  <span class="c1"># for python-ish pointer assign: x, y = qd.static(y, x)</span>
         <span class="k">return</span> <span class="p">[</span><span class="n">static</span><span class="p">(</span><span class="n">x</span><span class="p">)]</span> <span class="o">+</span> <span class="p">[</span><span class="n">static</span><span class="p">(</span><span class="n">x</span><span class="p">)</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">xs</span><span class="p">]</span>
 

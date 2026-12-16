@@ -402,7 +402,7 @@
 <td><p>Defines a list of axes to be used by a field.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#quadrants.lang.impl.static" title="quadrants.lang.impl.static"><code class="xref py py-obj docutils literal notranslate"><span class="pre">static</span></code></a>(x, *xs) → Any</p></td>
-<td><p>Evaluates a Quadrants-scope expression at compile time.</p></td>
+<td><p>Evaluate an expression while compiling the kernel, rather than each time the kernel runs.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#quadrants.lang.impl.grouped" title="quadrants.lang.impl.grouped"><code class="xref py py-obj docutils literal notranslate"><span class="pre">grouped</span></code></a>(x)</p></td>
 <td><p>Groups the indices in the iterator returned by <cite>ndrange()</cite> into a 1-D vector.</p></td>
@@ -597,46 +597,38 @@ if the input is a scalar.</p>
 <dl class="py function">
 <dt class="sig sig-object py" id="quadrants.lang.impl.static">
 <span class="sig-prename descclassname"><span class="pre">quadrants.lang.impl.</span></span><span class="sig-name descname"><span class="pre">static</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">x</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">*</span></span><span class="n"><span class="pre">xs</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">Any</span></span></span><a class="reference internal" href="../../../../_modules/quadrants/lang/impl.html#static"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.impl.static" title="Link to this definition">#</a></dt>
-<dd><p>Evaluates a Quadrants-scope expression at compile time.</p>
-<p><cite>static()</cite> is what enables the so-called metaprogramming in Quadrants. It is
-in many ways similar to <code class="docutils literal notranslate"><span class="pre">constexpr</span></code> in C++.</p>
-<p>See also <a class="reference external" href="https://docs.taichi-lang.org/docs/meta">https://docs.taichi-lang.org/docs/meta</a>.</p>
+<dd><p>Evaluate an expression while compiling the kernel, rather than each time the kernel runs.</p>
+<p>For a condition:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="k">if</span> <span class="n">qd</span><span class="o">.</span><span class="n">static</span><span class="p">(</span><span class="n">config</span><span class="o">.</span><span class="n">enabled</span><span class="p">):</span>
+    <span class="n">do_work</span><span class="p">()</span>
+<span class="k">else</span><span class="p">:</span>
+    <span class="n">do_other_work</span><span class="p">()</span>
+</pre></div>
+</div>
+<p>The compiler checks <cite>config.enabled</cite> and includes only the selected branch in the compiled kernel. There is no
+runtime condition check.</p>
+<p>For a loop:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">qd</span><span class="o">.</span><span class="n">static</span><span class="p">(</span><span class="nb">range</span><span class="p">(</span><span class="mi">3</span><span class="p">)):</span>
+    <span class="n">process</span><span class="p">(</span><span class="n">i</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>The compiler expands it into three copies:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">process</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
+<span class="n">process</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
+<span class="n">process</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>The expression must be available during compilation. <cite>qd.static</cite> cannot turn a value that is only known during
+kernel execution into a compile-time value.</p>
+<p>It also does not freeze the Python object or automatically guarantee recompilation when that object changes.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>x</strong> (<em>Any</em>) – an expression to be evaluated</p></li>
-<li><p><strong>*xs</strong> (<em>Any</em>) – for Python-ish swapping assignment</p></li>
+<li><p><strong>x</strong> (<em>Any</em>) – The expression to evaluate during compilation.</p></li>
+<li><p><strong>*xs</strong> (<em>Any</em>) – Additional expressions, for assignments such as <cite>x, y = qd.static(y, x)</cite>.</p></li>
 </ul>
 </dd>
 </dl>
-<p class="rubric">Example</p>
-<p>The most common usage of <cite>static()</cite> is for compile-time evaluation:</p>
-<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">cond</span> <span class="o">=</span> <span class="kc">False</span>
-<span class="gp">&gt;&gt;&gt;</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="nd">@qd</span><span class="o">.</span><span class="n">kernel</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="k">def</span><span class="w"> </span><span class="nf">run</span><span class="p">():</span>
-<span class="gp">&gt;&gt;&gt; </span>    <span class="k">if</span> <span class="n">qd</span><span class="o">.</span><span class="n">static</span><span class="p">(</span><span class="n">cond</span><span class="p">):</span>
-<span class="gp">&gt;&gt;&gt; </span>        <span class="n">do_a</span><span class="p">()</span>
-<span class="gp">&gt;&gt;&gt; </span>    <span class="k">else</span><span class="p">:</span>
-<span class="gp">&gt;&gt;&gt; </span>        <span class="n">do_b</span><span class="p">()</span>
-</pre></div>
-</div>
-<p>Depending on the value of <code class="docutils literal notranslate"><span class="pre">cond</span></code>, <code class="docutils literal notranslate"><span class="pre">run()</span></code> will be directly compiled into either <code class="docutils literal notranslate"><span class="pre">do_a()</span></code> or <code class="docutils literal notranslate"><span class="pre">do_b()</span></code>.
-Thus there won’t be a runtime condition check.</p>
-<p>Another common usage is for compile-time loop unrolling:</p>
-<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="nd">@qd</span><span class="o">.</span><span class="n">kernel</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="k">def</span><span class="w"> </span><span class="nf">run</span><span class="p">():</span>
-<span class="gp">&gt;&gt;&gt; </span>    <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">qd</span><span class="o">.</span><span class="n">static</span><span class="p">(</span><span class="nb">range</span><span class="p">(</span><span class="mi">3</span><span class="p">)):</span>
-<span class="gp">&gt;&gt;&gt; </span>        <span class="nb">print</span><span class="p">(</span><span class="n">i</span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt;</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="c1"># The above will be unrolled to:</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="nd">@qd</span><span class="o">.</span><span class="n">kernel</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="k">def</span><span class="w"> </span><span class="nf">run</span><span class="p">():</span>
-<span class="gp">&gt;&gt;&gt; </span>    <span class="nb">print</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span>    <span class="nb">print</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span>    <span class="nb">print</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span>
-</pre></div>
-</div>
 </dd></dl>
 
 <dl class="py function">

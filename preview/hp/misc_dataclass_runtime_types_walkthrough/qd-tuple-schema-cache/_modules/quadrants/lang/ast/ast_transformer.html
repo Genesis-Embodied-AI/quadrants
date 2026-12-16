@@ -674,21 +674,19 @@
 <div class="viewcode-block" id="ASTTransformer.is_python_tuple">
 <a class="viewcode-back" href="../../../../autoapi/quadrants/lang/ast/ast_transformer/index.html#quadrants.lang.ast.ast_transformer.ASTTransformer.is_python_tuple">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">is_python_tuple</span><span class="p">(</span><span class="n">node</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-        <span class="c1"># Recognize Python index syntax such as array[i, j] and its evaluated tuple value.</span>
+        <span class="c1"># Tuple syntax in the source.</span>
         <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">node</span><span class="p">,</span> <span class="n">ast</span><span class="o">.</span><span class="n">Tuple</span><span class="p">):</span>
             <span class="k">return</span> <span class="kc">True</span>
 
-        <span class="n">index</span> <span class="o">=</span> <span class="n">node</span><span class="o">.</span><span class="n">value</span><span class="o">.</span><span class="n">ptr</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">node</span><span class="p">,</span> <span class="n">ast</span><span class="o">.</span><span class="n">Index</span><span class="p">)</span> <span class="k">else</span> <span class="n">node</span><span class="o">.</span><span class="n">ptr</span>
-        <span class="k">return</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">index</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">)</span></div>
+        <span class="c1"># An evaluated value that is a Python tuple.</span>
+        <span class="k">return</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">node</span><span class="o">.</span><span class="n">ptr</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">)</span></div>
 
 
     <span class="nd">@staticmethod</span>
 <div class="viewcode-block" id="ASTTransformer.is_qd_tuple">
 <a class="viewcode-back" href="../../../../autoapi/quadrants/lang/ast/ast_transformer/index.html#quadrants.lang.ast.ast_transformer.ASTTransformer.is_qd_tuple">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">is_qd_tuple</span><span class="p">(</span><span class="n">node</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-        <span class="c1"># Recognize index components supplied through the user-facing qd.Tuple wrapper.</span>
-        <span class="n">index</span> <span class="o">=</span> <span class="n">node</span><span class="o">.</span><span class="n">value</span><span class="o">.</span><span class="n">ptr</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">node</span><span class="p">,</span> <span class="n">ast</span><span class="o">.</span><span class="n">Index</span><span class="p">)</span> <span class="k">else</span> <span class="n">node</span><span class="o">.</span><span class="n">ptr</span>
-        <span class="k">return</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">index</span><span class="p">,</span> <span class="n">QdTuple</span><span class="p">)</span></div>
+        <span class="k">return</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">node</span><span class="o">.</span><span class="n">ptr</span><span class="p">,</span> <span class="n">QdTuple</span><span class="p">)</span></div>
 
 
     <span class="nd">@staticmethod</span>
@@ -903,14 +901,6 @@
         <span class="n">result</span> <span class="o">=</span> <span class="p">{}</span>
         <span class="n">ASTTransformer</span><span class="o">.</span><span class="n">process_generators</span><span class="p">(</span><span class="n">ctx</span><span class="p">,</span> <span class="n">node</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="n">ASTTransformer</span><span class="o">.</span><span class="n">process_dictcomp</span><span class="p">,</span> <span class="n">result</span><span class="p">)</span>
         <span class="n">node</span><span class="o">.</span><span class="n">ptr</span> <span class="o">=</span> <span class="n">result</span>
-        <span class="k">return</span> <span class="n">node</span><span class="o">.</span><span class="n">ptr</span></div>
-
-
-    <span class="nd">@staticmethod</span>
-<div class="viewcode-block" id="ASTTransformer.build_Index">
-<a class="viewcode-back" href="../../../../autoapi/quadrants/lang/ast/ast_transformer/index.html#quadrants.lang.ast.ast_transformer.ASTTransformer.build_Index">[docs]</a>
-    <span class="k">def</span><span class="w"> </span><span class="nf">build_Index</span><span class="p">(</span><span class="n">ctx</span><span class="p">:</span> <span class="n">FuncCompilePassContext</span><span class="p">,</span> <span class="n">node</span><span class="p">:</span> <span class="n">ast</span><span class="o">.</span><span class="n">Index</span><span class="p">):</span>
-        <span class="n">node</span><span class="o">.</span><span class="n">ptr</span> <span class="o">=</span> <span class="n">build_stmt</span><span class="p">(</span><span class="n">ctx</span><span class="p">,</span> <span class="n">node</span><span class="o">.</span><span class="n">value</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">node</span><span class="o">.</span><span class="n">ptr</span></div>
 
 
