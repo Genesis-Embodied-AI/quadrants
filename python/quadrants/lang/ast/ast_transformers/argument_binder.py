@@ -8,6 +8,7 @@ from typing import Any, cast
 from quadrants._lib.core.quadrants_python import (
     BoundaryMode,
     DataTypeCxx,
+    KernelCxx,
 )
 from quadrants._tensor import (
     _TENSOR_T_FIELD_MARKER,
@@ -414,7 +415,7 @@ def declare_args_for_ndarrays_in_containers(ctx: FuncCompilePassContext) -> None
         needs_grad = nd.grad is not None
         layout = getattr(nd, "_qd_layout", None)
         name = f"__qd_struct_nd_{key}"
-        compiling_kernel = cast(_qd_core.Kernel, impl.get_runtime().compiling_callable)
+        compiling_kernel = cast(KernelCxx, impl.get_runtime().compiling_callable)
         arg_id_vec = compiling_kernel.insert_ndarray_param(element_type, ndim, name, needs_grad)
         arr = any_array.AnyArray(
             _qd_core.make_external_tensor_expr(element_type, ndim, arg_id_vec, needs_grad, BoundaryMode.UNSAFE),
