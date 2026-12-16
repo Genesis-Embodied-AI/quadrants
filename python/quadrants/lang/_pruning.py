@@ -92,12 +92,12 @@ class Pruning:
         # One entry per call site (source position), recorded during discovery. Consumed by propagate_fixpoint() (used-
         # set + argument-path propagation).
         self.edges_by_call_site: dict[CallSiteKey, CallEdge] = {}
-        # ids of struct ndarrays a chain like ``self.x.y`` resolved to on the first pass. On the enforcing pass
-        # ``_predeclare_struct_ndarrays`` registers only these, dropping reachable-but-unused ndarrays from the kernel's
-        # parameter list.
+        # ids of struct ndarrays a chain like `self.x.y` resolved to on the first pass. On the enforcing pass
+        # `_declare_args_for_ndarrays_in_containers` registers only these, dropping reachable-but-unused ndarrays from
+        # the kernel's parameter list.
         self.used_struct_ndarray_ids: set[int] = set()
-        # A fastcache hit skips pass 0, leaving ``used_struct_ndarray_ids`` unpopulated rather than empty-because-
-        # unused; ``_predeclare_struct_ndarrays`` then has to register every reachable ndarray.
+        # A fastcache hit skips pass 0, leaving `used_struct_ndarray_ids` unpopulated rather than empty-because- unused;
+        # `_declare_args_for_ndarrays_in_containers` then has to register every reachable ndarray.
         self.pass_0_ran: bool = False
         # Argument paths used by each func, as tuples (`("self", "dofs", "x")`). `Pruning.fold_arg_paths` merges them
         # into the kernel's used paths after both passes, for fastcache's benefit.
@@ -113,7 +113,9 @@ class Pruning:
         self.arg_paths_by_func_id[func_id].add(arg_path)
 
     def fold_struct_nd_paths(
-        self, struct_ndarray_launch_info: list[tuple[Any, int, tuple[str, ...]]], arg_metas: list[ArgMetadata]
+        self,
+        argument_slots_and_paths_for_ndarrays_in_containers: list[tuple[Any, int, tuple[str, ...]]],
+        arg_metas: list[ArgMetadata],
     ) -> None:
         """Add data_oriented (and dataclass-nested) ndarray attribute paths to the kernel's pruning path set.
 
@@ -121,10 +123,10 @@ class Pruning:
         be folded in after compilation for fastcache's pruned argument hashing. Add every prefix so the walk descends
         into nested containers.
         """
-        if not struct_ndarray_launch_info:
+        if not argument_slots_and_paths_for_ndarrays_in_containers:
             return
         kernel_used: set[ArgumentPath] = self.used_vars_by_func_id[Pruning.KERNEL_FUNC_ID]
-        for _arg_id_cpp, arg_idx, attr_chain in struct_ndarray_launch_info:
+        for _arg_id_cpp, arg_idx, attr_chain in argument_slots_and_paths_for_ndarrays_in_containers:
             if arg_idx < 0 or arg_idx >= len(arg_metas):
                 continue
             arg_name = arg_metas[arg_idx].name

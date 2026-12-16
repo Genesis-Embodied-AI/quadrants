@@ -302,6 +302,11 @@ class GraphDoWhileLevel:
 
 
 class Kernel(FuncBase):
+    # Compatibility for Genesis's fast-launch eligibility check. Member references are now frozen, so there are no
+    # mutable ndarray paths to include in launch-cache keys. Keep an empty immutable value without per-call allocation.
+    # FIXME: Remove this shim once Genesis is updated to the latest Quadrants and no longer reads this attribute.
+    _mutable_nd_cached_val: tuple[()] = ()
+
     counter = 0
 
     def __init__(self, _func: Callable, autodiff_mode: AutodiffMode, _is_classkernel=False) -> None:
@@ -382,9 +387,9 @@ class Kernel(FuncBase):
         self.fe_ll_cache_observations: FeLlCacheObservations = FeLlCacheObservations()
 
         self._launch_context_buffer_cache = LaunchContextBufferCache()
-        self._struct_ndarray_launch_info_by_key: dict[CompiledKernelKeyType, list[tuple[int, int, tuple[str, ...]]]] = (
-            {}
-        )
+        self._argument_slots_and_paths_for_ndarrays_in_containers_by_key: dict[
+            CompiledKernelKeyType, list[tuple[int, int, tuple[str, ...]]]
+        ] = {}
         self._launch_infos_for_root_dataclasses_in_data_oriented_by_key: dict[
             CompiledKernelKeyType, list[tuple[int, tuple[str, ...], ArgumentPath, type]]
         ] = {}
@@ -515,7 +520,7 @@ class Kernel(FuncBase):
         )
         self._kernel_cpp = None
         self._used_py_dataclass_parameters_by_key_enforcing.clear()
-        self._struct_ndarray_launch_info_by_key.clear()
+        self._argument_slots_and_paths_for_ndarrays_in_containers_by_key.clear()
         self._launch_infos_for_root_dataclasses_in_data_oriented_by_key.clear()
         self._tensor_unwrap_indices = None
         self._launch_context_buffer_cache = LaunchContextBufferCache()
@@ -553,15 +558,15 @@ class Kernel(FuncBase):
                 outer_dataclass_schemas_in_data_oriented_args=self._current_launch.outer_dataclass_schemas_in_data_oriented_args,
             )
             if pruned_args_disk_spec_sig is None:
-                # Recognised-but-unsupported tensor-like (Field / MatrixField): leaving ``fast_checksum`` None keeps any
+                # Recognised-but-unsupported tensor-like (Field / MatrixField): leaving `disk_spec_sig` None keeps any
                 # L2 entry from being written for this call.
                 return None
-            self._current_launch.fast_checksum = src_hasher.make_full_cache_key(
+            self._current_launch.disk_spec_sig = src_hasher.build_disk_spec_sig(
                 self._current_launch.l1_key, pruned_args_disk_spec_sig
             )
             self.src_keyed_cache_observations.cache_key_generated = True
 
-            cache_value = src_hasher.load(self._current_launch.fast_checksum)
+            cache_value = src_hasher.load(self._current_launch.disk_spec_sig)
             if cache_value is not None:
                 frontend_cache_key = cache_value.frontend_cache_key
                 self.src_keyed_cache_observations.cache_validated = True
@@ -612,7 +617,7 @@ class Kernel(FuncBase):
                         ]
                     return cache_value.used_py_dataclass_parameters
             # L2 miss or artifact load failed: report cold, so ``materialize`` runs pass 0 + pass 1 and populates
-            # per-callee pruning info. ``fast_checksum`` stays set, so a fresh L2 entry is written after the compile.
+            # per-callee pruning info. `disk_spec_sig` stays set, so a fresh L2 entry is written after the compile.
             # L1's level table seeds the cold-compile path until the AST transformer repopulates it.
             if cached_graph_do_while_levels and not self.graph_do_while_levels:
                 self.graph_do_while_levels = [
@@ -696,13 +701,16 @@ class Kernel(FuncBase):
                 if _pass == 1:
                     assert key not in self._materialized_kernels
                     self._materialized_kernels[key] = quadrants_kernel
-                    self._struct_ndarray_launch_info_by_key[key] = kernel_ctx.current_pass.struct_ndarray_launch_info
+                    self._argument_slots_and_paths_for_ndarrays_in_containers_by_key[key] = (
+                        kernel_ctx.current_pass.argument_slots_and_paths_for_ndarrays_in_containers
+                    )
                     # Both folds bring data_oriented member accesses into the kernel's used-argument-paths set, which
                     # dataclass-member binding is the only other contributor to. Without them the narrow args hash walks
                     # nothing for a data_oriented arg, and a change of member dtype or value cannot invalidate the cache
                     # entry.
                     pruning.fold_struct_nd_paths(
-                        self._struct_ndarray_launch_info_by_key.get(key, []), self._current_launch.runtime_arg_metas
+                        self._argument_slots_and_paths_for_ndarrays_in_containers_by_key.get(key, []),
+                        self._current_launch.runtime_arg_metas,
                     )
                     pruning.fold_arg_paths()
                     # Keep this map empty without nested dataclass inputs, avoiding per-key lookups at launch.
@@ -729,11 +737,13 @@ class Kernel(FuncBase):
                     ]
                 runtime._current_kernel_compile_context = None
 
-            self._maybe_persist_l1_and_set_l2_key(key, py_args)
+            self._maybe_persist_pruning_info_and_build_disk_spec_sig(key, py_args)
 
-    def _maybe_persist_l1_and_set_l2_key(self, key: "CompiledKernelKeyType", py_args: tuple[Any, ...]) -> None:
-        """Thin delegate to ``src_hasher.persist_l1_and_set_l2_key``; see that function's docstring for behaviour."""
-        new_fast_checksum, generated = src_hasher.persist_l1_and_set_l2_key(
+    def _maybe_persist_pruning_info_and_build_disk_spec_sig(
+        self, key: "CompiledKernelKeyType", py_args: tuple[Any, ...]
+    ) -> None:
+        """Persist pruning information and update this launch's disk specialization signature."""
+        new_disk_spec_sig, generated = src_hasher.persist_pruning_info_and_build_disk_spec_sig(
             l1_key=self._current_launch.l1_key,
             kernel_source_info=getattr(self, "_kernel_source_info_cached", None),
             used_py_dataclass_parameters=self._used_py_dataclass_parameters_by_key_enforcing.get(key),
@@ -743,13 +753,13 @@ class Kernel(FuncBase):
             ]
             or None,
             pruning_paths_from_l1=self._current_launch.pruning_paths_from_l1,
-            fast_checksum=self._current_launch.fast_checksum,
+            disk_spec_sig=self._current_launch.disk_spec_sig,
             py_args=py_args,
             arg_metas=self._current_launch.runtime_arg_metas,
             outer_dataclass_schemas_in_data_oriented_args=self._current_launch.outer_dataclass_schemas_in_data_oriented_args,
         )
         # Assigned even when ``generated`` is False: that is also how a re-keyed L2 entry comes back.
-        self._current_launch.fast_checksum = new_fast_checksum
+        self._current_launch.disk_spec_sig = new_disk_spec_sig
         if generated:
             self.src_keyed_cache_observations.cache_key_generated = True
 
@@ -769,7 +779,7 @@ class Kernel(FuncBase):
         callbacks: list[Callable[[], None]] = []
         launch_ctx = t_kernel.make_launch_context()
         # Special treatment for primitive types is unecessary and detrimental. See
-        # 'KernelSpecializationMapper.build_kernel_mem_spec_sig' for details.
+        # 'KernelSpecializationMapper.build_mem_spec_sig' for details.
         args_hash: "ArgsHash" = (id(t_kernel), *[id(arg) for arg in args])
         if not self._launch_context_buffer_cache.populate_launch_ctx_from_cache(args_hash, launch_ctx):
             launch_ctx_buffer: dict[KernelBatchedArgType, list[tuple]] = defaultdict(list)
@@ -840,9 +850,11 @@ class Kernel(FuncBase):
                     i_out += num_args
                     is_launch_ctx_cacheable &= cacheable
 
-            struct_nd_info = self._struct_ndarray_launch_info_by_key.get(key)
+            struct_nd_info = self._argument_slots_and_paths_for_ndarrays_in_containers_by_key.get(key)
             if struct_nd_info:
-                self._set_struct_ndarray_args(struct_nd_info, args, launch_ctx_buffer, is_launch_ctx_cacheable)
+                self._set_args_for_ndarrays_in_containers(
+                    struct_nd_info, args, launch_ctx_buffer, is_launch_ctx_cacheable
+                )
 
             kernel_args_count_by_type = defaultdict(int)
             kernel_args_count_by_type.update(
@@ -880,10 +892,10 @@ class Kernel(FuncBase):
                 compiled_kernel_data = compile_result.compiled_kernel_data
                 if compile_result.cache_hit:
                     self.fe_ll_cache_observations.cache_hit = True
-                if self._current_launch.fast_checksum:
+                if self._current_launch.disk_spec_sig:
                     src_hasher.store(
                         compile_result.cache_key,
-                        self._current_launch.fast_checksum,
+                        self._current_launch.disk_spec_sig,
                         self.visited_functions,
                         self._used_py_dataclass_parameters_by_key_enforcing[key],
                         graph_do_while_levels=[  # type: ignore[reportCallIssue]
@@ -969,7 +981,7 @@ class Kernel(FuncBase):
         return obj
 
     @staticmethod
-    def _set_struct_ndarray_args(
+    def _set_args_for_ndarrays_in_containers(
         launch_info: list,
         args: tuple,
         launch_ctx_buffer: dict,
@@ -994,7 +1006,7 @@ class Kernel(FuncBase):
 
     def ensure_compiled(self, *py_args: tuple[Any, ...]) -> tuple[Callable, int, AutodiffMode]:
         try:
-            instance_id, arg_mem_spec_sigs = self._mapper.build_kernel_mem_spec_sig(py_args, kernel=self)
+            instance_id, arg_mem_spec_sigs = self._mapper.build_mem_spec_sig(py_args, kernel=self)
         except Exception as e:
             raise type(e)(f"exception while trying to ensure compiled {self.func}:\n{e}") from e
         key = (self.func, instance_id, self.autodiff_mode)

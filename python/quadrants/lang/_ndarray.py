@@ -63,7 +63,7 @@ class Ndarray:
 
     # PERF-CRITICAL: This class attribute lets hotpath code access ``arg._qd_layout`` directly instead of ``getattr(arg,
     # "_qd_layout", None)``. Direct attribute access is measurably faster on the per-kernel-arg path in
-    # _kernel_specialization_mapper_hotpath._build_argument_mem_spec_sig. Instance-level _qd_layout (set during
+    # _kernel_specialization_mapper_hotpath._build_arg_mem_spec_sig. Instance-level _qd_layout (set during
     # layout-tagged allocation) shadows this default.
     _qd_layout: tuple[int, ...] | None = None
 
@@ -106,7 +106,7 @@ class Ndarray:
 
         Mirrors the field-backend behaviour: ``to_dlpack()`` on a field allocated via ``qd.tensor(...,
         backend=qd.Backend.FIELD, layout=...)`` (translated to ``order=...``) likewise returns a canonical view via
-        permuted strides — see the C++ ``field_to_dlpack`` SNode-walk path.
+        permuted strides - see the C++ ``field_to_dlpack`` SNode-walk path.
         """
         if impl.current_cfg().arch == _arch_metal:
             impl.get_runtime().sync()

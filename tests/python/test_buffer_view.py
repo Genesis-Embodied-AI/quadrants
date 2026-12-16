@@ -20,7 +20,7 @@ N = 32
 
 
 # ---------------------------------------------------------------------------
-# Group A — Slice syntax (host-level)
+# Group A - Slice syntax (host-level)
 # ---------------------------------------------------------------------------
 
 
@@ -209,7 +209,7 @@ def test_host_view_int_index_error():
 
 
 # ---------------------------------------------------------------------------
-# Group B — Kernel functional tests
+# Group B - Kernel functional tests
 # ---------------------------------------------------------------------------
 
 
@@ -440,7 +440,7 @@ def test_wrong_type_error():
 
 
 # ---------------------------------------------------------------------------
-# Group C — Debug mode: auto-error + complete callstack
+# Group C - Debug mode: auto-error + complete callstack
 # ---------------------------------------------------------------------------
 
 
@@ -453,7 +453,7 @@ def test_debug_oob_upper():
     @qd.kernel
     def k(v: BufferView[qd.f32]):
         for i in range(1):
-            v[v.size + i] = 1.0  # v.size + 0 == size → OOB
+            v[v.size + i] = 1.0  # v.size + 0 == size -> OOB
 
     with pytest.raises(QuadrantsAssertionError, match=r"BufferView Out Of Range"):
         k(data[:16])
@@ -468,7 +468,7 @@ def test_debug_oob_lower():
     @qd.kernel
     def k(v: BufferView[qd.f32], bad_idx: qd.i32):
         for i in range(1):
-            v[bad_idx + i] = 1.0  # bad_idx = -1 → OOB (< 0)
+            v[bad_idx + i] = 1.0  # bad_idx = -1 -> OOB (< 0)
 
     with pytest.raises(QuadrantsAssertionError, match=r"BufferView Out Of Range"):
         k(data[:16], -1)  # pass -1 as qd.i32 to avoid constant-negative-index restriction
@@ -565,7 +565,7 @@ def test_debug_no_false_positive():
     @qd.kernel
     def k(v: BufferView[qd.f32]):
         for i in range(1):
-            v[v.size - 1 + i] = 1.0  # last valid index — should succeed
+            v[v.size - 1 + i] = 1.0  # last valid index - should succeed
 
     k(data[:16])  # must complete without exception
 

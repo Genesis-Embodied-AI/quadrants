@@ -139,7 +139,7 @@ def test_axes_3d_arbitrary_permutation_canonical_targets():
 
 @test_utils.test()
 def test_axes_with_tuple_bounds_preserves_offsets():
-    """``axes=`` doesn't disturb (begin, end) tuples — each canonical axis keeps its own bounds."""
+    """``axes=`` doesn't disturb (begin, end) tuples - each canonical axis keeps its own bounds."""
     M, N = 16, 16
     x = qd.field(qd.i32, shape=(M, N))
 
@@ -174,7 +174,7 @@ def test_axes_full_coverage_via_atomic_count():
 @test_utils.test()
 def test_axes_flat_index_matches_decomposition():
     """The flat thread index reconstructed from the canonical loop variables under the requested
-    ``axes`` permutation matches what a sequential range-loop would assign — i.e. the AST decomposition
+    ``axes`` permutation matches what a sequential range-loop would assign - i.e. the AST decomposition
     is the inverse of the canonical-from-physical mapping.
     """
     M, N = 4, 6

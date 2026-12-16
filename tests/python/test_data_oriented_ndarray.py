@@ -1,11 +1,11 @@
 """Tests for ``@qd.data_oriented`` classes whose members are raw ``qd.ndarray`` (not ``qd.field``, not ``qd.Tensor``
 wrappers).
 
-The user-guide doc ``docs/source/user_guide/compound_types.md`` claims this pattern is not supported ("can contain
-ndarray? no" for ``@qd.data_oriented``). But the in-tree error message in ``python/quadrants/lang/impl.py`` lists
-``@qd.data_oriented / frozen-dataclass template`` as a *supported* route, and ``_predeclare_struct_ndarrays`` in
-``python/quadrants/lang/ast/ast_transformers/function_def_transformer.py`` explicitly walks both
-``dataclasses.is_dataclass(val)`` and ``hasattr(val, "__dict__")`` containers, the latter being the data_oriented case.
+The user-guide doc `docs/source/user_guide/compound_types.md` claims this pattern is not supported ("can contain
+ndarray? no" for `@qd.data_oriented`). But the in-tree error message in `python/quadrants/lang/impl.py` lists
+`@qd.data_oriented / frozen-dataclass template` as a *supported* route, and `_declare_args_for_ndarrays_in_containers`
+in `python/quadrants/lang/ast/ast_transformers/function_def_transformer.py` explicitly walks both
+`dataclasses.is_dataclass(val)` and `hasattr(val, "__dict__")` containers, the latter being the data_oriented case.
 
 This file pins what actually works, and documents the gaps.
 """
@@ -702,7 +702,7 @@ def test_data_oriented_field_only_no_speckey_change():
     run(state)
     np.testing.assert_array_equal(f.to_numpy(), np.arange(1, N + 1))
 
-    # Run a second time on the same instance — should reuse the same compiled kernel.
+    # Run a second time on the same instance - should reuse the same compiled kernel.
     run(state)
 
 

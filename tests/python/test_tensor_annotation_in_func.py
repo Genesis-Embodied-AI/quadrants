@@ -216,7 +216,7 @@ def test_tensor_func_param_2d_with_layout(backend):
 
 
 # ---------------------------------------------------------------------------
-# 8. Struct with qd.Tensor vector-compound field — exercises populate_global_vars_from_dataclass +
+# 8. Struct with qd.Tensor vector-compound field - exercises populate_global_vars_from_dataclass +
 #    element_shape propagation
 # ---------------------------------------------------------------------------
 
@@ -262,15 +262,15 @@ def test_tensor_struct_vector_field_roundtrip(backend):
 
 # ---------------------------------------------------------------------------
 # 9. Frozen dataclass with qd.Tensor field, kernel arg is struct TYPE (not qd.Template) - exercises
-#    _predeclare_struct_ndarrays + ndarray_to_any_array resolution in impl.subscript (Option C path)
+#    _declare_args_for_ndarrays_in_containers + ndarray_to_any_array resolution in impl.subscript (Option C path)
 # ---------------------------------------------------------------------------
 
 
 @test_utils.test(arch=qd.cpu)
 def test_tensor_struct_field_typed_kernel_arg_ndarray():
-    """A frozen dataclass with a qd.Tensor-annotated field passed to a kernel as ``state: State`` (typed arg, not
-    qd.Template). This exercises the _predeclare_struct_ndarrays mechanism that registers bare Ndarray fields in
-    ndarray_to_any_array so impl.subscript can resolve them."""
+    """A frozen dataclass with a qd.Tensor-annotated field passed to a kernel as `state: State` (typed arg, not
+    qd.Template). This exercises the _declare_args_for_ndarrays_in_containers mechanism that registers bare Ndarray
+    fields in ndarray_to_any_array so impl.subscript can resolve them."""
     N = 6
 
     @dataclasses.dataclass(frozen=True)
@@ -343,7 +343,7 @@ def test_tensor_struct_multiple_fields_typed_kernel_arg():
 
 
 # ---------------------------------------------------------------------------
-# 11–15. Frozen dataclass with MIXED qd.Tensor + qd.types.ndarray() fields.
+# 11-15. Frozen dataclass with MIXED qd.Tensor + qd.types.ndarray() fields.
 #
 # This is the Genesis ConstraintState pattern: a frozen dataclass has some fields annotated as qd.types.ndarray() and
 # others as qd.Tensor. The struct is passed to @qd.func via its dataclass type annotation (NOT via qd.Template).
@@ -408,7 +408,7 @@ def test_mixed_tensor_and_ndarray_frozen_dataclass_kernel():
 
 @test_utils.test(arch=qd.cpu)
 def test_mixed_many_tensor_and_ndarray_fields():
-    """Frozen dataclass with multiple qd.Tensor and multiple qd.types.ndarray() fields interleaved — mirrors Genesis
+    """Frozen dataclass with multiple qd.Tensor and multiple qd.types.ndarray() fields interleaved - mirrors Genesis
     ConstraintState which has ~6 Tensor fields among ~30 ndarray fields."""
     N = 4
 

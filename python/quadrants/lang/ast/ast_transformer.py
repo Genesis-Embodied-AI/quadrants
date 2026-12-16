@@ -315,7 +315,7 @@ class ASTTransformer(Builder):
 
         - Python ``list`` / ``tuple``, including indices passed through a ``@qd.func``.
         - ``Matrix`` (Python class) indices supplied from Python scope.
-        - ``Expr`` with tensor shape ``(N,)`` — produced by ``matrix.make_matrix(loop_indices, ...)`` in
+        - ``Expr`` with tensor shape ``(N,)`` - produced by ``matrix.make_matrix(loop_indices, ...)`` in
           :func:`build_struct_for` / :func:`build_grouped_ndrange_for`, which is what real kernels see for
           ``for I in qd.grouped(...)``.
         """
@@ -353,7 +353,7 @@ class ASTTransformer(Builder):
         # Both backends use the same attribute name (``_qd_layout``) and the same storage contract: the underlying
         # buffer is allocated at the permuted physical shape (``[shape[a] for a in layout]``) with natural axis order,
         # and the rewrite here translates each user-supplied canonical index tuple ``(i0, ..., i_{N-1})`` into
-        # ``(i_{layout[0]}, ..., i_{layout[N-1]})`` — the physical index tuple that the flat rank-N SNode / Ndarray
+        # ``(i_{layout[0]}, ..., i_{layout[N-1]})`` - the physical index tuple that the flat rank-N SNode / Ndarray
         # expects.
         #
         # Two indexing forms must be permuted:
@@ -707,8 +707,9 @@ class ASTTransformer(Builder):
 
     @staticmethod
     def _promote_ndarray_if_declared(ctx: FuncCompilePassContext, value: Any) -> Any:
-        """If *value* is a bare ``Ndarray`` that was pre-declared as a kernel arg (in ``_predeclare_struct_ndarrays``),
-        return the ``AnyArray`` proxy from the cache. Otherwise return *value* unchanged.
+        """If *value* is a bare `Ndarray` that was pre-declared as a kernel arg (in
+        `_declare_args_for_ndarrays_in_containers`), return the `AnyArray` proxy from the cache. Otherwise return
+        *value* unchanged.
 
         Also records the source ndarray id in ``pruning.used_struct_ndarray_ids`` on the non-enforcing first pass, so
         that the enforcing pass can skip ndarrays the kernel never accesses. An already-promoted ``AnyArray`` (tagged

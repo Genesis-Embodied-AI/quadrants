@@ -354,7 +354,7 @@ def test_src_keyed_cache_self_arg_checked(tmp_path: pathlib.Path) -> None:
     my_do = MyDataOriented()
 
     # weirdly, if I don't use the name to get the arch, then on Mac github CI, the value of
-    # arch can change during the below execcution 🤔
+    # arch can change during the below execcution
     # TODO: figure out why this is happening, and/or remove arch from python config object (replace
     # with arch_name and arch_idx for example)
     arch = getattr(qd, qd.lang.impl.current_cfg().arch.name)
@@ -569,10 +569,10 @@ def test_src_keyed_cache_needs_grad_distinguishes_args_hash(tmp_path: pathlib.Pa
 
 
 @test_utils.test()
-def test_src_keyed_cache_hit_predeclare_struct_ndarrays_pruned(tmp_path: pathlib.Path) -> None:
-    """Pin ``_predeclare_struct_ndarrays`` on the fastcache-hit path, where pass 0 is skipped and the ``id(nd)``-keyed
-    used-ndarray set is therefore empty: registration has to be gated on the cached flat-name set instead, so that the
-    same ndarray set is registered as by the compile that produced the artifact.
+def test_src_keyed_cache_hit_declare_args_for_ndarrays_in_containers_pruned(tmp_path: pathlib.Path) -> None:
+    """Pin `_declare_args_for_ndarrays_in_containers` on the fastcache-hit path, where pass 0 is skipped and the
+    `id(nd)`-keyed used-ndarray set is therefore empty: registration has to be gated on the cached flat-name set
+    instead, so that the same ndarray set is registered as by the compile that produced the artifact.
 
     Registering every reachable ndarray instead scrambles the arg-slot bindings, and the write lands in ``state.a``
     (first in insertion order) rather than ``state.b``. Both the cold and hot paths run here via ``qd.reset()``.
