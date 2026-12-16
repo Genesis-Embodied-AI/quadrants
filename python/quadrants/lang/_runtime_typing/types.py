@@ -1,4 +1,4 @@
-"""Types shared by runtime dataclass processing."""
+"""Types shared by runtime dataclass and tuple processing."""
 
 import dataclasses
 from types import SimpleNamespace

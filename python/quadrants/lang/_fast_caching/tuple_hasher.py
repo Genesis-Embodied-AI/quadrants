@@ -13,7 +13,7 @@ from quadrants.lang._runtime_typing.dataclass_in_data_oriented import (
 from quadrants.lang._runtime_typing.dataclass_schemas import (
     cached_infer_dataclass_schema,
 )
-from quadrants.lang._runtime_typing.qd_tuple_schemas import TupleSchema
+from quadrants.lang._runtime_typing.qd_tuple_schemas import QdTupleSchema
 from quadrants.lang.kernel_arguments import ArgMetadata
 from quadrants.lang.util import get_member_at_path, is_data_oriented
 from quadrants.types.annotations import Template
@@ -22,7 +22,7 @@ from quadrants.types.ndarray_type import NdarrayType
 from .args_hasher import _FailFastcache, build_argument_disk_spec_sig
 
 
-class _DiskTupleSchema(TupleSchema):
+class _DiskQdTupleSchema(QdTupleSchema):
     """Keep the tuple traversal and alias numbering, replacing process-local key components."""
 
     _spec_sig_target = SpecSigTarget.DISK
@@ -96,7 +96,7 @@ def build_tuple_disk_spec_sig(
 ) -> str | _FailFastcache:
     """Hash tuple captures with the same constant/runtime distinction as their memory signature."""
     try:
-        return repr(_DiskTupleSchema(value, name, index_and_path, pruning_paths, parent_path).key)
+        return repr(_DiskQdTupleSchema(value, name, index_and_path, pruning_paths, parent_path).key)
 
     except (UncacheableFinalValueError, OSError):
         # Fields and handlers without readable source retain the normal compilation path.

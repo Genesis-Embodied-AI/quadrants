@@ -13,6 +13,7 @@ from quadrants._tensor_wrapper import Tensor as _TensorWrapper
 from quadrants.lang._container_aliases import get_container_alias_key
 from quadrants.lang._kernel_types import SpecSigTarget
 from quadrants.lang._qd_tuple import Tuple
+from quadrants.lang._runtime_typing.qd_tuple_schemas import QdTupleSchema
 from quadrants.types import primitive_types
 from quadrants.types.annotations import Template
 from quadrants.types.ndarray_type import NdarrayType
@@ -23,7 +24,10 @@ from .._final.final_dataclass_fields import final_field_names
 from .._name_utils import ArgumentPath, create_argument_path
 from .._ndarray import Ndarray, ScalarNdarray
 from .._quadrants_callable import BoundQuadrantsCallable, QuadrantsCallable
-from .._runtime_typing.types import DeferredMemberType, RuntimeDataclassSchema
+from .._runtime_typing.types import (
+    DeferredMemberType,
+    RuntimeDataclassSchema,
+)
 from ..field import ScalarField
 from ..kernel_arguments import ArgMetadata
 from ..matrix import MatrixField, MatrixNdarray, VectorNdarray
@@ -333,7 +337,7 @@ def build_argument_disk_spec_sig(
         _tensor_wrapper._any_tensor_constructed and type(obj) in _TENSOR_WRAPPER_TYPES
     ):  # pyright: ignore[reportOptionalMemberAccess]
         obj = obj._unwrap()  # pyright: ignore[reportAttributeAccessIssue]
-    if arg_meta is not None and hasattr(arg_meta.annotation, "_qd_tuple_schema"):
+    if arg_meta is not None and isinstance(arg_meta.annotation, QdTupleSchema):
         # pylint: disable=import-outside-toplevel
         from .tuple_hasher import build_tuple_disk_spec_sig
 
