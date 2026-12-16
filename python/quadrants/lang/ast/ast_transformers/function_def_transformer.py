@@ -14,7 +14,12 @@ from quadrants.lang.ast.ast_transformer_utils import (
     FuncCompilePassContext,
 )
 from quadrants.lang.ast.ast_transformers import graph_api
-from quadrants.lang.ast.ast_transformers.argument_binder import ArgumentBinder
+from quadrants.lang.ast.ast_transformers.argument_binder import (
+    bind_dataclass,
+    bind_func_arg,
+    bind_kernel_arg,
+    declare_args_for_ndarrays_in_containers,
+)
 from quadrants.lang.ast.ast_transformers.checkpoint_transformer import (
     CheckpointTransformer,
 )
@@ -45,7 +50,7 @@ class FunctionDefTransformer:
 
         for i in range(len(args.args)):
             runtime_arg_meta = runtime_arg_metas[i]
-            ArgumentBinder.bind_kernel_arg(
+            bind_kernel_arg(
                 ctx,
                 runtime_arg_meta.name,
                 runtime_arg_meta.annotation,
@@ -70,11 +75,11 @@ class FunctionDefTransformer:
                 # Discovery also visits unused dataclasses, so skip binding here and reject only if accessed.
                 continue
             schema, _ = schema_entry
-            ArgumentBinder.bind_dataclass(ctx, argument_path, schema, None, dataclass_instance)
+            bind_dataclass(ctx, argument_path, schema, None, dataclass_instance)
             ctx.kernel_compile_context.current_pass.launch_infos_for_root_dataclasses_in_data_oriented.append(
                 (arg_idx, path, argument_path, schema)
             )
-        ArgumentBinder.declare_args_for_ndarrays_in_containers(ctx)
+        declare_args_for_ndarrays_in_containers(ctx)
         compiling_callable.finalize_params()
         # remove original args
         node.args.args = []
@@ -88,7 +93,7 @@ class FunctionDefTransformer:
         assert ctx.py_args is not None
         for py_arg_i, py_arg in enumerate(ctx.py_args):
             runtime_arg_meta = ctx.runtime_arg_metas[py_arg_i]
-            ArgumentBinder.bind_func_arg(ctx, runtime_arg_meta.name, runtime_arg_meta.annotation, py_arg)
+            bind_func_arg(ctx, runtime_arg_meta.name, runtime_arg_meta.annotation, py_arg)
 
     @staticmethod
     def build_FunctionDef(
