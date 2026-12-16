@@ -39,7 +39,7 @@ def test_tuple_identity_cache_and_lifetime(monkeypatch: pytest.MonkeyPatch) -> N
         pytest.fail("A stable tuple was rediscovered")
 
     with monkeypatch.context() as patch:
-        patch.setattr(qd_tuple_schemas, "create_tuple_annotation", reject_discovery)
+        patch.setattr(qd_tuple_schemas, "cached_infer_qd_tuple_schema", reject_discovery)
         from quadrants.lang._runtime_typing import argument_types
 
         patch.setattr(argument_types, "infer_kernel_runtime_arg_metas", reject_discovery)

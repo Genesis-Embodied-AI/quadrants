@@ -8,7 +8,7 @@ from quadrants.lang.kernel_arguments import ArgMetadata
 from quadrants.lang.util import is_dataclass_instance
 
 from .dataclass_schemas import cached_infer_dataclass_schema, is_dataclass_annotation
-from .qd_tuple_schemas import create_tuple_annotation
+from .qd_tuple_schemas import cached_infer_qd_tuple_schema
 from .types import FinalValueMemorySpecializationSignatureCache
 
 
@@ -22,7 +22,7 @@ def infer_kernel_runtime_arg_metas(
     for arg_meta, py_obj in zip(arg_metas, py_objs):
         if isinstance(py_obj, Tuple):
             arg_meta = ArgMetadata(
-                create_tuple_annotation(py_obj, arg_meta.name),
+                cached_infer_qd_tuple_schema(py_obj, arg_meta.name),
                 arg_meta.name,
                 arg_meta.default,
                 optional=arg_meta.optional,

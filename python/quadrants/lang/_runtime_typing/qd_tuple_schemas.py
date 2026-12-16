@@ -129,7 +129,7 @@ _schemas: WeakIdentityCache[QdTupleSchema] = WeakIdentityCache()
 _reset_registered = False
 
 
-def create_tuple_annotation(value: Tuple, name: str) -> QdTupleSchema:
+def cached_infer_qd_tuple_schema(value: Tuple, name: str) -> QdTupleSchema:
     global _reset_registered
     if not _reset_registered:
         impl.on_reset(_schemas.clear)
