@@ -420,7 +420,7 @@ def _test_sym_eig_trivial(n, dt, A_np, expected_eigvals):
 @pytest.mark.parametrize("alpha", [0.0, 1.0, -2.5])
 @test_utils.test(require=qd.extension.data64, arch=qd.gpu, default_fp=qd.f64, fast_math=False)
 def test_sym_eig_alpha_identity_f64(n, alpha):
-    """``alpha*I`` has all eigenvalues equal to ``alpha``. Covers the all-equal / fully-degenerate case that the random /
+    """``alpha*I`` has all eigenvalues equal to ``alpha``. Covers the all-equal / degenerate case that the random /
     repeated factories don't hit (``alpha=0`` also covers the zero-matrix case)."""
     A_np = (alpha * np.eye(n)).astype(np.float64)
     expected = np.full(n, alpha, dtype=np.float64)
