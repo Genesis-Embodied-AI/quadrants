@@ -23,6 +23,7 @@ from quadrants.lang import (
     matrix,
 )
 from quadrants.lang import ops as qd_ops
+from quadrants.lang._container_members import walk_containers
 from quadrants.lang._final.final_dataclass_fields import (
     final_field_names,
     is_final_annotation,
@@ -253,18 +254,15 @@ def bind_dataclass(
         bindings[member_key] = MemberBinding(argument_path, field.type, value)
 
 
-def register_data_oriented_paths_in_qd_tuples(ctx: FuncCompilePassContext) -> None:
+def register_data_oriented_arg_paths(ctx: FuncCompilePassContext) -> None:
+    """Record data-oriented argument paths before local aliases are created while compiling the kernel body."""
     if ctx.data_oriented_arg_path_by_id is None:
         return
 
-    for arg_idx, meta in enumerate(ctx.runtime_arg_metas):
-        if not isinstance(meta.annotation, QdTupleSchema):
-            continue
-
-        # Tuple loops and unpacking create local names without an attribute-access expression.
-        for path in meta.annotation.data_oriented_paths:
-            data_oriented_obj = get_member_at_path(ctx.py_args[arg_idx], path)
-            ctx.data_oriented_arg_path_by_id[id(data_oriented_obj)] = (data_oriented_obj, (meta.name, *path))
+    for py_arg, arg_meta in zip(ctx.py_args, ctx.runtime_arg_metas):
+        for argument_path, container in walk_containers(py_arg, (arg_meta.name,)):
+            if is_data_oriented(container):
+                ctx.data_oriented_arg_path_by_id[id(container)] = (container, argument_path)
 
 
 def bind_nested_dataclasses(ctx: FuncCompilePassContext) -> None:
