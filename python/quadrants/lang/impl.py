@@ -97,8 +97,9 @@ def expr_init(rhs):
     """Prepare a value for local variable initialization during kernel compilation.
 
     Create compiler-side local variables for scalars and expressions, and recursively initialize elements of Python
-    lists, tuples, and dictionaries. Matrices and structs are rebuilt with local values. Objects handled by reference,
-    such as data-oriented objects and array views, are returned unchanged. None creates an uninitialized local variable.
+    lists, tuples, and dictionaries. Matrices and structs are copied, initializing their elements as kernel-local
+    variables. Objects handled by reference, such as data-oriented objects and array views, are returned unchanged.
+    None creates an uninitialized local variable.
     """
     compiling_callable = get_runtime().compiling_callable
     if rhs is None:
