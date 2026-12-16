@@ -216,11 +216,11 @@ def test_frobenius_inner_rectangular_f64(rows, cols):
 
 
 def _test_matmul_chain(rows_a, cols_a, cols_b, cols_c, dt):
-    """3-way matmul chain: ``(rows_a × cols_a) · (cols_a × cols_b) · (cols_b × cols_c) → (rows_a × cols_c)``.
+    """3-way matmul chain: `(rows_a × cols_a) · (cols_a × cols_b) · (cols_b × cols_c) → (rows_a × cols_c)`.
 
-    Verifies that ``Matrix.__matmul__`` compiles and is numerically correct at the requested size. Quadrants
+    Verifies that `Matrix.__matmul__` compiles and is numerically correct at the requested size. Quadrants
     imposes no enforced size cap on matmul, but the unrolled `static(range)` triple loop produces
-    ``rows_a * cols_a * cols_b + rows_a * cols_b * cols_c`` FMAs per kernel call, so this test catches compile-time
+    `rows_a * cols_a * cols_b + rows_a * cols_b * cols_c` FMAs per kernel call, so this test catches compile-time
     blow-up or back-end miscompiles at large sizes. The largest parametrize value is the chain qipc actually uses;
     smaller values are cheap sanity checks that the same code path still works.
     """

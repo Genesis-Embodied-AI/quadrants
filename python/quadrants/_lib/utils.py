@@ -98,10 +98,10 @@ def is_ci():
 
 
 def _package_root_from_core(core):
-    """Return the installed ``quadrants`` package dir given the compiled core module.
+    """Return the installed `quadrants` package dir given the compiled core module.
 
-    ``core.__file__`` is ``.../quadrants/_lib/core/quadrants_python.<ext>``; three parent dirs up is the package root.
-    Falls back to this file's location if the extension has no ``__file__`` (should not happen for a normal build).
+    `core.__file__` is `.../quadrants/_lib/core/quadrants_python.<ext>`; three parent dirs up is the package root.
+    Falls back to this file's location if the extension has no `__file__` (should not happen for a normal build).
     """
     origin = getattr(core, "__file__", None)
     if origin:

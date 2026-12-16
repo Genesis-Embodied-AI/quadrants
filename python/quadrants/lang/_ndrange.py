@@ -52,11 +52,11 @@ class _Ndrange:
 
         n = len(args)
 
-        # Validate and normalize ``axes``. Stored as ``self.axes`` (``None`` for the identity
+        # Validate and normalize `axes`. Stored as `self.axes` (`None` for the identity
         # permutation, else the user-supplied tuple) for introspection / tests, and as
-        # ``self._physical_to_canonical`` (a Python list of int of length ``n``) for the AST
+        # `self._physical_to_canonical` (a Python list of int of length `n`) for the AST
         # builder to use when remapping per-physical-level decomposed indices to canonical loop
-        # targets. The identity case is kept as ``None`` so the AST-builder fast-path matches
+        # targets. The identity case is kept as `None` so the AST-builder fast-path matches
         # the pre-axes codegen byte-for-byte.
         if axes is None:
             self.axes = None
@@ -70,8 +70,8 @@ class _Ndrange:
                 )
             # Type-check each entry before sorting / permutation checks, so mixed-type or
             # non-integer entries surface a Quadrants error instead of Python's raw
-            # ``TypeError`` from ``sorted``. ``bool`` is rejected explicitly even though it is
-            # an ``int`` subclass — accepting ``True`` / ``False`` as axis indices would be a
+            # `TypeError` from `sorted`. `bool` is rejected explicitly even though it is
+            # an `int` subclass — accepting `True` / `False` as axis indices would be a
             # foot-gun.
             for e in axes_t:
                 if isinstance(e, bool) or not isinstance(e, (int, np.integer)):
@@ -146,14 +146,14 @@ def ndrange(*args, axes=None) -> Iterable:
         entries: (int, tuple): Must be either an integer, or a tuple/list of two integers.
         axes (tuple of int, optional): Permutation of canonical axes describing the iteration
             nesting order, outermost (slowest-varying) first. For an N-argument ndrange, must be
-            a permutation of ``range(N)``. ``None`` (default) and the identity permutation are
+            a permutation of `range(N)`. `None` (default) and the identity permutation are
             equivalent and reproduce the default order in which the **last argument is the
             innermost / fastest-varying axis**. The yielded loop variables stay bound to
-            canonical axes 0, 1, ..., N-1 regardless of ``axes`` — only the visit order changes.
-            ``axes=`` is independent of the loop body; it controls iteration order whether the
+            canonical axes 0, 1, ..., N-1 regardless of `axes` — only the visit order changes.
+            `axes=` is independent of the loop body; it controls iteration order whether the
             body touches a field, ndarray, tensor, vector/matrix variant, or no tensor at all.
             The motivating use case is aligning iteration with a non-default physical memory
-            layout (e.g. ``qd.tensor(..., layout=...)`` or ``qd.field(..., order=...)``): using
+            layout (e.g. `qd.tensor(..., layout=...)` or `qd.field(..., order=...)`): using
             the matching permutation makes adjacent flat threads step through physically
             adjacent memory.
 
@@ -220,7 +220,7 @@ def ndrange(*args, axes=None) -> Iterable:
             >>>     for row, col, channel in qd.ndrange(image_height, image_width, channels):
             >>>         image[row, col, channel] = ...
 
-        Aligning iteration order with a non-default tensor layout via ``axes=``:
+        Aligning iteration order with a non-default tensor layout via `axes=`:
 
             >>> A = qd.tensor(qd.f32, shape=(M, N), layout=(1, 0))    # axis 1 outer, axis 0 inner
             >>> @qd.kernel

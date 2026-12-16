@@ -69,13 +69,13 @@ _CACHE_VALUE_SCHEMA_VERSION = "cachevalue-v19-tuple-argument-paths"
 
 
 def _intenum_member_qualname(value: Any) -> str | None:
-    """Return ``"module.ClassQualName.MEMBER"`` for an ``IntEnum`` member, else ``None``.
+    """Return `"module.ClassQualName.MEMBER"` for an `IntEnum` member, else `None`.
 
-    Stored alongside ``checkpoint_user_labels_by_cp_id`` so that ``_resolve_intenum_member`` can rebuild the original
-    enum member on fast-cache restore -- pydantic coerces ``IntEnum`` to plain ``int`` at ``CacheValue`` construction
-    time (it sees ``list[int | None]``), which would otherwise silently break the documented contract that
-    ``qd.checkpoint(Stage.X, ...)`` round-trips ``Stage.X`` rather than the raw int through ``status.checkpoint``.
-    Returns ``None`` for plain ints, ``None`` labels, anonymous enums (no ``__module__``), and other unsupported shapes
+    Stored alongside `checkpoint_user_labels_by_cp_id` so that `_resolve_intenum_member` can rebuild the original
+    enum member on fast-cache restore -- pydantic coerces `IntEnum` to plain `int` at `CacheValue` construction
+    time (it sees `list[int | None]`), which would otherwise silently break the documented contract that
+    `qd.checkpoint(Stage.X, ...)` round-trips `Stage.X` rather than the raw int through `status.checkpoint`.
+    Returns `None` for plain ints, `None` labels, anonymous enums (no `__module__`), and other unsupported shapes
     -- the loader falls back to the raw int in those cases.
     """
     if not isinstance(value, IntEnum):
@@ -90,13 +90,13 @@ def _intenum_member_qualname(value: Any) -> str | None:
 
 
 def _resolve_intenum_member(qualname: str | None, fallback: int | None) -> int | IntEnum | None:
-    """Inverse of ``_intenum_member_qualname``: look up the enum member by ``"module.ClassQualName.MEMBER"``.
+    """Inverse of `_intenum_member_qualname`: look up the enum member by `"module.ClassQualName.MEMBER"`.
 
-    Returns the resolved ``IntEnum`` member if every step (module import, attribute walk) succeeds AND the member's int
-    value matches ``fallback`` (the raw int from ``checkpoint_user_labels_by_cp_id`` we already persisted). Mismatch or
+    Returns the resolved `IntEnum` member if every step (module import, attribute walk) succeeds AND the member's int
+    value matches `fallback` (the raw int from `checkpoint_user_labels_by_cp_id` we already persisted). Mismatch or
     any failure -- module renamed since the cache was written, enum class refactored, member removed, etc. -- falls back
-    to ``fallback`` so the user still gets a usable (if enum-identity-less) label rather than a hard crash. ``None``
-    qualname / ``None`` fallback short-circuit to ``fallback`` for the plain-int label case.
+    to `fallback` so the user still gets a usable (if enum-identity-less) label rather than a hard crash. `None`
+    qualname / `None` fallback short-circuit to `fallback` for the plain-int label case.
     """
     if qualname is None or fallback is None:
         return fallback
@@ -104,8 +104,8 @@ def _resolve_intenum_member(qualname: str | None, fallback: int | None) -> int |
         # qualname is "module.path.Class[.Nested].MEMBER"; the MEMBER tail is always one segment, so rsplit once. The
         # remaining cls_path mixes dotted module path + dotted class qualname; we try progressively shorter module
         # prefixes until one imports, then resolve the rest as attribute chain. This handles top-level enums
-        # (``mymod.Stage.LOAD``), enums nested in classes (``mymod.Outer.Inner.MEMBER``), and enums in subpackages
-        # (``a.b.Stage.LOAD``) without needing the user to declare which prefix is the module.
+        # (`mymod.Stage.LOAD`), enums nested in classes (`mymod.Outer.Inner.MEMBER`), and enums in subpackages
+        # (`a.b.Stage.LOAD`) without needing the user to declare which prefix is the module.
         cls_path, _, member_name = qualname.rpartition(".")
         if not cls_path or not member_name:
             return fallback
@@ -169,7 +169,7 @@ def build_pruned_args_disk_spec_sig(
     pruning_paths: set[ArgumentPath] | None,
     outer_dataclass_schemas_in_data_oriented_args: args_hasher.OuterDataclassSchemasInDataOrientedArgs = (),
 ) -> str | None:
-    """Compute the args hash narrowed by ``pruning_paths`` (or wide if ``pruning_paths is None``), or ``None`` if an
+    """Compute the args hash narrowed by `pruning_paths` (or wide if `pruning_paths is None`), or `None` if an
     unsupported type forces fastcache off for this call.
     """
     args_disk_spec_sig = args_hasher.build_arguments_disk_spec_sig(
@@ -216,7 +216,7 @@ def store_pruning_info(
     used_py_dataclass_parameters: set[ArgumentPath],
     graph_do_while_levels: list[tuple[str, int, int]] | None = None,
 ) -> None:
-    """Persist the L1 entry, or re-persist it with a grown union. See ``L1CacheValue`` for what's stored / why."""
+    """Persist the L1 entry, or re-persist it with a grown union. See `L1CacheValue` for what's stored / why."""
     if not source_config_key:
         return
     cache = PythonSideCache()
@@ -244,19 +244,19 @@ def persist_l1_and_set_l2_key(
 ) -> tuple[str | None, bool]:
     """After a successful materialize, persist L1 (if missing or incomplete) and derive the L2 key.
 
-      1. L1 missing (``pruning_paths_from_l1 is None``): store the freshly-computed pruning info so the next call from a
+      1. L1 missing (`pruning_paths_from_l1 is None`): store the freshly-computed pruning info so the next call from a
          new process can skip the args-walk warm-up.
 
       2. L1 present but not listing every path this specialization reads: grow it to the union, and drop the L2 key
          phase 2 derived from the smaller set - that key ignores paths this artifact depends on.
 
-      3. No ``fast_checksum`` at that point (L1 missing, dropped by 2., or phase 2 saw a FIELD-related
-         ``FastcacheSkip``): derive the L2 key from the path set L1 now holds.
+      3. No `fast_checksum` at that point (L1 missing, dropped by 2., or phase 2 saw a FIELD-related
+         `FastcacheSkip`): derive the L2 key from the path set L1 now holds.
 
     Returns `(new_fast_checksum, generated)`, where `generated` means the kernel had no L2 key on entry and now has
-    one (it drives the caller's cache-observations counter). Case 2. re-keys with ``generated`` False, so the caller
+    one (it drives the caller's cache-observations counter). Case 2. re-keys with `generated` False, so the caller
     must assign `new_fast_checksum` either way. `(None, False)` means fastcache is inactive for this kernel
-    (``l1_key`` falsy / source info missing / used-params not recorded).
+    (`l1_key` falsy / source info missing / used-params not recorded).
     """
     if not l1_key:
         return None, False
@@ -323,7 +323,7 @@ def load_pruning_info(
 class CacheValue(BaseModel):
     """Persisted L2 entry - frontend cache key for the compiled artifact + source-validation metadata.
 
-    ``used_py_dataclass_parameters`` duplicates what L1 stores, for compatibility with on-disk caches; L1's copy is the
+    `used_py_dataclass_parameters` duplicates what L1 stores, for compatibility with on-disk caches; L1's copy is the
     one that narrows the args hash on warm calls.
     """
 
@@ -331,9 +331,9 @@ class CacheValue(BaseModel):
     hashed_function_source_infos: list[HashedFunctionSourceInfo]
     used_py_dataclass_parameters: set[ArgumentPath]
     # Nested graph_do_while level table as (cond_arg_name, parent_id, cond_cpp_arg_id) triples, indexed by level id.
-    # None / empty for kernels without graph_do_while. ``cond_cpp_arg_id`` is the flat C++ arg-id resolved at AST-build
-    # time by ``ASTTransformer._resolve_ndarray_kernel_arg_id`` and is required by the launch path to support
-    # `@qd.data_oriented` member conditions (`qd.graph_do_while(self.counter)`) -- name-matching against ``arg_metas``
+    # None / empty for kernels without graph_do_while. `cond_cpp_arg_id` is the flat C++ arg-id resolved at AST-build
+    # time by `ASTTransformer._resolve_ndarray_kernel_arg_id` and is required by the launch path to support
+    # `@qd.data_oriented` member conditions (`qd.graph_do_while(self.counter)`) -- name-matching against `arg_metas`
     # only resolves top-level parameters.
     graph_do_while_levels: list[tuple[str, int, int]] | None = None
     # AST-build-time-resolved checkpoint metadata, indexed by internal cp_id. Empty for kernels without any `with
@@ -344,12 +344,12 @@ class CacheValue(BaseModel):
     checkpoint_yield_on_args: list[str | None] = []
     checkpoint_yield_on_cpp_arg_ids: list[int] = []
     checkpoint_user_labels_by_cp_id: list[int | None] = []
-    # Parallel to ``checkpoint_user_labels_by_cp_id``: each entry is the dotted ``module.ClassQualName.MEMBER`` of the
-    # original ``IntEnum`` member the user passed as ``cp_id``, or ``None`` if the user passed a plain int (or for
+    # Parallel to `checkpoint_user_labels_by_cp_id`: each entry is the dotted `module.ClassQualName.MEMBER` of the
+    # original `IntEnum` member the user passed as `cp_id`, or `None` if the user passed a plain int (or for
     # implicit auto-wrap checkpoints). On fast-cache restore the loader runs each entry through
-    # ``_resolve_intenum_member`` to rebuild the IntEnum, preserving the documented contract that
-    # ``qd.checkpoint(Stage.X, ...)`` round-trips ``Stage.X`` (not the underlying int) through ``status.checkpoint`` and
-    # ``kernel.resume(from_checkpoint=...)`` -- pydantic coerces IntEnum to int at ``CacheValue`` construction time so
+    # `_resolve_intenum_member` to rebuild the IntEnum, preserving the documented contract that
+    # `qd.checkpoint(Stage.X, ...)` round-trips `Stage.X` (not the underlying int) through `status.checkpoint` and
+    # `kernel.resume(from_checkpoint=...)` -- pydantic coerces IntEnum to int at `CacheValue` construction time so
     # the parallel qualname column is what carries the enum identity.
     checkpoint_user_label_enum_qualnames: list[str | None] = []
 
@@ -377,8 +377,8 @@ def store(
     - the python side cache contains information we will use to verify that our cache key is valid
         - ie the list of function source infos
 
-    ``checkpoint_user_label_enum_qualnames`` is derived here rather than passed in, because the labels still hold their
-    original ``IntEnum`` instances at this point - ``CacheValue.__init__`` coerces them to plain ints.
+    `checkpoint_user_label_enum_qualnames` is derived here rather than passed in, because the labels still hold their
+    original `IntEnum` instances at this point - `CacheValue.__init__` coerces them to plain ints.
     """
     if not fast_cache_key:
         return

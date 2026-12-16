@@ -122,17 +122,17 @@ class ASTTransformer(Builder):
         if isinstance(node, (ast.stmt, ast.expr)) and isinstance(node.ptr, Expr):
             node.ptr.dbg_info = _qd_core.DebugInfo(ctx.memoized_get_formatted_location_with_source_context(node))
             node.ptr.ptr.set_dbg_info(node.ptr.dbg_info)
-        # ``qd.static`` is intentionally NOT a purity escape hatch: a captured module global is still flagged inside
+        # `qd.static` is intentionally NOT a purity escape hatch: a captured module global is still flagged inside
         # a static scope, since its value never enters the fastcache key regardless of static wrapping.
         if ctx.is_pure and node.violates_pure:
-            # ``str`` is included alongside the numeric/``Field`` types: a captured string only affects a kernel through
-            # compile-time ``qd.static`` branches, and its value never enters the fastcache key, so it is cache-unsafe
+            # `str` is included alongside the numeric/`Field` types: a captured string only affects a kernel through
+            # compile-time `qd.static` branches, and its value never enters the fastcache key, so it is cache-unsafe
             # in exactly the same way as a captured int/float.
             if isinstance(node.ptr, (float, int, str, Field)):
                 if not _is_quadrants_internal_file(ctx.file):
                     message = f"[PURE.VIOLATION] WARNING: Accessing global variable {node.id} {type(node.ptr)} {node.violates_pure_reason}"
-                    # Transition period: violations inside a ``qd.static`` scope only warn instead of raising, giving
-                    # downstream code time to migrate such constants to kernel params. ``UPPERCASE`` names also warn.
+                    # Transition period: violations inside a `qd.static` scope only warn instead of raising, giving
+                    # downstream code time to migrate such constants to kernel params. `UPPERCASE` names also warn.
                     if node.id.upper() == node.id or ctx.is_in_static_scope():
                         warnings.warn(message)
                     else:
@@ -309,15 +309,15 @@ class ASTTransformer(Builder):
     @staticmethod
     def _unpack_layout_vector_index(ast_builder: _qd_core.ASTBuilder | None, index: _LayoutIndex) -> list[_LayoutIndex]:
         """Unpack Python lists, tuples, single-column Matrix indices, and rank-1 Expr indices for per-axis layout
-        permutation. Otherwise return ``[index]`` unchanged.
+        permutation. Otherwise return `[index]` unchanged.
 
         Handles the following forms a single subscript can take inside a kernel:
 
-        - Python ``list`` / ``tuple``, including indices passed through a ``@qd.func``.
-        - ``Matrix`` (Python class) indices supplied from Python scope.
-        - ``Expr`` with tensor shape ``(N,)`` — produced by ``matrix.make_matrix(loop_indices, ...)`` in
+        - Python `list` / `tuple`, including indices passed through a `@qd.func`.
+        - `Matrix` (Python class) indices supplied from Python scope.
+        - `Expr` with tensor shape `(N,)` — produced by `matrix.make_matrix(loop_indices, ...)` in
           :func:`build_struct_for` / :func:`build_grouped_ndrange_for`, which is what real kernels see for
-          ``for I in qd.grouped(...)``.
+          `for I in qd.grouped(...)`.
         """
         if isinstance(index, (list, tuple)):
             return list(index)
@@ -333,8 +333,8 @@ class ASTTransformer(Builder):
     def build_Subscript(ctx: FuncCompilePassContext, node: ast.Subscript):
         build_stmt(ctx, node.value)
         build_stmt(ctx, node.slice)
-        # Unpacked-vector group subscript: rewrite ``obj.{group}[k]`` to a direct reference to the synthetic scalar
-        # field ``_{group}{k}`` when ``k`` is a python-int. The resolution lives entirely at AST-build time so the
+        # Unpacked-vector group subscript: rewrite `obj.{group}[k]` to a direct reference to the synthetic scalar
+        # field `_{group}{k}` when `k` is a python-int. The resolution lives entirely at AST-build time so the
         # runtime IR/PTX is byte-identical to the named-field form. Runtime indices are not supported here -- the user
         # must spell the cascade explicitly.
         if isinstance(node.value.ptr, _UnpackedVectorRef):
@@ -346,20 +346,20 @@ class ASTTransformer(Builder):
             return node.ptr
         if not ASTTransformer.is_tuple(node.slice):
             node.slice.ptr = [node.slice.ptr]
-        # Tensors layout: a layout-tagged Ndarray or Field with a non-identity ``_qd_layout`` has its canonical indices
-        # permuted into physical-storage order before forwarding. ``None`` and identity layouts are handled
+        # Tensors layout: a layout-tagged Ndarray or Field with a non-identity `_qd_layout` has its canonical indices
+        # permuted into physical-storage order before forwarding. `None` and identity layouts are handled
         # transparently (no rewrite => byte-identical IR for legacy code).
         #
-        # Both backends use the same attribute name (``_qd_layout``) and the same storage contract: the underlying
-        # buffer is allocated at the permuted physical shape (``[shape[a] for a in layout]``) with natural axis order,
-        # and the rewrite here translates each user-supplied canonical index tuple ``(i0, ..., i_{N-1})`` into
-        # ``(i_{layout[0]}, ..., i_{layout[N-1]})`` — the physical index tuple that the flat rank-N SNode / Ndarray
+        # Both backends use the same attribute name (`_qd_layout`) and the same storage contract: the underlying
+        # buffer is allocated at the permuted physical shape (`[shape[a] for a in layout]`) with natural axis order,
+        # and the rewrite here translates each user-supplied canonical index tuple `(i0, ..., i_{N-1})` into
+        # `(i_{layout[0]}, ..., i_{layout[N-1]})` — the physical index tuple that the flat rank-N SNode / Ndarray
         # expects.
         #
         # Two indexing forms must be permuted:
-        # 1. Multi-arg subscript ``x[i, j, ...]``: ``node.slice.ptr`` is already a list of N scalars; permute by axis.
-        # 2. Single-sequence subscript ``x[I]`` where I is a list, tuple, or vector coming from ``qd.grouped(...)``:
-        #    unpack into N scalars first, then permute. Without this, ``x[I]`` writes at canonical indices into the
+        # 1. Multi-arg subscript `x[i, j, ...]`: `node.slice.ptr` is already a list of N scalars; permute by axis.
+        # 2. Single-sequence subscript `x[I]` where I is a list, tuple, or vector coming from `qd.grouped(...)`:
+        #    unpack into N scalars first, then permute. Without this, `x[I]` writes at canonical indices into the
         #    permuted physical buffer, potentially going out of bounds.
         layout = getattr(node.value.ptr, "_qd_layout", None)
         if layout is not None:
@@ -707,18 +707,18 @@ class ASTTransformer(Builder):
 
     @staticmethod
     def _promote_ndarray_if_declared(ctx: FuncCompilePassContext, value: Any) -> Any:
-        """If *value* is a bare ``Ndarray`` that was pre-declared as a kernel arg (in ``_predeclare_struct_ndarrays``),
-        return the ``AnyArray`` proxy from the cache. Otherwise return *value* unchanged.
+        """If *value* is a bare `Ndarray` that was pre-declared as a kernel arg (in `_predeclare_struct_ndarrays`),
+        return the `AnyArray` proxy from the cache. Otherwise return *value* unchanged.
 
-        Also records the source ndarray id in ``pruning.used_struct_ndarray_ids`` on the non-enforcing first pass, so
-        that the enforcing pass can skip ndarrays the kernel never accesses. An already-promoted ``AnyArray`` (tagged
-        with ``_qd_source_ndarray_id``) counts too: that is how accesses inside an inlined ``@qd.func`` body arrive.
+        Also records the source ndarray id in `pruning.used_struct_ndarray_ids` on the non-enforcing first pass, so
+        that the enforcing pass can skip ndarrays the kernel never accesses. An already-promoted `AnyArray` (tagged
+        with `_qd_source_ndarray_id`) counts too: that is how accesses inside an inlined `@qd.func` body arrive.
         """
         from quadrants.lang._ndarray import Ndarray  # pylint: disable=C0415
 
         pruning = ctx.kernel_compile_context.pruning
-        # Same gate as ``build_Name``'s mark_used: the callee body's own accesses are what count, not the synthetic
-        # per-leaf expansion of a ``@qd.func`` call's arguments.
+        # Same gate as `build_Name`'s mark_used: the callee body's own accesses are what count, not the synthetic
+        # per-leaf expansion of a `@qd.func` call's arguments.
         should_mark = not pruning.enforcing and not ctx.expanding_dataclass_call_parameters
         if isinstance(value, Ndarray):
             cache = ctx.kernel_compile_context.current_pass.ndarray_to_any_array
@@ -837,11 +837,11 @@ class ASTTransformer(Builder):
                 node.ptr = node.ptr._unwrap()
             node.ptr = ASTTransformer._promote_ndarray_if_declared(ctx, node.ptr)
         else:
-            # Unpacked-vector group access on a ``@qd.dataclass`` Struct expression. Returns a transient
-            # ``_UnpackedVectorRef`` that ``build_Subscript`` (or its assignment-LHS sibling) resolves to a direct field
-            # reference. The lookup is by-name on ``_qd_unpacked_groups``, which ``StructType.__call__`` attaches to
-            # every Struct instance whose type declared at least one vector field with ``unpacked=True``. Tested in
-            # ``test_unpacked.py``.
+            # Unpacked-vector group access on a `@qd.dataclass` Struct expression. Returns a transient
+            # `_UnpackedVectorRef` that `build_Subscript` (or its assignment-LHS sibling) resolves to a direct field
+            # reference. The lookup is by-name on `_qd_unpacked_groups`, which `StructType.__call__` attaches to
+            # every Struct instance whose type declared at least one vector field with `unpacked=True`. Tested in
+            # `test_unpacked.py`.
             groups = getattr(node.value.ptr, "_qd_unpacked_groups", None)
             if groups and node.attr in groups:
                 count, dtype, naming_fn = groups[node.attr]
@@ -860,11 +860,11 @@ class ASTTransformer(Builder):
                 node.ptr,
                 ctx.kernel_compile_context.current_pass.discovered_outer_dataclass_parent_id_attribute_name_pair_set,
             )
-            # ``qd.Tensor`` wrappers reached via attribute access on a ``@qd.data_oriented`` struct field at AST-build
-            # time. The IR layer downstream (``build_Subscript`` -> ``impl.subscript``) only knows about ``Ndarray`` /
-            # ``Field`` / ``Expr``; the wrapper is host-side. Unwrap here so ``state.a[i, j]`` inside a kernel body
-            # resolves to the bare impl. Top-level wrapper args (``def k(x: qd.Tensor)``) are unwrapped earlier in
-            # ``Kernel.__call__``; this handles the in-struct case.
+            # `qd.Tensor` wrappers reached via attribute access on a `@qd.data_oriented` struct field at AST-build
+            # time. The IR layer downstream (`build_Subscript` -> `impl.subscript`) only knows about `Ndarray` /
+            # `Field` / `Expr`; the wrapper is host-side. Unwrap here so `state.a[i, j]` inside a kernel body
+            # resolves to the bare impl. Top-level wrapper args (`def k(x: qd.Tensor)`) are unwrapped earlier in
+            # `Kernel.__call__`; this handles the in-struct case.
             from quadrants._tensor_wrapper import (  # pylint: disable=C0415
                 Tensor as _TensorClass,
             )
@@ -875,9 +875,9 @@ class ASTTransformer(Builder):
             node.violates_pure = node.value.violates_pure
             if node.violates_pure:
                 node.violates_pure_reason = node.value.violates_pure_reason
-            # ``qd.static`` is intentionally NOT a purity escape hatch (see ``build_Name``).
+            # `qd.static` is intentionally NOT a purity escape hatch (see `build_Name`).
             if ctx.is_pure and node.violates_pure:
-                # ``str`` included for the same reason as in ``build_Name``: a captured string is cache-unsafe.
+                # `str` included for the same reason as in `build_Name`: a captured string is cache-unsafe.
                 if isinstance(node.ptr, (int, float, str, Field)):
                     violation = True
                     if violation and isinstance(node.ptr, enum.Enum):
@@ -888,7 +888,7 @@ class ASTTransformer(Builder):
                         violation = False
                     if violation:
                         message = f"[PURE.VIOLATION] WARNING: Accessing global var {node.attr} from outside function scope within pure kernel {node.value.violates_pure_reason}"
-                        # Transition period (see ``build_Name``): ``qd.static`` scope downgrades this to a warning.
+                        # Transition period (see `build_Name`): `qd.static` scope downgrades this to a warning.
                         if node.attr.upper() == node.attr or ctx.is_in_static_scope():
                             warnings.warn(message)
                         else:
@@ -1234,9 +1234,9 @@ class ASTTransformer(Builder):
                     "Please check if the number of arguments of qd.ndrange() is equal to "
                     "the number of the loop variables."
                 )
-            # ``physical_to_canonical[p]`` is the canonical (user-visible) axis index that receives
-            # the decomposed index for physical nesting level ``p``. For the identity / ``axes=None``
-            # case this is ``[0, 1, ..., n-1]`` and the emitted IR matches the pre-``axes=`` codegen
+            # `physical_to_canonical[p]` is the canonical (user-visible) axis index that receives
+            # the decomposed index for physical nesting level `p`. For the identity / `axes=None`
+            # case this is `[0, 1, ..., n-1]` and the emitted IR matches the pre-`axes=` codegen
             # byte-for-byte.
             physical_to_canonical = ndrange_var._physical_to_canonical
             n_levels = len(ndrange_var.dimensions)
@@ -1288,9 +1288,9 @@ class ASTTransformer(Builder):
 
             ctx.create_variable(target, target_var)
             I = impl.expr_init(ndrange_loop_var)
-            # See ``build_ndrange_for`` above for the ``axes=`` semantics. The grouped target_var
-            # is a vector indexed by canonical axis, so element ``physical_to_canonical[p]`` (not ``p``)
-            # receives the decomposition of physical level ``p``.
+            # See `build_ndrange_for` above for the `axes=` semantics. The grouped target_var
+            # is a vector indexed by canonical axis, so element `physical_to_canonical[p]` (not `p`)
+            # receives the decomposition of physical level `p`.
             physical_to_canonical = ndrange_var._physical_to_canonical
             n_levels = len(ndrange_var.dimensions)
             for p in range(n_levels):
@@ -1329,9 +1329,9 @@ class ASTTransformer(Builder):
                 expr_group = expr.make_expr_group(loop_indices)
                 impl.begin_frontend_struct_for(ctx.ast_builder, expr_group, loop_var)
                 # Layout-tagged tensors (both ndarray and field): the runtime delivers *physical* loop indices (one
-                # per axis of the underlying buffer), but the user-visible ``I`` must be canonical so that ``x[I]``
+                # per axis of the underlying buffer), but the user-visible `I` must be canonical so that `x[I]`
                 # round-trips correctly through the canonical->physical AST rewrite in :func:`build_Subscript`.
-                # Reorder the indices so position ``m`` carries the canonical-axis-``m`` value.
+                # Reorder the indices so position `m` carries the canonical-axis-`m` value.
                 layout = getattr(loop_var, "_qd_layout", None)
                 if layout is not None and len(layout) == len(loop_indices):
                     invperm = [0] * len(layout)
@@ -1346,7 +1346,7 @@ class ASTTransformer(Builder):
             else:
                 loop_var = node.iter.ptr
                 # Layout-tagged tensors (both ndarray and field): the runtime fills the loop-target slots with
-                # *physical* indices but the user spelled them with canonical names (``for i, j in x`` where ``i``
+                # *physical* indices but the user spelled them with canonical names (`for i, j in x` where `i`
                 # is canonical axis 0). Allocate hidden physical slots and rebind each user name to the physical slot
                 # whose runtime value is the canonical-axis value the user expects.
                 layout = getattr(loop_var, "_qd_layout", None)
@@ -1510,13 +1510,13 @@ class ASTTransformer(Builder):
 
     @staticmethod
     def _is_graph_do_while_call(node: ast.expr) -> ast.expr | None:
-        """If *node* is ``qd.graph.do_while(arg)`` (or the deprecated ``qd.graph_do_while(arg)``) return the arg AST
+        """If *node* is `qd.graph.do_while(arg)` (or the deprecated `qd.graph_do_while(arg)`) return the arg AST
         node, else None.
 
-        ``arg`` may be an ``ast.Name`` (a bare kernel parameter, e.g. ``counter``) or an ``ast.Attribute`` chain (a
-        ``@qd.data_oriented`` member ndarray such as ``self.counter`` or a ``@dataclasses.dataclass`` parameter member
-        such as ``params.counter``). The actual resolution to a kernel ndarray argument happens in ``build_While`` via
-        ``_resolve_ndarray_kernel_arg_id``.
+        `arg` may be an `ast.Name` (a bare kernel parameter, e.g. `counter`) or an `ast.Attribute` chain (a
+        `@qd.data_oriented` member ndarray such as `self.counter` or a `@dataclasses.dataclass` parameter member
+        such as `params.counter`). The actual resolution to a kernel ndarray argument happens in `build_While` via
+        `_resolve_ndarray_kernel_arg_id`.
         """
         if not isinstance(node, ast.Call):
             return None
@@ -1533,10 +1533,10 @@ class ASTTransformer(Builder):
         node: ast.expr,
         usage: str,
     ) -> tuple[str, int]:
-        """Thin forwarding wrapper around ``ndarray_arg_resolver.resolve_ndarray_kernel_arg_id``; the actual logic lives
-        in module ``ast_transformers/ndarray_arg_resolver.py`` to keep this file from growing per-feature (same pattern
-        as ``_is_checkpoint_call`` / ``CheckpointTransformer``). Returns ``(label, flat_cpp_arg_id)`` or raises
-        ``QuadrantsSyntaxError``."""
+        """Thin forwarding wrapper around `ndarray_arg_resolver.resolve_ndarray_kernel_arg_id`; the actual logic lives
+        in module `ast_transformers/ndarray_arg_resolver.py` to keep this file from growing per-feature (same pattern
+        as `_is_checkpoint_call` / `CheckpointTransformer`). Returns `(label, flat_cpp_arg_id)` or raises
+        `QuadrantsSyntaxError`."""
         # pylint: disable-next=C0415,import-outside-toplevel
         from quadrants.lang.ast.ast_transformers.ndarray_arg_resolver import (
             resolve_ndarray_kernel_arg_id,
@@ -1546,9 +1546,9 @@ class ASTTransformer(Builder):
 
     @staticmethod
     def _is_checkpoint_call(node: ast.expr, global_vars: dict):
-        """Thin forwarding wrapper around ``CheckpointTransformer.is_checkpoint_call``; the actual logic lives in module
-        ``ast_transformers/checkpoint_transformer.py`` to keep this file from growing per-feature. Returns a
-        ``CheckpointCallInfo`` or ``None``."""
+        """Thin forwarding wrapper around `CheckpointTransformer.is_checkpoint_call`; the actual logic lives in module
+        `ast_transformers/checkpoint_transformer.py` to keep this file from growing per-feature. Returns a
+        `CheckpointCallInfo` or `None`."""
         return CheckpointTransformer.is_checkpoint_call(node, global_vars)
 
     @staticmethod
@@ -1574,8 +1574,8 @@ class ASTTransformer(Builder):
                 )
             # Resolve the condition ndarray (bare parameter or @qd.data_oriented member) to its flat C++ arg-id at AST-
             # build time -- the same id the runtime needs -- so the launch path forwards it directly with no per-launch
-            # name matching. ``cond_arg_name`` keeps the readable label (e.g. "counter" or "self.counter") for
-            # introspection and for the legacy ``graph_do_while_arg`` alias surfaced on Kernel.
+            # name matching. `cond_arg_name` keeps the readable label (e.g. "counter" or "self.counter") for
+            # introspection and for the legacy `graph_do_while_arg` alias surfaced on Kernel.
             cond_label, cond_cpp_arg_id = ASTTransformer._resolve_ndarray_kernel_arg_id(
                 ctx, kernel, graph_do_while_node, "qd.graph.do_while(...)"
             )
@@ -1830,8 +1830,8 @@ class ASTTransformer(Builder):
         node: ast.With,
         info,
     ) -> None:
-        """Thin forwarding wrapper around ``CheckpointTransformer.build_checkpoint_with``; the actual logic lives in
-        ``ast_transformers/checkpoint_transformer.py``."""
+        """Thin forwarding wrapper around `CheckpointTransformer.build_checkpoint_with`; the actual logic lives in
+        `ast_transformers/checkpoint_transformer.py`."""
         return CheckpointTransformer.build_checkpoint_with(ctx, node, info, build_stmts)
 
     @staticmethod

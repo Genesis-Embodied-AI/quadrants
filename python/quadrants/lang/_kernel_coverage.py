@@ -106,7 +106,7 @@ def get_field() -> "ScalarField | None":
 def rewrite_ast(tree: ast.Module, filepath: str, start_lineno: int) -> ast.Module:
     """Rewrite a kernel/func AST to insert coverage probes.
 
-    Each executable statement at a new source line gets a probe: ``_qd_cov[<probe_id>] = 1``.
+    Each executable statement at a new source line gets a probe: `_qd_cov[<probe_id>] = 1`.
     Probes inside if/else bodies only fire when that branch is taken, giving true runtime branch coverage.
     """
     global _probe_counter
@@ -128,7 +128,7 @@ def _detect_arc_mode() -> bool:
     """Detect whether pytest-cov is running in branch (arc) mode.
 
     Checks _QD_KCOV_ARC env var first (set by the pytest plugin), then falls back to reading .coverage. Defaults to
-    False (line mode) when nothing is known, since ``pytest --cov`` without ``--cov-branch`` is the more common
+    False (line mode) when nothing is known, since `pytest --cov` without `--cov-branch` is the more common
     invocation.
     """
     arc_env = os.environ.get("_QD_KCOV_ARC")

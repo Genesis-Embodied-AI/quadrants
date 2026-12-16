@@ -1,11 +1,11 @@
-"""Tests for ``@qd.data_oriented`` classes whose members are raw ``qd.ndarray`` (not ``qd.field``, not ``qd.Tensor``
+"""Tests for `@qd.data_oriented` classes whose members are raw `qd.ndarray` (not `qd.field`, not `qd.Tensor`
 wrappers).
 
-The user-guide doc ``docs/source/user_guide/compound_types.md`` claims this pattern is not supported ("can contain
-ndarray? no" for ``@qd.data_oriented``). But the in-tree error message in ``python/quadrants/lang/impl.py`` lists
-``@qd.data_oriented / frozen-dataclass template`` as a *supported* route, and ``_predeclare_struct_ndarrays`` in
-``python/quadrants/lang/ast/ast_transformers/function_def_transformer.py`` explicitly walks both
-``dataclasses.is_dataclass(val)`` and ``hasattr(val, "__dict__")`` containers, the latter being the data_oriented case.
+The user-guide doc `docs/source/user_guide/compound_types.md` claims this pattern is not supported ("can contain
+ndarray? no" for `@qd.data_oriented`). But the in-tree error message in `python/quadrants/lang/impl.py` lists
+`@qd.data_oriented / frozen-dataclass template` as a *supported* route, and `_predeclare_struct_ndarrays` in
+`python/quadrants/lang/ast/ast_transformers/function_def_transformer.py` explicitly walks both
+`dataclasses.is_dataclass(val)` and `hasattr(val, "__dict__")` containers, the latter being the data_oriented case.
 
 This file pins what actually works, and documents the gaps.
 """
@@ -194,7 +194,7 @@ def test_used_data_oriented_ndarray_cannot_be_reassigned(nested: bool, dtype: ob
 
 # ---------------------------------------------------------------------------
 # 8. Distinct instances of same class -> specialization signature behaviour. Documents that today each fresh instance
-#    triggers a recompile (because the specialization signature is ``weakref.ref(arg)`` identity). This is a perf
+#    triggers a recompile (because the specialization signature is `weakref.ref(arg)` identity). This is a perf
 #    concern, not a correctness one. We assert correctness here; the recompile count is documented as a perf note.
 # ---------------------------------------------------------------------------
 
@@ -254,17 +254,17 @@ def test_equal_data_oriented_instances_keep_distinct_array_types() -> None:
 
 
 # ---------------------------------------------------------------------------
-# 9. Fastcache cold then warm. Per the fastcache doc (``user_guide/fastcache.md`` line 129), ``@qd.data_oriented``
+# 9. Fastcache cold then warm. Per the fastcache doc (`user_guide/fastcache.md` line 129), `@qd.data_oriented`
 #    objects are supported in the cache key. We don't assert cross-process here (that requires a fresh interpreter); we
-#    assert that ``cache_stored`` becomes True on the first call and ``cache_key_generated`` is True (i.e. no
+#    assert that `cache_stored` becomes True on the first call and `cache_key_generated` is True (i.e. no
 #    PARAM_INVALID fallthrough due to the ndarray member).
 # ---------------------------------------------------------------------------
 
 
 # ---------------------------------------------------------------------------
-# 9b. Fastcache end-to-end with ``@qd.data_oriented`` holding ndarrays. Pattern adapted from
-#     ``test_cache.test_fastcache``: call ``qd_init_same_arch`` twice with the same cache directory to simulate two
-#     processes, monkeypatch ``launch_kernel`` to capture whether ``compiled_kernel_data`` was loaded from disk. On the
+# 9b. Fastcache end-to-end with `@qd.data_oriented` holding ndarrays. Pattern adapted from
+#     `test_cache.test_fastcache`: call `qd_init_same_arch` twice with the same cache directory to simulate two
+#     processes, monkeypatch `launch_kernel` to capture whether `compiled_kernel_data` was loaded from disk. On the
 #     second init the data_oriented + ndarray kernel should be served from the on-disk fastcache.
 # ---------------------------------------------------------------------------
 
@@ -277,9 +277,9 @@ def test_data_oriented_ndarray_fastcache_cross_init(tmp_path, monkeypatch):
     captured_compiled_kernel_data = []
 
     def launch_kernel(self, key, t_kernel, compiled_kernel_data, *args, qd_stream=None):
-        # Filter to the user kernel only; .to_numpy() launches an internal ``ndarray_to_ext_arr`` kernel that is not
+        # Filter to the user kernel only; .to_numpy() launches an internal `ndarray_to_ext_arr` kernel that is not
         # fastcache-eligible (is_pure=False) and would always make compiled_kernel_data=None, masking the actual
-        # fastcache behaviour of ``run``.
+        # fastcache behaviour of `run`.
         if self.func.__name__ == "run":
             captured_compiled_kernel_data.append(compiled_kernel_data)
         return launch_kernel_orig(self, key, t_kernel, compiled_kernel_data, *args, qd_stream=qd_stream)
@@ -310,7 +310,7 @@ def test_data_oriented_ndarray_fastcache_cross_init(tmp_path, monkeypatch):
 
 
 # ---------------------------------------------------------------------------
-# 9c. Same as 9b but with a *nested* ``@qd.data_oriented`` holding an ndarray. Pins that the fastcache args_hasher
+# 9c. Same as 9b but with a *nested* `@qd.data_oriented` holding an ndarray. Pins that the fastcache args_hasher
 #     recursion handles nested data_oriented containers correctly across processes.
 # ---------------------------------------------------------------------------
 
@@ -359,7 +359,7 @@ def test_data_oriented_nested_ndarray_fastcache_cross_init(tmp_path, monkeypatch
 
 # ---------------------------------------------------------------------------
 # 9d. Fastcache key is dtype-sensitive: same kernel source, different ndarray dtype in the data_oriented member -> two
-#     distinct disk cache entries. Pins the args_hasher's ``[nd-{dtype}-{ndim}{layout}]`` repr.
+#     distinct disk cache entries. Pins the args_hasher's `[nd-{dtype}-{ndim}{layout}]` repr.
 # ---------------------------------------------------------------------------
 
 
@@ -462,7 +462,7 @@ def test_data_oriented_ndarray_fastcache_eligible():
 
 # ---------------------------------------------------------------------------
 # 10. Pure validation: a @qd.pure @qd.kernel taking a data_oriented arg with an ndarray member should compile and run,
-#     mirroring the existing ``test_pure_validation_data_oriented_as_param`` test which only covers ``qd.field``.
+#     mirroring the existing `test_pure_validation_data_oriented_as_param` test which only covers `qd.field`.
 # ---------------------------------------------------------------------------
 
 
@@ -515,7 +515,7 @@ def test_dataclass_ndarray_sanity():
 
 
 # ---------------------------------------------------------------------------
-# 12. data_oriented holding a (frozen) dataclass that holds an ndarray. Exercises the ``else`` branch of ``_walk_obj``
+# 12. data_oriented holding a (frozen) dataclass that holds an ndarray. Exercises the `else` branch of `_walk_obj`
 #     recursing through a dataclass child.
 # ---------------------------------------------------------------------------
 
@@ -618,7 +618,7 @@ def test_data_oriented_two_kernels_same_instance():
 
 
 # ---------------------------------------------------------------------------
-# 17. data_oriented + ndarray + @qd.func sub-call. Pins that the AST-time attribute resolution in ``build_Attribute``
+# 17. data_oriented + ndarray + @qd.func sub-call. Pins that the AST-time attribute resolution in `build_Attribute`
 #     (which uses the predeclared AnyArray cache) works when the access happens inside a func, not just the top-level
 #     kernel.
 # ---------------------------------------------------------------------------
@@ -707,16 +707,16 @@ def test_data_oriented_field_only_no_speckey_change():
 
 
 # ---------------------------------------------------------------------------
-# 22. Robustness: object graphs with Pydantic-style metaclass ``__getattr__`` recursion (Genesis's ``RigidOptions`` /
-#     ``SimOptions`` inherit from ``pydantic.BaseModel``, whose metaclass recurses infinitely on a missing class
-#     attribute), and with back-references (``solver.scene.solver``). The walker must not blow the stack on either.
+# 22. Robustness: object graphs with Pydantic-style metaclass `__getattr__` recursion (Genesis's `RigidOptions` /
+#     `SimOptions` inherit from `pydantic.BaseModel`, whose metaclass recurses infinitely on a missing class
+#     attribute), and with back-references (`solver.scene.solver`). The walker must not blow the stack on either.
 # ---------------------------------------------------------------------------
 
 
 def test_is_data_oriented_safe_on_pydantic_like_metaclass():
-    """``is_data_oriented`` must not invoke ``__getattr__`` on the class (or metaclass), so it stays safe in the
-    presence of pathological metaclasses whose ``__getattr__`` blows the Python recursion limit on arbitrary
-    attribute lookups (e.g. Pydantic's ``ModelMetaclass`` when probed for a name not in its private-attrs cache).
+    """`is_data_oriented` must not invoke `__getattr__` on the class (or metaclass), so it stays safe in the
+    presence of pathological metaclasses whose `__getattr__` blows the Python recursion limit on arbitrary
+    attribute lookups (e.g. Pydantic's `ModelMetaclass` when probed for a name not in its private-attrs cache).
     """
 
     from quadrants.lang.util import is_data_oriented
@@ -733,7 +733,7 @@ def test_is_data_oriented_safe_on_pydantic_like_metaclass():
 
 @test_utils.test(arch=qd.cpu)
 def test_data_oriented_with_pydantic_like_child():
-    """A ``@qd.data_oriented`` class holding a child whose metaclass has the recursing ``__getattr__``
+    """A `@qd.data_oriented` class holding a child whose metaclass has the recursing `__getattr__`
     (Pydantic-style). Walker must classify the child as non-data-oriented and continue without blowing the stack.
     """
     N = 4
@@ -853,7 +853,7 @@ def test_data_oriented_polymorphic_attribute_set_across_instances():
 
 @test_utils.test(arch=qd.cpu)
 def test_data_oriented_with_cyclic_attr_graph():
-    """A ``@qd.data_oriented`` class whose attribute graph contains a cycle (``parent.child.parent is parent``).
+    """A `@qd.data_oriented` class whose attribute graph contains a cycle (`parent.child.parent is parent`).
     Walker must not re-enter the cycle."""
     N = 4
 
@@ -895,7 +895,7 @@ def test_data_oriented_with_cyclic_attr_graph():
 def test_data_oriented_kernel_unused_opaque_member_does_not_affect_cache(tmp_path, monkeypatch):
     """Rule 1: kernel-unused opaque members do not affect the fastcache key.
 
-    Two ``State`` instances differ only in an opaque ``uuid`` member that the kernel never reads. Both must hit the
+    Two `State` instances differ only in an opaque `uuid` member that the kernel never reads. Both must hit the
     same compiled artifact on the second process - proof that the args hasher's pruning narrow walk skips the opaque
     attribute (no qualname-fallback, no spurious miss)."""
     import uuid
@@ -967,7 +967,7 @@ def test_data_oriented_kernel_read_opaque_member_fails_fastcache(tmp_path, capfd
 
     @qd.kernel(fastcache=True)
     def run(s: qd.Template):
-        scale = s.cfg.scale  # makes ``__qd_s__qd_cfg`` and ``__qd_s__qd_cfg__qd_scale`` live
+        scale = s.cfg.scale  # makes `__qd_s__qd_cfg` and `__qd_s__qd_cfg__qd_scale` live
         for i in range(4):
             s.x[i] = i * scale
 
@@ -986,7 +986,7 @@ def test_data_oriented_kernel_read_opaque_member_fails_fastcache(tmp_path, capfd
 def test_data_oriented_kernel_read_primitive_distinguishes_cache_key(tmp_path, monkeypatch) -> None:
     """Rule 3 (data_oriented works) + pruning correctness: when the kernel reads a primitive member, its value is
     baked into the kernel and must drive a distinct cache entry per value. Two State instances differing only in
-    ``n`` (read by the kernel) cold-compile separately and both load from disk on the second process."""
+    `n` (read by the kernel) cold-compile separately and both load from disk on the second process."""
     from tests.helpers.runtime import qd_init_same_arch
 
     launch_kernel_orig = qd.lang.kernel_impl.Kernel.launch_kernel
@@ -1003,7 +1003,7 @@ def test_data_oriented_kernel_read_primitive_distinguishes_cache_key(tmp_path, m
     class State:
         def __init__(self, x, n):
             self.x = x
-            self.n = n  # primitive, baked into kernel via ``for i in range(s.n)``
+            self.n = n  # primitive, baked into kernel via `for i in range(s.n)`
 
     @qd.kernel(fastcache=True)
     def run(s: qd.Template):
@@ -1015,14 +1015,14 @@ def test_data_oriented_kernel_read_primitive_distinguishes_cache_key(tmp_path, m
     b = State(x=qd.ndarray(qd.i32, shape=(4,)), n=3)
     run(a)
     run(b)
-    assert captured[-2] is None and captured[-1] is None, "different ``n`` -> both cold-compile"
+    assert captured[-2] is None and captured[-1] is None, "different `n` -> both cold-compile"
 
     qd_init_same_arch(offline_cache_file_path=str(tmp_path), offline_cache=True)
     a = State(x=qd.ndarray(qd.i32, shape=(4,)), n=2)
     b = State(x=qd.ndarray(qd.i32, shape=(4,)), n=3)
     run(a)
     run(b)
-    assert captured[-2] is not None and captured[-1] is not None, "both ``n`` values should load distinct artifacts"
+    assert captured[-2] is not None and captured[-1] is not None, "both `n` values should load distinct artifacts"
     np.testing.assert_array_equal(a.x.to_numpy()[:2], np.array([2, 3], dtype=np.int32))
     np.testing.assert_array_equal(b.x.to_numpy()[:3], np.array([3, 4, 5], dtype=np.int32))
 
@@ -1030,7 +1030,7 @@ def test_data_oriented_kernel_read_primitive_distinguishes_cache_key(tmp_path, m
 @test_utils.test(arch=qd.cpu)
 def test_data_oriented_kernel_unread_primitive_does_not_affect_cache(tmp_path, monkeypatch) -> None:
     """Rule 1: kernel-unused primitive members do not affect the cache key. Mirror of the opaque case for
-    primitives. Two State instances differing only in ``unused_n`` must share the cache."""
+    primitives. Two State instances differing only in `unused_n` must share the cache."""
     from tests.helpers.runtime import qd_init_same_arch
 
     launch_kernel_orig = qd.lang.kernel_impl.Kernel.launch_kernel
@@ -1071,9 +1071,9 @@ def test_data_oriented_kernel_unread_primitive_does_not_affect_cache(tmp_path, m
 
 @test_utils.test(arch=qd.cpu)
 def test_data_oriented_qd_func_chain_propagation_distinguishes_cache_key(tmp_path, monkeypatch) -> None:
-    """Pruning chain propagation through ``@qd.func`` calls (``record_after_call`` extension): when the kernel calls
-    ``f(self.dofs)`` and ``f`` reads ``s.x``, the kernel's pruning set must include ``__qd_self__qd_dofs__qd_x`` so
-    that changes to the inner ndarray's dtype invalidate the cache. Two States differing in ``dofs.x``'s dtype must
+    """Pruning chain propagation through `@qd.func` calls (`record_after_call` extension): when the kernel calls
+    `f(self.dofs)` and `f` reads `s.x`, the kernel's pruning set must include `__qd_self__qd_dofs__qd_x` so
+    that changes to the inner ndarray's dtype invalidate the cache. Two States differing in `dofs.x`'s dtype must
     cold-compile separately."""
     from tests.helpers.runtime import qd_init_same_arch
 
@@ -1122,21 +1122,21 @@ def test_data_oriented_qd_func_chain_propagation_distinguishes_cache_key(tmp_pat
 
 @test_utils.test(arch=qd.cpu)
 def test_data_oriented_nested_primitive_via_qd_func_distinguishes_cache_key(tmp_path, monkeypatch) -> None:
-    """Pruning chain propagation through ``f(self.child)`` for *primitive* members of nested data_oriented containers.
+    """Pruning chain propagation through `f(self.child)` for *primitive* members of nested data_oriented containers.
 
-    Regression test for a bug where ``record_after_call`` skipped chain-path propagation whenever the caller-side arg
-    flattened to a ``__qd_*``-prefixed name (which Attribute chains always do - ``self.cfg`` ->
-    ``__qd_self__qd_cfg``). When that happened, primitive members read inside the callee (``cfg.n`` ->
-    ``__qd_cfg__qd_n`` in the callee's chain set) never made it into the kernel's pruning set, so the args-hasher
-    walked ``self.cfg`` as data_oriented and found no pruned children, yielding an identical hash for *any* value of
-    ``cfg.n``. Two configs that should produce different kernels (different ``range(s.cfg.n)`` trip counts baked into
+    Regression test for a bug where `record_after_call` skipped chain-path propagation whenever the caller-side arg
+    flattened to a `__qd_*`-prefixed name (which Attribute chains always do - `self.cfg` ->
+    `__qd_self__qd_cfg`). When that happened, primitive members read inside the callee (`cfg.n` ->
+    `__qd_cfg__qd_n` in the callee's chain set) never made it into the kernel's pruning set, so the args-hasher
+    walked `self.cfg` as data_oriented and found no pruned children, yielding an identical hash for *any* value of
+    `cfg.n`. Two configs that should produce different kernels (different `range(s.cfg.n)` trip counts baked into
     codegen) would then share a fastcache entry - leading to stale-kernel hits and silent miscompiles (e.g. Genesis'
-    ``test_ndarray_no_compile`` was failing with iter-N kernels reused for iter-N+1 scenes that have a different
-    ``RigidSimStaticConfig.para_level`` baked into their ``qd.static`` branches).
+    `test_ndarray_no_compile` was failing with iter-N kernels reused for iter-N+1 scenes that have a different
+    `RigidSimStaticConfig.para_level` baked into their `qd.static` branches).
 
-    The fix in ``_pruning.py`` gates propagation on the *root Name* of the chain (``self``, not the flat result), so
-    both ``f(self)`` and ``f(self.cfg)`` propagate, while already-flattened dataclass refs
-    (``Name('__qd_state__qd_x')``) are still skipped."""
+    The fix in `_pruning.py` gates propagation on the *root Name* of the chain (`self`, not the flat result), so
+    both `f(self)` and `f(self.cfg)` propagate, while already-flattened dataclass refs
+    (`Name('__qd_state__qd_x')`) are still skipped."""
     from tests.helpers.runtime import qd_init_same_arch
 
     launch_kernel_orig = qd.lang.kernel_impl.Kernel.launch_kernel
@@ -1152,7 +1152,7 @@ def test_data_oriented_nested_primitive_via_qd_func_distinguishes_cache_key(tmp_
     @qd.data_oriented
     class Cfg:
         def __init__(self, n):
-            self.n = n  # primitive read by ``write_x`` - drives codegen via ``range(c.n)``
+            self.n = n  # primitive read by `write_x` - drives codegen via `range(c.n)`
 
     @qd.data_oriented
     class State:

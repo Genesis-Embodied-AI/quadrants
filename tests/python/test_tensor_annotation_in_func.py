@@ -1,7 +1,7 @@
-"""Tests for ``qd.Tensor`` as an annotation in ``@qd.func`` parameters and struct fields.
+"""Tests for `qd.Tensor` as an annotation in `@qd.func` parameters and struct fields.
 
-``_transform_func_arg`` must dispatch ``Tensor`` annotations in ``@qd.func`` parameters and struct fields,
-matching the top-level ``@qd.kernel`` parameter support in ``_kernel_specialization_mapper_hotpath``.
+`_transform_func_arg` must dispatch `Tensor` annotations in `@qd.func` parameters and struct fields,
+matching the top-level `@qd.kernel` parameter support in `_kernel_specialization_mapper_hotpath`.
 """
 
 import dataclasses
@@ -268,7 +268,7 @@ def test_tensor_struct_vector_field_roundtrip(backend):
 
 @test_utils.test(arch=qd.cpu)
 def test_tensor_struct_field_typed_kernel_arg_ndarray():
-    """A frozen dataclass with a qd.Tensor-annotated field passed to a kernel as ``state: State`` (typed arg, not
+    """A frozen dataclass with a qd.Tensor-annotated field passed to a kernel as `state: State` (typed arg, not
     qd.Template). This exercises the _predeclare_struct_ndarrays mechanism that registers bare Ndarray fields in
     ndarray_to_any_array so impl.subscript can resolve them."""
     N = 6

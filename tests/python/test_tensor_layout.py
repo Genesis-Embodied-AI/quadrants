@@ -1,4 +1,4 @@
-"""Tests for ``layout=`` on the ``qd.tensor()`` factory."""
+"""Tests for `layout=` on the `qd.tensor()` factory."""
 
 import itertools
 
@@ -71,7 +71,7 @@ BACKEND_IDS = ["field", "ndarray"]
 @pytest.mark.parametrize("backend", BACKENDS, ids=BACKEND_IDS)
 @pytest.mark.parametrize("layout", list(itertools.permutations(range(3))))
 def test_layout_rank3_all_permutations(layout, backend):
-    """Every rank-3 permutation must allocate without error on both backends, and ``shape`` is canonical regardless of
+    """Every rank-3 permutation must allocate without error on both backends, and `shape` is canonical regardless of
     layout."""
     qd.init(arch=qd.x64)
     canonical = (2, 3, 4)
@@ -82,7 +82,7 @@ def test_layout_rank3_all_permutations(layout, backend):
 @pytest.mark.parametrize("backend", BACKENDS, ids=BACKEND_IDS)
 @pytest.mark.parametrize("layout", list(itertools.permutations(range(4))))
 def test_layout_rank4_all_permutations(layout, backend):
-    """Every rank-4 permutation must allocate without error on both backends, and ``shape`` is canonical regardless of
+    """Every rank-4 permutation must allocate without error on both backends, and `shape` is canonical regardless of
     layout."""
     qd.init(arch=qd.x64)
     canonical = (2, 3, 4, 5)
@@ -272,7 +272,7 @@ def test_layout_sequence_index(
 @test_utils.test(arch=qd.cpu)
 def test_anyarray_shape_canonical_in_kernel_rank2():
     """x.shape[i] inside a kernel on a layout-tagged NDARRAY must return canonical sizes, not physical ones. Otherwise
-    for non-square shapes the idiomatic ``for i in range(x.shape[0])`` loop produces OOB writes.
+    for non-square shapes the idiomatic `for i in range(x.shape[0])` loop produces OOB writes.
     """
     N, B = 3, 5
 

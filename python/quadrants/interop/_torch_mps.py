@@ -17,13 +17,13 @@ import sys
 
 
 def get_mps_command_queue() -> int:
-    """Extract PyTorch MPS's ``MTLCommandQueue*`` as a raw pointer (Python int).
+    """Extract PyTorch MPS's `MTLCommandQueue*` as a raw pointer (Python int).
 
     Returns the pointer value on success, or 0 if extraction fails (e.g. PyTorch not installed, non-macOS platform,
     or unsupported PyTorch build).
 
     The returned pointer is borrowed — it remains valid for the lifetime of the PyTorch MPS runtime (i.e. until process
-    exit or an explicit ``torch._C._mps_emptyCache()``).
+    exit or an explicit `torch._C._mps_emptyCache()`).
     """
     if sys.platform != "darwin":
         return 0

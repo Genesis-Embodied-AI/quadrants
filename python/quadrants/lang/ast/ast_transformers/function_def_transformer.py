@@ -89,7 +89,7 @@ class FunctionDefTransformer:
         if this_arg_mem_spec_sig is OPTIONAL_ABSENT:
             return False, None
         # qd.Tensor value-dispatch. The first slot of this_arg_mem_spec_sig is a string marker placed by
-        # _kernel_specialization_mapper_hotpath. The annotation is the wrapper class itself (``qd.Tensor``).
+        # _kernel_specialization_mapper_hotpath. The annotation is the wrapper class itself (`qd.Tensor`).
         if annotation is _TensorClass:
             assert this_arg_mem_spec_sig is not None
             marker = this_arg_mem_spec_sig[0]
@@ -305,16 +305,16 @@ class FunctionDefTransformer:
 
     @staticmethod
     def _predeclare_struct_ndarrays(ctx: FuncCompilePassContext) -> None:
-        """Walk template args that are structs and pre-declare any ``Ndarray`` attributes as kernel args (via
-        ``decl_ndarray_arg``) so they are registered before ``finalize_params``. The resulting ``AnyArray`` objects are
-        cached on the kernel compilation context for later lookup by ``build_Attribute``.
+        """Walk template args that are structs and pre-declare any `Ndarray` attributes as kernel args (via
+        `decl_ndarray_arg`) so they are registered before `finalize_params`. The resulting `AnyArray` objects are
+        cached on the kernel compilation context for later lookup by `build_Attribute`.
 
-        At launch, the kernel uses the current pass's ``struct_ndarray_launch_info`` entries to fill argument slots.
-        Each entry contains ``(arg_id, template_arg_idx, attr_chain)``.
+        At launch, the kernel uses the current pass's `struct_ndarray_launch_info` entries to fill argument slots.
+        Each entry contains `(arg_id, template_arg_idx, attr_chain)`.
 
         Pruning: the enforcing pass registers only the ndarrays the first pass saw accessed
-        (``pruning.used_struct_ndarray_ids``), dropping the rest from the kernel's parameter list. The first pass must
-        register everything, since that is what lets ``build_Attribute`` resolve the accesses that populate the set.
+        (`pruning.used_struct_ndarray_ids`), dropping the rest from the kernel's parameter list. The first pass must
+        register everything, since that is what lets `build_Attribute` resolve the accesses that populate the set.
         """
         from quadrants.lang._pruning import Pruning  # pylint: disable=C0415
         from quadrants.lang.util import cook_dtype  # pylint: disable=C0415
@@ -333,7 +333,7 @@ class FunctionDefTransformer:
             pruning.used_vars_by_func_id.get(Pruning.KERNEL_FUNC_ID, set()) if prune_from_argument_paths else None
         )
 
-        # ``seen`` is required, not defensive: Genesis object graphs have cross-references (solver <-> scene <-> sim).
+        # `seen` is required, not defensive: Genesis object graphs have cross-references (solver <-> scene <-> sim).
         # Sharing it across the whole arg is safe because the ndarray set rooted at a node does not depend on the path
         # taken to reach it.
         def _walk_obj(obj, arg_idx, path, seen):
@@ -398,8 +398,8 @@ class FunctionDefTransformer:
                 _qd_core.make_external_tensor_expr(element_type, ndim, arg_id_vec, needs_grad, BoundaryMode.UNSAFE),
                 _qd_layout=layout,
             )
-            # Lets ``_promote_ndarray_if_declared`` still mark the ndarray used when an access reaches it through this
-            # proxy rather than the ndarray itself, as happens inside an inlined ``@qd.func`` body.
+            # Lets `_promote_ndarray_if_declared` still mark the ndarray used when an access reaches it through this
+            # proxy rather than the ndarray itself, as happens inside an inlined `@qd.func` body.
             arr._qd_source_ndarray_id = key
             cache[key] = arr
             launch_info.append((arg_id_vec[0], arg_idx, attr_chain))
@@ -427,7 +427,7 @@ class FunctionDefTransformer:
 
     @staticmethod
     def _unwrap_tensor(data: Any) -> Any:
-        """Unwrap a ``qd.Tensor`` wrapper to its bare impl, if needed."""
+        """Unwrap a `qd.Tensor` wrapper to its bare impl, if needed."""
         if isinstance(data, _TensorClass):
             return data._unwrap()
         return data
@@ -455,8 +455,8 @@ class FunctionDefTransformer:
             ctx.create_variable(argument_name, data)
             return None
 
-        # A ``Final[T]`` leaf @qd.func arg: ``data`` already carries the resolved Python value, so bind it directly for
-        # ``qd.static(cfg.field)``. Before the ``annotations.template`` check (``Final[T]`` is not a ``template``).
+        # A `Final[T]` leaf @qd.func arg: `data` already carries the resolved Python value, so bind it directly for
+        # `qd.static(cfg.field)`. Before the `annotations.template` check (`Final[T]` is not a `template`).
         if is_final_annotation(argument_type):
             ctx.create_variable(argument_name, data)
             return None
@@ -638,8 +638,8 @@ class FunctionDefTransformer:
 
     @staticmethod
     def _is_graph_do_while_while(stmt: ast.stmt) -> bool:
-        """Syntactic check matching ASTTransformer._is_graph_do_while_call: a ``while qd.graph.do_while(var):`` loop (or
-        the deprecated ``while qd.graph_do_while(var):``)."""
+        """Syntactic check matching ASTTransformer._is_graph_do_while_call: a `while qd.graph.do_while(var):` loop (or
+        the deprecated `while qd.graph_do_while(var):`)."""
         if not isinstance(stmt, ast.While):
             return False
         if not isinstance(stmt.test, ast.Call):
@@ -648,7 +648,7 @@ class FunctionDefTransformer:
 
     @staticmethod
     def _is_checkpoint_with(stmt: ast.With) -> bool:
-        """Syntactic check matching CheckpointTransformer: a ``with qd.checkpoint(...):`` block. Accepted as a
+        """Syntactic check matching CheckpointTransformer: a `with qd.checkpoint(...):` block. Accepted as a
         well-formed statement inside a graph_do_while body (the checkpoint itself enforces its own restrictions)."""
         if not isinstance(stmt, ast.With) or len(stmt.items) != 1:
             return False
@@ -664,7 +664,7 @@ class FunctionDefTransformer:
 
     @staticmethod
     def _is_loop_config_call(stmt: ast.stmt) -> bool:
-        """A bare ``qd.loop_config(...)`` statement. It only configures the next for-loop (block_dim, serialize, ...) by
+        """A bare `qd.loop_config(...)` statement. It only configures the next for-loop (block_dim, serialize, ...) by
         mutating ast_builder state and emits no offloaded task, so it does not break graph_do_while level tagging and is
         allowed where bare statements otherwise are not."""
         if not isinstance(stmt, ast.Expr) or not isinstance(stmt.value, ast.Call):
@@ -679,7 +679,7 @@ class FunctionDefTransformer:
     @staticmethod
     def _is_graph_parallel_context_with(stmt: ast.stmt) -> bool:
         """Syntactic check matching GraphParallelTransformer.is_graph_parallel_context_call: a
-        ``with qd.graph.parallel_context():`` fork/join region (or the deprecated ``qd.graph_parallel_context()``)."""
+        `with qd.graph.parallel_context():` fork/join region (or the deprecated `qd.graph_parallel_context()`)."""
         if not isinstance(stmt, ast.With) or len(stmt.items) != 1:
             return False
         ctx_expr = stmt.items[0].context_expr
@@ -689,8 +689,8 @@ class FunctionDefTransformer:
 
     @staticmethod
     def _is_parallel_section_with(stmt: ast.stmt) -> bool:
-        """Syntactic check matching GraphParallelTransformer.is_parallel_section_call: a ``with qd.graph.parallel():``
-        section of a ``qd.graph.parallel_context()`` region (or the deprecated ``qd.graph_parallel()``)."""
+        """Syntactic check matching GraphParallelTransformer.is_parallel_section_call: a `with qd.graph.parallel():`
+        section of a `qd.graph.parallel_context()` region (or the deprecated `qd.graph_parallel()`)."""
         if not isinstance(stmt, ast.With) or len(stmt.items) != 1:
             return False
         ctx_expr = stmt.items[0].context_expr
@@ -702,17 +702,17 @@ class FunctionDefTransformer:
     def _validate_graph_do_while_structure(body: list[ast.stmt]) -> None:
         """If a kernel uses qd.graph_do_while() anywhere, enforce the structural rules that remain after
         per-statement graph-region tagging landed (see the offloader's region-boundary flushing and
-        ``GraphRegionTag`` in the C++ IR).
+        `GraphRegionTag` in the C++ IR).
 
-        Bare statements -- assignments, ``@qd.func`` calls, ``qd.loop_config(...)`` directives, ``if``
+        Bare statements -- assignments, `@qd.func` calls, `qd.loop_config(...)` directives, `if`
         branches -- are now legal at the kernel top level *and* inside graph_do_while bodies: each lowers to
         a serial task tagged with the graph_do_while level it was written at, so it runs exactly once at the
-        kernel top level and every iteration inside a loop (issue #744). The old ``for _ in range(1):``
+        kernel top level and every iteration inside a loop (issue #744). The old `for _ in range(1):`
         wrapping is no longer required (it still works, since a one-trip for-loop is just an offloaded task).
 
         What this still checks is genuine well-formedness the offloader / runtime cannot express: a
-        graph_do_while ``while``-loop may not carry an ``else`` clause, and a bare runtime ``while`` (other
-        than ``qd.graph_do_while()``) is not a valid statement in a graph kernel. The placement rule that a
+        graph_do_while `while`-loop may not carry an `else` clause, and a bare runtime `while` (other
+        than `qd.graph_do_while()`) is not a valid statement in a graph kernel. The placement rule that a
         graph_do_while loop may only sit at the kernel top level or directly inside another graph_do_while
         body (not inside a for-loop) is enforced elsewhere during lowering."""
         uses_gdw = any(FunctionDefTransformer._is_graph_do_while_while(n) for stmt in body for n in ast.walk(stmt))

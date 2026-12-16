@@ -52,7 +52,7 @@ def get_final_value_spec_sig(value: Any, spec_sig_target: SpecSigTarget) -> tupl
     if type(value) is float:
         return (_FLOAT_KEY_TAG, _unpack_u64(_pack_f64(value))[0])
     if isinstance(value, enum.Enum):
-        # Before the ``float``/``int`` branches so a mixed-in enum keys by identity, not value.
+        # Before the `float`/`int` branches so a mixed-in enum keys by identity, not value.
         _reject_stateful_enum_member(value)
         cls = type(value)
         value_spec_sig = get_final_value_spec_sig(value.value, spec_sig_target)
@@ -67,7 +67,7 @@ def get_final_value_spec_sig(value: Any, spec_sig_target: SpecSigTarget) -> tupl
     cls = type(value)
     if not _is_supported_builtin_scalar_type(cls):
         raise TypeError(
-            f"A ``Final`` field received {cls.__module__}.{cls.__qualname__}, which is not a supported "
+            f"A `Final` field received {cls.__module__}.{cls.__qualname__}, which is not a supported "
             "compile-time constant. Use an exact builtin bool, int, float or str, or a supported enum member. "
             "Custom scalar subclasses and NumPy scalars are not supported."
         )

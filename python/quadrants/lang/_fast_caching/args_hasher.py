@@ -50,7 +50,7 @@ OuterDataclassSchemasInDataOrientedArgs: TypeAlias = Sequence[tuple[int, tuple[s
 LaunchArgSchemaByIndexAndPath: TypeAlias = Mapping[tuple[str, ...], type[RuntimeDataclassSchema]]
 
 
-# Returned by ``build_argument_disk_spec_sig`` when a value cannot be safely hashed (unsupported tensor-like type, or an
+# Returned by `build_argument_disk_spec_sig` when a value cannot be safely hashed (unsupported tensor-like type, or an
 # unrecognised type at a kernel-read path). Every container walker has to propagate it upward: fastcache is then off for
 # the whole call and the caller writes the diagnostic.
 class _FailFastcache:
@@ -74,16 +74,16 @@ class FastcacheSkip(enum.Enum):
     WARN = "warn"
 
 
-# Set when the skip is worth warning about, as opposed to a ``Field`` arriving through a ``qd.Tensor`` annotation, which
-# is a normal silent path. Reset at the start of each ``build_arguments_disk_spec_sig`` call.
+# Set when the skip is worth warning about, as opposed to a `Field` arriving through a `qd.Tensor` annotation, which
+# is a normal silent path. Reset at the start of each `build_arguments_disk_spec_sig` call.
 _should_warn = False
 
 
-# ``type(v).__qualname__`` strings already warned about, so a hot launch loop reports an unrecognised type once instead
+# `type(v).__qualname__` strings already warned about, so a hot launch loop reports an unrecognised type once instead
 # of thousands of times.
 _warned_unknown_types: set[str] = set()
 
-# ``module.Class.name`` of kernel-read ``cached_property`` attributes already warned about.
+# `module.Class.name` of kernel-read `cached_property` attributes already warned about.
 _warned_cached_properties: set[str] = set()
 
 
@@ -108,9 +108,9 @@ def _mark_should_warn() -> None:
 def _fail_unknown_type(obj: object, index_and_path: tuple[str, ...]) -> _FailFastcache:
     """Disable fastcache for the call when an unrecognised type appears at a kernel-read path.
 
-    Neither alternative is safe: a ``__qualname__`` fallback captures type identity only, and so hides a
+    Neither alternative is safe: a `__qualname__` fallback captures type identity only, and so hides a
     value-affecting change, while skipping the value lets a codegen-affecting one escape the key entirely. See
-    ``docs/source/user_guide/fastcache.md`` "Pruning-driven argument hashing".
+    `docs/source/user_guide/fastcache.md` "Pruning-driven argument hashing".
     """
     t = type(obj)
     qualname = f"{getattr(t, '__module__', '')}.{getattr(t, '__qualname__', t.__name__)}"
@@ -119,7 +119,7 @@ def _fail_unknown_type(obj: object, index_and_path: tuple[str, ...]) -> _FailFas
         _logging.warn(
             f"[FASTCACHE][UNKNOWN_TYPE] Unrecognised type {qualname} reached at kernel-read path {index_and_path}. "
             f"Fastcache is disabled for this call. Add explicit handling for this type to "
-            f"``quadrants/lang/_fast_caching/args_hasher.py::build_argument_disk_spec_sig``, or refactor the kernel "
+            f"`quadrants/lang/_fast_caching/args_hasher.py::build_argument_disk_spec_sig`, or refactor the kernel "
             f"so it does not read this member."
         )
     _mark_should_warn()
@@ -154,12 +154,12 @@ def _get_used_properties(
     parent_path: ArgumentPath | None,
     pruning_paths: set[ArgumentPath] | None,
 ) -> list[str] | _FailFastcache:
-    """Names of the properties of ``obj`` the kernel reads, sorted so the key is stable."""
+    """Names of the properties of `obj` the kernel reads, sorted so the key is stable."""
     seen: set[str] = set()
     used = []
     for class_ in type(obj).__mro__:
         for name, attr in class_.__dict__.items():
-            # The first definition along the MRO is the one ``getattr`` resolves, so a subclass override wins.
+            # The first definition along the MRO is the one `getattr` resolves, so a subclass override wins.
             if name in seen:
                 continue
             seen.add(name)
@@ -243,9 +243,9 @@ def build_dataclass_disk_spec_sig(
                 return _FAIL_FASTCACHE
             continue
         if field.name in final_names:
-            # ``get_final_value_spec_sig`` rather than ``build_argument_disk_spec_sig``: the latter has no
-            # bare-``str`` case, so a ``Final[str]`` would disable fastcache for the whole arg. Included even when
-            # ``pruning_paths`` does not mention the field - the value is baked into the generated code, so a key that
+            # `get_final_value_spec_sig` rather than `build_argument_disk_spec_sig`: the latter has no
+            # bare-`str` case, so a `Final[str]` would disable fastcache for the whole arg. Included even when
+            # `pruning_paths` does not mention the field - the value is baked into the generated code, so a key that
             # omits it could serve a kernel baked with a different constant.
             try:
                 final_disk_spec_sig = get_final_value_spec_sig(child_value, spec_sig_target=SpecSigTarget.DISK)
@@ -323,11 +323,11 @@ def build_argument_disk_spec_sig(
         `docs/source/user_guide/fastcache.md` "Pruning-driven argument hashing".
       - `parent_path`: argument-path prefix for `obj`'s children (e.g. `("self",)`), used to build those names.
     """
-    # ``Kernel.__call__`` unwraps ``qd.Tensor`` for positional / keyword args, but the walkers below reach struct fields
-    # by raw ``getattr``, so a wrapper stored as a field arrives here un-stripped.
+    # `Kernel.__call__` unwraps `qd.Tensor` for positional / keyword args, but the walkers below reach struct fields
+    # by raw `getattr`, so a wrapper stored as a field arrives here un-stripped.
     #
-    # PERF-CRITICAL: the ``_any_tensor_constructed`` guard keeps this free for programs that use no ``qd.Tensor``, and
-    # the ``type(obj) in ...`` test is a pointer comparison rather than an MRO walk. Don't switch it to isinstance.
+    # PERF-CRITICAL: the `_any_tensor_constructed` guard keeps this free for programs that use no `qd.Tensor`, and
+    # the `type(obj) in ...` test is a pointer comparison rather than an MRO walk. Don't switch it to isinstance.
     if (
         _tensor_wrapper._any_tensor_constructed and type(obj) in _TENSOR_WRAPPER_TYPES
     ):  # pyright: ignore[reportOptionalMemberAccess]
@@ -335,8 +335,8 @@ def build_argument_disk_spec_sig(
     arg_type = type(obj)
     _layout = getattr(obj, "_qd_layout", None)
     _layout_tag = "" if _layout is None else f"-L{_layout!r}"
-    # The grad tags below are not cosmetic: ``insert_ndarray_param`` bakes grad-presence into the parameter struct
-    # layout, so two ndarrays alike but for ``needs_grad`` must hash distinctly or the artifact is launched against a
+    # The grad tags below are not cosmetic: `insert_ndarray_param` bakes grad-presence into the parameter struct
+    # layout, so two ndarrays alike but for `needs_grad` must hash distinctly or the artifact is launched against a
     # slot of the other shape (silent miscomputation or OOB).
     if isinstance(obj, ScalarNdarray):
         _grad_tag = _get_array_grad_tag(obj, arg_meta)
@@ -400,7 +400,7 @@ def build_argument_disk_spec_sig(
             _dict = obj.__dict__
         child_meta = ArgMetadata(Template, "")
         for k, v in _dict.items():
-            # ``QuadrantsCallable.__get__`` stashes bound callables on ``instance.__dict__``; they are not data.
+            # `QuadrantsCallable.__get__` stashes bound callables on `instance.__dict__`; they are not data.
             v_type = type(v)
             if v_type is QuadrantsCallable or v_type is BoundQuadrantsCallable:
                 continue
@@ -443,7 +443,7 @@ def build_argument_disk_spec_sig(
     if isinstance(obj, enum.Enum):
         return f"enum-{obj.name}-{obj.value}"
     if obj is None:
-        # ``None`` is a singleton, so its type fully determines its value and a constant tag is a complete cache key.
+        # `None` is a singleton, so its type fully determines its value and a constant tag is a complete cache key.
         return "None"
     return _fail_unknown_type(obj, index_and_path)
 

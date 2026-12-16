@@ -292,8 +292,8 @@ class ASTGenerator:
 
 @dataclasses.dataclass
 class GraphDoWhileLevel:
-    """One nested ``qd.graph_do_while`` loop in a ``graph=True`` kernel, indexed by level id (assigned
-    outer-before-inner by the AST transformer). Mirrors the C++ ``GraphDoWhileLevel``."""
+    """One nested `qd.graph_do_while` loop in a `graph=True` kernel, indexed by level id (assigned
+    outer-before-inner by the AST transformer). Mirrors the C++ `GraphDoWhileLevel`."""
 
     cond_arg_name: str
     parent_id: int
@@ -524,9 +524,9 @@ class Kernel(FuncBase):
         """Two-phase fastcache lookup: L1 (source+config, no args) for pruning info, then a narrow args walk over
         those paths for the L2 key, its entry, and the artifact.
 
-        Returns non-None - letting ``materialize`` skip pass 0 - only if all of phase 2 succeeds, artifact load
-        included. Pass 0 is what populates pruning info for every called ``@qd.func``, so it can only be skipped when
-        pass 1 runs in ``only_parse_function_def`` mode and never enters a callee body; otherwise the build fails
+        Returns non-None - letting `materialize` skip pass 0 - only if all of phase 2 succeeds, artifact load
+        included. Pass 0 is what populates pruning info for every called `@qd.func`, so it can only be skipped when
+        pass 1 runs in `only_parse_function_def` mode and never enters a callee body; otherwise the build fails
         looking up callee variables in an empty used-set ("Name __qd_... is not defined").
 
         Stores lookup results in current_launch for fastcache storage after compilation.
@@ -539,7 +539,7 @@ class Kernel(FuncBase):
             # Phase 1: L1 lookup - pruning info only, no args walk yet.
             pruning_paths, cached_graph_do_while_levels = src_hasher.load_pruning_info(self._current_launch.l1_key)
             if pruning_paths is None:
-                # ``cache_key_generated`` stays False: it means "fastcache produced a valid L2 args hash", and whether
+                # `cache_key_generated` stays False: it means "fastcache produced a valid L2 args hash", and whether
                 # the narrow args walk will succeed isn't known until after the compile.
                 return None
             self._current_launch.pruning_paths_from_l1 = pruning_paths
@@ -553,7 +553,7 @@ class Kernel(FuncBase):
                 outer_dataclass_schemas_in_data_oriented_args=self._current_launch.outer_dataclass_schemas_in_data_oriented_args,
             )
             if pruned_args_disk_spec_sig is None:
-                # Recognised-but-unsupported tensor-like (Field / MatrixField): leaving ``fast_checksum`` None keeps any
+                # Recognised-but-unsupported tensor-like (Field / MatrixField): leaving `fast_checksum` None keeps any
                 # L2 entry from being written for this call.
                 return None
             self._current_launch.fast_checksum = src_hasher.make_full_cache_key(
@@ -597,12 +597,12 @@ class Kernel(FuncBase):
                         self.checkpoint_yield_on_args = list(cache_value.checkpoint_yield_on_args)
                         self.checkpoint_yield_on_cpp_arg_ids = list(cache_value.checkpoint_yield_on_cpp_arg_ids)
                         # Pydantic coerces IntEnum -> int at CacheValue construction time, so the raw labels are plain
-                        # ints after JSON round-trip. ``checkpoint_user_label_enum_qualnames`` carries the parallel
-                        # ``module.ClassQualName.MEMBER`` strings that ``_resolve_intenum_member`` uses to rebuild the
-                        # original ``IntEnum`` member -- preserving the documented contract that
-                        # ``qd.checkpoint(Stage.X, ...)`` surfaces as ``Stage.X`` (not the raw int) on
-                        # ``status.checkpoint``. Older v3 caches predate the qualname column, so we default any missing
-                        # slots to ``None`` -> raw-int fallback (the same behaviour they had on v3).
+                        # ints after JSON round-trip. `checkpoint_user_label_enum_qualnames` carries the parallel
+                        # `module.ClassQualName.MEMBER` strings that `_resolve_intenum_member` uses to rebuild the
+                        # original `IntEnum` member -- preserving the documented contract that
+                        # `qd.checkpoint(Stage.X, ...)` surfaces as `Stage.X` (not the raw int) on
+                        # `status.checkpoint`. Older v3 caches predate the qualname column, so we default any missing
+                        # slots to `None` -> raw-int fallback (the same behaviour they had on v3).
                         raw_labels = list(cache_value.checkpoint_user_labels_by_cp_id)
                         qualnames = list(cache_value.checkpoint_user_label_enum_qualnames) or [None] * len(raw_labels)
                         if len(qualnames) != len(raw_labels):
@@ -611,8 +611,8 @@ class Kernel(FuncBase):
                             src_hasher._resolve_intenum_member(qn, lbl) for qn, lbl in zip(qualnames, raw_labels)
                         ]
                     return cache_value.used_py_dataclass_parameters
-            # L2 miss or artifact load failed: report cold, so ``materialize`` runs pass 0 + pass 1 and populates
-            # per-callee pruning info. ``fast_checksum`` stays set, so a fresh L2 entry is written after the compile.
+            # L2 miss or artifact load failed: report cold, so `materialize` runs pass 0 + pass 1 and populates
+            # per-callee pruning info. `fast_checksum` stays set, so a fresh L2 entry is written after the compile.
             # L1's level table seeds the cold-compile path until the AST transformer repopulates it.
             if cached_graph_do_while_levels and not self.graph_do_while_levels:
                 self.graph_do_while_levels = [
@@ -732,7 +732,7 @@ class Kernel(FuncBase):
             self._maybe_persist_l1_and_set_l2_key(key, py_args)
 
     def _maybe_persist_l1_and_set_l2_key(self, key: "CompiledKernelKeyType", py_args: tuple[Any, ...]) -> None:
-        """Thin delegate to ``src_hasher.persist_l1_and_set_l2_key``; see that function's docstring for behaviour."""
+        """Thin delegate to `src_hasher.persist_l1_and_set_l2_key`; see that function's docstring for behaviour."""
         new_fast_checksum, generated = src_hasher.persist_l1_and_set_l2_key(
             l1_key=self._current_launch.l1_key,
             kernel_source_info=getattr(self, "_kernel_source_info_cached", None),
@@ -748,7 +748,7 @@ class Kernel(FuncBase):
             arg_metas=self._current_launch.runtime_arg_metas,
             outer_dataclass_schemas_in_data_oriented_args=self._current_launch.outer_dataclass_schemas_in_data_oriented_args,
         )
-        # Assigned even when ``generated`` is False: that is also how a re-keyed L2 entry comes back.
+        # Assigned even when `generated` is False: that is also how a re-keyed L2 entry comes back.
         self._current_launch.fast_checksum = new_fast_checksum
         if generated:
             self.src_keyed_cache_observations.cache_key_generated = True
@@ -1040,14 +1040,14 @@ class Kernel(FuncBase):
         py_args = self.fuse_args(
             is_func=False, is_pyfunc=False, py_args=py_args, kwargs=kwargs, kernel_compile_context=None
         )
-        # Tensor-wrapper unwrap. Canonicalize ``qd.Tensor`` slots, plus wrapper positions discovered on
+        # Tensor-wrapper unwrap. Canonicalize `qd.Tensor` slots, plus wrapper positions discovered on
         # the first launch, before the autograd tape and identity-keyed caches observe the arg tuple.
         #
         # PERF: On first call, record the candidate arg positions. On subsequent calls, skip entirely (empty
         # candidates) or type-check only the cached positions (no full-arg scan). For a kernel with 30 args and 1
         # Tensor, this reduces per-call type checks from 30 to 1.
         #
-        # ``qd.Tensor`` slots may alternate wrappers, ``None``, and bare impls, so annotation positions remain
+        # `qd.Tensor` slots may alternate wrappers, `None`, and bare impls, so annotation positions remain
         # candidates even when the first value is not wrapped. Other annotations retain first-call discovery. The
         # template mapper enforces a fixed arg count, so cached indices cannot go out of bounds.
         if _tensor_wrapper._any_tensor_constructed:  # pyright: ignore[reportOptionalMemberAccess]

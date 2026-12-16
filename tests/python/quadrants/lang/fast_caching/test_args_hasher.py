@@ -69,10 +69,10 @@ def test_args_hasher_numeric_maybe_template(annotation: object, cache_value: boo
 
 @test_utils.test()
 def test_args_hasher_none_is_cacheable() -> None:
-    """A ``None`` argument must hash to a stable key rather than disabling fast cache.
+    """A `None` argument must hash to a stable key rather than disabling fast cache.
 
     Reaching the catch-all in `build_argument_disk_spec_sig` makes `build_arguments_disk_spec_sig` return
-    ``FastcacheSkip.WARN``, which disables fast cache for the whole call. ``None`` is a singleton, so it is tagged with
+    `FastcacheSkip.WARN`, which disables fast cache for the whole call. `None` is a singleton, so it is tagged with
     a constant instead: it hashes, the hash is stable across calls, and it does not poison the other arguments in the
     same call.
     """
@@ -369,7 +369,7 @@ def test_args_hasher_frozen_dataclass_failure_does_not_poison_narrower_walk() ->
     ), f"kernel B should be fast-cacheable (its pruning set skips the unsupported field); got {h_b!r}"
     assert isinstance(h_b, str) and len(h_b) > 0
 
-    # And unpruned walks are unaffected: no ``pruning_paths`` -> walk everything -> fail (same as A).
+    # And unpruned walks are unaffected: no `pruning_paths` -> walk everything -> fail (same as A).
     h_none = args_hasher.build_arguments_disk_spec_sig([state], [arg_meta])
     assert isinstance(h_none, FastcacheSkip), f"unpruned walk should fail fastcache; got {h_none!r}"
 
