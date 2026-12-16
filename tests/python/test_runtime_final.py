@@ -761,7 +761,7 @@ def test_final_arguments_reuse_cache_keyed_by_argument_id_tuple(monkeypatch: pyt
     assert read(config) == 3
     monkeypatch.setattr(
         read._primal._mapper,
-        "_build_argument_mem_spec_sigs",
+        "_build_arg_mem_spec_sigs",
         Mock(side_effect=AssertionError("Repeated frozen arguments must reuse the mapper entry")),
     )
     assert read(config) == 3

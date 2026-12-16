@@ -55,9 +55,9 @@ def validate_final_field_and_cache_mem_spec_sig(
             Schema inference and kernel selection share successfully validated signatures within the current call.
     """
     try:
-        spec_sig = get_final_value_spec_sig(py_obj, spec_sig_target=MEM_SPEC_SIG)
+        mem_spec_sig = get_final_value_spec_sig(py_obj, spec_sig_target=MEM_SPEC_SIG)
         if final_value_mem_spec_sig_by_value_id is not None:
-            final_value_mem_spec_sig_by_value_id[id(py_obj)] = (py_obj, spec_sig)
+            final_value_mem_spec_sig_by_value_id[id(py_obj)] = (py_obj, mem_spec_sig)
     except TypeError as error:
         return create_deferred_member_type_for_invalid_dataclass_member(TypeError, str(error), py_obj)
     # A schema needs only the marker; the specialization signature and compiler retain the actual value and its type.
@@ -124,7 +124,7 @@ def _build_final_plan(dc_type: type) -> "frozenset[str]":
         final_names.append(field.name)
 
     if final_names and not _rebinding_is_prevented(dc_type):
-        # `build_kernel_mem_spec_sig` memoises on `id(arg)`, so a reassignment after launch one would reuse the
+        # `build_mem_spec_sig` memoises on `id(arg)`, so a reassignment after launch one would reuse the
         # stale kernel.
         raise TypeError(
             f"{dc_type.__name__} has `Final` field(s) {sorted(final_names)} but is not frozen. A `Final` field's "
