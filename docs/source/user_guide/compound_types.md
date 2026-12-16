@@ -500,14 +500,14 @@ Reuse an existing `qd.Tuple` when possible to reduce work on each call. Creating
 
 ## Nesting compatibility
 
-The parent container is on the left; the child member is at the top. "Yes" means the kernel can access the child through the parent. "No" means that access is unsupported; Python can still store the object and pass it separately as a kernel argument.
+The parent container is on the left; the child member is at the top. "Yes" means the kernel can access the child through the parent. "-" means that access is unsupported; Python can still store the object and pass it separately as a kernel argument.
 
 | Parent / Child | Python dataclass | `@qd.dataclass` | Data-oriented object | `qd.Tuple` | `ndarray` | `field` | Primitive |
 |---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
-| Python dataclass | Yes | No | No | No | Yes | Yes | Yes |
-| `@qd.dataclass` | No | Yes | No | No | No | No | Yes |
-| Data-oriented object | Yes | Yes | Yes | No | Yes | Yes | Yes |
-| `qd.Tuple` | No | No | Yes | Yes | Via `qd.func` | Yes | Yes |
+| Python dataclass | Yes | - | - | - | Yes | Yes | Yes |
+| `@qd.dataclass` | - | Yes | - | - | - | - | Yes |
+| Data-oriented object | Yes | Yes | Yes | - | Yes | Yes | Yes |
+| `qd.Tuple` | - | - | Yes | Yes | Via `qd.func` | Yes | Yes |
 
 "Primitive" means a scalar `bool`, `int`, or `float` value.
 
