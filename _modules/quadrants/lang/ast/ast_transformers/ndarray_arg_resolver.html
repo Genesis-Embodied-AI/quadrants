@@ -333,17 +333,17 @@
 <span></span><span class="c1"># type: ignore</span>
 <span class="sd">"""Resolve an ndarray-referencing AST expression to its flat C++ kernel arg-id at AST-build time.</span>
 
-<span class="sd">Lives alongside ``checkpoint_transformer.py`` / ``call_transformer.py`` so the central ``ast_transformer.py`` file</span>
-<span class="sd">doesn't have to grow per-feature. Both ``qd.checkpoint(yield_on=...)`` (via</span>
-<span class="sd">``CheckpointTransformer.build_checkpoint_with``) and ``qd.graph_do_while(...)`` (via ``ASTTransformer.build_While``)</span>
+<span class="sd">Lives alongside `checkpoint_transformer.py` / `call_transformer.py` so the central `ast_transformer.py` file</span>
+<span class="sd">doesn't have to grow per-feature. Both `qd.checkpoint(yield_on=...)` (via</span>
+<span class="sd">`CheckpointTransformer.build_checkpoint_with`) and `qd.graph_do_while(...)` (via `ASTTransformer.build_While`)</span>
 <span class="sd">share this helper: each form takes a control-flag / counter ndarray argument that may be a bare kernel parameter</span>
-<span class="sd">(e.g. ``flag``), a ``@qd.data_oriented`` member ndarray (e.g. ``self.flag``), or a ``@dataclasses.dataclass``</span>
-<span class="sd">parameter member (e.g. ``params.flag``). All three flatten to the same ``ExternalTensorExpression`` after AST build,</span>
+<span class="sd">(e.g. `flag`), a `@qd.data_oriented` member ndarray (e.g. `self.flag`), or a `@dataclasses.dataclass`</span>
+<span class="sd">parameter member (e.g. `params.flag`). All three flatten to the same `ExternalTensorExpression` after AST build,</span>
 <span class="sd">so resolving the arg-id here -- once, at kernel build time -- means the runtime launch path can forward it directly</span>
-<span class="sd">with no per-launch name matching (which was the original ``_checkpoint_helpers`` approach and is incompatible with</span>
+<span class="sd">with no per-launch name matching (which was the original `_checkpoint_helpers` approach and is incompatible with</span>
 <span class="sd">member-ndarray flattening, since the flattened name is synthesised).</span>
 
-<span class="sd">See ``docs/source/user_guide/graph.md`` for the user-facing surface.</span>
+<span class="sd">See `docs/source/user_guide/graph.md` for the user-facing surface.</span>
 <span class="sd">"""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
@@ -362,22 +362,22 @@
     <span class="n">node</span><span class="p">:</span> <span class="n">ast</span><span class="o">.</span><span class="n">expr</span><span class="p">,</span>
     <span class="n">usage</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">int</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">"""Resolve ``node`` to ``(label, flat_cpp_arg_id)`` at AST-build time.</span>
+<span class="w">    </span><span class="sd">"""Resolve `node` to `(label, flat_cpp_arg_id)` at AST-build time.</span>
 
-<span class="sd">    Shared between ``qd.checkpoint(yield_on=...)`` and ``qd.graph_do_while(...)`` to turn the control-flag argument into</span>
-<span class="sd">    the flat C++ arg-id the runtime matches against. ``node`` is an ``ast.Name`` (a bare kernel parameter, e.g.</span>
-<span class="sd">    ``flag``) or an ``ast.Attribute`` chain (e.g. ``self.flag`` for a ``@qd.data_oriented`` owner, or ``params.flag``</span>
-<span class="sd">    where ``params`` is a ``@dataclasses.dataclass`` kernel parameter). We build the expression through the normal AST</span>
+<span class="sd">    Shared between `qd.checkpoint(yield_on=...)` and `qd.graph_do_while(...)` to turn the control-flag argument into</span>
+<span class="sd">    the flat C++ arg-id the runtime matches against. `node` is an `ast.Name` (a bare kernel parameter, e.g.</span>
+<span class="sd">    `flag`) or an `ast.Attribute` chain (e.g. `self.flag` for a `@qd.data_oriented` owner, or `params.flag`</span>
+<span class="sd">    where `params` is a `@dataclasses.dataclass` kernel parameter). We build the expression through the normal AST</span>
 <span class="sd">    machinery and read the arg-id off the resulting external-tensor expression -- this unifies the bare-param and</span>
 <span class="sd">    member-ndarray cases, since both flatten to a real ndarray kernel argument carrying its arg-id on the</span>
-<span class="sd">    ``ExternalTensorExpression``.</span>
+<span class="sd">    `ExternalTensorExpression`.</span>
 
-<span class="sd">    ``usage`` is the call form (e.g. ``"qd.checkpoint(yield_on=...)"``) used in the error message. Raises</span>
-<span class="sd">    ``QuadrantsSyntaxError`` if the expression does not resolve to an ndarray kernel argument.</span>
+<span class="sd">    `usage` is the call form (e.g. `"qd.checkpoint(yield_on=...)"`) used in the error message. Raises</span>
+<span class="sd">    `QuadrantsSyntaxError` if the expression does not resolve to an ndarray kernel argument.</span>
 <span class="sd">    """</span>
     <span class="c1"># Local imports to avoid an ast_transformers -&gt; ast_transformer / any_array import cycle at module load:</span>
-    <span class="c1"># ``ast_transformer`` is the central transformer module that imports ``checkpoint_transformer`` (sibling of this</span>
-    <span class="c1"># file), and ``any_array`` pulls in core ndarray bindings that aren't needed for module import.</span>
+    <span class="c1"># `ast_transformer` is the central transformer module that imports `checkpoint_transformer` (sibling of this</span>
+    <span class="c1"># file), and `any_array` pulls in core ndarray bindings that aren't needed for module import.</span>
     <span class="c1"># pylint: disable=import-outside-toplevel</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">quadrants.lang.any_array</span><span class="w"> </span><span class="kn">import</span> <span class="n">AnyArray</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">quadrants.lang.ast.ast_transformer</span><span class="w"> </span><span class="kn">import</span> <span class="n">_qd_core</span><span class="p">,</span> <span class="n">build_stmt</span>

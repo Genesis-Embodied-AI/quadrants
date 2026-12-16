@@ -1541,11 +1541,11 @@
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">clz</span><span class="p">(</span><span class="n">a</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">"""Count the number of leading zero bits in ``a``.</span>
+<span class="w">    </span><span class="sd">"""Count the number of leading zero bits in `a`.</span>
 
-<span class="sd">    Accepts ``i32``, ``u32``, ``i64`` and ``u64`` on every supported backend; the result is always returned as an</span>
-<span class="sd">    ``i32`` in ``[0, bitwidth(a)]`` (``clz(0) == bitwidth(a)``). The count is over the unsigned bit pattern, so</span>
-<span class="sd">    ``clz(-1) == 0`` regardless of input signedness.</span>
+<span class="sd">    Accepts `i32`, `u32`, `i64` and `u64` on every supported backend; the result is always returned as an</span>
+<span class="sd">    `i32` in `[0, bitwidth(a)]` (`clz(0) == bitwidth(a)`). The count is over the unsigned bit pattern, so</span>
+<span class="sd">    `clz(-1) == 0` regardless of input signedness.</span>
 <span class="sd">    """</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_clz</span><span class="p">(</span><span class="n">_</span><span class="p">):</span>
@@ -1564,11 +1564,11 @@
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">ffs</span><span class="p">(</span><span class="n">a</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">"""Find first (lowest) set bit in ``a``.</span>
+<span class="w">    </span><span class="sd">"""Find first (lowest) set bit in `a`.</span>
 
-<span class="sd">    Returns the 1-indexed position of the lowest set bit in ``a`` as an ``i32``, with ``ffs(0) == 0`` (the CUDA</span>
-<span class="sd">    ``__ffs`` convention). Accepts ``i32``, ``u32``, ``i64`` and ``u64`` on every supported backend; the count is over</span>
-<span class="sd">    the unsigned bit pattern, so ``ffs(-1) == 1`` regardless of input signedness.</span>
+<span class="sd">    Returns the 1-indexed position of the lowest set bit in `a` as an `i32`, with `ffs(0) == 0` (the CUDA</span>
+<span class="sd">    `__ffs` convention). Accepts `i32`, `u32`, `i64` and `u64` on every supported backend; the count is over</span>
+<span class="sd">    the unsigned bit pattern, so `ffs(-1) == 1` regardless of input signedness.</span>
 <span class="sd">    """</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_ffs</span><span class="p">(</span><span class="n">_</span><span class="p">):</span>

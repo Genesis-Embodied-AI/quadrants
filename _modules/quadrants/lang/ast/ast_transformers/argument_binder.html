@@ -410,7 +410,7 @@
     <span class="k">if</span> <span class="n">this_arg_mem_spec_sig</span> <span class="ow">is</span> <span class="n">OPTIONAL_ABSENT</span><span class="p">:</span>
         <span class="k">return</span> <span class="kc">False</span><span class="p">,</span> <span class="kc">None</span>
     <span class="c1"># qd.Tensor value-dispatch. The first slot of this_arg_mem_spec_sig is a string marker placed by</span>
-    <span class="c1"># _kernel_specialization_mapper_hotpath. The annotation is the wrapper class itself (``qd.Tensor``).</span>
+    <span class="c1"># _kernel_specialization_mapper_hotpath. The annotation is the wrapper class itself (`qd.Tensor`).</span>
     <span class="k">if</span> <span class="n">annotation</span> <span class="ow">is</span> <span class="n">_TensorClass</span><span class="p">:</span>
         <span class="k">assert</span> <span class="n">this_arg_mem_spec_sig</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
         <span class="n">marker</span> <span class="o">=</span> <span class="n">this_arg_mem_spec_sig</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
@@ -582,16 +582,16 @@
 <div class="viewcode-block" id="declare_args_for_ndarrays_in_containers">
 <a class="viewcode-back" href="../../../../../autoapi/quadrants/lang/ast/ast_transformers/argument_binder/index.html#quadrants.lang.ast.ast_transformers.argument_binder.declare_args_for_ndarrays_in_containers">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">declare_args_for_ndarrays_in_containers</span><span class="p">(</span><span class="n">ctx</span><span class="p">:</span> <span class="n">FuncCompilePassContext</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""Walk template args that are structs and pre-declare any ``Ndarray`` attributes as kernel args (via</span>
-<span class="sd">    ``decl_ndarray_arg``) so they are registered before ``finalize_params``. The resulting ``AnyArray`` objects are</span>
-<span class="sd">    cached on the kernel compilation context for later lookup by ``build_Attribute``.</span>
+<span class="w">    </span><span class="sd">"""Walk template args that are structs and pre-declare any `Ndarray` attributes as kernel args (via</span>
+<span class="sd">    `decl_ndarray_arg`) so they are registered before `finalize_params`. The resulting `AnyArray` objects are</span>
+<span class="sd">    cached on the kernel compilation context for later lookup by `build_Attribute`.</span>
 
 <span class="sd">    At launch, the kernel uses the current pass's `argument_slots_and_paths_for_ndarrays_in_containers` entries to fill</span>
 <span class="sd">    argument slots. Each entry contains `(arg_id, template_arg_idx, attr_chain)`.</span>
 
 <span class="sd">    Pruning: the enforcing pass registers only the ndarrays the first pass saw accessed</span>
-<span class="sd">    (``pruning.used_struct_ndarray_ids``), dropping the rest from the kernel's parameter list. The first pass must</span>
-<span class="sd">    register everything, since that is what lets ``build_Attribute`` resolve the accesses that populate the set.</span>
+<span class="sd">    (`pruning.used_struct_ndarray_ids`), dropping the rest from the kernel's parameter list. The first pass must</span>
+<span class="sd">    register everything, since that is what lets `build_Attribute` resolve the accesses that populate the set.</span>
 <span class="sd">    """</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">quadrants.lang._pruning</span><span class="w"> </span><span class="kn">import</span> <span class="n">Pruning</span>  <span class="c1"># pylint: disable=C0415</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">quadrants.lang.util</span><span class="w"> </span><span class="kn">import</span> <span class="n">cook_dtype</span>  <span class="c1"># pylint: disable=C0415</span>
@@ -610,7 +610,7 @@
         <span class="n">pruning</span><span class="o">.</span><span class="n">used_vars_by_func_id</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">Pruning</span><span class="o">.</span><span class="n">KERNEL_FUNC_ID</span><span class="p">,</span> <span class="nb">set</span><span class="p">())</span> <span class="k">if</span> <span class="n">prune_from_argument_paths</span> <span class="k">else</span> <span class="kc">None</span>
     <span class="p">)</span>
 
-    <span class="c1"># ``seen`` is required, not defensive: Genesis object graphs have cross-references (solver &lt;-&gt; scene &lt;-&gt; sim).</span>
+    <span class="c1"># `seen` is required, not defensive: Genesis object graphs have cross-references (solver &lt;-&gt; scene &lt;-&gt; sim).</span>
     <span class="c1"># Sharing it across the whole arg is safe because the ndarray set rooted at a node does not depend on the path taken</span>
     <span class="c1"># to reach it.</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">_walk_obj</span><span class="p">(</span><span class="n">obj</span><span class="p">,</span> <span class="n">arg_idx</span><span class="p">,</span> <span class="n">path</span><span class="p">,</span> <span class="n">seen</span><span class="p">):</span>
@@ -673,8 +673,8 @@
             <span class="n">_qd_core</span><span class="o">.</span><span class="n">make_external_tensor_expr</span><span class="p">(</span><span class="n">element_type</span><span class="p">,</span> <span class="n">ndim</span><span class="p">,</span> <span class="n">arg_id_vec</span><span class="p">,</span> <span class="n">needs_grad</span><span class="p">,</span> <span class="n">BoundaryMode</span><span class="o">.</span><span class="n">UNSAFE</span><span class="p">),</span>
             <span class="n">_qd_layout</span><span class="o">=</span><span class="n">layout</span><span class="p">,</span>
         <span class="p">)</span>
-        <span class="c1"># Lets ``_promote_ndarray_if_declared`` still mark the ndarray used when an access reaches it through this proxy</span>
-        <span class="c1"># rather than the ndarray itself, as happens inside an inlined ``@qd.func`` body.</span>
+        <span class="c1"># Lets `_promote_ndarray_if_declared` still mark the ndarray used when an access reaches it through this proxy</span>
+        <span class="c1"># rather than the ndarray itself, as happens inside an inlined `@qd.func` body.</span>
         <span class="n">arr</span><span class="o">.</span><span class="n">_qd_source_ndarray_id</span> <span class="o">=</span> <span class="n">key</span>
         <span class="n">cache</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">arr</span>
         <span class="n">launch_info</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">arg_id_vec</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">arg_idx</span><span class="p">,</span> <span class="n">attr_chain</span><span class="p">))</span>
@@ -703,7 +703,7 @@
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_unwrap_tensor</span><span class="p">(</span><span class="n">data</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""Unwrap a ``qd.Tensor`` wrapper to its bare impl, if needed."""</span>
+<span class="w">    </span><span class="sd">"""Unwrap a `qd.Tensor` wrapper to its bare impl, if needed."""</span>
     <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">_TensorClass</span><span class="p">):</span>
         <span class="k">return</span> <span class="n">data</span><span class="o">.</span><span class="n">_unwrap</span><span class="p">()</span>
     <span class="k">return</span> <span class="n">data</span>
@@ -733,8 +733,8 @@
         <span class="n">ctx</span><span class="o">.</span><span class="n">create_variable</span><span class="p">(</span><span class="n">argument_name</span><span class="p">,</span> <span class="n">data</span><span class="p">)</span>
         <span class="k">return</span> <span class="kc">None</span>
 
-    <span class="c1"># A ``Final[T]`` leaf @qd.func arg: ``data`` already carries the resolved Python value, so bind it directly for</span>
-    <span class="c1"># ``qd.static(cfg.field)``. Before the ``annotations.template`` check (``Final[T]`` is not a ``template``).</span>
+    <span class="c1"># A `Final[T]` leaf @qd.func arg: `data` already carries the resolved Python value, so bind it directly for</span>
+    <span class="c1"># `qd.static(cfg.field)`. Before the `annotations.template` check (`Final[T]` is not a `template`).</span>
     <span class="k">if</span> <span class="n">is_final_annotation</span><span class="p">(</span><span class="n">argument_type</span><span class="p">):</span>
         <span class="n">ctx</span><span class="o">.</span><span class="n">create_variable</span><span class="p">(</span><span class="n">argument_name</span><span class="p">,</span> <span class="n">data</span><span class="p">)</span>
         <span class="k">return</span> <span class="kc">None</span>

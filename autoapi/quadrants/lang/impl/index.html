@@ -381,7 +381,7 @@
 <td><p>The print function in Quadrants scope.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#quadrants.lang.impl.static_assert" title="quadrants.lang.impl.static_assert"><code class="xref py py-obj docutils literal notranslate"><span class="pre">static_assert</span></code></a>(cond[, msg])</p></td>
-<td><p>Throw AssertionError when <cite>cond</cite> is False.</p></td>
+<td><p>Throw AssertionError when <code class="code docutils literal notranslate"><span class="pre">cond</span></code> is False.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#quadrants.lang.impl.deactivate_all_snodes" title="quadrants.lang.impl.deactivate_all_snodes"><code class="xref py py-obj docutils literal notranslate"><span class="pre">deactivate_all_snodes</span></code></a>()</p></td>
 <td><p>Recursively deactivate all SNodes.</p></td>
@@ -405,7 +405,7 @@
 <td><p>Evaluates a Quadrants-scope expression at compile time.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#quadrants.lang.impl.grouped" title="quadrants.lang.impl.grouped"><code class="xref py py-obj docutils literal notranslate"><span class="pre">grouped</span></code></a>(x)</p></td>
-<td><p>Groups the indices in the iterator returned by <cite>ndrange()</cite> into a 1-D vector.</p></td>
+<td><p>Groups the indices in the iterator returned by <code class="code docutils literal notranslate"><span class="pre">ndrange()</span></code> into a 1-D vector.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#quadrants.lang.impl.stop_grad" title="quadrants.lang.impl.stop_grad"><code class="xref py py-obj docutils literal notranslate"><span class="pre">stop_grad</span></code></a>(x)</p></td>
 <td><p>Stops computing gradients during back propagation.</p></td>
@@ -426,9 +426,9 @@
 <dl class="py function">
 <dt class="sig sig-object py" id="quadrants.lang.impl.static_assert">
 <span class="sig-prename descclassname"><span class="pre">quadrants.lang.impl.</span></span><span class="sig-name descname"><span class="pre">static_assert</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">cond</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">msg</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/quadrants/lang/impl.html#static_assert"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.impl.static_assert" title="Link to this definition">#</a></dt>
-<dd><p>Throw AssertionError when <cite>cond</cite> is False.</p>
+<dd><p>Throw AssertionError when <code class="code docutils literal notranslate"><span class="pre">cond</span></code> is False.</p>
 <p>This function is called at compile time and has no runtime overhead.
-The bool value in <cite>cond</cite> must can be determined at compile time.</p>
+The bool value in <code class="code docutils literal notranslate"><span class="pre">cond</span></code> must can be determined at compile time.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -486,7 +486,7 @@ adjoint field to store the gradients.</p></li>
 <li><p><strong>needs_dual</strong> (<em>bool</em><em>, </em><a class="reference internal" href="../kernel_arguments/index.html#quadrants.lang.kernel_arguments.ArgMetadata.optional" title="quadrants.lang.kernel_arguments.ArgMetadata.optional"><em>optional</em></a>) – whether this field participates in autodiff (forward mode) and thus needs a dual
 field to store the gradients.</p></li>
 <li><p><strong>fill</strong> (<a class="reference internal" href="../kernel_arguments/index.html#quadrants.lang.kernel_arguments.ArgMetadata.optional" title="quadrants.lang.kernel_arguments.ArgMetadata.optional"><em>optional</em></a>) – Initial value, applied once when the field is materialized. Defaults to None (no explicit
-initialization). Unlike calling <code class="docutils literal notranslate"><span class="pre">field.fill()</span></code>, this does not materialize fields immediately.</p></li>
+initialization). Unlike calling <code class="code docutils literal notranslate"><span class="pre">field.fill()</span></code>, this does not materialize fields immediately.</p></li>
 </ul>
 </dd>
 </dl>
@@ -591,15 +591,15 @@ if the input is a scalar.</p>
 </dd>
 </dl>
 <p>Note that Quadrants has already provided a set of commonly used axes. For example,
-<cite>qd.ij</cite> is just <cite>axes(0, 1)</cite> under the hood.</p>
+<code class="code docutils literal notranslate"><span class="pre">qd.ij</span></code> is just <code class="code docutils literal notranslate"><span class="pre">axes(0,</span> <span class="pre">1)</span></code> under the hood.</p>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="quadrants.lang.impl.static">
 <span class="sig-prename descclassname"><span class="pre">quadrants.lang.impl.</span></span><span class="sig-name descname"><span class="pre">static</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">x</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">*</span></span><span class="n"><span class="pre">xs</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">Any</span></span></span><a class="reference internal" href="../../../../_modules/quadrants/lang/impl.html#static"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.impl.static" title="Link to this definition">#</a></dt>
 <dd><p>Evaluates a Quadrants-scope expression at compile time.</p>
-<p><cite>static()</cite> is what enables the so-called metaprogramming in Quadrants. It is
-in many ways similar to <code class="docutils literal notranslate"><span class="pre">constexpr</span></code> in C++.</p>
+<p><code class="code docutils literal notranslate"><span class="pre">static()</span></code> is what enables the so-called metaprogramming in Quadrants. It is
+in many ways similar to <code class="code docutils literal notranslate"><span class="pre">constexpr</span></code> in C++.</p>
 <p>See also <a class="reference external" href="https://docs.taichi-lang.org/docs/meta">https://docs.taichi-lang.org/docs/meta</a>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -610,7 +610,7 @@ in many ways similar to <code class="docutils literal notranslate"><span class="
 </dd>
 </dl>
 <p class="rubric">Example</p>
-<p>The most common usage of <cite>static()</cite> is for compile-time evaluation:</p>
+<p>The most common usage of <code class="code docutils literal notranslate"><span class="pre">static()</span></code> is for compile-time evaluation:</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">cond</span> <span class="o">=</span> <span class="kc">False</span>
 <span class="gp">&gt;&gt;&gt;</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nd">@qd</span><span class="o">.</span><span class="n">kernel</span>
@@ -621,7 +621,7 @@ in many ways similar to <code class="docutils literal notranslate"><span class="
 <span class="gp">&gt;&gt;&gt; </span>        <span class="n">do_b</span><span class="p">()</span>
 </pre></div>
 </div>
-<p>Depending on the value of <code class="docutils literal notranslate"><span class="pre">cond</span></code>, <code class="docutils literal notranslate"><span class="pre">run()</span></code> will be directly compiled into either <code class="docutils literal notranslate"><span class="pre">do_a()</span></code> or <code class="docutils literal notranslate"><span class="pre">do_b()</span></code>.
+<p>Depending on the value of <code class="code docutils literal notranslate"><span class="pre">cond</span></code>, <code class="code docutils literal notranslate"><span class="pre">run()</span></code> will be directly compiled into either <code class="code docutils literal notranslate"><span class="pre">do_a()</span></code> or <code class="code docutils literal notranslate"><span class="pre">do_b()</span></code>.
 Thus there won’t be a runtime condition check.</p>
 <p>Another common usage is for compile-time loop unrolling:</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="nd">@qd</span><span class="o">.</span><span class="n">kernel</span>
@@ -642,12 +642,12 @@ Thus there won’t be a runtime condition check.</p>
 <dl class="py function">
 <dt class="sig sig-object py" id="quadrants.lang.impl.grouped">
 <span class="sig-prename descclassname"><span class="pre">quadrants.lang.impl.</span></span><span class="sig-name descname"><span class="pre">grouped</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">x</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/quadrants/lang/impl.html#grouped"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.impl.grouped" title="Link to this definition">#</a></dt>
-<dd><p>Groups the indices in the iterator returned by <cite>ndrange()</cite> into a 1-D vector.</p>
-<p>This is often used when you want to iterate over all indices returned by <cite>ndrange()</cite>
-in one <cite>for</cite> loop and a single index.</p>
+<dd><p>Groups the indices in the iterator returned by <code class="code docutils literal notranslate"><span class="pre">ndrange()</span></code> into a 1-D vector.</p>
+<p>This is often used when you want to iterate over all indices returned by <code class="code docutils literal notranslate"><span class="pre">ndrange()</span></code>
+in one <code class="code docutils literal notranslate"><span class="pre">for</span></code> loop and a single index.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>x</strong> (<code class="xref py py-func docutils literal notranslate"><span class="pre">ndrange()</span></code>) – an iterator object returned by <cite>qd.ndrange</cite>.</p>
+<dd class="field-odd"><p><strong>x</strong> (<code class="xref py py-func docutils literal notranslate"><span class="pre">ndrange()</span></code>) – an iterator object returned by <code class="code docutils literal notranslate"><span class="pre">qd.ndrange</span></code>.</p>
 </dd>
 </dl>
 <dl>

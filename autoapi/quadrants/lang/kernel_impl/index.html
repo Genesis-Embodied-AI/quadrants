@@ -395,19 +395,19 @@
 <dd><p>Marks a function as callable in Quadrants-scope.</p>
 <p>This decorator transforms a Python function into a Quadrants one. Quadrants
 will JIT compile it into native instructions.</p>
-<p>Can be applied bare (<code class="docutils literal notranslate"><span class="pre">&#64;qd.func</span></code>) or with parameters (<code class="docutils literal notranslate"><span class="pre">&#64;qd.func(requires_top_level=True)</span></code>).</p>
+<p>Can be applied bare (<code class="code docutils literal notranslate"><span class="pre">&#64;qd.func</span></code>) or with parameters (<code class="code docutils literal notranslate"><span class="pre">&#64;qd.func(requires_top_level=True)</span></code>).</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>fn</strong> (<em>Callable</em>) – The Python function to be decorated</p></li>
 <li><p><strong>is_real_function</strong> (<em>bool</em>) – Whether the function is a real function</p></li>
 <li><p><strong>requires_top_level</strong> (<em>bool</em>) – <strong>Experimental</strong> (behaviour/API may change). If True, the func may only
-be called at the <strong>top level</strong> of a kernel (or directly inside a <code class="docutils literal notranslate"><span class="pre">while</span> <span class="pre">qd.graph.do_while(...)</span></code>
-body). Calling it nested inside ordinary runtime <code class="docutils literal notranslate"><span class="pre">for</span></code> / <code class="docutils literal notranslate"><span class="pre">if</span></code> / <code class="docutils literal notranslate"><span class="pre">while</span></code> control flow raises a
+be called at the <strong>top level</strong> of a kernel (or directly inside a <code class="code docutils literal notranslate"><span class="pre">while</span> <span class="pre">qd.graph.do_while(...)</span></code>
+body). Calling it nested inside ordinary runtime <code class="code docutils literal notranslate"><span class="pre">for</span></code> / <code class="code docutils literal notranslate"><span class="pre">if</span></code> / <code class="code docutils literal notranslate"><span class="pre">while</span></code> control flow raises a
 <code class="xref py py-class docutils literal notranslate"><span class="pre">QuadrantsSyntaxError</span></code> at compile time. Intended for multi-phase device ops whose per-phase
-top-level <code class="docutils literal notranslate"><span class="pre">for</span></code> loops must each lower to their own offloaded launch (e.g. the <code class="docutils literal notranslate"><span class="pre">qd.algorithms</span></code>
+top-level <code class="code docutils literal notranslate"><span class="pre">for</span></code> loops must each lower to their own offloaded launch (e.g. the <code class="code docutils literal notranslate"><span class="pre">qd.algorithms</span></code>
 reductions / scans / sort); nesting the call demotes those loops out of top-level position,
-collapsing the inter-phase grid-wide barriers and silently corrupting the result. <code class="docutils literal notranslate"><span class="pre">qd.static</span></code>
+collapsing the inter-phase grid-wide barriers and silently corrupting the result. <code class="code docutils literal notranslate"><span class="pre">qd.static</span></code>
 (compile-time) loops do not trip the check.</p></li>
 </ul>
 </dd>
@@ -464,7 +464,7 @@ Python function.</p>
 <dd><p>Marks a function as a Quadrants kernel.</p>
 <p>A Quadrants kernel is a function written in Python, and gets JIT compiled by
 Quadrants into native CPU/GPU instructions (e.g. a series of CUDA kernels).
-The top-level <code class="docutils literal notranslate"><span class="pre">for</span></code> loops are automatically parallelized, and distributed
+The top-level <code class="code docutils literal notranslate"><span class="pre">for</span></code> loops are automatically parallelized, and distributed
 to either a CPU thread pool or massively parallel GPUs.</p>
 <p>Kernel’s gradient kernel would be generated automatically by the AutoDiff system.</p>
 <dl class="field-list simple">
@@ -474,10 +474,10 @@ to either a CPU thread pool or massively parallel GPUs.</p>
 into a CUDA graph on first launch and replayed on subsequent
 launches, reducing per-kernel launch overhead. Non-CUDA backends
 are not supported currently.</p></li>
-<li><p><strong>checkpoints</strong> – If True, opt into the (experimental) <code class="docutils literal notranslate"><span class="pre">qd.checkpoint</span></code> pause / resume model.
-<code class="docutils literal notranslate"><span class="pre">with</span> <span class="pre">qd.checkpoint(cp_id,</span> <span class="pre">yield_on=flag):</span></code> blocks in the kernel body become pause points the host can
-resume from via <code class="docutils literal notranslate"><span class="pre">kernel.resume(from_checkpoint=cp_id)</span></code>. Requires <code class="docutils literal notranslate"><span class="pre">graph=True</span></code>.
-<code class="docutils literal notranslate"><span class="pre">qd.checkpoint(...)</span></code> in the body is rejected unless this flag is set.</p></li>
+<li><p><strong>checkpoints</strong> – If True, opt into the (experimental) <code class="code docutils literal notranslate"><span class="pre">qd.checkpoint</span></code> pause / resume model.
+<code class="code docutils literal notranslate"><span class="pre">with</span> <span class="pre">qd.checkpoint(cp_id,</span> <span class="pre">yield_on=flag):</span></code> blocks in the kernel body become pause points the host can
+resume from via <code class="code docutils literal notranslate"><span class="pre">kernel.resume(from_checkpoint=cp_id)</span></code>. Requires <code class="code docutils literal notranslate"><span class="pre">graph=True</span></code>.
+<code class="code docutils literal notranslate"><span class="pre">qd.checkpoint(...)</span></code> in the body is rejected unless this flag is set.</p></li>
 </ul>
 </dd>
 </dl>

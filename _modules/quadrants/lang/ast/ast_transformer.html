@@ -467,17 +467,17 @@
         <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">node</span><span class="p">,</span> <span class="p">(</span><span class="n">ast</span><span class="o">.</span><span class="n">stmt</span><span class="p">,</span> <span class="n">ast</span><span class="o">.</span><span class="n">expr</span><span class="p">))</span> <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">node</span><span class="o">.</span><span class="n">ptr</span><span class="p">,</span> <span class="n">Expr</span><span class="p">):</span>
             <span class="n">node</span><span class="o">.</span><span class="n">ptr</span><span class="o">.</span><span class="n">dbg_info</span> <span class="o">=</span> <span class="n">_qd_core</span><span class="o">.</span><span class="n">DebugInfo</span><span class="p">(</span><span class="n">ctx</span><span class="o">.</span><span class="n">memoized_get_formatted_location_with_source_context</span><span class="p">(</span><span class="n">node</span><span class="p">))</span>
             <span class="n">node</span><span class="o">.</span><span class="n">ptr</span><span class="o">.</span><span class="n">ptr</span><span class="o">.</span><span class="n">set_dbg_info</span><span class="p">(</span><span class="n">node</span><span class="o">.</span><span class="n">ptr</span><span class="o">.</span><span class="n">dbg_info</span><span class="p">)</span>
-        <span class="c1"># ``qd.static`` is intentionally NOT a purity escape hatch: a captured module global is still flagged inside</span>
+        <span class="c1"># `qd.static` is intentionally NOT a purity escape hatch: a captured module global is still flagged inside</span>
         <span class="c1"># a static scope, since its value never enters the fastcache key regardless of static wrapping.</span>
         <span class="k">if</span> <span class="n">ctx</span><span class="o">.</span><span class="n">is_pure</span> <span class="ow">and</span> <span class="n">node</span><span class="o">.</span><span class="n">violates_pure</span><span class="p">:</span>
-            <span class="c1"># ``str`` is included alongside the numeric/``Field`` types: a captured string only affects a kernel through</span>
-            <span class="c1"># compile-time ``qd.static`` branches, and its value never enters the fastcache key, so it is cache-unsafe</span>
+            <span class="c1"># `str` is included alongside the numeric/`Field` types: a captured string only affects a kernel through</span>
+            <span class="c1"># compile-time `qd.static` branches, and its value never enters the fastcache key, so it is cache-unsafe</span>
             <span class="c1"># in exactly the same way as a captured int/float.</span>
             <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">node</span><span class="o">.</span><span class="n">ptr</span><span class="p">,</span> <span class="p">(</span><span class="nb">float</span><span class="p">,</span> <span class="nb">int</span><span class="p">,</span> <span class="nb">str</span><span class="p">,</span> <span class="n">Field</span><span class="p">)):</span>
                 <span class="k">if</span> <span class="ow">not</span> <span class="n">_is_quadrants_internal_file</span><span class="p">(</span><span class="n">ctx</span><span class="o">.</span><span class="n">file</span><span class="p">):</span>
                     <span class="n">message</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"[PURE.VIOLATION] WARNING: Accessing global variable </span><span class="si">{</span><span class="n">node</span><span class="o">.</span><span class="n">id</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">node</span><span class="o">.</span><span class="n">ptr</span><span class="p">)</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">node</span><span class="o">.</span><span class="n">violates_pure_reason</span><span class="si">}</span><span class="s2">"</span>
-                    <span class="c1"># Transition period: violations inside a ``qd.static`` scope only warn instead of raising, giving</span>
-                    <span class="c1"># downstream code time to migrate such constants to kernel params. ``UPPERCASE`` names also warn.</span>
+                    <span class="c1"># Transition period: violations inside a `qd.static` scope only warn instead of raising, giving</span>
+                    <span class="c1"># downstream code time to migrate such constants to kernel params. `UPPERCASE` names also warn.</span>
                     <span class="k">if</span> <span class="n">node</span><span class="o">.</span><span class="n">id</span><span class="o">.</span><span class="n">upper</span><span class="p">()</span> <span class="o">==</span> <span class="n">node</span><span class="o">.</span><span class="n">id</span> <span class="ow">or</span> <span class="n">ctx</span><span class="o">.</span><span class="n">is_in_static_scope</span><span class="p">():</span>
                         <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span><span class="n">message</span><span class="p">)</span>
                     <span class="k">else</span><span class="p">:</span>
@@ -676,15 +676,15 @@
     <span class="nd">@staticmethod</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">_unpack_layout_vector_index</span><span class="p">(</span><span class="n">ast_builder</span><span class="p">:</span> <span class="n">_qd_core</span><span class="o">.</span><span class="n">ASTBuilder</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="n">index</span><span class="p">:</span> <span class="n">_LayoutIndex</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">_LayoutIndex</span><span class="p">]:</span>
 <span class="w">        </span><span class="sd">"""Unpack Python lists, tuples, single-column Matrix indices, and rank-1 Expr indices for per-axis layout</span>
-<span class="sd">        permutation. Otherwise return ``[index]`` unchanged.</span>
+<span class="sd">        permutation. Otherwise return `[index]` unchanged.</span>
 
 <span class="sd">        Handles the following forms a single subscript can take inside a kernel:</span>
 
-<span class="sd">        - Python ``list`` / ``tuple``, including indices passed through a ``@qd.func``.</span>
-<span class="sd">        - ``Matrix`` (Python class) indices supplied from Python scope.</span>
-<span class="sd">        - ``Expr`` with tensor shape ``(N,)`` - produced by ``matrix.make_matrix(loop_indices, ...)`` in</span>
+<span class="sd">        - Python `list` / `tuple`, including indices passed through a `@qd.func`.</span>
+<span class="sd">        - `Matrix` (Python class) indices supplied from Python scope.</span>
+<span class="sd">        - `Expr` with tensor shape `(N,)` - produced by `matrix.make_matrix(loop_indices, ...)` in</span>
 <span class="sd">          :func:`build_struct_for` / :func:`build_grouped_ndrange_for`, which is what real kernels see for</span>
-<span class="sd">          ``for I in qd.grouped(...)``.</span>
+<span class="sd">          `for I in qd.grouped(...)`.</span>
 <span class="sd">        """</span>
         <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">index</span><span class="p">,</span> <span class="p">(</span><span class="nb">list</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">)):</span>
             <span class="k">return</span> <span class="nb">list</span><span class="p">(</span><span class="n">index</span><span class="p">)</span>
@@ -702,8 +702,8 @@
     <span class="k">def</span><span class="w"> </span><span class="nf">build_Subscript</span><span class="p">(</span><span class="n">ctx</span><span class="p">:</span> <span class="n">FuncCompilePassContext</span><span class="p">,</span> <span class="n">node</span><span class="p">:</span> <span class="n">ast</span><span class="o">.</span><span class="n">Subscript</span><span class="p">):</span>
         <span class="n">build_stmt</span><span class="p">(</span><span class="n">ctx</span><span class="p">,</span> <span class="n">node</span><span class="o">.</span><span class="n">value</span><span class="p">)</span>
         <span class="n">build_stmt</span><span class="p">(</span><span class="n">ctx</span><span class="p">,</span> <span class="n">node</span><span class="o">.</span><span class="n">slice</span><span class="p">)</span>
-        <span class="c1"># Unpacked-vector group subscript: rewrite ``obj.{group}[k]`` to a direct reference to the synthetic scalar</span>
-        <span class="c1"># field ``_{group}{k}`` when ``k`` is a python-int. The resolution lives entirely at AST-build time so the</span>
+        <span class="c1"># Unpacked-vector group subscript: rewrite `obj.{group}[k]` to a direct reference to the synthetic scalar</span>
+        <span class="c1"># field `_{group}{k}` when `k` is a python-int. The resolution lives entirely at AST-build time so the</span>
         <span class="c1"># runtime IR/PTX is byte-identical to the named-field form. Runtime indices are not supported here -- the user</span>
         <span class="c1"># must spell the cascade explicitly.</span>
         <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">node</span><span class="o">.</span><span class="n">value</span><span class="o">.</span><span class="n">ptr</span><span class="p">,</span> <span class="n">_UnpackedVectorRef</span><span class="p">):</span>
@@ -715,20 +715,20 @@
             <span class="k">return</span> <span class="n">node</span><span class="o">.</span><span class="n">ptr</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">ASTTransformer</span><span class="o">.</span><span class="n">is_tuple</span><span class="p">(</span><span class="n">node</span><span class="o">.</span><span class="n">slice</span><span class="p">):</span>
             <span class="n">node</span><span class="o">.</span><span class="n">slice</span><span class="o">.</span><span class="n">ptr</span> <span class="o">=</span> <span class="p">[</span><span class="n">node</span><span class="o">.</span><span class="n">slice</span><span class="o">.</span><span class="n">ptr</span><span class="p">]</span>
-        <span class="c1"># Tensors layout: a layout-tagged Ndarray or Field with a non-identity ``_qd_layout`` has its canonical indices</span>
-        <span class="c1"># permuted into physical-storage order before forwarding. ``None`` and identity layouts are handled</span>
+        <span class="c1"># Tensors layout: a layout-tagged Ndarray or Field with a non-identity `_qd_layout` has its canonical indices</span>
+        <span class="c1"># permuted into physical-storage order before forwarding. `None` and identity layouts are handled</span>
         <span class="c1"># transparently (no rewrite =&gt; byte-identical IR for legacy code).</span>
         <span class="c1">#</span>
-        <span class="c1"># Both backends use the same attribute name (``_qd_layout``) and the same storage contract: the underlying</span>
-        <span class="c1"># buffer is allocated at the permuted physical shape (``[shape[a] for a in layout]``) with natural axis order,</span>
-        <span class="c1"># and the rewrite here translates each user-supplied canonical index tuple ``(i0, ..., i_{N-1})`` into</span>
-        <span class="c1"># ``(i_{layout[0]}, ..., i_{layout[N-1]})`` - the physical index tuple that the flat rank-N SNode / Ndarray</span>
+        <span class="c1"># Both backends use the same attribute name (`_qd_layout`) and the same storage contract: the underlying</span>
+        <span class="c1"># buffer is allocated at the permuted physical shape (`[shape[a] for a in layout]`) with natural axis order,</span>
+        <span class="c1"># and the rewrite here translates each user-supplied canonical index tuple `(i0, ..., i_{N-1})` into</span>
+        <span class="c1"># `(i_{layout[0]}, ..., i_{layout[N-1]})` - the physical index tuple that the flat rank-N SNode / Ndarray</span>
         <span class="c1"># expects.</span>
         <span class="c1">#</span>
         <span class="c1"># Two indexing forms must be permuted:</span>
-        <span class="c1"># 1. Multi-arg subscript ``x[i, j, ...]``: ``node.slice.ptr`` is already a list of N scalars; permute by axis.</span>
-        <span class="c1"># 2. Single-sequence subscript ``x[I]`` where I is a list, tuple, or vector coming from ``qd.grouped(...)``:</span>
-        <span class="c1">#    unpack into N scalars first, then permute. Without this, ``x[I]`` writes at canonical indices into the</span>
+        <span class="c1"># 1. Multi-arg subscript `x[i, j, ...]`: `node.slice.ptr` is already a list of N scalars; permute by axis.</span>
+        <span class="c1"># 2. Single-sequence subscript `x[I]` where I is a list, tuple, or vector coming from `qd.grouped(...)`:</span>
+        <span class="c1">#    unpack into N scalars first, then permute. Without this, `x[I]` writes at canonical indices into the</span>
         <span class="c1">#    permuted physical buffer, potentially going out of bounds.</span>
         <span class="n">layout</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">node</span><span class="o">.</span><span class="n">value</span><span class="o">.</span><span class="n">ptr</span><span class="p">,</span> <span class="s2">"_qd_layout"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">layout</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
@@ -1147,15 +1147,15 @@
 <span class="sd">        `_declare_args_for_ndarrays_in_containers`), return the `AnyArray` proxy from the cache. Otherwise return</span>
 <span class="sd">        *value* unchanged.</span>
 
-<span class="sd">        Also records the source ndarray id in ``pruning.used_struct_ndarray_ids`` on the non-enforcing first pass, so</span>
-<span class="sd">        that the enforcing pass can skip ndarrays the kernel never accesses. An already-promoted ``AnyArray`` (tagged</span>
-<span class="sd">        with ``_qd_source_ndarray_id``) counts too: that is how accesses inside an inlined ``@qd.func`` body arrive.</span>
+<span class="sd">        Also records the source ndarray id in `pruning.used_struct_ndarray_ids` on the non-enforcing first pass, so</span>
+<span class="sd">        that the enforcing pass can skip ndarrays the kernel never accesses. An already-promoted `AnyArray` (tagged</span>
+<span class="sd">        with `_qd_source_ndarray_id`) counts too: that is how accesses inside an inlined `@qd.func` body arrive.</span>
 <span class="sd">        """</span>
         <span class="kn">from</span><span class="w"> </span><span class="nn">quadrants.lang._ndarray</span><span class="w"> </span><span class="kn">import</span> <span class="n">Ndarray</span>  <span class="c1"># pylint: disable=C0415</span>
 
         <span class="n">pruning</span> <span class="o">=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">kernel_compile_context</span><span class="o">.</span><span class="n">pruning</span>
-        <span class="c1"># Same gate as ``build_Name``'s mark_used: the callee body's own accesses are what count, not the synthetic</span>
-        <span class="c1"># per-leaf expansion of a ``@qd.func`` call's arguments.</span>
+        <span class="c1"># Same gate as `build_Name`'s mark_used: the callee body's own accesses are what count, not the synthetic</span>
+        <span class="c1"># per-leaf expansion of a `@qd.func` call's arguments.</span>
         <span class="n">should_mark</span> <span class="o">=</span> <span class="ow">not</span> <span class="n">pruning</span><span class="o">.</span><span class="n">enforcing</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">ctx</span><span class="o">.</span><span class="n">expanding_dataclass_call_parameters</span>
         <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">Ndarray</span><span class="p">):</span>
             <span class="n">cache</span> <span class="o">=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">kernel_compile_context</span><span class="o">.</span><span class="n">current_pass</span><span class="o">.</span><span class="n">ndarray_to_any_array</span>
@@ -1276,11 +1276,11 @@
                 <span class="n">node</span><span class="o">.</span><span class="n">ptr</span> <span class="o">=</span> <span class="n">node</span><span class="o">.</span><span class="n">ptr</span><span class="o">.</span><span class="n">_unwrap</span><span class="p">()</span>
             <span class="n">node</span><span class="o">.</span><span class="n">ptr</span> <span class="o">=</span> <span class="n">ASTTransformer</span><span class="o">.</span><span class="n">_promote_ndarray_if_declared</span><span class="p">(</span><span class="n">ctx</span><span class="p">,</span> <span class="n">node</span><span class="o">.</span><span class="n">ptr</span><span class="p">)</span>
         <span class="k">else</span><span class="p">:</span>
-            <span class="c1"># Unpacked-vector group access on a ``@qd.dataclass`` Struct expression. Returns a transient</span>
-            <span class="c1"># ``_UnpackedVectorRef`` that ``build_Subscript`` (or its assignment-LHS sibling) resolves to a direct field</span>
-            <span class="c1"># reference. The lookup is by-name on ``_qd_unpacked_groups``, which ``StructType.__call__`` attaches to</span>
-            <span class="c1"># every Struct instance whose type declared at least one vector field with ``unpacked=True``. Tested in</span>
-            <span class="c1"># ``test_unpacked.py``.</span>
+            <span class="c1"># Unpacked-vector group access on a `@qd.dataclass` Struct expression. Returns a transient</span>
+            <span class="c1"># `_UnpackedVectorRef` that `build_Subscript` (or its assignment-LHS sibling) resolves to a direct field</span>
+            <span class="c1"># reference. The lookup is by-name on `_qd_unpacked_groups`, which `StructType.__call__` attaches to</span>
+            <span class="c1"># every Struct instance whose type declared at least one vector field with `unpacked=True`. Tested in</span>
+            <span class="c1"># `test_unpacked.py`.</span>
             <span class="n">groups</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">node</span><span class="o">.</span><span class="n">value</span><span class="o">.</span><span class="n">ptr</span><span class="p">,</span> <span class="s2">"_qd_unpacked_groups"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
             <span class="k">if</span> <span class="n">groups</span> <span class="ow">and</span> <span class="n">node</span><span class="o">.</span><span class="n">attr</span> <span class="ow">in</span> <span class="n">groups</span><span class="p">:</span>
                 <span class="n">count</span><span class="p">,</span> <span class="n">dtype</span><span class="p">,</span> <span class="n">naming_fn</span> <span class="o">=</span> <span class="n">groups</span><span class="p">[</span><span class="n">node</span><span class="o">.</span><span class="n">attr</span><span class="p">]</span>
@@ -1299,11 +1299,11 @@
                 <span class="n">node</span><span class="o">.</span><span class="n">ptr</span><span class="p">,</span>
                 <span class="n">ctx</span><span class="o">.</span><span class="n">kernel_compile_context</span><span class="o">.</span><span class="n">current_pass</span><span class="o">.</span><span class="n">discovered_outer_dataclass_parent_id_attribute_name_pair_set</span><span class="p">,</span>
             <span class="p">)</span>
-            <span class="c1"># ``qd.Tensor`` wrappers reached via attribute access on a ``@qd.data_oriented`` struct field at AST-build</span>
-            <span class="c1"># time. The IR layer downstream (``build_Subscript`` -&gt; ``impl.subscript``) only knows about ``Ndarray`` /</span>
-            <span class="c1"># ``Field`` / ``Expr``; the wrapper is host-side. Unwrap here so ``state.a[i, j]`` inside a kernel body</span>
-            <span class="c1"># resolves to the bare impl. Top-level wrapper args (``def k(x: qd.Tensor)``) are unwrapped earlier in</span>
-            <span class="c1"># ``Kernel.__call__``; this handles the in-struct case.</span>
+            <span class="c1"># `qd.Tensor` wrappers reached via attribute access on a `@qd.data_oriented` struct field at AST-build</span>
+            <span class="c1"># time. The IR layer downstream (`build_Subscript` -&gt; `impl.subscript`) only knows about `Ndarray` /</span>
+            <span class="c1"># `Field` / `Expr`; the wrapper is host-side. Unwrap here so `state.a[i, j]` inside a kernel body</span>
+            <span class="c1"># resolves to the bare impl. Top-level wrapper args (`def k(x: qd.Tensor)`) are unwrapped earlier in</span>
+            <span class="c1"># `Kernel.__call__`; this handles the in-struct case.</span>
             <span class="kn">from</span><span class="w"> </span><span class="nn">quadrants._tensor_wrapper</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>  <span class="c1"># pylint: disable=C0415</span>
                 <span class="n">Tensor</span> <span class="k">as</span> <span class="n">_TensorClass</span><span class="p">,</span>
             <span class="p">)</span>
@@ -1314,9 +1314,9 @@
             <span class="n">node</span><span class="o">.</span><span class="n">violates_pure</span> <span class="o">=</span> <span class="n">node</span><span class="o">.</span><span class="n">value</span><span class="o">.</span><span class="n">violates_pure</span>
             <span class="k">if</span> <span class="n">node</span><span class="o">.</span><span class="n">violates_pure</span><span class="p">:</span>
                 <span class="n">node</span><span class="o">.</span><span class="n">violates_pure_reason</span> <span class="o">=</span> <span class="n">node</span><span class="o">.</span><span class="n">value</span><span class="o">.</span><span class="n">violates_pure_reason</span>
-            <span class="c1"># ``qd.static`` is intentionally NOT a purity escape hatch (see ``build_Name``).</span>
+            <span class="c1"># `qd.static` is intentionally NOT a purity escape hatch (see `build_Name`).</span>
             <span class="k">if</span> <span class="n">ctx</span><span class="o">.</span><span class="n">is_pure</span> <span class="ow">and</span> <span class="n">node</span><span class="o">.</span><span class="n">violates_pure</span><span class="p">:</span>
-                <span class="c1"># ``str`` included for the same reason as in ``build_Name``: a captured string is cache-unsafe.</span>
+                <span class="c1"># `str` included for the same reason as in `build_Name`: a captured string is cache-unsafe.</span>
                 <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">node</span><span class="o">.</span><span class="n">ptr</span><span class="p">,</span> <span class="p">(</span><span class="nb">int</span><span class="p">,</span> <span class="nb">float</span><span class="p">,</span> <span class="nb">str</span><span class="p">,</span> <span class="n">Field</span><span class="p">)):</span>
                     <span class="n">violation</span> <span class="o">=</span> <span class="kc">True</span>
                     <span class="k">if</span> <span class="n">violation</span> <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">node</span><span class="o">.</span><span class="n">ptr</span><span class="p">,</span> <span class="n">enum</span><span class="o">.</span><span class="n">Enum</span><span class="p">):</span>
@@ -1327,7 +1327,7 @@
                         <span class="n">violation</span> <span class="o">=</span> <span class="kc">False</span>
                     <span class="k">if</span> <span class="n">violation</span><span class="p">:</span>
                         <span class="n">message</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"[PURE.VIOLATION] WARNING: Accessing global var </span><span class="si">{</span><span class="n">node</span><span class="o">.</span><span class="n">attr</span><span class="si">}</span><span class="s2"> from outside function scope within pure kernel </span><span class="si">{</span><span class="n">node</span><span class="o">.</span><span class="n">value</span><span class="o">.</span><span class="n">violates_pure_reason</span><span class="si">}</span><span class="s2">"</span>
-                        <span class="c1"># Transition period (see ``build_Name``): ``qd.static`` scope downgrades this to a warning.</span>
+                        <span class="c1"># Transition period (see `build_Name`): `qd.static` scope downgrades this to a warning.</span>
                         <span class="k">if</span> <span class="n">node</span><span class="o">.</span><span class="n">attr</span><span class="o">.</span><span class="n">upper</span><span class="p">()</span> <span class="o">==</span> <span class="n">node</span><span class="o">.</span><span class="n">attr</span> <span class="ow">or</span> <span class="n">ctx</span><span class="o">.</span><span class="n">is_in_static_scope</span><span class="p">():</span>
                             <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span><span class="n">message</span><span class="p">)</span>
                         <span class="k">else</span><span class="p">:</span>
@@ -1709,9 +1709,9 @@
                     <span class="s2">"Please check if the number of arguments of qd.ndrange() is equal to "</span>
                     <span class="s2">"the number of the loop variables."</span>
                 <span class="p">)</span>
-            <span class="c1"># ``physical_to_canonical[p]`` is the canonical (user-visible) axis index that receives</span>
-            <span class="c1"># the decomposed index for physical nesting level ``p``. For the identity / ``axes=None``</span>
-            <span class="c1"># case this is ``[0, 1, ..., n-1]`` and the emitted IR matches the pre-``axes=`` codegen</span>
+            <span class="c1"># `physical_to_canonical[p]` is the canonical (user-visible) axis index that receives</span>
+            <span class="c1"># the decomposed index for physical nesting level `p`. For the identity / `axes=None`</span>
+            <span class="c1"># case this is `[0, 1, ..., n-1]` and the emitted IR matches the pre-`axes=` codegen</span>
             <span class="c1"># byte-for-byte.</span>
             <span class="n">physical_to_canonical</span> <span class="o">=</span> <span class="n">ndrange_var</span><span class="o">.</span><span class="n">_physical_to_canonical</span>
             <span class="n">n_levels</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">ndrange_var</span><span class="o">.</span><span class="n">dimensions</span><span class="p">)</span>
@@ -1766,9 +1766,9 @@
 
             <span class="n">ctx</span><span class="o">.</span><span class="n">create_variable</span><span class="p">(</span><span class="n">target</span><span class="p">,</span> <span class="n">target_var</span><span class="p">)</span>
             <span class="n">I</span> <span class="o">=</span> <span class="n">impl</span><span class="o">.</span><span class="n">expr_init</span><span class="p">(</span><span class="n">ndrange_loop_var</span><span class="p">)</span>
-            <span class="c1"># See ``build_ndrange_for`` above for the ``axes=`` semantics. The grouped target_var</span>
-            <span class="c1"># is a vector indexed by canonical axis, so element ``physical_to_canonical[p]`` (not ``p``)</span>
-            <span class="c1"># receives the decomposition of physical level ``p``.</span>
+            <span class="c1"># See `build_ndrange_for` above for the `axes=` semantics. The grouped target_var</span>
+            <span class="c1"># is a vector indexed by canonical axis, so element `physical_to_canonical[p]` (not `p`)</span>
+            <span class="c1"># receives the decomposition of physical level `p`.</span>
             <span class="n">physical_to_canonical</span> <span class="o">=</span> <span class="n">ndrange_var</span><span class="o">.</span><span class="n">_physical_to_canonical</span>
             <span class="n">n_levels</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">ndrange_var</span><span class="o">.</span><span class="n">dimensions</span><span class="p">)</span>
             <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">n_levels</span><span class="p">):</span>
@@ -1810,9 +1810,9 @@
                 <span class="n">expr_group</span> <span class="o">=</span> <span class="n">expr</span><span class="o">.</span><span class="n">make_expr_group</span><span class="p">(</span><span class="n">loop_indices</span><span class="p">)</span>
                 <span class="n">impl</span><span class="o">.</span><span class="n">begin_frontend_struct_for</span><span class="p">(</span><span class="n">ctx</span><span class="o">.</span><span class="n">ast_builder</span><span class="p">,</span> <span class="n">expr_group</span><span class="p">,</span> <span class="n">loop_var</span><span class="p">)</span>
                 <span class="c1"># Layout-tagged tensors (both ndarray and field): the runtime delivers *physical* loop indices (one</span>
-                <span class="c1"># per axis of the underlying buffer), but the user-visible ``I`` must be canonical so that ``x[I]``</span>
+                <span class="c1"># per axis of the underlying buffer), but the user-visible `I` must be canonical so that `x[I]`</span>
                 <span class="c1"># round-trips correctly through the canonical-&gt;physical AST rewrite in :func:`build_Subscript`.</span>
-                <span class="c1"># Reorder the indices so position ``m`` carries the canonical-axis-``m`` value.</span>
+                <span class="c1"># Reorder the indices so position `m` carries the canonical-axis-`m` value.</span>
                 <span class="n">layout</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">loop_var</span><span class="p">,</span> <span class="s2">"_qd_layout"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
                 <span class="k">if</span> <span class="n">layout</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">layout</span><span class="p">)</span> <span class="o">==</span> <span class="nb">len</span><span class="p">(</span><span class="n">loop_indices</span><span class="p">):</span>
                     <span class="n">invperm</span> <span class="o">=</span> <span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">*</span> <span class="nb">len</span><span class="p">(</span><span class="n">layout</span><span class="p">)</span>
@@ -1827,7 +1827,7 @@
             <span class="k">else</span><span class="p">:</span>
                 <span class="n">loop_var</span> <span class="o">=</span> <span class="n">node</span><span class="o">.</span><span class="n">iter</span><span class="o">.</span><span class="n">ptr</span>
                 <span class="c1"># Layout-tagged tensors (both ndarray and field): the runtime fills the loop-target slots with</span>
-                <span class="c1"># *physical* indices but the user spelled them with canonical names (``for i, j in x`` where ``i``</span>
+                <span class="c1"># *physical* indices but the user spelled them with canonical names (`for i, j in x` where `i`</span>
                 <span class="c1"># is canonical axis 0). Allocate hidden physical slots and rebind each user name to the physical slot</span>
                 <span class="c1"># whose runtime value is the canonical-axis value the user expects.</span>
                 <span class="n">layout</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">loop_var</span><span class="p">,</span> <span class="s2">"_qd_layout"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
@@ -2001,13 +2001,13 @@
 
     <span class="nd">@staticmethod</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">_is_graph_do_while_call</span><span class="p">(</span><span class="n">node</span><span class="p">:</span> <span class="n">ast</span><span class="o">.</span><span class="n">expr</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ast</span><span class="o">.</span><span class="n">expr</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">"""If *node* is ``qd.graph.do_while(arg)`` (or the deprecated ``qd.graph_do_while(arg)``) return the arg AST</span>
+<span class="w">        </span><span class="sd">"""If *node* is `qd.graph.do_while(arg)` (or the deprecated `qd.graph_do_while(arg)`) return the arg AST</span>
 <span class="sd">        node, else None.</span>
 
-<span class="sd">        ``arg`` may be an ``ast.Name`` (a bare kernel parameter, e.g. ``counter``) or an ``ast.Attribute`` chain (a</span>
-<span class="sd">        ``@qd.data_oriented`` member ndarray such as ``self.counter`` or a ``@dataclasses.dataclass`` parameter member</span>
-<span class="sd">        such as ``params.counter``). The actual resolution to a kernel ndarray argument happens in ``build_While`` via</span>
-<span class="sd">        ``_resolve_ndarray_kernel_arg_id``.</span>
+<span class="sd">        `arg` may be an `ast.Name` (a bare kernel parameter, e.g. `counter`) or an `ast.Attribute` chain (a</span>
+<span class="sd">        `@qd.data_oriented` member ndarray such as `self.counter` or a `@dataclasses.dataclass` parameter member</span>
+<span class="sd">        such as `params.counter`). The actual resolution to a kernel ndarray argument happens in `build_While` via</span>
+<span class="sd">        `_resolve_ndarray_kernel_arg_id`.</span>
 <span class="sd">        """</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">node</span><span class="p">,</span> <span class="n">ast</span><span class="o">.</span><span class="n">Call</span><span class="p">):</span>
             <span class="k">return</span> <span class="kc">None</span>
@@ -2024,10 +2024,10 @@
         <span class="n">node</span><span class="p">:</span> <span class="n">ast</span><span class="o">.</span><span class="n">expr</span><span class="p">,</span>
         <span class="n">usage</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">int</span><span class="p">]:</span>
-<span class="w">        </span><span class="sd">"""Thin forwarding wrapper around ``ndarray_arg_resolver.resolve_ndarray_kernel_arg_id``; the actual logic lives</span>
-<span class="sd">        in module ``ast_transformers/ndarray_arg_resolver.py`` to keep this file from growing per-feature (same pattern</span>
-<span class="sd">        as ``_is_checkpoint_call`` / ``CheckpointTransformer``). Returns ``(label, flat_cpp_arg_id)`` or raises</span>
-<span class="sd">        ``QuadrantsSyntaxError``."""</span>
+<span class="w">        </span><span class="sd">"""Thin forwarding wrapper around `ndarray_arg_resolver.resolve_ndarray_kernel_arg_id`; the actual logic lives</span>
+<span class="sd">        in module `ast_transformers/ndarray_arg_resolver.py` to keep this file from growing per-feature (same pattern</span>
+<span class="sd">        as `_is_checkpoint_call` / `CheckpointTransformer`). Returns `(label, flat_cpp_arg_id)` or raises</span>
+<span class="sd">        `QuadrantsSyntaxError`."""</span>
         <span class="c1"># pylint: disable-next=C0415,import-outside-toplevel</span>
         <span class="kn">from</span><span class="w"> </span><span class="nn">quadrants.lang.ast.ast_transformers.ndarray_arg_resolver</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
             <span class="n">resolve_ndarray_kernel_arg_id</span><span class="p">,</span>
@@ -2037,9 +2037,9 @@
 
     <span class="nd">@staticmethod</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">_is_checkpoint_call</span><span class="p">(</span><span class="n">node</span><span class="p">:</span> <span class="n">ast</span><span class="o">.</span><span class="n">expr</span><span class="p">,</span> <span class="n">global_vars</span><span class="p">:</span> <span class="nb">dict</span><span class="p">):</span>
-<span class="w">        </span><span class="sd">"""Thin forwarding wrapper around ``CheckpointTransformer.is_checkpoint_call``; the actual logic lives in module</span>
-<span class="sd">        ``ast_transformers/checkpoint_transformer.py`` to keep this file from growing per-feature. Returns a</span>
-<span class="sd">        ``CheckpointCallInfo`` or ``None``."""</span>
+<span class="w">        </span><span class="sd">"""Thin forwarding wrapper around `CheckpointTransformer.is_checkpoint_call`; the actual logic lives in module</span>
+<span class="sd">        `ast_transformers/checkpoint_transformer.py` to keep this file from growing per-feature. Returns a</span>
+<span class="sd">        `CheckpointCallInfo` or `None`."""</span>
         <span class="k">return</span> <span class="n">CheckpointTransformer</span><span class="o">.</span><span class="n">is_checkpoint_call</span><span class="p">(</span><span class="n">node</span><span class="p">,</span> <span class="n">global_vars</span><span class="p">)</span>
 
     <span class="nd">@staticmethod</span>
@@ -2067,8 +2067,8 @@
                 <span class="p">)</span>
             <span class="c1"># Resolve the condition ndarray (bare parameter or @qd.data_oriented member) to its flat C++ arg-id at AST-</span>
             <span class="c1"># build time -- the same id the runtime needs -- so the launch path forwards it directly with no per-launch</span>
-            <span class="c1"># name matching. ``cond_arg_name`` keeps the readable label (e.g. "counter" or "self.counter") for</span>
-            <span class="c1"># introspection and for the legacy ``graph_do_while_arg`` alias surfaced on Kernel.</span>
+            <span class="c1"># name matching. `cond_arg_name` keeps the readable label (e.g. "counter" or "self.counter") for</span>
+            <span class="c1"># introspection and for the legacy `graph_do_while_arg` alias surfaced on Kernel.</span>
             <span class="n">cond_label</span><span class="p">,</span> <span class="n">cond_cpp_arg_id</span> <span class="o">=</span> <span class="n">ASTTransformer</span><span class="o">.</span><span class="n">_resolve_ndarray_kernel_arg_id</span><span class="p">(</span>
                 <span class="n">ctx</span><span class="p">,</span> <span class="n">kernel</span><span class="p">,</span> <span class="n">graph_do_while_node</span><span class="p">,</span> <span class="s2">"qd.graph.do_while(...)"</span>
             <span class="p">)</span>
@@ -2348,8 +2348,8 @@
         <span class="n">node</span><span class="p">:</span> <span class="n">ast</span><span class="o">.</span><span class="n">With</span><span class="p">,</span>
         <span class="n">info</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">"""Thin forwarding wrapper around ``CheckpointTransformer.build_checkpoint_with``; the actual logic lives in</span>
-<span class="sd">        ``ast_transformers/checkpoint_transformer.py``."""</span>
+<span class="w">        </span><span class="sd">"""Thin forwarding wrapper around `CheckpointTransformer.build_checkpoint_with`; the actual logic lives in</span>
+<span class="sd">        `ast_transformers/checkpoint_transformer.py`."""</span>
         <span class="k">return</span> <span class="n">CheckpointTransformer</span><span class="o">.</span><span class="n">build_checkpoint_with</span><span class="p">(</span><span class="n">ctx</span><span class="p">,</span> <span class="n">node</span><span class="p">,</span> <span class="n">info</span><span class="p">,</span> <span class="n">build_stmts</span><span class="p">)</span>
 
     <span class="nd">@staticmethod</span>
