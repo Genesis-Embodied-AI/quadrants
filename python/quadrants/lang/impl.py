@@ -226,8 +226,8 @@ def validate_subscript_index(value, index):
 def subscript(ast_builder, value, *_indices, skip_reordered=False):
     dbg_info = _qd_core.DebugInfo(get_runtime().get_current_src_info())
     ast_builder = get_runtime().compiling_callable.ast_builder()
-    # Ndarray from struct template field: resolve via the AnyArray cache populated by _predeclare_struct_ndarrays
-    # during kernel compilation.
+    # Ndarray from struct template field: resolve via the AnyArray cache populated by
+    # _declare_args_for_ndarrays_in_containers during kernel compilation.
     if isinstance(value, Ndarray):
         kernel_ctx = get_runtime()._current_kernel_compile_context
         if kernel_ctx is not None:

@@ -262,15 +262,15 @@ def test_tensor_struct_vector_field_roundtrip(backend):
 
 # ---------------------------------------------------------------------------
 # 9. Frozen dataclass with qd.Tensor field, kernel arg is struct TYPE (not qd.Template) - exercises
-#    _predeclare_struct_ndarrays + ndarray_to_any_array resolution in impl.subscript (Option C path)
+#    _declare_args_for_ndarrays_in_containers + ndarray_to_any_array resolution in impl.subscript (Option C path)
 # ---------------------------------------------------------------------------
 
 
 @test_utils.test(arch=qd.cpu)
 def test_tensor_struct_field_typed_kernel_arg_ndarray():
     """A frozen dataclass with a qd.Tensor-annotated field passed to a kernel as `state: State` (typed arg, not
-    qd.Template). This exercises the _predeclare_struct_ndarrays mechanism that registers bare Ndarray fields in
-    ndarray_to_any_array so impl.subscript can resolve them."""
+    qd.Template). This exercises the _declare_args_for_ndarrays_in_containers mechanism that registers bare Ndarray
+    fields in ndarray_to_any_array so impl.subscript can resolve them."""
     N = 6
 
     @dataclasses.dataclass(frozen=True)
