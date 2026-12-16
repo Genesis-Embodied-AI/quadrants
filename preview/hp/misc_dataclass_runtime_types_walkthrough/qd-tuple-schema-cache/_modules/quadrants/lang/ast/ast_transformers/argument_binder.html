@@ -335,11 +335,12 @@
 <span class="c1"># type: ignore</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">dataclasses</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span><span class="p">,</span> <span class="n">cast</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">quadrants._lib.core.quadrants_python</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">BoundaryMode</span><span class="p">,</span>
     <span class="n">DataTypeCxx</span><span class="p">,</span>
+    <span class="n">KernelCxx</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">quadrants._tensor</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">_TENSOR_T_FIELD_MARKER</span><span class="p">,</span>
@@ -355,6 +356,7 @@
     <span class="n">matrix</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">quadrants.lang</span><span class="w"> </span><span class="kn">import</span> <span class="n">ops</span> <span class="k">as</span> <span class="n">qd_ops</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">quadrants.lang._container_members</span><span class="w"> </span><span class="kn">import</span> <span class="n">walk_containers</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">quadrants.lang._final.final_dataclass_fields</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">final_field_names</span><span class="p">,</span>
     <span class="n">is_final_annotation</span><span class="p">,</span>
@@ -385,9 +387,6 @@
     <span class="n">FuncCompilePassContext</span><span class="p">,</span>
     <span class="n">MemberBinding</span><span class="p">,</span>
 <span class="p">)</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">quadrants.lang.ast.ast_transformers.data_oriented_dataclass_collector</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
-    <span class="n">collect_dataclasses_in_data_oriented_args</span><span class="p">,</span>
-<span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">quadrants.lang.buffer_view</span><span class="w"> </span><span class="kn">import</span> <span class="n">BufferView</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">quadrants.lang.exception</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">QuadrantsSyntaxError</span><span class="p">,</span>
@@ -407,7 +406,7 @@
     <span class="n">ctx</span><span class="p">:</span> <span class="n">FuncCompilePassContext</span><span class="p">,</span>
     <span class="n">annotation</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
     <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-    <span class="n">this_arg_mem_spec_sig</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="n">Any</span><span class="p">,</span> <span class="o">...</span><span class="p">],</span> <span class="o">...</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">this_arg_mem_spec_sig</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Any</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">prefix_name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
     <span class="n">py_value</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">bool</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
@@ -422,7 +421,7 @@
     <span class="k">if</span> <span class="n">this_arg_mem_spec_sig</span> <span class="ow">is</span> <span class="n">OPTIONAL_ABSENT</span><span class="p">:</span>
         <span class="k">return</span> <span class="kc">False</span><span class="p">,</span> <span class="kc">None</span>
     <span class="c1"># qd.Tensor value-dispatch. The first slot of this_arg_mem_spec_sig is a string marker placed by</span>
-    <span class="c1"># _kernel_specialization_mapper_hotpath. The annotation is the wrapper class itself (``qd.Tensor``).</span>
+    <span class="c1"># _kernel_specialization_mapper_hotpath. The annotation is the wrapper class itself (`qd.Tensor`).</span>
     <span class="k">if</span> <span class="n">annotation</span> <span class="ow">is</span> <span class="n">_TensorClass</span><span class="p">:</span>
         <span class="k">assert</span> <span class="n">this_arg_mem_spec_sig</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
         <span class="n">marker</span> <span class="o">=</span> <span class="n">this_arg_mem_spec_sig</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
@@ -591,20 +590,17 @@
 
 
 
-<div class="viewcode-block" id="register_data_oriented_paths_in_qd_tuples">
-<a class="viewcode-back" href="../../../../../autoapi/quadrants/lang/ast/ast_transformers/argument_binder/index.html#quadrants.lang.ast.ast_transformers.argument_binder.register_data_oriented_paths_in_qd_tuples">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">register_data_oriented_paths_in_qd_tuples</span><span class="p">(</span><span class="n">ctx</span><span class="p">:</span> <span class="n">FuncCompilePassContext</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<div class="viewcode-block" id="register_data_oriented_arg_paths">
+<a class="viewcode-back" href="../../../../../autoapi/quadrants/lang/ast/ast_transformers/argument_binder/index.html#quadrants.lang.ast.ast_transformers.argument_binder.register_data_oriented_arg_paths">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">register_data_oriented_arg_paths</span><span class="p">(</span><span class="n">ctx</span><span class="p">:</span> <span class="n">FuncCompilePassContext</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Record data-oriented argument paths before local aliases are created while compiling the kernel body."""</span>
     <span class="k">if</span> <span class="n">ctx</span><span class="o">.</span><span class="n">data_oriented_arg_path_by_id</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">return</span>
 
-    <span class="k">for</span> <span class="n">arg_idx</span><span class="p">,</span> <span class="n">meta</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">ctx</span><span class="o">.</span><span class="n">runtime_arg_metas</span><span class="p">):</span>
-        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">meta</span><span class="o">.</span><span class="n">annotation</span><span class="p">,</span> <span class="n">QdTupleSchema</span><span class="p">):</span>
-            <span class="k">continue</span>
-
-        <span class="c1"># Tuple loops and unpacking create local names without an attribute-access expression.</span>
-        <span class="k">for</span> <span class="n">path</span> <span class="ow">in</span> <span class="n">meta</span><span class="o">.</span><span class="n">annotation</span><span class="o">.</span><span class="n">data_oriented_paths</span><span class="p">:</span>
-            <span class="n">data_oriented_obj</span> <span class="o">=</span> <span class="n">get_member_at_path</span><span class="p">(</span><span class="n">ctx</span><span class="o">.</span><span class="n">py_args</span><span class="p">[</span><span class="n">arg_idx</span><span class="p">],</span> <span class="n">path</span><span class="p">)</span>
-            <span class="n">ctx</span><span class="o">.</span><span class="n">data_oriented_arg_path_by_id</span><span class="p">[</span><span class="nb">id</span><span class="p">(</span><span class="n">data_oriented_obj</span><span class="p">)]</span> <span class="o">=</span> <span class="p">(</span><span class="n">data_oriented_obj</span><span class="p">,</span> <span class="p">(</span><span class="n">meta</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="o">*</span><span class="n">path</span><span class="p">))</span></div>
+    <span class="k">for</span> <span class="n">py_arg</span><span class="p">,</span> <span class="n">arg_meta</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">ctx</span><span class="o">.</span><span class="n">py_args</span><span class="p">,</span> <span class="n">ctx</span><span class="o">.</span><span class="n">runtime_arg_metas</span><span class="p">):</span>
+        <span class="k">for</span> <span class="n">argument_path</span><span class="p">,</span> <span class="n">container</span> <span class="ow">in</span> <span class="n">walk_containers</span><span class="p">(</span><span class="n">py_arg</span><span class="p">,</span> <span class="p">(</span><span class="n">arg_meta</span><span class="o">.</span><span class="n">name</span><span class="p">,)):</span>
+            <span class="k">if</span> <span class="n">is_data_oriented</span><span class="p">(</span><span class="n">container</span><span class="p">):</span>
+                <span class="n">ctx</span><span class="o">.</span><span class="n">data_oriented_arg_path_by_id</span><span class="p">[</span><span class="nb">id</span><span class="p">(</span><span class="n">container</span><span class="p">)]</span> <span class="o">=</span> <span class="p">(</span><span class="n">container</span><span class="p">,</span> <span class="n">argument_path</span><span class="p">)</span></div>
 
 
 
@@ -614,14 +610,15 @@
 <span class="w">    </span><span class="sd">"""Bind dataclasses reached through data-oriented or qd.Tuple arguments and record their launch paths."""</span>
     <span class="n">pass_ctx</span> <span class="o">=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">kernel_compile_context</span><span class="o">.</span><span class="n">current_pass</span>
     <span class="n">runtime_arg_metas</span> <span class="o">=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">runtime_arg_metas</span>
+    <span class="n">outer_dataclass_schemas</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="n">ctx</span><span class="o">.</span><span class="n">kernel_compile_context</span><span class="o">.</span><span class="n">current_kernel</span><span class="o">.</span><span class="n">_current_launch</span><span class="o">.</span><span class="n">outer_dataclass_schemas_in_data_oriented_args</span>
+    <span class="p">)</span>
     <span class="n">pass_ctx</span><span class="o">.</span><span class="n">register_outer_dataclass_schemas_in_data_oriented_args</span><span class="p">(</span>
-        <span class="n">ctx</span><span class="o">.</span><span class="n">py_args</span><span class="p">,</span>
-        <span class="n">runtime_arg_metas</span><span class="p">,</span>
-        <span class="n">ctx</span><span class="o">.</span><span class="n">kernel_compile_context</span><span class="o">.</span><span class="n">current_kernel</span><span class="o">.</span><span class="n">_current_launch</span><span class="o">.</span><span class="n">outer_dataclass_schemas_in_data_oriented_args</span><span class="p">,</span>
+        <span class="n">ctx</span><span class="o">.</span><span class="n">py_args</span><span class="p">,</span> <span class="n">runtime_arg_metas</span><span class="p">,</span> <span class="n">outer_dataclass_schemas</span>
     <span class="p">)</span>
-    <span class="n">dataclass_members</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="n">ArgumentPath</span><span class="p">,</span> <span class="n">DataclassInstance</span><span class="p">]]</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span>
-        <span class="n">collect_dataclasses_in_data_oriented_args</span><span class="p">(</span><span class="n">ctx</span><span class="o">.</span><span class="n">py_args</span><span class="p">,</span> <span class="n">runtime_arg_metas</span><span class="p">)</span>
-    <span class="p">)</span>
+    <span class="n">dataclass_members</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="n">ArgumentPath</span><span class="p">,</span> <span class="n">DataclassInstance</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[</span>
+        <span class="p">(</span><span class="n">arg_idx</span><span class="p">,</span> <span class="n">path</span><span class="p">,</span> <span class="n">get_member_at_path</span><span class="p">(</span><span class="n">ctx</span><span class="o">.</span><span class="n">py_args</span><span class="p">[</span><span class="n">arg_idx</span><span class="p">],</span> <span class="n">path</span><span class="p">))</span> <span class="k">for</span> <span class="n">arg_idx</span><span class="p">,</span> <span class="n">path</span><span class="p">,</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">outer_dataclass_schemas</span>
+    <span class="p">]</span>
     <span class="k">for</span> <span class="n">arg_idx</span><span class="p">,</span> <span class="n">meta</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">runtime_arg_metas</span><span class="p">):</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">meta</span><span class="o">.</span><span class="n">annotation</span><span class="p">,</span> <span class="n">QdTupleSchema</span><span class="p">):</span>
             <span class="k">continue</span>
@@ -642,12 +639,11 @@
         <span class="p">):</span>
             <span class="k">continue</span>
 
-        <span class="n">schema_entry</span> <span class="o">=</span> <span class="n">pass_ctx</span><span class="o">.</span><span class="n">runtime_schema_by_id</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="nb">id</span><span class="p">(</span><span class="n">dataclass_instance</span><span class="p">))</span>
-        <span class="k">if</span> <span class="n">schema_entry</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="c1"># Discovery also visits unused dataclasses, so skip binding here and reject only if accessed.</span>
+        <span class="c1"># Select used paths before deduplicating, so an unused alias cannot hide a used route to the same dataclass.</span>
+        <span class="k">if</span> <span class="nb">id</span><span class="p">(</span><span class="n">dataclass_instance</span><span class="p">)</span> <span class="ow">in</span> <span class="n">pass_ctx</span><span class="o">.</span><span class="n">bound_dataclass_ids</span><span class="p">:</span>
             <span class="k">continue</span>
 
-        <span class="n">schema</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">schema_entry</span>
+        <span class="n">schema</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">pass_ctx</span><span class="o">.</span><span class="n">runtime_schema_by_id</span><span class="p">[</span><span class="nb">id</span><span class="p">(</span><span class="n">dataclass_instance</span><span class="p">)]</span>
         <span class="n">bind_dataclass</span><span class="p">(</span><span class="n">ctx</span><span class="p">,</span> <span class="n">argument_path</span><span class="p">,</span> <span class="n">schema</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="n">dataclass_instance</span><span class="p">)</span>
         <span class="n">pass_ctx</span><span class="o">.</span><span class="n">launch_infos_for_root_dataclasses_in_data_oriented</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">arg_idx</span><span class="p">,</span> <span class="n">path</span><span class="p">,</span> <span class="n">argument_path</span><span class="p">,</span> <span class="n">schema</span><span class="p">))</span></div>
 
@@ -656,16 +652,16 @@
 <div class="viewcode-block" id="declare_args_for_ndarrays_in_containers">
 <a class="viewcode-back" href="../../../../../autoapi/quadrants/lang/ast/ast_transformers/argument_binder/index.html#quadrants.lang.ast.ast_transformers.argument_binder.declare_args_for_ndarrays_in_containers">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">declare_args_for_ndarrays_in_containers</span><span class="p">(</span><span class="n">ctx</span><span class="p">:</span> <span class="n">FuncCompilePassContext</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""Walk template args that are structs and pre-declare any ``Ndarray`` attributes as kernel args (via</span>
-<span class="sd">    ``decl_ndarray_arg``) so they are registered before ``finalize_params``. The resulting ``AnyArray`` objects are</span>
-<span class="sd">    cached on the kernel compilation context for later lookup by ``build_Attribute``.</span>
+<span class="w">    </span><span class="sd">"""Walk template args that are structs and pre-declare any `Ndarray` attributes as kernel args (via</span>
+<span class="sd">    `decl_ndarray_arg`) so they are registered before `finalize_params`. The resulting `AnyArray` objects are</span>
+<span class="sd">    cached on the kernel compilation context for later lookup by `build_Attribute`.</span>
 
 <span class="sd">    At launch, the kernel uses the current pass's `argument_slots_and_paths_for_ndarrays_in_containers` entries to fill</span>
 <span class="sd">    argument slots. Each entry contains `(arg_id, template_arg_idx, attr_chain)`.</span>
 
 <span class="sd">    Pruning: the enforcing pass registers only the ndarrays the first pass saw accessed</span>
-<span class="sd">    (``pruning.used_struct_ndarray_ids``), dropping the rest from the kernel's parameter list. The first pass must</span>
-<span class="sd">    register everything, since that is what lets ``build_Attribute`` resolve the accesses that populate the set.</span>
+<span class="sd">    (`pruning.used_struct_ndarray_ids`), dropping the rest from the kernel's parameter list. The first pass must</span>
+<span class="sd">    register everything, since that is what lets `build_Attribute` resolve the accesses that populate the set.</span>
 <span class="sd">    """</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">quadrants.lang._pruning</span><span class="w"> </span><span class="kn">import</span> <span class="n">Pruning</span>  <span class="c1"># pylint: disable=C0415</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">quadrants.lang.util</span><span class="w"> </span><span class="kn">import</span> <span class="n">cook_dtype</span>  <span class="c1"># pylint: disable=C0415</span>
@@ -674,8 +670,8 @@
     <span class="n">cache</span> <span class="o">=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">kernel_compile_context</span><span class="o">.</span><span class="n">current_pass</span><span class="o">.</span><span class="n">ndarray_to_any_array</span>
     <span class="n">launch_info</span> <span class="o">=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">kernel_compile_context</span><span class="o">.</span><span class="n">current_pass</span><span class="o">.</span><span class="n">argument_slots_and_paths_for_ndarrays_in_containers</span>
     <span class="n">pruning</span> <span class="o">=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">kernel_compile_context</span><span class="o">.</span><span class="n">pruning</span>
-    <span class="n">used_ids</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">pruning</span><span class="p">,</span> <span class="s2">"used_struct_ndarray_ids"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
-    <span class="n">prune</span> <span class="o">=</span> <span class="n">pruning</span><span class="o">.</span><span class="n">enforcing</span> <span class="ow">and</span> <span class="n">used_ids</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">pruning</span><span class="p">,</span> <span class="s2">"pass_0_ran"</span><span class="p">,</span> <span class="kc">False</span><span class="p">)</span>
+    <span class="n">used_ids</span> <span class="o">=</span> <span class="n">pruning</span><span class="o">.</span><span class="n">used_struct_ndarray_ids</span>
+    <span class="n">prune</span> <span class="o">=</span> <span class="n">pruning</span><span class="o">.</span><span class="n">enforcing</span> <span class="ow">and</span> <span class="n">pruning</span><span class="o">.</span><span class="n">pass_0_ran</span>
     <span class="c1"># A fastcache hit skips pass 0, so there are no ids to prune by - but the cached argument-path set describes the</span>
     <span class="c1"># same ndarrays, and must be used: registering every reachable ndarray instead would bind the kernel's arg slots</span>
     <span class="c1"># to different ndarrays than the compile that produced the artifact.</span>
@@ -684,7 +680,7 @@
         <span class="n">pruning</span><span class="o">.</span><span class="n">used_vars_by_func_id</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">Pruning</span><span class="o">.</span><span class="n">KERNEL_FUNC_ID</span><span class="p">,</span> <span class="nb">set</span><span class="p">())</span> <span class="k">if</span> <span class="n">prune_from_argument_paths</span> <span class="k">else</span> <span class="kc">None</span>
     <span class="p">)</span>
 
-    <span class="c1"># ``seen`` is required, not defensive: Genesis object graphs have cross-references (solver &lt;-&gt; scene &lt;-&gt; sim).</span>
+    <span class="c1"># `seen` is required, not defensive: Genesis object graphs have cross-references (solver &lt;-&gt; scene &lt;-&gt; sim).</span>
     <span class="c1"># Sharing it across the whole arg is safe because the ndarray set rooted at a node does not depend on the path taken</span>
     <span class="c1"># to reach it.</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">_walk_obj</span><span class="p">(</span><span class="n">obj</span><span class="p">,</span> <span class="n">arg_idx</span><span class="p">,</span> <span class="n">path</span><span class="p">,</span> <span class="n">seen</span><span class="p">):</span>
@@ -751,7 +747,7 @@
             <span class="n">argument_path</span> <span class="o">=</span> <span class="p">(</span><span class="n">arg_name</span><span class="p">,)</span>
             <span class="k">for</span> <span class="n">attr</span> <span class="ow">in</span> <span class="n">attr_chain</span><span class="p">:</span>
                 <span class="n">argument_path</span> <span class="o">=</span> <span class="n">create_argument_path</span><span class="p">(</span><span class="n">argument_path</span><span class="p">,</span> <span class="n">attr</span><span class="p">)</span>
-            <span class="k">if</span> <span class="n">argument_path</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">kernel_used_argument_paths</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">kernel_used_argument_paths</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">argument_path</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">kernel_used_argument_paths</span><span class="p">:</span>
                 <span class="k">return</span>
         <span class="kn">from</span><span class="w"> </span><span class="nn">quadrants._lib</span><span class="w"> </span><span class="kn">import</span> <span class="n">core</span> <span class="k">as</span> <span class="n">_qd_core</span>  <span class="c1"># pylint: disable=C0415</span>
 
@@ -760,13 +756,14 @@
         <span class="n">needs_grad</span> <span class="o">=</span> <span class="n">nd</span><span class="o">.</span><span class="n">grad</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
         <span class="n">layout</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">nd</span><span class="p">,</span> <span class="s2">"_qd_layout"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
         <span class="n">name</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"__qd_struct_nd_</span><span class="si">{</span><span class="n">key</span><span class="si">}</span><span class="s2">"</span>
-        <span class="n">arg_id_vec</span> <span class="o">=</span> <span class="n">impl</span><span class="o">.</span><span class="n">get_runtime</span><span class="p">()</span><span class="o">.</span><span class="n">compiling_callable</span><span class="o">.</span><span class="n">insert_ndarray_param</span><span class="p">(</span><span class="n">element_type</span><span class="p">,</span> <span class="n">ndim</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="n">needs_grad</span><span class="p">)</span>
+        <span class="n">compiling_kernel</span> <span class="o">=</span> <span class="n">cast</span><span class="p">(</span><span class="n">KernelCxx</span><span class="p">,</span> <span class="n">impl</span><span class="o">.</span><span class="n">get_runtime</span><span class="p">()</span><span class="o">.</span><span class="n">compiling_callable</span><span class="p">)</span>
+        <span class="n">arg_id_vec</span> <span class="o">=</span> <span class="n">compiling_kernel</span><span class="o">.</span><span class="n">insert_ndarray_param</span><span class="p">(</span><span class="n">element_type</span><span class="p">,</span> <span class="n">ndim</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="n">needs_grad</span><span class="p">)</span>
         <span class="n">arr</span> <span class="o">=</span> <span class="n">any_array</span><span class="o">.</span><span class="n">AnyArray</span><span class="p">(</span>
             <span class="n">_qd_core</span><span class="o">.</span><span class="n">make_external_tensor_expr</span><span class="p">(</span><span class="n">element_type</span><span class="p">,</span> <span class="n">ndim</span><span class="p">,</span> <span class="n">arg_id_vec</span><span class="p">,</span> <span class="n">needs_grad</span><span class="p">,</span> <span class="n">BoundaryMode</span><span class="o">.</span><span class="n">UNSAFE</span><span class="p">),</span>
             <span class="n">_qd_layout</span><span class="o">=</span><span class="n">layout</span><span class="p">,</span>
         <span class="p">)</span>
-        <span class="c1"># Lets ``_promote_ndarray_if_declared`` still mark the ndarray used when an access reaches it through this proxy</span>
-        <span class="c1"># rather than the ndarray itself, as happens inside an inlined ``@qd.func`` body.</span>
+        <span class="c1"># Lets `_promote_ndarray_if_declared` still mark the ndarray used when an access reaches it through this proxy</span>
+        <span class="c1"># rather than the ndarray itself, as happens inside an inlined `@qd.func` body.</span>
         <span class="n">arr</span><span class="o">.</span><span class="n">_qd_source_ndarray_id</span> <span class="o">=</span> <span class="n">key</span>
         <span class="n">cache</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">arr</span>
         <span class="n">launch_info</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">arg_id_vec</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">arg_idx</span><span class="p">,</span> <span class="n">attr_chain</span><span class="p">))</span>
@@ -796,7 +793,7 @@
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_unwrap_tensor</span><span class="p">(</span><span class="n">data</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""Unwrap a ``qd.Tensor`` wrapper to its bare impl, if needed."""</span>
+<span class="w">    </span><span class="sd">"""Unwrap a `qd.Tensor` wrapper to its bare impl, if needed."""</span>
     <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">_TensorClass</span><span class="p">):</span>
         <span class="k">return</span> <span class="n">data</span><span class="o">.</span><span class="n">_unwrap</span><span class="p">()</span>
     <span class="k">return</span> <span class="n">data</span>
@@ -826,8 +823,8 @@
         <span class="n">ctx</span><span class="o">.</span><span class="n">create_variable</span><span class="p">(</span><span class="n">argument_name</span><span class="p">,</span> <span class="n">data</span><span class="p">)</span>
         <span class="k">return</span> <span class="kc">None</span>
 
-    <span class="c1"># A ``Final[T]`` leaf @qd.func arg: ``data`` already carries the resolved Python value, so bind it directly for</span>
-    <span class="c1"># ``qd.static(cfg.field)``. Before the ``annotations.template`` check (``Final[T]`` is not a ``template``).</span>
+    <span class="c1"># A `Final[T]` leaf @qd.func arg: `data` already carries the resolved Python value, so bind it directly for</span>
+    <span class="c1"># `qd.static(cfg.field)`. Before the `annotations.template` check (`Final[T]` is not a `template`).</span>
     <span class="k">if</span> <span class="n">is_final_annotation</span><span class="p">(</span><span class="n">argument_type</span><span class="p">):</span>
         <span class="n">ctx</span><span class="o">.</span><span class="n">create_variable</span><span class="p">(</span><span class="n">argument_name</span><span class="p">,</span> <span class="n">data</span><span class="p">)</span>
         <span class="k">return</span> <span class="kc">None</span>

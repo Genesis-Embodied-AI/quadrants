@@ -348,7 +348,7 @@
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_is_tile</span><span class="p">(</span><span class="n">value</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">"""Return True if ``value`` is an instance of any registered tile dataclass."""</span>
+<span class="w">    </span><span class="sd">"""Return True if `value` is an instance of any registered tile dataclass."""</span>
     <span class="k">return</span> <span class="nb">any</span><span class="p">(</span><span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">t</span><span class="p">)</span> <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="n">_tile_cache</span><span class="o">.</span><span class="n">values</span><span class="p">())</span>
 
 

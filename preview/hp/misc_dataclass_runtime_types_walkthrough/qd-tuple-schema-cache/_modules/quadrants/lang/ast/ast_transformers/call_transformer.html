@@ -522,13 +522,13 @@
             <span class="n">node</span><span class="o">.</span><span class="n">func</span> <span class="o">=</span> <span class="n">ast</span><span class="o">.</span><span class="n">copy_location</span><span class="p">(</span><span class="n">ast</span><span class="o">.</span><span class="n">Attribute</span><span class="p">(</span><span class="n">value</span><span class="o">=</span><span class="n">node</span><span class="o">.</span><span class="n">func</span><span class="p">,</span> <span class="n">attr</span><span class="o">=</span><span class="s2">"__call__"</span><span class="p">,</span> <span class="n">ctx</span><span class="o">=</span><span class="n">ast</span><span class="o">.</span><span class="n">Load</span><span class="p">()),</span> <span class="n">node</span><span class="o">.</span><span class="n">func</span><span class="p">)</span>
             <span class="n">node</span><span class="o">.</span><span class="n">func</span><span class="o">.</span><span class="n">ptr</span> <span class="o">=</span> <span class="n">call_method</span>
             <span class="n">func</span> <span class="o">=</span> <span class="n">call_method</span>
-        <span class="c1"># A ``@qd.func(requires_top_level=True)`` may only be called at the top level of a kernel (or</span>
-        <span class="c1"># directly inside a ``graph_do_while`` body). Nesting it in a runtime for / if / while demotes</span>
+        <span class="c1"># A `@qd.func(requires_top_level=True)` may only be called at the top level of a kernel (or</span>
+        <span class="c1"># directly inside a `graph_do_while` body). Nesting it in a runtime for / if / while demotes</span>
         <span class="c1"># its phase loops out of top-level position, collapsing the per-phase grid-wide barriers and</span>
         <span class="c1"># corrupting the result, so reject it here at trace time rather than miscompiling silently.</span>
-        <span class="c1"># ``qd.static`` (compile-time) loops do not set ``is_in_non_static_control_flow``. The</span>
-        <span class="c1"># ``_including_caller`` variant also catches the marked func being reached through an unmarked</span>
-        <span class="c1"># intermediate ``@qd.func`` that was itself called from runtime control flow.</span>
+        <span class="c1"># `qd.static` (compile-time) loops do not set `is_in_non_static_control_flow`. The</span>
+        <span class="c1"># `_including_caller` variant also catches the marked func being reached through an unmarked</span>
+        <span class="c1"># intermediate `@qd.func` that was itself called from runtime control flow.</span>
         <span class="k">if</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">func</span><span class="p">,</span> <span class="s2">"_qd_requires_top_level"</span><span class="p">,</span> <span class="kc">False</span><span class="p">)</span> <span class="ow">and</span> <span class="n">ctx</span><span class="o">.</span><span class="n">is_in_non_static_control_flow_including_caller</span><span class="p">():</span>
             <span class="n">func_name</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">func</span><span class="p">,</span> <span class="s2">"__name__"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">"this @qd.func"</span>
             <span class="k">raise</span> <span class="n">QuadrantsSyntaxError</span><span class="p">(</span>

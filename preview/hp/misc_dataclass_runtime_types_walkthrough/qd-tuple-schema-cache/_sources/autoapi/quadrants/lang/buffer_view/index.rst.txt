@@ -32,7 +32,7 @@ Module Contents
 
        sub = view.subview(offset=4, size=8)
 
-   Annotate kernel/func parameters with ``BufferView[dtype]`` or plain ``BufferView``::
+   Annotate kernel/func parameters with `BufferView[dtype]` or plain `BufferView`::
 
        @qd.kernel
        def k(v: BufferView[qd.f32]):
@@ -51,7 +51,7 @@ Module Contents
 
    .. py:property:: shape
 
-      Returns the shape of this view as a tuple, e.g. ``(16,)``.
+      Returns the shape of this view as a tuple, e.g. `(16,)`.
 
 
    .. py:method:: subview(offset, size)
