@@ -150,6 +150,7 @@ class Func(FuncBase):
                     f"Argument {meta.name!r} requires a Python dataclass instance, got {type(py_arg).__name__}"
                 )
             else:
+                # Use the declared annotation for other arguments, such as scalars and arrays.
                 continue
             runtime_arg_metas[i] = ArgMetadata(runtime_annotation, meta.name, meta.default, optional=meta.optional)
         return runtime_arg_metas
