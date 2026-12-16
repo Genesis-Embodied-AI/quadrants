@@ -388,7 +388,9 @@ class Kernel(FuncBase):
         self.fe_ll_cache_observations: FeLlCacheObservations = FeLlCacheObservations()
 
         self._launch_context_buffer_cache = LaunchContextBufferCache()
-        self._struct_ndarray_launch_info_by_key: dict[CompiledKernelKeyType, list[tuple[int, int, ArgumentPath]]] = {}
+        self._argument_slots_and_paths_for_ndarrays_in_containers_by_key: dict[
+            CompiledKernelKeyType, list[tuple[int, int, ArgumentPath]]
+        ] = {}
         self._launch_infos_for_root_dataclasses_in_data_oriented_by_key: dict[
             CompiledKernelKeyType, list[tuple[int, ArgumentPath, ArgumentPath, type]]
         ] = {}
@@ -519,7 +521,7 @@ class Kernel(FuncBase):
         )
         self._kernel_cpp = None
         self._used_py_dataclass_parameters_by_key_enforcing.clear()
-        self._struct_ndarray_launch_info_by_key.clear()
+        self._argument_slots_and_paths_for_ndarrays_in_containers_by_key.clear()
         self._launch_infos_for_root_dataclasses_in_data_oriented_by_key.clear()
         self._tensor_unwrap_indices = None
         self._launch_context_buffer_cache = LaunchContextBufferCache()
@@ -689,13 +691,16 @@ class Kernel(FuncBase):
                 if _pass == 1:
                     assert key not in self._materialized_kernels
                     self._materialized_kernels[key] = quadrants_kernel
-                    self._struct_ndarray_launch_info_by_key[key] = kernel_ctx.current_pass.struct_ndarray_launch_info
+                    self._argument_slots_and_paths_for_ndarrays_in_containers_by_key[key] = (
+                        kernel_ctx.current_pass.argument_slots_and_paths_for_ndarrays_in_containers
+                    )
                     # Both folds bring data_oriented member accesses into the kernel's used-argument-paths set, which
                     # dataclass-member binding is the only other contributor to. Without them the narrow args hash walks
                     # nothing for a data_oriented arg, and a change of member dtype or value cannot invalidate the cache
                     # entry.
                     pruning.fold_struct_nd_paths(
-                        self._struct_ndarray_launch_info_by_key.get(key, []), self._current_launch.runtime_arg_metas
+                        self._argument_slots_and_paths_for_ndarrays_in_containers_by_key.get(key, []),
+                        self._current_launch.runtime_arg_metas,
                     )
                     pruning.fold_arg_paths()
                     # Keep this map empty without nested dataclass inputs, avoiding per-key lookups at launch.
@@ -835,9 +840,11 @@ class Kernel(FuncBase):
                     i_out += num_args
                     is_launch_ctx_cacheable &= cacheable
 
-            struct_nd_info = self._struct_ndarray_launch_info_by_key.get(key)
+            struct_nd_info = self._argument_slots_and_paths_for_ndarrays_in_containers_by_key.get(key)
             if struct_nd_info:
-                self._set_struct_ndarray_args(struct_nd_info, args, launch_ctx_buffer, is_launch_ctx_cacheable)
+                self._set_args_for_ndarrays_in_containers(
+                    struct_nd_info, args, launch_ctx_buffer, is_launch_ctx_cacheable
+                )
 
             kernel_args_count_by_type = defaultdict(int)
             kernel_args_count_by_type.update(
@@ -964,7 +971,7 @@ class Kernel(FuncBase):
         return obj
 
     @staticmethod
-    def _set_struct_ndarray_args(
+    def _set_args_for_ndarrays_in_containers(
         launch_info: list,
         args: tuple,
         launch_ctx_buffer: dict,
