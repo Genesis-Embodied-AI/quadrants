@@ -54,9 +54,14 @@ class DataclassSchema:
         fields: dict[str, DataclassMember],
         has_deferred_errors: bool,
     ) -> None:
+        # Original Python dataclass class whose instances this schema describes.
         self.dataclass_type = dataclass_type
+        # Read-only mapping of member names to runtime-inferred types, in declaration order.
         self.fields = MappingProxyType(fields.copy())
+        # This schema or a nested schema has invalid members; report errors only if compilation uses those members.
         self.has_deferred_errors = has_deferred_errors
+        # Process-local runtime type signature, not a signature of declared annotations or member values.
+        # Include the source class identity and recursively inferred member types for in-memory kernel selection.
         self.type_signature = (
             id(dataclass_type),
             tuple(
@@ -64,6 +69,7 @@ class DataclassSchema:
                 for name, field in fields.items()
             ),
         )
+        # Members marked Final, whose values participate separately in compile-time specialization.
         self.final_names = frozenset(name for name, field in fields.items() if field.type is Final)
 
 
