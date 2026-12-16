@@ -455,31 +455,40 @@ See [Supported member types](#supported-member-types) for allowed tuple elements
 
 ### Example
 
+A data-oriented handler can store a function and its data, then forward calls through a `@qd.func`-decorated `__call__` method. The tuple stores handler instances. Calling `handler(value)` invokes the method on that instance.
+
 ```python
 import quadrants as qd
 
-@qd.data_oriented
-class State:
-    def __init__(self, values, scale):
-        self.values = values
-        self.scale = scale
+@qd.func
+def add(value: qd.f32, amounts: qd.types.NDArray) -> qd.f32:
+    return value + amounts[0]
 
 @qd.func
-def evaluate(state):
-    return state.values[0] * state.scale
+def multiply(value: qd.f32, amounts: qd.types.NDArray) -> qd.f32:
+    return value * amounts[0]
+
+@qd.data_oriented
+class Handler:
+    def __init__(self, function, amounts):
+        self.function = function
+        self.amounts = amounts
+
+    @qd.func
+    def __call__(self, value: qd.f32) -> qd.f32:
+        return self.function(value, self.amounts)
 
 @qd.kernel
-def sum_groups(groups) -> qd.f32:
-    result = 0.0
-    for group in groups:
-        function, state = group
-        result += function(state)
-    return result
+def apply_handlers(handlers) -> qd.f32:
+    value = 1.0
+    for handler in handlers:
+        value = handler(value)
+    return value
 
-values = qd.ndarray(qd.f32, shape=1)
-values[0] = 2.0
-groups = qd.Tuple(qd.Tuple(evaluate, State(values, 3.0)))
-assert sum_groups(groups) == 6.0
+amounts = qd.ndarray(qd.f32, shape=1)
+amounts[0] = 2.0
+handlers = qd.Tuple(Handler(add, amounts), Handler(multiply, amounts))
+assert apply_handlers(handlers) == 6.0
 ```
 
 ### Using tuples
@@ -490,18 +499,24 @@ Reuse an existing `qd.Tuple` when possible to reduce work on each call. Creating
 
 ## Supported member types
 
-The parent container is on the left; the child member is at the top. "Yes" means the kernel can access the child through the parent. "-" means that access is unsupported; Python can still store the object and pass it separately as a kernel argument.
+The parent container is at the top; the member type is on the left. "Yes" means the kernel can access that member through the container. "-" means that access is unsupported; Python can still store the object and pass it separately as a kernel argument.
 
-| Parent / Child | Python dataclass | `@qd.dataclass` | Data-oriented object | `qd.Tuple` | `ndarray` | `field` | Scalar | `str` / `bytes` | `None` | `qd.func` |
-|---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
-| Python dataclass | Yes | - | - | - | Yes | Yes | Yes | With `Final` | Yes | - |
-| `@qd.dataclass` | - | Yes | - | - | - | - | Yes | - | - | - |
-| Data-oriented object | Yes | Yes | Yes | - | Yes | Yes | Yes | Yes | Yes | Yes |
-| `qd.Tuple` | - | - | Yes | Yes | Via `qd.func` | Yes | Yes | Yes | Yes | Unbound functions |
+| Member / Parent | Python dataclass | `@qd.dataclass` | Data-oriented object | `qd.Tuple` |
+|---|:---:|:---:|:---:|:---:|
+| Python dataclass | Yes | - | Yes | - |
+| `@qd.dataclass` | - | Yes | Yes | - |
+| Data-oriented object | - | - | Yes | Yes |
+| `qd.Tuple` | - | - | - | Yes |
+| `ndarray` | Yes | - | Yes | Via `qd.func` |
+| `field` | Yes | - | Yes | Yes |
+| Scalar | Yes | Yes | Yes | Yes |
+| `str` / `bytes` | With `Final` | - | Yes | Yes |
+| `None` | Yes | - | Yes | Yes |
+| `qd.func` | - | - | Yes | Unbound functions |
 
-"Scalar" means a `bool`, `int`, or `float` value. An unbound function is a function that is not attached to an instance; pass a data-oriented instance as a tuple element to call its methods.
+"Scalar" means a `bool`, `int`, or `float` value. The `qd.func` row describes functions stored directly as members. "Unbound functions" excludes values such as `instance.method`. Callable data-oriented instances belong to the data-oriented row: their `@qd.func`-decorated `__call__` methods can be invoked as shown above.
 
-Python dataclasses must use `frozen=True` or `unsafe_hash=True`. A data-oriented tuple element can have dataclass attributes, following the data-oriented row above. A dataclass cannot itself be a tuple element. For an ndarray element of `qd.Tuple`, pass the element to a `qd.func` array parameter to read its contents.
+Python dataclasses must use `frozen=True` or `unsafe_hash=True`. A data-oriented tuple element can have dataclass attributes, following the data-oriented column above. A dataclass cannot itself be a tuple element. For an ndarray element of `qd.Tuple`, pass the element to a `qd.func` array parameter to read its contents.
 
 ### Outer kernel-arg annotation
 

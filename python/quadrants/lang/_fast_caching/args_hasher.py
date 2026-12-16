@@ -340,6 +340,24 @@ def build_argument_disk_spec_sig(
         return build_tuple_disk_spec_sig(cast(Tuple, obj), arg_meta.name, index_and_path, pruning_paths, parent_path)
 
     arg_type = type(obj)
+    if arg_type is QuadrantsCallable:
+        function = cast(QuadrantsCallable, obj)
+        if not function._is_quadrants_function:
+            return _FAIL_FASTCACHE
+
+        # Stored functions are inputs to callable handlers; different functions must select different disk entries.
+        # pylint: disable=import-outside-toplevel
+        from quadrants.lang._wrap_inspect import get_source_info_and_src
+
+        from .function_hasher import hash_kernel
+
+        try:
+            source_info, _ = get_source_info_and_src(function.fn)
+            return repr(("function", source_info.filepath, source_info.start_lineno, hash_kernel(source_info)))
+
+        except OSError:
+            return _FAIL_FASTCACHE
+
     _layout = getattr(obj, "_qd_layout", None)
     _layout_tag = "" if _layout is None else f"-L{_layout!r}"
     # The grad tags below are not cosmetic: ``insert_ndarray_param`` bakes grad-presence into the parameter struct
@@ -407,9 +425,8 @@ def build_argument_disk_spec_sig(
             _dict = obj.__dict__
         child_meta = ArgMetadata(Template, "")
         for k, v in _dict.items():
-            # ``QuadrantsCallable.__get__`` stashes bound callables on ``instance.__dict__``; they are not data.
-            v_type = type(v)
-            if v_type is QuadrantsCallable or v_type is BoundQuadrantsCallable:
+            # QuadrantsCallable.__get__ caches bound methods on the instance. Stored unbound functions are inputs.
+            if type(v) is BoundQuadrantsCallable:
                 continue
             child_path = _create_child_path(parent_path, k)
             if not _is_path_used(pruning_paths, child_path):

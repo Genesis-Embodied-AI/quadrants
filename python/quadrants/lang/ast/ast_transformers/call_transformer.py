@@ -19,6 +19,7 @@ from quadrants.lang import (
     matrix,
 )
 from quadrants.lang import ops as qd_ops
+from quadrants.lang._quadrants_callable import BoundQuadrantsCallable
 from quadrants.lang.ast.ast_transformer_utils import (
     FuncCompilePassContext,
     get_decorator,
@@ -29,7 +30,7 @@ from quadrants.lang.exception import (
 )
 from quadrants.lang.expr import Expr
 from quadrants.lang.matrix import Matrix, Vector
-from quadrants.lang.util import is_quadrants_class
+from quadrants.lang.util import is_data_oriented, is_quadrants_class
 from quadrants.types import primitive_types
 
 
@@ -178,6 +179,13 @@ class CallTransformer:
             build_stmts(ctx, node.args)
             build_stmts(ctx, node.keywords)
         func = node.func.ptr
+        if is_data_oriented(func) and isinstance(
+            call_method := getattr(func, "__call__", None), BoundQuadrantsCallable
+        ):
+            # Treat handler(...) as handler.__call__(...) so call tracking includes the instance's used members.
+            node.func = ast.copy_location(ast.Attribute(value=node.func, attr="__call__", ctx=ast.Load()), node.func)
+            node.func.ptr = call_method
+            func = call_method
         # A ``@qd.func(requires_top_level=True)`` may only be called at the top level of a kernel (or
         # directly inside a ``graph_do_while`` body). Nesting it in a runtime for / if / while demotes
         # its phase loops out of top-level position, collapsing the per-phase grid-wide barriers and

@@ -39,38 +39,39 @@ def check_tuple_cache_child(args: TupleCacheArgs) -> None:
 
     @qd.data_oriented
     class Envelope:
-        def __init__(self, payload: object) -> None:
+        def __init__(self, payload: object, function) -> None:
             self.payload = payload
+            self.function = function
             self.unused = 1
 
         @qd.func
-        def evaluate(self):
-            return self.payload.values[0] * self.payload.scale
+        def __call__(self):
+            return self.function(2.0, self.payload)
 
     @qd.func
-    def add(value: qd.f32) -> qd.f32:
-        return value + 1
+    def add(value: qd.f32, payload: qd.Template) -> qd.f32:
+        return value + payload.values[0] * payload.scale
 
     @qd.func
-    def multiply(value: qd.f32) -> qd.f32:
-        return value * 2
+    def multiply(value: qd.f32, payload: qd.Template) -> qd.f32:
+        return value * payload.values[0] * payload.scale
 
     @qd.kernel(fastcache=True)
     def run(handlers: tuple) -> qd.f32:
         value = 0.0
         for state in handlers[0]:
-            value += state.evaluate()
-        return handlers[1][0](value) + handlers[1][1]
+            value += state()
+        return value + handlers[1]
 
     values = qd.ndarray(qd.i32 if args.integer_array else qd.f32, shape=1)
     values[0] = args.value
     payload = DataclassPayload(values) if args.dataclass_payload else State(values)
-    state = Envelope(payload)
+    state = Envelope(payload, multiply if args.multiply else add)
     other_payload = DataclassPayload(values) if args.dataclass_payload else State(values)
-    other_state = Envelope(other_payload)
-    handlers = qd.Tuple(qd.Tuple(state, other_state), qd.Tuple(multiply if args.multiply else add, args.constant))
-    value = 2 * args.value * payload.scale
-    expected = (value * 2 if args.multiply else value + 1) + args.constant
+    other_state = Envelope(other_payload, add)
+    handlers = qd.Tuple(qd.Tuple(state, other_state), args.constant)
+    value = args.value * payload.scale
+    expected = (value * 2 if args.multiply else value + 2) + (value + 2) + args.constant
     assert run(handlers) == expected
     observations = run._primal.src_keyed_cache_observations
     assert observations.cache_key_generated, observations
@@ -80,6 +81,8 @@ def check_tuple_cache_child(args: TupleCacheArgs) -> None:
         instance.unused = 2
         with pytest.raises(qd.QuadrantsFrozenAttributeError):
             instance.payload = State(values)
+        with pytest.raises(qd.QuadrantsFrozenAttributeError):
+            instance.function = add
     if not args.dataclass_payload:
         for instance in (payload, other_payload):
             instance.unused = 2
@@ -93,8 +96,9 @@ def check_tuple_cache_child(args: TupleCacheArgs) -> None:
 @pytest.mark.parametrize("dataclass_payload", [False, True])
 @test_utils.test(arch=qd.cpu)
 def test_runtime_tuple_fastcache(tmp_path: Path, dataclass_payload: bool) -> None:
-    """Check data-oriented tuple elements reuse disk cache across processes and freeze used attributes on hits.
+    """Check callable data-oriented tuple elements reuse disk cache across processes and freeze used attributes.
 
+    Each handler forwards its stored function and dataclass or data-oriented data through qd.func __call__.
     Array contents may change. Changed constants, functions, or array types select another kernel. Unused attributes
     stay writable after both compilation and disk-cache loading.
     """
