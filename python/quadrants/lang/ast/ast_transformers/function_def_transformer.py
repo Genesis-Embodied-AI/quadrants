@@ -41,6 +41,7 @@ from quadrants.lang._quadrants_callable import BoundQuadrantsCallable
 from quadrants.lang._runtime_typing.types import (
     DeferredMemberError,
     DeferredMemberType,
+    TupleAnnotation,
     is_runtime_dataclass_schema,
 )
 from quadrants.lang.ast.ast_transformer_utils import (
@@ -113,7 +114,7 @@ class FunctionDefTransformer:
                 # Field branch: behave exactly like a template arg.
                 return False, py_value._unwrap() if isinstance(py_value, _TensorClass) else py_value
             raise AssertionError(f"unknown qd.Tensor marker: {marker!r}")
-        if annotation == annotations.template or isinstance(annotation, annotations.template):
+        if annotation == annotations.template or isinstance(annotation, (annotations.template, TupleAnnotation)):
             return False, py_value
         if isinstance(annotation, annotations.sparse_matrix_builder):
             return True, (
@@ -265,10 +266,10 @@ class FunctionDefTransformer:
 
         pass_ctx = ctx.kernel_compile_context.current_pass
         for arg_idx, meta in enumerate(ctx.runtime_arg_metas):
-            tuple_schema = getattr(meta.annotation, "_qd_tuple_schema", None)
-            if tuple_schema is None:
+            if not isinstance(meta.annotation, TupleAnnotation):
                 continue
 
+            tuple_schema = meta.annotation.schema
             if ctx.data_oriented_arg_path_by_id is not None:
                 # Tuple loops and unpacking create local names without an attribute-access expression.
                 for path in tuple_schema.data_oriented_paths:
@@ -463,15 +464,16 @@ class FunctionDefTransformer:
             launch_info.append((arg_id_vec[0], arg_idx, attr_chain))
 
         assert ctx.py_args is not None
-        # Discover array members beneath template and Tensor arguments and create their kernel parameters.
+        # Discover array members beneath template, tuple, and Tensor arguments and create their kernel parameters.
         for i, runtime_arg_meta in enumerate(runtime_arg_metas):
             anno = runtime_arg_meta.annotation
             is_template = anno is annotations.template or isinstance(anno, annotations.template)
+            is_tuple = isinstance(anno, TupleAnnotation)
             is_tensor_anno = anno is _TensorClass
-            # This loop is only for template and Tensor arguments.
+            # This loop is only for template, tuple, and Tensor arguments.
             if is_runtime_dataclass_schema(anno):
                 continue
-            if not (is_template or is_tensor_anno):
+            if not (is_template or is_tuple or is_tensor_anno):
                 continue
             val = ctx.py_args[i]
             if isinstance(val, _TensorClass):

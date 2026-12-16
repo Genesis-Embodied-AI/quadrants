@@ -1,6 +1,6 @@
 """Build and cache schemas describing qd.Tuple contents and specialization signatures."""
 
-from typing import Any, cast
+from typing import Any
 
 import numpy as np
 
@@ -17,6 +17,7 @@ from quadrants.lang._kernel_types import SpecSigTarget
 from quadrants.lang._ndarray import Ndarray
 from quadrants.lang._qd_tuple import Tuple
 from quadrants.lang._quadrants_callable import BoundQuadrantsCallable, QuadrantsCallable
+from quadrants.lang._runtime_typing.types import TupleAnnotation
 from quadrants.lang._weak_identity_cache import WeakIdentityCache
 from quadrants.lang.exception import QuadrantsRuntimeTypeError
 from quadrants.lang.expr import Expr
@@ -125,7 +126,7 @@ _schemas: WeakIdentityCache[TupleSchema] = WeakIdentityCache()
 _reset_registered = False
 
 
-def create_tuple_annotation(value: Tuple, name: str) -> template:
+def create_tuple_annotation(value: Tuple, name: str) -> TupleAnnotation:
     global _reset_registered
     if not _reset_registered:
         impl.on_reset(_schemas.clear)
@@ -135,6 +136,4 @@ def create_tuple_annotation(value: Tuple, name: str) -> template:
         schema = TupleSchema(value, name)
         if not schema.needs_member_check:
             _schemas[value] = schema
-    annotation = template()
-    cast(Any, annotation)._qd_tuple_schema = schema
-    return annotation
+    return TupleAnnotation(schema)

@@ -17,6 +17,7 @@ from weakref import ReferenceType
 
 from quadrants import _logging
 from quadrants.lang._name_utils import ArgumentPath
+from quadrants.lang._runtime_typing.types import TupleAnnotation
 
 _GRAPH_ENABLED = os.environ.get("QD_GRAPH", "1") == "1"
 
@@ -769,7 +770,7 @@ class Kernel(FuncBase):
             # below forwards the table to the launch context with a single `forward_yield_on_table_to_ctx` call.
             for i_in, val in enumerate(args):
                 needed_ = self._current_launch.runtime_arg_metas[i_in].annotation
-                if needed_ is template or type(needed_) is template:
+                if needed_ is template or type(needed_) in (template, TupleAnnotation):
                     template_num += 1
                     i_out += 1
                     continue
