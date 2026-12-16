@@ -118,7 +118,7 @@ def _build_argument_mem_spec_sig(
     #
     # PERF-CRITICAL: The _any_tensor_constructed guard makes this check zero-cost when no qd.Tensor has been created.
     # This function runs on *every* argument of *every* kernel invocation. ``type(arg) in _TENSOR_WRAPPER_TYPES`` is
-    # used instead of ``isinstance`` because it is a pointer comparison (~10 ns) vs an MRO walk (~100–200 ns). Do not
+    # used instead of ``isinstance`` because it is a pointer comparison (~10 ns) vs an MRO walk (~100-200 ns). Do not
     # replace with isinstance or remove the guard.
     if (
         _tensor_wrapper._any_tensor_constructed and type(arg) in _TENSOR_WRAPPER_TYPES

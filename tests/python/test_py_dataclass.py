@@ -972,7 +972,7 @@ def test_substruct_passed_to_func(qd_make: Any, qd_anno: Any, request) -> None:
 
 @test_utils.test()
 def test_substruct_passed_to_func_kwargs() -> None:
-    """``f(child=s.struct_cd)`` — kwargs at the sub-struct call site. ``a``, ``extra_ab``, ``extra_cd`` are all
+    """``f(child=s.struct_cd)`` - kwargs at the sub-struct call site. ``a``, ``extra_ab``, ``extra_cd`` are all
     unread and must be pruned out of the compiled kernel arg list."""
     c = qd.ndarray(qd.i32, shape=(8,))
     d = qd.ndarray(qd.i32, shape=(8,))
@@ -1124,7 +1124,7 @@ def test_substruct_deep_nesting() -> None:
     (kernel -> touch_l1 -> touch_l2 -> touch_l3). Each layer writes its own leaf and forwards its inner sub-struct to
     the next callee. The kernel also exercises a direct 3-deep attribute access ``s.inner.inner.inner`` to make sure
     multi-level call-site flattening works straight from the kernel body, not just via intermediate funcs.
-    Every level also carries an unused ``extra`` leaf to confirm pruning works at every depth — only the 4 ``leaf``
+    Every level also carries an unused ``extra`` leaf to confirm pruning works at every depth - only the 4 ``leaf``
     fields must survive in the compiled kernel arg list."""
     n0 = qd.ndarray(qd.i32, shape=(4,))
     n1 = qd.ndarray(qd.i32, shape=(4,))

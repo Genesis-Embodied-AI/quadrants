@@ -11,13 +11,13 @@ regardless of which impl it contains.
 Surface:
 
 - Introspection: ``shape``, ``dtype``, ``layout``, ``_unwrap()``.
-- Layout-aware host-side ``__getitem__`` / ``__setitem__`` — permutes the canonical user key to the physical slot on
+- Layout-aware host-side ``__getitem__`` / ``__setitem__`` - permutes the canonical user key to the physical slot on
   layout-tagged ndarrays.
-- Symmetric pickle via ``__reduce__`` — round-trips through ``to_numpy()`` so it works uniformly on both backends
+- Symmetric pickle via ``__reduce__`` - round-trips through ``to_numpy()`` so it works uniformly on both backends
   (Field, which never supported pickle upstream, is picklable through the wrapper).
 - Forwards for ``to_numpy`` / ``from_numpy`` / ``to_torch`` / ``from_torch`` / ``to_dlpack`` / ``fill`` /
   ``copy_from`` - layout-aware on both backends, the wrapper delegates.
-- Lazy-wrapped ``.grad`` — returns a ``Tensor`` wrapping ``impl.grad`` (identity-stable via
+- Lazy-wrapped ``.grad`` - returns a ``Tensor`` wrapping ``impl.grad`` (identity-stable via
   ``functools.cached_property``).
 - ``VectorTensor`` / ``MatrixTensor`` subclasses carrying ``element_shape``.
 """
@@ -242,7 +242,7 @@ class Tensor:
 
         Works uniformly on both backends: the upstream ``Field`` never supported pickle because it needs
         runtime-allocated SNodes, but the wrapper bypasses that by reconstructing via ``qd.tensor(...)`` +
-        ``from_numpy(...)`` on the other side — ``qd.tensor`` handles the SNode allocation through the usual factory
+        ``from_numpy(...)`` on the other side - ``qd.tensor`` handles the SNode allocation through the usual factory
         path.
 
         Only *scalar* tensors are supported here. Vector/matrix wrappers override this (they need to encode element
@@ -347,7 +347,7 @@ class MatrixTensor(Tensor):
 
 # PERF-CRITICAL: Hotpath code uses ``type(arg) in _TENSOR_WRAPPER_TYPES`` instead of ``isinstance(arg, Tensor)``
 # because ``type(x) is cls`` is a single pointer comparison (~10 ns) whereas ``isinstance`` walks the MRO for
-# non-matching types (~100–200 ns). With ~43 struct fields checked per kernel invocation in Genesis, the cumulative
+# non-matching types (~100-200 ns). With ~43 struct fields checked per kernel invocation in Genesis, the cumulative
 # savings are significant. Keep this tuple in sync with the Tensor class hierarchy.
 _TENSOR_WRAPPER_TYPES = (Tensor, VectorTensor, MatrixTensor)
 
