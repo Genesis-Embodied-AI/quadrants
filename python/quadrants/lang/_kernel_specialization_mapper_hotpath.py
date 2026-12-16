@@ -150,9 +150,9 @@ def _build_argument_mem_spec_sig(
         return (_TENSOR_T_FIELD_MARKER,) + (_build_argument_mem_spec_sig(arg, template, diagnostic_argument_path),)
     arg_type = type(arg)
     if annotation is template or annotation_type is template:
-        schema = getattr(annotation, "_qd_tuple_schema", None)
-        if schema is not None:
-            return schema.key
+        tuple_mem_spec_sig = getattr(annotation, "_qd_tuple_mem_spec_sig", None)
+        if tuple_mem_spec_sig is not None:
+            return tuple_mem_spec_sig
         if arg_type is SNode:
             return arg.ptr
         if arg_type is Expr:

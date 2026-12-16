@@ -1,10 +1,11 @@
-"""Types shared by runtime dataclass processing."""
+"""Types shared by runtime dataclass and tuple processing."""
 
 import dataclasses
 from types import SimpleNamespace
 from typing import (
     Any,
     ClassVar,
+    Literal,
     NamedTuple,
     NoReturn,
     Protocol,
@@ -95,6 +96,15 @@ FinalValueMemorySpecializationSignatureCache: TypeAlias = dict[int, tuple[Any, t
 InferredMemberType: TypeAlias = (
     type | DataTypeCxx | ndarray_type.NdarrayType | buffer_view_type.BufferViewType | MatrixType
 )
+
+
+class TupleElementSchema(NamedTuple):
+    """Describe an element's kind, inferred type, nested elements, or earlier alias number without retaining values."""
+
+    kind: Literal["none", "constant", "string", "data_oriented", "field", "native", "array", "tuple", "alias"]
+    annotation: InferredMemberType | None = None
+    elements: tuple["TupleElementSchema", ...] = ()
+    alias_index: int = 0
 
 
 class DeferredMemberType(NamedTuple):

@@ -9,20 +9,20 @@ import dataclasses
 from dataclasses import _FIELD  # type: ignore[reportAttributeAccessIssue]
 from typing import TYPE_CHECKING, Any
 
-import numpy as np
-
 from quadrants import _warnings
-from quadrants._lib.core.quadrants_python import DataTypeCxx
-from quadrants._tensor_wrapper import _TENSOR_WRAPPER_TYPES, Tensor
+from quadrants._tensor_wrapper import _TENSOR_WRAPPER_TYPES
 from quadrants.lang import impl
 from quadrants.lang._final.final_annotation import dataclass_field_is_final
 from quadrants.lang._final.final_dataclass_fields import (
     validate_final_field_and_cache_mem_spec_sig,
 )
-from quadrants.lang._ndarray import Ndarray
 from quadrants.lang._qd_tuple import Tuple
 from quadrants.lang._runtime_typing.deferred_errors import (
     create_deferred_member_type_for_invalid_dataclass_member,
+)
+from quadrants.lang._runtime_typing.member_types import (
+    clear_member_type_caches,
+    infer_non_container_member_type,
 )
 from quadrants.lang._runtime_typing.types import (
     DataclassInstance,
@@ -35,18 +35,12 @@ from quadrants.lang._runtime_typing.types import (
     is_runtime_dataclass_schema,
 )
 from quadrants.lang._weak_identity_cache import WeakIdentityCache
-from quadrants.lang.any_array import AnyArray
-from quadrants.lang.buffer_view import BufferView
 from quadrants.lang.exception import QuadrantsRuntimeTypeError
-from quadrants.lang.field import Field
 from quadrants.lang.kernel_arguments import ArgMetadata
-from quadrants.lang.matrix import Matrix, MatrixType, VectorType
 from quadrants.lang.util import (
     is_data_oriented,
     is_dataclass_instance,
-    to_quadrants_type,
 )
-from quadrants.types import buffer_view_type, ndarray_type, primitive_types
 from quadrants.types.annotations import RuntimeTyped
 
 if TYPE_CHECKING:
@@ -76,13 +70,6 @@ _schema_by_dataclass_type_and_member_types: dict[
 ] = {}
 # Source classes and ordered field names and Final flags.
 _field_names_and_finality_by_dataclass_type: dict[int, tuple[type, tuple[tuple[str, bool], ...]]] = {}
-# Matrix/vector type descriptions, keyed by rows, columns, dimensionality, and scalar dtype.
-_matrix_types: dict[tuple[int, int, int, DataTypeCxx], MatrixType] = {}
-# Shared buffer-view type description; contains no instance data.
-_buffer_annotation = buffer_view_type.BufferViewType()
-# Shared array type description; actual dtype and rank are checked during specialization.
-_array_annotation = ndarray_type.NdarrayType()
-
 _reset_hook_registered = False
 
 
@@ -91,7 +78,7 @@ def _clear_schema_caches() -> None:
     _schema_by_dataclass_instance.clear()
     _schema_by_dataclass_type_and_member_types.clear()
     _field_names_and_finality_by_dataclass_type.clear()
-    _matrix_types.clear()
+    clear_member_type_caches()
 
 
 def _cached_get_field_names_and_finality(
@@ -146,47 +133,11 @@ def infer_member_type(
             py_obj,
         )
 
-    if py_obj is None:
-        return Tensor
-
-    if isinstance(py_obj, Field):
-        return Tensor
-
-    if isinstance(py_obj, (Ndarray, np.ndarray, AnyArray)):
-        return _array_annotation
-
-    # Avoid importing torch on the inference path when it is not already in use.
-    import sys  # pylint: disable=import-outside-toplevel
-
-    torch = sys.modules.get("torch")
-    if torch is not None and isinstance(py_obj, torch.Tensor):
-        return _array_annotation
-
-    if isinstance(py_obj, BufferView):
-        return _buffer_annotation
-
     # FIXME: Dataclass scalar members are frozen. Compile their values into the kernel instead of passing them as runtime
     # kernel parameters.
-    if isinstance(py_obj, (bool, np.bool_)):
-        return primitive_types.u1
-
-    if isinstance(py_obj, np.generic) and py_obj.dtype.kind in ("i", "u", "f") and py_obj.dtype.itemsize <= 8:
-        return to_quadrants_type(py_obj.dtype)
-
-    if isinstance(py_obj, int):
-        return impl.get_runtime().default_ip
-
-    if isinstance(py_obj, float):
-        return impl.get_runtime().default_fp
-
-    if isinstance(py_obj, Matrix):
-        dtype = py_obj.dtype
-        key = (py_obj.n, py_obj.m, py_obj.ndim, dtype)
-        if key not in _matrix_types:
-            _matrix_types[key] = (
-                VectorType(py_obj.n, dtype) if py_obj.ndim == 1 else MatrixType(py_obj.n, py_obj.m, py_obj.ndim, dtype)
-            )
-        return _matrix_types[key]
+    member_type = infer_non_container_member_type(py_obj)
+    if member_type is not None:
+        return member_type
 
     return create_deferred_member_type_for_invalid_dataclass_member(
         QuadrantsRuntimeTypeError, f"unsupported runtime type {type(py_obj).__name__}", py_obj

@@ -36,6 +36,7 @@ def check_tuple_cache_child(args: TupleCacheArgs) -> None:
     class DataclassPayload:
         values: object
         scale: int = 3
+        unused: object = None
 
     @qd.data_oriented
     class Envelope:
@@ -65,9 +66,9 @@ def check_tuple_cache_child(args: TupleCacheArgs) -> None:
 
     values = qd.ndarray(qd.i32 if args.integer_array else qd.f32, shape=1)
     values[0] = args.value
-    payload = DataclassPayload(values) if args.dataclass_payload else State(values)
+    payload = DataclassPayload(values, unused={1}) if args.dataclass_payload else State(values)
     state = Envelope(payload, multiply if args.multiply else add)
-    other_payload = DataclassPayload(values) if args.dataclass_payload else State(values)
+    other_payload = DataclassPayload(values, unused={1}) if args.dataclass_payload else State(values)
     other_state = Envelope(other_payload, add)
     handlers = qd.Tuple(qd.Tuple(state, other_state), args.constant)
     value = args.value * payload.scale
@@ -100,7 +101,8 @@ def test_runtime_tuple_fastcache(tmp_path: Path, dataclass_payload: bool) -> Non
 
     Each handler forwards its stored function and dataclass or data-oriented data through qd.func __call__.
     Array contents may change. Changed constants, functions, or array types select another kernel. Unused attributes
-    stay writable after both compilation and disk-cache loading.
+    stay writable after both compilation and disk-cache loading. An unused unsupported dataclass member does not
+    prevent caching.
     """
     for value, constant, multiply, integer_array, expect_hit in (
         (2, 3, False, False, False),
@@ -128,6 +130,7 @@ class TupleArrayIndexArgs(BaseModel):
     cache_path: str
     value: int
     expect_hit: bool
+    shared_array: bool
 
 
 def check_tuple_array_index_child(args: TupleArrayIndexArgs) -> None:
@@ -139,13 +142,15 @@ def check_tuple_array_index_child(args: TupleArrayIndexArgs) -> None:
         return arrays[0][0]
 
     first = qd.ndarray(qd.i32, shape=1)
-    second = qd.ndarray(qd.i32, shape=1)
+    second = first if args.shared_array else qd.ndarray(qd.i32, shape=1)
     unused = qd.ndarray(qd.f32, shape=1)
     first[0] = args.value
-    second[0] = 3
+    if not args.shared_array:
+        second[0] = 3
     arrays = qd.Tuple(first, qd.Tuple(second), unused)
-    assert update(arrays) == args.value + 3
-    assert first[0] == args.value + 3
+    expected = args.value * 2 if args.shared_array else args.value + 3
+    assert update(arrays) == expected
+    assert first[0] == expected
     observations = update._primal.src_keyed_cache_observations
     assert observations.cache_key_generated, observations
     assert observations.cache_loaded == args.expect_hit, observations
@@ -158,9 +163,12 @@ def test_tuple_array_index(tmp_path: Path) -> None:
     """Check direct reads and writes of arrays in nested tuples, including disk-cache reuse in a fresh process.
 
     New array contents are read on the cached launch, and an unused array does not disturb argument binding.
+    Shared and separate arrays select different kernels, each reusable across processes.
     """
-    for value, expect_hit in ((2, False), (7, True)):
+    for value, shared_array, expect_hit in ((2, False, False), (7, False, True), (7, True, False), (3, True, True)):
         run_in_fresh_process(
             check_tuple_array_index_child,
-            TupleArrayIndexArgs(cache_path=str(tmp_path), value=value, expect_hit=expect_hit),
+            TupleArrayIndexArgs(
+                cache_path=str(tmp_path), value=value, expect_hit=expect_hit, shared_array=shared_array
+            ),
         )
