@@ -4,20 +4,16 @@ from typing import Any
 
 import numpy as np
 
+from quadrants._lib import core as _qd_core
 from quadrants._tensor_wrapper import Tensor
 from quadrants.lang import impl
 from quadrants.lang._final.final_constant_values import (
     get_final_value_spec_sig,
 )
-from quadrants.lang._kernel_specialization_mapper_hotpath import (
-    _build_argument_mem_spec_sig,
-    _ExprCxx,
-)
 from quadrants.lang._kernel_types import SpecSigTarget
 from quadrants.lang._ndarray import Ndarray
 from quadrants.lang._qd_tuple import Tuple
 from quadrants.lang._quadrants_callable import BoundQuadrantsCallable, QuadrantsCallable
-from quadrants.lang._runtime_typing.types import TupleAnnotation
 from quadrants.lang._weak_identity_cache import WeakIdentityCache
 from quadrants.lang.exception import QuadrantsRuntimeTypeError
 from quadrants.lang.expr import Expr
@@ -27,10 +23,11 @@ from quadrants.lang.util import is_data_oriented, is_dataclass_instance
 from quadrants.types.annotations import template
 from quadrants.types.ndarray_type import NdarrayType
 
+_ExprCxx = _qd_core.ExprCxx
 _ARRAY_ANNOTATION = NdarrayType()
 
 
-class TupleSchema:
+class QdTupleSchema:
     _spec_sig_target = SpecSigTarget.MEMORY
 
     def __init__(self, value: Any, name: str) -> None:
@@ -44,6 +41,12 @@ class TupleSchema:
         del self._seen, self._visiting
 
     def _describe(self, value: Any, path: tuple[str | int, ...]) -> tuple:
+        # The signature builder also recognizes QdTupleSchema; import after module initialization.
+        # pylint: disable=import-outside-toplevel
+        from quadrants.lang._kernel_specialization_mapper_hotpath import (
+            _build_argument_mem_spec_sig,
+        )
+
         if is_dataclass_instance(value):
             raise QuadrantsRuntimeTypeError(
                 f"Tuple member {self.name}{path}: Python dataclass elements are unsupported"
@@ -122,18 +125,18 @@ class TupleSchema:
         return get_final_value_spec_sig(value, spec_sig_target=self._spec_sig_target)
 
 
-_schemas: WeakIdentityCache[TupleSchema] = WeakIdentityCache()
+_schemas: WeakIdentityCache[QdTupleSchema] = WeakIdentityCache()
 _reset_registered = False
 
 
-def create_tuple_annotation(value: Tuple, name: str) -> TupleAnnotation:
+def create_tuple_annotation(value: Tuple, name: str) -> QdTupleSchema:
     global _reset_registered
     if not _reset_registered:
         impl.on_reset(_schemas.clear)
         _reset_registered = True
     schema = _schemas.get(value)
     if schema is None:
-        schema = TupleSchema(value, name)
+        schema = QdTupleSchema(value, name)
         if not schema.needs_member_check:
             _schemas[value] = schema
-    return TupleAnnotation(schema)
+    return schema

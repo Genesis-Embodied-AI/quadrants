@@ -3,7 +3,6 @@
 import dataclasses
 from types import SimpleNamespace
 from typing import (
-    TYPE_CHECKING,
     Any,
     ClassVar,
     NamedTuple,
@@ -17,18 +16,6 @@ from typing import (
 from quadrants._lib.core.quadrants_python import DataTypeCxx
 from quadrants.lang.matrix import MatrixType
 from quadrants.types import buffer_view_type, ndarray_type
-
-if TYPE_CHECKING:
-    from .qd_tuple_schemas import TupleSchema
-
-
-class TupleAnnotation:
-    """Carry an inferred tuple schema as a kernel argument annotation."""
-
-    __slots__ = ("schema",)
-
-    def __init__(self, schema: "TupleSchema") -> None:
-        self.schema = schema
 
 
 class DataclassOptions(Protocol):

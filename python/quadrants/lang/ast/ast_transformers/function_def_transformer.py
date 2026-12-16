@@ -38,10 +38,10 @@ from quadrants.lang._name_utils import (
 from quadrants.lang._optional_annotation import OPTIONAL_ABSENT
 from quadrants.lang._qd_tuple import Tuple
 from quadrants.lang._quadrants_callable import BoundQuadrantsCallable
+from quadrants.lang._runtime_typing.qd_tuple_schemas import QdTupleSchema
 from quadrants.lang._runtime_typing.types import (
     DeferredMemberError,
     DeferredMemberType,
-    TupleAnnotation,
     is_runtime_dataclass_schema,
 )
 from quadrants.lang.ast.ast_transformer_utils import (
@@ -114,7 +114,7 @@ class FunctionDefTransformer:
                 # Field branch: behave exactly like a template arg.
                 return False, py_value._unwrap() if isinstance(py_value, _TensorClass) else py_value
             raise AssertionError(f"unknown qd.Tensor marker: {marker!r}")
-        if annotation == annotations.template or isinstance(annotation, (annotations.template, TupleAnnotation)):
+        if annotation == annotations.template or isinstance(annotation, (annotations.template, QdTupleSchema)):
             return False, py_value
         if isinstance(annotation, annotations.sparse_matrix_builder):
             return True, (
@@ -266,10 +266,10 @@ class FunctionDefTransformer:
 
         pass_ctx = ctx.kernel_compile_context.current_pass
         for arg_idx, meta in enumerate(ctx.runtime_arg_metas):
-            if not isinstance(meta.annotation, TupleAnnotation):
+            if not isinstance(meta.annotation, QdTupleSchema):
                 continue
 
-            tuple_schema = meta.annotation.schema
+            tuple_schema = meta.annotation
             if ctx.data_oriented_arg_path_by_id is not None:
                 # Tuple loops and unpacking create local names without an attribute-access expression.
                 for path in tuple_schema.data_oriented_paths:
@@ -468,7 +468,7 @@ class FunctionDefTransformer:
         for i, runtime_arg_meta in enumerate(runtime_arg_metas):
             anno = runtime_arg_meta.annotation
             is_template = anno is annotations.template or isinstance(anno, annotations.template)
-            is_tuple = isinstance(anno, TupleAnnotation)
+            is_tuple = isinstance(anno, QdTupleSchema)
             is_tensor_anno = anno is _TensorClass
             # This loop is only for template, tuple, and Tensor arguments.
             if is_runtime_dataclass_schema(anno):
