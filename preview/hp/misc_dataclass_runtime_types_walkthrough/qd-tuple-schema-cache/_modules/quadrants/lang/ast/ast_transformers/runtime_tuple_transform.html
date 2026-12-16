@@ -336,7 +336,7 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span>
 
-<span class="kn">from</span><span class="w"> </span><span class="nn">quadrants.lang._qd_tuple</span><span class="w"> </span><span class="kn">import</span> <span class="n">Tuple</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">quadrants.lang._qd_tuple</span><span class="w"> </span><span class="kn">import</span> <span class="n">QdTuple</span>
 
 
 <div class="viewcode-block" id="build_tuple_for">
@@ -353,7 +353,7 @@
     <span class="k">if</span> <span class="n">decorator</span> <span class="ow">or</span> <span class="n">is_range</span> <span class="ow">or</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">node</span><span class="o">.</span><span class="n">iter</span><span class="p">,</span> <span class="n">ast</span><span class="o">.</span><span class="n">IfExp</span><span class="p">):</span>
         <span class="k">return</span> <span class="kc">False</span><span class="p">,</span> <span class="kc">False</span>
     <span class="n">build_stmt</span><span class="p">(</span><span class="n">ctx</span><span class="p">,</span> <span class="n">node</span><span class="o">.</span><span class="n">iter</span><span class="p">)</span>
-    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">node</span><span class="o">.</span><span class="n">iter</span><span class="p">,</span> <span class="s2">"ptr"</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span> <span class="n">Tuple</span><span class="p">):</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">node</span><span class="o">.</span><span class="n">iter</span><span class="p">,</span> <span class="s2">"ptr"</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span> <span class="n">QdTuple</span><span class="p">):</span>
         <span class="k">return</span> <span class="kc">True</span><span class="p">,</span> <span class="kc">False</span>
     <span class="k">with</span> <span class="n">ctx</span><span class="o">.</span><span class="n">loop_scope_guard</span><span class="p">(</span><span class="n">is_static</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
         <span class="n">build_static_for</span><span class="p">(</span><span class="n">ctx</span><span class="p">,</span> <span class="n">node</span><span class="p">,</span> <span class="kc">False</span><span class="p">,</span> <span class="n">iter_built</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>

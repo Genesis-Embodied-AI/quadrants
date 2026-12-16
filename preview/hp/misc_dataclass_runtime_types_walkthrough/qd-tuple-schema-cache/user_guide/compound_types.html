@@ -434,7 +434,7 @@
 <p>It can be useful to combine multiple ndarrays or fields together into a single struct-like object that can be passed into kernels, and into &#64;qd.func’s.</p>
 <p>The following compound types are available:</p>
 <ul class="simple">
-<li><p><a class="reference internal" href="#qd-tuple"><code class="docutils literal notranslate"><span class="pre">qd.Tuple</span></code></a> - a fixed sequence of functions, dataclasses, scalars, or Quadrants arrays</p></li>
+<li><p><a class="reference internal" href="#qd-tuple"><code class="docutils literal notranslate"><span class="pre">qd.Tuple</span></code></a> - a fixed sequence of data-oriented objects, scalars, or Quadrants arrays</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">&#64;dataclasses.dataclass</span></code> — lightweight container of tensors and primitives; can contain ndarrays</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">&#64;qd.data_oriented</span></code> — enables object-oriented programming with Quadrants: <code class="docutils literal notranslate"><span class="pre">&#64;qd.kernel</span></code> can decorate instance methods, with tensors stored on <code class="docutils literal notranslate"><span class="pre">self</span></code> instead of being passed in as kernel arguments or held as global fields</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">&#64;qd.dataclass</span></code> — for structures that are embedded into the kernel, and don’t contain ndarrays</p></li>
@@ -994,12 +994,12 @@ my_struct.b[37] 5
 <td class="text-center"><p>-</p></td>
 <td class="text-center"><p>-</p></td>
 <td class="text-center"><p>Yes</p></td>
-<td class="text-center"><p>Unbound functions</p></td>
+<td class="text-center"><p>-</p></td>
 </tr>
 </tbody>
 </table>
 </div>
-<p>“Scalar” means a <code class="docutils literal notranslate"><span class="pre">bool</span></code>, <code class="docutils literal notranslate"><span class="pre">int</span></code>, or <code class="docutils literal notranslate"><span class="pre">float</span></code> value. The <code class="docutils literal notranslate"><span class="pre">qd.func</span></code> row describes functions stored directly as members. “Unbound functions” excludes values such as <code class="docutils literal notranslate"><span class="pre">instance.method</span></code>. Callable data-oriented instances belong to the data-oriented row: their <code class="docutils literal notranslate"><span class="pre">&#64;qd.func</span></code>-decorated <code class="docutils literal notranslate"><span class="pre">__call__</span></code> methods can be invoked as shown above.</p>
+<p>“Scalar” means a <code class="docutils literal notranslate"><span class="pre">bool</span></code>, <code class="docutils literal notranslate"><span class="pre">int</span></code>, or <code class="docutils literal notranslate"><span class="pre">float</span></code> value. A data-oriented tuple element can be a callable handler, as shown above.</p>
 <p>Python dataclasses must use <code class="docutils literal notranslate"><span class="pre">frozen=True</span></code> or <code class="docutils literal notranslate"><span class="pre">unsafe_hash=True</span></code>. A data-oriented tuple element can have dataclass attributes, following the data-oriented column above. A dataclass cannot itself be a tuple element.</p>
 <section id="outer-kernel-arg-annotation">
 <h3>Outer kernel-arg annotation<a class="headerlink" href="#outer-kernel-arg-annotation" title="Link to this heading">#</a></h3>
