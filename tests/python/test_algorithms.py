@@ -127,7 +127,7 @@ def _skip_if_dtype_unsupported(dtype):
 # qipc N=1M hot path (slightly looser to absorb MoltenVK fast-math reordering headroom on the big sums).
 #
 # Block-tree scan: error scales as `O(sqrt(N) * eps_f32)` (Higham 2002, "Accuracy and Stability of Numerical
-# Algorithms", §4.2 on pairwise / tree summation). The `2e-5` constant in `_f32_scan_tol` is a 2x headroom over
+# Algorithms", Sec. 4.2 on pairwise / tree summation). The `2e-5` constant in `_f32_scan_tol` is a 2x headroom over
 # the strict-IEEE bound (`eps_f32 ~ 1.2e-7`), there to absorb MoltenVK's more-aggressive fast-math reordering of
 # f32 partial sums without papering over actual algorithmic regressions on CUDA / Linux Vulkan / AMDGPU. Two asserts
 # inside the function pin the contract in plain language: at <= 100 elements f32 stays under 0.1% rel; at <= 100K

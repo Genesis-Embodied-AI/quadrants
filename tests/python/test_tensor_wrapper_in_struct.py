@@ -82,7 +82,7 @@ def test_dataclass_struct_with_wrapper_field_kernel_runs(layout):
 # Mirrors the Genesis field-backend struct shape (`DATA_ORIENTED = qd.data_oriented` with kernel arg
 # `state: qd.Template`). The kernel body resolves `state.a` at AST-build time via `build_Attribute`; without
 # the wrapper-unwrap there `state.a[i, j]` would land in `impl.subscript` with a Python wrapper that the IR layer
-# doesn't understand (`__getitem__ cannot be called in Quadrants-scope`). Field-backend only — see module docstring.
+# doesn't understand (`__getitem__ cannot be called in Quadrants-scope`). Field-backend only - see module docstring.
 # ----------------------------------------------------------------------------
 
 
@@ -107,7 +107,7 @@ def test_data_oriented_struct_with_wrapper_field_kernel_runs(layout):
 
 
 # ----------------------------------------------------------------------------
-# Mixed bare-impl + wrapper struct fields. Confirms the in-struct unwrap is applied selectively per field — bare impls
+# Mixed bare-impl + wrapper struct fields. Confirms the in-struct unwrap is applied selectively per field - bare impls
 # pass straight through (no double-unwrap), wrappers are see-through. Genesis Phase 1 only migrates a subset (Tier-1)
 # of struct fields; the rest stay on bare `V`, so the mixed-shape case is the live one. Ndarray-only: same
 # constraint as repro 1.
@@ -184,7 +184,7 @@ def test_struct_wrapper_field_does_not_invalidate_fastcache(capfd):
 # ----------------------------------------------------------------------------
 # JIT cache: wrapper-in-struct shares a cache entry with bare-in-struct.
 #
-# A wrapper passed as a struct field must dispatch the same compiled kernel as the bare impl in the same struct slot —
+# A wrapper passed as a struct field must dispatch the same compiled kernel as the bare impl in the same struct slot -
 # otherwise we'd fragment the JIT cache per call. Struct-field analog of
 # `test_kernel_cache_no_fragmentation_under_wrapping` from `test_tensor_wrapper_kernel.py`. Ndarray-only: same
 # reason as repro 1.

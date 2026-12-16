@@ -25,7 +25,7 @@ Three properties make this form graph-friendly:
    a fixed ~core-count grid regardless of `n`.
 3. **Single call.** One :func:`sort` invocation replaces the host ping-pong loop.
 
-Algorithm (classical histogram-scan-scatter LSB radix sort, Knuth Vol. 3 §5.2.5, Blelloch 1990). Each digit pass
+Algorithm (classical histogram-scan-scatter LSB radix sort, Knuth Vol. 3 Section 5.2.5, Blelloch 1990). Each digit pass
 (8 bits) is: per-block histogram (digit-major `scratch[d*num_blocks+b]`) -> exclusive scan of the histograms ->
 per-block rank + scatter. The pass count (4 for 32-bit keys, 8 for 64-bit) ping-pongs `keys <-> tmp_keys` (and
 `values <-> tmp_values`); an even pass count lands the result back in `keys` / `values`.

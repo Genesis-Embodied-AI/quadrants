@@ -36,7 +36,7 @@ This first-land scope supports only the `add` reduction. `min` / `max` variants 
 `atomic_max`, which have spottier cross-backend support for `f32` - defer to a follow-up gated on real qipc usage.
 
 **Scratch.** A **caller-owned** 1-D `u32` buffer of :func:`reduce_by_key_scratch_slots` `(N)` slots
-(`positions = scratch[0:N]` plus the scan partials above them, ≈ `1.004 * N`). There is no module-level shared
+(`positions = scratch[0:N]` plus the scan partials above them, ~= `1.004 * N`). There is no module-level shared
 scratch - the caller always owns the buffer.
 """
 

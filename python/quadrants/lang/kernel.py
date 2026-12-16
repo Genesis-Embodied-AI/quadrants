@@ -302,6 +302,11 @@ class GraphDoWhileLevel:
 
 
 class Kernel(FuncBase):
+    # Compatibility for Genesis's fast-launch eligibility check. Member references are now frozen, so there are no
+    # mutable ndarray paths to include in launch-cache keys. Keep an empty immutable value without per-call allocation.
+    # FIXME: Remove this shim once Genesis is updated to the latest Quadrants and no longer reads this attribute.
+    _mutable_nd_cached_val: tuple[()] = ()
+
     counter = 0
 
     def __init__(self, _func: Callable, autodiff_mode: AutodiffMode, _is_classkernel=False) -> None:

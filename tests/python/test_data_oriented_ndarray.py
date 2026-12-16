@@ -702,7 +702,7 @@ def test_data_oriented_field_only_no_speckey_change():
     run(state)
     np.testing.assert_array_equal(f.to_numpy(), np.arange(1, N + 1))
 
-    # Run a second time on the same instance — should reuse the same compiled kernel.
+    # Run a second time on the same instance - should reuse the same compiled kernel.
     run(state)
 
 
