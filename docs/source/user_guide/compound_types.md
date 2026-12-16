@@ -502,7 +502,7 @@ Reuse an existing `qd.Tuple` when possible to reduce work on each call. Creating
 
 The parent container is on the left; the child member is at the top. "Yes" means the kernel can access the child through the parent. "No" means that access is unsupported; Python can still store the object and pass it separately as a kernel argument.
 
-| Parent / Child | Python dataclass | `@qd.dataclass` | Data-oriented object | `qd.Tuple` | `qd.ndarray` | `qd.field` | Primitive |
+| Parent / Child | Python dataclass | `@qd.dataclass` | Data-oriented object | `qd.Tuple` | `ndarray` | `field` | Primitive |
 |---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
 | Python dataclass | Yes | No | No | No | Yes | Yes | Yes |
 | `@qd.dataclass` | No | Yes | No | No | No | No | Yes |
