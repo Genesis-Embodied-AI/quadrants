@@ -45,8 +45,8 @@ class DataclassSchema:
     Schemas are interned by source class and member type identity. Identity equality and hashing keep them suitable
     for compilation and launch caches, independently of the source class's metaclass behavior.
 
-    Nested dataclass members must already have their schemas constructed or retrieved from the cache before this
-    parent schema is constructed: its type signature incorporates each child schema's type signature.
+    Nested dataclass members must already have their schemas constructed or retrieved from the cache before this parent
+    schema is constructed: its type signature incorporates each child schema's type signature.
     """
 
     __slots__ = ("dataclass_type", "fields", "has_deferred_errors", "type_signature", "final_names")
@@ -63,8 +63,8 @@ class DataclassSchema:
         self.fields = MappingProxyType(fields.copy())
         # This schema or a nested schema has invalid members; report errors only if compilation uses those members.
         self.has_deferred_errors = has_deferred_errors
-        # Process-local runtime type signature, not a signature of declared annotations or member values.
-        # Include the source class identity and recursively inferred member types for in-memory kernel selection.
+        # Process-local runtime type signature, not a signature of declared annotations or member values. Include the
+        # source class identity and recursively inferred member types for in-memory kernel selection.
         self.type_signature = (
             id(dataclass_type),
             tuple(
