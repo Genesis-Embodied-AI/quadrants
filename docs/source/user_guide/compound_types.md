@@ -502,14 +502,14 @@ Reuse an existing `qd.Tuple` when possible to reduce work on each call. Creating
 
 The parent container is on the left; the child member is at the top. "Yes" means the kernel can access the child through the parent. "-" means that access is unsupported; Python can still store the object and pass it separately as a kernel argument.
 
-| Parent / Child | Python dataclass | `@qd.dataclass` | Data-oriented object | `qd.Tuple` | `ndarray` | `field` | Primitive |
+| Parent / Child | Python dataclass | `@qd.dataclass` | Data-oriented object | `qd.Tuple` | `ndarray` | `field` | Scalar |
 |---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
 | Python dataclass | Yes | - | - | - | Yes | Yes | Yes |
 | `@qd.dataclass` | - | Yes | - | - | - | - | Yes |
 | Data-oriented object | Yes | Yes | Yes | - | Yes | Yes | Yes |
 | `qd.Tuple` | - | - | Yes | Yes | Via `qd.func` | Yes | Yes |
 
-"Primitive" means a scalar `bool`, `int`, or `float` value.
+"Scalar" means a `bool`, `int`, or `float` value.
 
 Python dataclasses must use `frozen=True` or `unsafe_hash=True`. A data-oriented tuple element can have dataclass attributes, following the data-oriented row above. A dataclass cannot itself be a tuple element. For an ndarray element of `qd.Tuple`, pass the element to a `qd.func` array parameter to read its contents.
 
