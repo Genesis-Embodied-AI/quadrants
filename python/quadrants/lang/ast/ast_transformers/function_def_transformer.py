@@ -23,7 +23,6 @@ from quadrants.lang import (
 )
 from quadrants.lang import ops as qd_ops
 from quadrants.lang._final.final_dataclass_fields import (
-    final_field_names,
     is_final_annotation,
 )
 from quadrants.lang._kernel_specialization_mapper_hotpath import (
@@ -167,7 +166,7 @@ class FunctionDefTransformer:
         arg_value: Any = None,
     ) -> None:
         """Bind a direct kernel argument, delegating dataclasses to the shared member binder."""
-        if dataclasses.is_dataclass(argument_type):
+        if is_runtime_dataclass_schema(argument_type):
             FunctionDefTransformer._bind_dataclass(
                 ctx, (argument_name,), argument_type, this_arg_mem_spec_sig, arg_value
             )
@@ -205,9 +204,9 @@ class FunctionDefTransformer:
         pass_ctx.register_runtime_dataclass_schema_tree(
             arg_value, argument_type, format_argument_path(parent_argument_path)
         )
-        final_names = final_field_names(argument_type)
+        final_names = argument_type.final_names
         bindings = ctx.kernel_compile_context.current_pass.binding_by_member
-        for field_idx, field in enumerate(dataclasses.fields(argument_type)):
+        for field_idx, field in enumerate(argument_type.fields.values()):
             argument_path = create_argument_path(parent_argument_path, field.name)
             if pruning.enforcing and argument_path not in pruning.used_vars_by_func_id[func_id]:
                 continue
@@ -227,7 +226,7 @@ class FunctionDefTransformer:
             elif field.name in final_names:
                 # Keep the Python value so qd.static(config.field) can evaluate it at compile time.
                 value = child
-            elif dataclasses.is_dataclass(field.type):
+            elif is_runtime_dataclass_schema(field.type):
                 FunctionDefTransformer._bind_dataclass(
                     ctx,
                     argument_path,
@@ -451,7 +450,7 @@ class FunctionDefTransformer:
             return None
 
         if is_runtime_dataclass_schema(argument_type):
-            assert type(data) is argument_type._qd_underlying_dataclass
+            assert type(data) is argument_type.dataclass_type
             ctx.create_variable(argument_name, data)
             return None
 

@@ -14,6 +14,9 @@ import pytest
 
 import quadrants as qd
 from quadrants.lang._func_base import _frozen_dc_plans, _get_frozen_dc_plan
+from quadrants.lang._runtime_typing.dataclass_schemas import (
+    cached_infer_dataclass_schema,
+)
 
 from tests.helpers import test_utils
 
@@ -217,11 +220,8 @@ def test_dataclass_subclass_shares_schema_across_base_annotations(field_backend:
 
 
 @test_utils.test(arch=qd.cpu)
-def test_frozen_dc_caches_identity_keyed_against_metaclass_eq():
-    """Two distinct ancestor dataclasses whose metaclass makes them compare *and* hash equal must not collide in the
-    per-annotation caches: a class-keyed dict would serve one ancestor's cached view for the other, but ``id()`` keying
-    with an ``is`` guard keeps them separate. Exercised on ``_get_frozen_dc_unwrapped`` (``_qd_dc_unwrapped`` and
-    ``_qd_all_field``); ``_qd_mem_spec_sig`` uses identical keying."""
+def test_frozen_dc_caches_identity_keyed_against_metaclass_eq() -> None:
+    """Check that schemas and launch caches distinguish dataclasses with metaclass-equal source classes."""
     from quadrants.lang._func_base import _get_frozen_dc_unwrapped
 
     class EqMeta(type):
@@ -247,24 +247,22 @@ def test_frozen_dc_caches_identity_keyed_against_metaclass_eq():
         pass
 
     sub = Sub(x1=qd.ndarray(qd.i32, shape=(2,)), x2=qd.ndarray(qd.i32, shape=(3,)))
-    b1_fields = getattr(Base1, "__dataclass_fields__")
-    b2_fields = getattr(Base2, "__dataclass_fields__")
+    schema1 = cached_infer_dataclass_schema(Base1(sub.x1), "base1")
+    schema2 = cached_infer_dataclass_schema(Base2(sub.x2), "base2")
+    assert schema1 is not schema2 and schema1 != schema2
+    assert len({schema1, schema2}) == 2
 
-    u1 = _get_frozen_dc_unwrapped(sub, Base1, b1_fields)
-    u2 = _get_frozen_dc_unwrapped(sub, Base2, b2_fields)
-    assert set(u1) == {"x1"} and set(u2) == {"x2"}  # each ancestor view sees only its own field
+    u1 = _get_frozen_dc_unwrapped(sub, schema1, schema1.fields)
+    u2 = _get_frozen_dc_unwrapped(sub, schema2, schema2.fields)
+    assert set(u1) == {"x1"} and set(u2) == {"x2"}
 
     unwrapped_cache = sub._qd_dc_unwrapped
     all_field_cache = sub._qd_all_field
-    # Separate identity-keyed entries despite ``Base1 == Base2``; a class-keyed dict would hold a single merged entry.
-    assert id(Base1) in unwrapped_cache and id(Base2) in unwrapped_cache
-    assert unwrapped_cache[id(Base1)][0] is Base1 and unwrapped_cache[id(Base2)][0] is Base2
-    assert id(Base1) in all_field_cache and id(Base2) in all_field_cache
-    assert all_field_cache[id(Base1)][0] is Base1 and all_field_cache[id(Base2)][0] is Base2
-
-    # The read path honours the identity guard: the Base2 lookup returns Base2's view, not Base1's cached one.
-    assert _get_frozen_dc_unwrapped(sub, Base2, b2_fields) is u2
-    assert set(_get_frozen_dc_unwrapped(sub, Base1, b1_fields)) == {"x1"}
+    for schema in (schema1, schema2):
+        assert unwrapped_cache[id(schema)][0] is schema
+        assert all_field_cache[id(schema)][0] is schema
+    assert _get_frozen_dc_unwrapped(sub, schema2, schema2.fields) is u2
+    assert _get_frozen_dc_unwrapped(sub, schema1, schema1.fields) is u1
 
 
 # ---------------------------------------------------------------------------
@@ -326,11 +324,12 @@ def test_frozen_dc_plan_id_reuse_guard():
     class S:
         x: qd.types.NDArray[qd.i32, 1]
 
-    fields_dict = {f.name: f for f in dataclasses.fields(S)}
+    schema = cached_infer_dataclass_schema(S(qd.ndarray(qd.i32, shape=(1,))), "S")
+    fields_dict = schema.fields
     flat_x = create_argument_path(("S",), "x")
 
     params_a = {flat_x, ("S", "y")}
-    plan_a = _get_frozen_dc_plan(params_a, S, ("S",), fields_dict)
+    plan_a = _get_frozen_dc_plan(params_a, schema, ("S",), fields_dict)
     assert len(plan_a) == 1
     assert plan_a[0][0] == "x"
     assert plan_a[0][1] == flat_x
@@ -340,7 +339,7 @@ def test_frozen_dc_plan_id_reuse_guard():
 
     params_b = {("S", "z")}
     if id(params_b) == saved_id:
-        plan_b = _get_frozen_dc_plan(params_b, S, ("S",), fields_dict)
+        plan_b = _get_frozen_dc_plan(params_b, schema, ("S",), fields_dict)
         assert plan_b == (), (
             f"id() reuse guard failed: got plan {plan_b!r} from a stale cache entry "
             f"instead of empty tuple for params_b={params_b!r}"

@@ -1,16 +1,16 @@
 """Types shared by runtime dataclass processing."""
 
 import dataclasses
-from types import SimpleNamespace
+from types import MappingProxyType
 from typing import (
     Any,
     ClassVar,
+    Final,
     NamedTuple,
     NoReturn,
     Protocol,
     TypeAlias,
     TypeGuard,
-    cast,
 )
 
 from quadrants._lib.core.quadrants_python import DataTypeCxx
@@ -32,15 +32,39 @@ class DataclassInstance(Protocol):
     __dataclass_params__: ClassVar[DataclassOptions]
 
 
-class RuntimeDataclassSchema(DataclassInstance, Protocol):
-    """Describe generated schema metadata inferred from an arriving dataclass instance."""
+class DataclassMember(NamedTuple):
+    """Describe one inferred member in declaration order."""
 
-    # Original dataclass class described by this generated schema.
-    _qd_underlying_dataclass: ClassVar[type[DataclassInstance]]
-    # This schema or a nested schema contains errors raised only if compilation uses the affected members.
-    _qd_has_deferred_errors: ClassVar[bool]
-    # Original class identity and ordered member type signatures, used to select a compiled kernel.
-    _qd_type_signature: ClassVar[tuple[int, tuple[tuple[str, Any], ...]]]
+    name: str
+    type: Any
+
+
+class DataclassSchema:
+    """Describe inferred members without impersonating a Python dataclass class.
+
+    Schemas are interned by source class and member type identity. Identity equality and hashing keep them suitable
+    for compilation and launch caches, independently of the source class's metaclass behavior.
+    """
+
+    __slots__ = ("dataclass_type", "fields", "has_deferred_errors", "type_signature", "final_names")
+
+    def __init__(
+        self,
+        dataclass_type: type[DataclassInstance],
+        fields: dict[str, DataclassMember],
+        has_deferred_errors: bool,
+    ) -> None:
+        self.dataclass_type = dataclass_type
+        self.fields = MappingProxyType(fields.copy())
+        self.has_deferred_errors = has_deferred_errors
+        self.type_signature = (
+            id(dataclass_type),
+            tuple(
+                (name, field.type.type_signature if isinstance(field.type, DataclassSchema) else id(field.type))
+                for name, field in fields.items()
+            ),
+        )
+        self.final_names = frozenset(name for name, field in fields.items() if field.type is Final)
 
 
 def is_frozen_dataclass(dataclass_type: type[DataclassInstance]) -> bool:
@@ -48,52 +72,16 @@ def is_frozen_dataclass(dataclass_type: type[DataclassInstance]) -> bool:
     return dataclass_type.__dataclass_params__.frozen or dataclass_type.__dataclass_params__.unsafe_hash
 
 
-def is_runtime_dataclass_schema(py_obj: object) -> TypeGuard[type[RuntimeDataclassSchema]]:
-    """Recognize a generated dataclass schema class by its schema metadata."""
-    return isinstance(py_obj, type) and hasattr(py_obj, "_qd_underlying_dataclass")
-
-
-def create_dataclass_schema(
-    dataclass_type: type[DataclassInstance],
-    fields: dict[str, dataclasses.Field[Any]],
-    has_deferred_error: bool,
-) -> type[RuntimeDataclassSchema]:
-    """Create a schema class from inferred fields and deferred-error status."""
-    # FIXME: Replace this fake dataclass with a schema object, and migrate the dataclass-processing code that
-    # consumes it to explicitly expect schema objects rather than relying on the dataclass interface.
-    return cast(
-        type[RuntimeDataclassSchema],
-        type(
-            dataclass_type.__name__,
-            (),
-            {
-                "__module__": dataclass_type.__module__,
-                "__qualname__": dataclass_type.__qualname__,
-                "__dataclass_fields__": fields,
-                "__dataclass_params__": SimpleNamespace(
-                    frozen=True,
-                    unsafe_hash=False,
-                ),
-                "__hash__": dataclass_type.__hash__,
-                "_qd_underlying_dataclass": dataclass_type,
-                "_qd_has_deferred_errors": has_deferred_error,
-                "_qd_type_signature": (
-                    id(dataclass_type),
-                    tuple(
-                        (name, getattr(field.type, "_qd_type_signature", id(field.type)))
-                        for name, field in fields.items()
-                    ),
-                ),
-            },
-        ),
-    )
+def is_runtime_dataclass_schema(py_obj: object) -> TypeGuard[DataclassSchema]:
+    """Recognize an inferred dataclass schema."""
+    return isinstance(py_obj, DataclassSchema)
 
 
 # Object identity maps to the retained object and its type-tagged Final specialization signature.
 FinalValueMemorySpecializationSignatureCache: TypeAlias = dict[int, tuple[Any, tuple[Any, ...]]]
 
 InferredMemberType: TypeAlias = (
-    type | DataTypeCxx | ndarray_type.NdarrayType | buffer_view_type.BufferViewType | MatrixType
+    DataclassSchema | type | DataTypeCxx | ndarray_type.NdarrayType | buffer_view_type.BufferViewType | MatrixType
 )
 
 
@@ -152,10 +140,10 @@ class RuntimeDataclassMemorySpecializationSignature(tuple[Any, ...]):
     equality. This object is one component of the complete kernel-call signature.
     """
 
-    schema: type[RuntimeDataclassSchema]
+    schema: DataclassSchema
 
     def __new__(
-        cls, field_specialization_signatures: tuple[Any, ...], schema: type[RuntimeDataclassSchema]
+        cls, field_specialization_signatures: tuple[Any, ...], schema: DataclassSchema
     ) -> "RuntimeDataclassMemorySpecializationSignature":
         """Attach the inferred schema to the field specialization signatures."""
         result = super().__new__(cls, field_specialization_signatures)
@@ -164,13 +152,13 @@ class RuntimeDataclassMemorySpecializationSignature(tuple[Any, ...]):
 
     def __hash__(self) -> int:
         """Hash the inferred type signature and field specialization signatures."""
-        return hash((self.schema._qd_type_signature, tuple(self)))
+        return hash((self.schema.type_signature, tuple(self)))
 
     def __eq__(self, other: object) -> bool:
         """Compare inferred type signatures and field specialization signatures."""
         return (
             type(other) is type(self)
-            and self.schema._qd_type_signature == other.schema._qd_type_signature
+            and self.schema.type_signature == other.schema.type_signature
             and tuple.__eq__(self, other)
         )
 

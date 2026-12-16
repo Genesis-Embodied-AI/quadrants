@@ -38,7 +38,7 @@ def update_kernel_dataclass_metadata(
     for arg_meta in kernel._current_launch.runtime_arg_metas:
         schema = arg_meta.annotation
         if is_runtime_dataclass_schema(schema):
-            has_deferred_error |= schema._qd_has_deferred_errors
+            has_deferred_error |= schema.has_deferred_errors
     kernel._current_launch.has_deferred_errors = has_deferred_error
     kernel._current_launch.runtime_template_slot_locations = [
         i
@@ -59,7 +59,7 @@ def build_nested_dataclass_mem_spec_sigs(
         py_args, arg_metas, runtime_template_slot_locations, final_value_mem_spec_sig_by_value_id
     )
     has_deferred_errors = any(
-        schema._qd_has_deferred_errors for _, _, schema in outer_dataclass_schemas_in_data_oriented_args
+        schema.has_deferred_errors for _, _, schema in outer_dataclass_schemas_in_data_oriented_args
     )
     nested_signatures = tuple(
         (
