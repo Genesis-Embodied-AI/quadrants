@@ -71,7 +71,7 @@ def test_args_hasher_numeric_maybe_template(annotation: object, cache_value: boo
 def test_args_hasher_none_is_cacheable() -> None:
     """A ``None`` argument must hash to a stable key rather than disabling fast cache.
 
-    Reaching the catch-all in ``build_argument_disk_spec_sig`` makes ``build_arguments_disk_spec_sig`` return
+    Reaching the catch-all in `build_argument_disk_spec_sig` makes `build_arguments_disk_spec_sig` return
     ``FastcacheSkip.WARN``, which disables fast cache for the whole call. ``None`` is a singleton, so it is tagged with
     a constant instead: it hashes, the hash is stable across calls, and it does not poison the other arguments in the
     same call.

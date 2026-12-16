@@ -253,9 +253,9 @@ def persist_l1_and_set_l2_key(
       3. No ``fast_checksum`` at that point (L1 missing, dropped by 2., or phase 2 saw a FIELD-related
          ``FastcacheSkip``): derive the L2 key from the path set L1 now holds.
 
-    Returns ``(new_fast_checksum, generated)``, where ``generated`` means the kernel had no L2 key on entry and now has
+    Returns `(new_fast_checksum, generated)`, where `generated` means the kernel had no L2 key on entry and now has
     one (it drives the caller's cache-observations counter). Case 2. re-keys with ``generated`` False, so the caller
-    must assign ``new_fast_checksum`` either way. ``(None, False)`` means fastcache is inactive for this kernel
+    must assign `new_fast_checksum` either way. `(None, False)` means fastcache is inactive for this kernel
     (``l1_key`` falsy / source info missing / used-params not recorded).
     """
     if not l1_key:
@@ -414,7 +414,7 @@ def _try_load(cache_key: str) -> CacheValue | None:
 
 
 def load(cache_key: str) -> CacheValue | None:
-    """Look up the L2 cache: a validated ``CacheValue`` for *cache_key*, or None on miss / stale entry.
+    """Look up the L2 cache: a validated `CacheValue` for *cache_key*, or None on miss / stale entry.
 
     A changed helper source invalidates the entry.
     """

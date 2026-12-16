@@ -63,7 +63,7 @@ class Tensor:
     double-wrapping: the impl must be a bare ``Ndarray`` or ``Field``.
 
     Doubles as a kernel parameter annotation: ``def k(x: qd.Tensor)`` accepts either a Field or an Ndarray; dispatch
-    happens at extract time. See ``_kernel_specialization_mapper_hotpath._build_argument_mem_spec_sig``.
+    happens at extract time. See `_kernel_specialization_mapper_hotpath._build_argument_mem_spec_sig`.
     """
 
     # ``cached_property`` requires ``__dict__``, so no ``__slots__``.
