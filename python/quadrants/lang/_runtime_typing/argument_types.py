@@ -29,8 +29,7 @@ def infer_kernel_runtime_arg_metas(
                 final_value_mem_spec_sig_by_value_id=final_value_mem_spec_sig_by_value_id,
             )
         else:
-            # Tuples and dataclasses above override parameter annotations. Other values must pass annotation
-            # validation even if unused; this is not a deferred error for an unsupported dataclass member.
+            # Tuples and dataclasses above override parameter annotations. Other values must pass annotation validation.
             if arg_meta.annotation_error is not None:
                 raise arg_meta.annotation_error
 
