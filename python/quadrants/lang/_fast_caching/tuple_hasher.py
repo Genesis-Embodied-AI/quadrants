@@ -7,13 +7,13 @@ from quadrants.lang._final.final_class_identity import UncacheableFinalValueErro
 from quadrants.lang._kernel_types import SpecSigTarget
 from quadrants.lang._name_utils import ArgumentPath, format_argument_path
 from quadrants.lang._qd_tuple import Tuple
-from quadrants.lang._runtime_typing._qd_tuple_schemas import TupleSchema
 from quadrants.lang._runtime_typing.dataclass_in_data_oriented import (
     _cached_collect_dataclass_paths_in_data_oriented,
 )
 from quadrants.lang._runtime_typing.dataclass_schemas import (
     cached_infer_dataclass_schema,
 )
+from quadrants.lang._runtime_typing.qd_tuple_schemas import TupleSchema
 from quadrants.lang.kernel_arguments import ArgMetadata
 from quadrants.lang.util import get_member_at_path, is_data_oriented
 from quadrants.types.annotations import Template
