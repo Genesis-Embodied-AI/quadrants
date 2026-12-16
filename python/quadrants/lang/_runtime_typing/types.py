@@ -44,6 +44,9 @@ class DataclassSchema:
 
     Schemas are interned by source class and member type identity. Identity equality and hashing keep them suitable
     for compilation and launch caches, independently of the source class's metaclass behavior.
+
+    Nested dataclass members must already have their schemas constructed or retrieved from the cache before this
+    parent schema is constructed: its type signature incorporates each child schema's type signature.
     """
 
     __slots__ = ("dataclass_type", "fields", "has_deferred_errors", "type_signature", "final_names")
