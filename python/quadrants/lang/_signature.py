@@ -15,6 +15,8 @@ def get_func_signature(func: Callable, *, defer_parameter_errors: bool = False) 
     """
     try:
         if defer_parameter_errors:
+            # Keep annotation strings unevaluated so the loop below can evaluate each separately and retain a
+            # parameter's original string if evaluation fails, without stopping at the first error.
             signature = inspect.signature(func, eval_str=False)
             annotations = {}
             for name, annotation in inspect.get_annotations(func, eval_str=False).items():
