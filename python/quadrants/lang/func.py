@@ -113,6 +113,7 @@ class Func(FuncBase):
         py_arg_by_name = {meta.name: py_arg for meta, py_arg in zip(runtime_arg_metas, py_args)}
         py_arg_by_name.update(keywords)
         for i, meta in enumerate(runtime_arg_metas):
+            # The caller omitted this parameter: use its default, or let argument binding report a missing required arg.
             if meta.name not in py_arg_by_name:
                 if hasattr(type(meta.default), "__dataclass_fields__"):
                     raise QuadrantsRuntimeTypeError(
