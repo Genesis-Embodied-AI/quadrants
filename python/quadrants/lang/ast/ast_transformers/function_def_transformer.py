@@ -269,6 +269,11 @@ class FunctionDefTransformer:
             if tuple_schema is None:
                 continue
 
+            if ctx.data_oriented_arg_path_by_id is not None:
+                # Tuple loops and unpacking create local names without an attribute-access expression.
+                for path in tuple_schema.data_oriented_paths:
+                    data_oriented_obj = get_member_at_path(ctx.py_args[arg_idx], path)
+                    ctx.data_oriented_arg_path_by_id[id(data_oriented_obj)] = (data_oriented_obj, (meta.name, *path))
             for path in tuple_schema.dataclass_paths:
                 parent = get_member_at_path(ctx.py_args[arg_idx], path[:-1])
                 pass_ctx.discovered_outer_dataclass_parent_id_attribute_name_pair_set.add((id(parent), path[-1]))

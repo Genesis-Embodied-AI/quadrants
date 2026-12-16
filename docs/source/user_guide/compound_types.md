@@ -460,19 +460,31 @@ A `qd.Tuple` enters a kernel through a kernel parameter, either directly or nest
 | `None` | A compile-time value, usable in `qd.static` checks. |
 | `qd.func` functions | Call the function from the kernel, as in the example below. |
 | Quadrants ndarrays and ndarray-backed tensors | Pass the element to a `qd.func` array parameter to read its current contents. |
-| Python dataclass instances declared with `frozen=True` or `unsafe_hash=True` | Follow the same rules as dataclasses passed directly to a kernel. Their array members supply current array contents on each launch. |
+| Data-oriented objects | Follow the same rules as data-oriented kernel arguments. Used attributes are frozen; array contents can change. |
 | Other `qd.Tuple` instances | Nest tuples, including empty tuples. |
+
+### Container combinations
+
+The parent is on the left; the child is at the top. "Yes" means the kernel can access the child through the parent. "No" means that access is unsupported; Python can still store the object and pass it separately as a kernel argument.
+
+| Parent / Child | Python dataclass | Data-oriented object | `qd.Tuple` |
+|---|:---:|:---:|:---:|
+| Python dataclass | Yes | No | No |
+| Data-oriented object | Yes | Yes | No |
+| `qd.Tuple` | No | Yes | Yes |
+
+Python dataclasses must use `frozen=True` or `unsafe_hash=True`. A data-oriented tuple element can have dataclass attributes, following the data-oriented row above. A dataclass cannot itself be a tuple element.
 
 ### Example
 
 ```python
-from dataclasses import dataclass
 import quadrants as qd
 
-@dataclass(frozen=True)
+@qd.data_oriented
 class State:
-    values: object
-    scale: float
+    def __init__(self, values, scale):
+        self.values = values
+        self.scale = scale
 
 @qd.func
 def evaluate(state):

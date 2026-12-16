@@ -383,6 +383,10 @@ class ASTTransformer(Builder):
             if len(node.slice.ptr) == len(layout):
                 node.slice.ptr = [node.slice.ptr[axis] for axis in layout]
         node.ptr = impl.subscript(ctx.ast_builder, node.value.ptr, *node.slice.ptr)
+        if ctx.data_oriented_arg_path_by_id is not None and is_data_oriented(node.ptr):
+            entry = ctx.data_oriented_arg_path_by_id.get(id(node.ptr))
+            if entry is not None:
+                node._qd_arg_path = entry[1]  # type: ignore[attr-defined]
         ASTTransformer._reject_captured_tuple(node.ptr, node.value.violates_pure)
         ctx.validate_dataclass_is_kernel_argument(node.ptr)
         node.violates_pure = node.value.violates_pure

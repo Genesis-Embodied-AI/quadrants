@@ -1,4 +1,4 @@
-from ast import Name, expr, keyword
+from ast import Attribute, Name, expr, keyword
 from collections import defaultdict, deque
 from typing import TYPE_CHECKING, Any
 
@@ -13,7 +13,11 @@ from .kernel_arguments import ArgMetadata
 
 
 def _extract_arg_path(node: expr) -> ArgumentPath | None:
-    """Extract an AST arg node's path components, or None if it is not a name/attribute chain rooted at a plain Name."""
+    """Return the recorded argument path, or recover a name/attribute path from syntax when possible."""
+    # Compilation records tuple indices and local aliases that cannot be recovered from syntax alone.
+    if (arg_path := getattr(node, "_qd_arg_path", None)) is not None:
+        return arg_path
+
     name_parts = extract_dotted_name_parts(node)
     if name_parts is None:
         return None
@@ -201,6 +205,11 @@ class Pruning:
         self_offset = 1 if has_self else 0
 
         edge = CallEdge(caller_func_id, callee_func_id)
+        if has_self and isinstance(node.func, Attribute):
+            # A method reads its instance even though self is absent from the explicit argument list.
+            self_path = _extract_arg_path(node.func.value)
+            if self_path is not None:
+                edge.callee_param_to_caller_arg_path_pairs.append((callee_func._declared_arg_metas[0].name, self_path))
         for arg_id, arg in enumerate(node_args):
             if type(arg) in {Name}:
                 caller_arg_name = arg.id  # type: ignore
@@ -224,7 +233,17 @@ class Pruning:
                 if kwarg.arg is not None:
                     edge.callee_param_to_caller_arg_path_pairs.append((kwarg.arg, arg_path))
 
-        self.edges_by_call_site[self._call_site_key(caller_func_id, callee_func_id, node)] = edge
+        call_site = self._call_site_key(caller_func_id, callee_func_id, node)
+        previous = self.edges_by_call_site.get(call_site)
+        if previous is not None:
+            # Unrolled tuple iterations can pass different objects through the same source call site.
+            edge.pairs.extend(pair for pair in previous.pairs if pair not in edge.pairs)
+            edge.callee_param_to_caller_arg_path_pairs.extend(
+                pair
+                for pair in previous.callee_param_to_caller_arg_path_pairs
+                if pair not in edge.callee_param_to_caller_arg_path_pairs
+            )
+        self.edges_by_call_site[call_site] = edge
 
     def propagate_fixpoint(self) -> None:
         """

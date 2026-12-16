@@ -4,7 +4,6 @@ import gc
 import pickle
 import weakref
 from dataclasses import FrozenInstanceError, dataclass, is_dataclass
-from typing import Final
 
 import pytest
 
@@ -16,22 +15,24 @@ from tests.helpers import test_utils
 
 @test_utils.test(arch=qd.cpu)
 def test_tuple_identity_cache_and_lifetime(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Check A/B/A cache reuse without rediscovery, fresh-instance specialization reuse, and weak cleanup."""
+    """Check A/B/A cache reuse, fresh tuple wrappers sharing the same data-oriented instance, and weak cleanup."""
 
-    @dataclass(frozen=True)
+    @qd.data_oriented
     class State:
-        value: int
+        def __init__(self, value: int) -> None:
+            self.value = value
 
     @qd.kernel
     def read(values) -> qd.i32:
         return values[0].value
 
     first = qd.Tuple(*(State(value) for value in range(3, 13)))
-    second = qd.Tuple(State(7))
+    state = State(7)
+    second = qd.Tuple(state)
     assert read(first) == 3
     assert read(second) == 7
     count = len(read._primal._materialized_kernels)
-    assert read(qd.Tuple(State(9))) == 9
+    assert read(qd.Tuple(state)) == 7
     assert len(read._primal._materialized_kernels) == count
 
     def reject_discovery(*args: object, **kwargs: object) -> None:
@@ -87,13 +88,17 @@ def test_tuple_cannot_be_data_oriented() -> None:
 
 
 @test_utils.test()
-def test_tuple_functions_dataclasses_and_arrays() -> None:
-    """Check nested iteration, starred forwarding, shared captures, and live array contents."""
+def test_tuple_functions_data_oriented_and_arrays() -> None:
+    """Check nested tuples forward functions and shared data-oriented objects, with live arrays and frozen used
+    attributes.
+    """
 
-    @dataclass(frozen=True)
+    @qd.data_oriented
     class State:
-        values: object
-        scale: float
+        def __init__(self, values: object, scale: float) -> None:
+            self.values = values
+            self.scale = scale
+            self.unused = 1
 
     @qd.func
     def add(state):
@@ -119,20 +124,24 @@ def test_tuple_functions_dataclasses_and_arrays() -> None:
     array[0] = 5
     assert run(groups) == 30
     assert run(qd.Tuple()) == 0
+    state.unused = 2
+    with pytest.raises(qd.QuadrantsFrozenAttributeError):
+        state.scale = 4.0
 
 
 @test_utils.test()
-def test_tuple_frozen_descendants_and_final_values() -> None:
-    """Check that new frozen descendants supply their runtime values and Final specialization."""
+def test_tuple_data_oriented_dataclass_members() -> None:
+    """Check dataclass attributes beneath data-oriented tuple elements supply current scalar values and types."""
 
     @dataclass(frozen=True)
     class Child:
         value: object
 
-    @dataclass(frozen=True)
+    @qd.data_oriented
     class State:
-        child: Child
-        bias: Final[int]
+        def __init__(self, child: Child, bias: int) -> None:
+            self.child = child
+            self.bias = bias
 
     @qd.kernel
     def read(values) -> qd.f32:
@@ -150,10 +159,10 @@ def test_tuple_frozen_descendants_and_final_values() -> None:
     assert read(qd.Tuple(State(child, 7))) == 9.5
 
 
-@pytest.mark.parametrize("kind", ["nested_plain", "data_oriented", "bound_method"])
+@pytest.mark.parametrize("kind", ["nested_plain", "dataclass", "nested_dataclass", "bound_method"])
 @test_utils.test(arch=qd.cpu)
 def test_tuple_rejects_unsupported_sequences(kind: str) -> None:
-    """Check that qd.Tuple rejects Python tuples and data-oriented objects as members."""
+    """Check that tuple elements reject Python tuples, dataclasses, and bound data-oriented methods."""
 
     @qd.data_oriented
     class Object:
@@ -165,13 +174,18 @@ def test_tuple_rejects_unsupported_sequences(kind: str) -> None:
     def read(values) -> qd.i32:
         return 1
 
+    @dataclass(frozen=True)
+    class State:
+        value: int
+
     instance = Object()
     values = {
         "nested_plain": qd.Tuple(qd.Tuple((1, 2))),
-        "data_oriented": qd.Tuple(instance),
+        "dataclass": qd.Tuple(State(1)),
+        "nested_dataclass": qd.Tuple(qd.Tuple(State(1))),
         "bound_method": qd.Tuple(instance.method),
     }
-    message = "Python tuple" if "plain" in kind else "data-oriented"
+    message = "Python tuple" if "plain" in kind else "dataclass" if "dataclass" in kind else "bound method"
     with pytest.raises(Exception, match=message):
         read(values[kind])
 

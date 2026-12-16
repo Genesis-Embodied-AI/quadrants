@@ -337,7 +337,7 @@ def build_argument_disk_spec_sig(
         # pylint: disable=import-outside-toplevel
         from .tuple_hasher import build_tuple_disk_spec_sig
 
-        return build_tuple_disk_spec_sig(cast(Tuple, obj), arg_meta.name)
+        return build_tuple_disk_spec_sig(cast(Tuple, obj), arg_meta.name, index_and_path, pruning_paths, parent_path)
 
     arg_type = type(obj)
     _layout = getattr(obj, "_qd_layout", None)

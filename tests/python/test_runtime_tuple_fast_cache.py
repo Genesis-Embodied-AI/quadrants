@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 from pathlib import Path
 
+import pytest
 from pydantic import BaseModel
 
 import quadrants as qd
@@ -18,15 +19,33 @@ class TupleCacheArgs(BaseModel):
     multiply: bool = False
     integer_array: bool = False
     expect_hit: bool = False
+    dataclass_payload: bool = False
 
 
 def check_tuple_cache_child(args: TupleCacheArgs) -> None:
     qd.init(arch=qd.cpu, offline_cache=True, offline_cache_file_path=args.cache_path, src_keyed_cache=True)
 
-    @dataclass(frozen=True)
+    @qd.data_oriented
     class State:
+        def __init__(self, values: object) -> None:
+            self.values = values
+            self.scale = 3
+            self.unused = 1
+
+    @dataclass(frozen=True)
+    class DataclassPayload:
         values: object
-        scale: object
+        scale: int = 3
+
+    @qd.data_oriented
+    class Envelope:
+        def __init__(self, payload: object) -> None:
+            self.payload = payload
+            self.unused = 1
+
+        @qd.func
+        def evaluate(self):
+            return self.payload.values[0] * self.payload.scale
 
     @qd.func
     def add(value: qd.f32) -> qd.f32:
@@ -38,27 +57,46 @@ def check_tuple_cache_child(args: TupleCacheArgs) -> None:
 
     @qd.kernel(fastcache=True)
     def run(handlers: tuple) -> qd.f32:
-        value = handlers[0].values[0] * handlers[0].scale
+        value = 0.0
+        for state in handlers[0]:
+            value += state.evaluate()
         return handlers[1][0](value) + handlers[1][1]
 
     values = qd.ndarray(qd.i32 if args.integer_array else qd.f32, shape=1)
     values[0] = args.value
-    state = State(values, args.value + 1)
-    handlers = qd.Tuple(state, qd.Tuple(multiply if args.multiply else add, args.constant))
-    value = args.value * state.scale
+    payload = DataclassPayload(values) if args.dataclass_payload else State(values)
+    state = Envelope(payload)
+    other_payload = DataclassPayload(values) if args.dataclass_payload else State(values)
+    other_state = Envelope(other_payload)
+    handlers = qd.Tuple(qd.Tuple(state, other_state), qd.Tuple(multiply if args.multiply else add, args.constant))
+    value = 2 * args.value * payload.scale
     expected = (value * 2 if args.multiply else value + 1) + args.constant
     assert run(handlers) == expected
     observations = run._primal.src_keyed_cache_observations
     assert observations.cache_key_generated, observations
     assert observations.cache_loaded == args.expect_hit, observations
     assert observations.cache_loaded or observations.cache_stored, observations
+    for instance in (state, other_state):
+        instance.unused = 2
+        with pytest.raises(qd.QuadrantsFrozenAttributeError):
+            instance.payload = State(values)
+    if not args.dataclass_payload:
+        for instance in (payload, other_payload):
+            instance.unused = 2
+            with pytest.raises(qd.QuadrantsFrozenAttributeError):
+                instance.scale = 4
+            with pytest.raises(qd.QuadrantsFrozenAttributeError):
+                instance.values = qd.ndarray(qd.f32, shape=1)
     qd.reset()
 
 
+@pytest.mark.parametrize("dataclass_payload", [False, True])
 @test_utils.test(arch=qd.cpu)
-def test_runtime_tuple_fastcache(tmp_path: Path) -> None:
-    """Check fresh-process reuse with new captured values and misses for changed constants, functions, or array
-    types.
+def test_runtime_tuple_fastcache(tmp_path: Path, dataclass_payload: bool) -> None:
+    """Check data-oriented tuple elements reuse disk cache across processes and freeze used attributes on hits.
+
+    Array contents may change. Changed constants, functions, or array types select another kernel. Unused attributes
+    stay writable after both compilation and disk-cache loading.
     """
     for value, constant, multiply, integer_array, expect_hit in (
         (2, 3, False, False, False),
@@ -77,5 +115,6 @@ def test_runtime_tuple_fastcache(tmp_path: Path) -> None:
                 multiply=multiply,
                 integer_array=integer_array,
                 expect_hit=expect_hit,
+                dataclass_payload=dataclass_payload,
             ),
         )
