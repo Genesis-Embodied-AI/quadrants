@@ -6,7 +6,15 @@ from typing import Any, overload
 
 from quadrants.lang._name_utils import ArgumentPath
 from quadrants.lang._qd_tuple import QdTuple
-from quadrants.lang.util import is_data_oriented, is_dataclass_instance
+from quadrants.lang.util import DataOriented, is_data_oriented, is_dataclass_instance
+
+
+@overload
+def iter_container_members(py_obj: DataOriented) -> Iterator[tuple[str, Any]]: ...
+
+
+@overload
+def iter_container_members(py_obj: Any) -> Iterator[tuple[str | int, Any]] | None: ...
 
 
 def iter_container_members(py_obj: Any) -> Iterator[tuple[str | int, Any]] | None:

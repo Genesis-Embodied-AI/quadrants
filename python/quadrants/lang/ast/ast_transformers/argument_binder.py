@@ -54,9 +54,6 @@ from quadrants.lang.ast.ast_transformer_utils import (
     FuncCompilePassContext,
     MemberBinding,
 )
-from quadrants.lang.ast.ast_transformers.data_oriented_dataclass_collector import (
-    collect_dataclasses_in_data_oriented_args,
-)
 from quadrants.lang.buffer_view import BufferView
 from quadrants.lang.exception import (
     QuadrantsSyntaxError,
@@ -269,14 +266,15 @@ def bind_nested_dataclasses(ctx: FuncCompilePassContext) -> None:
     """Bind dataclasses reached through data-oriented or qd.Tuple arguments and record their launch paths."""
     pass_ctx = ctx.kernel_compile_context.current_pass
     runtime_arg_metas = ctx.runtime_arg_metas
+    outer_dataclass_schemas = (
+        ctx.kernel_compile_context.current_kernel._current_launch.outer_dataclass_schemas_in_data_oriented_args
+    )
     pass_ctx.register_outer_dataclass_schemas_in_data_oriented_args(
-        ctx.py_args,
-        runtime_arg_metas,
-        ctx.kernel_compile_context.current_kernel._current_launch.outer_dataclass_schemas_in_data_oriented_args,
+        ctx.py_args, runtime_arg_metas, outer_dataclass_schemas
     )
-    dataclass_members: list[tuple[int, ArgumentPath, DataclassInstance]] = list(
-        collect_dataclasses_in_data_oriented_args(ctx.py_args, runtime_arg_metas)
-    )
+    dataclass_members: list[tuple[int, ArgumentPath, DataclassInstance]] = [
+        (arg_idx, path, get_member_at_path(ctx.py_args[arg_idx], path)) for arg_idx, path, _ in outer_dataclass_schemas
+    ]
     for arg_idx, meta in enumerate(runtime_arg_metas):
         if not isinstance(meta.annotation, QdTupleSchema):
             continue
@@ -297,12 +295,11 @@ def bind_nested_dataclasses(ctx: FuncCompilePassContext) -> None:
         ):
             continue
 
-        schema_entry = pass_ctx.runtime_schema_by_id.get(id(dataclass_instance))
-        if schema_entry is None:
-            # Discovery also visits unused dataclasses, so skip binding here and reject only if accessed.
+        # Select used paths before deduplicating, so an unused alias cannot hide a used route to the same dataclass.
+        if id(dataclass_instance) in pass_ctx.bound_dataclass_ids:
             continue
 
-        schema, _ = schema_entry
+        schema, _ = pass_ctx.runtime_schema_by_id[id(dataclass_instance)]
         bind_dataclass(ctx, argument_path, schema, None, dataclass_instance)
         pass_ctx.launch_infos_for_root_dataclasses_in_data_oriented.append((arg_idx, path, argument_path, schema))
 
