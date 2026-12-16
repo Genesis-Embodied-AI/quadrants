@@ -15,7 +15,7 @@ from quadrants.lang.util import is_data_oriented, is_dataclass_instance
 
 AliasKey: TypeAlias = tuple[tuple[int, ...], ...]
 
-# Each key has one entry per kernel argument. None marks an argument that is neither a dataclass nor data-oriented.
+# Each key has one entry per kernel argument. None marks an argument that is not a dataclass, data-oriented, or qd.Tuple.
 _alias_key_by_container_ids: dict[tuple[int | None, ...], tuple[AliasKey, tuple[ReferenceType, ...]]] = {}
 _cache_capacity: int | None = None
 _num_cache_evictions = 0
@@ -45,7 +45,7 @@ def _collect_container_ids_for_alias_detection(py_obj: Any) -> tuple[int, ...]:
         if isinstance(py_obj, QdTuple):
             # Add the children of py_obj to pending.
             pending.extend(py_obj)
-        elif is_dataclass:
+        elif is_dataclass_instance(py_obj):
             pending.extend(getattr(py_obj, field.name) for field in dataclasses.fields(py_obj))
         else:
             asdict = getattr(py_obj, "_asdict", None)
@@ -119,19 +119,9 @@ def cached_get_container_alias_key(py_args: tuple[Any, ...]) -> AliasKey:
     Reuse the cached key when the same container objects occupy the same argument positions.
     """
     global _cache_capacity, _num_cache_evictions
-    if any(isinstance(arg, QdTuple) for arg in py_args):
-        # For qd.Tuple arguments, recompute which contained tuples and dataclasses are shared across arguments.
-        serials: dict[int, int] = {}
-        return tuple(
-            tuple(
-                serials.setdefault(identity, len(serials))
-                for identity in _collect_container_ids_for_alias_detection(arg)
-            )
-            for arg in py_args
-        )
-
     container_ids = tuple(
-        id(py_arg) if is_dataclass_instance(py_arg) or is_data_oriented(py_arg) else None for py_arg in py_args
+        id(py_arg) if isinstance(py_arg, QdTuple) or is_dataclass_instance(py_arg) or is_data_oriented(py_arg) else None
+        for py_arg in py_args
     )
     cached_alias_key_entry = _alias_key_by_container_ids.get(container_ids)
     if cached_alias_key_entry is not None:
