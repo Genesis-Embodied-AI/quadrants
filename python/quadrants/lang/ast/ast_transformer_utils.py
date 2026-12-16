@@ -13,6 +13,7 @@ from quadrants._lib.core.quadrants_python import ASTBuilder
 from quadrants.lang import impl
 from quadrants.lang._name_utils import ArgumentPath
 from quadrants.lang._ndrange import ndrange
+from quadrants.lang._qd_tuple import QdTuple
 from quadrants.lang.ast.symbol_resolver import ASTResolver
 from quadrants.lang.exception import (
     QuadrantsCompilationError,
@@ -20,7 +21,7 @@ from quadrants.lang.exception import (
     QuadrantsSyntaxError,
     handle_exception_from_cpp,
 )
-from quadrants.lang.util import is_dataclass_instance
+from quadrants.lang.util import is_data_oriented, is_dataclass_instance
 
 if TYPE_CHECKING:
     from .._fast_caching.args_hasher import OuterDataclassSchemasInDataOrientedArgs
@@ -29,7 +30,6 @@ if TYPE_CHECKING:
     from .._runtime_typing.types import DataclassInstance
     from ..kernel import Kernel
     from ..kernel_arguments import ArgMetadata
-    from ..util import DataOriented
 
 AutodiffMode = _qd_core.AutodiffMode
 
@@ -269,10 +269,16 @@ class KernelCompilePassContext:
 class FuncCompilePassContext:
     """State for compiling one kernel or qd.func invocation during one compiler pass."""
 
-    def register_data_oriented_arg_path(self, data_oriented_obj: "DataOriented", argument_path: ArgumentPath) -> None:
-        """Record an object's argument path so local aliases can recover it when fastcache tracking is enabled."""
-        if self.data_oriented_arg_path_by_id is not None:
-            self.data_oriented_arg_path_by_id[id(data_oriented_obj)] = (data_oriented_obj, argument_path)
+    def register_data_oriented_arg_paths(self, py_obj: Any, argument_path: ArgumentPath) -> None:
+        """Record paths to data-oriented values, including data-oriented elements in a qd.Tuple."""
+        if self.data_oriented_arg_path_by_id is None:
+            return
+
+        if is_data_oriented(py_obj):
+            self.data_oriented_arg_path_by_id[id(py_obj)] = (py_obj, argument_path)
+        elif isinstance(py_obj, QdTuple):
+            for index, member in enumerate(py_obj):
+                self.register_data_oriented_arg_paths(member, (*argument_path, index))
 
     def validate_dataclass_is_kernel_argument(self, py_obj: Any) -> None:
         """Reject captured dataclass classes and instances."""

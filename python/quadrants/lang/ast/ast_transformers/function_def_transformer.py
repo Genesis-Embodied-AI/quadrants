@@ -16,7 +16,6 @@ from quadrants.lang.ast.ast_transformers.argument_binder import (
     bind_kernel_arg,
     bind_nested_dataclasses,
     declare_args_for_ndarrays_in_containers,
-    register_data_oriented_paths_in_qd_tuples,
 )
 from quadrants.lang.ast.ast_transformers.checkpoint_transformer import (
     CheckpointTransformer,
@@ -53,7 +52,6 @@ class FunctionDefTransformer:
                 ctx.py_args[i] if ctx.py_args is not None else None,
             )
 
-        register_data_oriented_paths_in_qd_tuples(ctx)
         bind_nested_dataclasses(ctx)
         declare_args_for_ndarrays_in_containers(ctx)
         compiling_callable.finalize_params()

@@ -253,20 +253,6 @@ def bind_dataclass(
         bindings[member_key] = MemberBinding(argument_path, field.type, value)
 
 
-def register_data_oriented_paths_in_qd_tuples(ctx: FuncCompilePassContext) -> None:
-    if ctx.data_oriented_arg_path_by_id is None:
-        return
-
-    for arg_idx, meta in enumerate(ctx.runtime_arg_metas):
-        if not isinstance(meta.annotation, QdTupleSchema):
-            continue
-
-        # Tuple loops and unpacking create local names without an attribute-access expression.
-        for path in meta.annotation.data_oriented_paths:
-            data_oriented_obj = get_member_at_path(ctx.py_args[arg_idx], path)
-            ctx.register_data_oriented_arg_path(data_oriented_obj, (meta.name, *path))
-
-
 def bind_nested_dataclasses(ctx: FuncCompilePassContext) -> None:
     """Bind dataclasses reached through data-oriented or qd.Tuple arguments and record their launch paths."""
     pass_ctx = ctx.kernel_compile_context.current_pass

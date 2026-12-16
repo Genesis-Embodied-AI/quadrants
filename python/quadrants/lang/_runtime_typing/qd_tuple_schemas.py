@@ -33,7 +33,6 @@ class QdTupleSchema:
     def __init__(self, value: Any, name: str) -> None:
         self.needs_member_check = False
         self.dataclass_paths = []
-        self.data_oriented_paths = []
         self._seen = {}
         self._visiting = set()
         self.name = name
@@ -62,7 +61,6 @@ class QdTupleSchema:
                 _cached_collect_dataclass_paths_in_data_oriented,
             )
 
-            self.data_oriented_paths.append(path)
             self.dataclass_paths.extend(
                 (*path, *child_path) for child_path in _cached_collect_dataclass_paths_in_data_oriented(value)
             )
