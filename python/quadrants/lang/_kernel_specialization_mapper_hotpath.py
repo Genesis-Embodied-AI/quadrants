@@ -73,7 +73,7 @@ from quadrants.types import (
 )
 
 # Default ndarray annotation for Tensor-resolved-as-ndarray. Defining at module scope avoids re-allocating per call.
-# boundary defaults to UNSAFE (the same default a bare ``qd.types.ndarray()`` would produce).
+# boundary defaults to UNSAFE (the same default a bare `qd.types.ndarray()` would produce).
 _TENSOR_T_NDARRAY_ANNOTATION = ndarray_type.NdarrayType()
 
 AnnotationType = Union[
@@ -87,10 +87,10 @@ AnnotationType = Union[
 
 _ExprCxx = _qd_core.ExprCxx
 _composite_mutable_types = {list, dict, set}
-# ``type(None)`` belongs here so ``None`` arguments are treated like other primitives and excluded from the
-# weakref-based specialization signature cache tracker in ``KernelSpecializationMapper.build_mem_spec_sig``:
-# ``weakref.ref(None)`` raises ``TypeError``, and ``None`` is an immortal singleton that never needs lifetime tracking.
-# Without it, the specialization signature cache entry for a ``None`` argument is dropped and every such launch re-runs
+# `type(None)` belongs here so `None` arguments are treated like other primitives and excluded from the
+# weakref-based specialization signature cache tracker in `KernelSpecializationMapper.build_mem_spec_sig`:
+# `weakref.ref(None)` raises `TypeError`, and `None` is an immortal singleton that never needs lifetime tracking.
+# Without it, the specialization signature cache entry for a `None` argument is dropped and every such launch re-runs
 # full specialization signature extraction.
 _primitive_types = {int, float, bool, type(None)}
 _np_ndarray = np.ndarray
@@ -111,16 +111,16 @@ def _build_arg_mem_spec_sig(
     diagnostic_argument_path: str,
     final_value_mem_spec_sig_by_value_id: FinalValueMemorySpecializationSignatureCache | None = None,
 ) -> Any:
-    # ``qd.Tensor`` wrappers passed as struct fields. Top-level kernel-arg unwrap in ``Kernel.__call__`` covers direct
+    # `qd.Tensor` wrappers passed as struct fields. Top-level kernel-arg unwrap in `Kernel.__call__` covers direct
     # args, but the dataclass-field recursion at the bottom of this function walks struct attributes via raw
-    # ``getattr``, so a wrapper stored as a struct field arrives here un-stripped with its declared annotation (e.g.
-    # ``qd.types.NDArray[qd.f32, 2]``). Without this unwrap the function falls through to the "external arrays" path
-    # (line ~149) which technically reads ``.shape`` off the wrapper but produces a meaningless cache mem_spec_sig.
+    # `getattr`, so a wrapper stored as a struct field arrives here un-stripped with its declared annotation (e.g.
+    # `qd.types.NDArray[qd.f32, 2]`). Without this unwrap the function falls through to the "external arrays" path
+    # (line ~149) which technically reads `.shape` off the wrapper but produces a meaningless cache mem_spec_sig.
     # Idempotent for top-level args.
     #
     # PERF-CRITICAL: The _any_tensor_constructed guard makes this check zero-cost when no qd.Tensor has been created.
-    # This function runs on *every* argument of *every* kernel invocation. ``type(arg) in _TENSOR_WRAPPER_TYPES`` is
-    # used instead of ``isinstance`` because it is a pointer comparison (~10 ns) vs an MRO walk (~100-200 ns). Do not
+    # This function runs on *every* argument of *every* kernel invocation. `type(arg) in _TENSOR_WRAPPER_TYPES` is
+    # used instead of `isinstance` because it is a pointer comparison (~10 ns) vs an MRO walk (~100-200 ns). Do not
     # replace with isinstance or remove the guard.
     if (
         _tensor_wrapper._any_tensor_constructed and type(arg) in _TENSOR_WRAPPER_TYPES
@@ -131,8 +131,8 @@ def _build_arg_mem_spec_sig(
         return annotation
     # qd.Tensor: value-dispatch. Ndarray-shaped values flow through the ndarray feature path; everything else falls
     # through to the template path (Field, SNode, primitives). Both branches are salted with a marker so cache keys
-    # disambiguate. The annotation is the wrapper *class* (``qd.Tensor``); ``arg`` is always a bare impl by the time
-    # we get here (``Kernel.__call__`` unwraps ``Tensor`` instances).
+    # disambiguate. The annotation is the wrapper *class* (`qd.Tensor`); `arg` is always a bare impl by the time
+    # we get here (`Kernel.__call__` unwraps `Tensor` instances).
     if annotation is _TensorClass:
         if type(arg) in _TENSOR_WRAPPER_TYPES:
             arg = arg._unwrap()
@@ -280,14 +280,14 @@ def _build_arg_mem_spec_sig(
         # recycled `id` cannot return the wrong mem_spec_sig.
         try:
             # Instance-level (not class-level): instances of one class may differ in memory layout. The reserved
-            # ``_qd_`` prefix avoids collision with a user field named ``_key``. Absent under ``slots=True``.
+            # `_qd_` prefix avoids collision with a user field named `_key`. Absent under `slots=True`.
             cached_mem_spec_sig_entry = arg._qd_mem_spec_sig.get(id(annotation))
         except AttributeError:
             cached_mem_spec_sig_entry = None
         if cached_mem_spec_sig_entry is not None and cached_mem_spec_sig_entry[0] is annotation:
             return cached_mem_spec_sig_entry[1]
-        # ``Final[T]`` fields drive the mem_spec_sig by *value*; other fields keep the recursive
-        # ``_build_arg_mem_spec_sig``. PERF: with no Final fields (the common case) we take the original
+        # `Final[T]` fields drive the mem_spec_sig by *value*; other fields keep the recursive
+        # `_build_arg_mem_spec_sig`. PERF: with no Final fields (the common case) we take the original
         # comprehension verbatim.
         final_names = final_field_names(annotation)
         if final_names:

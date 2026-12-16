@@ -580,8 +580,8 @@ class StructField(Field):
         The dictionary may be nested when converting nested structs.
 
         Args:
-            copy: ``True`` (default) returns independent copies, ``False`` requires zero-copy or raises,
-                ``None`` uses zero-copy when available and falls back to a copy otherwise (per member).
+            copy: `True` (default) returns independent copies, `False` requires zero-copy or raises,
+                `None` uses zero-copy when available and falls back to a copy otherwise (per member).
 
         Returns:
             Dict[str, Union[numpy.ndarray, Dict]]: The result NumPy array.
@@ -596,8 +596,8 @@ class StructField(Field):
 
         Args:
             device (torch.device, optional): The desired device of returned tensor.
-            copy: ``True`` (default) returns independent copies, ``False`` requires zero-copy or raises,
-                ``None`` uses zero-copy when available and falls back to a copy otherwise (per member).
+            copy: `True` (default) returns independent copies, `False` requires zero-copy or raises,
+                `None` uses zero-copy when available and falls back to a copy otherwise (per member).
 
         Returns:
             Dict[str, Union[torch.Tensor, Dict]]: The result
@@ -635,7 +635,7 @@ class StructType(CompoundType):
         self.members = {}
         self.methods = {}
         # Maps group name -> (count, dtype, naming_fn). Populated when a member annotation is a vector type declared
-        # with ``unpacked=True``; consumed by the AST transformer to rewrite ``obj.{group}[i]`` into a direct
+        # with `unpacked=True`; consumed by the AST transformer to rewrite `obj.{group}[i]` into a direct
         # synthetic-field reference.
         self._unpacked_groups: dict = {}
         elements = []
@@ -680,8 +680,8 @@ class StructType(CompoundType):
 
         entries = Struct(d)
         entries._Struct__dtype = self.dtype
-        # ``cast`` is the single tagging point for ``_qd_unpacked_groups``; it propagates through nested struct casts
-        # too, so ``Outer().inner.r[i]`` lowers correctly when ``Outer`` contains an ``Inner`` with an unpacked group.
+        # `cast` is the single tagging point for `_qd_unpacked_groups`; it propagates through nested struct casts
+        # too, so `Outer().inner.r[i]` lowers correctly when `Outer` contains an `Inner` with an unpacked group.
         struct = self.cast(entries)
         struct._Struct__dtype = self.dtype
         return struct
@@ -828,10 +828,10 @@ class StructType(CompoundType):
         return struct
 
     def field(self, **kwargs: Any) -> StructField:
-        # Tag the returned ``StructField`` with this type's ``_unpacked_groups`` so ``impl.subscript`` can transfer the
-        # metadata onto the ``_IntermediateStruct`` it builds for ``f[i]`` -- without that, ``f[i].r[k]`` on a struct
-        # field whose type was declared with ``unpacked=True`` would fall through to a plain attribute lookup and fail.
-        # Nested cases work transparently because ``Struct.field`` calls ``dtype.field(...)`` for any ``StructType``
+        # Tag the returned `StructField` with this type's `_unpacked_groups` so `impl.subscript` can transfer the
+        # metadata onto the `_IntermediateStruct` it builds for `f[i]` -- without that, `f[i].r[k]` on a struct
+        # field whose type was declared with `unpacked=True` would fall through to a plain attribute lookup and fail.
+        # Nested cases work transparently because `Struct.field` calls `dtype.field(...)` for any `StructType`
         # member, recursing into this method.
         field = Struct.field(self.members, self.methods, **kwargs)
         attach_unpacked_groups(field, self._unpacked_groups)

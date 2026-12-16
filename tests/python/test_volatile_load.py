@@ -4,9 +4,9 @@ The primitive is mostly observable via the IR / generated machine code: the user
 correctly-emitted volatile load is identical to a regular load, _except_ in spin-wait patterns where the
 compiler would otherwise hoist or merge the load.  Two layers of testing here:
 
-1. Frontend / Python guards (no GPU needed): wrong argument shapes raise ``QuadrantsSyntaxError``.
-2. IR-level checks (every supported backend): the printed IR for a kernel using ``qd.volatile_load`` must
-   contain ``global load volatile`` (the marker emitted by ``ir_printer.cpp``).
+1. Frontend / Python guards (no GPU needed): wrong argument shapes raise `QuadrantsSyntaxError`.
+2. IR-level checks (every supported backend): the printed IR for a kernel using `qd.volatile_load` must
+   contain `global load volatile` (the marker emitted by `ir_printer.cpp`).
 3. Functional smoke test (every supported backend): kernel that volatile-loads from a field set ahead of time
    returns the expected values -- catches plumbing bugs where the load fails outright.
 
@@ -47,9 +47,9 @@ def test_volatile_load_basic_value():
 
 @test_utils.test(arch=[qd.cpu, qd.cuda, qd.amdgpu, qd.vulkan, qd.metal], print_ir=True, debug=True)
 def test_volatile_load_emits_volatile_marker(capfd):
-    """IR-level: ``ir_printer.cpp`` prints ``global load volatile`` only when ``GlobalLoadStmt::is_volatile``
+    """IR-level: `ir_printer.cpp` prints `global load volatile` only when `GlobalLoadStmt::is_volatile`
     survives the transform pipeline.  This is the primary correctness signal that the new flag actually reaches
-    codegen on every backend (LLVM and SPIR-V both run ``ir_printer`` on their input)."""
+    codegen on every backend (LLVM and SPIR-V both run `ir_printer` on their input)."""
     flags = qd.field(dtype=qd.i32, shape=4)
 
     @qd.kernel
@@ -70,7 +70,7 @@ def test_volatile_load_emits_volatile_marker(capfd):
 
 @test_utils.test(arch=qd.gpu)
 def test_volatile_load_survives_loop_invariant_caching():
-    """Regression: ``cache_loop_invariant_global_vars`` must not hoist a volatile load out of an enclosing
+    """Regression: `cache_loop_invariant_global_vars` must not hoist a volatile load out of an enclosing
     loop.  We can't deterministically force the optimiser to *try* to hoist, but we can exercise a kernel where
     a non-volatile load would be a clear hoist target (loop-invariant index, simple body) and assert the kernel
     still produces the correct answer.  A real hoist would either change the value (host writes the cell after
@@ -120,7 +120,7 @@ def test_volatile_load_rejects_bare_field():
 
 def test_volatile_load_rejects_local_array():
     """C++-only guard: a function-scope local tensor (AllocaStmt) passes the Python lvalue + non-Field checks
-    but is rejected in ``VolatileLoadExpression::flatten`` because a local alloca cannot be observed by another
+    but is rejected in `VolatileLoadExpression::flatten` because a local alloca cannot be observed by another
     thread, so volatile semantics would be meaningless.  Exercises the path between the two Python guards and
     the GlobalLoadStmt construction."""
     qd.init(arch=qd.cpu)

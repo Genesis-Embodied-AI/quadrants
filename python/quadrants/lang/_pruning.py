@@ -33,7 +33,7 @@ if TYPE_CHECKING:
 
 # (caller_func_id, callee_func_id, call node lineno, call node col_offset). We key call edges by the
 # call site's source position rather than by object identity because the AST is re-parsed on every
-# pass, so the ``ast.Call`` node is a different object in the discovery and enforcing passes; the
+# pass, so the `ast.Call` node is a different object in the discovery and enforcing passes; the
 # source position is stable across passes and unique within a caller.
 CallSiteKey = tuple[int, int, int, int]
 
@@ -77,10 +77,10 @@ class Pruning:
     to denote the kernel.
 
     Propagation of used parameters from callee to caller is done as a fixpoint over the recorded call
-    edges (``propagate_fixpoint``), run once after the discovery pass. This is required because a
+    edges (`propagate_fixpoint`), run once after the discovery pass. This is required because a
     callee's used-set (shared across template instantiations via its func id) keeps growing as later
     call sites and instantiations are discovered - e.g. a field read only inside a
-    ``qd.static(True)`` branch is marked used only when that instantiation is walked. A single forward
+    `qd.static(True)` branch is marked used only when that instantiation is walked. A single forward
     copy at call-record time would miss such a field for any caller walked earlier, so the enforcing
     pass would prune a parameter the callee still needs. Iterating to a fixpoint makes the result
     independent of discovery order.
@@ -192,7 +192,7 @@ class Pruning:
         called from build_Call, after making the call, in the discovery pass (pass 0)
 
         Records the call-graph edge for this call site (handles both args and kwargs). Used-set
-        propagation is deferred to ``propagate_fixpoint``; nothing here mutates the used-sets.
+        propagation is deferred to `propagate_fixpoint`; nothing here mutates the used-sets.
         """
         if type(func) not in {QuadrantsCallable, BoundQuadrantsCallable}:
             return
@@ -231,7 +231,7 @@ class Pruning:
                 edge.pairs.append((caller_arg_name, callee_param_name))  # type: ignore
             arg_path = _extract_arg_path(kwarg.value)
             if arg_path is not None:
-                # ``kwarg.arg`` is ``None`` for ``**kwargs``, which leaves no parameter name to propagate against.
+                # `kwarg.arg` is `None` for `**kwargs`, which leaves no parameter name to propagate against.
                 if kwarg.arg is not None:
                     edge.callee_param_to_caller_arg_path_pairs.append((kwarg.arg, arg_path))
 

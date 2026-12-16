@@ -96,9 +96,9 @@ _is_cpython = sys.implementation.name == "cpython"
 # PERF: Frozen-dataclass dispatch caching.
 #
 # When a frozen dataclass (e.g. Genesis's StructConstraintState with ~43 fields) is passed to a kernel, the per-launch
-# field iteration in ``_recursive_set_args`` is expensive: it loops over all fields, filters by
-# ``used_py_dataclass_parameters``, calls ``getattr`` + ``_unwrap`` for each, and makes two recursive calls per field.
-# On the old ``@qd.data_oriented`` + ``qd.template()`` path this cost was zero (template args skip the launch loop).
+# field iteration in `_recursive_set_args` is expensive: it loops over all fields, filters by
+# `used_py_dataclass_parameters`, calls `getattr` + `_unwrap` for each, and makes two recursive calls per field.
+# On the old `@qd.data_oriented` + `qd.template()` path this cost was zero (template args skip the launch loop).
 #
 # Two caches eliminate this overhead:
 #
@@ -106,9 +106,9 @@ _is_cpython = sys.implementation.name == "cpython"
 #    which fields are active and their (name, full_name, type) tuples. Reduces the 43-iteration filter loop to ~10-15
 #    direct entries.
 #
-# 2. **Unwrapped-value cache** (per-instance ``_qd_dc_unwrapped``): for a frozen dataclass, field values never change,
-#    so cache each field's unwrapped (post-``_unwrap()``) value, eliminating ``getattr`` + ``_unwrap()`` per launch.
-#    Keyed by ``id(annotated_type)`` so one instance reused under several ancestor annotations keeps a per-view entry.
+# 2. **Unwrapped-value cache** (per-instance `_qd_dc_unwrapped`): for a frozen dataclass, field values never change,
+#    so cache each field's unwrapped (post-`_unwrap()`) value, eliminating `getattr` + `_unwrap()` per launch.
+#    Keyed by `id(annotated_type)` so one instance reused under several ancestor annotations keeps a per-view entry.
 
 _frozen_dc_plans: dict[
     tuple[int, type, ArgumentPath], tuple[set[ArgumentPath], tuple[tuple[str, ArgumentPath, Any], ...]]
@@ -135,7 +135,7 @@ def _get_frozen_dc_plan(
     # so a stale plan from a different kernel specialization is never returned.
     if entry is not None and entry[0] is used_params:
         return entry[1]
-    # ``Final[T]`` fields are baked constants with no runtime arg slot, so exclude them from the plan to keep the arg
+    # `Final[T]` fields are baked constants with no runtime arg slot, so exclude them from the plan to keep the arg
     # count consistent.
     final_names = final_field_names(struct_cls)
     entries: list[tuple[str, ArgumentPath, Any]] = []
@@ -169,8 +169,8 @@ def _compute_frozen_dc_unwrapped(v: Any, fields_dict: dict) -> dict[str, Any]:
 def _get_frozen_dc_unwrapped(v: Any, struct_cls: type, fields_dict: dict) -> dict[str, Any]:
     """field_name -> unwrapped value for a frozen dataclass, cached on the instance.
 
-    Keyed by ``id(struct_cls)`` so a subclass instance reused under several ancestor annotations keeps a distinct entry
-    per view. The stored ``(struct_cls, ...)`` tuple is identity-checked on read, so a recycled ``id`` or a metaclass
+    Keyed by `id(struct_cls)` so a subclass instance reused under several ancestor annotations keeps a distinct entry
+    per view. The stored `(struct_cls, ...)` tuple is identity-checked on read, so a recycled `id` or a metaclass
     that makes two ancestors compare/hash equal cannot serve the wrong view.
 
     """
@@ -582,16 +582,16 @@ class FuncBase:
             )
         actual_argument_slot += 1
 
-        # ``qd.Tensor`` wrappers passed as struct fields. The top-level kernel-arg unwrap hook in ``Kernel.__call__``
+        # `qd.Tensor` wrappers passed as struct fields. The top-level kernel-arg unwrap hook in `Kernel.__call__`
         # strips wrappers off positional / keyword args before they reach the template-mapper or this dispatch path, but
-        # it does **not** walk into struct args. When the recursion below descends into a ``@qd.data_oriented`` (or
-        # plain dataclass) struct field whose value is a wrapper, we land here with ``needed_arg_type`` set to whatever
-        # annotation the struct declared on the field (e.g. ``NdarrayType``) and ``v`` set to a ``Tensor`` instance.
+        # it does **not** walk into struct args. When the recursion below descends into a `@qd.data_oriented` (or
+        # plain dataclass) struct field whose value is a wrapper, we land here with `needed_arg_type` set to whatever
+        # annotation the struct declared on the field (e.g. `NdarrayType`) and `v` set to a `Tensor` instance.
         # Unwrap defensively so the rest of the function sees the bare impl, matching what callers expect.
         # Idempotent for top-level args (already unwrapped).
         #
         # PERF-CRITICAL: The _any_tensor_constructed guard makes this check zero-cost when no qd.Tensor has been
-        # created. ``type(v) in _TENSOR_WRAPPER_TYPES`` is used instead of ``isinstance`` because it is a pointer
+        # created. `type(v) in _TENSOR_WRAPPER_TYPES` is used instead of `isinstance` because it is a pointer
         # comparison (~10 ns) vs an MRO walk (~100-200 ns). Do not replace with isinstance or remove the guard.
         if (
             _tensor_wrapper._any_tensor_constructed and type(v) in _TENSOR_WRAPPER_TYPES
@@ -605,7 +605,7 @@ class FuncBase:
 
         # qd.Tensor value-dispatch at launch time. Re-target the annotation to the concrete branch resolved from the
         # runtime value, then fall through to the existing dispatch logic. Wrapper instances are unwrapped earlier (in
-        # ``Kernel.__call__``, plus the defensive in-struct unwrap immediately above); by the time we get here ``v``
+        # `Kernel.__call__`, plus the defensive in-struct unwrap immediately above); by the time we get here `v`
         # is always the bare impl.
         if needed_arg_type is _TensorClass:
             if type(v) in _TENSOR_WRAPPER_TYPES:

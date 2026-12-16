@@ -1,9 +1,9 @@
 """Tests for calling a @qd.func with a typed-dataclass parameter from a @qd.kernel method of a @qd.data_oriented
-class, passing ``self.dataclass_member`` as the argument.
+class, passing `self.dataclass_member` as the argument.
 
-Genesis's @qd.func helpers declare typed-dataclass parameters (``def func(links_state: LinksState, ...)``), which are
+Genesis's @qd.func helpers declare typed-dataclass parameters (`def func(links_state: LinksState, ...)`), which are
 flattened into per-leaf kernel-locals on both sides of the call boundary. A data_oriented caller has to flatten
-``self.links_state`` into names that match what the callee expects, or resolution fails with "Missing argument
+`self.links_state` into names that match what the callee expects, or resolution fails with "Missing argument
 '__qd_links_state__qd_cinr_inertial' / Unexpected argument 'links_state'".
 """
 
@@ -148,7 +148,7 @@ def test_data_oriented_method_calls_qd_func_with_two_dataclass_members():
 
 @test_utils.test(arch=qd.cpu)
 def test_data_oriented_method_calls_qd_func_with_nested_dataclass_member():
-    """data_oriented holds an Outer{ Inner{ ndarray } } and passes ``self.outer`` to a @qd.func that expands the
+    """data_oriented holds an Outer{ Inner{ ndarray } } and passes `self.outer` to a @qd.func that expands the
     nested dataclass into flat leaves on both sides."""
     N = 4
 

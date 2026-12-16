@@ -1,25 +1,25 @@
-"""``qd.Tensor``: backend-agnostic tensor wrapper.
+"""`qd.Tensor`: backend-agnostic tensor wrapper.
 
-A thin Python wrapper around an underlying ``Ndarray`` or ``ScalarField`` impl. Makes backend symmetry a *type*
+A thin Python wrapper around an underlying `Ndarray` or `ScalarField` impl. Makes backend symmetry a *type*
 property rather than something we police test by test: the wrapper exposes a fixed whitelisted surface uniformly,
 regardless of which impl it contains.
 
-``qd.Tensor`` doubles as the polymorphic kernel-arg annotation (``def f(x: qd.Tensor): ...``), and is what
-``qd.tensor()``, ``qd.Vector.tensor()``,
-``qd.Matrix.tensor()`` return. Bare impls are still reachable via ``qd.field``, ``qd.ndarray``, ``qd.Vector.field`` etc.
+`qd.Tensor` doubles as the polymorphic kernel-arg annotation (`def f(x: qd.Tensor): ...`), and is what
+`qd.tensor()`, `qd.Vector.tensor()`,
+`qd.Matrix.tensor()` return. Bare impls are still reachable via `qd.field`, `qd.ndarray`, `qd.Vector.field` etc.
 
 Surface:
 
-- Introspection: ``shape``, ``dtype``, ``layout``, ``_unwrap()``.
-- Layout-aware host-side ``__getitem__`` / ``__setitem__`` - permutes the canonical user key to the physical slot on
+- Introspection: `shape`, `dtype`, `layout`, `_unwrap()`.
+- Layout-aware host-side `__getitem__` / `__setitem__` - permutes the canonical user key to the physical slot on
   layout-tagged ndarrays.
-- Symmetric pickle via ``__reduce__`` - round-trips through ``to_numpy()`` so it works uniformly on both backends
+- Symmetric pickle via `__reduce__` - round-trips through `to_numpy()` so it works uniformly on both backends
   (Field, which never supported pickle upstream, is picklable through the wrapper).
-- Forwards for ``to_numpy`` / ``from_numpy`` / ``to_torch`` / ``from_torch`` / ``to_dlpack`` / ``fill`` /
-  ``copy_from`` - layout-aware on both backends, the wrapper delegates.
-- Lazy-wrapped ``.grad`` - returns a ``Tensor`` wrapping ``impl.grad`` (identity-stable via
-  ``functools.cached_property``).
-- ``VectorTensor`` / ``MatrixTensor`` subclasses carrying ``element_shape``.
+- Forwards for `to_numpy` / `from_numpy` / `to_torch` / `from_torch` / `to_dlpack` / `fill` /
+  `copy_from` - layout-aware on both backends, the wrapper delegates.
+- Lazy-wrapped `.grad` - returns a `Tensor` wrapping `impl.grad` (identity-stable via
+  `functools.cached_property`).
+- `VectorTensor` / `MatrixTensor` subclasses carrying `element_shape`.
 """
 
 # pylint: disable=import-outside-toplevel
@@ -53,20 +53,20 @@ def _is_identity(layout: typing.Optional[typing.Tuple[int, ...]]) -> bool:
 
 
 class Tensor:
-    """Backend-agnostic tensor wrapper. The public ``qd.Tensor`` class.
+    """Backend-agnostic tensor wrapper. The public `qd.Tensor` class.
 
-    Holds a reference to an underlying impl (``Ndarray`` or ``Field``) and forwards a whitelisted surface. Layout-aware
-    host-side indexing lives here: the AST-level canonical->physical rewrite only fires inside ``@qd.kernel`` bodies,
-    so ``t[i, j]`` at host scope on a layout-tagged ndarray would otherwise hit the physical slot.
+    Holds a reference to an underlying impl (`Ndarray` or `Field`) and forwards a whitelisted surface. Layout-aware
+    host-side indexing lives here: the AST-level canonical->physical rewrite only fires inside `@qd.kernel` bodies,
+    so `t[i, j]` at host scope on a layout-tagged ndarray would otherwise hit the physical slot.
 
-    Construct via ``qd.tensor(...)`` (or its ``qd.Vector.tensor`` / ``qd.Matrix.tensor`` siblings). The wrapper rejects
-    double-wrapping: the impl must be a bare ``Ndarray`` or ``Field``.
+    Construct via `qd.tensor(...)` (or its `qd.Vector.tensor` / `qd.Matrix.tensor` siblings). The wrapper rejects
+    double-wrapping: the impl must be a bare `Ndarray` or `Field`.
 
-    Doubles as a kernel parameter annotation: ``def k(x: qd.Tensor)`` accepts either a Field or an Ndarray; dispatch
-    happens at extract time. See ``_kernel_specialization_mapper_hotpath._build_arg_mem_spec_sig``.
+    Doubles as a kernel parameter annotation: `def k(x: qd.Tensor)` accepts either a Field or an Ndarray; dispatch
+    happens at extract time. See `_kernel_specialization_mapper_hotpath._build_arg_mem_spec_sig`.
     """
 
-    # ``cached_property`` requires ``__dict__``, so no ``__slots__``.
+    # `cached_property` requires `__dict__`, so no `__slots__`.
 
     def __init__(self, impl: typing.Any) -> None:
         from quadrants.lang._ndarray import Ndarray
@@ -112,7 +112,7 @@ class Tensor:
 
     @property
     def layout(self) -> typing.Optional[typing.Tuple[int, ...]]:
-        # Forwards to the impl's ``layout`` property (symmetric across backends).
+        # Forwards to the impl's `layout` property (symmetric across backends).
         return self._impl.layout
 
     # ------------------------------------------------------------------
@@ -120,7 +120,7 @@ class Tensor:
     # ------------------------------------------------------------------
 
     def _unwrap(self) -> typing.Any:
-        """Return the underlying impl. Used by the kernel-arg unwrap hook in ``Kernel.__call__`` so the JIT cache keys
+        """Return the underlying impl. Used by the kernel-arg unwrap hook in `Kernel.__call__` so the JIT cache keys
         off impl identity.
         """
         return self._impl
@@ -132,11 +132,11 @@ class Tensor:
     def _host_physical_layout(self) -> typing.Optional[typing.Tuple[int, ...]]:
         """Return the permutation to apply to canonical host keys.
 
-        Only ``Ndarray`` needs it: its Python-scope ``__getitem__`` / ``__setitem__`` pass the key directly to the
-        host accessor, and the canonical->physical rewrite only fires inside ``@qd.kernel``.
+        Only `Ndarray` needs it: its Python-scope `__getitem__` / `__setitem__` pass the key directly to the
+        host accessor, and the canonical->physical rewrite only fires inside `@qd.kernel`.
 
-        ``Field`` already translates canonical indices via the SNode hierarchy (``order=``) on every host access, so we
-        return ``None`` and fall through to a plain delegation.
+        `Field` already translates canonical indices via the SNode hierarchy (`order=`) on every host access, so we
+        return `None` and fall through to a plain delegation.
         """
         from quadrants.lang._ndarray import Ndarray
 
@@ -152,9 +152,9 @@ class Tensor:
     def _permute_key(key: typing.Any, layout: typing.Tuple[int, ...]) -> typing.Tuple[int, ...]:
         """Translate a user-supplied canonical key to physical coords.
 
-        ``physical[p] = canonical[layout[p]]`` by the convention that ``layout[p]`` is the canonical axis at physical
-        nesting level ``p`` (outermost first). Only full-rank keys are supported at host scope; partial / slice
-        indexing is out of scope for the wrapper and would fall out of ``Ndarray``'s own API anyway.
+        `physical[p] = canonical[layout[p]]` by the convention that `layout[p]` is the canonical axis at physical
+        nesting level `p` (outermost first). Only full-rank keys are supported at host scope; partial / slice
+        indexing is out of scope for the wrapper and would fall out of `Ndarray`'s own API anyway.
         """
         if isinstance(key, int):
             # Rank-1 only; for rank>1 we require a tuple/list.
@@ -208,14 +208,14 @@ class Tensor:
         self._impl.fill(value)
 
     def copy_from(self, other: typing.Any) -> None:
-        # Accept either another ``Tensor`` or a bare impl (convenience: lets Genesis-style code pass raw fields
+        # Accept either another `Tensor` or a bare impl (convenience: lets Genesis-style code pass raw fields
         # during the migration).
         if isinstance(other, Tensor):
             other = other._impl
         self._impl.copy_from(other)
 
     # ------------------------------------------------------------------
-    # Gradient: lazy wrap so ``t.grad`` is identity-stable.
+    # Gradient: lazy wrap so `t.grad` is identity-stable.
     # ------------------------------------------------------------------
 
     @cached_property
@@ -240,9 +240,9 @@ class Tensor:
     def __reduce__(self) -> typing.Tuple[typing.Any, typing.Tuple[typing.Any, ...]]:
         """Serialize via canonical-view numpy + backend metadata.
 
-        Works uniformly on both backends: the upstream ``Field`` never supported pickle because it needs
-        runtime-allocated SNodes, but the wrapper bypasses that by reconstructing via ``qd.tensor(...)`` +
-        ``from_numpy(...)`` on the other side - ``qd.tensor`` handles the SNode allocation through the usual factory
+        Works uniformly on both backends: the upstream `Field` never supported pickle because it needs
+        runtime-allocated SNodes, but the wrapper bypasses that by reconstructing via `qd.tensor(...)` +
+        `from_numpy(...)` on the other side - `qd.tensor` handles the SNode allocation through the usual factory
         path.
 
         Only *scalar* tensors are supported here. Vector/matrix wrappers override this (they need to encode element
@@ -250,7 +250,7 @@ class Tensor:
         """
         backend_int = int(self._backend_enum())
         shape = tuple(self._impl.shape)
-        layout = self.layout  # ``None`` for identity, else permutation tuple
+        layout = self.layout  # `None` for identity, else permutation tuple
         data = self._impl.to_numpy()
         return (
             _rebuild_scalar_tensor,
@@ -261,9 +261,9 @@ class Tensor:
 def _element_shape_of(impl: typing.Any) -> typing.Tuple[int, ...]:
     """Return the per-element shape of a vector/matrix impl.
 
-    ``VectorNdarray`` / ``MatrixNdarray`` expose ``element_shape`` directly. ``MatrixField`` (which backs
-    ``qd.Vector.field`` via ``m == 1, ndim == 1`` and ``qd.Matrix.field`` via ``ndim == 2``) doesn't, so we derive it
-    from its ``n``/``m``/``ndim`` attributes.
+    `VectorNdarray` / `MatrixNdarray` expose `element_shape` directly. `MatrixField` (which backs
+    `qd.Vector.field` via `m == 1, ndim == 1` and `qd.Matrix.field` via `ndim == 2`) doesn't, so we derive it
+    from its `n`/`m`/`ndim` attributes.
     """
     from quadrants.lang.matrix import MatrixField
 
@@ -277,10 +277,10 @@ def _element_shape_of(impl: typing.Any) -> typing.Tuple[int, ...]:
 
 
 class VectorTensor(Tensor):
-    """Wrapper for vector-element tensors (``qd.Vector.tensor(...)`` output).
+    """Wrapper for vector-element tensors (`qd.Vector.tensor(...)` output).
 
-    Accepts either a ``VectorNdarray`` or a ``MatrixField`` allocated via ``qd.Vector.field(...)`` (``m == 1,
-    ndim == 1``). ``element_shape`` is ``(n,)``.
+    Accepts either a `VectorNdarray` or a `MatrixField` allocated via `qd.Vector.field(...)` (`m == 1,
+    ndim == 1`). `element_shape` is `(n,)`.
     """
 
     def __init__(self, impl: typing.Any) -> None:
@@ -312,9 +312,9 @@ class VectorTensor(Tensor):
 
 
 class MatrixTensor(Tensor):
-    """Wrapper for matrix-element tensors (``qd.Matrix.tensor(...)`` output).
+    """Wrapper for matrix-element tensors (`qd.Matrix.tensor(...)` output).
 
-    Accepts either a ``MatrixNdarray`` or a ``MatrixField`` with ``ndim == 2``. ``element_shape`` is ``(n, m)``.
+    Accepts either a `MatrixNdarray` or a `MatrixField` with `ndim == 2`. `element_shape` is `(n, m)`.
     """
 
     def __init__(self, impl: typing.Any) -> None:
@@ -345,8 +345,8 @@ class MatrixTensor(Tensor):
         )
 
 
-# PERF-CRITICAL: Hotpath code uses ``type(arg) in _TENSOR_WRAPPER_TYPES`` instead of ``isinstance(arg, Tensor)``
-# because ``type(x) is cls`` is a single pointer comparison (~10 ns) whereas ``isinstance`` walks the MRO for
+# PERF-CRITICAL: Hotpath code uses `type(arg) in _TENSOR_WRAPPER_TYPES` instead of `isinstance(arg, Tensor)`
+# because `type(x) is cls` is a single pointer comparison (~10 ns) whereas `isinstance` walks the MRO for
 # non-matching types (~100-200 ns). With ~43 struct fields checked per kernel invocation in Genesis, the cumulative
 # savings are significant. Keep this tuple in sync with the Tensor class hierarchy.
 _TENSOR_WRAPPER_TYPES = (Tensor, VectorTensor, MatrixTensor)
@@ -358,9 +358,9 @@ _TENSOR_WRAPPER_TYPES = (Tensor, VectorTensor, MatrixTensor)
 
 
 def wrap(impl: typing.Any) -> "Tensor":
-    """Wrap an impl in the most specific ``Tensor`` subclass we can.
+    """Wrap an impl in the most specific `Tensor` subclass we can.
 
-    Used internally (e.g. by lazy ``.grad``) and by tests.
+    Used internally (e.g. by lazy `.grad`) and by tests.
     """
     from quadrants.lang.matrix import MatrixField, MatrixNdarray, VectorNdarray
 
@@ -395,7 +395,7 @@ def _rebuild_scalar_tensor(
     kwargs: typing.Dict[str, typing.Any] = {"backend": backend}
     if layout is not None:
         kwargs["layout"] = layout
-    # ``qd.tensor()`` already returns a Tensor wrapper.
+    # `qd.tensor()` already returns a Tensor wrapper.
     t = qd.tensor(dtype, shape, **kwargs)  # type: ignore[reportOptionalCall]
     t.from_numpy(data)  # type: ignore[reportAttributeAccessIssue]
     return t  # type: ignore[reportReturnType]

@@ -152,8 +152,8 @@ def test_src_keyed_cache_arg_warnings(tmp_path: pathlib.Path, capfd) -> None:
 
     k1(foo=RandomClass())
     _out, err = capfd.readouterr()
-    # An unrecognised type at a kernel-read path fails fastcache loudly: ``[UNKNOWN_TYPE]`` names the type and
-    # ``[INVALID_FUNC]`` reports the disabled cache. See ``args_hasher.py::_fail_unknown_type``.
+    # An unrecognised type at a kernel-read path fails fastcache loudly: `[UNKNOWN_TYPE]` names the type and
+    # `[INVALID_FUNC]` reports the disabled cache. See `args_hasher.py::_fail_unknown_type`.
     assert "[FASTCACHE][UNKNOWN_TYPE]" in err
     assert RandomClass.__name__ in err
     assert "[FASTCACHE][INVALID_FUNC]" in err
@@ -165,7 +165,7 @@ def test_src_keyed_cache_arg_warnings(tmp_path: pathlib.Path, capfd) -> None:
 
     not_pure_k1(foo=RandomClass())
     _out, err = capfd.readouterr()
-    # Without ``@qd.pure``, fastcache is not active at all, so none of its diagnostics should fire.
+    # Without `@qd.pure`, fastcache is not active at all, so none of its diagnostics should fire.
     assert "[FASTCACHE][UNKNOWN_TYPE]" not in err
     assert "[FASTCACHE][PARAM_INVALID]" not in err
     assert "[FASTCACHE][INVALID_FUNC]" not in err
@@ -515,15 +515,15 @@ def test_src_keyed_cache_distinguishes_dataclass_alias_layouts(tmp_path: pathlib
 
 @test_utils.test()
 def test_src_keyed_cache_needs_grad_distinguishes_args_hash(tmp_path: pathlib.Path) -> None:
-    """Pin: the narrow args_hash must fold in ``needs_grad`` for every ndarray leaf, or two scenes differing only by
-    ``requires_grad`` collide on the L2 key.
+    """Pin: the narrow args_hash must fold in `needs_grad` for every ndarray leaf, or two scenes differing only by
+    `requires_grad` collide on the L2 key.
 
-    ``insert_ndarray_param`` bakes grad-presence into the compiled parameter slot, while the launch path picks
-    ``_QD_ARRAY`` vs ``_QD_ARRAY_WITH_GRAD`` off ``v.grad is not None``. Bind a with-grad ndarray to a slot declared
+    `insert_ndarray_param` bakes grad-presence into the compiled parameter slot, while the launch path picks
+    `_QD_ARRAY` vs `_QD_ARRAY_WITH_GRAD` off `v.grad is not None`. Bind a with-grad ndarray to a slot declared
     without one and the primal pointer lands at the wrong offset: wrong results or OOB.
 
-    This is the Genesis ``kernel_init_link_fields`` shape at minimum size - a frozen dataclass of two ndarrays, a
-    kernel that writes the second - run across two ``qd.init`` cycles sharing a cache directory.
+    This is the Genesis `kernel_init_link_fields` shape at minimum size - a frozen dataclass of two ndarrays, a
+    kernel that writes the second - run across two `qd.init` cycles sharing a cache directory.
     """
     arch = getattr(qd, qd.lang.impl.current_cfg().arch.name)
     N = 4
@@ -539,7 +539,7 @@ def test_src_keyed_cache_needs_grad_distinguishes_args_hash(tmp_path: pathlib.Pa
         for i in range(N):
             s.b[i] = qd.cast(i + 1, qd.f32) * 7.0
 
-    # Cold run, needs_grad=False: the stored artifact declares ``s.b``'s slot without a grad pointer.
+    # Cold run, needs_grad=False: the stored artifact declares `s.b`'s slot without a grad pointer.
     qd.reset()
     qd.init(arch=arch, offline_cache_file_path=str(tmp_path), offline_cache=True)
     a1 = qd.ndarray(qd.f32, shape=(N,))
@@ -552,7 +552,7 @@ def test_src_keyed_cache_needs_grad_distinguishes_args_hash(tmp_path: pathlib.Pa
     np.testing.assert_allclose(b1.to_numpy(), expected)
 
     # Hot run, needs_grad=True: this must miss L2. Were the args_hash to collide with the run above, the launch would
-    # route ``b2`` through ``_QD_ARRAY_WITH_GRAD`` against a slot compiled as plain ``_QD_ARRAY``.
+    # route `b2` through `_QD_ARRAY_WITH_GRAD` against a slot compiled as plain `_QD_ARRAY`.
     qd.reset()
     qd.init(arch=arch, offline_cache_file_path=str(tmp_path), offline_cache=True)
     a2 = qd.ndarray(qd.f32, shape=(N,), needs_grad=True)
@@ -574,8 +574,8 @@ def test_src_keyed_cache_hit_declare_args_for_ndarrays_in_containers_pruned(tmp_
     `id(nd)`-keyed used-ndarray set is therefore empty: registration has to be gated on the cached flat-name set
     instead, so that the same ndarray set is registered as by the compile that produced the artifact.
 
-    Registering every reachable ndarray instead scrambles the arg-slot bindings, and the write lands in ``state.a``
-    (first in insertion order) rather than ``state.b``. Both the cold and hot paths run here via ``qd.reset()``.
+    Registering every reachable ndarray instead scrambles the arg-slot bindings, and the write lands in `state.a`
+    (first in insertion order) rather than `state.b`. Both the cold and hot paths run here via `qd.reset()`.
     """
     arch = getattr(qd, qd.lang.impl.current_cfg().arch.name)
     N = 4
@@ -618,12 +618,12 @@ def test_src_keyed_cache_hit_declare_args_for_ndarrays_in_containers_pruned(tmp_
 @test_utils.test()
 def test_src_keyed_cache_pruning_union_across_static_branches(tmp_path: pathlib.Path) -> None:
     """Pin: the L1 pruning entry is shared by every specialization of a kernel source, so it must hold the *union* of
-    the paths they read - ``qd.static`` makes those paths specialization-dependent.
+    the paths they read - `qd.static` makes those paths specialization-dependent.
 
-    With only the first specialization's paths (``flag=True``, reading ``s.flag`` and ``s.x``), the sibling
-    specialization (``flag=False``, reading ``s.y``) derives an L2 key that ignores ``s.y``, and a later process whose
-    ``s.y`` has a different dtype is served the artifact compiled for the old one - f32 bits land in an i32 ndarray
-    (``1073741824`` instead of ``2``).
+    With only the first specialization's paths (`flag=True`, reading `s.flag` and `s.x`), the sibling
+    specialization (`flag=False`, reading `s.y`) derives an L2 key that ignores `s.y`, and a later process whose
+    `s.y` has a different dtype is served the artifact compiled for the old one - f32 bits land in an i32 ndarray
+    (`1073741824` instead of `2`).
 
     Run 4 pins the other side: growing the union must converge, not recompile on every launch.
     """
@@ -655,11 +655,11 @@ def test_src_keyed_cache_pruning_union_across_static_branches(tmp_path: pathlib.
         write_branch(State(flag, x, y))
         return write_branch._primal.src_keyed_cache_observations.cache_loaded, y.to_numpy()
 
-    # Run 1: L1 records ``s.flag`` + ``s.x``, not ``s.y``.
+    # Run 1: L1 records `s.flag` + `s.x`, not `s.y`.
     loaded, _ = run(True, qd.f32)
     assert not loaded
 
-    # Run 2: this specialization reads ``s.y``, so the union has to grow before its L2 key is derived.
+    # Run 2: this specialization reads `s.y`, so the union has to grow before its L2 key is derived.
     loaded, y_values = run(False, qd.f32)
     assert not loaded
     np.testing.assert_array_equal(y_values, np.full(N, 2, dtype=np.float32))
@@ -679,7 +679,7 @@ def test_src_keyed_cache_pruning_union_across_static_branches(tmp_path: pathlib.
 @pytest.mark.parametrize("fastcache", [True, False])
 @test_utils.test()
 def test_src_keyed_cache_data_oriented_property_value_in_key(tmp_path: pathlib.Path, fastcache: bool) -> None:
-    """Pin: a member a kernel reads only through a ``@property`` of a ``@qd.data_oriented`` template arg keys the
+    """Pin: a member a kernel reads only through a `@property` of a `@qd.data_oriented` template arg keys the
     fastcache via the property's value, and results match with fastcache off.
     """
     arch = getattr(qd, qd.lang.impl.current_cfg().arch.name)
@@ -761,7 +761,7 @@ def test_src_keyed_cache_data_oriented_unhashable_property_disables_fastcache(
 def test_src_keyed_cache_data_oriented_cached_property_disables_fastcache(
     tmp_path: pathlib.Path, capfd, fastcache: bool
 ) -> None:
-    """A kernel-read ``functools.cached_property`` disables fastcache for the call, with a warning: once read it is
+    """A kernel-read `functools.cached_property` disables fastcache for the call, with a warning: once read it is
     stored as a member, so the same object would give different keys before and after its first read."""
     # The warning is once per process, so an earlier test on this worker may already have printed it.
     args_hasher.reset_unknown_type_warn_state()

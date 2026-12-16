@@ -1,11 +1,11 @@
-"""Skeleton tests for the ``qd.Tensor`` wrapper introspection surface.
+"""Skeleton tests for the `qd.Tensor` wrapper introspection surface.
 
-Pins the wrapper's basic introspection (``shape``, ``dtype``, ``layout``, ``_unwrap()``, ``repr``). Layout-aware host
-indexing and surface-method forwards live in ``test_tensor_layout_host_indexing.py`` and
-``test_tensor_wrapper_surface.py`` respectively.
+Pins the wrapper's basic introspection (`shape`, `dtype`, `layout`, `_unwrap()`, `repr`). Layout-aware host
+indexing and surface-method forwards live in `test_tensor_layout_host_indexing.py` and
+`test_tensor_wrapper_surface.py` respectively.
 
-``qd.tensor()`` returns wrappers, so we can use it directly here. To exercise the explicit-
-construction path (``qd.Tensor(impl)``), we drop down to ``qd.field`` / ``qd.ndarray`` (which still return bare impls).
+`qd.tensor()` returns wrappers, so we can use it directly here. To exercise the explicit-
+construction path (`qd.Tensor(impl)`), we drop down to `qd.field` / `qd.ndarray` (which still return bare impls).
 """
 
 import pytest
@@ -21,7 +21,7 @@ BACKEND_IDS = ["field", "ndarray"]
 @pytest.mark.parametrize("backend", BACKENDS, ids=BACKEND_IDS)
 @test_utils.test(arch=qd.cpu)
 def test_wrapper_construction_forwards_basic_attrs(backend):
-    """``qd.tensor()`` already returns a wrapper."""
+    """`qd.tensor()` already returns a wrapper."""
     t = qd.tensor(qd.f32, shape=(3, 4), backend=backend)
     assert isinstance(t, qd.Tensor)
     assert t.shape == (3, 4)
@@ -40,7 +40,7 @@ def test_wrapper_construction_forwards_basic_attrs(backend):
 @test_utils.test(arch=qd.cpu)
 def test_wrapper_layout_is_canonical_and_introspectable(backend, layout):
     t = qd.tensor(qd.f32, shape=(3, 4), backend=backend, layout=layout)
-    # ``shape`` is always canonical; ``layout`` reflects the user-supplied permutation (or ``None`` for identity,
+    # `shape` is always canonical; `layout` reflects the user-supplied permutation (or `None` for identity,
     # normalised at the impl layer).
     assert t.shape == (3, 4)
     if layout == (0, 1):

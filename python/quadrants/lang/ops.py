@@ -1137,11 +1137,11 @@ def ifte(cond, x1, x2):
 
 
 def clz(a):
-    """Count the number of leading zero bits in ``a``.
+    """Count the number of leading zero bits in `a`.
 
-    Accepts ``i32``, ``u32``, ``i64`` and ``u64`` on every supported backend; the result is always returned as an
-    ``i32`` in ``[0, bitwidth(a)]`` (``clz(0) == bitwidth(a)``). The count is over the unsigned bit pattern, so
-    ``clz(-1) == 0`` regardless of input signedness.
+    Accepts `i32`, `u32`, `i64` and `u64` on every supported backend; the result is always returned as an
+    `i32` in `[0, bitwidth(a)]` (`clz(0) == bitwidth(a)`). The count is over the unsigned bit pattern, so
+    `clz(-1) == 0` regardless of input signedness.
     """
 
     def _clz(_):
@@ -1160,11 +1160,11 @@ def clz(a):
 
 
 def ffs(a):
-    """Find first (lowest) set bit in ``a``.
+    """Find first (lowest) set bit in `a`.
 
-    Returns the 1-indexed position of the lowest set bit in ``a`` as an ``i32``, with ``ffs(0) == 0`` (the CUDA
-    ``__ffs`` convention). Accepts ``i32``, ``u32``, ``i64`` and ``u64`` on every supported backend; the count is over
-    the unsigned bit pattern, so ``ffs(-1) == 1`` regardless of input signedness.
+    Returns the 1-indexed position of the lowest set bit in `a` as an `i32`, with `ffs(0) == 0` (the CUDA
+    `__ffs` convention). Accepts `i32`, `u32`, `i64` and `u64` on every supported backend; the count is over
+    the unsigned bit pattern, so `ffs(-1) == 1` regardless of input signedness.
     """
 
     def _ffs(_):

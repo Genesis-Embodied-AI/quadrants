@@ -186,13 +186,13 @@ class CallTransformer:
             node.func = ast.copy_location(ast.Attribute(value=node.func, attr="__call__", ctx=ast.Load()), node.func)
             node.func.ptr = call_method
             func = call_method
-        # A ``@qd.func(requires_top_level=True)`` may only be called at the top level of a kernel (or
-        # directly inside a ``graph_do_while`` body). Nesting it in a runtime for / if / while demotes
+        # A `@qd.func(requires_top_level=True)` may only be called at the top level of a kernel (or
+        # directly inside a `graph_do_while` body). Nesting it in a runtime for / if / while demotes
         # its phase loops out of top-level position, collapsing the per-phase grid-wide barriers and
         # corrupting the result, so reject it here at trace time rather than miscompiling silently.
-        # ``qd.static`` (compile-time) loops do not set ``is_in_non_static_control_flow``. The
-        # ``_including_caller`` variant also catches the marked func being reached through an unmarked
-        # intermediate ``@qd.func`` that was itself called from runtime control flow.
+        # `qd.static` (compile-time) loops do not set `is_in_non_static_control_flow`. The
+        # `_including_caller` variant also catches the marked func being reached through an unmarked
+        # intermediate `@qd.func` that was itself called from runtime control flow.
         if getattr(func, "_qd_requires_top_level", False) and ctx.is_in_non_static_control_flow_including_caller():
             func_name = getattr(func, "__name__", None) or "this @qd.func"
             raise QuadrantsSyntaxError(

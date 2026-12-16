@@ -1,4 +1,4 @@
-"""Tests for the ``T | None`` optional kernel-argument spelling."""
+"""Tests for the `T | None` optional kernel-argument spelling."""
 
 import typing
 
@@ -56,8 +56,8 @@ def test_ndarray_union_parses_and_preserves_spec():
 
 
 def test_optional_typing_form_parses_for_class_families():
-    """``typing.Optional[T]`` works for the class-style families; ndarray stays ``|``-only because ``NDArray[...]`` is
-    an instance and ``typing.Optional`` rejects instances."""
+    """`typing.Optional[T]` works for the class-style families; ndarray stays `|`-only because `NDArray[...]` is
+    an instance and `typing.Optional` rejects instances."""
 
     @qd.kernel
     def kt(x: typing.Optional[qd.Tensor]):

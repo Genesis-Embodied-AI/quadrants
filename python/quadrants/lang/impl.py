@@ -115,16 +115,16 @@ def expr_init(rhs):
     if isinstance(rhs, BufferView):
         return rhs
     if isinstance(rhs, Struct):
-        # Build the rewrap dict from ``__entries`` directly rather than via ``to_dict()``: ``to_dict()`` recursively
-        # flattens nested Structs to plain dicts, which then rebuild without their ``_qd_unpacked_groups`` tag. By
-        # keeping nested Struct instances intact, ``Struct.__init__`` calls ``expr_init`` on each entry, recursing here
+        # Build the rewrap dict from `__entries` directly rather than via `to_dict()`: `to_dict()` recursively
+        # flattens nested Structs to plain dicts, which then rebuild without their `_qd_unpacked_groups` tag. By
+        # keeping nested Struct instances intact, `Struct.__init__` calls `expr_init` on each entry, recursing here
         # and preserving the tag on every nested level.
         d = dict(rhs._Struct__entries)  # type: ignore[attr-defined]  # name-mangled access
         if rhs._Struct__methods:  # type: ignore[attr-defined]
             d["__struct_methods"] = rhs._Struct__methods  # type: ignore[attr-defined]
         new_struct = Struct(d)
         # Preserve unpacked-vector group metadata on this level (nested levels are handled by the recursion above).
-        # ``setattr`` (rather than attribute assignment) sidesteps pyright's ``reportAttributeAccessIssue``; ``Struct``
+        # `setattr` (rather than attribute assignment) sidesteps pyright's `reportAttributeAccessIssue`; `Struct`
         # doesn't statically declare this attribute -- it's a per-instance metadata tag.
         groups = getattr(rhs, "_qd_unpacked_groups", None)
         if groups is not None:
@@ -354,10 +354,10 @@ def subscript(ast_builder, value, *_indices, skip_reordered=False):
             entries = {k: subscript(ast_builder, v, *indices) for k, v in value._items}
             entries["__struct_methods"] = value.struct_methods
             struct = _IntermediateStruct(entries)
-            # Carry ``_qd_unpacked_groups`` from the originating ``StructType`` (attached to the ``StructField`` in
-            # ``StructType.field``) onto the per-index intermediate struct so the AST transformer recognises
-            # ``f[i].r[k]`` as an unpacked-vector group access. Nested StructFields contribute their own tags via the
-            # recursive ``subscript`` call above, so ``outer_field[i].inner.r[k]`` also works.
+            # Carry `_qd_unpacked_groups` from the originating `StructType` (attached to the `StructField` in
+            # `StructType.field`) onto the per-index intermediate struct so the AST transformer recognises
+            # `f[i].r[k]` as an unpacked-vector group access. Nested StructFields contribute their own tags via the
+            # recursive `subscript` call above, so `outer_field[i].inner.r[k]` also works.
             groups = getattr(value, "_qd_unpacked_groups", None)
             if groups is not None:
                 setattr(struct, "_qd_unpacked_groups", groups)
@@ -672,7 +672,7 @@ _reset_hooks: list[Callable[[], None]] = []
 
 
 def on_reset(hook: Callable[[], None]) -> None:
-    """Register a callback to be invoked on ``reset()``.  Invalidates module-level caches without coupling."""
+    """Register a callback to be invoked on `reset()`.  Invalidates module-level caches without coupling."""
     _reset_hooks.append(hook)
 
 
@@ -941,19 +941,19 @@ def _field(
         else:
             axis_seq = list(range(dim))
             shape_seq = list(shape)
-        # Allocate as a SINGLE rank-``dim`` dense SNode, always.
+        # Allocate as a SINGLE rank-`dim` dense SNode, always.
         #
-        # When ``order`` is set the canonical-axis permutation is encoded as:
-        #   * the SNode is allocated at the *permuted physical shape* (``shape_seq`` above already reflects
-        #     ``shape[axis_seq]``), using the natural ``axes(0, 1, ..., dim-1)`` declaration, and
-        #   * the field is tagged with ``_qd_layout = tuple(axis_seq)`` so that ``build_Subscript`` /
-        #     ``build_struct_for`` permute canonical user indices into physical storage order at the AST level (same
+        # When `order` is set the canonical-axis permutation is encoded as:
+        #   * the SNode is allocated at the *permuted physical shape* (`shape_seq` above already reflects
+        #     `shape[axis_seq]`), using the natural `axes(0, 1, ..., dim-1)` declaration, and
+        #   * the field is tagged with `_qd_layout = tuple(axis_seq)` so that `build_Subscript` /
+        #     `build_struct_for` permute canonical user indices into physical storage order at the AST level (same
         #     rewrite mechanism as layout-tagged ndarrays).
         #
-        # A nested stack of rank-1 dense SNodes (one per axis) doubles the number of ``linearize`` / SNode ``lookup``
+        # A nested stack of rank-1 dense SNodes (one per axis) doubles the number of `linearize` / SNode `lookup`
         # operations per subscript for no memory-layout benefit (physical byte order is determined by the
         # shape-permutation, not by SNode nesting depth). See the byte-identity regression tests in
-        # ``tests/python/test_tensor_layout_physical_bytes.py``.
+        # `tests/python/test_tensor_layout_physical_bytes.py`.
         flat_axis_seq = list(range(dim))
         phys_offset = offset
         if order is not None and offset is not None:
@@ -973,7 +973,7 @@ def _field(
         if needs_dual:
             _create_snode(flat_axis_seq, shape_seq, same_level=True).place(x_dual, offset=phys_offset)
         if order is not None:
-            # Identity layout is normalised out earlier by ``_layout_to_order`` (``order=`` is not passed when layout
+            # Identity layout is normalised out earlier by `_layout_to_order` (`order=` is not passed when layout
             # is the default permutation).
             _qd_layout = tuple(axis_seq)
             object.__setattr__(x, "_qd_layout", _qd_layout)  # type: ignore[attr-defined]
@@ -1006,7 +1006,7 @@ def field(dtype, shape=None, *args, fill: _FillValue | None = None, **kwargs):
         needs_dual (bool, optional): whether this field participates in autodiff (forward mode) and thus needs a dual
             field to store the gradients.
         fill (optional): Initial value, applied once when the field is materialized. Defaults to None (no explicit
-            initialization). Unlike calling ``field.fill()``, this does not materialize fields immediately.
+            initialization). Unlike calling `field.fill()`, this does not materialize fields immediately.
 
     Example::
 

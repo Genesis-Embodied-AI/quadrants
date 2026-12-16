@@ -321,8 +321,8 @@ def test_graph_do_while_nonexistent_arg_raises():
 
 @test_utils.test()
 def test_graph_do_while_with_dataclass_member_counter():
-    """`qd.graph.do_while(params.counter)` for a ``@dataclasses.dataclass`` kernel parameter takes the same
-    AST-build-time resolution path as the ``self.counter`` form -- the loop drives entirely from the device-side
+    """`qd.graph.do_while(params.counter)` for a `@dataclasses.dataclass` kernel parameter takes the same
+    AST-build-time resolution path as the `self.counter` form -- the loop drives entirely from the device-side
     counter just like the bare-parameter case."""
     import dataclasses  # pylint: disable=import-outside-toplevel
 
@@ -439,8 +439,8 @@ def test_graph_do_while_with_data_oriented_member_nested():
 @test_utils.test()
 def test_graph_do_while_with_data_oriented_member_counter():
     """`qd.graph.do_while(self.counter)` resolves the member ndarray to the loop condition's flat C++ arg-id at
-    AST-build time via ``ASTTransformer._resolve_ndarray_kernel_arg_id``, lifting the previous bare-parameter
-    restriction. The metadata exposed on the kernel records the readable label (``"self.counter"``) plus the resolved
+    AST-build time via `ASTTransformer._resolve_ndarray_kernel_arg_id`, lifting the previous bare-parameter
+    restriction. The metadata exposed on the kernel records the readable label (`"self.counter"`) plus the resolved
     arg-id; the loop behaviour matches the bare-parameter form below."""
     N = 4
 

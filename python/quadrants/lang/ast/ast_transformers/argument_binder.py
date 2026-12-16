@@ -3,7 +3,7 @@
 # type: ignore
 
 import dataclasses
-from typing import Any
+from typing import Any, cast
 
 from quadrants._lib.core.quadrants_python import (
     BoundaryMode,
@@ -75,7 +75,7 @@ def _decl_and_create_variable(
     ctx: FuncCompilePassContext,
     annotation: Any,
     name: str,
-    this_arg_mem_spec_sig: tuple[tuple[Any, ...], ...] | None,
+    this_arg_mem_spec_sig: tuple[Any, ...] | None,
     prefix_name: str,
     py_value: Any = None,
 ) -> tuple[bool, Any]:
@@ -90,7 +90,7 @@ def _decl_and_create_variable(
     if this_arg_mem_spec_sig is OPTIONAL_ABSENT:
         return False, None
     # qd.Tensor value-dispatch. The first slot of this_arg_mem_spec_sig is a string marker placed by
-    # _kernel_specialization_mapper_hotpath. The annotation is the wrapper class itself (``qd.Tensor``).
+    # _kernel_specialization_mapper_hotpath. The annotation is the wrapper class itself (`qd.Tensor`).
     if annotation is _TensorClass:
         assert this_arg_mem_spec_sig is not None
         marker = this_arg_mem_spec_sig[0]
@@ -310,16 +310,16 @@ def bind_nested_dataclasses(ctx: FuncCompilePassContext) -> None:
 
 
 def declare_args_for_ndarrays_in_containers(ctx: FuncCompilePassContext) -> None:
-    """Walk template args that are structs and pre-declare any ``Ndarray`` attributes as kernel args (via
-    ``decl_ndarray_arg``) so they are registered before ``finalize_params``. The resulting ``AnyArray`` objects are
-    cached on the kernel compilation context for later lookup by ``build_Attribute``.
+    """Walk template args that are structs and pre-declare any `Ndarray` attributes as kernel args (via
+    `decl_ndarray_arg`) so they are registered before `finalize_params`. The resulting `AnyArray` objects are
+    cached on the kernel compilation context for later lookup by `build_Attribute`.
 
     At launch, the kernel uses the current pass's `argument_slots_and_paths_for_ndarrays_in_containers` entries to fill
     argument slots. Each entry contains `(arg_id, template_arg_idx, attr_chain)`.
 
     Pruning: the enforcing pass registers only the ndarrays the first pass saw accessed
-    (``pruning.used_struct_ndarray_ids``), dropping the rest from the kernel's parameter list. The first pass must
-    register everything, since that is what lets ``build_Attribute`` resolve the accesses that populate the set.
+    (`pruning.used_struct_ndarray_ids`), dropping the rest from the kernel's parameter list. The first pass must
+    register everything, since that is what lets `build_Attribute` resolve the accesses that populate the set.
     """
     from quadrants.lang._pruning import Pruning  # pylint: disable=C0415
     from quadrants.lang.util import cook_dtype  # pylint: disable=C0415
@@ -328,8 +328,8 @@ def declare_args_for_ndarrays_in_containers(ctx: FuncCompilePassContext) -> None
     cache = ctx.kernel_compile_context.current_pass.ndarray_to_any_array
     launch_info = ctx.kernel_compile_context.current_pass.argument_slots_and_paths_for_ndarrays_in_containers
     pruning = ctx.kernel_compile_context.pruning
-    used_ids = getattr(pruning, "used_struct_ndarray_ids", None)
-    prune = pruning.enforcing and used_ids is not None and getattr(pruning, "pass_0_ran", False)
+    used_ids = pruning.used_struct_ndarray_ids
+    prune = pruning.enforcing and pruning.pass_0_ran
     # A fastcache hit skips pass 0, so there are no ids to prune by - but the cached argument-path set describes the
     # same ndarrays, and must be used: registering every reachable ndarray instead would bind the kernel's arg slots
     # to different ndarrays than the compile that produced the artifact.
@@ -338,7 +338,7 @@ def declare_args_for_ndarrays_in_containers(ctx: FuncCompilePassContext) -> None
         pruning.used_vars_by_func_id.get(Pruning.KERNEL_FUNC_ID, set()) if prune_from_argument_paths else None
     )
 
-    # ``seen`` is required, not defensive: Genesis object graphs have cross-references (solver <-> scene <-> sim).
+    # `seen` is required, not defensive: Genesis object graphs have cross-references (solver <-> scene <-> sim).
     # Sharing it across the whole arg is safe because the ndarray set rooted at a node does not depend on the path taken
     # to reach it.
     def _walk_obj(obj, arg_idx, path, seen):
@@ -405,7 +405,7 @@ def declare_args_for_ndarrays_in_containers(ctx: FuncCompilePassContext) -> None
             argument_path = (arg_name,)
             for attr in attr_chain:
                 argument_path = create_argument_path(argument_path, attr)
-            if argument_path not in kernel_used_argument_paths:
+            if kernel_used_argument_paths is not None and argument_path not in kernel_used_argument_paths:
                 return
         from quadrants._lib import core as _qd_core  # pylint: disable=C0415
 
@@ -414,13 +414,14 @@ def declare_args_for_ndarrays_in_containers(ctx: FuncCompilePassContext) -> None
         needs_grad = nd.grad is not None
         layout = getattr(nd, "_qd_layout", None)
         name = f"__qd_struct_nd_{key}"
-        arg_id_vec = impl.get_runtime().compiling_callable.insert_ndarray_param(element_type, ndim, name, needs_grad)
+        compiling_kernel = cast(_qd_core.Kernel, impl.get_runtime().compiling_callable)
+        arg_id_vec = compiling_kernel.insert_ndarray_param(element_type, ndim, name, needs_grad)
         arr = any_array.AnyArray(
             _qd_core.make_external_tensor_expr(element_type, ndim, arg_id_vec, needs_grad, BoundaryMode.UNSAFE),
             _qd_layout=layout,
         )
-        # Lets ``_promote_ndarray_if_declared`` still mark the ndarray used when an access reaches it through this proxy
-        # rather than the ndarray itself, as happens inside an inlined ``@qd.func`` body.
+        # Lets `_promote_ndarray_if_declared` still mark the ndarray used when an access reaches it through this proxy
+        # rather than the ndarray itself, as happens inside an inlined `@qd.func` body.
         arr._qd_source_ndarray_id = key
         cache[key] = arr
         launch_info.append((arg_id_vec[0], arg_idx, attr_chain))
@@ -449,7 +450,7 @@ def declare_args_for_ndarrays_in_containers(ctx: FuncCompilePassContext) -> None
 
 
 def _unwrap_tensor(data: Any) -> Any:
-    """Unwrap a ``qd.Tensor`` wrapper to its bare impl, if needed."""
+    """Unwrap a `qd.Tensor` wrapper to its bare impl, if needed."""
     if isinstance(data, _TensorClass):
         return data._unwrap()
     return data
@@ -477,8 +478,8 @@ def bind_func_arg(
         ctx.create_variable(argument_name, data)
         return None
 
-    # A ``Final[T]`` leaf @qd.func arg: ``data`` already carries the resolved Python value, so bind it directly for
-    # ``qd.static(cfg.field)``. Before the ``annotations.template`` check (``Final[T]`` is not a ``template``).
+    # A `Final[T]` leaf @qd.func arg: `data` already carries the resolved Python value, so bind it directly for
+    # `qd.static(cfg.field)`. Before the `annotations.template` check (`Final[T]` is not a `template`).
     if is_final_annotation(argument_type):
         ctx.create_variable(argument_name, data)
         return None

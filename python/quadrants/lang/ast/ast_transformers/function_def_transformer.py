@@ -156,8 +156,8 @@ class FunctionDefTransformer:
 
     @staticmethod
     def _is_graph_do_while_while(stmt: ast.stmt) -> bool:
-        """Syntactic check matching ASTTransformer._is_graph_do_while_call: a ``while qd.graph.do_while(var):`` loop (or
-        the deprecated ``while qd.graph_do_while(var):``)."""
+        """Syntactic check matching ASTTransformer._is_graph_do_while_call: a `while qd.graph.do_while(var):` loop (or
+        the deprecated `while qd.graph_do_while(var):`)."""
         if not isinstance(stmt, ast.While):
             return False
         if not isinstance(stmt.test, ast.Call):
@@ -166,7 +166,7 @@ class FunctionDefTransformer:
 
     @staticmethod
     def _is_checkpoint_with(stmt: ast.With) -> bool:
-        """Syntactic check matching CheckpointTransformer: a ``with qd.checkpoint(...):`` block. Accepted as a
+        """Syntactic check matching CheckpointTransformer: a `with qd.checkpoint(...):` block. Accepted as a
         well-formed statement inside a graph_do_while body (the checkpoint itself enforces its own restrictions)."""
         if not isinstance(stmt, ast.With) or len(stmt.items) != 1:
             return False
@@ -182,7 +182,7 @@ class FunctionDefTransformer:
 
     @staticmethod
     def _is_loop_config_call(stmt: ast.stmt) -> bool:
-        """A bare ``qd.loop_config(...)`` statement. It only configures the next for-loop (block_dim, serialize, ...) by
+        """A bare `qd.loop_config(...)` statement. It only configures the next for-loop (block_dim, serialize, ...) by
         mutating ast_builder state and emits no offloaded task, so it does not break graph_do_while level tagging and is
         allowed where bare statements otherwise are not."""
         if not isinstance(stmt, ast.Expr) or not isinstance(stmt.value, ast.Call):
@@ -197,7 +197,7 @@ class FunctionDefTransformer:
     @staticmethod
     def _is_graph_parallel_context_with(stmt: ast.stmt) -> bool:
         """Syntactic check matching GraphParallelTransformer.is_graph_parallel_context_call: a
-        ``with qd.graph.parallel_context():`` fork/join region (or the deprecated ``qd.graph_parallel_context()``)."""
+        `with qd.graph.parallel_context():` fork/join region (or the deprecated `qd.graph_parallel_context()`)."""
         if not isinstance(stmt, ast.With) or len(stmt.items) != 1:
             return False
         ctx_expr = stmt.items[0].context_expr
@@ -207,8 +207,8 @@ class FunctionDefTransformer:
 
     @staticmethod
     def _is_parallel_section_with(stmt: ast.stmt) -> bool:
-        """Syntactic check matching GraphParallelTransformer.is_parallel_section_call: a ``with qd.graph.parallel():``
-        section of a ``qd.graph.parallel_context()`` region (or the deprecated ``qd.graph_parallel()``)."""
+        """Syntactic check matching GraphParallelTransformer.is_parallel_section_call: a `with qd.graph.parallel():`
+        section of a `qd.graph.parallel_context()` region (or the deprecated `qd.graph_parallel()`)."""
         if not isinstance(stmt, ast.With) or len(stmt.items) != 1:
             return False
         ctx_expr = stmt.items[0].context_expr
@@ -220,17 +220,17 @@ class FunctionDefTransformer:
     def _validate_graph_do_while_structure(body: list[ast.stmt]) -> None:
         """If a kernel uses qd.graph_do_while() anywhere, enforce the structural rules that remain after
         per-statement graph-region tagging landed (see the offloader's region-boundary flushing and
-        ``GraphRegionTag`` in the C++ IR).
+        `GraphRegionTag` in the C++ IR).
 
-        Bare statements -- assignments, ``@qd.func`` calls, ``qd.loop_config(...)`` directives, ``if``
+        Bare statements -- assignments, `@qd.func` calls, `qd.loop_config(...)` directives, `if`
         branches -- are now legal at the kernel top level *and* inside graph_do_while bodies: each lowers to
         a serial task tagged with the graph_do_while level it was written at, so it runs exactly once at the
-        kernel top level and every iteration inside a loop (issue #744). The old ``for _ in range(1):``
+        kernel top level and every iteration inside a loop (issue #744). The old `for _ in range(1):`
         wrapping is no longer required (it still works, since a one-trip for-loop is just an offloaded task).
 
         What this still checks is genuine well-formedness the offloader / runtime cannot express: a
-        graph_do_while ``while``-loop may not carry an ``else`` clause, and a bare runtime ``while`` (other
-        than ``qd.graph_do_while()``) is not a valid statement in a graph kernel. The placement rule that a
+        graph_do_while `while`-loop may not carry an `else` clause, and a bare runtime `while` (other
+        than `qd.graph_do_while()`) is not a valid statement in a graph kernel. The placement rule that a
         graph_do_while loop may only sit at the kernel top level or directly inside another graph_do_while
         body (not inside a for-loop) is enforced elsewhere during lowering."""
         uses_gdw = any(FunctionDefTransformer._is_graph_do_while_while(n) for stmt in body for n in ast.walk(stmt))

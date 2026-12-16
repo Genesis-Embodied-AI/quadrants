@@ -1,8 +1,8 @@
-"""Tests for the ``axes=`` keyword on :func:`quadrants.ndrange`.
+"""Tests for the `axes=` keyword on :func:`quadrants.ndrange`.
 
-``axes=`` is canonical-preserving: the loop variables stay bound to canonical axes regardless of
+`axes=` is canonical-preserving: the loop variables stay bound to canonical axes regardless of
 the requested iteration order; only the visit order (which canonical axis is the outermost /
-innermost iteration nesting level) changes. ``axes=None`` and the identity permutation are
+innermost iteration nesting level) changes. `axes=None` and the identity permutation are
 equivalent and produce the default last-arg-innermost behaviour.
 """
 
@@ -17,10 +17,10 @@ from tests.helpers import test_utils
 
 
 def _expected_flat_to_canonical(dims, axes):
-    """Build the expected sequence of canonical multi-indices yielded by an ``ndrange`` of the given
-    dimensions and ``axes`` permutation.
+    """Build the expected sequence of canonical multi-indices yielded by an `ndrange` of the given
+    dimensions and `axes` permutation.
 
-    Iteration nests with physical level 0 outermost; physical level ``p`` indexes canonical axis ``axes[p]``.
+    Iteration nests with physical level 0 outermost; physical level `p` indexes canonical axis `axes[p]`.
     """
     axes = tuple(range(len(dims))) if axes is None else tuple(axes)
     ranges = [range(dims[axis]) for axis in axes]
@@ -34,7 +34,7 @@ def _expected_flat_to_canonical(dims, axes):
 
 
 def _expected_flat_index(canonical, dims, axes):
-    """Return the flat thread index that visits ``canonical`` under (``dims``, ``axes``).
+    """Return the flat thread index that visits `canonical` under (`dims`, `axes`).
 
     Mirrors the AST-builder's decomposition: flat = sum_{p} canonical[axes[p]] * prod(dims[axes[p+1:]]).
     """
@@ -104,7 +104,7 @@ def test_axes_identity_matches_default():
 
 @test_utils.test()
 def test_axes_2d_transposed_canonical_targets():
-    """With ``axes=(1, 0)``, the loop variables (i, j) are still canonical axes 0, 1."""
+    """With `axes=(1, 0)`, the loop variables (i, j) are still canonical axes 0, 1."""
     M, N = 4, 6
     x = qd.field(qd.i32, shape=(M, N))
 
@@ -139,7 +139,7 @@ def test_axes_3d_arbitrary_permutation_canonical_targets():
 
 @test_utils.test()
 def test_axes_with_tuple_bounds_preserves_offsets():
-    """``axes=`` doesn't disturb (begin, end) tuples - each canonical axis keeps its own bounds."""
+    """`axes=` doesn't disturb (begin, end) tuples - each canonical axis keeps its own bounds."""
     M, N = 16, 16
     x = qd.field(qd.i32, shape=(M, N))
 
@@ -174,7 +174,7 @@ def test_axes_full_coverage_via_atomic_count():
 @test_utils.test()
 def test_axes_flat_index_matches_decomposition():
     """The flat thread index reconstructed from the canonical loop variables under the requested
-    ``axes`` permutation matches what a sequential range-loop would assign - i.e. the AST decomposition
+    `axes` permutation matches what a sequential range-loop would assign - i.e. the AST decomposition
     is the inverse of the canonical-from-physical mapping.
     """
     M, N = 4, 6
@@ -200,7 +200,7 @@ def test_axes_flat_index_matches_decomposition():
 
 @test_utils.test()
 def test_axes_grouped_indices_are_canonical():
-    """``I[0]`` is the canonical axis-0 index regardless of ``axes``."""
+    """`I[0]` is the canonical axis-0 index regardless of `axes`."""
     M, N = 4, 5
     x = qd.field(qd.i32, shape=(M, N))
 
@@ -237,10 +237,10 @@ def test_axes_static_grouped():
 
 @test_utils.test(arch=qd.cpu)
 def test_axes_pairs_with_tensor_layout_field():
-    """The documented pairing use case: matching permutation on ``qd.tensor(layout=...)`` and
-    ``qd.ndrange(axes=...)``. The kernel body uses canonical indexing throughout; correctness must
+    """The documented pairing use case: matching permutation on `qd.tensor(layout=...)` and
+    `qd.ndrange(axes=...)`. The kernel body uses canonical indexing throughout; correctness must
     hold (this exercises the canonical->physical AST rewrite on the tensor side and the
-    ``axes=``-aware decomposition on the ndrange side together).
+    `axes=`-aware decomposition on the ndrange side together).
     """
     M, N = 4, 6
     A = qd.tensor(qd.i32, shape=(M, N), backend=qd.Backend.FIELD, layout=(1, 0))
@@ -282,8 +282,8 @@ def test_axes_python_iteration_identity_matches_default():
 
 
 def test_axes_grouped_python_iteration_via_method():
-    """``_Ndrange.grouped()`` (Python-scope method, not ``qd.grouped``) preserves the
-    ``axes=``-induced iteration order. ``qd.grouped`` itself is decorated ``@quadrants_scope`` and
+    """`_Ndrange.grouped()` (Python-scope method, not `qd.grouped`) preserves the
+    `axes=`-induced iteration order. `qd.grouped` itself is decorated `@quadrants_scope` and
     cannot be invoked outside a kernel, so test the underlying method directly here.
     """
     qd.init(arch=qd.cpu)
@@ -303,7 +303,7 @@ def test_axes_grouped_python_iteration_via_method():
 
 def test_axes_attribute_identity_normalizes_to_none():
     qd.init(arch=qd.cpu)
-    # ``axes=None`` and identity permutation both expose ``axes = None`` for introspection
+    # `axes=None` and identity permutation both expose `axes = None` for introspection
     # (so user code can treat "no axes" symmetrically).
     from quadrants.lang._ndrange import _Ndrange
 
@@ -330,7 +330,7 @@ def test_axes_attribute_non_identity_preserved():
 
 @test_utils.test()
 def test_axes_1d_degenerate():
-    """``axes=(0,)`` on a 1-D ndrange is the only permutation and must match the default."""
+    """`axes=(0,)` on a 1-D ndrange is the only permutation and must match the default."""
     M = 7
     x = qd.field(qd.i32, shape=(M,))
     y = qd.field(qd.i32, shape=(M,))
@@ -382,7 +382,7 @@ def test_axes_out_of_range_raises():
 
 def test_axes_non_integer_entry_raises():
     """Non-integer entries (string, float, mixed) surface a QuadrantsTypeError instead of the raw
-    Python ``TypeError`` ``sorted`` would emit on mixed-type sequences.
+    Python `TypeError` `sorted` would emit on mixed-type sequences.
     """
     qd.init(arch=qd.cpu)
     with pytest.raises(qd.QuadrantsTypeError, match=r"entries must be Python ints"):
@@ -392,7 +392,7 @@ def test_axes_non_integer_entry_raises():
 
 
 def test_axes_bool_entry_rejected():
-    """``bool`` is an ``int`` subclass but rejecting ``True`` / ``False`` as axis indices avoids a
+    """`bool` is an `int` subclass but rejecting `True` / `False` as axis indices avoids a
     foot-gun.
     """
     qd.init(arch=qd.cpu)
