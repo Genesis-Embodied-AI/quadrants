@@ -451,17 +451,7 @@ Pass `qd.Tuple(a, b, ...)` as a kernel argument to group values. Each positional
 
 A `qd.Tuple` enters a kernel through a kernel parameter, either directly or nested inside another `qd.Tuple` argument. Inside the kernel, it can be passed onward to `qd.func`. Kernel and inline `qd.func` parameters may use any annotation or omit it.
 
-### What qd.Tuple can contain
-
-| Element | Behavior |
-|---|---|
-| Python `bool`, `int`, and `float` values | Compile-time constants. |
-| Python `str` and `bytes` values | Compile-time constants. |
-| `None` | A compile-time value, usable in `qd.static` checks. |
-| `qd.func` functions | Call the function from the kernel, as in the example below. |
-| Quadrants ndarrays and ndarray-backed tensors | Pass the element to a `qd.func` array parameter to read its current contents. |
-| Data-oriented objects | Follow the same rules as data-oriented kernel arguments. Used attributes are frozen; array contents can change. |
-| Other `qd.Tuple` instances | Nest tuples, including empty tuples. |
+See [Supported member types](#supported-member-types) for allowed tuple elements. Scalar, `str`, and `bytes` elements have fixed values in compiled kernels. `None` can be used in `qd.static` checks.
 
 ### Example
 
@@ -502,14 +492,14 @@ Reuse an existing `qd.Tuple` when possible to reduce work on each call. Creating
 
 The parent container is on the left; the child member is at the top. "Yes" means the kernel can access the child through the parent. "-" means that access is unsupported; Python can still store the object and pass it separately as a kernel argument.
 
-| Parent / Child | Python dataclass | `@qd.dataclass` | Data-oriented object | `qd.Tuple` | `ndarray` | `field` | Scalar |
-|---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
-| Python dataclass | Yes | - | - | - | Yes | Yes | Yes |
-| `@qd.dataclass` | - | Yes | - | - | - | - | Yes |
-| Data-oriented object | Yes | Yes | Yes | - | Yes | Yes | Yes |
-| `qd.Tuple` | - | - | Yes | Yes | Via `qd.func` | Yes | Yes |
+| Parent / Child | Python dataclass | `@qd.dataclass` | Data-oriented object | `qd.Tuple` | `ndarray` | `field` | Scalar | `str` / `bytes` | `None` | `qd.func` |
+|---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
+| Python dataclass | Yes | - | - | - | Yes | Yes | Yes | With `Final` | Yes | - |
+| `@qd.dataclass` | - | Yes | - | - | - | - | Yes | - | - | - |
+| Data-oriented object | Yes | Yes | Yes | - | Yes | Yes | Yes | Yes | Yes | Yes |
+| `qd.Tuple` | - | - | Yes | Yes | Via `qd.func` | Yes | Yes | Yes | Yes | Unbound functions |
 
-"Scalar" means a `bool`, `int`, or `float` value.
+"Scalar" means a `bool`, `int`, or `float` value. An unbound function is a function that is not attached to an instance; pass a data-oriented instance as a tuple element to call its methods.
 
 Python dataclasses must use `frozen=True` or `unsafe_hash=True`. A data-oriented tuple element can have dataclass attributes, following the data-oriented row above. A dataclass cannot itself be a tuple element. For an ndarray element of `qd.Tuple`, pass the element to a `qd.func` array parameter to read its contents.
 
