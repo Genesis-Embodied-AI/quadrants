@@ -38,6 +38,9 @@ from quadrants.lang._name_utils import (
 from quadrants.lang._optional_annotation import OPTIONAL_ABSENT
 from quadrants.lang._qd_tuple import QdTuple
 from quadrants.lang._quadrants_callable import BoundQuadrantsCallable
+from quadrants.lang._runtime_typing.dataclass_schemas import (
+    cached_infer_dataclass_schema,
+)
 from quadrants.lang._runtime_typing.qd_tuple_schemas import QdTupleSchema
 from quadrants.lang._runtime_typing.types import (
     DeferredMemberError,
@@ -259,11 +262,6 @@ class FunctionDefTransformer:
 
     @staticmethod
     def _bind_tuple_members(ctx: FuncCompilePassContext) -> None:
-        # pylint: disable=import-outside-toplevel
-        from quadrants.lang._runtime_typing.dataclass_schemas import (
-            cached_infer_dataclass_schema,
-        )
-
         pass_ctx = ctx.kernel_compile_context.current_pass
         for arg_idx, meta in enumerate(ctx.runtime_arg_metas):
             if not isinstance(meta.annotation, QdTupleSchema):
