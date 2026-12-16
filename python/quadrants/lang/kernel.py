@@ -553,15 +553,15 @@ class Kernel(FuncBase):
                 outer_dataclass_schemas_in_data_oriented_args=self._current_launch.outer_dataclass_schemas_in_data_oriented_args,
             )
             if pruned_args_disk_spec_sig is None:
-                # Recognised-but-unsupported tensor-like (Field / MatrixField): leaving ``fast_checksum`` None keeps any
+                # Recognised-but-unsupported tensor-like (Field / MatrixField): leaving `disk_spec_sig` None keeps any
                 # L2 entry from being written for this call.
                 return None
-            self._current_launch.fast_checksum = src_hasher.make_full_cache_key(
+            self._current_launch.disk_spec_sig = src_hasher.build_kernel_disk_spec_sig(
                 self._current_launch.l1_key, pruned_args_disk_spec_sig
             )
             self.src_keyed_cache_observations.cache_key_generated = True
 
-            cache_value = src_hasher.load(self._current_launch.fast_checksum)
+            cache_value = src_hasher.load(self._current_launch.disk_spec_sig)
             if cache_value is not None:
                 frontend_cache_key = cache_value.frontend_cache_key
                 self.src_keyed_cache_observations.cache_validated = True
@@ -612,7 +612,7 @@ class Kernel(FuncBase):
                         ]
                     return cache_value.used_py_dataclass_parameters
             # L2 miss or artifact load failed: report cold, so ``materialize`` runs pass 0 + pass 1 and populates
-            # per-callee pruning info. ``fast_checksum`` stays set, so a fresh L2 entry is written after the compile.
+            # per-callee pruning info. `disk_spec_sig` stays set, so a fresh L2 entry is written after the compile.
             # L1's level table seeds the cold-compile path until the AST transformer repopulates it.
             if cached_graph_do_while_levels and not self.graph_do_while_levels:
                 self.graph_do_while_levels = [
@@ -729,11 +729,13 @@ class Kernel(FuncBase):
                     ]
                 runtime._current_kernel_compile_context = None
 
-            self._maybe_persist_l1_and_set_l2_key(key, py_args)
+            self._maybe_persist_pruning_info_and_build_kernel_disk_spec_sig(key, py_args)
 
-    def _maybe_persist_l1_and_set_l2_key(self, key: "CompiledKernelKeyType", py_args: tuple[Any, ...]) -> None:
-        """Thin delegate to ``src_hasher.persist_l1_and_set_l2_key``; see that function's docstring for behaviour."""
-        new_fast_checksum, generated = src_hasher.persist_l1_and_set_l2_key(
+    def _maybe_persist_pruning_info_and_build_kernel_disk_spec_sig(
+        self, key: "CompiledKernelKeyType", py_args: tuple[Any, ...]
+    ) -> None:
+        """Persist pruning information and update this launch's disk specialization signature."""
+        new_disk_spec_sig, generated = src_hasher.persist_pruning_info_and_build_kernel_disk_spec_sig(
             l1_key=self._current_launch.l1_key,
             kernel_source_info=getattr(self, "_kernel_source_info_cached", None),
             used_py_dataclass_parameters=self._used_py_dataclass_parameters_by_key_enforcing.get(key),
@@ -743,13 +745,13 @@ class Kernel(FuncBase):
             ]
             or None,
             pruning_paths_from_l1=self._current_launch.pruning_paths_from_l1,
-            fast_checksum=self._current_launch.fast_checksum,
+            disk_spec_sig=self._current_launch.disk_spec_sig,
             py_args=py_args,
             arg_metas=self._current_launch.runtime_arg_metas,
             outer_dataclass_schemas_in_data_oriented_args=self._current_launch.outer_dataclass_schemas_in_data_oriented_args,
         )
         # Assigned even when ``generated`` is False: that is also how a re-keyed L2 entry comes back.
-        self._current_launch.fast_checksum = new_fast_checksum
+        self._current_launch.disk_spec_sig = new_disk_spec_sig
         if generated:
             self.src_keyed_cache_observations.cache_key_generated = True
 
@@ -880,10 +882,10 @@ class Kernel(FuncBase):
                 compiled_kernel_data = compile_result.compiled_kernel_data
                 if compile_result.cache_hit:
                     self.fe_ll_cache_observations.cache_hit = True
-                if self._current_launch.fast_checksum:
+                if self._current_launch.disk_spec_sig:
                     src_hasher.store(
                         compile_result.cache_key,
-                        self._current_launch.fast_checksum,
+                        self._current_launch.disk_spec_sig,
                         self.visited_functions,
                         self._used_py_dataclass_parameters_by_key_enforcing[key],
                         graph_do_while_levels=[  # type: ignore[reportCallIssue]

@@ -55,9 +55,9 @@ def validate_final_field_and_cache_mem_spec_sig(
             Schema inference and kernel selection share successfully validated signatures within the current call.
     """
     try:
-        spec_sig = get_final_value_spec_sig(py_obj, spec_sig_target=MEM_SPEC_SIG)
+        mem_spec_sig = get_final_value_spec_sig(py_obj, spec_sig_target=MEM_SPEC_SIG)
         if final_value_mem_spec_sig_by_value_id is not None:
-            final_value_mem_spec_sig_by_value_id[id(py_obj)] = (py_obj, spec_sig)
+            final_value_mem_spec_sig_by_value_id[id(py_obj)] = (py_obj, mem_spec_sig)
     except TypeError as error:
         return create_deferred_member_type_for_invalid_dataclass_member(TypeError, str(error), py_obj)
     # A schema needs only the marker; the specialization signature and compiler retain the actual value and its type.

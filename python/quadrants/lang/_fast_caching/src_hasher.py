@@ -11,7 +11,7 @@ Pruning information, already produced during compile, is exposed as a first-clas
     `graph_do_while_levels` table (also a kernel-source property). The argument-path set is the *union* over every
     specialization compiled so far, not the reads of one specialization - see "Pruning is per-specialization" below.
 
-  - L2 (`make_full_cache_key` + `load_full` / `store_full`): keyed by L1 key + the *narrow* args hash computed with
+  - L2 (`build_kernel_disk_spec_sig` + `load_full` / `store_full`): keyed by L1 key + the *narrow* args hash computed with
     pruning info from L1. Stores the C++ `frontend_cache_key` that names the compiled artifact.
 
 Lookup flow on a warm call: L1 lookup -> narrow args hash (paths from L1) -> L2 lookup -> load artifact.
@@ -155,8 +155,8 @@ def make_source_config_key(kernel_source_info: FunctionSourceInfo) -> str:
     )
 
 
-def make_full_cache_key(source_config_key: str, pruned_args_disk_spec_sig: str) -> str:
-    """Build the L2 cache key from the L1 key + narrow args hash. See module docstring."""
+def build_kernel_disk_spec_sig(source_config_key: str, pruned_args_disk_spec_sig: str) -> str:
+    """Build the kernel disk specialization signature from the source/config key and used arguments."""
     return hash_iterable_strings(
         (_L2_MARKER, source_config_key, pruned_args_disk_spec_sig, _CACHE_VALUE_SCHEMA_VERSION)
     )
@@ -229,7 +229,7 @@ def store_pruning_info(
     cache.store(source_config_key, cache_value.model_dump_json())
 
 
-def persist_l1_and_set_l2_key(
+def persist_pruning_info_and_build_kernel_disk_spec_sig(
     *,
     l1_key: str | None,
     kernel_source_info: FunctionSourceInfo | None,
@@ -237,7 +237,7 @@ def persist_l1_and_set_l2_key(
     visited_functions: Iterable[FunctionSourceInfo],
     graph_do_while_levels: list[tuple[str, int, int]] | None,
     pruning_paths_from_l1: set[ArgumentPath] | None,
-    fast_checksum: str | None,
+    disk_spec_sig: str | None,
     py_args: tuple[Any, ...],
     arg_metas: Sequence[ArgMetadata],
     outer_dataclass_schemas_in_data_oriented_args: args_hasher.OuterDataclassSchemasInDataOrientedArgs = (),
@@ -250,21 +250,21 @@ def persist_l1_and_set_l2_key(
       2. L1 present but not listing every path this specialization reads: grow it to the union, and drop the L2 key
          phase 2 derived from the smaller set - that key ignores paths this artifact depends on.
 
-      3. No ``fast_checksum`` at that point (L1 missing, dropped by 2., or phase 2 saw a FIELD-related
+      3. No `disk_spec_sig` at that point (L1 missing, dropped by 2., or phase 2 saw a FIELD-related
          ``FastcacheSkip``): derive the L2 key from the path set L1 now holds.
 
-    Returns ``(new_fast_checksum, generated)``, where ``generated`` means the kernel had no L2 key on entry and now has
+    Returns `(new_disk_spec_sig, generated)`, where ``generated`` means the kernel had no L2 key on entry and now has
     one (it drives the caller's cache-observations counter). Case 2. re-keys with ``generated`` False, so the caller
-    must assign ``new_fast_checksum`` either way. ``(None, False)`` means fastcache is inactive for this kernel
+    must assign `new_disk_spec_sig` either way. ``(None, False)`` means fastcache is inactive for this kernel
     (``l1_key`` falsy / source info missing / used-params not recorded).
     """
     if not l1_key:
         return None, False
     if kernel_source_info is None:
-        return fast_checksum, False
+        return disk_spec_sig, False
     if used_py_dataclass_parameters is None:
-        return fast_checksum, False
-    had_checksum = fast_checksum is not None
+        return disk_spec_sig, False
+    had_disk_spec_sig = disk_spec_sig is not None
     key_paths = used_py_dataclass_parameters
     if pruning_paths_from_l1 is None:
         store_pruning_info(
@@ -284,8 +284,8 @@ def persist_l1_and_set_l2_key(
             key_paths,
             graph_do_while_levels=graph_do_while_levels,
         )
-        fast_checksum = None
-    if fast_checksum is None:
+        disk_spec_sig = None
+    if disk_spec_sig is None:
         pruned_args_disk_spec_sig = build_pruned_args_disk_spec_sig(
             kernel_source_info,
             py_args,
@@ -294,8 +294,8 @@ def persist_l1_and_set_l2_key(
             outer_dataclass_schemas_in_data_oriented_args,
         )
         if pruned_args_disk_spec_sig is not None:
-            return make_full_cache_key(l1_key, pruned_args_disk_spec_sig), not had_checksum
-    return fast_checksum, False
+            return build_kernel_disk_spec_sig(l1_key, pruned_args_disk_spec_sig), not had_disk_spec_sig
+    return disk_spec_sig, False
 
 
 def load_pruning_info(
@@ -356,7 +356,7 @@ class CacheValue(BaseModel):
 
 def store(
     frontend_cache_key: str,
-    fast_cache_key: str,
+    disk_spec_sig: str,
     function_source_infos: Iterable[FunctionSourceInfo],
     used_py_dataclass_parameters: set[ArgumentPath],
     graph_do_while_levels: list[tuple[str, int, int]] | None = None,
@@ -380,7 +380,7 @@ def store(
     ``checkpoint_user_label_enum_qualnames`` is derived here rather than passed in, because the labels still hold their
     original ``IntEnum`` instances at this point - ``CacheValue.__init__`` coerces them to plain ints.
     """
-    if not fast_cache_key:
+    if not disk_spec_sig:
         return
     assert frontend_cache_key is not None
     cache = PythonSideCache()
@@ -397,12 +397,12 @@ def store(
         checkpoint_user_labels_by_cp_id=labels,
         checkpoint_user_label_enum_qualnames=enum_qualnames,
     )
-    cache.store(fast_cache_key, cache_value_obj.model_dump_json())
+    cache.store(disk_spec_sig, cache_value_obj.model_dump_json())
 
 
-def _try_load(cache_key: str) -> CacheValue | None:
+def _try_load(disk_spec_sig: str) -> CacheValue | None:
     cache = PythonSideCache()
-    maybe_cache_value_json = cache.try_load(cache_key)
+    maybe_cache_value_json = cache.try_load(disk_spec_sig)
     if maybe_cache_value_json is None:
         return None
     try:
@@ -413,12 +413,12 @@ def _try_load(cache_key: str) -> CacheValue | None:
     return cache_value_obj
 
 
-def load(cache_key: str) -> CacheValue | None:
-    """Look up the L2 cache: a validated ``CacheValue`` for *cache_key*, or None on miss / stale entry.
+def load(disk_spec_sig: str) -> CacheValue | None:
+    """Look up the L2 cache: a validated ``CacheValue`` for *disk_spec_sig*, or None on miss / stale entry.
 
     A changed helper source invalidates the entry.
     """
-    cache_value = _try_load(cache_key)
+    cache_value = _try_load(disk_spec_sig)
     if cache_value is None:
         return None
     if function_hasher.validate_hashed_function_infos(cache_value.hashed_function_source_infos):
