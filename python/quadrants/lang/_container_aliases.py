@@ -43,6 +43,7 @@ def _collect_container_ids_for_alias_detection(py_obj: Any) -> tuple[int, ...]:
 
         seen_ids.add(identity)
         if isinstance(child, QdTuple):
+            # Add the children of child to pending.
             pending.extend(child)
         elif is_dataclass:
             pending.extend(getattr(child, field.name) for field in dataclasses.fields(child))
