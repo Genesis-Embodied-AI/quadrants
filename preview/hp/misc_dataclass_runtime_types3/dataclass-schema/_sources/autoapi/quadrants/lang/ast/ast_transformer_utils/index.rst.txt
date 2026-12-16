@@ -291,7 +291,7 @@ Module Contents
       :type:  dict[int, Any]
 
 
-   .. py:attribute:: struct_ndarray_launch_info
+   .. py:attribute:: argument_slots_and_paths_for_ndarrays_in_containers
       :type:  list[tuple[int, int, tuple[str, ...]]]
       :value: []
 

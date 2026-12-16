@@ -372,8 +372,8 @@
 <span class="sd">    Args:</span>
 <span class="sd">        n (int): dimension of the vector.</span>
 <span class="sd">        dtype (:mod:`~quadrants.types.primitive_types`): vector data type.</span>
-<span class="sd">        unpacked (bool): per-thread storage-layout marker. When ``True``, the type is only valid as a</span>
-<span class="sd">            ``@qd.dataclass`` field annotation, where it expands into ``n`` independent scalar slots (one ``alloca``</span>
+<span class="sd">        unpacked (bool): per-thread storage-layout marker. When `True`, the type is only valid as a</span>
+<span class="sd">            `@qd.dataclass` field annotation, where it expands into `n` independent scalar slots (one `alloca`</span>
 <span class="sd">            per slot) instead of one packed slot. The unpacked layout lets the optimiser promote slots to registers</span>
 <span class="sd">            independently and spill only the ones it has to. See :doc:`/user_guide/matrix_vector` for details.</span>
 

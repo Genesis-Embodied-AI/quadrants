@@ -51,8 +51,8 @@ Module Contents
 
 .. py:class:: GraphDoWhileLevel
 
-   One nested ``qd.graph_do_while`` loop in a ``graph=True`` kernel, indexed by level id (assigned
-   outer-before-inner by the AST transformer). Mirrors the C++ ``GraphDoWhileLevel``.
+   One nested `qd.graph_do_while` loop in a `graph=True` kernel, indexed by level id (assigned
+   outer-before-inner by the AST transformer). Mirrors the C++ `GraphDoWhileLevel`.
 
 
    .. py:attribute:: cond_arg_name

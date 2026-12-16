@@ -25,10 +25,10 @@ Module Contents
 
    Print the profiling results of Quadrants kernels.
 
-   To enable this profiler, set ``kernel_profiler=True`` in ``qd.init()``.
-   ``'count'`` mode: print the statistics (min,max,avg time) of launched kernels,
-   ``'trace'`` mode: print the records of launched kernels with specific profiling metrics (time, memory load/store and core utilization etc.),
-   and defaults to ``'count'``.
+   To enable this profiler, set `kernel_profiler=True` in `qd.init()`.
+   `'count'` mode: print the statistics (min,max,avg time) of launched kernels,
+   `'trace'` mode: print the records of launched kernels with specific profiling metrics (time, memory load/store and core utilization etc.),
+   and defaults to `'count'`.
 
    :param mode: the way to print profiling results.
    :type mode: str
@@ -112,7 +112,7 @@ Module Contents
 
    Set the toolkit used by KernelProfiler.
 
-   Currently, we only support toolkits: ``'default'`` and ``'cupti'``.
+   Currently, we only support toolkits: `'default'` and `'cupti'`.
 
    :param toolkit_name: string of toolkit name.
    :type toolkit_name: str
@@ -230,6 +230,6 @@ Module Contents
        >>>         reduction()
        >>>     qd.profiler.print_kernel_profiler_info('trace')
 
-   .. note:: The configuration of the ``metric_list`` will be clear when exit from this context.
+   .. note:: The configuration of the `metric_list` will be clear when exit from this context.
 
 

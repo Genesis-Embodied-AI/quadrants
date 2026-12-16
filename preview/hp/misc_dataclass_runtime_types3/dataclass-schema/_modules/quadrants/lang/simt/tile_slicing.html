@@ -348,7 +348,7 @@
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_is_tile</span><span class="p">(</span><span class="n">value</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">"""Return True if ``value`` is an instance of any registered tile dataclass."""</span>
+<span class="w">    </span><span class="sd">"""Return True if `value` is an instance of any registered tile dataclass."""</span>
     <span class="k">return</span> <span class="nb">any</span><span class="p">(</span><span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">t</span><span class="p">)</span> <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="n">_tile_cache</span><span class="o">.</span><span class="n">values</span><span class="p">())</span>
 
 
@@ -360,7 +360,7 @@
 <div class="viewcode-block" id="try_tile_ref">
 <a class="viewcode-back" href="../../../../autoapi/quadrants/lang/simt/tile_slicing/index.html#quadrants.lang.simt.tile_slicing.try_tile_ref">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">try_tile_ref</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">_indices</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">"""Handle tile[:] → _TileRefProxy.</span>
+<span class="w">    </span><span class="sd">"""Handle tile[:] -&gt; _TileRefProxy.</span>
 
 <span class="sd">    Returns (True, proxy) if value is a tile struct subscripted with [:], otherwise (False, None).</span>
 <span class="sd">    """</span>
@@ -384,7 +384,7 @@
 <div class="viewcode-block" id="try_tile_slice">
 <a class="viewcode-back" href="../../../../autoapi/quadrants/lang/simt/tile_slicing/index.html#quadrants.lang.simt.tile_slicing.try_tile_slice">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">try_tile_slice</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">indices</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">"""Handle arr[r:r2, c:c2] and variants → _TileSliceProxy / _VecSliceProxy.</span>
+<span class="w">    </span><span class="sd">"""Handle arr[r:r2, c:c2] and variants -&gt; _TileSliceProxy / _VecSliceProxy.</span>
 
 <span class="sd">    Returns (True, proxy) if the subscript matches a tile slice pattern, otherwise (False, None).</span>
 <span class="sd">    Raises QuadrantsSyntaxError if tile types exist but the pattern is invalid.</span>

@@ -587,12 +587,12 @@
 <span class="n">a</span><span class="o">.</span><span class="n">from_numpy</span><span class="p">(</span><span class="n">src</span><span class="p">)</span>
 <span class="k">assert</span> <span class="p">(</span><span class="n">a</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">()</span> <span class="o">==</span> <span class="n">src</span><span class="p">)</span><span class="o">.</span><span class="n">all</span><span class="p">()</span>
 
-<span class="c1"># DLPack carries the canonical shape with permuted strides; the resulting torch tensor is a transposed view of the underlying buffer (no data movement until you call ``.contiguous()``).</span>
+<span class="c1"># DLPack carries the canonical shape with permuted strides; the resulting torch tensor is a transposed view of the underlying buffer (no data movement until you call `.contiguous()`).</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
 <span class="n">t</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">utils</span><span class="o">.</span><span class="n">dlpack</span><span class="o">.</span><span class="n">from_dlpack</span><span class="p">(</span><span class="n">a</span><span class="o">.</span><span class="n">to_dlpack</span><span class="p">())</span>
 <span class="k">assert</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">t</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span> <span class="o">==</span> <span class="p">(</span><span class="n">N</span><span class="p">,</span> <span class="n">B</span><span class="p">)</span>
 
-<span class="c1"># ``to_torch`` / ``from_torch`` are equivalent on either backend.</span>
+<span class="c1"># `to_torch` / `from_torch` are equivalent on either backend.</span>
 <span class="n">out</span> <span class="o">=</span> <span class="n">a</span><span class="o">.</span><span class="n">to_torch</span><span class="p">()</span>
 <span class="k">assert</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">out</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span> <span class="o">==</span> <span class="p">(</span><span class="n">N</span><span class="p">,</span> <span class="n">B</span><span class="p">)</span>
 <span class="n">a</span><span class="o">.</span><span class="n">from_torch</span><span class="p">(</span><span class="n">out</span><span class="p">)</span>
