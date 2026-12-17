@@ -54,7 +54,6 @@ from quadrants.lang._runtime_typing.types import (
     RuntimeDataclassMemorySpecializationSignature,
 )
 from quadrants.lang.any_array import AnyArray
-from quadrants.lang.buffer_view import BufferView as BufferViewInstance
 from quadrants.lang.exception import QuadrantsRuntimeTypeError
 from quadrants.lang.expr import Expr
 from quadrants.lang.matrix import MatrixType
@@ -64,7 +63,6 @@ from quadrants.lang.util import (
     to_quadrants_type,
 )
 from quadrants.types import (
-    buffer_view_type,
     ndarray_type,
     primitive_types,
     sparse_matrix_builder,
@@ -178,19 +176,6 @@ def _build_arg_mem_spec_sig(
 
         # Return value directly for other types, i.e. primitive types and all qd.Field-derived classes
         return arg
-    if annotation_type is buffer_view_type.BufferViewType:
-        if not isinstance(arg, BufferViewInstance):
-            raise QuadrantsRuntimeTypeError(
-                f"Argument {diagnostic_argument_path} expects a BufferView, got {type(arg).__name__}"
-            )
-        inner = arg.get_ndarray()
-        assert isinstance(inner, Ndarray)
-        assert inner.shape is not None
-        if __debug__ and __builtins__["__debug__"] and annotation.dtype is not None:
-            annotation.ndarray_type.check_matched(inner.get_type(), diagnostic_argument_path)
-        type_id = id(inner.element_type)
-        element_type = type_id if type_id in primitive_types.type_ids else inner.element_type
-        return element_type, len(inner.shape), False, annotation.ndarray_type.boundary
     if annotation_type is ndarray_type.NdarrayType:
         if isinstance(arg, Ndarray):
             # Allow deferring '__debug__' evaluation at runtime
