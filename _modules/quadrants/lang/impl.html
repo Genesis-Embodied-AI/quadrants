@@ -355,7 +355,6 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">quadrants.lang._ndarray</span><span class="w"> </span><span class="kn">import</span> <span class="n">Ndarray</span><span class="p">,</span> <span class="n">ScalarNdarray</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">quadrants.lang._ndrange</span><span class="w"> </span><span class="kn">import</span> <span class="n">GroupedNDRange</span><span class="p">,</span> <span class="n">_Ndrange</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">quadrants.lang.any_array</span><span class="w"> </span><span class="kn">import</span> <span class="n">AnyArray</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">quadrants.lang.buffer_view</span><span class="w"> </span><span class="kn">import</span> <span class="n">BufferView</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">quadrants.lang.exception</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">QuadrantsCompilationError</span><span class="p">,</span>
     <span class="n">QuadrantsRuntimeError</span><span class="p">,</span>
@@ -435,8 +434,6 @@
     <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">rhs</span><span class="p">,</span> <span class="n">Matrix</span><span class="p">):</span>
         <span class="k">return</span> <span class="n">make_matrix</span><span class="p">(</span><span class="n">rhs</span><span class="o">.</span><span class="n">to_list</span><span class="p">())</span>
     <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">rhs</span><span class="p">,</span> <span class="n">SharedArray</span><span class="p">):</span>
-        <span class="k">return</span> <span class="n">rhs</span>
-    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">rhs</span><span class="p">,</span> <span class="n">BufferView</span><span class="p">):</span>
         <span class="k">return</span> <span class="n">rhs</span>
     <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">rhs</span><span class="p">,</span> <span class="n">Struct</span><span class="p">):</span>
         <span class="c1"># Build the rewrap dict from `__entries` directly rather than via `to_dict()`: `to_dict()` recursively</span>
@@ -579,7 +576,6 @@
             <span class="n">Expr</span><span class="p">,</span>
             <span class="n">Field</span><span class="p">,</span>
             <span class="n">AnyArray</span><span class="p">,</span>
-            <span class="n">BufferView</span><span class="p">,</span>
             <span class="n">SparseMatrixProxy</span><span class="p">,</span>
             <span class="n">MeshElementFieldProxy</span><span class="p">,</span>
             <span class="n">MeshRelationAccessProxy</span><span class="p">,</span>
@@ -617,15 +613,6 @@
 
     <span class="n">indices_expr_group</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="k">if</span> <span class="n">has_slice</span><span class="p">:</span>
-        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">BufferView</span><span class="p">):</span>
-            <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">indices</span><span class="p">)</span> <span class="o">!=</span> <span class="mi">1</span> <span class="ow">or</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">indices</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="nb">slice</span><span class="p">):</span>
-                <span class="k">raise</span> <span class="n">QuadrantsSyntaxError</span><span class="p">(</span><span class="s2">"BufferView only supports 1D slicing in kernels"</span><span class="p">)</span>
-            <span class="n">s</span> <span class="o">=</span> <span class="n">indices</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
-            <span class="k">if</span> <span class="n">s</span><span class="o">.</span><span class="n">step</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-                <span class="k">raise</span> <span class="n">QuadrantsSyntaxError</span><span class="p">(</span><span class="s2">"BufferView slice does not support an explicit step in kernels"</span><span class="p">)</span>
-            <span class="n">start</span> <span class="o">=</span> <span class="n">s</span><span class="o">.</span><span class="n">start</span> <span class="k">if</span> <span class="n">s</span><span class="o">.</span><span class="n">start</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">Expr</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
-            <span class="n">stop</span> <span class="o">=</span> <span class="n">s</span><span class="o">.</span><span class="n">stop</span> <span class="k">if</span> <span class="n">s</span><span class="o">.</span><span class="n">stop</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">Expr</span><span class="p">(</span><span class="n">value</span><span class="o">.</span><span class="n">size</span><span class="p">)</span>
-            <span class="k">return</span> <span class="n">value</span><span class="o">.</span><span class="n">subview</span><span class="p">(</span><span class="n">start</span><span class="p">,</span> <span class="n">Expr</span><span class="p">(</span><span class="n">stop</span><span class="p">)</span> <span class="o">-</span> <span class="n">Expr</span><span class="p">(</span><span class="n">start</span><span class="p">))</span>
         <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="p">(</span><span class="n">Field</span><span class="p">,</span> <span class="n">AnyArray</span><span class="p">,</span> <span class="n">SharedArray</span><span class="p">)):</span>
             <span class="n">matched</span><span class="p">,</span> <span class="n">proxy</span> <span class="o">=</span> <span class="n">try_tile_slice</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">indices</span><span class="p">)</span>
             <span class="k">if</span> <span class="n">matched</span><span class="p">:</span>
@@ -636,8 +623,6 @@
         <span class="n">indices_expr_group</span> <span class="o">=</span> <span class="n">make_expr_group</span><span class="p">(</span><span class="o">*</span><span class="n">indices</span><span class="p">)</span>
 
     <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">SharedArray</span><span class="p">):</span>
-        <span class="k">return</span> <span class="n">value</span><span class="o">.</span><span class="n">subscript</span><span class="p">(</span><span class="o">*</span><span class="n">indices</span><span class="p">)</span>
-    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">BufferView</span><span class="p">):</span>
         <span class="k">return</span> <span class="n">value</span><span class="o">.</span><span class="n">subscript</span><span class="p">(</span><span class="o">*</span><span class="n">indices</span><span class="p">)</span>
     <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">MeshElementFieldProxy</span><span class="p">):</span>
         <span class="k">return</span> <span class="n">value</span><span class="o">.</span><span class="n">subscript</span><span class="p">(</span><span class="o">*</span><span class="n">indices</span><span class="p">)</span>  <span class="c1"># type: ignore</span>
