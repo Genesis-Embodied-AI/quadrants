@@ -269,7 +269,12 @@ def register_data_oriented_arg_paths(ctx: FuncCompilePassContext) -> None:
 
 
 def bind_nested_dataclasses(ctx: FuncCompilePassContext) -> None:
-    """Bind dataclasses reached through data-oriented or qd.Tuple arguments and record their launch paths."""
+    """Bind dataclasses reached through data-oriented or qd.Tuple arguments and record their launch paths.
+
+    This binding is specific to dataclasses because their non-Final scalar members are runtime kernel parameters.
+    Scalar members of `qd.Tuple` and data-oriented objects are compile-time constants. Their ndarray members are
+    handled separately by `declare_args_for_ndarrays_in_containers`.
+    """
     pass_ctx = ctx.kernel_compile_context.current_pass
     runtime_arg_metas = ctx.runtime_arg_metas
     outer_dataclass_schemas = (
