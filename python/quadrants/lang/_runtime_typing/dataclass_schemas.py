@@ -42,7 +42,7 @@ from quadrants.lang.kernel_arguments import ArgMetadata
 from quadrants.lang.matrix import Matrix, MatrixType, VectorType
 from quadrants.lang.util import is_data_oriented, to_quadrants_type
 from quadrants.types import buffer_view_type, ndarray_type, primitive_types
-from quadrants.types.annotations import RuntimeTyped
+from quadrants.types.annotations import RuntimeTyped, template
 
 if TYPE_CHECKING:
     from typing import _SpecialForm
@@ -295,7 +295,10 @@ def infer_kernel_dataclass_arg_types(
     """Replace kernel dataclass parameter annotations with schemas inferred from their arriving values."""
     resolved_arg_metas = []
     for arg_meta, py_obj in zip(arg_metas, py_objs):
-        if hasattr(type(py_obj), "__dataclass_fields__"):
+        if py_obj is None and arg_meta.optional and is_dataclass_annotation(arg_meta.annotation):
+            # Absence is a compile-time value with no members or runtime argument slots.
+            arg_meta = ArgMetadata(template(), arg_meta.name, arg_meta.default, optional=True)
+        elif hasattr(type(py_obj), "__dataclass_fields__"):
             arg_meta = ArgMetadata(
                 cached_infer_dataclass_schema(
                     py_obj,

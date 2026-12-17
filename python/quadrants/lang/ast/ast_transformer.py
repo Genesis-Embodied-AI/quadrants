@@ -1067,20 +1067,32 @@ class ASTTransformer(Builder):
                 if is_dataclass_member:
                     assert id(template_node.value.ptr) in ctx.kernel_compile_context.current_pass.runtime_schema_by_id
 
-                if not is_dataclass_member and (
-                    not ctx.is_kernel
-                    or not isinstance(template_node, ast.Name)
-                    or template_node.id.startswith("__qd_")
-                    or any(template_node.id in scope for scope in ctx.local_scopes[1:])
-                    or template_node.id not in template_arg_names
-                    or template_node.id not in ctx.template_vars
+                is_dataclass_arg = (
+                    ctx.is_kernel
+                    and isinstance(template_node, ast.Name)
+                    and template_node.id in {meta.name for meta in ctx.runtime_arg_metas}
+                    and not any(template_node.id in scope for scope in ctx.local_scopes[1:])
+                    and id(template_node.ptr) in ctx.kernel_compile_context.current_pass.runtime_schema_by_id
+                )
+                if (
+                    not is_dataclass_member
+                    and not is_dataclass_arg
+                    and (
+                        not ctx.is_kernel
+                        or not isinstance(template_node, ast.Name)
+                        or template_node.id.startswith("__qd_")
+                        or any(template_node.id in scope for scope in ctx.local_scopes[1:])
+                        or template_node.id not in template_arg_names
+                        or template_node.id not in ctx.template_vars
+                    )
                 ):
                     raise QuadrantsSyntaxError(
                         f'Operator "{name}" inside `qd.static` requires a dataclass member or a direct kernel argument '
                         "compared against `None`. Direct arguments must be annotated `qd.Tensor | None`, "
-                        "`qd.types.Template | None`, or `qd.types.NDArray[...] | None`."
+                        "`qd.types.Template | None`, `qd.types.NDArray[...] | None`, or a Python dataclass with `| None`."
                     )
-                if is_dataclass_member:
+
+                if is_dataclass_member or is_dataclass_arg:
                     # The results in l and r are already ready to compare.
                     pass
                 elif template_side == "left":
