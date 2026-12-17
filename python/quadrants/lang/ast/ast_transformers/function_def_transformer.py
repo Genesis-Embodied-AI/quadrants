@@ -13,10 +13,7 @@ from quadrants.lang.ast.ast_transformer_utils import (
 from quadrants.lang.ast.ast_transformers import graph_api
 from quadrants.lang.ast.ast_transformers.argument_binder import (
     bind_func_arg,
-    bind_kernel_arg,
-    bind_nested_dataclasses,
-    declare_args_for_ndarrays_in_containers,
-    register_data_oriented_arg_paths,
+    bind_kernel_arguments,
 )
 from quadrants.lang.ast.ast_transformers.checkpoint_transformer import (
     CheckpointTransformer,
@@ -31,7 +28,6 @@ from quadrants.lang.stream import stream_parallel
 class FunctionDefTransformer:
     @staticmethod
     def _transform_as_kernel(ctx: FuncCompilePassContext, node: ast.FunctionDef, args: ast.arguments) -> None:
-        runtime_arg_metas = ctx.runtime_arg_metas
         assert ctx.func is not None
         assert ctx.arg_mem_spec_sigs is not None
         if node.returns is not None:
@@ -43,19 +39,7 @@ class FunctionDefTransformer:
         assert compiling_callable is not None
         compiling_callable.finalize_rets()
 
-        for i in range(len(args.args)):
-            runtime_arg_meta = runtime_arg_metas[i]
-            bind_kernel_arg(
-                ctx,
-                runtime_arg_meta.name,
-                runtime_arg_meta.annotation,
-                ctx.arg_mem_spec_sigs[i] if ctx.arg_mem_spec_sigs is not None else (),
-                ctx.py_args[i] if ctx.py_args is not None else None,
-            )
-
-        register_data_oriented_arg_paths(ctx)
-        bind_nested_dataclasses(ctx)
-        declare_args_for_ndarrays_in_containers(ctx)
+        bind_kernel_arguments(ctx)
         compiling_callable.finalize_params()
         # remove original args
         node.args.args = []

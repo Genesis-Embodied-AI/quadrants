@@ -160,18 +160,14 @@ def _decl_and_create_variable(
     return False, kernel_arguments.decl_scalar_arg(annotation, name)
 
 
-def bind_kernel_arg(
+def _bind_non_dataclass_kernel_arg(
     ctx: FuncCompilePassContext,
     argument_name: str,
     argument_type: Any,
     this_arg_mem_spec_sig: tuple[Any, ...] | None,
     arg_value: Any = None,
 ) -> None:
-    """Bind a direct kernel argument, delegating dataclasses to the shared member binder."""
-    if dataclasses.is_dataclass(argument_type):
-        bind_dataclass(ctx, (argument_name,), argument_type, this_arg_mem_spec_sig, arg_value)
-        return
-
+    """Bind a direct kernel argument that is not a dataclass."""
     needs_declaration_call, obj = _decl_and_create_variable(
         ctx,
         argument_type,
@@ -268,15 +264,27 @@ def register_data_oriented_arg_paths(ctx: FuncCompilePassContext) -> None:
                 ctx.data_oriented_arg_path_by_id[id(container)] = (container, argument_path)
 
 
-def bind_nested_dataclasses(ctx: FuncCompilePassContext) -> None:
-    """Bind dataclasses reached through data-oriented or qd.Tuple arguments and record their launch paths.
+def bind_kernel_arguments(ctx: FuncCompilePassContext) -> None:
+    """Bind direct kernel arguments and dataclasses reached through containers, then declare contained arrays.
 
-    This binding is specific to dataclasses because their non-Final scalar members are runtime kernel parameters.
-    Scalar members of `qd.Tuple` and data-oriented objects are compile-time constants. Their ndarray members are
-    handled separately by `declare_args_for_ndarrays_in_containers`.
+    Bind direct arguments in parameter order so their native slots match the launch order. Dataclass binding starts
+    here for both direct and contained instances; `bind_dataclass` recursively handles their nested dataclasses.
+    Non-Final dataclass scalars are runtime parameters, while scalars in `qd.Tuple` and data-oriented objects are
+    compile-time constants. Contained ndarrays are declared after the direct arguments and dataclass members.
     """
+    assert ctx.py_args is not None
+    assert ctx.arg_mem_spec_sigs is not None
     pass_ctx = ctx.kernel_compile_context.current_pass
     runtime_arg_metas = ctx.runtime_arg_metas
+    for arg_idx, arg_meta in enumerate(runtime_arg_metas):
+        py_arg = ctx.py_args[arg_idx]
+        arg_mem_spec_sig = ctx.arg_mem_spec_sigs[arg_idx]
+        if is_runtime_dataclass_schema(arg_meta.annotation):
+            bind_dataclass(ctx, (arg_meta.name,), arg_meta.annotation, arg_mem_spec_sig, py_arg)
+        else:
+            _bind_non_dataclass_kernel_arg(ctx, arg_meta.name, arg_meta.annotation, arg_mem_spec_sig, py_arg)
+
+    register_data_oriented_arg_paths(ctx)
     outer_dataclass_schemas = (
         ctx.kernel_compile_context.current_kernel._current_launch.outer_dataclass_schemas_in_data_oriented_args
     )
@@ -313,6 +321,8 @@ def bind_nested_dataclasses(ctx: FuncCompilePassContext) -> None:
         schema, _ = pass_ctx.runtime_schema_by_id[id(dataclass_instance)]
         bind_dataclass(ctx, argument_path, schema, None, dataclass_instance)
         pass_ctx.launch_infos_for_root_dataclasses_in_data_oriented.append((arg_idx, path, argument_path, schema))
+
+    declare_args_for_ndarrays_in_containers(ctx)
 
 
 def declare_args_for_ndarrays_in_containers(ctx: FuncCompilePassContext) -> None:
