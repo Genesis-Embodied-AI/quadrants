@@ -345,6 +345,10 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">quadrants.lang</span><span class="w"> </span><span class="kn">import</span> <span class="n">impl</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">quadrants.lang._name_utils</span><span class="w"> </span><span class="kn">import</span> <span class="n">ArgumentPath</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">quadrants.lang._ndrange</span><span class="w"> </span><span class="kn">import</span> <span class="n">ndrange</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">quadrants.lang._runtime_typing.types</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">DataclassSchema</span><span class="p">,</span>
+    <span class="n">is_runtime_dataclass_schema</span><span class="p">,</span>
+<span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">quadrants.lang.ast.symbol_resolver</span><span class="w"> </span><span class="kn">import</span> <span class="n">ASTResolver</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">quadrants.lang.exception</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">QuadrantsCompilationError</span><span class="p">,</span>
@@ -689,7 +693,7 @@
         <span class="c1"># Used for member errors, None comparisons, binding, and rejecting captured dataclasses.</span>
 <div class="viewcode-block" id="KernelCompilePassContext.runtime_schema_by_id">
 <a class="viewcode-back" href="../../../../autoapi/quadrants/lang/ast/ast_transformer_utils/index.html#quadrants.lang.ast.ast_transformer_utils.KernelCompilePassContext.runtime_schema_by_id">[docs]</a>
-        <span class="bp">self</span><span class="o">.</span><span class="n">runtime_schema_by_id</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">type</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span></div>
+        <span class="bp">self</span><span class="o">.</span><span class="n">runtime_schema_by_id</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">DataclassSchema</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span></div>
 
 <div class="viewcode-block" id="KernelCompilePassContext.binding_by_member">
 <a class="viewcode-back" href="../../../../autoapi/quadrants/lang/ast/ast_transformer_utils/index.html#quadrants.lang.ast.ast_transformer_utils.KernelCompilePassContext.binding_by_member">[docs]</a>
@@ -748,15 +752,15 @@
 <div class="viewcode-block" id="KernelCompilePassContext.register_runtime_dataclass_schema_tree">
 <a class="viewcode-back" href="../../../../autoapi/quadrants/lang/ast/ast_transformer_utils/index.html#quadrants.lang.ast.ast_transformer_utils.KernelCompilePassContext.register_runtime_dataclass_schema_tree">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">register_runtime_dataclass_schema_tree</span><span class="p">(</span>
-        <span class="bp">self</span><span class="p">,</span> <span class="n">dataclass_instance</span><span class="p">:</span> <span class="s2">"DataclassInstance"</span><span class="p">,</span> <span class="n">schema</span><span class="p">:</span> <span class="nb">type</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">dataclass_instance</span><span class="p">:</span> <span class="s2">"DataclassInstance"</span><span class="p">,</span> <span class="n">schema</span><span class="p">:</span> <span class="n">DataclassSchema</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""Register this dataclass's schema and all nested dataclass schemas for this pass."""</span>
         <span class="k">if</span> <span class="nb">id</span><span class="p">(</span><span class="n">dataclass_instance</span><span class="p">)</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">runtime_schema_by_id</span><span class="p">:</span>
             <span class="k">return</span>
 
         <span class="bp">self</span><span class="o">.</span><span class="n">runtime_schema_by_id</span><span class="p">[</span><span class="nb">id</span><span class="p">(</span><span class="n">dataclass_instance</span><span class="p">)]</span> <span class="o">=</span> <span class="p">(</span><span class="n">schema</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span>
-        <span class="k">for</span> <span class="n">field</span> <span class="ow">in</span> <span class="n">dataclasses</span><span class="o">.</span><span class="n">fields</span><span class="p">(</span><span class="n">schema</span><span class="p">):</span>
-            <span class="k">if</span> <span class="n">dataclasses</span><span class="o">.</span><span class="n">is_dataclass</span><span class="p">(</span><span class="n">field</span><span class="o">.</span><span class="n">type</span><span class="p">):</span>
+        <span class="k">for</span> <span class="n">field</span> <span class="ow">in</span> <span class="n">schema</span><span class="o">.</span><span class="n">fields</span><span class="o">.</span><span class="n">values</span><span class="p">():</span>
+            <span class="k">if</span> <span class="n">is_runtime_dataclass_schema</span><span class="p">(</span><span class="n">field</span><span class="o">.</span><span class="n">type</span><span class="p">):</span>
                 <span class="bp">self</span><span class="o">.</span><span class="n">register_runtime_dataclass_schema_tree</span><span class="p">(</span>
                     <span class="nb">getattr</span><span class="p">(</span><span class="n">dataclass_instance</span><span class="p">,</span> <span class="n">field</span><span class="o">.</span><span class="n">name</span><span class="p">),</span> <span class="n">field</span><span class="o">.</span><span class="n">type</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">.</span><span class="si">{</span><span class="n">field</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">"</span>
                 <span class="p">)</span></div>
