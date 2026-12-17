@@ -5,6 +5,7 @@ from quadrants._lib.core.quadrants_python import DataTypeCxx
 
 
 def _datatype_cxx_or_operator(self: DataTypeCxx, other: object) -> object:
+    """Handle dtype unions such as `qd.f32 | None`, returning `typing.Optional[qd.f32]`."""
     if other is None or other is type(None):
         return cast(Any, Optional)[self]
 
