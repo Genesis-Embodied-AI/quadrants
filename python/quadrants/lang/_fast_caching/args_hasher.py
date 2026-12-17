@@ -2,7 +2,7 @@ import enum
 import functools
 import numbers
 import time
-from typing import Any, Mapping, Sequence, TypeAlias
+from typing import Any, Mapping, Sequence, TypeAlias, cast
 
 import numpy as np
 

@@ -227,7 +227,9 @@ class KernelCompilePassContext:
         # Nested dataclass-typed field      Every declared path    Only paths kept by pruning
         self.bound_dataclass_ids: set[int] = set()
         # Dataclass roots: (argument index, attribute path, argument path, declared type).
-        self.launch_infos_for_root_dataclasses_in_data_oriented: list[tuple[int, ArgumentPath, ArgumentPath, type]] = []
+        self.launch_infos_for_root_dataclasses_in_data_oriented: list[
+            tuple[int, ArgumentPath, ArgumentPath, DataclassSchema]
+        ] = []
         # Carry caller loop depth into fresh qd.func contexts so backward-mode dynamic-range checks see outer loops.
         # Saved and restored around each call.
         self.caller_loop_depth: int = 0
