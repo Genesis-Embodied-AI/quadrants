@@ -368,7 +368,6 @@ def is_dataclass_instance(obj: Any) -> TypeGuard["DataclassInstance"]:
 
 
 def is_container(obj: object) -> bool:
-    """Check whether the object is a dataclass instance or a data-oriented instance."""
     return is_dataclass_instance(obj) or is_data_oriented(obj)
 
 
