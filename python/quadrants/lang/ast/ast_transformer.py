@@ -1048,45 +1048,47 @@ class ASTTransformer(Builder):
                 name = "is" if isinstance(node_op, ast.Is) else "is not"
                 l_node, r_node = operand_nodes[i : i + 2]
                 if isinstance(r_node, ast.Constant) and r_node.value is None:
-                    template_node = l_node
-                    template_side = "left"
+                    value_node = l_node
+                    value_side = "left"
                 elif isinstance(l_node, ast.Constant) and l_node.value is None:
-                    template_node = r_node
-                    template_side = "right"
+                    value_node = r_node
+                    value_side = "right"
                 else:
                     raise QuadrantsSyntaxError(
                         f'Operator "{name}" inside `qd.static` requires comparison against literal `None`.'
                     )
 
-                template_arg_names = {
-                    ctx.func._declared_arg_metas[index].name for index in ctx.runtime_template_slot_locations
-                }
-                is_dataclass_member = isinstance(template_node, ast.Attribute) and is_dataclass_instance(
-                    template_node.value.ptr
+                is_dataclass_member = isinstance(value_node, ast.Attribute) and is_dataclass_instance(
+                    value_node.value.ptr
                 )
                 if is_dataclass_member:
-                    assert id(template_node.value.ptr) in ctx.kernel_compile_context.current_pass.runtime_schema_by_id
+                    assert id(value_node.value.ptr) in ctx.kernel_compile_context.current_pass.runtime_schema_by_id
 
-                if not is_dataclass_member and (
-                    not ctx.is_kernel
-                    or not isinstance(template_node, ast.Name)
-                    or template_node.id.startswith("__qd_")
-                    or any(template_node.id in scope for scope in ctx.local_scopes[1:])
-                    or template_node.id not in template_arg_names
-                    or template_node.id not in ctx.template_vars
-                ):
+                is_kernel_argument = (
+                    ctx.is_kernel
+                    and isinstance(value_node, ast.Name)
+                    and not value_node.id.startswith("__qd_")
+                    and value_node.id in {meta.name for meta in ctx.runtime_arg_metas}
+                    and not any(value_node.id in scope for scope in ctx.local_scopes[1:])
+                )
+                if not is_dataclass_member and not is_kernel_argument:
                     raise QuadrantsSyntaxError(
                         f'Operator "{name}" inside `qd.static` requires a dataclass member or a direct kernel argument '
-                        "compared against `None`. Direct arguments must be annotated `qd.Tensor | None`, "
-                        "`qd.types.Template | None`, or `qd.types.NDArray[...] | None`."
+                        "compared against `None`."
                     )
-                if is_dataclass_member:
-                    # The results in l and r are already ready to compare.
-                    pass
-                elif template_side == "left":
-                    l = ctx.template_vars[template_node.id]
-                else:
-                    r = ctx.template_vars[template_node.id]
+
+                if is_kernel_argument:
+                    # The syntax-tree node contains the parameter's name, not its index.
+                    # Find the parameter's position so we can compare the original Python argument with None.
+                    # runtime_arg_metas and py_args use the same parameter order.
+                    argument_index = next(
+                        index for index, meta in enumerate(ctx.runtime_arg_metas) if meta.name == value_node.id
+                    )
+                    assert ctx.py_args is not None
+                    if value_side == "left":
+                        l = ctx.py_args[argument_index]
+                    else:
+                        r = ctx.py_args[argument_index]
             val = qd_ops.logical_and(val, op(l, r))
         if not isinstance(val, (bool, np.bool_)):
             val = qd_ops.cast(val, primitive_types.u1)
