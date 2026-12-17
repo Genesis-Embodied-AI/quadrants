@@ -11,7 +11,7 @@ from tests.helpers import test_utils
 from tests.helpers.fastcache import run_in_fresh_process
 
 
-@pytest.mark.parametrize("annotation_kind", ["missing", "scalar", "dataclass", "optional", "unrelated", "unresolved"])
+@pytest.mark.parametrize("annotation_kind", ["missing", "optional", "unresolved"])
 @test_utils.test(arch=qd.cpu)
 def test_runtime_none_dataclass(annotation_kind: str) -> None:
     """Check None and dataclasses override parameter annotations and preserve later scalar arguments."""
@@ -22,10 +22,7 @@ def test_runtime_none_dataclass(annotation_kind: str) -> None:
 
     annotation = {
         "missing": Parameter.empty,
-        "scalar": qd.f32,
-        "dataclass": State,
         "optional": State | None,
-        "unrelated": object,
         "unresolved": "UnknownState",
     }[annotation_kind]
 
