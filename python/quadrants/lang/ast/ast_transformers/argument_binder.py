@@ -75,6 +75,7 @@ def _decl_and_create_variable(
     ctx: FuncCompilePassContext,
     annotation: Any,
     name: str,
+    # FIXME: Narrow this type to explicit signature variants.
     this_arg_mem_spec_sig: tuple[Any, ...] | None,
     prefix_name: str,
     py_value: Any = None,

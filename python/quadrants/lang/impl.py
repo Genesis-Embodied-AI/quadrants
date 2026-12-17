@@ -427,7 +427,7 @@ class PyQuadrants:
         self.src_info_stack = []
         self.inside_kernel: bool = False
         self.compilation_lock = threading.RLock()
-        self._compiling_callable: KernelCxx | Kernel | Function | None = None
+        self._compiling_callable: KernelCxx | Function | None = None
         self._current_kernel_compile_context: "KernelCompileContext | None" = None
         self.global_vars = []
         self.grad_vars = []
@@ -452,7 +452,7 @@ class PyQuadrants:
         self.src_keyed_cache: bool = True
 
     @property
-    def compiling_callable(self) -> KernelCxx | Kernel | Function:
+    def compiling_callable(self) -> KernelCxx | Function:
         if self._compiling_callable is None:
             raise QuadrantsRuntimeError(
                 "_compiling_callable attribute not initialized. Maybe you forgot to call `qd.init()` first?"
