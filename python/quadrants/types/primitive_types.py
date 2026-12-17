@@ -4,7 +4,7 @@ from quadrants._lib import core as qd_python_core
 from quadrants._lib.core.quadrants_python import DataTypeCxx
 
 
-def _create_optional_dtype(self: DataTypeCxx, other: object) -> object:
+def _datatype_cxx_or_operator(self: DataTypeCxx, other: object) -> object:
     if other is None or other is type(None):
         return cast(Any, Optional)[self]
 
@@ -12,7 +12,7 @@ def _create_optional_dtype(self: DataTypeCxx, other: object) -> object:
 
 
 # Primitive dtypes are C++ instances, so Python's default type union operator does not apply.
-setattr(qd_python_core.DataTypeCxx, "__or__", _create_optional_dtype)
+setattr(qd_python_core.DataTypeCxx, "__or__", _datatype_cxx_or_operator)
 
 
 # ========================================
