@@ -198,10 +198,10 @@ def test_matrix_float_inputs_preserve_declared_integer_dtype(matrix_type: type[q
     matrix = matrix_type([[1.5, 2.5]] if matrix_type is qd.Matrix else [1.5, 2.5], dt=qd.i32)
     state = State(matrix)
     schema = cached_infer_dataclass_schema(state, "state")
-    assert schema.__dataclass_fields__["matrix"].type.dtype == qd.i32
+    assert schema.fields["matrix"].type.dtype == qd.i32
     matrix.fill(3.5)
     schema = cached_infer_dataclass_schema(state, "state")
-    assert schema.__dataclass_fields__["matrix"].type.dtype == qd.i32
+    assert schema.fields["matrix"].type.dtype == qd.i32
 
 
 @test_utils.test()

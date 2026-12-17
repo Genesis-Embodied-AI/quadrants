@@ -23,6 +23,8 @@ class AnyArray:
             identical to legacy AnyArray.
     """
 
+    _qd_source_ndarray_id: int
+
     def __init__(self, ptr, _qd_layout=None):
         assert ptr.is_external_tensor_expr()
         self.ptr = ptr
