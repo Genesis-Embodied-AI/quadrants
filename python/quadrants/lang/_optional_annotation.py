@@ -30,7 +30,7 @@ def split_optional(annotation):
         return annotation.inner, True
     if isinstance(annotation, types.UnionType) or typing.get_origin(annotation) is typing.Union:
         args = typing.get_args(annotation)
-        non_none = tuple(a for a in args if a is not _NoneType)
+        non_none = tuple(arg for arg in args if arg is not _NoneType)
         if _NoneType not in args or len(non_none) != 1:
             raise QuadrantsSyntaxError(
                 f"Quadrants kernels only support optional annotations of the form 'T | None', got: {annotation}"
