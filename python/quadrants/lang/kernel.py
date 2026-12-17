@@ -18,6 +18,7 @@ from weakref import ReferenceType
 from quadrants import _logging
 from quadrants.lang._name_utils import ArgumentPath
 from quadrants.lang._runtime_typing.qd_tuple_schemas import QdTupleSchema
+from quadrants.lang._runtime_typing.types import DataclassSchema
 
 _GRAPH_ENABLED = os.environ.get("QD_GRAPH", "1") == "1"
 
@@ -404,7 +405,7 @@ class Kernel(FuncBase):
             CompiledKernelKeyType, list[tuple[int, int, ArgumentPath]]
         ] = {}
         self._launch_infos_for_root_dataclasses_in_data_oriented_by_key: dict[
-            CompiledKernelKeyType, list[tuple[int, ArgumentPath, ArgumentPath, type]]
+            CompiledKernelKeyType, list[tuple[int, ArgumentPath, ArgumentPath, DataclassSchema]]
         ] = {}
         self._tensor_unwrap_indices: tuple[int, ...] | None = None
         impl.on_reset(self._on_reset)
