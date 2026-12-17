@@ -1079,8 +1079,7 @@ class ASTTransformer(Builder):
 
                 if is_kernel_argument:
                     # Find the parameter's position so we can compare the original Python argument with None.
-                    # runtime_arg_metas and py_args use the same parameter order. Read from py_args below instead of
-                    # testing the compiler's expression object or inferring presence from the annotation.
+                    # runtime_arg_metas and py_args use the same parameter order.
                     argument_index = next(
                         index for index, meta in enumerate(ctx.runtime_arg_metas) if meta.name == value_node.id
                     )
