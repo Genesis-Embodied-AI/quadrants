@@ -14,7 +14,7 @@ from tests.helpers.fastcache import run_in_fresh_process
 @pytest.mark.parametrize("annotation_kind", ["missing", "optional", "unresolved"])
 @test_utils.test(arch=qd.cpu)
 def test_runtime_none_dataclass(annotation_kind: str) -> None:
-    """Check None and dataclasses override parameter annotations and preserve later scalar arguments."""
+    """Check None and dataclasses override annotations, while scalars still raise unresolved annotation errors."""
 
     @dataclass(frozen=True)
     class State:
@@ -38,6 +38,9 @@ def test_runtime_none_dataclass(annotation_kind: str) -> None:
     for state, expected in ((None, 15), (State(2.5), 7.5), (None, 15), (State(4.5), 9.5)):
         assert read(2, state, 3) == expected
     assert len(read._primal._mapper.mapping) == 2
+    if annotation_kind == "unresolved":
+        with pytest.raises(qd.QuadrantsSyntaxError, match="Invalid type annotation"):
+            read(2, 7, 3)
 
 
 class NoneCacheArgs(BaseModel):
