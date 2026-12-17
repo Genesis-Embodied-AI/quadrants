@@ -68,9 +68,6 @@ def _create_member_for_schema_reuse_test(member_kind: str) -> object:
         case "vector":
             return qd.Vector([1, 2])
 
-        case "buffer_view":
-            return qd.BufferView(qd.ndarray(qd.f32, shape=2), offset=0, size=2)
-
         case "frozen_dataclass":
             return Frozen(1)
 
@@ -98,7 +95,6 @@ def _create_member_for_schema_reuse_test(member_kind: str) -> object:
         "ndarray",
         "matrix",
         "vector",
-        "buffer_view",
         "frozen_dataclass",
         "unsafe_hash_dataclass",
         "final_dataclass",
@@ -122,31 +118,15 @@ def test_supported_frozen_dataclass_members_reuse_schema(member_kind: str, monke
     infer_members.assert_not_called()
 
 
-@pytest.mark.parametrize("member_kind", ["tensor", "buffer_view"])
 @test_utils.test(arch=qd.cpu)
-def test_frozen_dataclass_reuses_schema_without_member_checks(member_kind: str) -> None:
-    """It checks that **a frozen dataclass containing certain compound values reuses its schema without member checks**.
-
-    The structure is:
-
-        @dataclass(frozen=True)
-        class State:
-            value: object
-
-    The test runs with a built-in Tensor wrapper and a BufferView. It infers the schema twice for the same instance
-    and checks:
-
-    - The schema says that no member checks are required.
-    - Both requests return the same schema object.
-
-    **It does not mutate these values or run a kernel.** It checks the schema's reuse requirement and identity.
-    """
+def test_frozen_dataclass_reuses_schema_without_member_checks() -> None:
+    """Check that a frozen dataclass containing a Tensor wrapper reuses its schema."""
 
     @dataclass(frozen=True)
     class State:
         value: object
 
-    state = State(_create_member_for_schema_reuse_test(member_kind))
+    state = State(_create_member_for_schema_reuse_test("tensor"))
     schema = cached_infer_dataclass_schema(state, "state")
     assert cached_infer_dataclass_schema(state, "state") is schema
 

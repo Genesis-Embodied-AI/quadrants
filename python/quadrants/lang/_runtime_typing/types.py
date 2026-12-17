@@ -15,7 +15,7 @@ from typing import (
 
 from quadrants._lib.core.quadrants_python import DataTypeCxx
 from quadrants.lang.matrix import MatrixType
-from quadrants.types import buffer_view_type, ndarray_type
+from quadrants.types import ndarray_type
 
 
 class DataclassOptions(Protocol):
@@ -89,9 +89,7 @@ def is_runtime_dataclass_schema(py_obj: object) -> TypeGuard[DataclassSchema]:
 # Object identity maps to the retained object and its type-tagged Final specialization signature.
 FinalValueMemorySpecializationSignatureCache: TypeAlias = dict[int, tuple[Any, tuple[Any, ...]]]
 
-InferredMemberType: TypeAlias = (
-    DataclassSchema | type | DataTypeCxx | ndarray_type.NdarrayType | buffer_view_type.BufferViewType | MatrixType
-)
+InferredMemberType: TypeAlias = DataclassSchema | type | DataTypeCxx | ndarray_type.NdarrayType | MatrixType
 
 
 class DeferredMemberType(NamedTuple):

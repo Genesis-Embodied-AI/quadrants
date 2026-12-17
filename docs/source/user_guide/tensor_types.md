@@ -145,3 +145,16 @@ For kernels that run for sufficiently long, the launch latency will be entirely 
 - for maximum flexibility to resize tensors, use ndarrays
 - for maximum runtime speed, with good encapsulation, use field args
 - if the kernels are very short, for maximum speed you might need to use global fields, but this comes at the expense of poor encapsulation
+
+## Passing an ndarray subrange
+
+Pass the full ndarray with an explicit offset and size. Index it with `offset + i` inside the kernel. Host-side ndarray slices do not create views. Callers must ensure that the requested range lies within the array.
+
+```python
+@qd.kernel
+def scale_range(data: qd.types.NDArray[qd.f32, 1], offset: qd.i32, size: qd.i32, factor: qd.f32) -> None:
+    for i in range(size):
+        data[offset + i] *= factor
+
+scale_range(data, 16, 32, 2.0)
+```

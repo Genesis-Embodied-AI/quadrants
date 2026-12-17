@@ -34,13 +34,12 @@ from quadrants.lang._runtime_typing.types import (
 )
 from quadrants.lang._weak_identity_cache import WeakIdentityCache
 from quadrants.lang.any_array import AnyArray
-from quadrants.lang.buffer_view import BufferView
 from quadrants.lang.exception import QuadrantsRuntimeTypeError
 from quadrants.lang.field import Field
 from quadrants.lang.kernel_arguments import ArgMetadata
 from quadrants.lang.matrix import Matrix, MatrixType, VectorType
 from quadrants.lang.util import is_data_oriented, to_quadrants_type
-from quadrants.types import buffer_view_type, ndarray_type, primitive_types
+from quadrants.types import ndarray_type, primitive_types
 from quadrants.types.annotations import RuntimeTyped
 
 if TYPE_CHECKING:
@@ -71,7 +70,6 @@ _field_names_and_finality_by_dataclass_type: dict[int, tuple[type, tuple[tuple[s
 # Matrix/vector type descriptions, keyed by rows, columns, dimensionality, and scalar dtype.
 _matrix_types: dict[tuple[int, int, int, DataTypeCxx], MatrixType] = {}
 # Shared buffer-view type description; contains no instance data.
-_buffer_annotation = buffer_view_type.BufferViewType()
 # Shared array type description; actual dtype and rank are checked during specialization.
 _array_annotation = ndarray_type.NdarrayType()
 
@@ -145,9 +143,6 @@ def infer_member_type(
     torch = sys.modules.get("torch")
     if torch is not None and isinstance(py_obj, torch.Tensor):
         return _array_annotation
-
-    if isinstance(py_obj, BufferView):
-        return _buffer_annotation
 
     # FIXME: Dataclass scalar members are frozen. Compile their values into the kernel instead of passing them as runtime
     # kernel parameters.
