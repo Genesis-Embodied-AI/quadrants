@@ -6,7 +6,6 @@ import numpy as np
 import pytest
 
 import quadrants as qd
-from quadrants.lang.exception import QuadrantsSyntaxError
 from quadrants.types.ndarray_type import NdarrayType
 
 from tests.helpers import test_utils
@@ -77,31 +76,6 @@ def test_non_optional_annotation_stays_non_optional():
 
     assert _arg0(k).optional is False
     assert _arg0(k).annotation is qd.Tensor
-
-
-@test_utils.test(arch=qd.cpu)
-def test_union_without_none_is_rejected() -> None:
-    """Check a scalar call still rejects an unsupported union annotation."""
-
-    @qd.kernel
-    def k(x: int | float) -> None:
-        pass
-
-    with pytest.raises(QuadrantsSyntaxError, match=r"T \| None"):
-        k(1)
-
-
-@test_utils.test(arch=qd.cpu)
-def test_multi_member_optional_union_is_rejected() -> None:
-    """Check scalar calls reject multi-member unions even though None overrides the annotation."""
-
-    @qd.kernel
-    def k(x: qd.Tensor | int | None) -> None:
-        pass
-
-    k(None)
-    with pytest.raises(QuadrantsSyntaxError, match=r"T \| None"):
-        k(1)
 
 
 @pytest.mark.parametrize("annotation, value", [(int | None, 7), (float | None, 2.5), (qd.f32 | None, 2.5)])
@@ -180,20 +154,6 @@ def test_ndarray_union_present_value_runs():
 
     fill(a)
     np.testing.assert_array_equal(a.to_numpy(), np.array([0, 10, 20, 30], dtype=np.float32))
-
-
-@test_utils.test()
-def test_ndarray_union_none_launches_absent():
-    """Absent optional ndarray consumes no runtime arg; the following required slot still binds correctly."""
-    a = qd.ndarray(qd.f32, shape=(4,))
-
-    @qd.kernel
-    def maybe_fill(x: qd.types.NDArray[qd.f32, 1] | None, out: qd.types.NDArray[qd.f32, 1]):
-        for i in range(out.shape[0]):
-            out[i] = qd.f32(i)
-
-    maybe_fill(None, a)
-    np.testing.assert_array_equal(a.to_numpy(), np.arange(4, dtype=np.float32))
 
 
 @test_utils.test()

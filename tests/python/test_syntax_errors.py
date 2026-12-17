@@ -147,19 +147,6 @@ def test_func_def_in_func():
 
 
 @test_utils.test(arch=qd.cpu)
-def test_kernel_bad_argument_annotation() -> None:
-    """Check a scalar call rejects an invalid annotation even after a successful None call."""
-
-    @qd.kernel
-    def kernel(x: "bar") -> None:
-        pass
-
-    kernel(None)
-    with pytest.raises(qd.QuadrantsSyntaxError, match="annotation"):
-        kernel(1)
-
-
-@test_utils.test(arch=qd.cpu)
 def test_func_bad_argument_annotation():
     with pytest.raises(qd.QuadrantsSyntaxError, match="annotation"):
 

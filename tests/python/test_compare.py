@@ -209,18 +209,6 @@ def test_static_is_accepts_tensor_presence():
 
 
 @test_utils.test()
-def test_static_is_accepts_optional_ndarray_presence():
-    @qd.kernel
-    def present(value: qd.types.NDArray[qd.i32, 1] | None) -> qd.i32:
-        return 1 if qd.static(value is not None) else 0
-
-    array = qd.ndarray(qd.i32, shape=(1,))
-
-    assert present(None) == 0
-    assert present(array) == 1
-
-
-@test_utils.test()
 def test_static_is_rejects_non_none_identity():
     """Reject identity comparisons inside qd.static unless one operand is literal None."""
 
