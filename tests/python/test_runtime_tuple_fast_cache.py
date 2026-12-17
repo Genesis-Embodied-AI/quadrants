@@ -164,3 +164,55 @@ def test_tuple_array_index(tmp_path: Path) -> None:
             check_tuple_array_index_child,
             TupleArrayIndexArgs(cache_path=str(tmp_path), value=value, expect_hit=expect_hit),
         )
+
+
+def check_distinct_handler_paths_child(args: TupleArrayIndexArgs) -> None:
+    qd.init(arch=qd.cpu, offline_cache=True, offline_cache_file_path=args.cache_path, src_keyed_cache=True)
+
+    @qd.data_oriented
+    class First:
+        def __init__(self) -> None:
+            self.first = args.value
+
+        @qd.func
+        def read(self) -> qd.i32:
+            return self.first
+
+    @qd.data_oriented
+    class Second:
+        def __init__(self) -> None:
+            self.second = 3
+
+        @qd.func
+        def read(self) -> qd.i32:
+            return self.second
+
+    @qd.func
+    def dispatch(handler: qd.Template) -> qd.i32:
+        return handler.read()
+
+    @qd.kernel(fastcache=True)
+    def run(first: qd.Template, second: qd.Template) -> qd.i32:
+        return dispatch(first) + dispatch(second)
+
+    first, second = First(), Second()
+    assert run(first, second) == args.value + 3
+    observations = run._primal.src_keyed_cache_observations
+    assert observations.cache_loaded == args.expect_hit, observations
+    assert observations.cache_loaded or observations.cache_stored, observations
+    for handler, member in ((first, "first"), (second, "second")):
+        with pytest.raises(qd.QuadrantsFrozenAttributeError):
+            setattr(handler, member, 9)
+    first.second = 8
+    second.first = 8
+    qd.reset()
+
+
+@test_utils.test(arch=qd.cpu)
+def test_distinct_handler_paths_disk_cache(tmp_path: Path) -> None:
+    """Check shared function calls with different handler attributes reload and restore only existing guards."""
+    for expect_hit in (False, True):
+        run_in_fresh_process(
+            check_distinct_handler_paths_child,
+            TupleArrayIndexArgs(cache_path=str(tmp_path), value=2, expect_hit=expect_hit),
+        )
