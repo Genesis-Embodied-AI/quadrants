@@ -5,7 +5,7 @@ from typing import Any
 
 
 @dataclass(slots=True)
-class ArgumentBinding:
+class ArgumentLaunchPlan:
     """Describe a runtime leaf or a container whose children supply native arguments.
 
     These records belong to one compiled specialization, not to a shared schema or a Python argument instance.
@@ -14,15 +14,15 @@ class ArgumentBinding:
 
     annotation: Any = None
     slot: int | None = None
-    members: list[tuple[str, "ArgumentBinding"]] = field(default_factory=list)
+    members: list[tuple[str, "ArgumentLaunchPlan"]] = field(default_factory=list)
 
-    def get_member(self, name: str) -> "ArgumentBinding":
+    def get_member(self, name: str) -> "ArgumentLaunchPlan":
         """Get or create a member record during compilation, sharing its parent with other members."""
         for member_name, binding in self.members:
             if member_name == name:
                 return binding
 
-        binding = ArgumentBinding()
+        binding = ArgumentLaunchPlan()
         self.members.append((name, binding))
         return binding
 
@@ -32,11 +32,11 @@ class ArgumentBinding:
         return self.slot is not None or bool(self.members)
 
 
-KernelLaunchPlan = tuple[tuple[int, ArgumentBinding], ...]
+KernelLaunchPlan = tuple[tuple[int, ArgumentLaunchPlan], ...]
 
 
 def create_kernel_launch_plan(
-    argument_bindings: list[ArgumentBinding],
+    argument_bindings: list[ArgumentLaunchPlan],
 ) -> KernelLaunchPlan:
     """Keep runtime roots with their Python argument indices after native parameter declaration is complete."""
     return tuple((index, binding) for index, binding in enumerate(argument_bindings) if binding.prune_unused_members())

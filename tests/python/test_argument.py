@@ -339,7 +339,7 @@ def test_argument_values_follow_recorded_slots(reorder: str, monkeypatch: pytest
     from typing import Any
 
     kernel_module = importlib.import_module("quadrants.lang.kernel")
-    from quadrants.lang._kernel_launch_plan import ArgumentBinding, KernelLaunchPlan
+    from quadrants.lang._kernel_launch_plan import ArgumentLaunchPlan, KernelLaunchPlan
     from quadrants.lang.ast.ast_transformer_utils import FuncCompilePassContext
     from quadrants.lang.ast.ast_transformers import function_def_transformer
 
@@ -352,7 +352,7 @@ def test_argument_values_follow_recorded_slots(reorder: str, monkeypatch: pytest
             argument_name: str,
             argument_type: Any,
             this_arg_mem_spec_sig: tuple[Any, ...] | None,
-            binding: ArgumentBinding,
+            binding: ArgumentLaunchPlan,
             arg_value: Any = None,
         ) -> None:
             pending.append(
@@ -374,12 +374,12 @@ def test_argument_values_follow_recorded_slots(reorder: str, monkeypatch: pytest
     else:
         create_plan = kernel_module.create_kernel_launch_plan
 
-        def reverse_members(binding: ArgumentBinding) -> None:
+        def reverse_members(binding: ArgumentLaunchPlan) -> None:
             binding.members.reverse()
             for _, member in binding.members:
                 reverse_members(member)
 
-        def create_reversed_plan(bindings: list[ArgumentBinding]) -> KernelLaunchPlan:
+        def create_reversed_plan(bindings: list[ArgumentLaunchPlan]) -> KernelLaunchPlan:
             plan = create_plan(bindings)
             for _, binding in plan:
                 reverse_members(binding)

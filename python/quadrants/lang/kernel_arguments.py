@@ -8,7 +8,7 @@ from quadrants._lib.core.quadrants_python import (
     DataTypeCxx,
 )
 from quadrants.lang import impl, ops
-from quadrants.lang._kernel_launch_plan import ArgumentBinding
+from quadrants.lang._kernel_launch_plan import ArgumentLaunchPlan
 from quadrants.lang.any_array import AnyArray
 from quadrants.lang.exception import QuadrantsSyntaxError
 from quadrants.lang.expr import Expr
@@ -72,7 +72,7 @@ class SparseMatrixProxy:
         return SparseMatrixEntry(self.ptr, i, j, self.dtype)
 
 
-def decl_scalar_arg(dtype: Any, name: str, binding: ArgumentBinding | None = None) -> Expr:
+def decl_scalar_arg(dtype: Any, name: str, binding: ArgumentLaunchPlan | None = None) -> Expr:
     is_ref = False
     if isinstance(dtype, RefType):
         is_ref = True
@@ -112,7 +112,7 @@ def get_type_for_kernel_args(dtype, name):
     return dtype
 
 
-def decl_matrix_arg(matrixtype: MatrixType, name: str, binding: ArgumentBinding | None = None) -> Expr | Matrix:
+def decl_matrix_arg(matrixtype: MatrixType, name: str, binding: ArgumentLaunchPlan | None = None) -> Expr | Matrix:
     arg_type = get_type_for_kernel_args(matrixtype, name)
     arg_id = impl.get_runtime().compiling_callable.insert_scalar_param(arg_type, name)
     if binding is not None:
@@ -123,7 +123,7 @@ def decl_matrix_arg(matrixtype: MatrixType, name: str, binding: ArgumentBinding 
     return matrixtype.from_quadrants_object(arg_load)
 
 
-def decl_struct_arg(structtype: StructType, name: str, binding: ArgumentBinding | None = None) -> Struct:
+def decl_struct_arg(structtype: StructType, name: str, binding: ArgumentLaunchPlan | None = None) -> Struct:
     arg_type = get_type_for_kernel_args(structtype, name)
     arg_id = impl.get_runtime().compiling_callable.insert_scalar_param(arg_type, name)
     if binding is not None:
@@ -134,7 +134,7 @@ def decl_struct_arg(structtype: StructType, name: str, binding: ArgumentBinding 
     return structtype.from_quadrants_object(arg_load)
 
 
-def decl_sparse_matrix(dtype: Any, name: str, binding: ArgumentBinding | None = None) -> SparseMatrixProxy:
+def decl_sparse_matrix(dtype: Any, name: str, binding: ArgumentLaunchPlan | None = None) -> SparseMatrixProxy:
     value_type = cook_dtype(dtype)
     ptr_type = cook_dtype(u64)
     # Treat the sparse matrix argument as a scalar since we only need to pass in the base pointer
@@ -155,7 +155,7 @@ def decl_ndarray_arg(
     needs_grad: bool,
     boundary: BoundaryMode,
     layout=None,
-    binding: ArgumentBinding | None = None,
+    binding: ArgumentLaunchPlan | None = None,
 ) -> AnyArray:
     arg_id = impl.get_runtime().compiling_callable.insert_ndarray_param(element_type, ndim, name, needs_grad)
     if binding is not None:

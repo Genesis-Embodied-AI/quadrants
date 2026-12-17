@@ -26,7 +26,7 @@ from quadrants.lang import ops as qd_ops
 from quadrants.lang._final.final_dataclass_fields import (
     is_final_annotation,
 )
-from quadrants.lang._kernel_launch_plan import ArgumentBinding
+from quadrants.lang._kernel_launch_plan import ArgumentLaunchPlan
 from quadrants.lang._kernel_specialization_mapper_hotpath import (
     _build_arg_mem_spec_sig,
 )
@@ -65,7 +65,7 @@ def _decl_and_create_variable(
     # FIXME: Narrow this type to explicit signature variants.
     this_arg_mem_spec_sig: tuple[Any, ...] | None,
     prefix_name: str,
-    binding: ArgumentBinding,
+    binding: ArgumentLaunchPlan,
     py_value: Any = None,
 ) -> tuple[bool, Any]:
     """Return (needs_declaration_call, value).
@@ -144,12 +144,12 @@ def bind_kernel_arg(
     argument_name: str,
     argument_type: Any,
     this_arg_mem_spec_sig: tuple[Any, ...] | None,
-    binding: ArgumentBinding,
+    binding: ArgumentLaunchPlan,
     arg_value: Any = None,
 ) -> None:
     """Bind a direct kernel argument, delegating dataclasses to the shared member binder."""
     if is_runtime_dataclass_schema(argument_type):
-        bind_dataclass(ctx, (argument_name,), argument_type, this_arg_mem_spec_sig, binding, arg_value)
+        declare_dataclass_arguments(ctx, (argument_name,), argument_type, this_arg_mem_spec_sig, binding, arg_value)
         return
 
     needs_declaration_call, obj = _decl_and_create_variable(
@@ -168,15 +168,15 @@ def bind_kernel_arg(
     ctx.create_variable(argument_name, obj)
 
 
-def bind_dataclass(
+def declare_dataclass_arguments(
     ctx: FuncCompilePassContext,
     parent_argument_path: ArgumentPath,
     argument_type: Any,
     this_arg_mem_spec_sig: tuple[Any, ...] | None,
-    binding: ArgumentBinding,
+    binding: ArgumentLaunchPlan,
     arg_value: Any = None,
 ) -> None:
-    """Bind a dataclass and its nested members to compiler values."""
+    """Declare native arguments for a dataclass tree and record their launch slots during compilation."""
     binding.annotation = argument_type
     pruning = ctx.kernel_compile_context.pruning
     func_id = ctx.func.func_id
@@ -210,7 +210,7 @@ def bind_dataclass(
             # Keep the Python value so qd.static(config.field) can evaluate it at compile time.
             value = child
         elif is_runtime_dataclass_schema(field.type):
-            bind_dataclass(
+            declare_dataclass_arguments(
                 ctx,
                 argument_path,
                 field.type,
@@ -270,8 +270,8 @@ def declare_args_for_ndarrays_in_containers(ctx: FuncCompilePassContext) -> None
     # `seen` is required, not defensive: Genesis object graphs have cross-references (solver <-> scene <-> sim).
     # Sharing it across the whole arg is safe because the ndarray set rooted at a node does not depend on the path taken
     # to reach it.
-    def _walk_obj(obj: Any, arg_idx: int, path: tuple[str, ...], seen: set[int], binding: ArgumentBinding) -> None:
-        # Already handled by bind_dataclass.
+    def _walk_obj(obj: Any, arg_idx: int, path: tuple[str, ...], seen: set[int], binding: ArgumentLaunchPlan) -> None:
+        # Already handled by declare_dataclass_arguments.
         if id(obj) in ctx.kernel_compile_context.current_pass.bound_dataclass_ids:
             return
 
@@ -302,7 +302,7 @@ def declare_args_for_ndarrays_in_containers(ctx: FuncCompilePassContext) -> None
                     _walk_obj(attr_val, arg_idx, (*path, attr_name), seen, binding.get_member(attr_name))
 
     def _register_ndarray(
-        nd: _ndarray.Ndarray, arg_idx: int, attr_chain: tuple[str, ...], binding: ArgumentBinding
+        nd: _ndarray.Ndarray, arg_idx: int, attr_chain: tuple[str, ...], binding: ArgumentLaunchPlan
     ) -> None:
         key = id(nd)
         if key in cache:

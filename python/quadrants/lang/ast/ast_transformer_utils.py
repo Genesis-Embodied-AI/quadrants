@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING, Any, List, NamedTuple
 from quadrants._lib import core as _qd_core
 from quadrants._lib.core.quadrants_python import ASTBuilder
 from quadrants.lang import impl
-from quadrants.lang._kernel_launch_plan import ArgumentBinding
+from quadrants.lang._kernel_launch_plan import ArgumentLaunchPlan
 from quadrants.lang._name_utils import ArgumentPath
 from quadrants.lang._ndrange import ndrange
 from quadrants.lang._runtime_typing.types import (
@@ -215,7 +215,7 @@ class KernelCompilePassContext:
         self.pass_idx: int = pass_idx
         self.ndarray_to_any_array: dict[int, Any] = {}
         self.ndarray_argument_paths: set[ArgumentPath] = set()
-        self.argument_bindings: list[ArgumentBinding] = []
+        self.argument_bindings: list[ArgumentLaunchPlan] = []
         # (parent ID, attribute name) pairs for outermost dataclasses stored on data-oriented instances.
         # Used to reject dataclass accesses through undiscovered attributes, such as properties.
         self.discovered_outer_dataclass_parent_id_attribute_name_pair_set: set[tuple[int, str]] = set()

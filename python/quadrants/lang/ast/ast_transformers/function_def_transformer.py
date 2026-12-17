@@ -7,7 +7,7 @@ from quadrants.lang import (
     impl,
     kernel_arguments,
 )
-from quadrants.lang._kernel_launch_plan import ArgumentBinding
+from quadrants.lang._kernel_launch_plan import ArgumentLaunchPlan
 from quadrants.lang._name_utils import (
     create_argument_path_from_parts,
 )
@@ -16,10 +16,10 @@ from quadrants.lang.ast.ast_transformer_utils import (
 )
 from quadrants.lang.ast.ast_transformers import graph_api
 from quadrants.lang.ast.ast_transformers.argument_binder import (
-    bind_dataclass,
     bind_func_arg,
     bind_kernel_arg,
     declare_args_for_ndarrays_in_containers,
+    declare_dataclass_arguments,
 )
 from quadrants.lang.ast.ast_transformers.checkpoint_transformer import (
     CheckpointTransformer,
@@ -50,7 +50,7 @@ class FunctionDefTransformer:
         compiling_callable.finalize_rets()
 
         pass_ctx = ctx.kernel_compile_context.current_pass
-        pass_ctx.argument_bindings = [ArgumentBinding(meta.annotation) for meta in runtime_arg_metas]
+        pass_ctx.argument_bindings = [ArgumentLaunchPlan(meta.annotation) for meta in runtime_arg_metas]
         for i in range(len(args.args)):
             runtime_arg_meta = runtime_arg_metas[i]
             bind_kernel_arg(
@@ -82,7 +82,7 @@ class FunctionDefTransformer:
             binding = pass_ctx.argument_bindings[arg_idx]
             for member_name in path:
                 binding = binding.get_member(member_name)
-            bind_dataclass(ctx, argument_path, schema, None, binding, dataclass_instance)
+            declare_dataclass_arguments(ctx, argument_path, schema, None, binding, dataclass_instance)
         declare_args_for_ndarrays_in_containers(ctx)
         compiling_callable.finalize_params()
         # remove original args
