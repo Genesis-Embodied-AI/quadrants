@@ -1058,35 +1058,35 @@ class ASTTransformer(Builder):
                         f'Operator "{name}" inside `qd.static` requires comparison against literal `None`.'
                     )
 
-                template_arg_names = {
-                    ctx.func._declared_arg_metas[index].name for index in ctx.runtime_template_slot_locations
-                }
                 is_dataclass_member = isinstance(template_node, ast.Attribute) and is_dataclass_instance(
                     template_node.value.ptr
                 )
                 if is_dataclass_member:
                     assert id(template_node.value.ptr) in ctx.kernel_compile_context.current_pass.runtime_schema_by_id
 
-                if not is_dataclass_member and (
-                    not ctx.is_kernel
-                    or not isinstance(template_node, ast.Name)
-                    or template_node.id.startswith("__qd_")
-                    or any(template_node.id in scope for scope in ctx.local_scopes[1:])
-                    or template_node.id not in template_arg_names
-                    or template_node.id not in ctx.template_vars
-                ):
+                is_kernel_argument = (
+                    ctx.is_kernel
+                    and isinstance(template_node, ast.Name)
+                    and not template_node.id.startswith("__qd_")
+                    and template_node.id in {meta.name for meta in ctx.runtime_arg_metas}
+                    and not any(template_node.id in scope for scope in ctx.local_scopes[1:])
+                )
+                if not is_dataclass_member and not is_kernel_argument:
                     raise QuadrantsSyntaxError(
                         f'Operator "{name}" inside `qd.static` requires a dataclass member or a direct kernel argument '
-                        "compared against `None`. Direct arguments must be annotated `qd.Tensor | None`, "
-                        "`qd.types.Template | None`, or `qd.types.NDArray[...] | None`."
+                        "compared against `None`."
                     )
-                if is_dataclass_member:
-                    # The results in l and r are already ready to compare.
-                    pass
-                elif template_side == "left":
-                    l = ctx.template_vars[template_node.id]
-                else:
-                    r = ctx.template_vars[template_node.id]
+
+                if is_kernel_argument:
+                    # Presence belongs to the arriving argument, not its annotation or compiled proxy.
+                    argument_index = next(
+                        index for index, meta in enumerate(ctx.runtime_arg_metas) if meta.name == template_node.id
+                    )
+                    assert ctx.py_args is not None
+                    if template_side == "left":
+                        l = ctx.py_args[argument_index]
+                    else:
+                        r = ctx.py_args[argument_index]
             val = qd_ops.logical_and(val, op(l, r))
         if not isinstance(val, (bool, np.bool_)):
             val = qd_ops.cast(val, primitive_types.u1)

@@ -26,7 +26,7 @@ Because `use_fast_path` is a templated parameter, it is known at compile time. T
 
 Without `qd.static`, the condition would be evaluated at runtime for every thread, which is slower. In addition, the kernel will contain the code for both branches, which will increase register pressure, and likely reduce occupancy.
 
-`is None` and `is not None` are supported inside `qd.static()` for direct `qd.Template` and `qd.Tensor` kernel arguments, and for optional [`qd.types.NDArray`](tensor_types.md) arguments declared `qd.types.NDArray[...] | None`. Passing `None` specializes away any branch guarded with `if qd.static(some_nullable_param is not None):`. Other identity comparisons and runtime operands remain unsupported.
+`is None` and `is not None` are supported inside `qd.static()` for direct kernel arguments and dataclass members. Presence is determined from the arriving value, not its annotation. Passing `None` skips compilation of a branch guarded by `if qd.static(value is not None):`. Other identity comparisons remain unsupported.
 
 ## Loop unrolling
 
@@ -75,3 +75,29 @@ def compute(val: float) -> None:
 ```
 
 This will raise a `QuadrantsCompilationError` with a message indicating that the argument must be a compile-time constant.
+
+## Absent kernel arguments
+
+Any kernel parameter can receive `None`. It represents an absent value at compile time and consumes no runtime argument slots. Use `qd.static()` to guard operations that require a present value.
+
+Dataclass arguments and `None` do not require a parameter annotation. When present, a dataclass is typed from its member values. Other present arguments still require a supported annotation; for example, use `value: qd.f32` for a parameter that receives a float or `None`. No `| None` annotation is needed.
+
+```python
+from dataclasses import dataclass
+
+@dataclass(frozen=True)
+class State:
+    value: float
+
+@qd.kernel
+def read(state) -> qd.f32:
+    result = 0.0
+    if qd.static(state is not None):
+        result = state.value
+    return result
+
+assert read(None) == 0.0
+assert read(State(3.0)) == 3.0
+```
+
+Missing or unsupported kernel-parameter annotations are checked when a value needing that annotation arrives. Return annotations are still checked when the kernel is defined. Pass every argument explicitly; kernel parameters do not support defaults.
