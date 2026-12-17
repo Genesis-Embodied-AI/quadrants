@@ -180,6 +180,7 @@ def prepare(directory, event, run_id, attempt):
             )
         manifest["wheel"] = validate_wheel(wheel_run, directory / "wheel")
         manifest["head_sha"] = wheel_run["head_sha"]
+        manifest["head_branch"] = wheel_run["head_branch"]
         if not manifest["bootstrap"]:
             # A synthetic merge wheel includes its first parent; a head-only wheel includes only the shared history.
             manifest["main_cutoff"] = (
@@ -194,6 +195,26 @@ def prepare(directory, event, run_id, attempt):
     manifest["attempt"] = attempt
     manifest["record_id"] = f"{run_id}-{attempt}"
     (directory / "manifest.json").write_text(json.dumps(manifest, sort_keys=True) + "\n")
+    # Older retry snapshots lack the branch; the triggering wheel run still identifies it.
+    branch = manifest.get("head_branch") or event.get("workflow_run", {}).get(
+        "head_branch", "main" if manifest["bootstrap"] else "unknown"
+    )
+    target = (
+        f"PR: [#{manifest['pr']}](https://github.com/{REPOSITORY}/pull/{manifest['pr']})"
+        if manifest["pr"] is not None
+        else "Target: main baseline (no PR)"
+    )
+    summary = (
+        "## Genesis benchmark target\n\n"
+        f"{target}\n\n"
+        f"Branch: `{branch}`\n\n"
+        f"Head commit: `{manifest['head_sha']}`\n\n"
+        f"Tested wheel commit: `{manifest['wheel']['commit']}`\n\n"
+    )
+    print(summary, flush=True)
+    if summary_path := os.environ.get("GITHUB_STEP_SUMMARY"):
+        with open(summary_path, "a") as stream:
+            stream.write(summary)
     outputs = dict(
         genesis_sha=manifest["genesis_sha"],
         wheel_run=manifest["wheel"]["run_id"],

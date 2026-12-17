@@ -47,6 +47,7 @@ jobs:
           python-version: '3.12'
       - run: pip install 'wandb<0.25'
       - id: prepare
+        name: Prepare benchmarks and show PR and revision
         env:
           GH_TOKEN: ${{ github.token }}
         run: python .github/scripts/genesis_benchmarks.py prepare

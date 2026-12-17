@@ -235,7 +235,7 @@ def test_prepare_retry_keeps_original_configuration(manifest, tmp_path):
     manifest = dict(
         manifest,
         genesis_sha="original",
-        wheel=dict(run_id=20, artifact_id=30),
+        wheel=dict(run_id=20, artifact_id=30, commit="tested"),
     )
     (tmp_path / "manifest.json").write_text(json.dumps(manifest))
     with (
@@ -298,6 +298,7 @@ def test_prepare_anchors_cutoff_to_tested_wheel_base(manifest, tmp_path, synthet
         run_attempt=run_attempt,
         event="pull_request",
         head_sha="head",
+        head_branch="feature-branch",
         conclusion="success",
         path=".github/workflows/manylinux_wheel.yml",
     )
