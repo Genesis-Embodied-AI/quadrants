@@ -62,6 +62,7 @@ def _decl_and_create_variable(
     ctx: FuncCompilePassContext,
     annotation: Any,
     name: str,
+    # FIXME: Narrow this type to explicit signature variants.
     this_arg_mem_spec_sig: tuple[Any, ...] | None,
     prefix_name: str,
     py_value: Any = None,
@@ -259,8 +260,8 @@ def declare_args_for_ndarrays_in_containers(ctx: FuncCompilePassContext) -> None
     cache = ctx.kernel_compile_context.current_pass.ndarray_to_any_array
     launch_info = ctx.kernel_compile_context.current_pass.argument_slots_and_paths_for_ndarrays_in_containers
     pruning = ctx.kernel_compile_context.pruning
-    used_ids = getattr(pruning, "used_struct_ndarray_ids", None)
-    prune = pruning.enforcing and used_ids is not None and getattr(pruning, "pass_0_ran", False)
+    used_ids = pruning.used_struct_ndarray_ids
+    prune = pruning.enforcing and pruning.pass_0_ran
     # A fastcache hit skips pass 0, so there are no ids to prune by - but the cached argument-path set describes the
     # same ndarrays, and must be used: registering every reachable ndarray instead would bind the kernel's arg slots
     # to different ndarrays than the compile that produced the artifact.
@@ -307,7 +308,7 @@ def declare_args_for_ndarrays_in_containers(ctx: FuncCompilePassContext) -> None
         key = id(nd)
         if key in cache:
             return
-        if prune and used_ids is not None and key not in used_ids:
+        if prune and key not in used_ids:
             return
         if kernel_used_argument_paths is not None:
             if arg_idx < 0 or arg_idx >= len(runtime_arg_metas):
