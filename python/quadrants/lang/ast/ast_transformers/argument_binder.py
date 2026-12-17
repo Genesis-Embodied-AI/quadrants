@@ -254,7 +254,11 @@ def bind_dataclass(
 
 
 def register_data_oriented_arg_paths(ctx: FuncCompilePassContext) -> None:
-    """Record data-oriented argument paths before local aliases are created while compiling the kernel body."""
+    """Record data-oriented argument paths before local aliases are created while compiling the kernel body.
+
+    These paths are needed to freeze data-oriented attributes used by kernels when loading from fastcache.
+    `qd.Tuple` and frozen dataclasses are already frozen, so they do not need this path registration.
+    """
     if ctx.data_oriented_arg_path_by_id is None:
         return
 
