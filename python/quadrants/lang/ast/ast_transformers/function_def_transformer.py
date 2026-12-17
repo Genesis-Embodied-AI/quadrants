@@ -15,7 +15,7 @@ from quadrants.lang.ast.ast_transformer_utils import (
     FuncCompilePassContext,
 )
 from quadrants.lang.ast.ast_transformers import graph_api
-from quadrants.lang.ast.ast_transformers.argument_binder import (
+from quadrants.lang.ast.ast_transformers.argument_declarations import (
     bind_func_arg,
     bind_kernel_arg,
     declare_args_for_ndarrays_in_containers,
