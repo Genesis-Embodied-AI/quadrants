@@ -47,6 +47,7 @@ from quadrants.lang._final.final_dataclass_fields import (
     final_field_names,
 )
 from quadrants.lang._ndarray import Ndarray
+from quadrants.lang._runtime_typing.none_schema import NONE_SCHEMA
 from quadrants.lang._runtime_typing.types import (
     DeferredMemberType,
     FinalValueMemorySpecializationSignatureCache,
@@ -124,6 +125,9 @@ def _build_arg_mem_spec_sig(
         _tensor_wrapper._any_tensor_constructed and type(arg) in _TENSOR_WRAPPER_TYPES
     ):  # pyright: ignore[reportOptionalMemberAccess]
         arg = arg._unwrap()
+    if annotation is NONE_SCHEMA:
+        return None
+
     annotation_type = type(annotation)
     if annotation_type is DeferredMemberType:
         return annotation

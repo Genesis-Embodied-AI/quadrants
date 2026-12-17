@@ -11,6 +11,7 @@ from quadrants.lang._runtime_typing.argument_types import (
 from quadrants.lang._runtime_typing.dataclass_in_data_oriented import (
     collect_dataclass_schemas_in_data_oriented_args,
 )
+from quadrants.lang._runtime_typing.none_schema import NONE_SCHEMA
 from quadrants.lang._runtime_typing.types import (
     FinalValueMemorySpecializationSignatureCache,
     is_runtime_dataclass_schema,
@@ -43,7 +44,8 @@ def update_kernel_dataclass_metadata(
     kernel._current_launch.runtime_template_slot_locations = [
         i
         for i, arg_meta in enumerate(kernel._current_launch.runtime_arg_metas)
-        if (py_objs[i] is None or i in kernel._declared_template_slot_locations)
+        if i in kernel._declared_template_slot_locations
+        and arg_meta.annotation is not NONE_SCHEMA
         and not is_runtime_dataclass_schema(arg_meta.annotation)
     ]
     return final_value_mem_spec_sig_by_value_id

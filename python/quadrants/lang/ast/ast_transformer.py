@@ -23,6 +23,7 @@ from quadrants.lang._ndrange import _Ndrange
 from quadrants.lang._runtime_typing.dataclass_in_data_oriented import (
     reject_dataclass_member_if_not_discovered,
 )
+from quadrants.lang._runtime_typing.none_schema import NONE_SCHEMA
 from quadrants.lang._runtime_typing.types import DeferredMemberType
 from quadrants.lang._unpacked import _UnpackedVectorRef
 from quadrants.lang.ast.ast_transformer_utils import (
@@ -1049,10 +1050,8 @@ class ASTTransformer(Builder):
                 l_node, r_node = operand_nodes[i : i + 2]
                 if isinstance(r_node, ast.Constant) and r_node.value is None:
                     value_node = l_node
-                    value_side = "left"
                 elif isinstance(l_node, ast.Constant) and l_node.value is None:
                     value_node = r_node
-                    value_side = "right"
                 else:
                     raise QuadrantsSyntaxError(
                         f'Operator "{name}" inside `qd.static` requires comparison against literal `None`.'
@@ -1078,17 +1077,12 @@ class ASTTransformer(Builder):
                     )
 
                 if is_kernel_argument:
-                    # The syntax-tree node contains the parameter's name, not its index.
-                    # Find the parameter's position so we can compare the original Python argument with None.
-                    # runtime_arg_metas and py_args use the same parameter order.
-                    argument_index = next(
-                        index for index, meta in enumerate(ctx.runtime_arg_metas) if meta.name == value_node.id
-                    )
-                    assert ctx.py_args is not None
-                    if value_side == "left":
-                        l = ctx.py_args[argument_index]
-                    else:
-                        r = ctx.py_args[argument_index]
+                    # The syntax-tree node gives a name; the matching runtime metadata records whether it is absent.
+                    arg_meta = next(meta for meta in ctx.runtime_arg_metas if meta.name == value_node.id)
+                    is_absent = arg_meta.annotation is NONE_SCHEMA
+                    val = qd_ops.logical_and(val, is_absent if isinstance(node_op, ast.Is) else not is_absent)
+                    continue
+
             val = qd_ops.logical_and(val, op(l, r))
         if not isinstance(val, (bool, np.bool_)):
             val = qd_ops.cast(val, primitive_types.u1)

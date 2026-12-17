@@ -36,6 +36,7 @@ from quadrants.lang._name_utils import (
     format_argument_path,
 )
 from quadrants.lang._optional_annotation import OPTIONAL_ABSENT
+from quadrants.lang._runtime_typing.none_schema import NONE_SCHEMA
 from quadrants.lang._runtime_typing.types import (
     DeferredMemberError,
     DeferredMemberType,
@@ -74,8 +75,8 @@ def _decl_and_create_variable(
     full_name = prefix_name + "_" + name
     if not isinstance(annotation, primitive_types.RefType):
         ctx.kernel_args.append(name)
-    # Bind an absent optional ndarray directly to None so qd.static(x is not None) evaluates to False.
-    if this_arg_mem_spec_sig is OPTIONAL_ABSENT:
+    # Bind absent arguments directly to None without declaring a runtime argument.
+    if annotation is NONE_SCHEMA or this_arg_mem_spec_sig is OPTIONAL_ABSENT:
         return False, None
     # qd.Tensor value-dispatch. The first slot of this_arg_mem_spec_sig is a string marker placed by
     # _kernel_specialization_mapper_hotpath. The annotation is the wrapper class itself (`qd.Tensor`).

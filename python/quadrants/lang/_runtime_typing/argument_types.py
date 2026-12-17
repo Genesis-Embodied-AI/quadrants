@@ -4,9 +4,9 @@ from typing import Any, cast
 
 from quadrants.lang.exception import QuadrantsRuntimeTypeError
 from quadrants.lang.kernel_arguments import ArgMetadata
-from quadrants.types.annotations import template
 
 from .dataclass_schemas import cached_infer_dataclass_schema, is_dataclass_annotation
+from .none_schema import NONE_SCHEMA
 from .types import DataclassInstance, FinalValueMemorySpecializationSignatureCache
 
 
@@ -19,7 +19,7 @@ def infer_kernel_runtime_arg_metas(
     resolved_arg_metas = []
     for arg_meta, py_obj in zip(arg_metas, py_objs):
         if py_obj is None:
-            arg_meta = ArgMetadata(template(), arg_meta.name, arg_meta.default)
+            arg_meta = ArgMetadata(NONE_SCHEMA, arg_meta.name, arg_meta.default)
         elif hasattr(type(py_obj), "__dataclass_fields__"):
             arg_meta = ArgMetadata(
                 cached_infer_dataclass_schema(
