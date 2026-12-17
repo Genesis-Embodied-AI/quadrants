@@ -87,7 +87,7 @@ def freeze_data_oriented_attributes_from_used_paths(
         if len(parts) < 2 or parts[0] not in py_args_by_name:
             continue
         assert isinstance(parts[0], str)
-        parent = py_args_by_name[parts[0]]
+        parent: Any = py_args_by_name[parts[0]]
         for name in parts[1:]:
             if isinstance(name, int):
                 parent = parent[name]
