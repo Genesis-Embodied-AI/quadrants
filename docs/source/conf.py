@@ -43,6 +43,8 @@ myst_enable_extensions = ["colon_fence", "dollarmath", "amsmath"]
 # https://github.com/executablebooks/MyST-Parser/issues/519#issuecomment-1037239655
 myst_heading_anchors = 4
 
+default_role = "code"
+
 templates_path = ["_templates"]
 # exclude_patterns = ["user_guide/reference/_autosummary/*"]
 
@@ -83,13 +85,13 @@ _QD_MODULE_PREFIXES = (
 # Defaults that a default-constructed CompileConfig() reports incorrectly for an end user: machine-derived values, or
 # values the Python frontend overrides. A value of None means "do not emit an auto default" (it is covered in prose).
 _CONFIG_DEFAULT_OVERRIDES = {
-    "offline_cache": "``True``",  # frontend sets this; the C++ default is False
+    "offline_cache": "`True`",  # frontend sets this; the C++ default is False
     "arch": None,  # machine-derived; documented in the description
     "cpu_max_num_threads": "the number of available CPU cores",
     # machine-derived (built from XDG_CACHE_HOME/HOME, and differs on Windows); avoid leaking the doc builder's path
-    "offline_cache_file_path": "the per-user Quadrants cache directory (``~/.cache/quadrants/qdcache`` on Linux)",
-    "default_fp": "``qd.f32``",
-    "default_ip": "``qd.i32``",
+    "offline_cache_file_path": "the per-user Quadrants cache directory (`~/.cache/quadrants/qdcache` on Linux)",
+    "default_fp": "`qd.f32`",
+    "default_ip": "`qd.i32`",
 }
 
 
@@ -117,7 +119,7 @@ def _config_default_text(attr):
     # Only emit literal defaults for plain scalar types; enums/dtypes are covered either by an override above or by
     # their description.
     if type(value) in (bool, int, float, str):
-        return f"``{value!r}``"
+        return f"`{value!r}`"
     return None
 
 

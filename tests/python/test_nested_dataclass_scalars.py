@@ -15,7 +15,7 @@ from tests.helpers import test_utils
 def test_nested_scalar_aliases(monkeypatch: pytest.MonkeyPatch) -> None:
     """Shared and separate containers use compatible kernels; warmed calls reuse the alias key."""
 
-    @dataclass
+    @dataclass(frozen=True)
     class State:
         value: int
 
@@ -33,16 +33,15 @@ def test_nested_scalar_aliases(monkeypatch: pytest.MonkeyPatch) -> None:
     for shared in (False, True, False, True):
         data_oriented_obj = DataOriented(shared)
         assert read(data_oriented_obj) == (6 if shared else 3 + 7)
-        data_oriented_obj.second.value = 11
         count = len(read._primal._materialized_kernels)
-        assert read(data_oriented_obj) == (22 if shared else 3 + 11)
+        assert read(data_oriented_obj) == (6 if shared else 3 + 7)
         assert len(read._primal._materialized_kernels) == count
 
     def unexpected_walk(args: tuple[object, ...]) -> None:
         raise AssertionError("A warmed call must reuse its cached alias key")
 
     monkeypatch.setattr("quadrants.lang._container_aliases.get_container_alias_key", unexpected_walk)
-    assert read(data_oriented_obj) == 22
+    assert read(data_oriented_obj) == 6
 
 
 @pytest.mark.parametrize("in_data_oriented", [False, True])
@@ -52,7 +51,7 @@ def test_dataclass_preserves_i64(in_data_oriented: bool) -> None:
     argument.
     """
 
-    @dataclass
+    @dataclass(frozen=True)
     class State:
         value: qd.i64
 
@@ -114,7 +113,7 @@ def test_dataclass_scalar_static_constants(in_data_oriented: bool) -> None:
 def test_dataclass_runtime_scalar_rejects_static(in_data_oriented: bool) -> None:
     """A runtime dataclass scalar cannot control a static expression."""
 
-    @dataclass
+    @dataclass(frozen=True)
     class State:
         value: int
 
@@ -136,36 +135,6 @@ def test_dataclass_runtime_scalar_rejects_static(in_data_oriented: bool) -> None
         read(DataOriented(state) if in_data_oriented else state)
 
 
-@test_utils.test(arch=qd.cpu)
-def test_data_oriented_shared_child_keeps_runtime_primitive_opt_in() -> None:
-    """Data-oriented objects sharing a child must each respect their template_primitives setting."""
-
-    @qd.data_oriented
-    class Child:
-        def __init__(self) -> None:
-            self.value = 3
-
-    @qd.data_oriented
-    class DefaultDataOriented:
-        def __init__(self, child: Child) -> None:
-            self.child = child
-
-    @qd.data_oriented(template_primitives=False)
-    class RuntimeDataOriented:
-        def __init__(self, child: Child) -> None:
-            self.child = child
-
-    @qd.kernel
-    def read(default: qd.Template, runtime: qd.Template) -> qd.i32:
-        return runtime.child.value
-
-    child = Child()
-    default, runtime = DefaultDataOriented(child), RuntimeDataOriented(child)
-    assert read(default, runtime) == 3
-    child.value = 7
-    assert read(default, runtime) == 7
-
-
 @pytest.mark.parametrize("shared", [False, True])
 @test_utils.test(offline_cache=False, require=qd.extension.data64)
 def test_direct_dataclasses_and_dataclasses_in_data_oriented_share_binding(shared: bool) -> None:
@@ -173,17 +142,17 @@ def test_direct_dataclasses_and_dataclasses_in_data_oriented_share_binding(share
     inside a data-oriented argument.
     """
 
-    @dataclass
+    @dataclass(frozen=True)
     class Child:
         count: qd.i64
         array: qd.Tensor
 
-    @dataclass
+    @dataclass(frozen=True)
     class State:
         unused: int
         child: Child
 
-    @qd.data_oriented(template_primitives=False)
+    @qd.data_oriented
     class DataOriented:
         def __init__(self, state: State) -> None:
             self.state = state
@@ -203,20 +172,19 @@ def test_direct_dataclasses_and_dataclasses_in_data_oriented_share_binding(share
     array[0] = 5
     first = State(0, Child(np.int64(2**33), array))
     data_oriented_obj = DataOriented(State(1, first.child if shared else Child(np.int64(7), array)))
-    for count in (9, 11):
-        data_oriented_obj.state.child.count = np.int64(count)
-        assert read(first, data_oriented_obj, 13) == first.child.count + count + 20
-        data_oriented_obj.offset += 1
+    for _ in range(2):
+        assert (
+            read(first, data_oriented_obj, 13)
+            == first.child.count + data_oriented_obj.state.child.count + data_oriented_obj.offset + array[0] + 13
+        )
         array[0] -= 1
 
 
 @pytest.mark.parametrize("in_data_oriented", [False, True])
-@pytest.mark.parametrize("frozen,unsafe_hash", [(False, False), (True, False), (False, True)])
+@pytest.mark.parametrize("frozen,unsafe_hash", [(True, False), (False, True)])
 @test_utils.test(arch=qd.cpu)
 def test_dataclass_launch_cache(in_data_oriented: bool, frozen: bool, unsafe_hash: bool) -> None:
-    """Check that mutable dataclasses supply updated scalar values, while frozen or unsafe_hash dataclasses reuse
-    cached launch buffers.
-    """
+    """Check that frozen or unsafe_hash dataclasses reuse launch buffers while array element updates remain visible."""
 
     @dataclass(frozen=frozen, unsafe_hash=unsafe_hash)
     class State:
@@ -240,12 +208,28 @@ def test_dataclass_launch_cache(in_data_oriented: bool, frozen: bool, unsafe_has
     arg = DataOriented(state) if in_data_oriented else state
     state.array[0] = 2
     assert read(arg) == 5
-    immutable = frozen or unsafe_hash
-    assert bool(read._primal._launch_context_buffer_cache._launch_ctx_cache) is immutable
+    assert read._primal._launch_context_buffer_cache._launch_ctx_cache
     state.array[0] = 7
-    if not immutable:
-        state.count = 9
-    assert read(arg) == (10 if immutable else 16)
+    assert read(arg) == 10
+
+
+@test_utils.test(arch=qd.cpu)
+def test_frozen_dataclass_vector_updates_reach_kernel() -> None:
+    """Check that in-place vector updates remain visible in a frozen dataclass containing a Final field."""
+
+    @dataclass(frozen=True)
+    class State:
+        bias: Final[int]
+        vector: object
+
+    @qd.kernel
+    def read(state: State) -> qd.i32:
+        return state.bias + state.vector[0]
+
+    state = State(3, qd.Vector([1, 2], dt=qd.i32))
+    assert read(state) == 4
+    state.vector[0] = 9
+    assert read(state) == 12
 
 
 @pytest.mark.parametrize("route", ["closure", "module", "attribute", "index", "func", "class"])
@@ -255,7 +239,7 @@ def test_captured_dataclass_is_rejected(route: str, monkeypatch: pytest.MonkeyPa
     import sys
     from types import SimpleNamespace
 
-    @dataclass
+    @dataclass(frozen=True)
     class State:
         value: int = 3
 
@@ -293,11 +277,11 @@ def test_captured_dataclass_is_rejected(route: str, monkeypatch: pytest.MonkeyPa
 def test_func_accepts_unused_dataclass_argument(in_data_oriented: bool) -> None:
     """Check that a function accepts a dataclass argument whose members it does not use."""
 
-    @dataclass
+    @dataclass(frozen=True)
     class State:
         value: int
 
-    @dataclass
+    @dataclass(frozen=True)
     class Outer:
         used: State
         unused: State
@@ -329,7 +313,7 @@ def test_func_accepts_unused_dataclass_argument(in_data_oriented: bool) -> None:
 def test_dataclass_live_scalars_through_stored_and_nested_tuple_aliases(fastcache: bool) -> None:
     """Read live scalars through stored aliases and nested tuple aliases."""
 
-    @dataclass
+    @dataclass(frozen=True)
     class State:
         value: int
 
@@ -348,8 +332,6 @@ def test_dataclass_live_scalars_through_stored_and_nested_tuple_aliases(fastcach
     assert read(distinct) == 17
     shared = DataOriented(True)
     assert read(shared) == 9
-    shared.first.value = 5
-    assert read(shared) == 15
     fresh = DataOriented(True)
     assert read(fresh) == 9
 
@@ -358,7 +340,7 @@ def test_dataclass_live_scalars_through_stored_and_nested_tuple_aliases(fastcach
 def test_kernel_handles_shared_and_independent_dataclasses_across_arguments() -> None:
     """Switch between combinations sharing a dataclass and combinations with independent dataclasses."""
 
-    @dataclass
+    @dataclass(frozen=True)
     class State:
         value: int
 
@@ -376,6 +358,5 @@ def test_kernel_handles_shared_and_independent_dataclasses_across_arguments() ->
     independent = DataOriented(State(7))
     assert read(first, shared) == 6
     assert read(first, independent) == 10
-    first.state.value = 5
-    assert read(first, shared) == 10
-    assert read(first, independent) == 12
+    assert read(first, shared) == 6
+    assert read(first, independent) == 10

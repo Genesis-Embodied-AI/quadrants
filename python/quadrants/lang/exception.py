@@ -33,6 +33,12 @@ class QuadrantsTypeError(QuadrantsCompilationError, TypeError):
     pass
 
 
+class QuadrantsFrozenAttributeError(AttributeError):
+    """Raised when assigning to or deleting a data-oriented attribute frozen by kernel use."""
+
+    pass
+
+
 class QuadrantsRuntimeError(RuntimeError):
     """Thrown when the compiled program cannot be executed due to unspecified reasons."""
 
@@ -74,6 +80,7 @@ __all__ = [
     "QuadrantsTypeError",
     "QuadrantsCompilationError",
     "QuadrantsNameError",
+    "QuadrantsFrozenAttributeError",
     "QuadrantsRuntimeError",
     "QuadrantsRuntimeTypeError",
     "QuadrantsAssertionError",

@@ -43,8 +43,6 @@ _FINAL_MARKER = typing.cast("_SpecialForm", typing.Final)
 
 def validate_final_field_and_cache_mem_spec_sig(
     py_obj: object,
-    non_frozen_ancestor_path: str | None,
-    name: str,
     final_value_mem_spec_sig_by_value_id: "FinalValueMemorySpecializationSignatureCache | None" = None,
 ) -> "_SpecialForm | DeferredMemberType":
     """Validate a Final field and cache its value's specialization signature when a cache is supplied.
@@ -53,28 +51,13 @@ def validate_final_field_and_cache_mem_spec_sig(
 
     Args:
         py_obj: The actual Python object stored in the Final field, such as 7.
-        non_frozen_ancestor_path: Dotted path from a reassignable dataclass to the dataclass containing this field,
-            such as "State.config". None means no reassignable dataclass was found on the path.
-        name: The field's name as a string, such as "count", used in error messages.
-        final_value_mem_spec_sig_by_value_id: Optional cache shared within the current kernel call,
-            mapping id(py_obj) to (py_obj, specialization_signature). Stores computed specialization signatures for
-            reuse later in the call.
-            Only successfully validated objects are cached. Passing the cache lets validation and compiled-kernel
-            selection share these keys within one call. A fresh cache is needed for each call because objects can
-            change between calls.
+        final_value_mem_spec_sig_by_value_id: Cache mapping id(value) to (value, memory specialization signature).
+            Schema inference and kernel selection share successfully validated signatures within the current call.
     """
-    if non_frozen_ancestor_path is not None:
-        parent_name = non_frozen_ancestor_path.split(".", 1)[0]
-        return create_deferred_member_type_for_invalid_dataclass_member(
-            TypeError,
-            f"{parent_name} is not frozen but reaches the ``Final`` field {non_frozen_ancestor_path}.{name}. "
-            "No dataclass on the path to a used Final value may be reassignable.",
-            py_obj,
-        )
     try:
-        spec_sig = get_final_value_spec_sig(py_obj, spec_sig_target=MEM_SPEC_SIG)
+        mem_spec_sig = get_final_value_spec_sig(py_obj, spec_sig_target=MEM_SPEC_SIG)
         if final_value_mem_spec_sig_by_value_id is not None:
-            final_value_mem_spec_sig_by_value_id[id(py_obj)] = (py_obj, spec_sig)
+            final_value_mem_spec_sig_by_value_id[id(py_obj)] = (py_obj, mem_spec_sig)
     except TypeError as error:
         return create_deferred_member_type_for_invalid_dataclass_member(TypeError, str(error), py_obj)
     # A schema needs only the marker; the specialization signature and compiler retain the actual value and its type.
@@ -104,7 +87,7 @@ _first_direct_or_nested_final_field_path_by_dataclass_type: "dict[int, tuple[typ
 def _first_final_path(dc_type: type, visiting: "frozenset[int]") -> "tuple[str, ...] | None":
     """Validate nested dataclass declarations and return the first Final field path, if any."""
     entry = _first_direct_or_nested_final_field_path_by_dataclass_type.get(id(dc_type))
-    if entry is not None and entry[0] is dc_type:  # identity guard against a recycled ``id``
+    if entry is not None and entry[0] is dc_type:  # identity guard against a recycled `id`
         return entry[1]
     # IDs keep custom metaclass equality and hashing out of cycle detection.
     if id(dc_type) in visiting:
@@ -129,25 +112,25 @@ def _build_final_plan(dc_type: type) -> "frozenset[str]":
     for field in dataclasses.fields(dc_type):
         annotation = field.type
         if not dataclass_field_is_final(dc_type, field.name, annotation):
-            # A ``Final``-like form that is not ``typing.Final`` would also silently become a runtime arg.
+            # A `Final`-like form that is not `typing.Final` would also silently become a runtime arg.
             origin = typing.get_origin(annotation)
             if origin is not None and "Final" in _describe_annotation(origin):
                 raise TypeError(
-                    f"{dc_type.__name__}.{field.name}: annotation {annotation!r} looks like a ``Final`` special form "
-                    f"but is not ``typing.Final`` (got origin {origin!r}). Use ``typing.Final`` from the standard "
+                    f"{dc_type.__name__}.{field.name}: annotation {annotation!r} looks like a `Final` special form "
+                    f"but is not `typing.Final` (got origin {origin!r}). Use `typing.Final` from the standard "
                     f"library."
                 )
             continue
         final_names.append(field.name)
 
     if final_names and not _rebinding_is_prevented(dc_type):
-        # ``build_kernel_mem_spec_sig`` memoises on ``id(arg)``, so a reassignment after launch one would reuse the
+        # `build_mem_spec_sig` memoises on `id(arg)`, so a reassignment after launch one would reuse the
         # stale kernel.
         raise TypeError(
-            f"{dc_type.__name__} has ``Final`` field(s) {sorted(final_names)} but is not frozen. A ``Final`` field's "
+            f"{dc_type.__name__} has `Final` field(s) {sorted(final_names)} but is not frozen. A `Final` field's "
             f"value is baked into the compiled kernel, so it must not be reassignable - reassigning it would silently "
             f"keep using the kernel compiled for the old value. Declare the class as "
-            f"``@dataclasses.dataclass(frozen=True)`` (or ``unsafe_hash=True`` if you must keep it mutable and accept "
+            f"`@dataclasses.dataclass(frozen=True)` (or `unsafe_hash=True` if you must keep it mutable and accept "
             f"responsibility for never reassigning these fields)."
         )
 
@@ -161,12 +144,12 @@ def _build_final_plan(dc_type: type) -> "frozenset[str]":
                 continue
             leaf = ".".join((dc_type.__name__, field.name) + nested)
             raise TypeError(
-                f"{dc_type.__name__} is not frozen but reaches the ``Final`` field {leaf} through its field "
-                f"``{field.name}``. A ``Final`` value is baked into the compiled kernel, so no dataclass on the path "
-                f"to it may be reassignable - rebinding ``{dc_type.__name__}.{field.name}`` would silently keep using "
+                f"{dc_type.__name__} is not frozen but reaches the `Final` field {leaf} through its field "
+                f"`{field.name}`. A `Final` value is baked into the compiled kernel, so no dataclass on the path "
+                f"to it may be reassignable - rebinding `{dc_type.__name__}.{field.name}` would silently keep using "
                 f"the kernel compiled for the previous value. Declare {dc_type.__name__} as "
-                f"``@dataclasses.dataclass(frozen=True)`` (or ``unsafe_hash=True`` if you must keep it mutable and "
-                f"accept responsibility for never reassigning ``{field.name}``)."
+                f"`@dataclasses.dataclass(frozen=True)` (or `unsafe_hash=True` if you must keep it mutable and "
+                f"accept responsibility for never reassigning `{field.name}`)."
             )
     return frozenset(final_names)
 
@@ -178,7 +161,7 @@ _direct_final_field_names_by_dataclass_type: "dict[int, tuple[type, frozenset[st
 def final_field_names(dc_type: Any) -> "frozenset[str]":
     """Return cached Final field names, validating declarations on the first lookup."""
     entry = _direct_final_field_names_by_dataclass_type.get(id(dc_type))
-    if entry is not None and entry[0] is dc_type:  # identity guard against a recycled ``id``
+    if entry is not None and entry[0] is dc_type:  # identity guard against a recycled `id`
         return entry[1]
     names = _build_final_plan(dc_type)
     _direct_final_field_names_by_dataclass_type[id(dc_type)] = (dc_type, names)

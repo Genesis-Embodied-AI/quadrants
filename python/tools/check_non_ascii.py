@@ -1,9 +1,9 @@
 # type: ignore
 """Scan added lines in a unified diff for non-ASCII characters.
 
-Used by the CI workflow ``.github/workflows/check_non_ascii.yml`` to fail a pull request when any
+Used by the CI workflow `.github/workflows/check_non_ascii.yml` to fail a pull request when any
 newly added line in a code or documentation file introduces a non-ASCII character. Only added
-lines (those starting with ``+`` in the diff, excluding the ``+++`` file header) are inspected, so
+lines (those starting with `+` in the diff, excluding the `+++` file header) are inspected, so
 pre-existing violations do not block unrelated PRs.
 
 The report lists every violation with its filename, line number, column, and the offending
@@ -47,7 +47,7 @@ class Violation:
 
 
 def _strip_diff_prefix(target: str) -> str | None:
-    """Return the file path from a ``+++`` diff header, or None for /dev/null (deleted files)."""
+    """Return the file path from a `+++` diff header, or None for /dev/null (deleted files)."""
     target = target.strip()
     if target == "/dev/null":
         return None
@@ -61,11 +61,11 @@ def _strip_diff_prefix(target: str) -> str | None:
 def find_violations(diff_text: str) -> list[Violation]:
     """Parse a unified diff and return non-ASCII violations on added lines, in file order.
 
-    ``+++ `` / ``--- `` are recognized as file headers ONLY outside a hunk body. Inside a hunk, an
-    added line whose content starts with ``++ `` is emitted by git as ``+++ ...`` (and a removed
-    line starting with ``-- `` as ``--- ...``); treating those as file headers would skip the line
+    `+++ ` / `--- ` are recognized as file headers ONLY outside a hunk body. Inside a hunk, an
+    added line whose content starts with `++ ` is emitted by git as `+++ ...` (and a removed
+    line starting with `-- ` as `--- ...`); treating those as file headers would skip the line
     (letting its non-ASCII characters through) and corrupt the tracked path and line numbers. Hunk
-    boundaries are tracked via the line counts declared in the ``@@`` header, so content lines are
+    boundaries are tracked via the line counts declared in the `@@` header, so content lines are
     always classified by their diff marker rather than mistaken for headers.
     """
     violations: list[Violation] = []

@@ -59,7 +59,6 @@ user_api = {}
 user_api[qd] = [
     "Backend",
     "BitpackedFields",
-    "BufferView",
     "CPUWorkScheduling",
     "CRITICAL",
     "DEBUG",
@@ -88,6 +87,7 @@ user_api[qd] = [
     "TRACE",
     "QuadrantsAssertionError",
     "QuadrantsCompilationError",
+    "QuadrantsFrozenAttributeError",
     "QuadrantsNameError",
     "QuadrantsRuntimeError",
     "QuadrantsRuntimeTypeError",

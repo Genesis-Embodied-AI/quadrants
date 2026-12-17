@@ -177,9 +177,6 @@ void export_lang(nb::module_ &m) {
       .def_rw("opt_level", &CompileConfig::opt_level,
               "Quadrants IR optimization level. At 0, IR-level optimizations such as common-subexpression elimination "
               "are disabled; any value above 0 enables them. This is not an LLVM -O level.")
-      .def_rw("raise_on_templated_floats", &CompileConfig::raise_on_templated_floats,
-              "Raise an error instead of silently specializing a kernel on a Python float it reads as a templated "
-              "argument or a captured global variable (each distinct value would otherwise force its own compile).")
       .def_rw("print_ir", &CompileConfig::print_ir,
               "Trace each kernel's IR through compilation by printing it at labeled checkpoints across the pipeline "
               "(for debugging the compiler), rather than as a single dump at the end. Coverage is not exhaustive: some "
@@ -1045,7 +1042,7 @@ void export_lang(nb::module_ &m) {
   m.def("host_arch", host_arch);
   m.def("arch_uses_llvm", arch_uses_llvm);
 
-  // The Python caller passes a filesystem-encoded path as ``bytes`` (see _lib/utils.py:locale_encode). pybind11's
+  // The Python caller passes a filesystem-encoded path as `bytes` (see _lib/utils.py:locale_encode). pybind11's
   // std::string caster accepted bytes directly; nanobind's only accepts str, so take nb::bytes and copy the raw
   // bytes to preserve non-UTF-8 path fidelity.
   m.def("set_lib_dir", [&](nb::bytes dir) { compiled_lib_dir = std::string(dir.c_str(), dir.size()); });

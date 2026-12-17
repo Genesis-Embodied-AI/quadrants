@@ -1,9 +1,9 @@
 # pyright: reportInvalidTypeForm=false
-"""Tests for the ``qd.types.vector(N, dtype, unpacked=True)`` layout flag on ``@qd.dataclass`` fields.
+"""Tests for the `qd.types.vector(N, dtype, unpacked=True)` layout flag on `@qd.dataclass` fields.
 
-The flag declares a vector-typed field with *unpacked* storage: N independent scalar slots, one ``alloca`` each,
-rather than a single packed ``alloca``. The static-index access ``obj.r[i]`` must lower to a direct reference to the
-synthetic scalar field ``_r{i}``; PTX must be byte-identical to the named-field equivalent.
+The flag declares a vector-typed field with *unpacked* storage: N independent scalar slots, one `alloca` each,
+rather than a single packed `alloca`. The static-index access `obj.r[i]` must lower to a direct reference to the
+synthetic scalar field `_r{i}`; PTX must be byte-identical to the named-field equivalent.
 """
 
 import numpy as np
@@ -27,8 +27,8 @@ def _qd_init_cuda():
 
 
 def test_unpacked_construction_python_scope():
-    """A dataclass with ``r: qd.types.vector(N, dtype, unpacked=True)`` should construct as if it had N named scalar
-    fields ``_r0.._r{N-1}``."""
+    """A dataclass with `r: qd.types.vector(N, dtype, unpacked=True)` should construct as if it had N named scalar
+    fields `_r0.._r{N-1}`."""
     _qd_init_cuda()
 
     @qd.dataclass
@@ -53,7 +53,7 @@ def test_unpacked_construction_python_scope():
 
 
 def test_unpacked_static_index_write_then_read():
-    """Write to ``t.r[0..3]`` with python-int indices, then read back."""
+    """Write to `t.r[0..3]` with python-int indices, then read back."""
     _qd_init_cuda()
 
     @qd.dataclass
@@ -80,7 +80,7 @@ def test_unpacked_static_index_write_then_read():
 
 
 def test_unpacked_qd_static_loop_index():
-    """Index via a ``qd.static(range(N))`` loop variable. Each iter sees a python-int index, so the lowering must be the
+    """Index via a `qd.static(range(N))` loop variable. Each iter sees a python-int index, so the lowering must be the
     same direct-field path as the explicit python-int case."""
     _qd_init_cuda()
 
@@ -109,7 +109,7 @@ def test_unpacked_qd_static_loop_index():
 
 
 def test_unpacked_runtime_index_rejected():
-    """Indexing ``t.r[k]`` with a runtime ``k`` raises a clear error pointing at the python-int / ``qd.static``
+    """Indexing `t.r[k]` with a runtime `k` raises a clear error pointing at the python-int / `qd.static`
     requirement. Long term the runtime case can lower to an explicit cascade (or fall through to a vector-value
     materialise + index); for now the limitation is surfaced early so callers don't get a confusing LLVM/SROA failure
     downstream."""
@@ -162,12 +162,12 @@ def test_unpacked_oob_static_index():
 #
 # The kwarg form makes one kind of misuse silent-but-likely: declaring an unpacked vector type and then trying to
 # instantiate it as a value (outside a @qd.dataclass field). VectorType refuses to be instantiated when the flag is
-# set, and the surrounding helpers ``.field()`` and ``.ndarray()`` follow suit. These tests pin those guards.
+# set, and the surrounding helpers `.field()` and `.ndarray()` follow suit. These tests pin those guards.
 # ---------------------------------------------------------------------------
 
 
 def test_unpacked_call_rejected_outside_dataclass():
-    """``qd.types.vector(N, dtype, unpacked=True)(1, 2, 3, 4)`` -- trying to instantiate an unpacked-vector type as a
+    """`qd.types.vector(N, dtype, unpacked=True)(1, 2, 3, 4)` -- trying to instantiate an unpacked-vector type as a
     value -- raises with a message pointing at the @qd.dataclass annotation site."""
     T = qd.types.vector(4, qd.f32, unpacked=True)
     with pytest.raises(qd.QuadrantsSyntaxError) as e:
@@ -177,7 +177,7 @@ def test_unpacked_call_rejected_outside_dataclass():
 
 
 def test_unpacked_field_constructor_rejected_outside_dataclass():
-    """``unpacked_vector_type.field(...)`` is a misuse; the unpacked layout has no meaning outside the @qd.dataclass
+    """`unpacked_vector_type.field(...)` is a misuse; the unpacked layout has no meaning outside the @qd.dataclass
     field-expansion path. Should raise rather than silently producing a packed field."""
     T = qd.types.vector(4, qd.f32, unpacked=True)
     with pytest.raises(qd.QuadrantsSyntaxError) as e:
@@ -186,7 +186,7 @@ def test_unpacked_field_constructor_rejected_outside_dataclass():
 
 
 def test_unpacked_ndarray_constructor_rejected_outside_dataclass():
-    """``unpacked_vector_type.ndarray(...)`` -- same idea, but for ndarrays."""
+    """`unpacked_vector_type.ndarray(...)` -- same idea, but for ndarrays."""
     T = qd.types.vector(4, qd.f32, unpacked=True)
     with pytest.raises(qd.QuadrantsSyntaxError) as e:
         T.ndarray(shape=(8,))
@@ -199,10 +199,10 @@ def test_unpacked_ndarray_constructor_rejected_outside_dataclass():
 
 
 def test_unpacked_nested_in_outer_dataclass():
-    """An unpacked-vector field on an *inner* ``@qd.dataclass`` should keep working when that dataclass is itself
-    nested inside an outer ``@qd.dataclass``. Regression test for the metadata-stripping path in ``expr_init`` /
-    ``StructType.cast``: the ``_qd_unpacked_groups`` tag must propagate through nested-struct rewrap so the AST
-    transformer can still recognise ``o.inner.r[i]`` as a group access."""
+    """An unpacked-vector field on an *inner* `@qd.dataclass` should keep working when that dataclass is itself
+    nested inside an outer `@qd.dataclass`. Regression test for the metadata-stripping path in `expr_init` /
+    `StructType.cast`: the `_qd_unpacked_groups` tag must propagate through nested-struct rewrap so the AST
+    transformer can still recognise `o.inner.r[i]` as a group access."""
     _qd_init_cuda()
 
     @qd.dataclass
@@ -230,10 +230,10 @@ def test_unpacked_nested_in_outer_dataclass():
 
 
 def test_unpacked_struct_field_subscript():
-    """``Tile.field(shape=...)`` should preserve unpacked-vector semantics: ``f[i].r[k]`` must lower to the synthetic
-    ``f[i]._r{k}`` field, not fall through to a plain attribute lookup. Regression test for the ``impl.subscript`` /
-    ``_IntermediateStruct`` codepath: the ``_qd_unpacked_groups`` tag must propagate from ``StructType.field``'s
-    ``StructField`` onto every per-index intermediate struct it produces."""
+    """`Tile.field(shape=...)` should preserve unpacked-vector semantics: `f[i].r[k]` must lower to the synthetic
+    `f[i]._r{k}` field, not fall through to a plain attribute lookup. Regression test for the `impl.subscript` /
+    `_IntermediateStruct` codepath: the `_qd_unpacked_groups` tag must propagate from `StructType.field`'s
+    `StructField` onto every per-index intermediate struct it produces."""
     _qd_init_cuda()
 
     @qd.dataclass
@@ -255,8 +255,8 @@ def test_unpacked_struct_field_subscript():
 
 
 def test_unpacked_struct_field_subscript_nested():
-    """Same as above, but with ``Outer.field(shape=...)`` where ``Outer`` contains an ``Inner`` with an unpacked group.
-    The nested ``StructField`` for ``inner`` must also carry the group tag, so ``outer_field[i].inner.r[k]`` resolves.
+    """Same as above, but with `Outer.field(shape=...)` where `Outer` contains an `Inner` with an unpacked group.
+    The nested `StructField` for `inner` must also carry the group tag, so `outer_field[i].inner.r[k]` resolves.
     """
     _qd_init_cuda()
 

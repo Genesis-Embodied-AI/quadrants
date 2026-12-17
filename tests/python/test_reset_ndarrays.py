@@ -124,12 +124,12 @@ def test_reset_releases_template_arguments() -> None:
 def test_reset_clears_nested_dataclass_launch_metadata() -> None:
     """Check that reset clears nested dataclass launch metadata and reinitialization rebuilds it."""
 
-    @dataclasses.dataclass
+    @dataclasses.dataclass(frozen=True)
     class State:
         count: int
         values: qd.types.NDArray[qd.i32, 1]
 
-    @qd.data_oriented(template_primitives=False)
+    @qd.data_oriented
     class Data:
         def __init__(self, value: int) -> None:
             values = qd.ndarray(qd.i32, shape=1)
@@ -146,21 +146,17 @@ def test_reset_clears_nested_dataclass_launch_metadata() -> None:
     kernel = read._primal
     assert kernel._mapper.mapping
     assert kernel._launch_infos_for_root_dataclasses_in_data_oriented_by_key
-    assert kernel._runtime_scalar_launch_infos_by_compiled_kernel_key
 
     qd.reset()
     assert not kernel._mapper.mapping
     assert not kernel._used_py_dataclass_parameters_by_key_enforcing
-    assert not kernel._struct_ndarray_launch_info_by_key
+    assert not kernel._argument_slots_and_paths_for_ndarrays_in_containers_by_key
     assert not kernel._launch_infos_for_root_dataclasses_in_data_oriented_by_key
-    assert not kernel._runtime_scalar_launch_infos_by_compiled_kernel_key
-    assert kernel._mutable_nd_cached_key is None
-    assert not kernel._mutable_nd_cached_val
 
     qd.init(arch=qd.cpu)
     data = Data(7)
     assert read(data) == 21
-    data.state.count = 11
+    data.state.values[0] = 11
     assert read(data) == 25
 
 

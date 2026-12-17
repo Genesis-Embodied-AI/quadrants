@@ -29,7 +29,7 @@ def test_data_oriented_dataclass_member_rejected(via_func: bool) -> None:
         def __init__(self) -> None:
             self.count = 3
 
-    @dataclasses.dataclass
+    @dataclasses.dataclass(frozen=True)
     class State:
         inner: qd.Template
 
@@ -67,7 +67,7 @@ def test_data_oriented_dataclass_member_disables_artifact_lookup() -> None:
 
     state = State(Inner())
     schema = cached_infer_dataclass_schema(state, "state")
-    assert build_dataclass_disk_spec_sig(False, ("0",), state, schema) is _FAIL_FASTCACHE
+    assert build_dataclass_disk_spec_sig(("0",), state, schema) is _FAIL_FASTCACHE
 
 
 @pytest.mark.parametrize("in_data_oriented", [False, True])

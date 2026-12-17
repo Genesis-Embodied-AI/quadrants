@@ -307,8 +307,8 @@ def check_require_version(require_version):
 def _check_ir_load_envs_against_caching(cfg, src_keyed_cache: bool) -> None:
     """Reject QD_LOAD_IR / QUADRANTS_LOAD_PTX when caching could stop codegen from ever reading the files.
 
-    A cached kernel skips codegen, so edited IR / PTX in ``debug_dump_path`` is silently ignored. Call after arch
-    selection: each variable is read by only some backends, and ``adaptive_arch_select`` may not have picked the
+    A cached kernel skips codegen, so edited IR / PTX in `debug_dump_path` is silently ignored. Call after arch
+    selection: each variable is read by only some backends, and `adaptive_arch_select` may not have picked the
     requested arch.
     """
     active = []
@@ -355,16 +355,16 @@ def init(
         src_keyed_cache: Enable the source-keyed cache for @qd.kernel(fastcache=True). Defaults to True, or
                          QD_SRC_KEYED_CACHE when set. src_ll_cache and QD_SRC_LL_CACHE are aliases.
         **kwargs: Quadrants provides highly customizable compilation through
-            ``kwargs``, which allows for fine grained control of Quadrants compiler
+            `kwargs`, which allows for fine grained control of Quadrants compiler
             behavior. Below we list some of the most frequently used ones. For the full configuration reference, see
             `qd.init options <https://genesis-embodied-ai.github.io/quadrants/user_guide/init_options.html#all-options>`_.
 
-            * ``cpu_max_num_threads`` (int): Sets the number of threads used by the CPU thread pool.
-            * ``debug`` (bool): Enables the debug mode, under which Quadrants does a few more things like boundary checks.
-            * ``print_ir`` (bool): Prints the CHI IR of the Quadrants kernels.
-            *``offline_cache`` (bool): Enables offline cache of the compiled kernels. Default to True. When this is enabled Quadrants will cache compiled kernel on your local disk to accelerate future calls.
-            *``random_seed`` (int): Sets the seed of the random generator. The default is 0.
-            *``debug_dump_path`` (str): base path for QD_DUMP_IR and similar. QD_LOAD_IR and QUADRANTS_LOAD_PTX read
+            * `cpu_max_num_threads` (int): Sets the number of threads used by the CPU thread pool.
+            * `debug` (bool): Enables the debug mode, under which Quadrants does a few more things like boundary checks.
+            * `print_ir` (bool): Prints the CHI IR of the Quadrants kernels.
+            *`offline_cache` (bool): Enables offline cache of the compiled kernels. Default to True. When this is enabled Quadrants will cache compiled kernel on your local disk to accelerate future calls.
+            *`random_seed` (int): Sets the seed of the random generator. The default is 0.
+            *`debug_dump_path` (str): base path for QD_DUMP_IR and similar. QD_LOAD_IR and QUADRANTS_LOAD_PTX read
               replacement IR / PTX from this directory, and require `offline_cache=False` and `src_keyed_cache=False`.
     """
     # FIXME(https://github.com/taichi-dev/taichi/issues/4811): save the current working directory since it may be
@@ -731,29 +731,29 @@ def loop_config(
 def graph_do_while(condition) -> bool:
     """Marks a while loop as a CUDA graph do-while conditional node.
 
-    Used as ``while qd.graph.do_while(flag):`` inside a ``@qd.kernel(graph=True)`` kernel. The loop body repeats while
-    ``flag`` (a scalar ``qd.i32`` ndarray) is non-zero.
+    Used as `while qd.graph.do_while(flag):` inside a `@qd.kernel(graph=True)` kernel. The loop body repeats while
+    `flag` (a scalar `qd.i32` ndarray) is non-zero.
 
     On SM 9.0+ (Hopper) GPUs this compiles to a native CUDA graph conditional while node. On older CUDA GPUs and
     non-CUDA backends it falls back to a host-side do-while loop.
 
-    Only statements **inside** the ``while qd.graph.do_while(...):`` block repeat. Work placed before or after the block
-    at the kernel top level -- a ``for``-loop or a bare statement -- runs exactly once, so one-time init / writeback can
+    Only statements **inside** the `while qd.graph.do_while(...):` block repeat. Work placed before or after the block
+    at the kernel top level -- a `for`-loop or a bare statement -- runs exactly once, so one-time init / writeback can
     live in the same kernel (or in separate non-graph kernels). Loop-carried state held in global memory carries
     normally between iterations because nothing outside the loop body resets it.
 
     .. warning::
-        Reset the condition flag **outside** the loop body, never inside it. A reset such as ``counter[()] = N`` placed
-        within the ``while`` block is re-applied every iteration and the loop never terminates. Reset it before the loop
-        (a bare top-level statement runs once) or on the host between launches (``counter.fill(N)``).
+        Reset the condition flag **outside** the loop body, never inside it. A reset such as `counter[()] = N` placed
+        within the `while` block is re-applied every iteration and the loop never terminates. Reset it before the loop
+        (a bare top-level statement runs once) or on the host between launches (`counter.fill(N)`).
 
-    Bare statements (assignments, ``if``, ``@qd.func`` calls) are allowed at the kernel top level and inside a
-    ``qd.graph.do_while`` body; each runs at the loop level it is written at (top level = once, inside a loop = every
-    iteration). The one structural rule is that a ``qd.graph.do_while`` ``while``-loop may appear only at the kernel top
-    level or directly inside another ``qd.graph.do_while`` body, not inside a ``for``-loop.
+    Bare statements (assignments, `if`, `@qd.func` calls) are allowed at the kernel top level and inside a
+    `qd.graph.do_while` body; each runs at the loop level it is written at (top level = once, inside a loop = every
+    iteration). The one structural rule is that a `qd.graph.do_while` `while`-loop may appear only at the kernel top
+    level or directly inside another `qd.graph.do_while` body, not inside a `for`-loop.
 
     This function should not be called directly at runtime; it is recognized and transformed during AST compilation.
-    Requires ``@qd.kernel(graph=True)``.
+    Requires `@qd.kernel(graph=True)`.
     """
     return bool(condition)
 

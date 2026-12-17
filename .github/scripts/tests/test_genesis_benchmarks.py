@@ -235,7 +235,7 @@ def test_prepare_retry_keeps_original_configuration(manifest, tmp_path):
     manifest = dict(
         manifest,
         genesis_sha="original",
-        wheel=dict(run_id=20, artifact_id=30),
+        wheel=dict(run_id=20, artifact_id=30, commit="tested"),
     )
     (tmp_path / "manifest.json").write_text(json.dumps(manifest))
     with (
@@ -287,15 +287,18 @@ def test_complete_modes_preserve_the_selected_genesis_revision(manifest, tmp_pat
 
 
 @pytest.mark.parametrize("synthetic_merge", [True, False])
-def test_prepare_anchors_cutoff_to_tested_wheel_base(manifest, tmp_path, synthetic_merge):
+@pytest.mark.parametrize("run_attempt", [1, 2])
+def test_prepare_anchors_cutoff_to_tested_wheel_base(manifest, tmp_path, synthetic_merge, run_attempt):
+    """Check that current and reused wheels retain their tested source and base after a partial workflow rerun."""
     import hashlib
 
     commit = "merge" if synthetic_merge else "head"
     run = dict(
         id=20,
-        run_attempt=1,
+        run_attempt=run_attempt,
         event="pull_request",
         head_sha="head",
+        head_branch="feature-branch",
         conclusion="success",
         path=".github/workflows/manylinux_wheel.yml",
     )
@@ -321,7 +324,15 @@ def test_prepare_anchors_cutoff_to_tested_wheel_base(manifest, tmp_path, synthet
         return dict(merge_base_commit=dict(sha="tested-base"))
 
     with (
-        patch.object(benchmarks, "pages", side_effect=[iter([]), iter([pull])]),
+        patch.object(
+            benchmarks,
+            "pages",
+            side_effect=[
+                iter([]),
+                iter([pull]),
+                iter([dict(name="Manylinux wheel Build (cp312, ubuntu-22.04)", conclusion="success")]),
+            ],
+        ) as pages,
         patch.object(benchmarks, "active_state", return_value=(active, "blob")),
         patch.object(benchmarks, "artifact_files", side_effect=download),
         patch.object(benchmarks, "github", side_effect=request),
@@ -331,6 +342,57 @@ def test_prepare_anchors_cutoff_to_tested_wheel_base(manifest, tmp_path, synthet
     saved = json.loads((tmp_path / "manifest.json").read_text())
     assert saved["main_cutoff"] == "tested-base"
     assert saved["wheel"]["commit"] == commit
+    assert saved["wheel"]["attempt"] == 1
+    if run_attempt == 2:
+        assert pages.call_args.args == (f"repos/{benchmarks.REPOSITORY}/actions/runs/20/attempts/1/jobs", "jobs")
+
+
+@pytest.mark.parametrize(
+    "change, build_conclusion, message",
+    [
+        ({"run_id": 99}, "success", "another run or attempt"),
+        ({"attempt": 3}, "success", "another run or attempt"),
+        ({"attempt": 0}, "success", "another run or attempt"),
+        ({}, "failure", "did not succeed"),
+        ({}, "cancelled", "did not succeed"),
+        ({}, None, "did not succeed"),
+        ({"sha256": "wrong"}, "success", "digest differs"),
+        ({"tree": "wrong"}, "success", "tree differs"),
+        ({"commit": "unrelated"}, "success", "source does not match"),
+    ],
+)
+def test_reused_wheel_requires_successful_build_and_valid_provenance(
+    tmp_path: Path, change: dict, build_conclusion: str | None, message: str
+) -> None:
+    """Check that accepting an earlier wheel still rejects invalid attempts, unsuccessful builds, and corrupt provenance."""
+    import hashlib
+
+    run = dict(
+        id=20,
+        run_attempt=2,
+        path=".github/workflows/manylinux_wheel.yml",
+        conclusion="success",
+        head_sha="head",
+        event="pull_request",
+    )
+    metadata = dict(
+        commit="head", tree="tree", run_id=20, attempt=1, wheel="wheel.whl", sha256=hashlib.sha256(b"wheel").hexdigest()
+    )
+    metadata.update(change)
+    (tmp_path / "wheel.whl").write_bytes(b"wheel")
+    (tmp_path / "wheel.json").write_text(json.dumps(metadata))
+    jobs = (
+        []
+        if build_conclusion is None
+        else [dict(name="Manylinux wheel Build (cp312, ubuntu-22.04)", conclusion=build_conclusion)]
+    )
+    with (
+        patch.object(benchmarks, "artifact_files", return_value=30),
+        patch.object(benchmarks, "pages", return_value=iter(jobs)),
+        patch.object(benchmarks, "github", return_value=dict(tree=dict(sha="tree"), parents=[])),
+        pytest.raises(ValueError, match=message),
+    ):
+        benchmarks.validate_wheel(run, tmp_path)
 
 
 @pytest.mark.parametrize("selected_sha", ["main", "older-main"])

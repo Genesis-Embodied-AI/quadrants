@@ -1,4 +1,4 @@
-"""Tests for ``qd.Backend``.
+"""Tests for `qd.Backend`.
 
 Tests cover symbol export, value, name, ordering, and IntEnum semantics.
 """

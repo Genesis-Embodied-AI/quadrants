@@ -29,14 +29,14 @@ from quadrants.types.primitive_types import (
 # ---------------------------------------------------------------------------
 # DLPack canonical-view patch for layout-tagged fields.
 #
-# The C++ ``field_to_dlpack`` derives the physical-memory axis order from the SNode chain. For layout-tagged fields
-# built via the new flat-rank-N allocation path (see ``lang/impl.py::_field``), the SNode chain is in natural order and
+# The C++ `field_to_dlpack` derives the physical-memory axis order from the SNode chain. For layout-tagged fields
+# built via the new flat-rank-N allocation path (see `lang/impl.py::_field`), the SNode chain is in natural order and
 # C++ reports the *permuted physical* shape with identity strides. We patch the returned DLManagedTensor in place here
-# so consumers (``torch.utils.dlpack.from_dlpack`` et al.) observe the canonical shape and matching permuted strides —
-# byte-identical to the view layout-tagged ndarrays produce via the ``ndarray_to_dlpack`` ``layout=`` parameter.
+# so consumers (`torch.utils.dlpack.from_dlpack` et al.) observe the canonical shape and matching permuted strides -
+# byte-identical to the view layout-tagged ndarrays produce via the `ndarray_to_dlpack` `layout=` parameter.
 #
-# The struct layouts below match the DLPack v1 ABI exactly. Only the fields we need to read (``ndim``) and mutate
-# (``shape``, ``strides``) are referenced, so additions to DLTensor / DLManagedTensor that land after this writes in
+# The struct layouts below match the DLPack v1 ABI exactly. Only the fields we need to read (`ndim`) and mutate
+# (`shape`, `strides`) are referenced, so additions to DLTensor / DLManagedTensor that land after this writes in
 # newer DLPack versions won't affect correctness.
 # ---------------------------------------------------------------------------
 class _DLDevice(ctypes.Structure):
@@ -72,7 +72,7 @@ class _DLPackVersion(ctypes.Structure):
 
 
 class _DLManagedTensorVersioned(ctypes.Structure):
-    """Matches the C ``DLManagedTensorVersioned`` layout: version, manager_ctx, deleter, flags, then dl_tensor."""
+    """Matches the C `DLManagedTensorVersioned` layout: version, manager_ctx, deleter, flags, then dl_tensor."""
 
     _fields_ = [
         ("version", _DLPackVersion),
@@ -87,25 +87,25 @@ def _patch_field_dlpack_canonical(capsule, layout):
     """Mutate the DLManagedTensor inside *capsule* so its shape/strides expose a canonical view of the
     permuted-physical field buffer.
 
-    Supports both v0 (``"dltensor"``) and v1 (``"dltensor_versioned"``) capsules.
+    Supports both v0 (`"dltensor"`) and v1 (`"dltensor_versioned"`) capsules.
 
     Invariants (input):
-      * ``shape[i]`` = physical shape along axis ``i`` of the SNode (which is the *permuted* shape the field was
+      * `shape[i]` = physical shape along axis `i` of the SNode (which is the *permuted* shape the field was
         allocated at).
-      * ``strides[i]`` = physical stride along axis ``i`` (row-major over the permuted shape).
+      * `strides[i]` = physical stride along axis `i` (row-major over the permuted shape).
 
     Invariants (output):
-      * ``shape[a]`` = canonical-axis-``a`` extent = input ``shape[invperm[a]]``.
-      * ``strides[a]`` = canonical-axis-``a`` stride = input ``strides[invperm[a]]``.
+      * `shape[a]` = canonical-axis-`a` extent = input `shape[invperm[a]]`.
+      * `strides[a]` = canonical-axis-`a` stride = input `strides[invperm[a]]`.
 
-    ``invperm`` inverts the ``_qd_layout`` permutation by the convention that ``layout[p]`` is the canonical axis at
-    physical nesting position ``p``, so ``invperm[canonical_axis] = physical_axis``.
+    `invperm` inverts the `_qd_layout` permutation by the convention that `layout[p]` is the canonical axis at
+    physical nesting position `p`, so `invperm[canonical_axis] = physical_axis`.
     """
     ndim = len(layout)
     if ndim == 0:
         return
     if tuple(layout) == tuple(range(ndim)):
-        return  # identity layout — nothing to do
+        return  # identity layout - nothing to do
     _PyCapsule_IsValid = ctypes.pythonapi.PyCapsule_IsValid
     _PyCapsule_IsValid.restype = ctypes.c_int
     _PyCapsule_IsValid.argtypes = [ctypes.py_object, ctypes.c_char_p]
@@ -124,7 +124,7 @@ def _patch_field_dlpack_canonical(capsule, layout):
 
     if t.ndim < ndim:
         raise RuntimeError(f"field_to_dlpack returned ndim={t.ndim} but layout has rank {ndim}; cannot patch")
-    # Only the first ``ndim`` axes carry the canonical permutation; any trailing axes (element dims for VectorField /
+    # Only the first `ndim` axes carry the canonical permutation; any trailing axes (element dims for VectorField /
     # MatrixField) are already in innermost identity position and must not be permuted.
     shape_phys = [int(t.shape[i]) for i in range(ndim)]
     strides_phys = [int(t.strides[i]) for i in range(ndim)]
@@ -211,9 +211,9 @@ def _try_zerocopy_torch(
 ):
     """Try to return a zero-copy torch tensor via DLPack.
 
-    Returns the tensor on success. When ``copy is False``, raises ``ValueError`` if zero-copy is not available. When
-    ``copy is None``, returns ``None`` if zero-copy is not available (allowing the caller to fall back to a copy). Does
-    NOT call ``torch.mps.synchronize()`` -- the caller is expected to handle MPS sync for the copy=True (kernel-copy)
+    Returns the tensor on success. When `copy is False`, raises `ValueError` if zero-copy is not available. When
+    `copy is None`, returns `None` if zero-copy is not available (allowing the caller to fall back to a copy). Does
+    NOT call `torch.mps.synchronize()` -- the caller is expected to handle MPS sync for the copy=True (kernel-copy)
     path instead.
     """
     if not _can_zerocopy_field(field, is_scalar=is_scalar, is_ndarray=is_ndarray):
@@ -250,11 +250,11 @@ def _try_zerocopy_torch(
 
 
 class _DLPackV1Adapter:
-    """Wraps a DLPack PyCapsule into a v1-compatible object for ``np.from_dlpack``.
+    """Wraps a DLPack PyCapsule into a v1-compatible object for `np.from_dlpack`.
 
-    NumPy >= 1.23 requires the v1 protocol -- an object exposing ``__dlpack__`` and ``__dlpack_device__``. The capsule
-    itself can be either v0 (``"dltensor"``) or v1 (``"dltensor_versioned"``); this adapter just satisfies the protocol
-    so ``np.from_dlpack`` can call ``__dlpack__()`` to retrieve it.
+    NumPy >= 1.23 requires the v1 protocol -- an object exposing `__dlpack__` and `__dlpack_device__`. The capsule
+    itself can be either v0 (`"dltensor"`) or v1 (`"dltensor_versioned"`); this adapter just satisfies the protocol
+    so `np.from_dlpack` can call `__dlpack__()` to retrieve it.
     """
 
     __slots__ = ("_capsule",)
@@ -272,8 +272,8 @@ class _DLPackV1Adapter:
 def _try_zerocopy_numpy(field: "Field | Ndarray", *, copy, is_scalar: bool = False, is_ndarray: bool = False):
     """Try to return a zero-copy numpy array via DLPack.
 
-    Returns the array on success, or ``None`` when zero-copy is unsupported and ``copy`` is not ``False``. Raises
-    ``ValueError`` when ``copy=False`` but zero-copy is not available.
+    Returns the array on success, or `None` when zero-copy is unsupported and `copy` is not `False`. Raises
+    `ValueError` when `copy=False` but zero-copy is not available.
     """
     if impl.current_cfg().arch not in _ARCH_CPU:
         if copy is False:
@@ -353,13 +353,13 @@ class Field:
         if not self._shape:
             phys = cast(tuple[int, ...], self._snode.shape)
             # For layout-tagged fields the SNode is allocated at the permuted *physical* shape; surface the
-            # caller-facing *canonical* shape (inverse permutation) to match the ``Tensor`` / ``Ndarray`` contract
-            # where ``.shape`` is always what was passed into the factory.
+            # caller-facing *canonical* shape (inverse permutation) to match the `Tensor` / `Ndarray` contract
+            # where `.shape` is always what was passed into the factory.
             layout = getattr(self, "_qd_layout", None)
             if layout is not None:
                 layout_t = tuple(layout)
                 if layout_t != tuple(range(len(layout_t))) and len(phys) == len(layout_t):
-                    # ``phys[p] = canonical[layout[p]]`` ⇒ ``canonical[a] = phys[inv_layout[a]]``.
+                    # `phys[p] = canonical[layout[p]]` => `canonical[a] = phys[inv_layout[a]]`.
                     inv = [0] * len(layout_t)
                     for p, a in enumerate(layout_t):
                         inv[a] = p
@@ -369,14 +369,14 @@ class Field:
 
     @property
     def layout(self):
-        """Canonical-axis-permutation tuple, or ``None`` for identity.
+        """Canonical-axis-permutation tuple, or `None` for identity.
 
-        Mirrors :attr:`Ndarray.layout`: returns the same value the caller passed to ``qd.tensor(..., layout=...)``
-        (or ``None`` if that kwarg was omitted / was the identity permutation). Lets downstream code introspect the
+        Mirrors :attr:`Ndarray.layout`: returns the same value the caller passed to `qd.tensor(..., layout=...)`
+        (or `None` if that kwarg was omitted / was the identity permutation). Lets downstream code introspect the
         physical layout without having to know which backend produced the tensor.
 
-        Fields constructed directly via ``qd.field(..., order=...)`` also report their layout here — the ``order=``
-        axis-string is translated into an integer permutation and stashed on the same ``_qd_layout`` attribute that
+        Fields constructed directly via `qd.field(..., order=...)` also report their layout here - the `order=`
+        axis-string is translated into an integer permutation and stashed on the same `_qd_layout` attribute that
         layout-tagged ndarrays use.
         """
         layout = getattr(self, "_qd_layout", None)
@@ -427,29 +427,29 @@ class Field:
     def has_grad(self) -> bool:
         """Whether this field's adjoint (reverse-mode gradient) SNode is allocated.
 
-        ``self.grad`` is non-``None`` for every real-dtype field (the wrapper is allocated up-front so
-        ``qd.root.lazy_grad()`` can populate it later); the actual placed-or-not signal is whether the underlying
-        SNode has been placed via ``needs_grad=True``, ``qd.root.lazy_grad()``, or an explicit
-        ``qd.root.dense(...).place(field.grad)``. Mirrors ``self.snode.ptr.has_adjoint()``.
+        `self.grad` is non-`None` for every real-dtype field (the wrapper is allocated up-front so
+        `qd.root.lazy_grad()` can populate it later); the actual placed-or-not signal is whether the underlying
+        SNode has been placed via `needs_grad=True`, `qd.root.lazy_grad()`, or an explicit
+        `qd.root.dense(...).place(field.grad)`. Mirrors `self.snode.ptr.has_adjoint()`.
         """
         return self.grad is not None and self.grad._loop_range() is not None
 
     def has_dual(self) -> bool:
         """Whether this field's dual (forward-mode gradient) SNode is allocated.
 
-        Same semantics as :meth:`has_grad` for the dual companion. Mirrors ``self.snode.ptr.has_dual()``.
+        Same semantics as :meth:`has_grad` for the dual companion. Mirrors `self.snode.ptr.has_dual()`.
         """
         return self.dual is not None and self.dual._loop_range() is not None
 
     def _require_placed(self) -> None:
-        """Raise ``QuadrantsRuntimeError`` if this field's underlying SNode has never been placed.
+        """Raise `QuadrantsRuntimeError` if this field's underlying SNode has never been placed.
 
-        ``create_field_member`` allocates an adjoint / dual ``FieldExpression`` for every real-dtype field so that
-        ``qd.root.lazy_grad()`` / ``qd.root.lazy_dual()`` can place it on demand, but ``_field()`` only calls
-        ``place_child`` when ``needs_grad`` / ``needs_dual`` is set. Reaching the wrapper directly and writing or
-        reading it (e.g. ``field.grad.fill(0.0)``) before the SNode is placed used to crash deep inside ``fill_field``
-        AST compilation with ``AttributeError: 'NoneType' object has no attribute 'data_type'``. Surface the same
-        situation as a clear ``QuadrantsRuntimeError`` so callers see the actual problem instead of a stack frame in
+        `create_field_member` allocates an adjoint / dual `FieldExpression` for every real-dtype field so that
+        `qd.root.lazy_grad()` / `qd.root.lazy_dual()` can place it on demand, but `_field()` only calls
+        `place_child` when `needs_grad` / `needs_dual` is set. Reaching the wrapper directly and writing or
+        reading it (e.g. `field.grad.fill(0.0)`) before the SNode is placed used to crash deep inside `fill_field`
+        AST compilation with `AttributeError: 'NoneType' object has no attribute 'data_type'`. Surface the same
+        situation as a clear `QuadrantsRuntimeError` so callers see the actual problem instead of a stack frame in
         kernel template instantiation.
         """
         if self._loop_range() is not None:
@@ -469,8 +469,8 @@ class Field:
         """Converts `self` to a numpy array.
 
         Args:
-            copy: ``True`` (default) returns an independent copy, ``False`` requires zero-copy or raises,
-                ``None`` uses zero-copy when available and falls back to a copy otherwise.
+            copy: `True` (default) returns an independent copy, `False` requires zero-copy or raises,
+                `None` uses zero-copy when available and falls back to a copy otherwise.
 
         Returns:
             numpy.ndarray: The result numpy array.
@@ -483,8 +483,8 @@ class Field:
 
         Args:
             device (torch.device, optional): The desired device of returned tensor.
-            copy: ``True`` (default) returns an independent copy, ``False`` requires zero-copy or raises,
-                ``None`` uses zero-copy when available and falls back to a copy otherwise.
+            copy: `True` (default) returns an independent copy, `False` requires zero-copy or raises,
+                `None` uses zero-copy when available and falls back to a copy otherwise.
 
         Returns:
             torch.tensor: The result torch tensor.
@@ -555,10 +555,10 @@ class Field:
         if len(key) != len(self.shape):
             raise AssertionError("Slicing is not supported on qd.field")
 
-        # For layout-tagged fields (``_qd_layout = (a0, a1, ..., a_{N-1})`` canonical-axis permutation), the user writes
+        # For layout-tagged fields (`_qd_layout = (a0, a1, ..., a_{N-1})` canonical-axis permutation), the user writes
         # indices in canonical order but the underlying flat rank-N SNode is allocated at the permuted physical shape
-        # and expects physical-order indices. Mirrors ``Tensor._permute_key`` in ``_tensor_wrapper.py``. Uses the same
-        # convention as :func:`build_Subscript`: physical index at nesting level ``p`` is ``canonical[layout[p]]``.
+        # and expects physical-order indices. Mirrors `Tensor._permute_key` in `_tensor_wrapper.py`. Uses the same
+        # convention as :func:`build_Subscript`: physical index at nesting level `p` is `canonical[layout[p]]`.
         layout = getattr(self, "_qd_layout", None)
         if layout is not None:
             layout_t = tuple(layout)
@@ -597,10 +597,10 @@ class ScalarField(Field):
         """Export this field as a DLPack capsule.
 
         Args:
-            versioned: If True, emit a DLPack v1 ``DLManagedTensorVersioned`` capsule (``"dltensor_versioned"``,
-                ``flags=0``). NumPy >= 2.1 can consume v1 capsules and returns writable arrays; NumPy 2.0 marks v0
+            versioned: If True, emit a DLPack v1 `DLManagedTensorVersioned` capsule (`"dltensor_versioned"`,
+                `flags=0`). NumPy >= 2.1 can consume v1 capsules and returns writable arrays; NumPy 2.0 marks v0
                 capsules read-only; NumPy < 2.1 cannot consume v1 capsules at all. If False (default), emit a v0
-                ``DLManagedTensor`` (``"dltensor"``), required by ``torch.utils.dlpack.from_dlpack``.
+                `DLManagedTensor` (`"dltensor"`), required by `torch.utils.dlpack.from_dlpack`.
 
         Note: caller is responsible for calling qd.sync() between modifying the field and reading it.
         """
@@ -608,18 +608,18 @@ class ScalarField(Field):
         try:
             capsule = impl.get_runtime().prog.field_to_dlpack(self._snode.ptr, 0, 0, 0, versioned=versioned)
         except ModuleNotFoundError:
-            # The C++ ``field_to_dlpack`` calls ``torch_supports_byte_offset`` which unconditionally does ``import
-            # torch``. Guard here so callers that don't need torch (e.g. raw DLPack consumers) get a clear error
+            # The C++ `field_to_dlpack` calls `torch_supports_byte_offset` which unconditionally does `import
+            # torch`. Guard here so callers that don't need torch (e.g. raw DLPack consumers) get a clear error
             # instead of a worker crash.
             raise ModuleNotFoundError(
                 "field.to_dlpack() requires torch to be installed "
                 "(the C++ layer checks torch version for DLPack byte_offset support)"
             ) from None
         # For layout-tagged fields the underlying dense SNode is allocated at the *permuted physical* shape; the C++
-        # ``field_to_dlpack`` reports that physical shape because the SNode hierarchy no longer encodes the
-        # canonical-axis permutation (which now lives on the Python-side ``_qd_layout`` attribute instead of nested
+        # `field_to_dlpack` reports that physical shape because the SNode hierarchy no longer encodes the
+        # canonical-axis permutation (which now lives on the Python-side `_qd_layout` attribute instead of nested
         # rank-1 SNodes). Patch the DLManagedTensor in place so consumers see the canonical shape with permuted
-        # strides — the same view contract that layout-tagged ndarrays produce.
+        # strides - the same view contract that layout-tagged ndarrays produce.
         layout = getattr(self, "_qd_layout", None)
         if layout is not None:
             _patch_field_dlpack_canonical(capsule, tuple(layout))
@@ -641,12 +641,12 @@ class ScalarField(Field):
 
     @python_scope
     def to_numpy(self, dtype=None, *, copy=True):
-        """Converts this field to a ``numpy.ndarray``.
+        """Converts this field to a `numpy.ndarray`.
 
         Args:
             dtype: Optional target numpy dtype.
-            copy: ``True`` (default) returns an independent copy, ``False`` requires zero-copy or raises,
-                ``None`` uses zero-copy when available and falls back to a copy otherwise.
+            copy: `True` (default) returns an independent copy, `False` requires zero-copy or raises,
+                `None` uses zero-copy when available and falls back to a copy otherwise.
         """
         self._require_placed()
         if copy is not True:
@@ -675,12 +675,12 @@ class ScalarField(Field):
 
     @python_scope
     def to_torch(self, device=None, *, copy=True):
-        """Converts this field to a ``torch.Tensor``.
+        """Converts this field to a `torch.Tensor`.
 
         Args:
             device: Optional torch device for the returned tensor.
-            copy: ``True`` (default) returns an independent copy, ``False`` requires zero-copy or raises,
-                ``None`` uses zero-copy when available and falls back to a copy otherwise.
+            copy: `True` (default) returns an independent copy, `False` requires zero-copy or raises,
+                `None` uses zero-copy when available and falls back to a copy otherwise.
         """
         self._require_placed()
         if copy is not True:

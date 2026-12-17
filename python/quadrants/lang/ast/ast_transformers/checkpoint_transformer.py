@@ -1,13 +1,13 @@
 # type: ignore
-"""AST recognition, validation, and auto-wrap lowering for ``qd.checkpoint(...)`` ``with`` blocks.
+"""AST recognition, validation, and auto-wrap lowering for `qd.checkpoint(...)` `with` blocks.
 
-Lives alongside ``call_transformer.py`` / ``function_def_transformer.py`` so that ``ast_transformer.py`` doesn't have to
-grow per-feature. ``ASTTransformer.build_With`` and ``ASTTransformer._is_checkpoint_call`` forward calls into the static
-methods here. ``FunctionDefTransformer.build_FunctionDef`` calls ``auto_wrap_for_loops`` on the kernel body when the
-kernel was decorated with ``@qd.kernel(graph=True, checkpoints=True)``, so that every top-level for-loop not already
-inside a ``with qd.checkpoint(...)`` becomes its own implicit no-yield checkpoint.
+Lives alongside `call_transformer.py` / `function_def_transformer.py` so that `ast_transformer.py` doesn't have to
+grow per-feature. `ASTTransformer.build_With` and `ASTTransformer._is_checkpoint_call` forward calls into the static
+methods here. `FunctionDefTransformer.build_FunctionDef` calls `auto_wrap_for_loops` on the kernel body when the
+kernel was decorated with `@qd.kernel(graph=True, checkpoints=True)`, so that every top-level for-loop not already
+inside a `with qd.checkpoint(...)` becomes its own implicit no-yield checkpoint.
 
-See ``docs/source/user_guide/graph.md`` for the user-facing surface.
+See `docs/source/user_guide/graph.md` for the user-facing surface.
 """
 
 from __future__ import annotations
@@ -35,15 +35,15 @@ _IMPLICIT_MARKER_ATTR = "_qd_implicit"
 class CheckpointCallInfo:
     """Resolved metadata for a `qd.checkpoint(...)` call recognised in the AST.
 
-    - ``cp_id``: the user-supplied label (an ``int`` or ``IntEnum`` value), or ``None`` for an auto-wrap implicit
+    - `cp_id`: the user-supplied label (an `int` or `IntEnum` value), or `None` for an auto-wrap implicit
       checkpoint.
-    - ``yield_on_node``: the ``ast.expr`` passed as ``yield_on=`` -- either an ``ast.Name`` (bare kernel parameter, e.g.
-      ``flag``) or an ``ast.Attribute`` chain (e.g. ``self.flag`` for a ``@qd.data_oriented`` owner, or ``params.flag``
-      where ``params`` is a ``@dataclasses.dataclass`` kernel parameter). ``None`` for an implicit checkpoint.
-      ``build_checkpoint_with`` resolves the node to a flat C++ arg-id via
-      ``ASTTransformer._resolve_ndarray_kernel_arg_id`` so the runtime can forward it directly without per-launch name
+    - `yield_on_node`: the `ast.expr` passed as `yield_on=` -- either an `ast.Name` (bare kernel parameter, e.g.
+      `flag`) or an `ast.Attribute` chain (e.g. `self.flag` for a `@qd.data_oriented` owner, or `params.flag`
+      where `params` is a `@dataclasses.dataclass` kernel parameter). `None` for an implicit checkpoint.
+      `build_checkpoint_with` resolves the node to a flat C++ arg-id via
+      `ASTTransformer._resolve_ndarray_kernel_arg_id` so the runtime can forward it directly without per-launch name
       matching.
-    - ``is_implicit``: ``True`` iff this Call was synthesised by ``auto_wrap_for_loops``.
+    - `is_implicit`: `True` iff this Call was synthesised by `auto_wrap_for_loops`.
     """
 
     cp_id: int | None
@@ -54,9 +54,9 @@ class CheckpointCallInfo:
 class CheckpointTransformer:
     @staticmethod
     def _is_coverage_probe_assign(stmt: ast.stmt) -> bool:
-        """Return True iff *stmt* is the synthesized ``_qd_cov[<probe_id>] = 1`` assignment inserted by
-        ``_kernel_coverage.py`` when ``QD_KERNEL_COVERAGE=1``. Keeping these out of the bare-statement rejection in
-        ``build_checkpoint_with`` lets coverage CI exercise every checkpoint kernel without the user having to wrap the
+        """Return True iff *stmt* is the synthesized `_qd_cov[<probe_id>] = 1` assignment inserted by
+        `_kernel_coverage.py` when `QD_KERNEL_COVERAGE=1`. Keeping these out of the bare-statement rejection in
+        `build_checkpoint_with` lets coverage CI exercise every checkpoint kernel without the user having to wrap the
         synthetic probes themselves.
         """
         if not isinstance(stmt, ast.Assign) or len(stmt.targets) != 1:
@@ -69,8 +69,8 @@ class CheckpointTransformer:
     @staticmethod
     def _looks_like_checkpoint_call(node: ast.expr) -> bool:
         """Cheap structural check: is *node* `qd.checkpoint(...)` or bare `checkpoint(...)`? Doesn't validate args or
-        resolve names; used by ``auto_wrap_for_loops`` to skip already-wrapped `with` blocks without paying for the full
-        argument-resolution pass (which needs ``global_vars`` and a real Kernel object)."""
+        resolve names; used by `auto_wrap_for_loops` to skip already-wrapped `with` blocks without paying for the full
+        argument-resolution pass (which needs `global_vars` and a real Kernel object)."""
         if not isinstance(node, ast.Call):
             return False
         func = node.func
@@ -81,7 +81,7 @@ class CheckpointTransformer:
     @staticmethod
     def is_explicit_checkpoint_with(stmt: ast.stmt) -> bool:
         """Return True iff *stmt* is a single-item `with qd.checkpoint(...):` block (explicit or implicit). Used by
-        ``auto_wrap_for_loops`` to leave already-wrapped for-loops alone."""
+        `auto_wrap_for_loops` to leave already-wrapped for-loops alone."""
         if not isinstance(stmt, ast.With) or len(stmt.items) != 1:
             return False
         return CheckpointTransformer._looks_like_checkpoint_call(stmt.items[0].context_expr)
@@ -90,10 +90,10 @@ class CheckpointTransformer:
     def _resolve_cp_id(node: ast.expr, global_vars: dict) -> int:
         """Resolve the first positional arg of `qd.checkpoint(cp_id, ...)` to a Python int (or IntEnum instance).
 
-        Accepts (a) `ast.Constant` int literals (``qd.checkpoint(0, ...)``), (b) `ast.Attribute` references to `IntEnum`
-        values resolved against the kernel's `global_vars` (``qd.checkpoint(Stage.SIM, ...)`` where ``Stage`` is an
+        Accepts (a) `ast.Constant` int literals (`qd.checkpoint(0, ...)`), (b) `ast.Attribute` references to `IntEnum`
+        values resolved against the kernel's `global_vars` (`qd.checkpoint(Stage.SIM, ...)` where `Stage` is an
         `IntEnum` defined at module scope), and (c) `ast.Name` references to module-level int constants
-        (``qd.checkpoint(CP_LOAD, ...)`` where ``CP_LOAD`` is an int defined at module scope). For (b) and (c) we return
+        (`qd.checkpoint(CP_LOAD, ...)` where `CP_LOAD` is an int defined at module scope). For (b) and (c) we return
         the resolved value AS-IS (without re-wrapping through `int(...)`) so an IntEnum member identity is preserved
         end-to-end -- the user writes `qd.checkpoint(Stage.SIM, ...)`, then reads `status.checkpoint` and gets back
         `Stage.SIM`, not the raw int. Rejects everything else with a clear error so the user gets a compile-time
@@ -228,10 +228,10 @@ class CheckpointTransformer:
         yield_on_cpp_arg_id: int = -1
         if not info.is_implicit:
             # Resolve `yield_on=` (a bare parameter or `@qd.data_oriented` / `@dataclasses.dataclass` member ndarray) to
-            # its flat C++ arg-id at AST-build time. ``resolve_ndarray_kernel_arg_id`` raises a user-facing
-            # ``QuadrantsSyntaxError`` if the expression does not name a real ndarray kernel argument, which keeps the
+            # its flat C++ arg-id at AST-build time. `resolve_ndarray_kernel_arg_id` raises a user-facing
+            # `QuadrantsSyntaxError` if the expression does not name a real ndarray kernel argument, which keeps the
             # diagnostic at the `with` site instead of leaking into the launcher. Both the label (for
-            # ``checkpoint_yield_on_args`` / introspection) and the resolved arg-id (for the runtime) are stashed and
+            # `checkpoint_yield_on_args` / introspection) and the resolved arg-id (for the runtime) are stashed and
             # forwarded to the launch path below.
             # pylint: disable-next=C0415,import-outside-toplevel
             from quadrants.lang.ast.ast_transformers.ndarray_arg_resolver import (
@@ -313,7 +313,7 @@ class CheckpointTransformer:
 
     @staticmethod
     def _make_implicit_checkpoint_with(for_stmt: ast.For) -> ast.With:
-        """Construct a synthetic ``with qd.checkpoint(): <for_stmt>`` AST node carrying the `_qd_implicit` marker.
+        """Construct a synthetic `with qd.checkpoint(): <for_stmt>` AST node carrying the `_qd_implicit` marker.
 
         The `qd` name resolves via the kernel's module globals at AST-walk time; in practice every kernel that imports
         `quadrants as qd` (the canonical pattern) has it available. If the user imported as `import quadrants as t`,

@@ -1,8 +1,8 @@
-"""Tests for the ``qd.graph`` namespace and the deprecation of the flat ``qd.graph_*`` spellings.
+"""Tests for the `qd.graph` namespace and the deprecation of the flat `qd.graph_*` spellings.
 
-``qd.graph.do_while`` / ``qd.graph.parallel_context`` / ``qd.graph.parallel`` are the canonical spellings; the flat
-``qd.graph_do_while`` / ``qd.graph_parallel_context`` / ``qd.graph_parallel`` names remain valid but emit a
-``DeprecationWarning`` at compile time. Both spellings are recognized by the AST compiler. The pure-AST matching /
+`qd.graph.do_while` / `qd.graph.parallel_context` / `qd.graph.parallel` are the canonical spellings; the flat
+`qd.graph_do_while` / `qd.graph_parallel_context` / `qd.graph_parallel` names remain valid but emit a
+`DeprecationWarning` at compile time. Both spellings are recognized by the AST compiler. The pure-AST matching /
 warning logic is unit-tested directly (backend-independent); the functional and deprecation-warning behaviour is also
 exercised end-to-end through real graph kernels.
 """
@@ -20,7 +20,7 @@ from tests.helpers import test_utils
 
 
 def _func(expr_src):
-    """Parse a call expression and return its ``func`` AST node (e.g. ``qd.graph.do_while`` from ``...(x)``)."""
+    """Parse a call expression and return its `func` AST node (e.g. `qd.graph.do_while` from `...(x)`)."""
     return ast.parse(expr_src, mode="eval").body.func
 
 

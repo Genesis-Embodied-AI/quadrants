@@ -1,4 +1,8 @@
+import dataclasses
+import gc
 import pathlib
+
+import pytest
 
 import quadrants as qd
 from quadrants.lang.misc import get_host_arch_list
@@ -241,3 +245,32 @@ def test_fastcache(tmp_path: pathlib.Path, monkeypatch):
     assert is_valid
     assert value[()] == 4
     assert len(fun._primal._compiled_kernel_data_by_key) == 1
+
+
+@pytest.mark.parametrize("slots", [False, True])
+@test_utils.test(arch=qd.cpu)
+def test_launch_cache_expires_with_dataclass_argument(slots: bool) -> None:
+    """Check that replacing a discarded dataclass argument reads its new scalar value.
+
+    Cached launch values must be discarded with the argument so reuse of its Python ID cannot return stale values.
+    Slotted dataclasses without weak-reference support must also read the new values correctly.
+    """
+
+    @dataclasses.dataclass(frozen=True, slots=slots)
+    class State:
+        value: float
+
+    @qd.kernel
+    def read(state: qd.RuntimeTyped) -> qd.f32:
+        return state.value
+
+    for value in (1.5, 2.5, 3.5):
+        state = State(value)
+        assert read(state) == value
+        assert read(state) == value
+        cache = read._primal._launch_context_buffer_cache
+        assert bool(cache._launch_ctx_cache) is not slots
+        del state
+        gc.collect()
+        assert not cache._launch_ctx_cache
+        assert not cache._launch_ctx_cache_tracker
