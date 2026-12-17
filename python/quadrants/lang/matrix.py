@@ -1909,13 +1909,10 @@ class MatrixNdarray(Ndarray):
             value = [[i] for i in value]
         for i in range(self.n):
             for j in range(self.m):
-                # A scalar index returns a matrix/vector; BufferView is returned only for slices.
-                self[key][i, j] = value[i][j]  # pyright: ignore[reportIndexIssue]
+                self[key][i, j] = value[i][j]
 
     @python_scope
     def __getitem__(self, key):
-        if isinstance(key, slice):
-            return self._slice_to_buffer_view(key)
         key = () if key is None else (key,) if isinstance(key, numbers.Number) else tuple(key)
         return Matrix([[NdarrayHostAccess(self, key, (i, j)) for j in range(self.m)] for i in range(self.n)])
 
@@ -2061,13 +2058,10 @@ class VectorNdarray(Ndarray):
         if not isinstance(value, (list, tuple)):
             value = list(value)
         for i in range(self.n):
-            # A scalar index returns a matrix/vector; BufferView is returned only for slices.
-            self[key][i] = value[i]  # pyright: ignore[reportIndexIssue]
+            self[key][i] = value[i]
 
     @python_scope
     def __getitem__(self, key):
-        if isinstance(key, slice):
-            return self._slice_to_buffer_view(key)
         key = () if key is None else (key,) if isinstance(key, numbers.Number) else tuple(key)
         return Vector([NdarrayHostAccess(self, key, (i,)) for i in range(self.n)])
 
