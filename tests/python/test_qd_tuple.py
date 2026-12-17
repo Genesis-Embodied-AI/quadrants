@@ -51,10 +51,13 @@ def test_tuple_identity_cache_and_lifetime(monkeypatch: pytest.MonkeyPatch) -> N
         assert read(first) == 3
     reference = weakref.ref(first)
     identity = id(first)
+    launch_cache = read._primal._launch_context_buffer_cache._launch_ctx_cache
+    assert any(identity in key for key in launch_cache)
     del first
     gc.collect()
     assert reference() is None
     assert identity not in qd_tuple_schemas._schemas._entries
+    assert all(identity not in key for key in launch_cache)
     qd.reset()
     assert not qd_tuple_schemas._schemas._entries
 

@@ -11,6 +11,7 @@ from colorama import Fore, Style
 from quadrants._lib import core as _qd_core
 from quadrants._logging import is_logging_effective
 from quadrants.lang import impl
+from quadrants.lang._qd_tuple import QdTuple
 from quadrants.types import Template
 from quadrants.types.primitive_types import (
     all_types,
@@ -365,6 +366,10 @@ def is_dataclass_instance(obj: Any) -> TypeGuard["DataclassInstance"]:
         if "__dataclass_fields__" in klass.__dict__:
             return True
     return False
+
+
+def is_container(obj: object) -> bool:
+    return isinstance(obj, QdTuple) or is_dataclass_instance(obj) or is_data_oriented(obj)
 
 
 def is_qd_template(annotation: Any) -> bool:
