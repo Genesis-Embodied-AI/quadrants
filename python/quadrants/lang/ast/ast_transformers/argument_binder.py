@@ -66,6 +66,7 @@ def _decl_and_create_variable(
     this_arg_mem_spec_sig: tuple[Any, ...] | None,
     prefix_name: str,
     py_value: Any = None,
+    argument_slots: list[int] | None = None,
 ) -> tuple[bool, Any]:
     """Return (needs_declaration_call, value).
 
@@ -93,6 +94,7 @@ def _decl_and_create_variable(
                     needs_grad,
                     BoundaryMode(boundary),
                     layout,
+                    argument_slots,
                 ),
             )
         if marker == _TENSOR_T_FIELD_MARKER:
@@ -107,6 +109,7 @@ def _decl_and_create_variable(
             (
                 to_quadrants_type(this_arg_mem_spec_sig),
                 full_name,
+                argument_slots,
             ),
         )
     if isinstance(annotation, buffer_view_type.BufferViewType):
@@ -118,9 +121,10 @@ def _decl_and_create_variable(
             full_name + "_buf",
             needs_grad,
             BoundaryMode(boundary),
+            argument_slots=argument_slots,
         )
-        offset = kernel_arguments.decl_scalar_arg(primitive_types.i32, full_name + "_offset")
-        size = kernel_arguments.decl_scalar_arg(primitive_types.i32, full_name + "_size")
+        offset = kernel_arguments.decl_scalar_arg(primitive_types.i32, full_name + "_offset", argument_slots)
+        size = kernel_arguments.decl_scalar_arg(primitive_types.i32, full_name + "_size", argument_slots)
         return False, BufferView(arr, offset, size)
     if isinstance(annotation, ndarray_type.NdarrayType):
         assert this_arg_mem_spec_sig is not None
@@ -139,13 +143,14 @@ def _decl_and_create_variable(
                 needs_grad,
                 BoundaryMode(boundary),
                 layout,
+                argument_slots,
             ),
         )
     if isinstance(annotation, MatrixType):
-        return False, kernel_arguments.decl_matrix_arg(annotation, name)
+        return False, kernel_arguments.decl_matrix_arg(annotation, name, argument_slots)
     if isinstance(annotation, StructType):
-        return False, kernel_arguments.decl_struct_arg(annotation, name)
-    return False, kernel_arguments.decl_scalar_arg(annotation, name)
+        return False, kernel_arguments.decl_struct_arg(annotation, name, argument_slots)
+    return False, kernel_arguments.decl_scalar_arg(annotation, name, argument_slots)
 
 
 def bind_kernel_arg(
@@ -160,6 +165,7 @@ def bind_kernel_arg(
         bind_dataclass(ctx, (argument_name,), argument_type, this_arg_mem_spec_sig, arg_value)
         return
 
+    argument_slots: list[int] = []
     needs_declaration_call, obj = _decl_and_create_variable(
         ctx,
         argument_type,
@@ -167,11 +173,13 @@ def bind_kernel_arg(
         this_arg_mem_spec_sig if ctx.arg_mem_spec_sigs is not None else None,
         "",
         arg_value,
+        argument_slots,
     )
     if needs_declaration_call:
         # Function call
         decl_type_func, type_args = obj
         obj = decl_type_func(*type_args)
+    ctx.kernel_compile_context.current_pass.argument_slots_by_path[(argument_name,)] = tuple(argument_slots)
     ctx.create_variable(argument_name, obj)
 
 
@@ -188,6 +196,7 @@ def bind_dataclass(
     ctx.create_variable(format_argument_path(parent_argument_path), arg_value)
     pass_ctx = ctx.kernel_compile_context.current_pass
     pass_ctx.bound_dataclass_ids.add(id(arg_value))
+    pass_ctx.argument_slots_by_path[parent_argument_path] = ()
     # Register the full tree before pruning can skip unused nested dataclasses.
     pass_ctx.register_runtime_dataclass_schema_tree(
         arg_value, argument_type, format_argument_path(parent_argument_path)
@@ -232,12 +241,14 @@ def bind_dataclass(
                 if this_arg_mem_spec_sig is not None
                 else _build_arg_mem_spec_sig(child, field.type, format_argument_path(argument_path))
             )
+            argument_slots: list[int] = []
             needs_declaration_call, value = _decl_and_create_variable(
-                ctx, field.type, format_argument_path(argument_path), field_mem_spec_sig, "", child
+                ctx, field.type, format_argument_path(argument_path), field_mem_spec_sig, "", child, argument_slots
             )
             if needs_declaration_call:
                 decl_type_func, type_args = value
                 value = decl_type_func(*type_args)
+            pass_ctx.argument_slots_by_path[argument_path] = tuple(argument_slots)
         bindings[member_key] = MemberBinding(argument_path, field.type, value)
 
 

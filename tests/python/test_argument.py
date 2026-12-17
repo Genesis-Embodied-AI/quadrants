@@ -1,6 +1,12 @@
+import dataclasses
+from typing import Any
+
 import pytest
 
 import quadrants as qd
+from quadrants.lang import _func_base
+from quadrants.lang.ast.ast_transformer_utils import FuncCompilePassContext
+from quadrants.lang.ast.ast_transformers import function_def_transformer
 
 from tests.helpers import test_utils
 
@@ -324,3 +330,64 @@ def test_arg_4k():
 
     a = vec1024([i for i in range(1024)])
     assert bar(a) == 523776
+
+
+@pytest.mark.parametrize("reorder", ["declarations", "dataclass_members"])
+@test_utils.test(arch=qd.cpu)
+def test_argument_values_follow_recorded_slots(reorder: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Check that values reach their allocated slots when compilation or dataclass launch traversal is reversed.
+
+    Scalars, nested dataclass members, an ndarray, and a three-slot buffer view must still supply the correct values.
+    Changing inputs between calls checks the uncached launch path as well as the initial launch.
+    """
+    if reorder == "declarations":
+        bind_kernel_arg = function_def_transformer.bind_kernel_arg
+        pending: list[tuple[Any, ...]] = []
+
+        def bind_in_reverse(
+            ctx: FuncCompilePassContext,
+            argument_name: str,
+            argument_type: Any,
+            this_arg_mem_spec_sig: tuple[Any, ...] | None,
+            arg_value: Any = None,
+        ) -> None:
+            pending.append((ctx, argument_name, argument_type, this_arg_mem_spec_sig, arg_value))
+            if len(pending) == len(ctx.runtime_arg_metas):
+                for args in reversed(pending):
+                    bind_kernel_arg(*args)
+                pending.clear()
+
+        monkeypatch.setattr(function_def_transformer, "bind_kernel_arg", bind_in_reverse)
+    else:
+        get_plan = _func_base._get_frozen_dc_plan
+
+        def get_reversed_plan(*args: Any) -> tuple:
+            return tuple(reversed(get_plan(*args)))
+
+        monkeypatch.setattr(_func_base, "_get_frozen_dc_plan", get_reversed_plan)
+
+    @dataclasses.dataclass(frozen=True)
+    class Inner:
+        value: int
+
+    @dataclasses.dataclass(frozen=True)
+    class State:
+        value: int
+        inner: Inner
+        unused: int = 99
+
+    @qd.kernel
+    def run(bias: qd.i32, state: State, array: qd.types.NDArray[qd.i32, 1], view: qd.BufferView[qd.i32]) -> qd.i32:
+        return (
+            bias + 10 * state.value + 100 * state.inner.value + 1000 * array[0] + 10000 * view[0] + 100000 * view.size
+        )
+
+    array = qd.ndarray(qd.i32, shape=(4,))
+    array.fill(4)
+    array[1] = 5
+    view = array[1:3]
+    state = State(2, Inner(3))
+    assert run(1, state, array, view) == 254321
+    array[0] = 6
+    array[1] = 7
+    assert run(8, state, array, view) == 276328

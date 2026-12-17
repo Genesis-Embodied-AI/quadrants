@@ -225,6 +225,9 @@ class KernelCompilePassContext:
         # Instance                          Discovery              Enforcement
         # Dataclass-annotated kernel arg    Always                 Always, even if unused
         # Nested dataclass-typed field      Every declared path    Only paths kept by pruning
+        # Native parameter slots allocated for each direct argument or dataclass member in this pass.
+        # Empty tuples mark containers and values that do not occupy native slots.
+        self.argument_slots_by_path: dict[ArgumentPath, tuple[int, ...]] = {}
         self.bound_dataclass_ids: set[int] = set()
         # Dataclass roots: (argument index, attribute path, argument path, declared type).
         self.launch_infos_for_root_dataclasses_in_data_oriented: list[

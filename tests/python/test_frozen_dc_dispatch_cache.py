@@ -315,7 +315,7 @@ def test_frozen_dc_cache_many_fields():
 
 @test_utils.test(arch=qd.cpu)
 def test_frozen_dc_plan_id_reuse_guard():
-    """Simulate id() reuse: after the original used_params set is deleted, a new set at the same address must not
+    """Simulate id() reuse: after the original slot mapping is deleted, a new mapping at the same address must not
     receive the stale cached plan.  CPython 3.13+ (mimalloc) makes this scenario likely in practice.
     """
     from quadrants.lang._name_utils import create_argument_path
@@ -328,7 +328,7 @@ def test_frozen_dc_plan_id_reuse_guard():
     fields_dict = schema.fields
     flat_x = create_argument_path(("S",), "x")
 
-    params_a = {flat_x, ("S", "y")}
+    params_a = {flat_x: (0,), ("S", "y"): (1,)}
     plan_a = _get_frozen_dc_plan(params_a, schema, ("S",), fields_dict)
     assert len(plan_a) == 1
     assert plan_a[0][0] == "x"
@@ -337,7 +337,7 @@ def test_frozen_dc_plan_id_reuse_guard():
     saved_id = id(params_a)
     del params_a
 
-    params_b = {("S", "z")}
+    params_b = {("S", "z"): (0,)}
     if id(params_b) == saved_id:
         plan_b = _get_frozen_dc_plan(params_b, schema, ("S",), fields_dict)
         assert plan_b == (), (

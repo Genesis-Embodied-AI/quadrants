@@ -98,8 +98,8 @@ _is_cpython = sys.implementation.name == "cpython"
 #
 # Two caches eliminate this overhead:
 #
-# 1. **Field plan cache** (module-level): for a given (struct class, used_parameters set, basename) triple, pre-compute
-#    which fields are active and their (name, full_name, type) tuples. Reduces the 43-iteration filter loop to ~10-15
+# 1. **Field plan cache** (module-level): for a given (schema, argument slot mapping, basename) triple, pre-compute
+#    which fields are active and their (name, full_name, type, slots) tuples. Reduces the 43-iteration filter loop to ~10-15
 #    direct entries.
 #
 # 2. **Unwrapped-value cache** (per-instance `_qd_dc_unwrapped`): for a frozen dataclass, field values never change,
@@ -107,7 +107,8 @@ _is_cpython = sys.implementation.name == "cpython"
 #    Keyed by `id(annotated_type)` so one instance reused under several ancestor annotations keeps a per-view entry.
 
 _frozen_dc_plans: dict[
-    tuple[int, DataclassSchema, ArgumentPath], tuple[set[ArgumentPath], tuple[tuple[str, ArgumentPath, Any], ...]]
+    tuple[int, DataclassSchema, ArgumentPath],
+    tuple[dict[ArgumentPath, tuple[int, ...]], tuple[tuple[str, ArgumentPath, Any, tuple[int, ...]], ...]],
 ] = {}
 
 _frozen_dc_plans_hook_registered = False
@@ -121,32 +122,32 @@ def _ensure_frozen_dc_plans_reset_hook():
 
 
 def _get_frozen_dc_plan(
-    used_params: set[ArgumentPath],
+    argument_slots_by_path: dict[ArgumentPath, tuple[int, ...]],
     struct_cls: DataclassSchema,
     basename: ArgumentPath,
     fields_dict: Mapping[str, DataclassMember],
-) -> tuple[tuple[str, ArgumentPath, Any], ...]:
+) -> tuple[tuple[str, ArgumentPath, Any, tuple[int, ...]], ...]:
     _ensure_frozen_dc_plans_reset_hook()
-    key = (id(used_params), struct_cls, basename)
+    key = (id(argument_slots_by_path), struct_cls, basename)
     entry = _frozen_dc_plans.get(key)
-    # Guard against id() reuse: after the original set is garbage-collected, a new set can be allocated at the same
+    # Guard against id() reuse: after the original mapping is garbage-collected, a new mapping can be allocated at the same
     # address. mimalloc (default in CPython 3.13+) makes this significantly more likely. Validate with an identity check
     # so a stale plan from a different kernel specialization is never returned.
-    if entry is not None and entry[0] is used_params:
+    if entry is not None and entry[0] is argument_slots_by_path:
         return entry[1]
     # `Final[T]` fields are baked constants with no runtime arg slot, so exclude them from the plan to keep the arg
     # count consistent.
     final_names = struct_cls.final_names
-    entries: list[tuple[str, ArgumentPath, Any]] = []
+    entries: list[tuple[str, ArgumentPath, Any, tuple[int, ...]]] = []
     for field in fields_dict.values():
         if field.name in final_names:
             continue
         full_name = create_argument_path(basename, field.name)
-        if full_name not in used_params:
+        if full_name not in argument_slots_by_path:
             continue
-        entries.append((field.name, full_name, field.type))
+        entries.append((field.name, full_name, field.type, argument_slots_by_path[full_name]))
     plan = tuple(entries)
-    _frozen_dc_plans[key] = (used_params, plan)
+    _frozen_dc_plans[key] = (argument_slots_by_path, plan)
     return plan
 
 
@@ -535,14 +536,14 @@ class FuncBase:
 
     @staticmethod
     def _recursive_set_args(
-        used_py_dataclass_parameters: set[ArgumentPath],
+        argument_slots_by_path: dict[ArgumentPath, tuple[int, ...]],
         py_dataclass_basename: ArgumentPath,
         launch_ctx: KernelLaunchContext,
         launch_ctx_buffer: DefaultDict[KernelBatchedArgType, list[tuple]],
         needed_arg_type: Type,
         provided_arg_type: Type,
         v: Any,
-        index: int,
+        argument_slots: tuple[int, ...],
         actual_argument_slot: int,
         callbacks: list[Callable[[], Any]],
     ) -> tuple[int, bool]:
@@ -551,6 +552,8 @@ class FuncBase:
         launch context of a given kernel. Apart from a few exceptions, no call is made to the launch context directly,
         but rather accumulated in a buffer to be called all at once in a later stage. This avoid accumulating pybind11
         overhead for every single argument.
+
+        Use the slots recorded during compilation rather than inferring their positions from traversal order.
 
         Returns the number of underlying kernel args being set for a given Python arg, and whether the launch context
         buffer can be cached (see 'launch_kernel' for details).
@@ -604,6 +607,40 @@ class FuncBase:
                 # Field/SNode/scalar template: launch path is a no-op (templates don't set kernel args).
                 return 0, True
 
+        if is_runtime_dataclass_schema(needed_arg_type):
+            needed_arg_fields = needed_arg_type.fields
+            expected_type = needed_arg_type.dataclass_type
+            assert provided_arg_type is expected_type
+            idx = 0
+            is_launch_ctx_cacheable = True
+            # PERF: Cache active field paths and unwrapped values to avoid scanning unused fields on each launch.
+            plan = _get_frozen_dc_plan(
+                argument_slots_by_path, needed_arg_type, py_dataclass_basename, needed_arg_fields
+            )
+            unwrapped = _get_frozen_dc_unwrapped(v, needed_arg_type, needed_arg_fields)
+            for field_name, field_full_name, field_type, member_slots in plan:
+                field_value = unwrapped[field_name]
+                num_args_, is_member_cacheable = FuncBase._recursive_set_args(
+                    argument_slots_by_path,
+                    field_full_name,
+                    launch_ctx,
+                    launch_ctx_buffer,
+                    field_type,
+                    type(field_value),
+                    field_value,
+                    member_slots,
+                    actual_argument_slot,
+                    callbacks,
+                )
+                idx += num_args_
+                # Frozen scalar members cannot change; other members may still have mutable contents.
+                is_launch_ctx_cacheable &= is_member_cacheable or id(field_type) in primitive_types.type_ids
+            return idx, is_launch_ctx_cacheable
+
+        if not argument_slots:
+            return 0, True
+
+        index = argument_slots[0]
         # Note: do not use sth like "needed == f32". That would be slow.
         if needed_arg_type_id in primitive_types.real_type_ids:
             if not isinstance(v, (float, int, np.floating, np.integer)):
@@ -620,42 +657,12 @@ class FuncBase:
                 launch_ctx_buffer[_UINT].append((index, v))
             # See for reference: https://docs.python.org/3/c-api/long.html#c.PyLong_FromLong
             return 1, _is_cpython and -5 <= v <= 256
-        if is_runtime_dataclass_schema(needed_arg_type):
-            needed_arg_fields = needed_arg_type.fields
-            expected_type = needed_arg_type.dataclass_type
-            assert provided_arg_type is expected_type
-            idx = 0
-            is_launch_ctx_cacheable = True
-            # PERF: Cache active field paths and unwrapped values to avoid scanning unused fields on each launch.
-            plan = _get_frozen_dc_plan(
-                used_py_dataclass_parameters, needed_arg_type, py_dataclass_basename, needed_arg_fields
-            )
-            unwrapped = _get_frozen_dc_unwrapped(v, needed_arg_type, needed_arg_fields)
-            for field_name, field_full_name, field_type in plan:
-                field_value = unwrapped[field_name]
-                num_args_, is_member_cacheable = FuncBase._recursive_set_args(
-                    used_py_dataclass_parameters,
-                    field_full_name,
-                    launch_ctx,
-                    launch_ctx_buffer,
-                    field_type,
-                    type(field_value),
-                    field_value,
-                    index + idx,
-                    actual_argument_slot,
-                    callbacks,
-                )
-                idx += num_args_
-                # Frozen scalar members cannot change; other members may still have mutable contents.
-                is_launch_ctx_cacheable &= is_member_cacheable or id(field_type) in primitive_types.type_ids
-            return idx, is_launch_ctx_cacheable
-
         if needed_arg_basetype is buffer_view_type.BufferViewType and isinstance(v, BufferViewInstance):
             inner = v.get_ndarray()
             assert isinstance(inner, Ndarray)
             launch_ctx_buffer[_QD_ARRAY].append((index, inner.arr))
-            launch_ctx_buffer[_INT].append((index + 1, int(v.offset)))
-            launch_ctx_buffer[_INT].append((index + 2, int(v.size)))
+            launch_ctx_buffer[_INT].append((argument_slots[1], int(v.offset)))
+            launch_ctx_buffer[_INT].append((argument_slots[2], int(v.size)))
             return 3, False
         if needed_arg_basetype is ndarray_type.NdarrayType and isinstance(v, Ndarray):
             v_primal = v.arr

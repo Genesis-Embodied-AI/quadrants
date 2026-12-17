@@ -399,6 +399,7 @@ class Kernel(FuncBase):
         self.fe_ll_cache_observations: FeLlCacheObservations = FeLlCacheObservations()
 
         self._launch_context_buffer_cache = LaunchContextBufferCache()
+        self._argument_slots_by_path_by_key: dict[CompiledKernelKeyType, dict[ArgumentPath, tuple[int, ...]]] = {}
         self._argument_slots_and_paths_for_ndarrays_in_containers_by_key: dict[
             CompiledKernelKeyType, list[tuple[int, int, tuple[str, ...]]]
         ] = {}
@@ -532,6 +533,7 @@ class Kernel(FuncBase):
         )
         self._kernel_cpp = None
         self._used_py_dataclass_parameters_by_key_enforcing.clear()
+        self._argument_slots_by_path_by_key.clear()
         self._argument_slots_and_paths_for_ndarrays_in_containers_by_key.clear()
         self._launch_infos_for_root_dataclasses_in_data_oriented_by_key.clear()
         self._tensor_unwrap_indices = None
@@ -713,6 +715,7 @@ class Kernel(FuncBase):
                 if _pass == 1:
                     assert key not in self._materialized_kernels
                     self._materialized_kernels[key] = quadrants_kernel
+                    self._argument_slots_by_path_by_key[key] = kernel_ctx.current_pass.argument_slots_by_path
                     self._argument_slots_and_paths_for_ndarrays_in_containers_by_key[key] = (
                         kernel_ctx.current_pass.argument_slots_and_paths_for_ndarrays_in_containers
                     )
@@ -797,16 +800,13 @@ class Kernel(FuncBase):
             launch_ctx_buffer: dict[KernelBatchedArgType, list[tuple]] = defaultdict(list)
             actual_argument_slot = 0
             is_launch_ctx_cacheable = True
-            template_num = 0
-            i_out = 0
+            argument_slots_by_path = self._argument_slots_by_path_by_key[key]
             # `checkpoint_yield_on_cpp_arg_ids` is populated at AST-build time (see
             # `CheckpointTransformer.build_checkpoint_with`); no per-arg name match is needed here. The launch path
             # below forwards the table to the launch context with a single `forward_yield_on_table_to_ctx` call.
             for i_in, val in enumerate(args):
                 needed_ = self._current_launch.runtime_arg_metas[i_in].annotation
                 if needed_ is template or type(needed_) is template:
-                    template_num += 1
-                    i_out += 1
                     continue
                 if (
                     val is None
@@ -828,38 +828,36 @@ class Kernel(FuncBase):
                 # directly below without per-arg name matching here. This uniformly handles bare parameter conditions
                 # (`qd.graph_do_while(counter)`) and `@qd.data_oriented` member conditions
                 # (`qd.graph_do_while(self.counter)`).
-                num_args_, is_launch_ctx_cacheable_ = self._recursive_set_args(
-                    self._used_py_dataclass_parameters_by_key_enforcing[key],
+                _, is_launch_ctx_cacheable_ = self._recursive_set_args(
+                    argument_slots_by_path,
                     (self._current_launch.runtime_arg_metas[i_in].name,),
                     launch_ctx,
                     launch_ctx_buffer,
                     needed_,
                     type(val),
                     val,
-                    i_out - template_num,
+                    argument_slots_by_path.get((self._current_launch.runtime_arg_metas[i_in].name,), ()),
                     actual_argument_slot,
                     callbacks,
                 )
-                i_out += num_args_
                 is_launch_ctx_cacheable &= is_launch_ctx_cacheable_
 
             if self._launch_infos_for_root_dataclasses_in_data_oriented_by_key:
                 launch_infos = self._launch_infos_for_root_dataclasses_in_data_oriented_by_key.get(key, ())
                 for arg_idx, path, argument_path, dataclass_type in launch_infos:
                     dataclass_instance = self._get_live_container_member(args, arg_idx, path)
-                    num_args, cacheable = self._recursive_set_args(
-                        self._used_py_dataclass_parameters_by_key_enforcing[key],
+                    _, cacheable = self._recursive_set_args(
+                        argument_slots_by_path,
                         argument_path,
                         launch_ctx,
                         launch_ctx_buffer,
                         dataclass_type,
                         type(dataclass_instance),
                         dataclass_instance,
-                        i_out - template_num,
+                        argument_slots_by_path[argument_path],
                         actual_argument_slot,
                         callbacks,
                     )
-                    i_out += num_args
                     is_launch_ctx_cacheable &= cacheable
 
             struct_nd_info = self._argument_slots_and_paths_for_ndarrays_in_containers_by_key.get(key)
