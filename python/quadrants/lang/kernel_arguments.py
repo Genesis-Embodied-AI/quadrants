@@ -102,7 +102,7 @@ def get_type_for_kernel_args(dtype, name):
     return dtype
 
 
-def decl_matrix_arg(matrixtype: MatrixType, name: str, argument_slots: list[int] | None = None) -> Matrix:
+def decl_matrix_arg(matrixtype: MatrixType, name: str, argument_slots: list[int] | None = None) -> Expr | Matrix:
     arg_type = get_type_for_kernel_args(matrixtype, name)
     arg_id = impl.get_runtime().compiling_callable.insert_scalar_param(arg_type, name)
     if argument_slots is not None:

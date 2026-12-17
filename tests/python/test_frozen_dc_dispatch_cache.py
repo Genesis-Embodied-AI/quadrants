@@ -315,8 +315,9 @@ def test_frozen_dc_cache_many_fields():
 
 @test_utils.test(arch=qd.cpu)
 def test_frozen_dc_plan_id_reuse_guard():
-    """Simulate id() reuse: after the original slot mapping is deleted, a new mapping at the same address must not
-    receive the stale cached plan.  CPython 3.13+ (mimalloc) makes this scenario likely in practice.
+    """Check that reusing a slot mapping's identity does not reuse its cached dataclass launch plan.
+
+    A new mapping at the same address must not receive the old plan. CPython 3.13+ (mimalloc) makes this more likely.
     """
     from quadrants.lang._name_utils import create_argument_path
 

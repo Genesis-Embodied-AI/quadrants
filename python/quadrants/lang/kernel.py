@@ -828,7 +828,7 @@ class Kernel(FuncBase):
                 # directly below without per-arg name matching here. This uniformly handles bare parameter conditions
                 # (`qd.graph_do_while(counter)`) and `@qd.data_oriented` member conditions
                 # (`qd.graph_do_while(self.counter)`).
-                _, is_launch_ctx_cacheable_ = self._recursive_set_args(
+                is_launch_ctx_cacheable_ = self._recursive_set_args(
                     argument_slots_by_path,
                     (self._current_launch.runtime_arg_metas[i_in].name,),
                     launch_ctx,
@@ -846,7 +846,7 @@ class Kernel(FuncBase):
                 launch_infos = self._launch_infos_for_root_dataclasses_in_data_oriented_by_key.get(key, ())
                 for arg_idx, path, argument_path, dataclass_type in launch_infos:
                     dataclass_instance = self._get_live_container_member(args, arg_idx, path)
-                    _, cacheable = self._recursive_set_args(
+                    cacheable = self._recursive_set_args(
                         argument_slots_by_path,
                         argument_path,
                         launch_ctx,

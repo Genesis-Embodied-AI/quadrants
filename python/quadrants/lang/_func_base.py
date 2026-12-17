@@ -98,9 +98,9 @@ _is_cpython = sys.implementation.name == "cpython"
 #
 # Two caches eliminate this overhead:
 #
-# 1. **Field plan cache** (module-level): for a given (schema, argument slot mapping, basename) triple, pre-compute
-#    which fields are active and their (name, full_name, type, slots) tuples. Reduces the 43-iteration filter loop to ~10-15
-#    direct entries.
+# 1. **Field plan cache**: For each schema, argument slot mapping, and basename, cache the active fields and their
+#    (name, full_name, type, slots) tuples. This replaces scanning every field on each launch with iterating only the
+#    active fields.
 #
 # 2. **Unwrapped-value cache** (per-instance `_qd_dc_unwrapped`): for a frozen dataclass, field values never change,
 #    so cache each field's unwrapped (post-`_unwrap()`) value, eliminating `getattr` + `_unwrap()` per launch.
@@ -130,9 +130,9 @@ def _get_frozen_dc_plan(
     _ensure_frozen_dc_plans_reset_hook()
     key = (id(argument_slots_by_path), struct_cls, basename)
     entry = _frozen_dc_plans.get(key)
-    # Guard against id() reuse: after the original mapping is garbage-collected, a new mapping can be allocated at the same
-    # address. mimalloc (default in CPython 3.13+) makes this significantly more likely. Validate with an identity check
-    # so a stale plan from a different kernel specialization is never returned.
+    # Guard against id() reuse: after the original mapping is garbage-collected, a new mapping can be allocated at the
+    # same address. mimalloc (default in CPython 3.13+) makes this significantly more likely. Validate with an identity
+    # check so a stale plan from a different kernel specialization is never returned.
     if entry is not None and entry[0] is argument_slots_by_path:
         return entry[1]
     # `Final[T]` fields are baked constants with no runtime arg slot, so exclude them from the plan to keep the arg
@@ -546,7 +546,7 @@ class FuncBase:
         argument_slots: tuple[int, ...],
         actual_argument_slot: int,
         callbacks: list[Callable[[], Any]],
-    ) -> tuple[int, bool]:
+    ) -> bool:
         """
         This function processes all the input python-side arguments of a given kernel so as to add them to the current
         launch context of a given kernel. Apart from a few exceptions, no call is made to the launch context directly,
@@ -555,11 +555,7 @@ class FuncBase:
 
         Use the slots recorded during compilation rather than inferring their positions from traversal order.
 
-        Returns the number of underlying kernel args being set for a given Python arg, and whether the launch context
-        buffer can be cached (see 'launch_kernel' for details).
-
-        Note that templates don't set kernel args, and a single scalar, an external array (numpy or torch) or a quadrants
-        ndarray all set 1 kernel arg. Similarlty, a struct of N ndarrays would set N kernel args.
+        Return whether the launch context buffer can be cached (see 'launch_kernel' for details).
         """
         if actual_argument_slot >= MAX_ARG_NUM:
             raise QuadrantsRuntimeError(
@@ -605,13 +601,29 @@ class FuncBase:
                 v = cast(Any, v)
             else:
                 # Field/SNode/scalar template: launch path is a no-op (templates don't set kernel args).
-                return 0, True
+                return True
 
+        index = argument_slots[0] if argument_slots else 0
+        # Note: do not use sth like "needed == f32". That would be slow.
+        if needed_arg_type_id in primitive_types.real_type_ids:
+            if not isinstance(v, (float, int, np.floating, np.integer)):
+                raise QuadrantsRuntimeTypeError.get((index,), needed_arg_type.to_string(), provided_arg_type)
+            launch_ctx_buffer[_FLOAT].append((index, float(v)))
+            return False
+        if needed_arg_type_id in primitive_types.integer_type_ids:
+            if not isinstance(v, (int, np.integer, np.bool_)):
+                raise QuadrantsRuntimeTypeError.get((index,), needed_arg_type.to_string(), provided_arg_type)
+            v = int(v)
+            if is_signed(cook_dtype(needed_arg_type)):
+                launch_ctx_buffer[_INT].append((index, v))
+            else:
+                launch_ctx_buffer[_UINT].append((index, v))
+            # See for reference: https://docs.python.org/3/c-api/long.html#c.PyLong_FromLong
+            return _is_cpython and -5 <= v <= 256
         if is_runtime_dataclass_schema(needed_arg_type):
             needed_arg_fields = needed_arg_type.fields
             expected_type = needed_arg_type.dataclass_type
             assert provided_arg_type is expected_type
-            idx = 0
             is_launch_ctx_cacheable = True
             # PERF: Cache active field paths and unwrapped values to avoid scanning unused fields on each launch.
             plan = _get_frozen_dc_plan(
@@ -620,7 +632,7 @@ class FuncBase:
             unwrapped = _get_frozen_dc_unwrapped(v, needed_arg_type, needed_arg_fields)
             for field_name, field_full_name, field_type, member_slots in plan:
                 field_value = unwrapped[field_name]
-                num_args_, is_member_cacheable = FuncBase._recursive_set_args(
+                is_member_cacheable = FuncBase._recursive_set_args(
                     argument_slots_by_path,
                     field_full_name,
                     launch_ctx,
@@ -632,38 +644,20 @@ class FuncBase:
                     actual_argument_slot,
                     callbacks,
                 )
-                idx += num_args_
                 # Frozen scalar members cannot change; other members may still have mutable contents.
                 is_launch_ctx_cacheable &= is_member_cacheable or id(field_type) in primitive_types.type_ids
-            return idx, is_launch_ctx_cacheable
+            return is_launch_ctx_cacheable
 
         if not argument_slots:
-            return 0, True
+            return True
 
-        index = argument_slots[0]
-        # Note: do not use sth like "needed == f32". That would be slow.
-        if needed_arg_type_id in primitive_types.real_type_ids:
-            if not isinstance(v, (float, int, np.floating, np.integer)):
-                raise QuadrantsRuntimeTypeError.get((index,), needed_arg_type.to_string(), provided_arg_type)
-            launch_ctx_buffer[_FLOAT].append((index, float(v)))
-            return 1, False
-        if needed_arg_type_id in primitive_types.integer_type_ids:
-            if not isinstance(v, (int, np.integer, np.bool_)):
-                raise QuadrantsRuntimeTypeError.get((index,), needed_arg_type.to_string(), provided_arg_type)
-            v = int(v)
-            if is_signed(cook_dtype(needed_arg_type)):
-                launch_ctx_buffer[_INT].append((index, v))
-            else:
-                launch_ctx_buffer[_UINT].append((index, v))
-            # See for reference: https://docs.python.org/3/c-api/long.html#c.PyLong_FromLong
-            return 1, _is_cpython and -5 <= v <= 256
         if needed_arg_basetype is buffer_view_type.BufferViewType and isinstance(v, BufferViewInstance):
             inner = v.get_ndarray()
             assert isinstance(inner, Ndarray)
             launch_ctx_buffer[_QD_ARRAY].append((index, inner.arr))
             launch_ctx_buffer[_INT].append((argument_slots[1], int(v.offset)))
             launch_ctx_buffer[_INT].append((argument_slots[2], int(v.size)))
-            return 3, False
+            return False
         if needed_arg_basetype is ndarray_type.NdarrayType and isinstance(v, Ndarray):
             v_primal = v.arr
             v_grad = v.grad.arr if v.grad else None
@@ -671,7 +665,7 @@ class FuncBase:
                 launch_ctx_buffer[_QD_ARRAY].append((index, v_primal))
             else:
                 launch_ctx_buffer[_QD_ARRAY_WITH_GRAD].append((index, v_primal, v_grad))
-            return 1, True
+            return True
         if needed_arg_basetype is ndarray_type.NdarrayType:
             # v is things like torch Tensor and numpy array
             # Not adding type for this, since adds additional dependencies
@@ -769,7 +763,7 @@ class FuncBase:
                 raise QuadrantsRuntimeTypeError(
                     f"Argument {needed_arg_type} cannot be converted into required type {v}"
                 )
-            return 1, False
+            return False
         if issubclass(needed_arg_basetype, MatrixType):
             cast_func: Callable[[Any], int | float] | None = None
             if needed_arg_type.dtype in primitive_types.real_types:
@@ -791,7 +785,7 @@ class FuncBase:
 
             v = needed_arg_type(*v)
             needed_arg_type.set_kernel_struct_args(v, launch_ctx, (index,))
-            return 1, False
+            return False
         if needed_arg_basetype is StructType:
             # Unclear how to make the following pass typing checks StructType implements __instancecheck__,
             # which should be a classmethod, but is currently an instance method.
@@ -801,11 +795,11 @@ class FuncBase:
                     f"Argument {provided_arg_type} cannot be converted into required type {needed_arg_type}"
                 )
             needed_arg_type.set_kernel_struct_args(v, launch_ctx, (index,))
-            return 1, False
+            return False
         if needed_arg_type is template or needed_arg_basetype is template:
-            return 0, True
+            return True
         if needed_arg_basetype is sparse_matrix_builder:
             # Pass only the base pointer of the qd.types.sparse_matrix_builder() argument
             launch_ctx_buffer[_UINT].append((index, v._get_ndarray_addr()))
-            return 1, True
+            return True
         raise ValueError(f"Argument type mismatch. Expecting {needed_arg_type}, got {type(v)}.")
