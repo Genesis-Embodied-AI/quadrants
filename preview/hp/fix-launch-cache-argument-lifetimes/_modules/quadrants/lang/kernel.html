@@ -399,7 +399,7 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">quadrants.lang.impl</span><span class="w"> </span><span class="kn">import</span> <span class="n">Program</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">quadrants.lang.kernel_arguments</span><span class="w"> </span><span class="kn">import</span> <span class="n">ArgMetadata</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">quadrants.lang.shell</span><span class="w"> </span><span class="kn">import</span> <span class="n">_shell_pop_print</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">quadrants.lang.util</span><span class="w"> </span><span class="kn">import</span> <span class="n">cook_dtype</span><span class="p">,</span> <span class="n">is_data_oriented</span><span class="p">,</span> <span class="n">is_dataclass_instance</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">quadrants.lang.util</span><span class="w"> </span><span class="kn">import</span> <span class="n">cook_dtype</span><span class="p">,</span> <span class="n">is_container</span><span class="p">,</span> <span class="n">is_dataclass_instance</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">quadrants.types</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">ndarray_type</span><span class="p">,</span>
     <span class="n">primitive_types</span><span class="p">,</span>
@@ -503,9 +503,7 @@
         <span class="c1"># references remaining unchanged; weak references alone cannot detect member replacement.</span>
         <span class="k">try</span><span class="p">:</span>
             <span class="n">launch_ctx_cache_tracker_</span> <span class="o">+=</span> <span class="p">[</span>
-                <span class="n">ReferenceType</span><span class="p">(</span><span class="n">py_arg</span><span class="p">,</span> <span class="n">_evict_callback</span><span class="p">)</span>
-                <span class="k">for</span> <span class="n">py_arg</span> <span class="ow">in</span> <span class="n">py_args</span>
-                <span class="k">if</span> <span class="n">is_dataclass_instance</span><span class="p">(</span><span class="n">py_arg</span><span class="p">)</span> <span class="ow">or</span> <span class="n">is_data_oriented</span><span class="p">(</span><span class="n">py_arg</span><span class="p">)</span>
+                <span class="n">ReferenceType</span><span class="p">(</span><span class="n">py_arg</span><span class="p">,</span> <span class="n">_evict_callback</span><span class="p">)</span> <span class="k">for</span> <span class="n">py_arg</span> <span class="ow">in</span> <span class="n">py_args</span> <span class="k">if</span> <span class="n">is_container</span><span class="p">(</span><span class="n">py_arg</span><span class="p">)</span>
             <span class="p">]</span>
         <span class="k">except</span> <span class="ne">TypeError</span><span class="p">:</span>
             <span class="c1"># Containers without weak-reference support cannot safely use this identity cache.</span>
