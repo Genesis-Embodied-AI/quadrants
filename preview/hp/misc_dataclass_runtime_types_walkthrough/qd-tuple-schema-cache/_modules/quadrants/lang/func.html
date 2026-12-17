@@ -349,7 +349,7 @@
     <span class="n">QdTupleSchema</span><span class="p">,</span>
     <span class="n">cached_infer_qd_tuple_schema</span><span class="p">,</span>
 <span class="p">)</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">quadrants.lang._runtime_typing.types</span><span class="w"> </span><span class="kn">import</span> <span class="n">RuntimeDataclassSchema</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">quadrants.lang._runtime_typing.types</span><span class="w"> </span><span class="kn">import</span> <span class="n">DataclassSchema</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">quadrants.lang.any_array</span><span class="w"> </span><span class="kn">import</span> <span class="n">AnyArray</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">quadrants.lang.ast</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">transform_tree</span><span class="p">,</span>
@@ -492,9 +492,7 @@
                 <span class="k">continue</span>
             <span class="n">py_arg</span> <span class="o">=</span> <span class="n">py_arg_by_name</span><span class="p">[</span><span class="n">meta</span><span class="o">.</span><span class="n">name</span><span class="p">]</span>
             <span class="k">if</span> <span class="n">is_dataclass_instance</span><span class="p">(</span><span class="n">py_arg</span><span class="p">):</span>
-                <span class="n">runtime_annotation</span><span class="p">:</span> <span class="nb">type</span><span class="p">[</span><span class="n">RuntimeDataclassSchema</span><span class="p">]</span> <span class="o">|</span> <span class="n">QdTupleSchema</span> <span class="o">=</span> <span class="n">cached_infer_dataclass_schema</span><span class="p">(</span>
-                    <span class="n">py_arg</span><span class="p">,</span> <span class="n">meta</span><span class="o">.</span><span class="n">name</span>
-                <span class="p">)</span>
+                <span class="n">runtime_annotation</span><span class="p">:</span> <span class="n">DataclassSchema</span> <span class="o">|</span> <span class="n">QdTupleSchema</span> <span class="o">=</span> <span class="n">cached_infer_dataclass_schema</span><span class="p">(</span><span class="n">py_arg</span><span class="p">,</span> <span class="n">meta</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
             <span class="k">elif</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">py_arg</span><span class="p">,</span> <span class="n">QdTuple</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">is_real_function</span><span class="p">:</span>
                 <span class="n">runtime_annotation</span> <span class="o">=</span> <span class="n">cached_infer_qd_tuple_schema</span><span class="p">(</span><span class="n">py_arg</span><span class="p">,</span> <span class="n">meta</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
             <span class="k">elif</span> <span class="n">meta</span><span class="o">.</span><span class="n">annotation_error</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>

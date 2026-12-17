@@ -330,9 +330,7 @@
                 <article class="bd-article">
                   
   <h1>Source code for quadrants.lang.kernel_arguments</h1><div class="highlight"><pre>
-<span></span><span class="c1"># type: ignore</span>
-
-<span class="kn">import</span><span class="w"> </span><span class="nn">inspect</span>
+<span></span><span class="kn">import</span><span class="w"> </span><span class="nn">inspect</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">quadrants.lang</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">quadrants._lib</span><span class="w"> </span><span class="kn">import</span> <span class="n">core</span> <span class="k">as</span> <span class="n">_qd_core</span>
@@ -463,6 +461,7 @@
 <a class="viewcode-back" href="../../../autoapi/quadrants/lang/kernel_arguments/index.html#quadrants.lang.kernel_arguments.get_type_for_kernel_args">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">get_type_for_kernel_args</span><span class="p">(</span><span class="n">dtype</span><span class="p">,</span> <span class="n">name</span><span class="p">):</span>
     <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">dtype</span><span class="p">,</span> <span class="n">MatrixType</span><span class="p">):</span>
+        <span class="k">assert</span> <span class="n">dtype</span><span class="o">.</span><span class="n">dtype</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">,</span> <span class="s2">"Matrix kernel arguments require an element dtype."</span>
         <span class="c1"># Compiling the matrix type to a struct type because the support for the matrix type is not ready yet on SPIR-V based backends.</span>
         <span class="k">if</span> <span class="n">dtype</span><span class="o">.</span><span class="n">ndim</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span>
             <span class="n">elements</span> <span class="o">=</span> <span class="p">[(</span><span class="n">dtype</span><span class="o">.</span><span class="n">dtype</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">_</span><span class="si">{</span><span class="n">i</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">dtype</span><span class="o">.</span><span class="n">n</span><span class="p">)]</span>
@@ -543,6 +542,7 @@
     <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">dtype</span><span class="p">,</span> <span class="n">StructType</span><span class="p">):</span>
         <span class="n">dtype</span> <span class="o">=</span> <span class="n">dtype</span><span class="o">.</span><span class="n">dtype</span>
     <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">dtype</span><span class="p">,</span> <span class="n">MatrixType</span><span class="p">):</span>
+        <span class="k">assert</span> <span class="n">dtype</span><span class="o">.</span><span class="n">dtype</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">,</span> <span class="s2">"Matrix kernel returns require an element dtype."</span>
         <span class="n">dtype</span> <span class="o">=</span> <span class="n">_qd_core</span><span class="o">.</span><span class="n">get_type_factory_instance</span><span class="p">()</span><span class="o">.</span><span class="n">get_tensor_type</span><span class="p">([</span><span class="n">dtype</span><span class="o">.</span><span class="n">n</span><span class="p">,</span> <span class="n">dtype</span><span class="o">.</span><span class="n">m</span><span class="p">],</span> <span class="n">dtype</span><span class="o">.</span><span class="n">dtype</span><span class="p">)</span>
     <span class="k">else</span><span class="p">:</span>
         <span class="n">dtype</span> <span class="o">=</span> <span class="n">cook_dtype</span><span class="p">(</span><span class="n">dtype</span><span class="p">)</span>

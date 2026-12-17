@@ -302,7 +302,7 @@ Module Contents
 
 
    .. py:attribute:: runtime_schema_by_id
-      :type:  dict[int, tuple[type, str]]
+      :type:  dict[int, tuple[quadrants.lang._runtime_typing.types.DataclassSchema, str]]
 
 
    .. py:attribute:: binding_by_member
@@ -314,7 +314,7 @@ Module Contents
 
 
    .. py:attribute:: launch_infos_for_root_dataclasses_in_data_oriented
-      :type:  list[tuple[int, quadrants.lang._name_utils.ArgumentPath, quadrants.lang._name_utils.ArgumentPath, type]]
+      :type:  list[tuple[int, quadrants.lang._name_utils.ArgumentPath, quadrants.lang._name_utils.ArgumentPath, quadrants.lang._runtime_typing.types.DataclassSchema]]
       :value: []
 
 
@@ -334,7 +334,7 @@ Module Contents
    .. py:method:: register_outer_dataclass_schemas_in_data_oriented_args(py_args: tuple[Any, ...], arg_metas: list[quadrants.lang.kernel_arguments.ArgMetadata], outer_dataclass_schemas_in_data_oriented_args: quadrants.lang._fast_caching.args_hasher.OuterDataclassSchemasInDataOrientedArgs) -> None
 
 
-   .. py:method:: register_runtime_dataclass_schema_tree(dataclass_instance: quadrants.lang._runtime_typing.types.DataclassInstance, schema: type, name: str) -> None
+   .. py:method:: register_runtime_dataclass_schema_tree(dataclass_instance: quadrants.lang._runtime_typing.types.DataclassInstance, schema: quadrants.lang._runtime_typing.types.DataclassSchema, name: str) -> None
 
       Register this dataclass's schema and all nested dataclass schemas for this pass.
 
