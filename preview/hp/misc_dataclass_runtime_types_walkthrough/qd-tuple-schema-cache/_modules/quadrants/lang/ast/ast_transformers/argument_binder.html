@@ -395,6 +395,7 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">quadrants.lang.struct</span><span class="w"> </span><span class="kn">import</span> <span class="n">StructType</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">quadrants.lang.util</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">get_member_at_path</span><span class="p">,</span>
+    <span class="n">is_container</span><span class="p">,</span>
     <span class="n">is_data_oriented</span><span class="p">,</span>
     <span class="n">is_dataclass_instance</span><span class="p">,</span>
     <span class="n">to_quadrants_type</span><span class="p">,</span>
@@ -698,11 +699,7 @@
                     <span class="n">child</span> <span class="o">=</span> <span class="n">child</span><span class="o">.</span><span class="n">_unwrap</span><span class="p">()</span>
                 <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">child</span><span class="p">,</span> <span class="n">_ndarray</span><span class="o">.</span><span class="n">Ndarray</span><span class="p">):</span>
                     <span class="n">_register_ndarray</span><span class="p">(</span><span class="n">child</span><span class="p">,</span> <span class="n">arg_idx</span><span class="p">,</span> <span class="p">(</span><span class="o">*</span><span class="n">path</span><span class="p">,</span> <span class="n">index</span><span class="p">))</span>
-                <span class="k">elif</span> <span class="p">(</span>
-                    <span class="nb">isinstance</span><span class="p">(</span><span class="n">child</span><span class="p">,</span> <span class="p">(</span><span class="n">QdTuple</span><span class="p">,</span> <span class="n">BoundQuadrantsCallable</span><span class="p">))</span>
-                    <span class="ow">or</span> <span class="n">is_dataclass_instance</span><span class="p">(</span><span class="n">child</span><span class="p">)</span>
-                    <span class="ow">or</span> <span class="n">is_data_oriented</span><span class="p">(</span><span class="n">child</span><span class="p">)</span>
-                <span class="p">):</span>
+                <span class="k">elif</span> <span class="n">is_container</span><span class="p">(</span><span class="n">child</span><span class="p">)</span> <span class="ow">or</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">child</span><span class="p">,</span> <span class="n">BoundQuadrantsCallable</span><span class="p">):</span>
                     <span class="n">_walk_obj</span><span class="p">(</span><span class="n">child</span><span class="p">,</span> <span class="n">arg_idx</span><span class="p">,</span> <span class="p">(</span><span class="o">*</span><span class="n">path</span><span class="p">,</span> <span class="n">index</span><span class="p">),</span> <span class="n">seen</span><span class="p">)</span>
             <span class="k">return</span>
 
@@ -725,7 +722,7 @@
                     <span class="n">attr_val</span> <span class="o">=</span> <span class="n">attr_val</span><span class="o">.</span><span class="n">_unwrap</span><span class="p">()</span>
                 <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">attr_val</span><span class="p">,</span> <span class="n">_ndarray</span><span class="o">.</span><span class="n">Ndarray</span><span class="p">):</span>
                     <span class="n">_register_ndarray</span><span class="p">(</span><span class="n">attr_val</span><span class="p">,</span> <span class="n">arg_idx</span><span class="p">,</span> <span class="p">(</span><span class="o">*</span><span class="n">path</span><span class="p">,</span> <span class="n">attr_name</span><span class="p">))</span>
-                <span class="k">elif</span> <span class="n">is_dataclass_instance</span><span class="p">(</span><span class="n">attr_val</span><span class="p">)</span> <span class="ow">or</span> <span class="n">is_data_oriented</span><span class="p">(</span><span class="n">attr_val</span><span class="p">)</span> <span class="ow">or</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">attr_val</span><span class="p">,</span> <span class="n">QdTuple</span><span class="p">):</span>
+                <span class="k">elif</span> <span class="n">is_container</span><span class="p">(</span><span class="n">attr_val</span><span class="p">):</span>
                     <span class="n">attr_id</span> <span class="o">=</span> <span class="nb">id</span><span class="p">(</span><span class="n">attr_val</span><span class="p">)</span>
                     <span class="k">if</span> <span class="n">attr_id</span> <span class="ow">in</span> <span class="n">seen</span><span class="p">:</span>
                         <span class="k">continue</span>
