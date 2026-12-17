@@ -24,8 +24,11 @@ class _OptionalAbsent:
 OPTIONAL_ABSENT = _OptionalAbsent()
 
 
-def split_optional(annotation):
-    """Strip None from a single-type optional annotation; the caller validates the remaining type."""
+def split_optional(annotation: typing.Any) -> tuple[typing.Any, bool]:
+    """Return `(inner_type, True)` for `T | None`, or `(annotation, False)` otherwise.
+
+    The caller validates the remaining type. Unions must contain None and exactly one other type.
+    """
     if isinstance(annotation, ndarray_type._OptionalNdarray):
         return annotation.inner, True
     if isinstance(annotation, types.UnionType) or typing.get_origin(annotation) is typing.Union:
