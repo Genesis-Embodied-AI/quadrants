@@ -1079,9 +1079,11 @@ class ASTTransformer(Builder):
                 if is_kernel_argument:
                     # The syntax-tree node gives a name; the matching runtime metadata records whether it is absent.
                     arg_meta = next(meta for meta in ctx.runtime_arg_metas if meta.name == value_node.id)
-                    is_absent = arg_meta.annotation is NONE_SCHEMA
-                    val = qd_ops.logical_and(val, is_absent if isinstance(node_op, ast.Is) else not is_absent)
-                    continue
+                    value = None if arg_meta.annotation is NONE_SCHEMA else arg_meta.annotation
+                    if value_node is l_node:
+                        l = value
+                    else:
+                        r = value
 
             val = qd_ops.logical_and(val, op(l, r))
         if not isinstance(val, (bool, np.bool_)):
