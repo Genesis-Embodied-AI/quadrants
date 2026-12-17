@@ -31,17 +31,12 @@ Functions
 Module Contents
 ---------------
 
-.. py:class:: ArgMetadata(annotation, name, default=inspect.Parameter.empty, optional=False, annotation_error=None)
+.. py:class:: ArgMetadata(annotation: Any, name: str, default: Any = inspect.Parameter.empty, optional: bool = False, annotation_error: quadrants.lang.exception.QuadrantsSyntaxError | None = None)
 
    Metadata about an argument to a function
 
 
    .. py:attribute:: annotation
-
-
-   .. py:attribute:: annotation_error
-      :value: None
-
 
 
    .. py:attribute:: name
@@ -52,6 +47,11 @@ Module Contents
 
    .. py:attribute:: optional
       :value: False
+
+
+
+   .. py:attribute:: annotation_error
+      :value: None
 
 
 
