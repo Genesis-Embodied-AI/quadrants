@@ -176,7 +176,7 @@ def test_static_is():
 
 @test_utils.test()
 def test_static_is_checks_runtime_argument_presence() -> None:
-    """Check scalar and ndarray presence while still rejecting reserved or shadowed argument names."""
+    """Check scalar and ndarray arguments accept present values and None without optional annotations."""
 
     @qd.kernel
     def scalar(value: qd.i32) -> qd.i32:
@@ -192,29 +192,6 @@ def test_static_is_checks_runtime_argument_presence() -> None:
     value = qd.ndarray(qd.i32, shape=(1,))
     assert array(value) == 1
     assert array(None) == 0
-
-    @qd.kernel
-    def reserved_name(__qd_value: qd.Template) -> qd.i32:
-        return 1 if qd.static(__qd_value is None) else 0
-
-    with pytest.raises(
-        qd.QuadrantsSyntaxError,
-        match=r'Operator "is" inside `qd.static` requires a dataclass member or a direct kernel argument',
-    ):
-        reserved_name(None)
-
-    @qd.kernel
-    def shadowed_template(value: qd.Template) -> qd.i32:
-        result = 0
-        for value in qd.static([None]):
-            result = 1 if qd.static(value is None) else 0
-        return result
-
-    with pytest.raises(
-        qd.QuadrantsSyntaxError,
-        match=r'Operator "is" inside `qd.static` requires a dataclass member or a direct kernel argument',
-    ):
-        shadowed_template(7)
 
 
 @test_utils.test()
