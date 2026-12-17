@@ -284,4 +284,3 @@ def cached_infer_dataclass_schema(
         _schema_by_dataclass_type_and_member_types[dataclass_type_and_member_types] = schema
     _store_schema_in_instance_cache(dataclass_instance, schema)
     return schema
-
