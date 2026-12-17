@@ -63,7 +63,8 @@ def _decl_and_create_variable(
     ctx: FuncCompilePassContext,
     annotation: Any,
     name: str,
-    this_arg_mem_spec_sig: tuple[tuple[Any, ...], ...] | None,
+    # FIXME: Narrow this type to explicit signature variants.
+    this_arg_mem_spec_sig: tuple[Any, ...] | None,
     prefix_name: str,
     py_value: Any = None,
 ) -> tuple[bool, Any]:
@@ -260,8 +261,8 @@ def declare_args_for_ndarrays_in_containers(ctx: FuncCompilePassContext) -> None
     cache = ctx.kernel_compile_context.current_pass.ndarray_to_any_array
     launch_info = ctx.kernel_compile_context.current_pass.argument_slots_and_paths_for_ndarrays_in_containers
     pruning = ctx.kernel_compile_context.pruning
-    used_ids = getattr(pruning, "used_struct_ndarray_ids", None)
-    prune = pruning.enforcing and used_ids is not None and getattr(pruning, "pass_0_ran", False)
+    used_ids = pruning.used_struct_ndarray_ids
+    prune = pruning.enforcing and pruning.pass_0_ran
     # A fastcache hit skips pass 0, so there are no ids to prune by - but the cached argument-path set describes the
     # same ndarrays, and must be used: registering every reachable ndarray instead would bind the kernel's arg slots
     # to different ndarrays than the compile that produced the artifact.
@@ -319,7 +320,7 @@ def declare_args_for_ndarrays_in_containers(ctx: FuncCompilePassContext) -> None
             argument_path = (arg_name,)
             for attr in attr_chain:
                 argument_path = create_argument_path(argument_path, attr)
-            if argument_path not in kernel_used_argument_paths:
+            if kernel_used_argument_paths is not None and argument_path not in kernel_used_argument_paths:
                 return
         from quadrants._lib import core as _qd_core  # pylint: disable=C0415
 
