@@ -26,6 +26,7 @@ from quadrants.lang import ops as qd_ops
 from quadrants.lang._final.final_dataclass_fields import (
     is_final_annotation,
 )
+from quadrants.lang._kernel_launch_plan import ArgumentBinding
 from quadrants.lang._kernel_specialization_mapper_hotpath import (
     _build_arg_mem_spec_sig,
 )
@@ -64,6 +65,7 @@ def _decl_and_create_variable(
     # FIXME: Narrow this type to explicit signature variants.
     this_arg_mem_spec_sig: tuple[Any, ...] | None,
     prefix_name: str,
+    binding: ArgumentBinding,
     py_value: Any = None,
 ) -> tuple[bool, Any]:
     """Return (needs_declaration_call, value).
@@ -92,6 +94,7 @@ def _decl_and_create_variable(
                     needs_grad,
                     BoundaryMode(boundary),
                     layout,
+                    binding,
                 ),
             )
         if marker == _TENSOR_T_FIELD_MARKER:
@@ -106,6 +109,7 @@ def _decl_and_create_variable(
             (
                 to_quadrants_type(this_arg_mem_spec_sig),
                 full_name,
+                binding,
             ),
         )
     if isinstance(annotation, ndarray_type.NdarrayType):
@@ -125,13 +129,14 @@ def _decl_and_create_variable(
                 needs_grad,
                 BoundaryMode(boundary),
                 layout,
+                binding,
             ),
         )
     if isinstance(annotation, MatrixType):
-        return False, kernel_arguments.decl_matrix_arg(annotation, name)
+        return False, kernel_arguments.decl_matrix_arg(annotation, name, binding)
     if isinstance(annotation, StructType):
-        return False, kernel_arguments.decl_struct_arg(annotation, name)
-    return False, kernel_arguments.decl_scalar_arg(annotation, name)
+        return False, kernel_arguments.decl_struct_arg(annotation, name, binding)
+    return False, kernel_arguments.decl_scalar_arg(annotation, name, binding)
 
 
 def bind_kernel_arg(
@@ -139,11 +144,12 @@ def bind_kernel_arg(
     argument_name: str,
     argument_type: Any,
     this_arg_mem_spec_sig: tuple[Any, ...] | None,
+    binding: ArgumentBinding,
     arg_value: Any = None,
 ) -> None:
     """Bind a direct kernel argument, delegating dataclasses to the shared member binder."""
     if is_runtime_dataclass_schema(argument_type):
-        bind_dataclass(ctx, (argument_name,), argument_type, this_arg_mem_spec_sig, arg_value)
+        bind_dataclass(ctx, (argument_name,), argument_type, this_arg_mem_spec_sig, binding, arg_value)
         return
 
     needs_declaration_call, obj = _decl_and_create_variable(
@@ -152,6 +158,7 @@ def bind_kernel_arg(
         argument_name,
         this_arg_mem_spec_sig if ctx.arg_mem_spec_sigs is not None else None,
         "",
+        binding,
         arg_value,
     )
     if needs_declaration_call:
@@ -166,9 +173,11 @@ def bind_dataclass(
     parent_argument_path: ArgumentPath,
     argument_type: Any,
     this_arg_mem_spec_sig: tuple[Any, ...] | None,
+    binding: ArgumentBinding,
     arg_value: Any = None,
 ) -> None:
     """Bind a dataclass and its nested members to compiler values."""
+    binding.annotation = argument_type
     pruning = ctx.kernel_compile_context.pruning
     func_id = ctx.func.func_id
     ctx.create_variable(format_argument_path(parent_argument_path), arg_value)
@@ -206,6 +215,7 @@ def bind_dataclass(
                 argument_path,
                 field.type,
                 this_arg_mem_spec_sig[field_idx] if this_arg_mem_spec_sig is not None else None,
+                binding.get_member(field.name),
                 child,
             )
             value = child
@@ -218,8 +228,10 @@ def bind_dataclass(
                 if this_arg_mem_spec_sig is not None
                 else _build_arg_mem_spec_sig(child, field.type, format_argument_path(argument_path))
             )
+            member_binding = binding.get_member(field.name)
+            member_binding.annotation = field.type
             needs_declaration_call, value = _decl_and_create_variable(
-                ctx, field.type, format_argument_path(argument_path), field_mem_spec_sig, "", child
+                ctx, field.type, format_argument_path(argument_path), field_mem_spec_sig, "", member_binding, child
             )
             if needs_declaration_call:
                 decl_type_func, type_args = value
@@ -232,8 +244,7 @@ def declare_args_for_ndarrays_in_containers(ctx: FuncCompilePassContext) -> None
     `decl_ndarray_arg`) so they are registered before `finalize_params`. The resulting `AnyArray` objects are
     cached on the kernel compilation context for later lookup by `build_Attribute`.
 
-    At launch, the kernel uses the current pass's `argument_slots_and_paths_for_ndarrays_in_containers` entries to fill
-    argument slots. Each entry contains `(arg_id, template_arg_idx, attr_chain)`.
+    Record each array's native slot in the shared launch plan. Keep its argument path separately for pruning only.
 
     Pruning: the enforcing pass registers only the ndarrays the first pass saw accessed
     (`pruning.used_struct_ndarray_ids`), dropping the rest from the kernel's parameter list. The first pass must
@@ -244,7 +255,7 @@ def declare_args_for_ndarrays_in_containers(ctx: FuncCompilePassContext) -> None
 
     runtime_arg_metas = ctx.runtime_arg_metas
     cache = ctx.kernel_compile_context.current_pass.ndarray_to_any_array
-    launch_info = ctx.kernel_compile_context.current_pass.argument_slots_and_paths_for_ndarrays_in_containers
+    pass_ctx = ctx.kernel_compile_context.current_pass
     pruning = ctx.kernel_compile_context.pruning
     used_ids = pruning.used_struct_ndarray_ids
     prune = pruning.enforcing and pruning.pass_0_ran
@@ -259,7 +270,7 @@ def declare_args_for_ndarrays_in_containers(ctx: FuncCompilePassContext) -> None
     # `seen` is required, not defensive: Genesis object graphs have cross-references (solver <-> scene <-> sim).
     # Sharing it across the whole arg is safe because the ndarray set rooted at a node does not depend on the path taken
     # to reach it.
-    def _walk_obj(obj: Any, arg_idx: int, path: tuple[str, ...], seen: set[int]) -> None:
+    def _walk_obj(obj: Any, arg_idx: int, path: tuple[str, ...], seen: set[int], binding: ArgumentBinding) -> None:
         # Already handled by bind_dataclass.
         if id(obj) in ctx.kernel_compile_context.current_pass.bound_dataclass_ids:
             return
@@ -270,27 +281,29 @@ def declare_args_for_ndarrays_in_containers(ctx: FuncCompilePassContext) -> None
                 if isinstance(child, _TensorClass):
                     child = child._unwrap()
                 if isinstance(child, _ndarray.Ndarray):
-                    _register_ndarray(child, arg_idx, (*path, field.name))
+                    _register_ndarray(child, arg_idx, (*path, field.name), binding.get_member(field.name))
                 elif is_dataclass_instance(child) or is_data_oriented(child):
                     child_id = id(child)
                     if child_id in seen:
                         continue
                     seen.add(child_id)
-                    _walk_obj(child, arg_idx, (*path, field.name), seen)
+                    _walk_obj(child, arg_idx, (*path, field.name), seen, binding.get_member(field.name))
         else:
             for attr_name, attr_val in vars(obj).items():
                 if isinstance(attr_val, _TensorClass):
                     attr_val = attr_val._unwrap()
                 if isinstance(attr_val, _ndarray.Ndarray):
-                    _register_ndarray(attr_val, arg_idx, (*path, attr_name))
+                    _register_ndarray(attr_val, arg_idx, (*path, attr_name), binding.get_member(attr_name))
                 elif is_dataclass_instance(attr_val) or is_data_oriented(attr_val):
                     attr_id = id(attr_val)
                     if attr_id in seen:
                         continue
                     seen.add(attr_id)
-                    _walk_obj(attr_val, arg_idx, (*path, attr_name), seen)
+                    _walk_obj(attr_val, arg_idx, (*path, attr_name), seen, binding.get_member(attr_name))
 
-    def _register_ndarray(nd: _ndarray.Ndarray, arg_idx: int, attr_chain: tuple[str, ...]) -> None:
+    def _register_ndarray(
+        nd: _ndarray.Ndarray, arg_idx: int, attr_chain: tuple[str, ...], binding: ArgumentBinding
+    ) -> None:
         key = id(nd)
         if key in cache:
             return
@@ -323,7 +336,10 @@ def declare_args_for_ndarrays_in_containers(ctx: FuncCompilePassContext) -> None
         # rather than the ndarray itself, as happens inside an inlined `@qd.func` body.
         arr._qd_source_ndarray_id = key
         cache[key] = arr
-        launch_info.append((arg_id_vec[0], arg_idx, attr_chain))
+        binding.annotation = ndarray_type.NdarrayType()
+        binding.slot = arg_id_vec[0]
+        argument_path = (runtime_arg_metas[arg_idx].name, *attr_chain)
+        pass_ctx.ndarray_argument_paths.update(argument_path[:length] for length in range(2, len(argument_path) + 1))
 
     assert ctx.py_args is not None
     # Discover array members beneath template and Tensor arguments and create their kernel parameters.
@@ -342,9 +358,9 @@ def declare_args_for_ndarrays_in_containers(ctx: FuncCompilePassContext) -> None
         if isinstance(val, _ndarray.Ndarray):
             continue
         if is_dataclass_instance(val):
-            _walk_obj(val, i, (), {id(val)})
+            _walk_obj(val, i, (), {id(val)}, pass_ctx.argument_bindings[i])
         elif hasattr(val, "__dict__"):
-            _walk_obj(val, i, (), {id(val)})
+            _walk_obj(val, i, (), {id(val)}, pass_ctx.argument_bindings[i])
 
 
 def _unwrap_tensor(data: Any) -> Any:

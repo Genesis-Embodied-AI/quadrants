@@ -1,15 +1,13 @@
 from ast import Name, expr, keyword
 from collections import defaultdict, deque
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 from ._name_utils import (
     ArgumentPath,
-    create_argument_path,
     extract_dotted_name_parts,
 )
 from ._quadrants_callable import BoundQuadrantsCallable, QuadrantsCallable
 from .func import Func
-from .kernel_arguments import ArgMetadata
 
 
 def _extract_arg_path(node: expr) -> ArgumentPath | None:
@@ -111,31 +109,6 @@ class Pruning:
         """Record an argument-rooted attribute path (e.g. `self.dofs.x`)."""
         assert not self.enforcing
         self.arg_paths_by_func_id[func_id].add(arg_path)
-
-    def fold_struct_nd_paths(
-        self,
-        argument_slots_and_paths_for_ndarrays_in_containers: list[tuple[Any, int, tuple[str, ...]]],
-        arg_metas: list[ArgMetadata],
-    ) -> None:
-        """Add data_oriented (and dataclass-nested) ndarray attribute paths to the kernel's pruning path set.
-
-        `@qd.data_oriented` args stay as objects in the AST, so ndarray accesses that bypass attribute tracking must
-        be folded in after compilation for fastcache's pruned argument hashing. Add every prefix so the walk descends
-        into nested containers.
-        """
-        if not argument_slots_and_paths_for_ndarrays_in_containers:
-            return
-        kernel_used: set[ArgumentPath] = self.used_vars_by_func_id[Pruning.KERNEL_FUNC_ID]
-        for _arg_id_cpp, arg_idx, attr_chain in argument_slots_and_paths_for_ndarrays_in_containers:
-            if arg_idx < 0 or arg_idx >= len(arg_metas):
-                continue
-            arg_name = arg_metas[arg_idx].name
-            if not arg_name:
-                continue
-            argument_path = (arg_name,)
-            for attr in attr_chain:
-                argument_path = create_argument_path(argument_path, attr)
-                kernel_used.add(argument_path)
 
     def fold_arg_paths(self) -> None:
         """
