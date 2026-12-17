@@ -10,6 +10,7 @@ from quadrants._lib.core.quadrants_python import (
 from quadrants.lang import impl, ops
 from quadrants.lang._kernel_launch_plan import ArgumentBinding
 from quadrants.lang.any_array import AnyArray
+from quadrants.lang.exception import QuadrantsSyntaxError
 from quadrants.lang.expr import Expr
 from quadrants.lang.matrix import Matrix, MatrixType
 from quadrants.lang.struct import Struct, StructType
@@ -23,12 +24,20 @@ class ArgMetadata:
     Metadata about an argument to a function
     """
 
-    def __init__(self, annotation, name, default=inspect.Parameter.empty, optional=False):
+    def __init__(
+        self,
+        annotation: Any,
+        name: str,
+        default: Any = inspect.Parameter.empty,
+        optional: bool = False,
+        annotation_error: QuadrantsSyntaxError | None = None,
+    ) -> None:
         self.annotation = annotation
         self.name = name
         self.default = default
         # `None` is an accepted value for this slot (spelled `T | None`); `annotation` is the unwrapped `T`.
         self.optional = optional
+        self.annotation_error = annotation_error
 
     def __repr__(self) -> str:
         return (
