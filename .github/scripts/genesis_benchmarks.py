@@ -94,8 +94,18 @@ def validate_wheel(run, directory):
     if len(manifests) != 1:
         raise ValueError("Build a wheel with source provenance before running Genesis benchmarks.")
     metadata = json.loads(manifests[0].read_text())
-    if metadata["run_id"] != run["id"] or metadata["attempt"] != run["run_attempt"]:
+    if metadata["run_id"] != run["id"] or not 1 <= metadata["attempt"] <= run["run_attempt"]:
         raise ValueError("Wheel metadata belongs to another run or attempt.")
+
+    if metadata["attempt"] < run["run_attempt"]:
+        # Rerunning only failed jobs retains wheels from successful build jobs in earlier attempts.
+        _, python_tag, platform = WHEEL_ARTIFACT.rsplit("_", 2)
+        build_name = f"Manylinux wheel Build ({python_tag}, {platform})"
+        jobs = pages(f"repos/{REPOSITORY}/actions/runs/{run['id']}/attempts/{metadata['attempt']}/jobs", "jobs")
+        builds = [job for job in jobs if job["name"] == build_name]
+        if len(builds) != 1 or builds[0]["conclusion"] != "success":
+            raise ValueError("Wheel build did not succeed in its recorded attempt.")
+
     if Path(metadata["wheel"]).name != metadata["wheel"]:
         raise ValueError("Invalid wheel filename.")
     digest = hashlib.sha256((directory / metadata["wheel"]).read_bytes()).hexdigest()
