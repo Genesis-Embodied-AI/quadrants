@@ -10,13 +10,10 @@ import textwrap
 import types
 import typing
 import warnings
-from dataclasses import (
-    _FIELD,  # type: ignore[reportAttributeAccessIssue]
-)
 
 # Must import 'partial' directly instead of the entire module to avoid attribute lookup overhead.
 from functools import partial
-from typing import TYPE_CHECKING, Any, Callable, DefaultDict, Type, cast
+from typing import TYPE_CHECKING, Any, Callable, DefaultDict, Mapping, Type, cast
 
 import numpy as np
 
@@ -32,9 +29,6 @@ from quadrants._lib.core.quadrants_python import KernelLaunchContext
 from quadrants._tensor_wrapper import _TENSOR_WRAPPER_TYPES
 from quadrants._tensor_wrapper import Tensor as _TensorClass
 from quadrants.lang import impl
-from quadrants.lang._final.final_dataclass_fields import (
-    final_field_names,
-)
 from quadrants.lang._name_utils import (
     ArgumentPath,
     create_argument_path,
@@ -43,6 +37,8 @@ from quadrants.lang._name_utils import (
 from quadrants.lang._ndarray import Ndarray
 from quadrants.lang._runtime_typing.dataclass_schemas import is_dataclass_annotation
 from quadrants.lang._runtime_typing.types import (
+    DataclassMember,
+    DataclassSchema,
     DeferredMemberType,
     is_runtime_dataclass_schema,
 )
@@ -111,7 +107,7 @@ _is_cpython = sys.implementation.name == "cpython"
 #    Keyed by `id(annotated_type)` so one instance reused under several ancestor annotations keeps a per-view entry.
 
 _frozen_dc_plans: dict[
-    tuple[int, type, ArgumentPath], tuple[set[ArgumentPath], tuple[tuple[str, ArgumentPath, Any], ...]]
+    tuple[int, DataclassSchema, ArgumentPath], tuple[set[ArgumentPath], tuple[tuple[str, ArgumentPath, Any], ...]]
 ] = {}
 
 _frozen_dc_plans_hook_registered = False
@@ -125,7 +121,10 @@ def _ensure_frozen_dc_plans_reset_hook():
 
 
 def _get_frozen_dc_plan(
-    used_params: set[ArgumentPath], struct_cls: type, basename: ArgumentPath, fields_dict: dict
+    used_params: set[ArgumentPath],
+    struct_cls: DataclassSchema,
+    basename: ArgumentPath,
+    fields_dict: Mapping[str, DataclassMember],
 ) -> tuple[tuple[str, ArgumentPath, Any], ...]:
     _ensure_frozen_dc_plans_reset_hook()
     key = (id(used_params), struct_cls, basename)
@@ -137,11 +136,9 @@ def _get_frozen_dc_plan(
         return entry[1]
     # `Final[T]` fields are baked constants with no runtime arg slot, so exclude them from the plan to keep the arg
     # count consistent.
-    final_names = final_field_names(struct_cls)
+    final_names = struct_cls.final_names
     entries: list[tuple[str, ArgumentPath, Any]] = []
     for field in fields_dict.values():
-        if field._field_type is not _FIELD:
-            continue
         if field.name in final_names:
             continue
         full_name = create_argument_path(basename, field.name)
@@ -153,12 +150,10 @@ def _get_frozen_dc_plan(
     return plan
 
 
-def _compute_frozen_dc_unwrapped(v: Any, fields_dict: dict) -> dict[str, Any]:
+def _compute_frozen_dc_unwrapped(v: Any, fields_dict: Mapping[str, DataclassMember]) -> dict[str, Any]:
     """field_name -> unwrapped value for a frozen dataclass (no caching)."""
     unwrapped: dict[str, Any] = {}
     for field in fields_dict.values():
-        if field._field_type is not _FIELD:
-            continue
         val = getattr(v, field.name)
         if _tensor_wrapper._any_tensor_constructed and type(val) in _TENSOR_WRAPPER_TYPES:
             val = val._unwrap()
@@ -166,7 +161,9 @@ def _compute_frozen_dc_unwrapped(v: Any, fields_dict: dict) -> dict[str, Any]:
     return unwrapped
 
 
-def _get_frozen_dc_unwrapped(v: Any, struct_cls: type, fields_dict: dict) -> dict[str, Any]:
+def _get_frozen_dc_unwrapped(
+    v: Any, struct_cls: DataclassSchema, fields_dict: Mapping[str, DataclassMember]
+) -> dict[str, Any]:
     """field_name -> unwrapped value for a frozen dataclass, cached on the instance.
 
     Keyed by `id(struct_cls)` so a subclass instance reused under several ancestor annotations keeps a distinct entry
@@ -624,8 +621,8 @@ class FuncBase:
             # See for reference: https://docs.python.org/3/c-api/long.html#c.PyLong_FromLong
             return 1, _is_cpython and -5 <= v <= 256
         if is_runtime_dataclass_schema(needed_arg_type):
-            needed_arg_fields = needed_arg_type.__dataclass_fields__
-            expected_type = needed_arg_type._qd_underlying_dataclass
+            needed_arg_fields = needed_arg_type.fields
+            expected_type = needed_arg_type.dataclass_type
             assert provided_arg_type is expected_type
             idx = 0
             is_launch_ctx_cacheable = True

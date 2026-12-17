@@ -806,7 +806,7 @@ class ASTTransformer(Builder):
             schema_entry = ctx.kernel_compile_context.current_pass.runtime_schema_by_id.get(id(node.value.ptr))
             assert schema_entry is not None
             schema, path = schema_entry
-            field = schema.__dataclass_fields__.get(node.attr)
+            field = schema.fields.get(node.attr)
             if field is not None and isinstance(field.type, DeferredMemberType):
                 field.type.bind(f"{path}.{node.attr}").raise_invalid_member_exception()
 
