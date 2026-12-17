@@ -553,7 +553,7 @@ class FuncBase:
         py_dataclass_basename: ArgumentPath,
         launch_ctx: KernelLaunchContext,
         launch_ctx_buffer: DefaultDict[KernelBatchedArgType, list[tuple]],
-        needed_arg_type: Type,
+        needed_arg_type: Any,
         provided_arg_type: Type,
         v: Any,
         index: int,
