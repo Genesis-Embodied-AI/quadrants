@@ -1078,6 +1078,7 @@ class ASTTransformer(Builder):
                     )
 
                 if is_kernel_argument:
+                    # The syntax-tree node contains the parameter's name, not its index.
                     # Find the parameter's position so we can compare the original Python argument with None.
                     # runtime_arg_metas and py_args use the same parameter order.
                     argument_index = next(
