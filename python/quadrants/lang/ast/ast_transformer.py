@@ -1048,28 +1048,28 @@ class ASTTransformer(Builder):
                 name = "is" if isinstance(node_op, ast.Is) else "is not"
                 l_node, r_node = operand_nodes[i : i + 2]
                 if isinstance(r_node, ast.Constant) and r_node.value is None:
-                    template_node = l_node
-                    template_side = "left"
+                    value_node = l_node
+                    value_side = "left"
                 elif isinstance(l_node, ast.Constant) and l_node.value is None:
-                    template_node = r_node
-                    template_side = "right"
+                    value_node = r_node
+                    value_side = "right"
                 else:
                     raise QuadrantsSyntaxError(
                         f'Operator "{name}" inside `qd.static` requires comparison against literal `None`.'
                     )
 
-                is_dataclass_member = isinstance(template_node, ast.Attribute) and is_dataclass_instance(
-                    template_node.value.ptr
+                is_dataclass_member = isinstance(value_node, ast.Attribute) and is_dataclass_instance(
+                    value_node.value.ptr
                 )
                 if is_dataclass_member:
-                    assert id(template_node.value.ptr) in ctx.kernel_compile_context.current_pass.runtime_schema_by_id
+                    assert id(value_node.value.ptr) in ctx.kernel_compile_context.current_pass.runtime_schema_by_id
 
                 is_kernel_argument = (
                     ctx.is_kernel
-                    and isinstance(template_node, ast.Name)
-                    and not template_node.id.startswith("__qd_")
-                    and template_node.id in {meta.name for meta in ctx.runtime_arg_metas}
-                    and not any(template_node.id in scope for scope in ctx.local_scopes[1:])
+                    and isinstance(value_node, ast.Name)
+                    and not value_node.id.startswith("__qd_")
+                    and value_node.id in {meta.name for meta in ctx.runtime_arg_metas}
+                    and not any(value_node.id in scope for scope in ctx.local_scopes[1:])
                 )
                 if not is_dataclass_member and not is_kernel_argument:
                     raise QuadrantsSyntaxError(
@@ -1080,10 +1080,10 @@ class ASTTransformer(Builder):
                 if is_kernel_argument:
                     # Presence belongs to the arriving argument, not its annotation or compiled proxy.
                     argument_index = next(
-                        index for index, meta in enumerate(ctx.runtime_arg_metas) if meta.name == template_node.id
+                        index for index, meta in enumerate(ctx.runtime_arg_metas) if meta.name == value_node.id
                     )
                     assert ctx.py_args is not None
-                    if template_side == "left":
+                    if value_side == "left":
                         l = ctx.py_args[argument_index]
                     else:
                         r = ctx.py_args[argument_index]
