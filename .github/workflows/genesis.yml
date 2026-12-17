@@ -8,11 +8,14 @@ on:
     types: [completed]
 
 # Pull requests come from forks, whose branch names collide across contributors, so the repository they live in is
-# part of what tells two runs apart.
+# part of what tells two runs apart. Only successful PR wheel builds share a group; other completions get a unique
+# group so a run whose jobs will be skipped cannot cancel running benchmarks or replace pending ones.
 concurrency:
   group: >-
     ${{ github.workflow }}-${{ github.event.workflow_run.head_repository.full_name }}
     ${{ github.event.workflow_run.head_branch }}
+    ${{ github.event.workflow_run.event == 'pull_request' &&
+        github.event.workflow_run.conclusion == 'success' && 'benchmarks' || github.run_id }}
   cancel-in-progress: true
 
 env:
