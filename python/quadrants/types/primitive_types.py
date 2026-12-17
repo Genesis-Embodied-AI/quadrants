@@ -1,6 +1,18 @@
-from typing import Union
+from typing import Optional, Union
 
 from quadrants._lib import core as qd_python_core
+
+
+def _create_optional_dtype(self: qd_python_core.DataTypeCxx, other: object) -> object:
+    if other is None or other is type(None):
+        return Optional.__getitem__(self)
+
+    return NotImplemented
+
+
+# Primitive dtypes are C++ instances, so Python's default type union operator does not apply.
+setattr(qd_python_core.DataTypeCxx, "__or__", _create_optional_dtype)
+
 
 # ========================================
 # real types

@@ -104,17 +104,21 @@ def test_multi_member_optional_union_is_rejected() -> None:
         k(1)
 
 
+@pytest.mark.parametrize("annotation, value", [(int | None, 7), (float | None, 2.5), (qd.f32 | None, 2.5)])
 @test_utils.test(arch=qd.cpu)
-def test_optional_unsupported_family_is_rejected() -> None:
-    """Check scalar values still require a supported annotation while None does not."""
+def test_optional_scalar_annotation(annotation: object, value: int | float) -> None:
+    """Check optional Python and Quadrants scalar annotations alternate between None and present values."""
 
     @qd.kernel
-    def k(x: int | None) -> None:
-        pass
+    def read(x: annotation) -> qd.f32:
+        result = 0.0
+        if qd.static(x is not None):
+            result = x
+        return result
 
-    k(None)
-    with pytest.raises(QuadrantsSyntaxError, match="only supported for qd.Tensor"):
-        k(1)
+    for arriving, expected in ((None, 0.0), (value, value), (None, 0.0), (value, value)):
+        assert read(arriving) == expected
+    assert len(read._primal._mapper.mapping) == 2
 
 
 # Runtime: qd.Tensor | None works end to end (both branches), just like the bare spelling.

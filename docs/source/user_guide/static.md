@@ -80,7 +80,7 @@ This will raise a `QuadrantsCompilationError` with a message indicating that the
 
 Any kernel parameter can receive `None`. It represents an absent value at compile time and consumes no runtime argument slots. Use `qd.static()` to guard operations that require a present value.
 
-Dataclass arguments and `None` do not require a parameter annotation. When present, a dataclass is typed from its member values. Other present arguments still require a supported annotation; for example, use `value: qd.f32` for a parameter that receives a float or `None`. No `| None` annotation is needed.
+Dataclass arguments and `None` do not require a parameter annotation. When present, a dataclass is typed from its member values. Other present arguments still require a supported annotation; for example, use `value: qd.f32` for a parameter that receives a float or `None`. `value: qd.f32 | None` is also valid; the `| None` spelling is optional.
 
 ```python
 from dataclasses import dataclass
