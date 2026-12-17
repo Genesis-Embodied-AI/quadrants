@@ -149,6 +149,7 @@ def test_func_def_in_func():
 @test_utils.test(arch=qd.cpu)
 def test_kernel_bad_argument_annotation() -> None:
     """Check a scalar call rejects an invalid annotation even after a successful None call."""
+
     @qd.kernel
     def kernel(x: "bar") -> None:
         pass

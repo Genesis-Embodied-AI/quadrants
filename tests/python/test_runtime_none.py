@@ -31,7 +31,7 @@ def test_runtime_none_dataclass(annotation_kind: str) -> None:
 
     @qd.kernel
     def read(first: qd.i32, state: annotation, last: qd.i32) -> qd.f32:
-        result = first + last
+        result = qd.cast(first + last, qd.f32)
         if qd.static(state is not None):
             result += state.value
         if qd.static(None is state):
@@ -41,6 +41,9 @@ def test_runtime_none_dataclass(annotation_kind: str) -> None:
     for state, expected in ((None, 15), (State(2.5), 7.5), (None, 15), (State(4.5), 9.5)):
         assert read(2, state, 3) == expected
     assert len(read._primal._mapper.mapping) == 2
+    if annotation_kind == "missing":
+        with pytest.raises(qd.QuadrantsSyntaxError, match="must be type annotated"):
+            read(2, 1, 3)
 
 
 class NoneCacheArgs(BaseModel):
