@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, Any, List, NamedTuple
 from quadrants._lib import core as _qd_core
 from quadrants._lib.core.quadrants_python import ASTBuilder
 from quadrants.lang import impl
+from quadrants.lang._name_utils import ArgumentPath
 from quadrants.lang._ndrange import ndrange
 from quadrants.lang.ast.symbol_resolver import ASTResolver
 from quadrants.lang.exception import (
@@ -193,9 +194,9 @@ class KernelCompileContext:
 
 
 class MemberBinding(NamedTuple):
-    """A member's pruning name, declared type, and result of compiling an access."""
+    """A member's pruning path, declared type, and result of compiling an access."""
 
-    name: str
+    argument_path: ArgumentPath
     annotation: Any
     # Result of compiling a member access: an Expr for a runtime scalar, an array representation, a Python constant, or
     # a nested dataclass instance.
@@ -208,7 +209,7 @@ class KernelCompilePassContext:
     def __init__(self, pass_idx: int) -> None:
         self.pass_idx: int = pass_idx
         self.ndarray_to_any_array: dict[int, Any] = {}
-        self.struct_ndarray_launch_info: list[tuple[int, int, tuple[str, ...]]] = []
+        self.argument_slots_and_paths_for_ndarrays_in_containers: list[tuple[int, int, tuple[str, ...]]] = []
         # (parent ID, attribute name) pairs for outermost dataclasses stored on data-oriented instances.
         # Used to reject dataclass accesses through undiscovered attributes, such as properties.
         self.discovered_outer_dataclass_parent_id_attribute_name_pair_set: set[tuple[int, str]] = set()
@@ -221,8 +222,10 @@ class KernelCompilePassContext:
         # Dataclass-annotated kernel arg    Always                 Always, even if unused
         # Nested dataclass-typed field      Every declared path    Only paths kept by pruning
         self.bound_dataclass_ids: set[int] = set()
-        # Dataclass roots: (argument index, attribute path, dotted argument path, declared type).
-        self.launch_infos_for_root_dataclasses_in_data_oriented: list[tuple[int, tuple[str, ...], str, type]] = []
+        # Dataclass roots: (argument index, attribute path, argument path, declared type).
+        self.launch_infos_for_root_dataclasses_in_data_oriented: list[
+            tuple[int, tuple[str, ...], ArgumentPath, type]
+        ] = []
         # Carry caller loop depth into fresh qd.func contexts so backward-mode dynamic-range checks see outer loops.
         # Saved and restored around each call.
         self.caller_loop_depth: int = 0
@@ -343,7 +346,7 @@ class FuncCompilePassContext:
         # `local = sim.config` lets us record `local.count` as `sim.config.count`.
         # This tracking is only needed for fastcache-enabled kernels; None disables it for other kernels.
         kernel = kernel_compile_context.current_kernel
-        self.data_oriented_arg_path_by_id: dict[int, tuple[Any, str]] | None = (
+        self.data_oriented_arg_path_by_id: dict[int, tuple[Any, ArgumentPath]] | None = (
             {}
             if kernel.runtime.src_keyed_cache and kernel.quadrants_callable and kernel.quadrants_callable.is_pure
             else None
@@ -486,7 +489,7 @@ class FuncCompilePassContext:
     def _get_formatted_location_with_source_context(self, node: ast.AST) -> str:
         """
         Returns a formatted string: a source-location snippet for node, consisting of a location header, the relevant
-        source line(s), and a caret (^) underline marking the exact columns the node spans — the same shape as a
+        source line(s), and a caret (^) underline marking the exact columns the node spans - the same shape as a
         Python traceback frame.
         """
         msg = f'File "{self.file}", line {node.lineno + self.lineno_offset}, in {self.func.func.__name__}:\n'
@@ -561,5 +564,5 @@ def resolve_bound_member(func_ctx: FuncCompilePassContext, parent: Any, node: as
     pruning = func_ctx.kernel_compile_context.pruning
     if not pruning.enforcing:
         # The kernel declares this input even when a @qd.func reads it.
-        pruning.mark_used(pruning.KERNEL_FUNC_ID, binding.name)
+        pruning.mark_used(pruning.KERNEL_FUNC_ID, binding.argument_path)
     return binding.member_access_result

@@ -1,12 +1,12 @@
 """Metal interop synchronisation helpers.
 
-When Quadrants and PyTorch MPS use separate Metal command queues, explicit CPU-side syncs (``qd.sync()`` and
-``torch.mps.synchronize()``) are needed at every interop point to guarantee data visibility.  When both frameworks share
-a single command queue (via ``external_metal_command_queue`` + ``external_metal_command_queue_is_torch_queue``), Metal's
+When Quadrants and PyTorch MPS use separate Metal command queues, explicit CPU-side syncs (`qd.sync()` and
+`torch.mps.synchronize()`) are needed at every interop point to guarantee data visibility.  When both frameworks share
+a single command queue (via `external_metal_command_queue` + `external_metal_command_queue_is_torch_queue`), Metal's
 sequential command buffer ordering makes these syncs unnecessary.
 
-This module caches the "do we need interop sync?" decision and exposes it to ``field.py`` and other consumers.  The
-cache is lazily populated on first access and invalidated on ``qd.reset()`` via the ``impl.on_reset`` hook.
+This module caches the "do we need interop sync?" decision and exposes it to `field.py` and other consumers.  The
+cache is lazily populated on first access and invalidated on `qd.reset()` via the `impl.on_reset` hook.
 """
 
 from __future__ import annotations
@@ -49,13 +49,13 @@ def metal_needs_interop_sync() -> bool:
 
 
 def mps_sync_if_metal() -> None:
-    """Call ``torch.mps.synchronize()`` when running on the Metal backend with separate command queues.
+    """Call `torch.mps.synchronize()` when running on the Metal backend with separate command queues.
 
-    When Quadrants and PyTorch MPS use separate Metal command queues, ``qd.sync()`` only guarantees Quadrants writes are
-    complete. A subsequent ``.clone()`` or kernel copy is queued on the MPS stream and may execute *after* the next
+    When Quadrants and PyTorch MPS use separate Metal command queues, `qd.sync()` only guarantees Quadrants writes are
+    complete. A subsequent `.clone()` or kernel copy is queued on the MPS stream and may execute *after* the next
     Quadrants kernel overwrites the source buffer. We must also synchronize MPS after the copy.
 
-    When a shared command queue is configured (``external_metal_command_queue != 0``), Metal's sequential command buffer
+    When a shared command queue is configured (`external_metal_command_queue != 0`), Metal's sequential command buffer
     semantics guarantee ordering automatically and no sync is needed.
     """
     if metal_needs_interop_sync():

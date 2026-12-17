@@ -1,27 +1,27 @@
-"""Plain-Python container returned from graph kernels that contain ``qd.checkpoint(yield_on=...)``.
+"""Plain-Python container returned from graph kernels that contain `qd.checkpoint(yield_on=...)`.
 
-Lives in its own module (with no Quadrants-internal imports) so it can be imported safely from both ``kernel.py`` and
-``misc.py`` without re-introducing the circular import chain that ``misc.py -> impl.py -> kernel.py`` would create.
+Lives in its own module (with no Quadrants-internal imports) so it can be imported safely from both `kernel.py` and
+`misc.py` without re-introducing the circular import chain that `misc.py -> impl.py -> kernel.py` would create.
 
-Re-exported via ``qd.lang.misc`` (and therefore as ``qd.GraphStatus``) for the user-facing canonical import path.
+Re-exported via `qd.lang.misc` (and therefore as `qd.GraphStatus`) for the user-facing canonical import path.
 """
 
 from __future__ import annotations
 
 
 class GraphStatus:
-    """Result returned by a graph kernel that contains ``qd.checkpoint(cp_id, yield_on=...)`` blocks.
+    """Result returned by a graph kernel that contains `qd.checkpoint(cp_id, yield_on=...)` blocks.
 
     .. warning::
 
-        **Experimental.** ``GraphStatus`` is part of the experimental ``qd.checkpoint`` surface; its attributes and
+        **Experimental.** `GraphStatus` is part of the experimental `qd.checkpoint` surface; its attributes and
         the conditions under which it is returned may change in any future release without a deprecation cycle.
 
-    Returned from ``kernel(...)`` and ``kernel.resume(..., from_checkpoint=label)`` whenever the kernel was decorated
-    with ``@qd.kernel(graph=True, checkpoints=True)``. Read ``status.yielded`` to decide whether to keep running the
-    host loop, and ``status.checkpoint`` to find out which checkpoint asked the host to handle something.
+    Returned from `kernel(...)` and `kernel.resume(..., from_checkpoint=label)` whenever the kernel was decorated
+    with `@qd.kernel(graph=True, checkpoints=True)`. Read `status.yielded` to decide whether to keep running the
+    host loop, and `status.checkpoint` to find out which checkpoint asked the host to handle something.
 
-    Canonical usage (see ``graph.md``)::
+    Canonical usage (see `graph.md`)::
 
         from enum import IntEnum
 
@@ -37,11 +37,11 @@ class GraphStatus:
                                  from_checkpoint=status.checkpoint)
 
     Attributes:
-        yielded: ``True`` iff one of the kernel's checkpoints paused on the most recent launch (i.e. its ``yield_on=``
-            flag was non-zero). ``False`` means the kernel completed normally and the host loop should exit.
-        checkpoint: The ``cp_id`` label of the checkpoint that paused (an ``int`` or the original ``IntEnum`` instance
-            you passed to ``qd.checkpoint(cp_id, ...)``), or ``None`` when ``yielded`` is ``False``. Pass it to
-            ``kernel.resume(..., from_checkpoint=...)`` to continue from that point on the next launch.
+        yielded: `True` iff one of the kernel's checkpoints paused on the most recent launch (i.e. its `yield_on=`
+            flag was non-zero). `False` means the kernel completed normally and the host loop should exit.
+        checkpoint: The `cp_id` label of the checkpoint that paused (an `int` or the original `IntEnum` instance
+            you passed to `qd.checkpoint(cp_id, ...)`), or `None` when `yielded` is `False`. Pass it to
+            `kernel.resume(..., from_checkpoint=...)` to continue from that point on the next launch.
     """
 
     __slots__ = ("yielded", "checkpoint")

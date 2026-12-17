@@ -94,15 +94,15 @@ jobs:
             - base/<path>          full base content (missing if the file is newly added).
 
           For each file in files_needing_function_attribution.txt, identify every function or method whose body
-          contains at least one ``+`` or ``-`` line in the diff. Emit ONE JSON object per
+          contains at least one `+` or `-` line in the diff. Emit ONE JSON object per
           such function on its own line, with these keys:
             path : the file path, exactly as it appears in files_needing_function_attribution.txt.
             name : the function or method name. C++ class methods MUST be
                    "ClassName::method"; free functions are just "func". Use the synthetic
                    name "<module>" ONLY for top-level non-function code (imports,
                    module-level constants, type-alias / dataclass declarations, free
-                   ``static`` C/C++ definitions, etc.) -- and ONLY when at least one ``+``
-                   or ``-`` line lands OUTSIDE every function/method body. Do NOT use
+                   `static` C/C++ definitions, etc.) -- and ONLY when at least one `+`
+                   or `-` line lands OUTSIDE every function/method body. Do NOT use
                    "<module>" as a catch-all for an entire file.
             head : [start_line, end_line] in HEAD, both 1-indexed and inclusive (signature
                    line through closing brace / dedent), or null if the function was

@@ -1,4 +1,4 @@
-"""Tests for the ``T | None`` optional kernel-argument spelling."""
+"""Tests for the `T | None` optional kernel-argument spelling."""
 
 import typing
 
@@ -53,8 +53,8 @@ def test_ndarray_union_parses_and_preserves_spec():
 
 
 def test_optional_typing_form_parses_for_class_families():
-    """``typing.Optional[T]`` works for the class-style families; ndarray stays ``|``-only because ``NDArray[...]`` is
-    an instance and ``typing.Optional`` rejects instances."""
+    """`typing.Optional[T]` works for the class-style families; ndarray stays `|`-only because `NDArray[...]` is
+    an instance and `typing.Optional` rejects instances."""
 
     @qd.kernel
     def kt(x: typing.Optional[qd.Tensor]):
@@ -80,7 +80,7 @@ def test_non_optional_annotation_stays_non_optional():
 
 
 def test_union_without_none_is_rejected():
-    """Only ``T | None`` is a supported union; any other union must raise a clear syntax error."""
+    """Only `T | None` is a supported union; any other union must raise a clear syntax error."""
     with pytest.raises(QuadrantsSyntaxError, match=r"T \| None"):
 
         @qd.kernel

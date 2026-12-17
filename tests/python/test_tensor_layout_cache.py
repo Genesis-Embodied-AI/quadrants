@@ -1,8 +1,8 @@
 """Layout participates in the kernel cache key.
 
-an earlier change plumbed the ``_qd_layout`` slot through ``KernelSpecializationMapper`` specialization signatures,
+an earlier change plumbed the `_qd_layout` slot through `KernelSpecializationMapper` specialization signatures,
 making it part of the kernel cache key automatically. This file pins that contract down via direct
-``Kernel._mapper.mapping`` inspection so a future refactor that drops the slot would surface immediately.
+`Kernel._mapper.mapping` inspection so a future refactor that drops the slot would surface immediately.
 
 Why this matters: if two different layouts shared a single compiled kernel, the AST subscript rewrite would happen
 exactly once (for the layout chosen at first compile time), and subsequent calls with a different layout would either
@@ -24,7 +24,7 @@ from tests.helpers.runtime import qd_init_same_arch
 
 
 def _allocate(M, N, layout=None, dtype=qd.i32):
-    """Allocate at the physical shape for ``layout`` and tag if non-None."""
+    """Allocate at the physical shape for `layout` and tag if non-None."""
     if layout is None:
         a = qd.tensor(dtype, shape=(M, N), backend=qd.Backend.NDARRAY)
         return a
@@ -62,7 +62,7 @@ def test_untagged_vs_identity_tagged_are_different_cache_entries():
     """layout=None and layout=(0, 1) are distinct cache entries.
 
     They produce byte-identical IR (the AST hook short-circuits on identity), but they're keyed differently because
-    ``None != (0, 1)``. Documenting this so a future "normalise identity to None" refactor is a deliberate decision
+    `None != (0, 1)`. Documenting this so a future "normalise identity to None" refactor is a deliberate decision
     rather than an accident.
     """
 
@@ -159,7 +159,7 @@ def test_layout_is_trailing_feature_slot():
 @test_utils.test(arch=qd.cpu)
 def test_ndim_distinct_in_cache_key():
     """Distinct kernel objects keep their mappers separate; verify a rank-1 and rank-2 (layout-tagged) ndarray each get
-    exactly one cache entry on their own kernel — no cross-pollution."""
+    exactly one cache entry on their own kernel - no cross-pollution."""
 
     @qd.kernel
     def k1d(x: qd.types.ndarray()):
@@ -186,14 +186,14 @@ def test_fastcache_layout_distinct_keys():
     """Two ndarrays of the same dtype/rank but different layouts must NOT share a fastcache entry, otherwise the second
     call reuses IR compiled for the first layout and silently mis-indexes.
     """
-    from quadrants.lang._fast_caching.args_hasher import build_argument_disk_spec_sig
+    from quadrants.lang._fast_caching.args_hasher import build_arg_disk_spec_sig
 
     a_plain = qd.ndarray(qd.f32, shape=(4, 3))
     a_layout = qd.ndarray(qd.f32, shape=(3, 4))
     a_layout._qd_layout = (1, 0)
 
-    key_plain = build_argument_disk_spec_sig(("x",), a_plain, None)
-    key_layout = build_argument_disk_spec_sig(("x",), a_layout, None)
+    key_plain = build_arg_disk_spec_sig(("x",), a_plain, None)
+    key_layout = build_arg_disk_spec_sig(("x",), a_layout, None)
 
     assert key_plain is not None
     assert key_layout is not None
@@ -204,14 +204,14 @@ def test_fastcache_layout_distinct_keys():
 
 @test_utils.test(arch=qd.cpu)
 def test_fastcache_vector_ndarray_layout_distinct():
-    from quadrants.lang._fast_caching.args_hasher import build_argument_disk_spec_sig
+    from quadrants.lang._fast_caching.args_hasher import build_arg_disk_spec_sig
 
     v_plain = qd.Vector.ndarray(3, qd.f32, shape=(4,))
     v_layout = qd.Vector.ndarray(3, qd.f32, shape=(4,))
     v_layout._qd_layout = (0,)
 
-    key_plain = build_argument_disk_spec_sig(("x",), v_plain, None)
-    key_layout = build_argument_disk_spec_sig(("x",), v_layout, None)
+    key_plain = build_arg_disk_spec_sig(("x",), v_plain, None)
+    key_layout = build_arg_disk_spec_sig(("x",), v_layout, None)
 
     assert key_plain is not None
     assert key_layout is not None
@@ -221,14 +221,14 @@ def test_fastcache_vector_ndarray_layout_distinct():
 
 @test_utils.test(arch=qd.cpu)
 def test_fastcache_matrix_ndarray_layout_distinct():
-    from quadrants.lang._fast_caching.args_hasher import build_argument_disk_spec_sig
+    from quadrants.lang._fast_caching.args_hasher import build_arg_disk_spec_sig
 
     m_plain = qd.Matrix.ndarray(2, 2, qd.f32, shape=(4,))
     m_layout = qd.Matrix.ndarray(2, 2, qd.f32, shape=(4,))
     m_layout._qd_layout = (0,)
 
-    key_plain = build_argument_disk_spec_sig(("x",), m_plain, None)
-    key_layout = build_argument_disk_spec_sig(("x",), m_layout, None)
+    key_plain = build_arg_disk_spec_sig(("x",), m_plain, None)
+    key_layout = build_arg_disk_spec_sig(("x",), m_layout, None)
 
     assert key_plain is not None
     assert key_layout is not None

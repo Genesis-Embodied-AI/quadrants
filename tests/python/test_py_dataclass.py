@@ -872,8 +872,8 @@ def test_ndarray_struct_multiple_child_structs_field():
 
 
 class _TemplateBuilder:
-    """Makes ``qd.Template`` subscriptable so ``_TemplateBuilder()[qd.i32, 1]`` returns ``qd.Template`` (matching the
-    shape of ``qd.types.ndarray[qd.i32, 1]``). Lets a single test body work for both NDArray-annotated and
+    """Makes `qd.Template` subscriptable so `_TemplateBuilder()[qd.i32, 1]` returns `qd.Template` (matching the
+    shape of `qd.types.ndarray[qd.i32, 1]`). Lets a single test body work for both NDArray-annotated and
     Template-annotated leaves."""
 
     def __getitem__(self, _):
@@ -894,11 +894,11 @@ _SUBSTRUCT_LEAF_KINDS = [
 @test_utils.test()
 @pytest.mark.parametrize("qd_make,qd_anno", _SUBSTRUCT_LEAF_KINDS)
 def test_substruct_passed_to_func(qd_make: Any, qd_anno: Any, request) -> None:
-    """``f(s.struct_cd)`` where the kernel arg is a nested dataclass and the callee is typed with the child dataclass.
+    """`f(s.struct_cd)` where the kernel arg is a nested dataclass and the callee is typed with the child dataclass.
     Mirrors test_ndarray_struct_nested_ndarray but passes the sub-struct (not the whole struct) into the inner func.
     Parametrized across the three supported leaf kinds (raw ndarray, field/template, qd.Tensor wrapper).
-    Every dataclass also carries one ``extra`` leaf that no kernel/func ever reads, so pruning is checked end-to-end
-    via ``kernel_args_count_by_type``."""
+    Every dataclass also carries one `extra` leaf that no kernel/func ever reads, so pruning is checked end-to-end
+    via `kernel_args_count_by_type`."""
     a = qd_make(qd.i32, shape=(101,))
     b = qd_make(qd.i32, shape=(57,))
     c = qd_make(qd.i32, shape=(211,))
@@ -962,7 +962,7 @@ def test_substruct_passed_to_func(qd_make: Any, qd_anno: Any, request) -> None:
     assert e[12] == 28
     assert f[18] == 48
 
-    # The three ``extra`` leaves must be pruned. ndarray/tensor leaves show up in QD_ARRAY; field leaves are template
+    # The three `extra` leaves must be pruned. ndarray/tensor leaves show up in QD_ARRAY; field leaves are template
     # globals and never appear as kernel args at all (QD_ARRAY == 0 across the board).
     leaf_kind = request.node.callspec.id.split("-")[0]
     expected_qd_arrays = 6 if leaf_kind in ("ndarray", "tensor") else 0
@@ -972,7 +972,7 @@ def test_substruct_passed_to_func(qd_make: Any, qd_anno: Any, request) -> None:
 
 @test_utils.test()
 def test_substruct_passed_to_func_kwargs() -> None:
-    """``f(child=s.struct_cd)`` — kwargs at the sub-struct call site. ``a``, ``extra_ab``, ``extra_cd`` are all
+    """`f(child=s.struct_cd)` - kwargs at the sub-struct call site. `a`, `extra_ab`, `extra_cd` are all
     unread and must be pruned out of the compiled kernel arg list."""
     c = qd.ndarray(qd.i32, shape=(8,))
     d = qd.ndarray(qd.i32, shape=(8,))
@@ -1048,9 +1048,9 @@ def test_substruct_pruning() -> None:
 
 @test_utils.test()
 def test_substruct_inside_func() -> None:
-    """The sub-struct call site is inside a ``qd.func`` body (not directly in the kernel).
-    Exercises ``_transform_as_func``'s intermediate sentinel binding. ``a``, ``extra_a``, ``extra_c`` are all unread
-    and must be pruned out of the compiled kernel arg list (only ``c`` survives)."""
+    """The sub-struct call site is inside a `qd.func` body (not directly in the kernel).
+    Exercises `_transform_as_func`'s intermediate sentinel binding. `a`, `extra_a`, `extra_c` are all unread
+    and must be pruned out of the compiled kernel arg list (only `c` survives)."""
     c = qd.ndarray(qd.i32, shape=(8,))
 
     @dataclass(frozen=True)
@@ -1122,9 +1122,9 @@ def test_substruct_scalar_leaf() -> None:
 def test_substruct_deep_nesting() -> None:
     """Three levels of dataclass nesting (L0 -> L1 -> L2 -> L3) combined with a three-level func-call chain
     (kernel -> touch_l1 -> touch_l2 -> touch_l3). Each layer writes its own leaf and forwards its inner sub-struct to
-    the next callee. The kernel also exercises a direct 3-deep attribute access ``s.inner.inner.inner`` to make sure
+    the next callee. The kernel also exercises a direct 3-deep attribute access `s.inner.inner.inner` to make sure
     multi-level call-site flattening works straight from the kernel body, not just via intermediate funcs.
-    Every level also carries an unused ``extra`` leaf to confirm pruning works at every depth — only the 4 ``leaf``
+    Every level also carries an unused `extra` leaf to confirm pruning works at every depth - only the 4 `leaf`
     fields must survive in the compiled kernel arg list."""
     n0 = qd.ndarray(qd.i32, shape=(4,))
     n1 = qd.ndarray(qd.i32, shape=(4,))
@@ -1192,18 +1192,18 @@ def test_substruct_deep_nesting() -> None:
 @pytest.mark.parametrize("use_slots", [False, True])
 @test_utils.test()
 def test_kernel_specialization_mapper_cache(use_slots, monkeypatch):
-    # Mock '_build_argument_mem_spec_sig' to track the number of (recursive) calls
+    # Mock '_build_arg_mem_spec_sig' to track the number of (recursive) calls
     counter = 0
-    _build_argument_mem_spec_sig_orig = qd.lang._kernel_specialization_mapper_hotpath._build_argument_mem_spec_sig
+    _build_arg_mem_spec_sig_orig = qd.lang._kernel_specialization_mapper_hotpath._build_arg_mem_spec_sig
 
-    def _build_argument_mem_spec_sig(*args, **kwargs):
+    def _build_arg_mem_spec_sig(*args, **kwargs):
         nonlocal counter
         counter += 1
-        return _build_argument_mem_spec_sig_orig(*args, **kwargs)
+        return _build_arg_mem_spec_sig_orig(*args, **kwargs)
 
     monkeypatch.setattr(
-        "quadrants.lang._kernel_specialization_mapper_hotpath._build_argument_mem_spec_sig",
-        _build_argument_mem_spec_sig,
+        "quadrants.lang._kernel_specialization_mapper_hotpath._build_arg_mem_spec_sig",
+        _build_arg_mem_spec_sig,
     )
 
     @dataclass(frozen=True, slots=use_slots)
@@ -2563,9 +2563,9 @@ def test_pruning_reuse_func_same_kernel_diff_call() -> None:
     assert sorted(
         list(k1_primal._used_py_dataclass_parameters_by_key_enforcing[k1_primal._current_launch.compiled_kernel_key])
     ) == [
-        "struct_k1",
-        "struct_k1._f1_no_flag",
-        "struct_k1._k1",
+        ("struct_k1",),
+        ("struct_k1", "_f1_no_flag"),
+        ("struct_k1", "_k1"),
     ]
 
     my_struct = make_struct()
@@ -2579,9 +2579,9 @@ def test_pruning_reuse_func_same_kernel_diff_call() -> None:
     assert sorted(
         list(k1_primal._used_py_dataclass_parameters_by_key_enforcing[k1_primal._current_launch.compiled_kernel_key])
     ) == [
-        "struct_k1",
-        "struct_k1._f1_no_flag",
-        "struct_k1._k1",
+        ("struct_k1",),
+        ("struct_k1", "_f1_no_flag"),
+        ("struct_k1", "_k1"),
     ]
 
     my_struct = make_struct()
@@ -2595,9 +2595,9 @@ def test_pruning_reuse_func_same_kernel_diff_call() -> None:
     assert sorted(
         list(k1_primal._used_py_dataclass_parameters_by_key_enforcing[k1_primal._current_launch.compiled_kernel_key])
     ) == [
-        "struct_k1",
-        "struct_k1._f1_with_flag",
-        "struct_k1._k1",
+        ("struct_k1",),
+        ("struct_k1", "_f1_with_flag"),
+        ("struct_k1", "_k1"),
     ]
 
     my_struct = make_struct()
@@ -2611,9 +2611,9 @@ def test_pruning_reuse_func_same_kernel_diff_call() -> None:
     assert sorted(
         list(k1_primal._used_py_dataclass_parameters_by_key_enforcing[k1_primal._current_launch.compiled_kernel_key])
     ) == [
-        "struct_k1",
-        "struct_k1._f1_no_flag",
-        "struct_k1._k1",
+        ("struct_k1",),
+        ("struct_k1", "_f1_no_flag"),
+        ("struct_k1", "_k1"),
     ]
 
     my_struct = make_struct()
@@ -2627,9 +2627,9 @@ def test_pruning_reuse_func_same_kernel_diff_call() -> None:
     assert sorted(
         list(k1_primal._used_py_dataclass_parameters_by_key_enforcing[k1_primal._current_launch.compiled_kernel_key])
     ) == [
-        "struct_k1",
-        "struct_k1._f1_with_flag",
-        "struct_k1._k1",
+        ("struct_k1",),
+        ("struct_k1", "_f1_with_flag"),
+        ("struct_k1", "_k1"),
     ]
 
 
@@ -3348,8 +3348,8 @@ def test_subclass_extra_field_offline_fastcache_uses_runtime_schema() -> None:
     schema = cached_infer_dataclass_schema(config, "config")
     assert "name" in schema.__dataclass_fields__
     assert build_dataclass_disk_spec_sig((), config, schema) is _FAIL_FASTCACHE
-    used_fields = {create_argument_path("config", "scale")}
-    pruned_repr = build_dataclass_disk_spec_sig((), config, schema, pruning_paths=used_fields, parent_path="config")
+    used_fields = {create_argument_path(("config",), "scale")}
+    pruned_repr = build_dataclass_disk_spec_sig((), config, schema, pruning_paths=used_fields, parent_path=("config",))
     assert pruned_repr == base_repr
     config2 = Sub(scale=2, name=["a"])
     assert (
@@ -3358,7 +3358,7 @@ def test_subclass_extra_field_offline_fastcache_uses_runtime_schema() -> None:
             config2,
             cached_infer_dataclass_schema(config2, "config"),
             pruning_paths=used_fields,
-            parent_path="config",
+            parent_path=("config",),
         )
         != base_repr
     ), "a Final field still distinguishes the offline key by value"

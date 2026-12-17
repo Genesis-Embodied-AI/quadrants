@@ -1,6 +1,6 @@
 """Tests for the _qd_all_field kernel launch shortcut.
 
-Verifies that the per-instance ``_qd_all_field`` cache (which lets kernel.py skip ``_recursive_set_args`` entirely for
+Verifies that the per-instance `_qd_all_field` cache (which lets kernel.py skip `_recursive_set_args` entirely for
 all-Field frozen dataclass structs) does not cause incorrect behavior in edge cases:
 
 - Struct mixing Field tensors with scalar (float/int) fields
@@ -23,7 +23,7 @@ from tests.helpers import test_utils
 
 
 def _cached_all_field(obj, annotated):
-    """Read the ``_qd_all_field`` verdict for ``annotated`` (identity-guarded), or None if absent."""
+    """Read the `_qd_all_field` verdict for `annotated` (identity-guarded), or None if absent."""
     for schema, verdict in getattr(obj, "_qd_all_field", {}).values():
         if getattr(schema, "_qd_underlying_dataclass", schema) is annotated:
             return verdict
@@ -37,7 +37,7 @@ def _cached_all_field(obj, annotated):
 
 @test_utils.test(arch=qd.cpu)
 def test_all_field_struct_tensor_basic():
-    """A frozen struct where all fields are qd.Tensor wrapping Fields — the shortcut fires."""
+    """A frozen struct where all fields are qd.Tensor wrapping Fields - the shortcut fires."""
 
     @dataclasses.dataclass(frozen=True)
     class State:
@@ -98,13 +98,13 @@ def test_ndarray_struct_not_skipped():
 
 
 # ---------------------------------------------------------------------------
-# Mixed struct: Field + scalar float — shortcut must NOT fire.
+# Mixed struct: Field + scalar float - shortcut must NOT fire.
 # ---------------------------------------------------------------------------
 
 
 @test_utils.test(arch=qd.cpu)
 def test_mixed_field_and_scalar_not_skipped():
-    """A frozen struct mixing a qd.Tensor(Field) with a plain float must NOT be skipped — the float consumes a slot."""
+    """A frozen struct mixing a qd.Tensor(Field) with a plain float must NOT be skipped - the float consumes a slot."""
 
     @dataclasses.dataclass(frozen=True)
     class Config:
@@ -124,14 +124,14 @@ def test_mixed_field_and_scalar_not_skipped():
     apply_scale(cfg, out)
     np.testing.assert_allclose(out.to_numpy(), [2.0, 4.0, 6.0, 8.0])
 
-    # Second call — must still work (not broken by cached flag)
+    # Second call - must still work (not broken by cached flag)
     out2 = qd.ndarray(qd.f32, shape=(4,))
     apply_scale(cfg, out2)
     np.testing.assert_allclose(out2.to_numpy(), [2.0, 4.0, 6.0, 8.0])
 
 
 # ---------------------------------------------------------------------------
-# Mixed struct: Field + Ndarray — shortcut must NOT fire.
+# Mixed struct: Field + Ndarray - shortcut must NOT fire.
 # ---------------------------------------------------------------------------
 
 
@@ -234,7 +234,7 @@ def test_all_field_struct_multiple_kernels():
 
 
 # ---------------------------------------------------------------------------
-# Struct with qd.Tensor wrapping Ndarray — must NOT be skipped.
+# Struct with qd.Tensor wrapping Ndarray - must NOT be skipped.
 # ---------------------------------------------------------------------------
 
 
@@ -266,7 +266,7 @@ def test_tensor_wrapping_ndarray_not_skipped():
 
 
 # ---------------------------------------------------------------------------
-# All-Field struct survives qd.reset() — flag must remain correct.
+# All-Field struct survives qd.reset() - flag must remain correct.
 # ---------------------------------------------------------------------------
 
 

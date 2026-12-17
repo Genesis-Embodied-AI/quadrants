@@ -24,6 +24,12 @@ In order to reduce the risk of changes, changes should minimize the "contact are
 
 Code-review agents: flag PRs that unnecessarily expand the contact area with existing code when a more partitioned alternative is feasible.
 
+## Reject combinatorial edge cases by default
+
+When a request combines several overlapping concepts whose interactions create a combinatorial number of edge cases and corner cases, reject those cases by default rather than adding special handling for every combination. Keep the supported behavior focused on the cases the request requires.
+
+Reject unsupported combinations explicitly with clear errors, and describe the limitations. Add support for an edge case or corner case when the request explicitly requires it; do not expand support merely because the combination is possible.
+
 ## Keep user-facing docs in sync with public API changes
 
 Any change that modifies the public API in any way, or changes its usage, should have associated changes or additions to the docs in the `docs/` folder.

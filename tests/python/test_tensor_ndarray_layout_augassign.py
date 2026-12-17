@@ -1,9 +1,9 @@
 """Extended AugAssign coverage for layout-tagged ndarrays.
 
-an earlier change already covered the basic ``x[i, j] += scalar`` case. This file exercises the trickier paths:
+an earlier change already covered the basic `x[i, j] += scalar` case. This file exercises the trickier paths:
 - every augmented operator (+=, -=, *=, //=, etc.)
-- read-and-write on the same call (``x[i, j] = x[i, j] * 2 + x[i, j]``)
-- dependence on neighbouring canonical indices (``x[i, j] += x[i, j-1]``)
+- read-and-write on the same call (`x[i, j] = x[i, j] * 2 + x[i, j]`)
+- dependence on neighbouring canonical indices (`x[i, j] += x[i, j-1]`)
 - accumulating into one canonical cell from multiple iterations
 - chained subscripts inside expression trees with layout on every operand
 """
@@ -105,7 +105,7 @@ def test_layout_read_write_same_index():
 
 
 # ----------------------------------------------------------------------------
-# Neighbour dependence: ``x[i, j] += x[i, j-1]`` etc.
+# Neighbour dependence: `x[i, j] += x[i, j-1]` etc.
 # ----------------------------------------------------------------------------
 
 
@@ -165,7 +165,7 @@ def test_layout_mixed_with_untagged_in_same_kernel():
 
     src_np = src.to_numpy()
     dst_np = dst.to_numpy()
-    # Both ``to_numpy()`` return canonical views, so the two arrays compare equal element-for-element regardless of
+    # Both `to_numpy()` return canonical views, so the two arrays compare equal element-for-element regardless of
     # dst's tag.
     assert src_np.shape == (M, N)
     assert dst_np.shape == (M, N)

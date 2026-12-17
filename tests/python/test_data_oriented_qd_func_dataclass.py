@@ -1,9 +1,9 @@
 """Tests for calling a @qd.func with a typed-dataclass parameter from a @qd.kernel method of a @qd.data_oriented
-class, passing ``self.dataclass_member`` as the argument.
+class, passing `self.dataclass_member` as the argument.
 
-Genesis's @qd.func helpers declare typed-dataclass parameters (``def func(links_state: LinksState, ...)``), which are
+Genesis's @qd.func helpers declare typed-dataclass parameters (`def func(links_state: LinksState, ...)`), which are
 flattened into per-leaf kernel-locals on both sides of the call boundary. A data_oriented caller has to flatten
-``self.links_state`` into names that match what the callee expects, or resolution fails with "Missing argument
+`self.links_state` into names that match what the callee expects, or resolution fails with "Missing argument
 '__qd_links_state__qd_cinr_inertial' / Unexpected argument 'links_state'".
 """
 
@@ -109,34 +109,6 @@ def test_data_oriented_method_calls_qd_func_with_keyword_dataclass_member():
 
 
 @test_utils.test(arch=qd.cpu)
-def test_data_oriented_stable_members_method_calls_qd_func_with_dataclass_member():
-    """Same as above but with stable_members=True (the FPS-relevant case)."""
-    N = 4
-
-    @dataclasses.dataclass(frozen=True)
-    class State:
-        x: qd.types.NDArray[qd.i32, 1]
-
-    @qd.func
-    def write_x(state: State, i: qd.i32, v: qd.i32):
-        state.x[i] = v
-
-    @qd.data_oriented(stable_members=True)
-    class Solver:
-        def __init__(self):
-            self.state = State(x=qd.ndarray(qd.i32, shape=(N,)))
-
-        @qd.kernel
-        def run(self):
-            for i in range(N):
-                write_x(state=self.state, i=i, v=i * 11)
-
-    solver = Solver()
-    solver.run()
-    np.testing.assert_array_equal(solver.state.x.to_numpy(), np.arange(N) * 11)
-
-
-@test_utils.test(arch=qd.cpu)
 def test_data_oriented_method_calls_qd_func_with_two_dataclass_members():
     """Two dataclass members, qd.func takes both - Genesis-shaped scenario."""
     N = 4
@@ -154,7 +126,7 @@ def test_data_oriented_method_calls_qd_func_with_two_dataclass_members():
         sa.a[i] = va
         sb.b[i] = vb
 
-    @qd.data_oriented(stable_members=True)
+    @qd.data_oriented
     class Solver:
         def __init__(self):
             self.sa = StateA(a=qd.ndarray(qd.i32, shape=(N,)))
@@ -176,7 +148,7 @@ def test_data_oriented_method_calls_qd_func_with_two_dataclass_members():
 
 @test_utils.test(arch=qd.cpu)
 def test_data_oriented_method_calls_qd_func_with_nested_dataclass_member():
-    """data_oriented holds an Outer{ Inner{ ndarray } } and passes ``self.outer`` to a @qd.func that expands the
+    """data_oriented holds an Outer{ Inner{ ndarray } } and passes `self.outer` to a @qd.func that expands the
     nested dataclass into flat leaves on both sides."""
     N = 4
 
@@ -224,7 +196,7 @@ def test_data_oriented_method_calls_qd_func_with_nested_dataclass_kwarg():
     def write_inner_x(outer: Outer, i: qd.i32, v: qd.i32):
         outer.inner.x[i] = v
 
-    @qd.data_oriented(stable_members=True)
+    @qd.data_oriented
     class Solver:
         def __init__(self):
             self.outer = Outer(inner=Inner(x=qd.ndarray(qd.i32, shape=(N,))))
@@ -298,7 +270,7 @@ def test_data_oriented_method_qd_func_chain_with_nested_dataclass_member():
     def outer_write(outer: Outer, i: qd.i32, v: qd.i32):
         inner_write(outer, i, v)
 
-    @qd.data_oriented(stable_members=True)
+    @qd.data_oriented
     class Solver:
         def __init__(self):
             self.outer = Outer(inner=Inner(x=qd.ndarray(qd.i32, shape=(N,))))

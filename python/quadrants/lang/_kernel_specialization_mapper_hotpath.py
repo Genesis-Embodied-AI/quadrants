@@ -1,7 +1,7 @@
 # pyright: reportAttributeAccessIssue=false
 
 """
-This function '_build_argument_mem_spec_sig' is called so often during physics simulation with Genesis that it becomes a
+This function '_build_arg_mem_spec_sig' is called so often during physics simulation with Genesis that it becomes a
 major bottleneck for simple scenes running faster than 10M FPS. In practice, it adds about 100% overhead when running
 20M FPS, and things get worst as FPS increases. At this scale, it is necessary to chase not just us (microseconds) but
 also ns (nanoseconds). This requires special optimization technics, to name a few:
@@ -25,7 +25,6 @@ immutably bound to 'type(arg)'. Moreover, some privates fields of standard modul
 a consequence of inlining 'is_dataclass' and 'fields'.
 """
 
-import dataclasses
 import sys
 import weakref
 from dataclasses import _FIELD, _FIELDS
@@ -47,7 +46,6 @@ from quadrants.lang._final.final_constant_values import (
 from quadrants.lang._final.final_dataclass_fields import (
     final_field_names,
 )
-from quadrants.lang._name_utils import create_argument_path
 from quadrants.lang._ndarray import Ndarray
 from quadrants.lang._runtime_typing.types import (
     DeferredMemberType,
@@ -63,7 +61,6 @@ from quadrants.lang.matrix import MatrixType
 from quadrants.lang.snode import SNode
 from quadrants.lang.util import (
     is_data_oriented,
-    is_dataclass_instance,
     to_quadrants_type,
 )
 from quadrants.types import (
@@ -75,7 +72,7 @@ from quadrants.types import (
 )
 
 # Default ndarray annotation for Tensor-resolved-as-ndarray. Defining at module scope avoids re-allocating per call.
-# boundary defaults to UNSAFE (the same default a bare ``qd.types.ndarray()`` would produce).
+# boundary defaults to UNSAFE (the same default a bare `qd.types.ndarray()` would produce).
 _TENSOR_T_NDARRAY_ANNOTATION = ndarray_type.NdarrayType()
 
 AnnotationType = Union[
@@ -88,10 +85,10 @@ AnnotationType = Union[
 
 _ExprCxx = _qd_core.ExprCxx
 _composite_mutable_types = {list, dict, set}
-# ``type(None)`` belongs here so ``None`` arguments are treated like other primitives and excluded from the
-# weakref-based specialization signature cache tracker in ``KernelSpecializationMapper.build_kernel_mem_spec_sig``:
-# ``weakref.ref(None)`` raises ``TypeError``, and ``None`` is an immortal singleton that never needs lifetime tracking.
-# Without it, the specialization signature cache entry for a ``None`` argument is dropped and every such launch re-runs
+# `type(None)` belongs here so `None` arguments are treated like other primitives and excluded from the
+# weakref-based specialization signature cache tracker in `KernelSpecializationMapper.build_mem_spec_sig`:
+# `weakref.ref(None)` raises `TypeError`, and `None` is an immortal singleton that never needs lifetime tracking.
+# Without it, the specialization signature cache entry for a `None` argument is dropped and every such launch re-runs
 # full specialization signature extraction.
 _primitive_types = {int, float, bool, type(None)}
 _np_ndarray = np.ndarray
@@ -106,139 +103,22 @@ def _is_external_array(arg: Any) -> bool:
     return False
 
 
-# Fallback for ``__slots__`` classes, which have no ``__dict__`` to hold the per-instance path cache that
-# ``_struct_nd_paths_for`` normally stashes. Per-class caching cannot express an attribute structure that differs per
-# instance, so such classes keep that limitation.
-_struct_nd_paths_cache: dict[type, list[tuple]] = {}
-
-
-def _build_struct_nd_paths(obj: Any, prefix: tuple, out: list, _seen: "set[int] | None" = None) -> None:
-    # ``_seen`` is required, not defensive: Genesis object graphs have cross-references (``solver -> scene -> sim ->
-    # solver``).
-    if _seen is None:
-        _seen = {id(obj)}
-    if is_dataclass_instance(obj):
-        children = ((f.name, getattr(obj, f.name)) for f in dataclasses.fields(obj))
-    else:
-        # ``NamedTuple`` (decorated as ``@qd.data_oriented``) has no instance ``__dict__`` — fall back to ``_asdict()``
-        # which materialises a dict view of the named fields. Mirrors the same fallback in
-        # ``args_hasher.build_argument_disk_spec_sig`` so the per-class path cache here picks up ndarray members on
-        # NamedTuples too (regression covered by ``test_args_hasher_named_tuple``).
-        try:
-            children = obj._asdict().items()
-        except AttributeError:
-            children = obj.__dict__.items()
-    for k, v in children:
-        chain = prefix + (k,)
-        if type(v) in _TENSOR_WRAPPER_TYPES:
-            v = v._unwrap()
-        v_type = type(v)
-        if issubclass(v_type, Ndarray):
-            out.append(chain)
-        elif is_data_oriented(v) or is_dataclass_instance(v):
-            v_id = id(v)
-            if v_id in _seen:
-                continue
-            _seen.add(v_id)
-            _build_struct_nd_paths(v, chain, out, _seen)
-
-
-def _struct_nd_paths_for(arg: Any) -> list[tuple]:
-    """Return the attribute paths (tuples of attr names) at which ``Ndarray`` instances are reachable from ``arg``,
-    caching them on the instance itself as ``_qd_nd_paths``.
-
-    The cache has to be per instance: ``@qd.data_oriented`` classes can have different attribute sets across
-    instances of one class (Genesis ``DataManager`` with vs without ``requires_grad``), and a ``qd.Tensor`` member
-    can swap backends within one instance's lifetime.
-
-    Limitation: an ndarray attribute attached *after* the instance's first kernel call is not tracked until the cache
-    is dropped (``del arg.__dict__['_qd_nd_paths']``).
-    """
-    # ``__dict__[...]`` rather than ``getattr``: some third-party metaclasses (e.g. Pydantic) recurse infinitely on
-    # probe-style ``getattr`` of an unknown name.
-    try:
-        return arg.__dict__["_qd_nd_paths"]
-    except (AttributeError, KeyError):
-        pass
-    cls = type(arg)
-    paths = _struct_nd_paths_cache.get(cls)
-    if paths is not None:
-        return paths
-    paths = []
-    _build_struct_nd_paths(arg, (), paths)
-    try:
-        # FIXME: Do not modify arg. Do not use setattr.
-        object.__setattr__(arg, "_qd_nd_paths", paths)
-    except AttributeError:
-        # No ``__dict__`` to stash in - degrade to per-class caching.
-        _struct_nd_paths_cache[cls] = paths
-    return paths
-
-
-def chain_has_mutable_container(args, template_arg_idx, attr_chain) -> bool:
-    """Return True if any container along `attr_chain` from `args[template_arg_idx]` down to (but excluding) the
-    leaf ndarray attribute is mutable in a way that lets it rebind its child attribute. Such a parent makes
-    `id(args[template_arg_idx])` alone insufficient to uniquely identify the leaf, so the leaf id must be folded
-    into the launch-context cache mem_spec_sig.
-
-    A container is "mutable" here iff:
-    - its type has `__hash__ is None` (Python sets this for non-frozen `@dataclass(eq=True)` types), or
-    - it is a `@qd.data_oriented` instance (these inherit `object.__hash__` so the `__hash__ is None` check
-      misses them; they support normal attribute assignment).
-
-    Walks all parents from the root down to `attr_chain[:-1]`. The final entry is the leaf itself, whose own
-    mutability does not affect rebinding by its parent. Returns on the first mutable parent.
-    """
-    cur = args[template_arg_idx]
-    if type(cur).__hash__ is None or is_data_oriented(cur):
-        return True
-    for attr_name in attr_chain[:-1]:
-        cur = getattr(cur, attr_name)
-        if type(cur).__hash__ is None or is_data_oriented(cur):
-            return True
-    return False
-
-
-def _collect_struct_nd_descriptors(arg: Any, out: list) -> None:
-    """Emit per-ndarray shape descriptors ``(joined-path, element_type, ndim, needs_grad, layout)`` for every ndarray
-    reachable from ``arg``. Used by the template-mapper to refine the specialization signature for ``@qd.data_oriented``
-    args holding ndarrays - see the data_oriented branch in ``_build_argument_mem_spec_sig``.
-    """
-    # A cached path's leaf can stop being an ``Ndarray`` mid-lifetime (a ``qd.Tensor`` impl swapped for a
-    # ``MatrixField``), hence the skip below rather than reading Ndarray-only accessors off it.
-    for chain in _struct_nd_paths_for(arg):
-        v = arg
-        for a in chain:
-            v = getattr(v, a)
-        if type(v) in _TENSOR_WRAPPER_TYPES:
-            v = v._unwrap()
-        if not isinstance(v, Ndarray):
-            continue
-        # ``shape`` is legitimately ``None`` for an uninitialised ``_physical_shape``.
-        shape = v.shape
-        if shape is None:
-            continue
-        type_id = id(v.element_type)
-        element_type = type_id if type_id in primitive_types.type_ids else v.element_type
-        out.append((".".join(chain), element_type, len(shape), v.grad is not None, v._qd_layout))
-
-
-def _build_argument_mem_spec_sig(
+def _build_arg_mem_spec_sig(
     arg: Any,
     annotation: AnnotationType,
-    arg_name: str,
+    diagnostic_argument_path: str,
     final_value_mem_spec_sig_by_value_id: FinalValueMemorySpecializationSignatureCache | None = None,
 ) -> Any:
-    # ``qd.Tensor`` wrappers passed as struct fields. Top-level kernel-arg unwrap in ``Kernel.__call__`` covers direct
+    # `qd.Tensor` wrappers passed as struct fields. Top-level kernel-arg unwrap in `Kernel.__call__` covers direct
     # args, but the dataclass-field recursion at the bottom of this function walks struct attributes via raw
-    # ``getattr``, so a wrapper stored as a struct field arrives here un-stripped with its declared annotation (e.g.
-    # ``qd.types.NDArray[qd.f32, 2]``). Without this unwrap the function falls through to the "external arrays" path
-    # (line ~149) which technically reads ``.shape`` off the wrapper but produces a meaningless cache mem_spec_sig.
+    # `getattr`, so a wrapper stored as a struct field arrives here un-stripped with its declared annotation (e.g.
+    # `qd.types.NDArray[qd.f32, 2]`). Without this unwrap the function falls through to the "external arrays" path
+    # (line ~149) which technically reads `.shape` off the wrapper but produces a meaningless cache mem_spec_sig.
     # Idempotent for top-level args.
     #
     # PERF-CRITICAL: The _any_tensor_constructed guard makes this check zero-cost when no qd.Tensor has been created.
-    # This function runs on *every* argument of *every* kernel invocation. ``type(arg) in _TENSOR_WRAPPER_TYPES`` is
-    # used instead of ``isinstance`` because it is a pointer comparison (~10 ns) vs an MRO walk (~100–200 ns). Do not
+    # This function runs on *every* argument of *every* kernel invocation. `type(arg) in _TENSOR_WRAPPER_TYPES` is
+    # used instead of `isinstance` because it is a pointer comparison (~10 ns) vs an MRO walk (~100-200 ns). Do not
     # replace with isinstance or remove the guard.
     if (
         _tensor_wrapper._any_tensor_constructed and type(arg) in _TENSOR_WRAPPER_TYPES
@@ -249,25 +129,25 @@ def _build_argument_mem_spec_sig(
         return annotation
     # qd.Tensor: value-dispatch. Ndarray-shaped values flow through the ndarray feature path; everything else falls
     # through to the template path (Field, SNode, primitives). Both branches are salted with a marker so cache keys
-    # disambiguate. The annotation is the wrapper *class* (``qd.Tensor``); ``arg`` is always a bare impl by the time
-    # we get here (``Kernel.__call__`` unwraps ``Tensor`` instances).
+    # disambiguate. The annotation is the wrapper *class* (`qd.Tensor`); `arg` is always a bare impl by the time
+    # we get here (`Kernel.__call__` unwraps `Tensor` instances).
     if annotation is _TensorClass:
         if type(arg) in _TENSOR_WRAPPER_TYPES:
             arg = arg._unwrap()
         arg_type = type(arg)
         if issubclass(arg_type, (Ndarray, AnyArray)) or _is_external_array(arg):
             return (_TENSOR_T_NDARRAY_MARKER,) + tuple(
-                _build_argument_mem_spec_sig(
+                _build_arg_mem_spec_sig(
                     arg,
                     _TENSOR_T_NDARRAY_ANNOTATION,
-                    arg_name,
+                    diagnostic_argument_path,
                 )
             )
         # Fall through to the template path below by retargeting the annotation. Wrap the result with a field marker
         # so its cache entry is distinct from the ndarray branch above.
         annotation = template
         annotation_type = type(template)
-        return (_TENSOR_T_FIELD_MARKER,) + (_build_argument_mem_spec_sig(arg, template, arg_name),)
+        return (_TENSOR_T_FIELD_MARKER,) + (_build_arg_mem_spec_sig(arg, template, diagnostic_argument_path),)
     arg_type = type(arg)
     if annotation is template or annotation_type is template:
         if arg_type is SNode:
@@ -277,7 +157,7 @@ def _build_argument_mem_spec_sig(
         if arg_type is _ExprCxx:
             return arg.get_underlying_ptr_address()
         if issubclass(arg_type, tuple):  # Handle all tuple-based containers, incl. NamedTuple
-            return tuple([_build_argument_mem_spec_sig(item, annotation, arg_name) for item in arg])
+            return tuple([_build_arg_mem_spec_sig(item, annotation, diagnostic_argument_path) for item in arg])
         if issubclass(arg_type, Ndarray):
             raise QuadrantsRuntimeTypeError(
                 "Ndarray shouldn't be passed in via `qd.template()`, please annotate your kernel using `qd.types.ndarray(...)` instead"
@@ -293,33 +173,21 @@ def _build_argument_mem_spec_sig(
             # 2. Different argument instances with same type and same value, will get templatized into separate kernels.
             return weakref.ref(arg)
         if is_data_oriented(arg):
-            # Same memory-leak avoidance as above - keep ``weakref.ref(arg)`` so the specialization signature never
-            # holds a strong reference to user state. But for data_oriented containers that hold ``Ndarray`` members,
-            # the live ``weakref`` alone is too coarse: same instance with ``state.x = other_ndarray`` of a different
-            # dtype/ndim would re-use the previously-compiled kernel, which was specialised for the old shape. Walk the
-            # reachable ndarrays and prepend their shape descriptors so dtype/ndim changes trigger re-specialisation.
-            # Mirrors what the dataclass branch below does via ``dataclass_fields``.
-            #
-            # Containers with no ndarrays keep the original short-path (one spec per instance via weakref) so this is
-            # a no-op for the existing data_oriented + qd.field workloads (genesis field-backend).
-            if type(arg).__dict__.get("_qd_stable_members"):
-                return weakref.ref(arg)
-            nd_descriptors: list = []
-            _collect_struct_nd_descriptors(arg, nd_descriptors)
-            if nd_descriptors:
-                return (id(type(arg)), tuple(nd_descriptors), weakref.ref(arg))
-            return weakref.ref(arg)
+            # Used attributes are frozen, so this instance's compiled inputs cannot change.
+            return (id(arg), weakref.ref(arg))
 
         # Return value directly for other types, i.e. primitive types and all qd.Field-derived classes
         return arg
     if annotation_type is buffer_view_type.BufferViewType:
         if not isinstance(arg, BufferViewInstance):
-            raise QuadrantsRuntimeTypeError(f"Argument {arg_name} expects a BufferView, got {type(arg).__name__}")
+            raise QuadrantsRuntimeTypeError(
+                f"Argument {diagnostic_argument_path} expects a BufferView, got {type(arg).__name__}"
+            )
         inner = arg.get_ndarray()
         assert isinstance(inner, Ndarray)
         assert inner.shape is not None
         if __debug__ and __builtins__["__debug__"] and annotation.dtype is not None:
-            annotation.ndarray_type.check_matched(inner.get_type(), arg_name)
+            annotation.ndarray_type.check_matched(inner.get_type(), diagnostic_argument_path)
         type_id = id(inner.element_type)
         element_type = type_id if type_id in primitive_types.type_ids else inner.element_type
         return element_type, len(inner.shape), False, annotation.ndarray_type.boundary
@@ -327,7 +195,7 @@ def _build_argument_mem_spec_sig(
         if isinstance(arg, Ndarray):
             # Allow deferring '__debug__' evaluation at runtime
             if __debug__ and __builtins__["__debug__"]:
-                annotation.check_matched(arg.get_type(), arg_name)
+                annotation.check_matched(arg.get_type(), diagnostic_argument_path)
             assert arg.shape is not None
             needs_grad = annotation.needs_grad
             if needs_grad is None:
@@ -344,13 +212,13 @@ def _build_argument_mem_spec_sig(
         if isinstance(arg, AnyArray):
             ty = arg.get_type()
             if __debug__ and __builtins__["__debug__"]:
-                annotation.check_matched(ty, arg_name)
+                annotation.check_matched(ty, diagnostic_argument_path)
             assert arg.shape is not None
             return ty.element_type, len(arg.shape), ty.needs_grad, annotation.boundary, arg._qd_layout
         # external arrays
         shape = getattr(arg, "shape", None)
         if shape is None:
-            raise QuadrantsRuntimeTypeError(f"Invalid type for argument {arg_name}, got {arg}")
+            raise QuadrantsRuntimeTypeError(f"Invalid type for argument {diagnostic_argument_path}, got {arg}")
         shape = tuple(shape)
         element_shape: tuple[int, ...] = ()
         dtype = to_quadrants_type(arg.dtype)
@@ -358,33 +226,38 @@ def _build_argument_mem_spec_sig(
             if annotation.ndim is not None:
                 if len(shape) != annotation.dtype.ndim + annotation.ndim:
                     raise ValueError(
-                        f"Invalid value for argument {arg_name} - required array has ndim={annotation.ndim} "
+                        f"Invalid value for argument {diagnostic_argument_path} "
+                        f"- required array has ndim={annotation.ndim} "
                         f"element_dim={annotation.dtype.ndim}, array with {len(shape)} dimensions is provided"
                     )
             else:
                 if len(shape) < annotation.dtype.ndim:
                     raise ValueError(
-                        f"Invalid value for argument {arg_name} - required element_dim={annotation.dtype.ndim}, "
+                        f"Invalid value for argument {diagnostic_argument_path} "
+                        f"- required element_dim={annotation.dtype.ndim}, "
                         f"array with {len(shape)} dimensions is provided"
                     )
             element_shape = shape[-annotation.dtype.ndim :]
             anno_element_shape = annotation.dtype.get_shape()
             if None not in anno_element_shape and element_shape != anno_element_shape:
                 raise ValueError(
-                    f"Invalid value for argument {arg_name} - required element_shape={anno_element_shape}, "
+                    f"Invalid value for argument {diagnostic_argument_path} "
+                    f"- required element_shape={anno_element_shape}, "
                     f"array with element shape of {element_shape} is provided"
                 )
         elif annotation.dtype is not None:
             # User specified scalar dtype
             if annotation.dtype != dtype:
                 raise ValueError(
-                    f"Invalid value for argument {arg_name} - required array has dtype={annotation.dtype.to_string()}, "
+                    f"Invalid value for argument {diagnostic_argument_path} "
+                    f"- required array has dtype={annotation.dtype.to_string()}, "
                     f"array with dtype={dtype.to_string()} is provided"
                 )
 
             if annotation.ndim is not None and len(shape) != annotation.ndim:
                 raise ValueError(
-                    f"Invalid value for argument {arg_name} - required array has ndim={annotation.ndim}, "
+                    f"Invalid value for argument {diagnostic_argument_path} "
+                    f"- required array has ndim={annotation.ndim}, "
                     f"array with {len(shape)} dimensions is provided"
                 )
         needs_grad = getattr(arg, "requires_grad", False) if annotation.needs_grad is None else annotation.needs_grad
@@ -402,14 +275,14 @@ def _build_argument_mem_spec_sig(
         # recycled `id` cannot return the wrong mem_spec_sig.
         try:
             # Instance-level (not class-level): instances of one class may differ in memory layout. The reserved
-            # ``_qd_`` prefix avoids collision with a user field named ``_key``. Absent under ``slots=True``.
+            # `_qd_` prefix avoids collision with a user field named `_key`. Absent under `slots=True`.
             cached_mem_spec_sig_entry = arg._qd_mem_spec_sig.get(id(annotation))
         except AttributeError:
             cached_mem_spec_sig_entry = None
         if cached_mem_spec_sig_entry is not None and cached_mem_spec_sig_entry[0] is annotation:
             return cached_mem_spec_sig_entry[1]
-        # ``Final[T]`` fields drive the mem_spec_sig by *value*; other fields keep the recursive
-        # ``_build_argument_mem_spec_sig``. PERF: with no Final fields (the common case) we take the original
+        # `Final[T]` fields drive the mem_spec_sig by *value*; other fields keep the recursive
+        # `_build_arg_mem_spec_sig`. PERF: with no Final fields (the common case) we take the original
         # comprehension verbatim.
         final_names = final_field_names(annotation)
         if final_names:
@@ -425,10 +298,10 @@ def _build_argument_mem_spec_sig(
                     )
                 else:
                     member_mem_spec_sigs.append(
-                        _build_argument_mem_spec_sig(
+                        _build_arg_mem_spec_sig(
                             field_value,
                             field.type,
-                            create_argument_path(arg_name, field.name),
+                            f"{diagnostic_argument_path}.{field.name}",
                             final_value_mem_spec_sig_by_value_id,
                         )
                     )
@@ -436,10 +309,10 @@ def _build_argument_mem_spec_sig(
         else:
             mem_spec_sig = tuple(
                 [
-                    _build_argument_mem_spec_sig(
+                    _build_arg_mem_spec_sig(
                         getattr(arg, field.name),
                         field.type,
-                        create_argument_path(arg_name, field.name),
+                        f"{diagnostic_argument_path}.{field.name}",
                         final_value_mem_spec_sig_by_value_id,
                     )
                     for field in dataclass_fields.values()

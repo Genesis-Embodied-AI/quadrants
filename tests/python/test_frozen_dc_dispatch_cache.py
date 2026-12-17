@@ -1,7 +1,7 @@
 """Tests for frozen-dataclass dispatch caching.
 
-Verifies that the per-launch field plan cache (``_frozen_dc_plans``) and the per-instance unwrapped-value cache
-(``_qd_dc_unwrapped``) in ``_func_base._recursive_set_args`` work correctly for frozen dataclasses with ndarray
+Verifies that the per-launch field plan cache (`_frozen_dc_plans`) and the per-instance unwrapped-value cache
+(`_qd_dc_unwrapped`) in `_func_base._recursive_set_args` work correctly for frozen dataclasses with ndarray
 fields. The caching must be transparent: calling a kernel multiple times with the same frozen struct instance must
 produce identical results, and the cached values must not interfere when the same struct type is used with different
 kernel instances or when a new struct instance is created.
@@ -219,9 +219,9 @@ def test_dataclass_subclass_shares_schema_across_base_annotations(field_backend:
 @test_utils.test(arch=qd.cpu)
 def test_frozen_dc_caches_identity_keyed_against_metaclass_eq():
     """Two distinct ancestor dataclasses whose metaclass makes them compare *and* hash equal must not collide in the
-    per-annotation caches: a class-keyed dict would serve one ancestor's cached view for the other, but ``id()`` keying
-    with an ``is`` guard keeps them separate. Exercised on ``_get_frozen_dc_unwrapped`` (``_qd_dc_unwrapped`` and
-    ``_qd_all_field``); ``_qd_mem_spec_sig`` uses identical keying."""
+    per-annotation caches: a class-keyed dict would serve one ancestor's cached view for the other, but `id()` keying
+    with an `is` guard keeps them separate. Exercised on `_get_frozen_dc_unwrapped` (`_qd_dc_unwrapped` and
+    `_qd_all_field`); `_qd_mem_spec_sig` uses identical keying."""
     from quadrants.lang._func_base import _get_frozen_dc_unwrapped
 
     class EqMeta(type):
@@ -256,7 +256,7 @@ def test_frozen_dc_caches_identity_keyed_against_metaclass_eq():
 
     unwrapped_cache = sub._qd_dc_unwrapped
     all_field_cache = sub._qd_all_field
-    # Separate identity-keyed entries despite ``Base1 == Base2``; a class-keyed dict would hold a single merged entry.
+    # Separate identity-keyed entries despite `Base1 == Base2`; a class-keyed dict would hold a single merged entry.
     assert id(Base1) in unwrapped_cache and id(Base2) in unwrapped_cache
     assert unwrapped_cache[id(Base1)][0] is Base1 and unwrapped_cache[id(Base2)][0] is Base2
     assert id(Base1) in all_field_cache and id(Base2) in all_field_cache
@@ -327,10 +327,10 @@ def test_frozen_dc_plan_id_reuse_guard():
         x: qd.types.NDArray[qd.i32, 1]
 
     fields_dict = {f.name: f for f in dataclasses.fields(S)}
-    flat_x = create_argument_path("S", "x")
+    flat_x = create_argument_path(("S",), "x")
 
-    params_a = {flat_x, "S.y"}
-    plan_a = _get_frozen_dc_plan(params_a, S, "S", fields_dict)
+    params_a = {flat_x, ("S", "y")}
+    plan_a = _get_frozen_dc_plan(params_a, S, ("S",), fields_dict)
     assert len(plan_a) == 1
     assert plan_a[0][0] == "x"
     assert plan_a[0][1] == flat_x
@@ -338,9 +338,9 @@ def test_frozen_dc_plan_id_reuse_guard():
     saved_id = id(params_a)
     del params_a
 
-    params_b = {"S.z"}
+    params_b = {("S", "z")}
     if id(params_b) == saved_id:
-        plan_b = _get_frozen_dc_plan(params_b, S, "S", fields_dict)
+        plan_b = _get_frozen_dc_plan(params_b, S, ("S",), fields_dict)
         assert plan_b == (), (
             f"id() reuse guard failed: got plan {plan_b!r} from a stale cache entry "
             f"instead of empty tuple for params_b={params_b!r}"
@@ -409,7 +409,7 @@ def test_frozen_dc_kernel_correct_after_reset():
 
 
 # ---------------------------------------------------------------------------
-# Regression: qd.grouped() on flattened struct ndarray field after field→ndarray switch.
+# Regression: qd.grouped() on flattened struct ndarray field after field->ndarray switch.
 # ---------------------------------------------------------------------------
 
 
@@ -438,7 +438,7 @@ def test_grouped_on_struct_ndarray_after_field_to_ndarray_switch():
     qd.reset()
     qd.init(arch=qd.cpu)
 
-    # Cycle 2: ndarray backend — this is the case that failed before the fix.
+    # Cycle 2: ndarray backend - this is the case that failed before the fix.
     w2 = qd.ndarray(qd.f32, shape=(4,))
     w2.fill(2.0)
     o2 = qd.ndarray(qd.f32, shape=(1,))

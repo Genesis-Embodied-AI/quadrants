@@ -1,6 +1,6 @@
-"""Tests for ``qd.Vector.tensor`` / ``qd.Matrix.tensor`` factory classmethods.
+"""Tests for `qd.Vector.tensor` / `qd.Matrix.tensor` factory classmethods.
 
-These classmethods delegate to ``qd.tensor()`` with vector and matrix dtypes.
+These classmethods delegate to `qd.tensor()` with vector and matrix dtypes.
 
 Each behavioural test is parametrized over both backends.
 """
@@ -33,8 +33,8 @@ def _mat_reference(backend):
 
 @test_utils.test(arch=qd.cpu)
 def test_vector_tensor_default_backend_matches_vector_ndarray():
-    """``qd.Vector.tensor`` returns a ``qd.VectorTensor`` wrapper; the underlying impl must match what
-    ``qd.Vector.ndarray`` returns directly."""
+    """`qd.Vector.tensor` returns a `qd.VectorTensor` wrapper; the underlying impl must match what
+    `qd.Vector.ndarray` returns directly."""
     a = qd.Vector.tensor(3, qd.f32, shape=(4,))
     b = qd.Vector.ndarray(3, qd.f32, shape=(4,))
     assert isinstance(a, qd.VectorTensor)
@@ -60,7 +60,7 @@ def test_vector_tensor_invalid_backend_raises():
 
 @test_utils.test(arch=qd.cpu)
 def test_vector_tensor_rejects_unknown_kwarg():
-    """``qd.Vector.tensor`` shares the kwarg-validation contract of ``qd.tensor``, including the hint for order=."""
+    """`qd.Vector.tensor` shares the kwarg-validation contract of `qd.tensor`, including the hint for order=."""
     with pytest.raises(TypeError, match="layout="):
         qd.Vector.tensor(3, qd.f32, shape=(4,), order="ji")
     with pytest.raises(TypeError, match="unexpected keyword"):
@@ -128,7 +128,7 @@ def test_matrix_tensor_invalid_backend_raises():
 
 @test_utils.test(arch=qd.cpu)
 def test_matrix_tensor_rejects_unknown_kwarg():
-    """``qd.Matrix.tensor`` shares the kwarg-validation contract of ``qd.tensor``, including the hint for order=."""
+    """`qd.Matrix.tensor` shares the kwarg-validation contract of `qd.tensor`, including the hint for order=."""
     with pytest.raises(TypeError, match="layout="):
         qd.Matrix.tensor(2, 3, qd.f32, shape=(4,), order="ji")
     with pytest.raises(TypeError, match="unexpected keyword"):
