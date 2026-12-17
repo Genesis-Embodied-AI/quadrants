@@ -594,7 +594,11 @@
 <div class="viewcode-block" id="register_data_oriented_arg_paths">
 <a class="viewcode-back" href="../../../../../autoapi/quadrants/lang/ast/ast_transformers/argument_binder/index.html#quadrants.lang.ast.ast_transformers.argument_binder.register_data_oriented_arg_paths">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">register_data_oriented_arg_paths</span><span class="p">(</span><span class="n">ctx</span><span class="p">:</span> <span class="n">FuncCompilePassContext</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""Record data-oriented argument paths before local aliases are created while compiling the kernel body."""</span>
+<span class="w">    </span><span class="sd">"""Record data-oriented argument paths before local aliases are created while compiling the kernel body.</span>
+
+<span class="sd">    These paths are needed to freeze data-oriented attributes used by kernels when loading from fastcache.</span>
+<span class="sd">    `qd.Tuple` and frozen dataclasses are already frozen, so they do not need this path registration.</span>
+<span class="sd">    """</span>
     <span class="k">if</span> <span class="n">ctx</span><span class="o">.</span><span class="n">data_oriented_arg_path_by_id</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">return</span>
 
@@ -608,7 +612,12 @@
 <div class="viewcode-block" id="bind_nested_dataclasses">
 <a class="viewcode-back" href="../../../../../autoapi/quadrants/lang/ast/ast_transformers/argument_binder/index.html#quadrants.lang.ast.ast_transformers.argument_binder.bind_nested_dataclasses">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">bind_nested_dataclasses</span><span class="p">(</span><span class="n">ctx</span><span class="p">:</span> <span class="n">FuncCompilePassContext</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""Bind dataclasses reached through data-oriented or qd.Tuple arguments and record their launch paths."""</span>
+<span class="w">    </span><span class="sd">"""Bind dataclasses reached through data-oriented or qd.Tuple arguments and record their launch paths.</span>
+
+<span class="sd">    This binding is specific to dataclasses because their non-Final scalar members are runtime kernel parameters.</span>
+<span class="sd">    Scalar members of `qd.Tuple` and data-oriented objects are compile-time constants. Their ndarray members are</span>
+<span class="sd">    handled separately by `declare_args_for_ndarrays_in_containers`.</span>
+<span class="sd">    """</span>
     <span class="n">pass_ctx</span> <span class="o">=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">kernel_compile_context</span><span class="o">.</span><span class="n">current_pass</span>
     <span class="n">runtime_arg_metas</span> <span class="o">=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">runtime_arg_metas</span>
     <span class="n">outer_dataclass_schemas</span> <span class="o">=</span> <span class="p">(</span>
