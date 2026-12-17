@@ -67,7 +67,7 @@ from quadrants.lang.exception import (
 from quadrants.lang.impl import Program
 from quadrants.lang.kernel_arguments import ArgMetadata
 from quadrants.lang.shell import _shell_pop_print
-from quadrants.lang.util import cook_dtype, is_data_oriented, is_dataclass_instance
+from quadrants.lang.util import cook_dtype, is_container, is_dataclass_instance
 from quadrants.types import (
     ndarray_type,
     primitive_types,
@@ -167,9 +167,7 @@ class LaunchContextBufferCache:
         # references remaining unchanged; weak references alone cannot detect member replacement.
         try:
             launch_ctx_cache_tracker_ += [
-                ReferenceType(py_arg, _evict_callback)
-                for py_arg in py_args
-                if is_dataclass_instance(py_arg) or is_data_oriented(py_arg)
+                ReferenceType(py_arg, _evict_callback) for py_arg in py_args if is_container(py_arg)
             ]
         except TypeError:
             # Containers without weak-reference support cannot safely use this identity cache.
