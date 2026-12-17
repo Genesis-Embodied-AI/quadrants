@@ -1,9 +1,8 @@
-import dataclasses
 import enum
 import functools
 import numbers
 import time
-from typing import Any, Mapping, Sequence, TypeAlias, cast
+from typing import Any, Mapping, Sequence, TypeAlias
 
 import numpy as np
 
@@ -20,14 +19,10 @@ from quadrants.types.ndarray_type import NdarrayType
 
 from .._final.final_class_identity import UncacheableFinalValueError
 from .._final.final_constant_values import get_final_value_spec_sig
-from .._final.final_dataclass_fields import final_field_names
 from .._name_utils import ArgumentPath, create_argument_path
 from .._ndarray import Ndarray, ScalarNdarray
 from .._quadrants_callable import BoundQuadrantsCallable, QuadrantsCallable
-from .._runtime_typing.types import (
-    DeferredMemberType,
-    RuntimeDataclassSchema,
-)
+from .._runtime_typing.types import DataclassSchema, DeferredMemberType
 from ..field import ScalarField
 from ..kernel_arguments import ArgMetadata
 from ..matrix import MatrixField, MatrixNdarray, VectorNdarray
@@ -51,8 +46,8 @@ g_disk_spec_sig_time = 0
 g_num_ignored_calls = 0
 
 
-OuterDataclassSchemasInDataOrientedArgs: TypeAlias = Sequence[tuple[int, tuple[str, ...], type[RuntimeDataclassSchema]]]
-LaunchArgSchemaByIndexAndPath: TypeAlias = Mapping[tuple[str, ...], type[RuntimeDataclassSchema]]
+OuterDataclassSchemasInDataOrientedArgs: TypeAlias = Sequence[tuple[int, tuple[str, ...], DataclassSchema]]
+LaunchArgSchemaByIndexAndPath: TypeAlias = Mapping[tuple[str, ...], DataclassSchema]
 
 
 # Returned by `build_arg_disk_spec_sig` when a value cannot be safely hashed (unsupported tensor-like type, or an
@@ -228,7 +223,7 @@ def _build_used_property_disk_spec_sigs(
 def build_dataclass_disk_spec_sig(
     index_and_path: tuple[str, ...],
     arg: Any,
-    schema: type[RuntimeDataclassSchema],
+    schema: DataclassSchema,
     pruning_paths: set[ArgumentPath] | None = None,
     parent_path: ArgumentPath | None = None,
     launch_arg_schema_by_index_and_path: LaunchArgSchemaByIndexAndPath | None = None,
@@ -239,9 +234,9 @@ def build_dataclass_disk_spec_sig(
     """
     if is_data_oriented(arg):
         raise TypeError("A class cannot be both a Python dataclass and data-oriented.")
-    final_names = final_field_names(schema)
+    final_names = schema.final_names
     member_disk_spec_sigs = []
-    for field in dataclasses.fields(schema):
+    for field in schema.fields.values():
         child_value = getattr(arg, field.name)
         if isinstance(field.type, DeferredMemberType):
             if _is_path_used(pruning_paths, _create_child_path(parent_path, field.name)):
@@ -404,9 +399,9 @@ def build_arg_disk_spec_sig(
         )
         if schema is None and arg_meta is not None:
             ann = arg_meta.annotation
-            if isinstance(ann, type) and dataclasses.is_dataclass(ann):
+            if isinstance(ann, DataclassSchema):
                 # Argument metadata already carries an inferred schema at this boundary.
-                schema = cast(type[RuntimeDataclassSchema], ann)
+                schema = ann
         if len(index_and_path) == 1:
             assert schema is not None, "Direct dataclass arguments require an inferred schema"
         if schema is None:

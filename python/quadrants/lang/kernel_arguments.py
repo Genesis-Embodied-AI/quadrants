@@ -1,5 +1,3 @@
-# type: ignore
-
 import inspect
 
 import quadrants.lang
@@ -81,6 +79,7 @@ def decl_scalar_arg(dtype, name):
 
 def get_type_for_kernel_args(dtype, name):
     if isinstance(dtype, MatrixType):
+        assert dtype.dtype is not None, "Matrix kernel arguments require an element dtype."
         # Compiling the matrix type to a struct type because the support for the matrix type is not ready yet on SPIR-V based backends.
         if dtype.ndim == 1:
             elements = [(dtype.dtype, f"{name}_{i}") for i in range(dtype.n)]
@@ -146,6 +145,7 @@ def decl_ret(dtype):
     if isinstance(dtype, StructType):
         dtype = dtype.dtype
     if isinstance(dtype, MatrixType):
+        assert dtype.dtype is not None, "Matrix kernel returns require an element dtype."
         dtype = _qd_core.get_type_factory_instance().get_tensor_type([dtype.n, dtype.m], dtype.dtype)
     else:
         dtype = cook_dtype(dtype)

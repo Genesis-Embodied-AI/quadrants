@@ -3346,7 +3346,7 @@ def test_subclass_extra_field_offline_fastcache_uses_runtime_schema() -> None:
 
     config = Sub(scale=1, name=["a"])
     schema = cached_infer_dataclass_schema(config, "config")
-    assert "name" in schema.__dataclass_fields__
+    assert "name" in schema.fields
     assert build_dataclass_disk_spec_sig((), config, schema) is _FAIL_FASTCACHE
     used_fields = {create_argument_path(("config",), "scale")}
     pruned_repr = build_dataclass_disk_spec_sig((), config, schema, pruning_paths=used_fields, parent_path=("config",))
@@ -3392,3 +3392,46 @@ def test_template_accepts_dataclass_after_data_oriented_launch() -> None:
         (dataclass_instance, 7),
     ):
         assert read(py_obj) == expected
+
+
+@test_utils.test(arch=qd.cpu)
+def test_inferred_schema_is_explicit_and_interned() -> None:
+    """Check that nested inferred schemas are distinct from dataclasses and interned by runtime member types."""
+    from typing import ClassVar, Final
+
+    from quadrants.lang._runtime_typing.dataclass_schemas import (
+        cached_infer_dataclass_schema,
+    )
+    from quadrants.lang._runtime_typing.types import DataclassSchema
+
+    @dataclass(frozen=True)
+    class Inner:
+        value: object
+
+    @dataclass(frozen=True)
+    class Outer:
+        child: Inner
+        count: Final[int]
+        ignored: ClassVar[int] = 0
+
+    first = Outer(Inner(1), 2)
+    schema = cached_infer_dataclass_schema(first, "state")
+    assert isinstance(schema, DataclassSchema)
+    assert not isinstance(schema, type)
+    assert not dataclasses.is_dataclass(schema)
+    assert not hasattr(schema, "__dataclass_fields__")
+    assert schema.dataclass_type is Outer
+    assert tuple(schema.fields) == ("child", "count")
+    assert schema.final_names == frozenset({"count"})
+    child_schema = schema.fields["child"].type
+    assert isinstance(child_schema, DataclassSchema)
+    assert child_schema.dataclass_type is Inner
+    assert child_schema.fields["value"].type is qd.i32
+    assert cached_infer_dataclass_schema(first, "another_path") is schema
+    assert cached_infer_dataclass_schema(Outer(Inner(3), 4), "state") is schema
+    different = cached_infer_dataclass_schema(Outer(Inner(1.0), 2), "state")
+    assert different is not schema
+    assert different.type_signature != schema.type_signature
+    with pytest.raises(TypeError):
+        schema.fields["extra"] = schema.fields["count"]
+    assert tuple(dataclasses.fields(Outer))[0].type is Inner

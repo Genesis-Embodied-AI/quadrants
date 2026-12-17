@@ -26,7 +26,6 @@ from quadrants.lang import (
 from quadrants.lang import ops as qd_ops
 from quadrants.lang._container_members import walk_containers
 from quadrants.lang._final.final_dataclass_fields import (
-    final_field_names,
     is_final_annotation,
 )
 from quadrants.lang._kernel_specialization_mapper_hotpath import (
@@ -169,7 +168,7 @@ def bind_kernel_arg(
     arg_value: Any = None,
 ) -> None:
     """Bind a direct kernel argument, delegating dataclasses to the shared member binder."""
-    if dataclasses.is_dataclass(argument_type):
+    if is_runtime_dataclass_schema(argument_type):
         bind_dataclass(ctx, (argument_name,), argument_type, this_arg_mem_spec_sig, arg_value)
         return
 
@@ -205,9 +204,9 @@ def bind_dataclass(
     pass_ctx.register_runtime_dataclass_schema_tree(
         arg_value, argument_type, format_argument_path(parent_argument_path)
     )
-    final_names = final_field_names(argument_type)
+    final_names = argument_type.final_names
     bindings = ctx.kernel_compile_context.current_pass.binding_by_member
-    for field_idx, field in enumerate(dataclasses.fields(argument_type)):
+    for field_idx, field in enumerate(argument_type.fields.values()):
         argument_path = create_argument_path(parent_argument_path, field.name)
         if pruning.enforcing and argument_path not in pruning.used_vars_by_func_id[func_id]:
             continue
@@ -227,7 +226,7 @@ def bind_dataclass(
         elif field.name in final_names:
             # Keep the Python value so qd.static(config.field) can evaluate it at compile time.
             value = child
-        elif dataclasses.is_dataclass(field.type):
+        elif is_runtime_dataclass_schema(field.type):
             bind_dataclass(
                 ctx,
                 argument_path,
@@ -348,7 +347,7 @@ def declare_args_for_ndarrays_in_containers(ctx: FuncCompilePassContext) -> None
     # `seen` is required, not defensive: Genesis object graphs have cross-references (solver <-> scene <-> sim).
     # Sharing it across the whole arg is safe because the ndarray set rooted at a node does not depend on the path taken
     # to reach it.
-    def _walk_obj(obj, arg_idx, path, seen):
+    def _walk_obj(obj: Any, arg_idx: int, path: ArgumentPath, seen: set[int]) -> None:
         if isinstance(obj, BoundQuadrantsCallable):
             _walk_obj(obj.instance, arg_idx, (*path, "instance"), seen)
             return
@@ -393,13 +392,13 @@ def declare_args_for_ndarrays_in_containers(ctx: FuncCompilePassContext) -> None
                     seen.add(attr_id)
                     _walk_obj(attr_val, arg_idx, (*path, attr_name), seen)
 
-    def _register_ndarray(nd, arg_idx, attr_chain):
+    def _register_ndarray(nd: _ndarray.Ndarray, arg_idx: int, attr_chain: ArgumentPath) -> None:
         key = id(nd)
         if key in cache:
             return
         if prune and key not in used_ids:
             return
-        if prune_from_argument_paths:
+        if kernel_used_argument_paths is not None:
             if arg_idx < 0 or arg_idx >= len(runtime_arg_metas):
                 return
             arg_name = runtime_arg_metas[arg_idx].name
@@ -408,12 +407,12 @@ def declare_args_for_ndarrays_in_containers(ctx: FuncCompilePassContext) -> None
             argument_path = (arg_name,)
             for attr in attr_chain:
                 argument_path = create_argument_path(argument_path, attr)
-            if kernel_used_argument_paths is not None and argument_path not in kernel_used_argument_paths:
+            if argument_path not in kernel_used_argument_paths:
                 return
         from quadrants._lib import core as _qd_core  # pylint: disable=C0415
 
         element_type = cook_dtype(nd.element_type)
-        ndim = len(nd._physical_shape)
+        ndim = len(cast(tuple[int, ...], nd._physical_shape))
         needs_grad = nd.grad is not None
         layout = getattr(nd, "_qd_layout", None)
         name = f"__qd_struct_nd_{key}"
@@ -477,7 +476,7 @@ def bind_func_arg(
         return None
 
     if is_runtime_dataclass_schema(argument_type):
-        assert type(data) is argument_type._qd_underlying_dataclass
+        assert type(data) is argument_type.dataclass_type
         ctx.create_variable(argument_name, data)
         return None
 

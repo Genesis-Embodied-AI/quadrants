@@ -1,12 +1,11 @@
 """Resolve Python dataclass values to the field descriptions consumed by the existing flattening pipeline.
 
-Descriptions are private dataclass-shaped types, never user objects. Keeping them immutable and interning them by
-structure lets compilation, inlined calls, dispatch and launch packing share precisely the same field order/types
-without modifying the user's class or its annotations.
+Descriptions are private schema objects, never user objects. Interning them by structure lets compilation, inlined
+calls, dispatch and launch packing share precisely the same field order/types without modifying the user's class or its
+annotations.
 """
 
 import dataclasses
-from dataclasses import _FIELD  # type: ignore[reportAttributeAccessIssue]
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
@@ -26,11 +25,11 @@ from quadrants.lang._runtime_typing.deferred_errors import (
 )
 from quadrants.lang._runtime_typing.types import (
     DataclassInstance,
+    DataclassMember,
+    DataclassSchema,
     DeferredMemberType,
     FinalValueMemorySpecializationSignatureCache,
     InferredMemberType,
-    RuntimeDataclassSchema,
-    create_dataclass_schema,
     is_frozen_dataclass,
     is_runtime_dataclass_schema,
 )
@@ -64,14 +63,12 @@ if TYPE_CHECKING:
 #        -> cache schema for this instance -> return schema
 #
 # Instance-cache writes require weak-reference support.
-_schema_by_dataclass_instance: WeakIdentityCache[type[RuntimeDataclassSchema]] = WeakIdentityCache()
+_schema_by_dataclass_instance: WeakIdentityCache[DataclassSchema] = WeakIdentityCache()
 
 # These caches retain dataclass classes until reset. Repeatedly generating new classes grows the caches.
 #
-# Generated schema classes, keyed by source class identity and ordered member names/type identities.
-_schema_by_dataclass_type_and_member_types: dict[
-    tuple[int, tuple[tuple[str, int], ...]], type[RuntimeDataclassSchema]
-] = {}
+# Inferred schemas, keyed by source class identity and ordered member names/type identities.
+_schema_by_dataclass_type_and_member_types: dict[tuple[int, tuple[tuple[str, int], ...]], DataclassSchema] = {}
 # Source classes and ordered field names and Final flags.
 _field_names_and_finality_by_dataclass_type: dict[int, tuple[type, tuple[tuple[str, bool], ...]]] = {}
 # Matrix/vector type descriptions, keyed by rows, columns, dimensionality, and scalar dtype.
@@ -212,27 +209,14 @@ def _infer_dataclass_runtime_member_types(
         if isinstance(member_type, DeferredMemberType):
             has_deferred_error = True
         elif is_runtime_dataclass_schema(member_type):
-            has_deferred_error |= member_type._qd_has_deferred_errors
+            has_deferred_error |= member_type.has_deferred_errors
         member_types.append(member_type)
     return member_types, has_deferred_error
 
 
-def _create_dataclass_field(
-    name: str,
-    member_type: "InferredMemberType | DeferredMemberType | _SpecialForm",
-) -> dataclasses.Field[Any]:
-    """Create a dataclass field with the given name and inferred type."""
-    field = dataclasses.field()
-    field.name = name
-    field.type = member_type
-    # dataclasses.fields() includes only entries marked as normal fields.
-    field._field_type = _FIELD
-    return field
-
-
 def _store_schema_in_instance_cache(
     dataclass_instance: DataclassInstance,
-    schema: type[RuntimeDataclassSchema],
+    schema: DataclassSchema,
 ) -> None:
     """Cache a schema when the instance supports weak references."""
     try:
@@ -247,8 +231,8 @@ def cached_infer_dataclass_schema(
     path: str,
     ancestor_ids: frozenset[int] = frozenset(),
     final_value_mem_spec_sig_by_value_id: FinalValueMemorySpecializationSignatureCache | None = None,
-) -> type[RuntimeDataclassSchema]:
-    """Build or reuse a private schema class for a frozen dataclass instance.
+) -> DataclassSchema:
+    """Build or reuse a private schema object for a frozen dataclass instance.
 
     The caller must verify that dataclass_instance is a dataclass instance.
     """
@@ -286,10 +270,10 @@ def cached_infer_dataclass_schema(
     schema = _schema_by_dataclass_type_and_member_types.get(dataclass_type_and_member_types)
     if schema is None:
         fields = {
-            name: _create_dataclass_field(name, member_type)
+            name: DataclassMember(name, member_type)
             for (name, _), member_type in zip(field_names_and_final, member_types)
         }
-        schema = create_dataclass_schema(dataclass_type, fields, has_deferred_error)
+        schema = DataclassSchema(dataclass_type, fields, has_deferred_error)
         _schema_by_dataclass_type_and_member_types[dataclass_type_and_member_types] = schema
     _store_schema_in_instance_cache(dataclass_instance, schema)
     return schema

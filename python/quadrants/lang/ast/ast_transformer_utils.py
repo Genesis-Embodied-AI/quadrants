@@ -13,6 +13,10 @@ from quadrants._lib.core.quadrants_python import ASTBuilder
 from quadrants.lang import impl
 from quadrants.lang._name_utils import ArgumentPath
 from quadrants.lang._ndrange import ndrange
+from quadrants.lang._runtime_typing.types import (
+    DataclassSchema,
+    is_runtime_dataclass_schema,
+)
 from quadrants.lang.ast.symbol_resolver import ASTResolver
 from quadrants.lang.exception import (
     QuadrantsCompilationError,
@@ -215,7 +219,7 @@ class KernelCompilePassContext:
         self.discovered_outer_dataclass_parent_id_attribute_name_pair_set: set[tuple[int, str]] = set()
         # Map all argument dataclass IDs to schemas and diagnostic paths, including unused nested members.
         # Used for member errors, None comparisons, binding, and rejecting captured dataclasses.
-        self.runtime_schema_by_id: dict[int, tuple[type, str]] = {}
+        self.runtime_schema_by_id: dict[int, tuple[DataclassSchema, str]] = {}
         self.binding_by_member: dict[tuple[int, str], MemberBinding] = {}
         # IDs of dataclass instances registered in this pass.
         # Instance                          Discovery              Enforcement
@@ -251,15 +255,15 @@ class KernelCompilePassContext:
             )
 
     def register_runtime_dataclass_schema_tree(
-        self, dataclass_instance: "DataclassInstance", schema: type, name: str
+        self, dataclass_instance: "DataclassInstance", schema: DataclassSchema, name: str
     ) -> None:
         """Register this dataclass's schema and all nested dataclass schemas for this pass."""
         if id(dataclass_instance) in self.runtime_schema_by_id:
             return
 
         self.runtime_schema_by_id[id(dataclass_instance)] = (schema, name)
-        for field in dataclasses.fields(schema):
-            if dataclasses.is_dataclass(field.type):
+        for field in schema.fields.values():
+            if is_runtime_dataclass_schema(field.type):
                 self.register_runtime_dataclass_schema_tree(
                     getattr(dataclass_instance, field.name), field.type, f"{name}.{field.name}"
                 )

@@ -49,10 +49,10 @@ from quadrants.lang._final.final_dataclass_fields import (
 from quadrants.lang._ndarray import Ndarray
 from quadrants.lang._runtime_typing.qd_tuple_schemas import QdTupleSchema
 from quadrants.lang._runtime_typing.types import (
+    DataclassSchema,
     DeferredMemberType,
     FinalValueMemorySpecializationSignatureCache,
     RuntimeDataclassMemorySpecializationSignature,
-    RuntimeDataclassSchema,
 )
 from quadrants.lang.any_array import AnyArray
 from quadrants.lang.buffer_view import BufferView as BufferViewInstance
@@ -272,9 +272,9 @@ def _build_arg_mem_spec_sig(
             element_type = arg.dtype
         return element_type, len(shape) - len(element_shape), needs_grad, annotation.boundary, None
     # Inlining `dataclasses.is_dataclass` and `dataclasess.fields`, which are very slow due to extra runtime checks
-    dataclass_fields = getattr(annotation, _FIELDS, None)
+    is_runtime_schema = isinstance(annotation, DataclassSchema)
+    dataclass_fields = annotation.fields if is_runtime_schema else getattr(annotation, _FIELDS, None)
     if dataclass_fields is not None:
-        is_runtime_schema = hasattr(annotation, "_qd_underlying_dataclass")
         # Keyed by `id(annotation)` so a subclass extracted against different ancestor annotations caches a separate
         # mem_spec_sig per view; the stored annotation is identity-checked on read, so a metaclass-equal ancestor or a
         # recycled `id` cannot return the wrong mem_spec_sig.
@@ -289,11 +289,11 @@ def _build_arg_mem_spec_sig(
         # `Final[T]` fields drive the mem_spec_sig by *value*; other fields keep the recursive
         # `_build_arg_mem_spec_sig`. PERF: with no Final fields (the common case) we take the original
         # comprehension verbatim.
-        final_names = final_field_names(annotation)
+        final_names = annotation.final_names if is_runtime_schema else final_field_names(annotation)
         if final_names:
             member_mem_spec_sigs = []
             for field in dataclass_fields.values():
-                if field._field_type is not _FIELD:
+                if not is_runtime_schema and field._field_type is not _FIELD:
                     continue
                 field_value = getattr(arg, field.name)
                 if field.name in final_names:
@@ -321,12 +321,12 @@ def _build_arg_mem_spec_sig(
                         final_value_mem_spec_sig_by_value_id,
                     )
                     for field in dataclass_fields.values()
-                    if field._field_type is _FIELD
+                    if is_runtime_schema or field._field_type is _FIELD
                 ]
             )
         if is_runtime_schema:
             mem_spec_sig = RuntimeDataclassMemorySpecializationSignature(
-                mem_spec_sig, cast(type[RuntimeDataclassSchema], annotation)
+                mem_spec_sig, cast(DataclassSchema, annotation)
             )
         try:
             mem_spec_sig_by_annotation_id = arg._qd_mem_spec_sig
