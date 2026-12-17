@@ -594,28 +594,28 @@
 <dt class="sig sig-object py" id="quadrants._lib.core.quadrants_python.CompileConfig.ad_stack_experimental_enabled">
 <span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">ad_stack_experimental_enabled</span></span><a class="headerlink" href="#quadrants._lib.core.quadrants_python.CompileConfig.ad_stack_experimental_enabled" title="Link to this definition">#</a></dt>
 <dd><p>Enable the reverse-mode autodiff pipeline for kernels with runtime-bounded loops (the adstack).</p>
-<p>Default: <code class="docutils literal notranslate"><span class="pre">False</span></code>.</p>
+<p>Default: <code class="code docutils literal notranslate"><span class="pre">False</span></code>.</p>
 </dd></dl>
 
 <dl class="py property">
 <dt class="sig sig-object py" id="quadrants._lib.core.quadrants_python.CompileConfig.ad_stack_size">
 <span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">ad_stack_size</span></span><a class="headerlink" href="#quadrants._lib.core.quadrants_python.CompileConfig.ad_stack_size" title="Link to this definition">#</a></dt>
 <dd><p>Force autodiff stacks to exactly this many slots. 0 lets the launch-time sizer choose automatically. No effect unless ad_stack_experimental_enabled is on.</p>
-<p>Default: <code class="docutils literal notranslate"><span class="pre">0</span></code>.</p>
+<p>Default: <code class="code docutils literal notranslate"><span class="pre">0</span></code>.</p>
 </dd></dl>
 
 <dl class="py property">
 <dt class="sig sig-object py" id="quadrants._lib.core.quadrants_python.CompileConfig.ad_stack_sparse_threshold_bytes">
 <span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">ad_stack_sparse_threshold_bytes</span></span><a class="headerlink" href="#quadrants._lib.core.quadrants_python.CompileConfig.ad_stack_sparse_threshold_bytes" title="Link to this definition">#</a></dt>
 <dd><p>Byte cutoff below which the sparse adstack sizing path is skipped in favor of eager heap allocation. No effect unless ad_stack_experimental_enabled is on.</p>
-<p>Default: <code class="docutils literal notranslate"><span class="pre">104857600</span></code>.</p>
+<p>Default: <code class="code docutils literal notranslate"><span class="pre">104857600</span></code>.</p>
 </dd></dl>
 
 <dl class="py property">
 <dt class="sig sig-object py" id="quadrants._lib.core.quadrants_python.CompileConfig.advanced_optimization">
 <span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">advanced_optimization</span></span><a class="headerlink" href="#quadrants._lib.core.quadrants_python.CompileConfig.advanced_optimization" title="Link to this definition">#</a></dt>
 <dd><p>Run the full advanced optimization pass pipeline.</p>
-<p>Default: <code class="docutils literal notranslate"><span class="pre">True</span></code>.</p>
+<p>Default: <code class="code docutils literal notranslate"><span class="pre">True</span></code>.</p>
 </dd></dl>
 
 <dl class="py property">
@@ -628,35 +628,35 @@
 <dt class="sig sig-object py" id="quadrants._lib.core.quadrants_python.CompileConfig.auto_mesh_local_default_occupacy">
 <span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">auto_mesh_local_default_occupacy</span></span><a class="headerlink" href="#quadrants._lib.core.quadrants_python.CompileConfig.auto_mesh_local_default_occupacy" title="Link to this definition">#</a></dt>
 <dd><p>Target occupancy used by the automatic mesh-local optimization. Only used on CUDA when experimental_auto_mesh_local is enabled.</p>
-<p>Default: <code class="docutils literal notranslate"><span class="pre">4</span></code>.</p>
+<p>Default: <code class="code docutils literal notranslate"><span class="pre">4</span></code>.</p>
 </dd></dl>
 
 <dl class="py property">
 <dt class="sig sig-object py" id="quadrants._lib.core.quadrants_python.CompileConfig.cache_loop_invariant_global_vars">
 <span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">cache_loop_invariant_global_vars</span></span><a class="headerlink" href="#quadrants._lib.core.quadrants_python.CompileConfig.cache_loop_invariant_global_vars" title="Link to this definition">#</a></dt>
 <dd><p>Cache loop-invariant global loads into locals inside loops.</p>
-<p>Default: <code class="docutils literal notranslate"><span class="pre">True</span></code>.</p>
+<p>Default: <code class="code docutils literal notranslate"><span class="pre">True</span></code>.</p>
 </dd></dl>
 
 <dl class="py property">
 <dt class="sig sig-object py" id="quadrants._lib.core.quadrants_python.CompileConfig.cfg_optimization">
 <span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">cfg_optimization</span></span><a class="headerlink" href="#quadrants._lib.core.quadrants_python.CompileConfig.cfg_optimization" title="Link to this definition">#</a></dt>
 <dd><p>Run the control-flow-graph optimization pass that simplifies kernel branches and loops. Disabling it speeds up compilation at a small runtime cost. Only runs when advanced_optimization is on and opt_level &gt; 0 (both true by default).</p>
-<p>Default: <code class="docutils literal notranslate"><span class="pre">True</span></code>.</p>
+<p>Default: <code class="code docutils literal notranslate"><span class="pre">True</span></code>.</p>
 </dd></dl>
 
 <dl class="py property">
 <dt class="sig sig-object py" id="quadrants._lib.core.quadrants_python.CompileConfig.check_out_of_bound">
 <span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">check_out_of_bound</span></span><a class="headerlink" href="#quadrants._lib.core.quadrants_python.CompileConfig.check_out_of_bound" title="Link to this definition">#</a></dt>
 <dd><p>Enable the field out-of-bounds check on tensor indexing without turning on the rest of debug mode. Reset to off (with a warning) on backends without assertion support, i.e. Vulkan and Metal.</p>
-<p>Default: <code class="docutils literal notranslate"><span class="pre">False</span></code>.</p>
+<p>Default: <code class="code docutils literal notranslate"><span class="pre">False</span></code>.</p>
 </dd></dl>
 
 <dl class="py property">
 <dt class="sig sig-object py" id="quadrants._lib.core.quadrants_python.CompileConfig.cpu_fixed_block_dim">
 <span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">cpu_fixed_block_dim</span></span><a class="headerlink" href="#quadrants._lib.core.quadrants_python.CompileConfig.cpu_fixed_block_dim" title="Link to this definition">#</a></dt>
 <dd><p>Iterations per task in CPUWorkScheduling.FIXED_SIZE mode (must be &gt;= 1, default 32). Overridden by qd.loop_config(block_dim=…). Does not set range-loop block size in PER_WORKER mode. Does not affect GPU loops.</p>
-<p>Default: <code class="docutils literal notranslate"><span class="pre">32</span></code>.</p>
+<p>Default: <code class="code docutils literal notranslate"><span class="pre">32</span></code>.</p>
 </dd></dl>
 
 <dl class="py property">
@@ -670,7 +670,7 @@
 <dt class="sig sig-object py" id="quadrants._lib.core.quadrants_python.CompileConfig.cpu_per_worker_min_block_dim">
 <span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">cpu_per_worker_min_block_dim</span></span><a class="headerlink" href="#quadrants._lib.core.quadrants_python.CompileConfig.cpu_per_worker_min_block_dim" title="Link to this definition">#</a></dt>
 <dd><p>Minimum iterations per CPU range-for block (must be &gt;= 1, default 512). Block size is max(ceil((end - begin) / cpu_max_num_threads), cpu_per_worker_min_block_dim). Only used with CPUWorkScheduling.PER_WORKER; the final nonempty block may be smaller. Does not affect GPU loops.</p>
-<p>Default: <code class="docutils literal notranslate"><span class="pre">512</span></code>.</p>
+<p>Default: <code class="code docutils literal notranslate"><span class="pre">512</span></code>.</p>
 </dd></dl>
 
 <dl class="py property">
@@ -688,7 +688,7 @@
 <dt class="sig sig-object py" id="quadrants._lib.core.quadrants_python.CompileConfig.cuda_stack_limit">
 <span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">cuda_stack_limit</span></span><a class="headerlink" href="#quadrants._lib.core.quadrants_python.CompileConfig.cuda_stack_limit" title="Link to this definition">#</a></dt>
 <dd><p>Per-thread CUDA stack size limit in bytes (0 uses the driver default).</p>
-<p>Default: <code class="docutils literal notranslate"><span class="pre">0</span></code>.</p>
+<p>Default: <code class="code docutils literal notranslate"><span class="pre">0</span></code>.</p>
 </dd></dl>
 
 <dl class="py property">
@@ -700,7 +700,7 @@
 <dd class="field-odd"><p>Turn on the full suite of correctness checks</p>
 </dd>
 </dl>
-<p>Default: <code class="docutils literal notranslate"><span class="pre">False</span></code>.</p>
+<p>Default: <code class="code docutils literal notranslate"><span class="pre">False</span></code>.</p>
 </dd></dl>
 
 <dl class="py property">
@@ -712,56 +712,56 @@
 <dd class="field-odd"><p>Directory for IR dumps written and read via the QD_DUMP_IR, QD_DUMP_CFG, and QD_LOAD_IR environment variables. The print_* options ignore this path</p>
 </dd>
 </dl>
-<p>Default: <code class="docutils literal notranslate"><span class="pre">'/tmp/ir/'</span></code>.</p>
+<p>Default: <code class="code docutils literal notranslate"><span class="pre">'/tmp/ir/'</span></code>.</p>
 </dd></dl>
 
 <dl class="py property">
 <dt class="sig sig-object py" id="quadrants._lib.core.quadrants_python.CompileConfig.default_fp">
 <span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">default_fp</span></span><a class="headerlink" href="#quadrants._lib.core.quadrants_python.CompileConfig.default_fp" title="Link to this definition">#</a></dt>
 <dd><p>Default floating-point type for fields and kernels (e.g. qd.f32).</p>
-<p>Default: <code class="docutils literal notranslate"><span class="pre">qd.f32</span></code>.</p>
+<p>Default: <code class="code docutils literal notranslate"><span class="pre">qd.f32</span></code>.</p>
 </dd></dl>
 
 <dl class="py property">
 <dt class="sig sig-object py" id="quadrants._lib.core.quadrants_python.CompileConfig.default_gpu_block_dim">
 <span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">default_gpu_block_dim</span></span><a class="headerlink" href="#quadrants._lib.core.quadrants_python.CompileConfig.default_gpu_block_dim" title="Link to this definition">#</a></dt>
 <dd><p>Default GPU thread-block size.</p>
-<p>Default: <code class="docutils literal notranslate"><span class="pre">128</span></code>.</p>
+<p>Default: <code class="code docutils literal notranslate"><span class="pre">128</span></code>.</p>
 </dd></dl>
 
 <dl class="py property">
 <dt class="sig sig-object py" id="quadrants._lib.core.quadrants_python.CompileConfig.default_ip">
 <span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">default_ip</span></span><a class="headerlink" href="#quadrants._lib.core.quadrants_python.CompileConfig.default_ip" title="Link to this definition">#</a></dt>
 <dd><p>Default signed-integer type for fields and kernels (e.g. qd.i32).</p>
-<p>Default: <code class="docutils literal notranslate"><span class="pre">qd.i32</span></code>.</p>
+<p>Default: <code class="code docutils literal notranslate"><span class="pre">qd.i32</span></code>.</p>
 </dd></dl>
 
 <dl class="py property">
 <dt class="sig sig-object py" id="quadrants._lib.core.quadrants_python.CompileConfig.demote_dense_struct_fors">
 <span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">demote_dense_struct_fors</span></span><a class="headerlink" href="#quadrants._lib.core.quadrants_python.CompileConfig.demote_dense_struct_fors" title="Link to this definition">#</a></dt>
 <dd><p>Lower dense struct-for loops to ordinary range-for loops. Forced on for the Vulkan/Metal (SPIR-V) backends, where the value you pass is ignored.</p>
-<p>Default: <code class="docutils literal notranslate"><span class="pre">True</span></code>.</p>
+<p>Default: <code class="code docutils literal notranslate"><span class="pre">True</span></code>.</p>
 </dd></dl>
 
 <dl class="py property">
 <dt class="sig sig-object py" id="quadrants._lib.core.quadrants_python.CompileConfig.demote_no_access_mesh_fors">
 <span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">demote_no_access_mesh_fors</span></span><a class="headerlink" href="#quadrants._lib.core.quadrants_python.CompileConfig.demote_no_access_mesh_fors" title="Link to this definition">#</a></dt>
 <dd><p>Demote mesh-for loops that never access mesh attributes to range-fors.</p>
-<p>Default: <code class="docutils literal notranslate"><span class="pre">True</span></code>.</p>
+<p>Default: <code class="code docutils literal notranslate"><span class="pre">True</span></code>.</p>
 </dd></dl>
 
 <dl class="py property">
 <dt class="sig sig-object py" id="quadrants._lib.core.quadrants_python.CompileConfig.detect_read_only">
 <span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">detect_read_only</span></span><a class="headerlink" href="#quadrants._lib.core.quadrants_python.CompileConfig.detect_read_only" title="Link to this definition">#</a></dt>
 <dd><p>Detect read-only field accesses to enable further optimization.</p>
-<p>Default: <code class="docutils literal notranslate"><span class="pre">True</span></code>.</p>
+<p>Default: <code class="code docutils literal notranslate"><span class="pre">True</span></code>.</p>
 </dd></dl>
 
 <dl class="py property">
 <dt class="sig sig-object py" id="quadrants._lib.core.quadrants_python.CompileConfig.device_memory_GB">
 <span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">device_memory_GB</span></span><a class="headerlink" href="#quadrants._lib.core.quadrants_python.CompileConfig.device_memory_GB" title="Link to this definition">#</a></dt>
 <dd><p>Amount of GPU memory, in gigabytes, to preallocate. Used on the fallback allocator path, and on pool-supporting CUDA/AMDGPU drivers when the program uses sparse (non-dense) fields; for an all-dense program on a pool driver it is ignored (allocation is on demand).</p>
-<p>Default: <code class="docutils literal notranslate"><span class="pre">1.0</span></code>.</p>
+<p>Default: <code class="code docutils literal notranslate"><span class="pre">1.0</span></code>.</p>
 </dd></dl>
 
 <dl class="py property">
@@ -773,182 +773,182 @@
 <dd class="field-odd"><p>Fraction of total GPU memory to preallocate (overrides device_memory_GB when greater than 0). Same applicability as device_memory_GB</p>
 </dd>
 </dl>
-<p>Default: <code class="docutils literal notranslate"><span class="pre">0.0</span></code>.</p>
+<p>Default: <code class="code docutils literal notranslate"><span class="pre">0.0</span></code>.</p>
 </dd></dl>
 
 <dl class="py property">
 <dt class="sig sig-object py" id="quadrants._lib.core.quadrants_python.CompileConfig.experimental_auto_mesh_local">
 <span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">experimental_auto_mesh_local</span></span><a class="headerlink" href="#quadrants._lib.core.quadrants_python.CompileConfig.experimental_auto_mesh_local" title="Link to this definition">#</a></dt>
 <dd><p>Enable the experimental automatic mesh-local optimization. CUDA only.</p>
-<p>Default: <code class="docutils literal notranslate"><span class="pre">False</span></code>.</p>
+<p>Default: <code class="code docutils literal notranslate"><span class="pre">False</span></code>.</p>
 </dd></dl>
 
 <dl class="py property">
 <dt class="sig sig-object py" id="quadrants._lib.core.quadrants_python.CompileConfig.external_metal_command_queue">
 <span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">external_metal_command_queue</span></span><a class="headerlink" href="#quadrants._lib.core.quadrants_python.CompileConfig.external_metal_command_queue" title="Link to this definition">#</a></dt>
 <dd><p>An MTLCommandQueue pointer (as an integer) to dispatch on instead of creating a new Metal queue. 0 means create a new queue.</p>
-<p>Default: <code class="docutils literal notranslate"><span class="pre">0</span></code>.</p>
+<p>Default: <code class="code docutils literal notranslate"><span class="pre">0</span></code>.</p>
 </dd></dl>
 
 <dl class="py property">
 <dt class="sig sig-object py" id="quadrants._lib.core.quadrants_python.CompileConfig.external_metal_command_queue_is_torch_queue">
 <span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">external_metal_command_queue_is_torch_queue</span></span><a class="headerlink" href="#quadrants._lib.core.quadrants_python.CompileConfig.external_metal_command_queue_is_torch_queue" title="Link to this definition">#</a></dt>
 <dd><p>Set True when external_metal_command_queue is PyTorch MPS’s own queue, to skip redundant interop synchronization.</p>
-<p>Default: <code class="docutils literal notranslate"><span class="pre">False</span></code>.</p>
+<p>Default: <code class="code docutils literal notranslate"><span class="pre">False</span></code>.</p>
 </dd></dl>
 
 <dl class="py property">
 <dt class="sig sig-object py" id="quadrants._lib.core.quadrants_python.CompileConfig.fast_math">
 <span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">fast_math</span></span><a class="headerlink" href="#quadrants._lib.core.quadrants_python.CompileConfig.fast_math" title="Link to this definition">#</a></dt>
 <dd><p>Allow IEEE-relaxed floating-point optimizations (e.g. fused multiply-add). Faster, but drops strict NaN/inf/signed-zero guarantees.</p>
-<p>Default: <code class="docutils literal notranslate"><span class="pre">True</span></code>.</p>
+<p>Default: <code class="code docutils literal notranslate"><span class="pre">True</span></code>.</p>
 </dd></dl>
 
 <dl class="py property">
 <dt class="sig sig-object py" id="quadrants._lib.core.quadrants_python.CompileConfig.flatten_if">
 <span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">flatten_if</span></span><a class="headerlink" href="#quadrants._lib.core.quadrants_python.CompileConfig.flatten_if" title="Link to this definition">#</a></dt>
 <dd><p>Flatten simple if statements into predicated (branchless) form.</p>
-<p>Default: <code class="docutils literal notranslate"><span class="pre">False</span></code>.</p>
+<p>Default: <code class="code docutils literal notranslate"><span class="pre">False</span></code>.</p>
 </dd></dl>
 
 <dl class="py property">
 <dt class="sig sig-object py" id="quadrants._lib.core.quadrants_python.CompileConfig.force_scalarize_matrix">
 <span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">force_scalarize_matrix</span></span><a class="headerlink" href="#quadrants._lib.core.quadrants_python.CompileConfig.force_scalarize_matrix" title="Link to this definition">#</a></dt>
 <dd><p>Always scalarize matrices, even where vectorized code would be legal.</p>
-<p>Default: <code class="docutils literal notranslate"><span class="pre">False</span></code>.</p>
+<p>Default: <code class="code docutils literal notranslate"><span class="pre">False</span></code>.</p>
 </dd></dl>
 
 <dl class="py property">
 <dt class="sig sig-object py" id="quadrants._lib.core.quadrants_python.CompileConfig.half2_vectorization">
 <span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">half2_vectorization</span></span><a class="headerlink" href="#quadrants._lib.core.quadrants_python.CompileConfig.half2_vectorization" title="Link to this definition">#</a></dt>
 <dd><p>Vectorize pairs of float16 operations into half2 ops. CUDA only, and only when real_matrix_scalarize is also enabled.</p>
-<p>Default: <code class="docutils literal notranslate"><span class="pre">False</span></code>.</p>
+<p>Default: <code class="code docutils literal notranslate"><span class="pre">False</span></code>.</p>
 </dd></dl>
 
 <dl class="py property">
 <dt class="sig sig-object py" id="quadrants._lib.core.quadrants_python.CompileConfig.kernel_profiler">
 <span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">kernel_profiler</span></span><a class="headerlink" href="#quadrants._lib.core.quadrants_python.CompileConfig.kernel_profiler" title="Link to this definition">#</a></dt>
 <dd><p>Enable the on-device kernel profiler to collect per-kernel timings. Only the CPU, CUDA, and AMDGPU backends emit the timing hooks; on Vulkan/Metal it produces no per-kernel timings.</p>
-<p>Default: <code class="docutils literal notranslate"><span class="pre">False</span></code>.</p>
+<p>Default: <code class="code docutils literal notranslate"><span class="pre">False</span></code>.</p>
 </dd></dl>
 
 <dl class="py property">
 <dt class="sig sig-object py" id="quadrants._lib.core.quadrants_python.CompileConfig.make_block_local">
 <span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">make_block_local</span></span><a class="headerlink" href="#quadrants._lib.core.quadrants_python.CompileConfig.make_block_local" title="Link to this definition">#</a></dt>
 <dd><p>Enable the block-local optimization, which stages spatially-local field accesses through GPU shared memory. CUDA only (the required BLS extension is CUDA-only). Mesh attribute localization is a separate pass controlled by make_mesh_block_local.</p>
-<p>Default: <code class="docutils literal notranslate"><span class="pre">True</span></code>.</p>
+<p>Default: <code class="code docutils literal notranslate"><span class="pre">True</span></code>.</p>
 </dd></dl>
 
 <dl class="py property">
 <dt class="sig sig-object py" id="quadrants._lib.core.quadrants_python.CompileConfig.make_mesh_block_local">
 <span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">make_mesh_block_local</span></span><a class="headerlink" href="#quadrants._lib.core.quadrants_python.CompileConfig.make_mesh_block_local" title="Link to this definition">#</a></dt>
 <dd><p>Enable the block-local optimization for MeshQuadrants attributes. CUDA only (the pass runs only when arch is CUDA).</p>
-<p>Default: <code class="docutils literal notranslate"><span class="pre">True</span></code>.</p>
+<p>Default: <code class="code docutils literal notranslate"><span class="pre">True</span></code>.</p>
 </dd></dl>
 
 <dl class="py property">
 <dt class="sig sig-object py" id="quadrants._lib.core.quadrants_python.CompileConfig.make_thread_local">
 <span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">make_thread_local</span></span><a class="headerlink" href="#quadrants._lib.core.quadrants_python.CompileConfig.make_thread_local" title="Link to this definition">#</a></dt>
 <dd><p>Enable the thread-local optimization for reductions. Honored on the LLVM backends (CPU, CUDA, AMDGPU) only; the Vulkan/Metal (SPIR-V) path forces it off.</p>
-<p>Default: <code class="docutils literal notranslate"><span class="pre">True</span></code>.</p>
+<p>Default: <code class="code docutils literal notranslate"><span class="pre">True</span></code>.</p>
 </dd></dl>
 
 <dl class="py property">
 <dt class="sig sig-object py" id="quadrants._lib.core.quadrants_python.CompileConfig.max_block_dim">
 <span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">max_block_dim</span></span><a class="headerlink" href="#quadrants._lib.core.quadrants_python.CompileConfig.max_block_dim" title="Link to this definition">#</a></dt>
 <dd><p>Intended as an upper bound on GPU block size, but currently limits only the block size of internal list-generation kernels; ordinary range-for/struct-for launches use default_gpu_block_dim instead. 0 means no cap.</p>
-<p>Default: <code class="docutils literal notranslate"><span class="pre">0</span></code>.</p>
+<p>Default: <code class="code docutils literal notranslate"><span class="pre">0</span></code>.</p>
 </dd></dl>
 
 <dl class="py property">
 <dt class="sig sig-object py" id="quadrants._lib.core.quadrants_python.CompileConfig.mesh_localize_all_attr_mappings">
 <span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">mesh_localize_all_attr_mappings</span></span><a class="headerlink" href="#quadrants._lib.core.quadrants_python.CompileConfig.mesh_localize_all_attr_mappings" title="Link to this definition">#</a></dt>
 <dd><p>Localize all mesh attribute mappings, not just the ones detected as beneficial. Used by the CUDA-only make_mesh_block_local pass, and ignored when experimental_auto_mesh_local is enabled.</p>
-<p>Default: <code class="docutils literal notranslate"><span class="pre">False</span></code>.</p>
+<p>Default: <code class="code docutils literal notranslate"><span class="pre">False</span></code>.</p>
 </dd></dl>
 
 <dl class="py property">
 <dt class="sig sig-object py" id="quadrants._lib.core.quadrants_python.CompileConfig.mesh_localize_from_end_mapping">
 <span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">mesh_localize_from_end_mapping</span></span><a class="headerlink" href="#quadrants._lib.core.quadrants_python.CompileConfig.mesh_localize_from_end_mapping" title="Link to this definition">#</a></dt>
 <dd><p>Cache mesh relation from-end mappings in block-local memory. Only used by the CUDA-only make_mesh_block_local pass.</p>
-<p>Default: <code class="docutils literal notranslate"><span class="pre">False</span></code>.</p>
+<p>Default: <code class="code docutils literal notranslate"><span class="pre">False</span></code>.</p>
 </dd></dl>
 
 <dl class="py property">
 <dt class="sig sig-object py" id="quadrants._lib.core.quadrants_python.CompileConfig.mesh_localize_to_end_mapping">
 <span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">mesh_localize_to_end_mapping</span></span><a class="headerlink" href="#quadrants._lib.core.quadrants_python.CompileConfig.mesh_localize_to_end_mapping" title="Link to this definition">#</a></dt>
 <dd><p>Cache mesh relation to-end mappings in block-local memory. Only used by the CUDA-only make_mesh_block_local pass.</p>
-<p>Default: <code class="docutils literal notranslate"><span class="pre">True</span></code>.</p>
+<p>Default: <code class="code docutils literal notranslate"><span class="pre">True</span></code>.</p>
 </dd></dl>
 
 <dl class="py property">
 <dt class="sig sig-object py" id="quadrants._lib.core.quadrants_python.CompileConfig.move_loop_invariant_outside_if">
 <span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">move_loop_invariant_outside_if</span></span><a class="headerlink" href="#quadrants._lib.core.quadrants_python.CompileConfig.move_loop_invariant_outside_if" title="Link to this definition">#</a></dt>
 <dd><p>Hoist loop-invariant computations out of conditional branches. Runs only within the advanced_optimization pipeline.</p>
-<p>Default: <code class="docutils literal notranslate"><span class="pre">False</span></code>.</p>
+<p>Default: <code class="code docutils literal notranslate"><span class="pre">False</span></code>.</p>
 </dd></dl>
 
 <dl class="py property">
 <dt class="sig sig-object py" id="quadrants._lib.core.quadrants_python.CompileConfig.num_compile_threads">
 <span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">num_compile_threads</span></span><a class="headerlink" href="#quadrants._lib.core.quadrants_python.CompileConfig.num_compile_threads" title="Link to this definition">#</a></dt>
 <dd><p>Number of host threads used to compile kernels on the LLVM backends (CPU, CUDA, AMDGPU); other backends ignore it, and it is forced to 1 when print_ir is set.</p>
-<p>Default: <code class="docutils literal notranslate"><span class="pre">4</span></code>.</p>
+<p>Default: <code class="code docutils literal notranslate"><span class="pre">4</span></code>.</p>
 </dd></dl>
 
 <dl class="py property">
 <dt class="sig sig-object py" id="quadrants._lib.core.quadrants_python.CompileConfig.offline_cache">
 <span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">offline_cache</span></span><a class="headerlink" href="#quadrants._lib.core.quadrants_python.CompileConfig.offline_cache" title="Link to this definition">#</a></dt>
 <dd><p>Whether compiled-kernel caches persist on disk and are reused across separate Python processes.</p>
-<p>Default: <code class="docutils literal notranslate"><span class="pre">True</span></code>.</p>
+<p>Default: <code class="code docutils literal notranslate"><span class="pre">True</span></code>.</p>
 </dd></dl>
 
 <dl class="py property">
 <dt class="sig sig-object py" id="quadrants._lib.core.quadrants_python.CompileConfig.offline_cache_cleaning_factor">
 <span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">offline_cache_cleaning_factor</span></span><a class="headerlink" href="#quadrants._lib.core.quadrants_python.CompileConfig.offline_cache_cleaning_factor" title="Link to this definition">#</a></dt>
 <dd><p>Fraction of the compiled-kernel offline cache to evict once it exceeds the size limit. Applied only under the “lru” and “fifo” cleaning policies; “version” does no size-based eviction.</p>
-<p>Default: <code class="docutils literal notranslate"><span class="pre">0.25</span></code>.</p>
+<p>Default: <code class="code docutils literal notranslate"><span class="pre">0.25</span></code>.</p>
 </dd></dl>
 
 <dl class="py property">
 <dt class="sig sig-object py" id="quadrants._lib.core.quadrants_python.CompileConfig.offline_cache_cleaning_policy">
 <span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">offline_cache_cleaning_policy</span></span><a class="headerlink" href="#quadrants._lib.core.quadrants_python.CompileConfig.offline_cache_cleaning_policy" title="Link to this definition">#</a></dt>
 <dd><p>Eviction policy for the compiled-kernel offline cache (“never”, “version”, “lru”, or “fifo”).</p>
-<p>Default: <code class="docutils literal notranslate"><span class="pre">'lru'</span></code>.</p>
+<p>Default: <code class="code docutils literal notranslate"><span class="pre">'lru'</span></code>.</p>
 </dd></dl>
 
 <dl class="py property">
 <dt class="sig sig-object py" id="quadrants._lib.core.quadrants_python.CompileConfig.offline_cache_file_path">
 <span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">offline_cache_file_path</span></span><a class="headerlink" href="#quadrants._lib.core.quadrants_python.CompileConfig.offline_cache_file_path" title="Link to this definition">#</a></dt>
 <dd><p>Directory that holds the on-disk compilation cache.</p>
-<p>Default: the per-user Quadrants cache directory (<code class="docutils literal notranslate"><span class="pre">~/.cache/quadrants/qdcache</span></code> on Linux).</p>
+<p>Default: the per-user Quadrants cache directory (<code class="code docutils literal notranslate"><span class="pre">~/.cache/quadrants/qdcache</span></code> on Linux).</p>
 </dd></dl>
 
 <dl class="py property">
 <dt class="sig sig-object py" id="quadrants._lib.core.quadrants_python.CompileConfig.offline_cache_max_size_of_files">
 <span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">offline_cache_max_size_of_files</span></span><a class="headerlink" href="#quadrants._lib.core.quadrants_python.CompileConfig.offline_cache_max_size_of_files" title="Link to this definition">#</a></dt>
 <dd><p>Maximum total size, in bytes, of the compiled-kernel offline cache before cleaning. This bounds only that cache, not the CUDA PTX cache or the source-level fastcache, so the on-disk cache directory can grow beyond it.</p>
-<p>Default: <code class="docutils literal notranslate"><span class="pre">104857600</span></code>.</p>
+<p>Default: <code class="code docutils literal notranslate"><span class="pre">104857600</span></code>.</p>
 </dd></dl>
 
 <dl class="py property">
 <dt class="sig sig-object py" id="quadrants._lib.core.quadrants_python.CompileConfig.opt_level">
 <span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">opt_level</span></span><a class="headerlink" href="#quadrants._lib.core.quadrants_python.CompileConfig.opt_level" title="Link to this definition">#</a></dt>
 <dd><p>Quadrants IR optimization level. At 0, IR-level optimizations such as common-subexpression elimination are disabled; any value above 0 enables them. This is not an LLVM -O level.</p>
-<p>Default: <code class="docutils literal notranslate"><span class="pre">1</span></code>.</p>
+<p>Default: <code class="code docutils literal notranslate"><span class="pre">1</span></code>.</p>
 </dd></dl>
 
 <dl class="py property">
 <dt class="sig sig-object py" id="quadrants._lib.core.quadrants_python.CompileConfig.optimize_mesh_reordered_mapping">
 <span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">optimize_mesh_reordered_mapping</span></span><a class="headerlink" href="#quadrants._lib.core.quadrants_python.CompileConfig.optimize_mesh_reordered_mapping" title="Link to this definition">#</a></dt>
 <dd><p>Optimize element access through reordered mesh index mappings.</p>
-<p>Default: <code class="docutils literal notranslate"><span class="pre">True</span></code>.</p>
+<p>Default: <code class="code docutils literal notranslate"><span class="pre">True</span></code>.</p>
 </dd></dl>
 
 <dl class="py property">
 <dt class="sig sig-object py" id="quadrants._lib.core.quadrants_python.CompileConfig.print_accessor_ir">
 <span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">print_accessor_ir</span></span><a class="headerlink" href="#quadrants._lib.core.quadrants_python.CompileConfig.print_accessor_ir" title="Link to this definition">#</a></dt>
 <dd><p>Also include field accessor kernels in the IR printout. Only has an effect together with print_ir on the LLVM backends, which otherwise suppress accessor kernels.</p>
-<p>Default: <code class="docutils literal notranslate"><span class="pre">False</span></code>.</p>
+<p>Default: <code class="code docutils literal notranslate"><span class="pre">False</span></code>.</p>
 </dd></dl>
 
 <dl class="py property">
@@ -960,21 +960,21 @@
 <dd class="field-odd"><p>Trace each kernel’s IR through compilation by printing it at labeled checkpoints across the pipeline (for debugging the compiler), rather than as a single dump at the end. Coverage is not exhaustive</p>
 </dd>
 </dl>
-<p>Default: <code class="docutils literal notranslate"><span class="pre">False</span></code>.</p>
+<p>Default: <code class="code docutils literal notranslate"><span class="pre">False</span></code>.</p>
 </dd></dl>
 
 <dl class="py property">
 <dt class="sig sig-object py" id="quadrants._lib.core.quadrants_python.CompileConfig.print_ir_dbg_info">
 <span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">print_ir_dbg_info</span></span><a class="headerlink" href="#quadrants._lib.core.quadrants_python.CompileConfig.print_ir_dbg_info" title="Link to this definition">#</a></dt>
 <dd><p>Include source-line debug info in the print_ir checkpoint output. Has no effect on other IR dumps such as print_preprocessed_ir.</p>
-<p>Default: <code class="docutils literal notranslate"><span class="pre">False</span></code>.</p>
+<p>Default: <code class="code docutils literal notranslate"><span class="pre">False</span></code>.</p>
 </dd></dl>
 
 <dl class="py property">
 <dt class="sig sig-object py" id="quadrants._lib.core.quadrants_python.CompileConfig.print_kernel_amdgcn">
 <span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">print_kernel_amdgcn</span></span><a class="headerlink" href="#quadrants._lib.core.quadrants_python.CompileConfig.print_kernel_amdgcn" title="Link to this definition">#</a></dt>
 <dd><p>Print the AMDGCN assembly generated for each kernel (AMD backend).</p>
-<p>Default: <code class="docutils literal notranslate"><span class="pre">False</span></code>.</p>
+<p>Default: <code class="code docutils literal notranslate"><span class="pre">False</span></code>.</p>
 </dd></dl>
 
 <dl class="py property">
@@ -986,63 +986,63 @@
 <dd class="field-odd"><p>Print the assembly generated for each kernel</p>
 </dd>
 </dl>
-<p>Default: <code class="docutils literal notranslate"><span class="pre">False</span></code>.</p>
+<p>Default: <code class="code docutils literal notranslate"><span class="pre">False</span></code>.</p>
 </dd></dl>
 
 <dl class="py property">
 <dt class="sig sig-object py" id="quadrants._lib.core.quadrants_python.CompileConfig.print_kernel_llvm_ir">
 <span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">print_kernel_llvm_ir</span></span><a class="headerlink" href="#quadrants._lib.core.quadrants_python.CompileConfig.print_kernel_llvm_ir" title="Link to this definition">#</a></dt>
 <dd><p>Print the LLVM IR generated for each kernel.</p>
-<p>Default: <code class="docutils literal notranslate"><span class="pre">False</span></code>.</p>
+<p>Default: <code class="code docutils literal notranslate"><span class="pre">False</span></code>.</p>
 </dd></dl>
 
 <dl class="py property">
 <dt class="sig sig-object py" id="quadrants._lib.core.quadrants_python.CompileConfig.print_kernel_llvm_ir_optimized">
 <span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">print_kernel_llvm_ir_optimized</span></span><a class="headerlink" href="#quadrants._lib.core.quadrants_python.CompileConfig.print_kernel_llvm_ir_optimized" title="Link to this definition">#</a></dt>
 <dd><p>Print each kernel’s LLVM IR after LLVM optimization.</p>
-<p>Default: <code class="docutils literal notranslate"><span class="pre">False</span></code>.</p>
+<p>Default: <code class="code docutils literal notranslate"><span class="pre">False</span></code>.</p>
 </dd></dl>
 
 <dl class="py property">
 <dt class="sig sig-object py" id="quadrants._lib.core.quadrants_python.CompileConfig.print_preprocessed_ir">
 <span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">print_preprocessed_ir</span></span><a class="headerlink" href="#quadrants._lib.core.quadrants_python.CompileConfig.print_preprocessed_ir" title="Link to this definition">#</a></dt>
 <dd><p>Print each kernel’s IR right after frontend preprocessing. Only prints when print_ir is off (print_ir already shows the initial IR).</p>
-<p>Default: <code class="docutils literal notranslate"><span class="pre">False</span></code>.</p>
+<p>Default: <code class="code docutils literal notranslate"><span class="pre">False</span></code>.</p>
 </dd></dl>
 
 <dl class="py property">
 <dt class="sig sig-object py" id="quadrants._lib.core.quadrants_python.CompileConfig.print_struct_llvm_ir">
 <span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">print_struct_llvm_ir</span></span><a class="headerlink" href="#quadrants._lib.core.quadrants_python.CompileConfig.print_struct_llvm_ir" title="Link to this definition">#</a></dt>
 <dd><p>Print the LLVM IR generated for the data-structure (SNode) module.</p>
-<p>Default: <code class="docutils literal notranslate"><span class="pre">False</span></code>.</p>
+<p>Default: <code class="code docutils literal notranslate"><span class="pre">False</span></code>.</p>
 </dd></dl>
 
 <dl class="py property">
 <dt class="sig sig-object py" id="quadrants._lib.core.quadrants_python.CompileConfig.quant_opt_atomic_demotion">
 <span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">quant_opt_atomic_demotion</span></span><a class="headerlink" href="#quadrants._lib.core.quadrants_python.CompileConfig.quant_opt_atomic_demotion" title="Link to this definition">#</a></dt>
 <dd><p>Demote atomics to plain read-modify-write on quantized fields when safe.</p>
-<p>Default: <code class="docutils literal notranslate"><span class="pre">True</span></code>.</p>
+<p>Default: <code class="code docutils literal notranslate"><span class="pre">True</span></code>.</p>
 </dd></dl>
 
 <dl class="py property">
 <dt class="sig sig-object py" id="quadrants._lib.core.quadrants_python.CompileConfig.quant_opt_store_fusion">
 <span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">quant_opt_store_fusion</span></span><a class="headerlink" href="#quadrants._lib.core.quadrants_python.CompileConfig.quant_opt_store_fusion" title="Link to this definition">#</a></dt>
 <dd><p>Fuse consecutive stores to quantized (bit-packed) fields.</p>
-<p>Default: <code class="docutils literal notranslate"><span class="pre">True</span></code>.</p>
+<p>Default: <code class="code docutils literal notranslate"><span class="pre">True</span></code>.</p>
 </dd></dl>
 
 <dl class="py property">
 <dt class="sig sig-object py" id="quadrants._lib.core.quadrants_python.CompileConfig.random_seed">
 <span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">random_seed</span></span><a class="headerlink" href="#quadrants._lib.core.quadrants_python.CompileConfig.random_seed" title="Link to this definition">#</a></dt>
 <dd><p>Seed for Quadrants’ random-number generation.</p>
-<p>Default: <code class="docutils literal notranslate"><span class="pre">0</span></code>.</p>
+<p>Default: <code class="code docutils literal notranslate"><span class="pre">0</span></code>.</p>
 </dd></dl>
 
 <dl class="py property">
 <dt class="sig sig-object py" id="quadrants._lib.core.quadrants_python.CompileConfig.real_matrix_scalarize">
 <span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">real_matrix_scalarize</span></span><a class="headerlink" href="#quadrants._lib.core.quadrants_python.CompileConfig.real_matrix_scalarize" title="Link to this definition">#</a></dt>
 <dd><p>Scalarize matrix/vector operations into per-component scalar ops.</p>
-<p>Default: <code class="docutils literal notranslate"><span class="pre">True</span></code>.</p>
+<p>Default: <code class="code docutils literal notranslate"><span class="pre">True</span></code>.</p>
 </dd></dl>
 
 <dl class="py property">
@@ -1054,14 +1054,14 @@
 <dd class="field-odd"><p>Target GPU grid size (number of blocks) on the CUDA/AMDGPU backends; 0 lets Quadrants pick based on occupancy. It is an upper bound rather than a guarantee</p>
 </dd>
 </dl>
-<p>Default: <code class="docutils literal notranslate"><span class="pre">0</span></code>.</p>
+<p>Default: <code class="code docutils literal notranslate"><span class="pre">0</span></code>.</p>
 </dd></dl>
 
 <dl class="py property">
 <dt class="sig sig-object py" id="quadrants._lib.core.quadrants_python.CompileConfig.timeline">
 <span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">timeline</span></span><a class="headerlink" href="#quadrants._lib.core.quadrants_python.CompileConfig.timeline" title="Link to this definition">#</a></dt>
 <dd><p>Record a chrome-tracing timeline of GPU kernel execution, sourced from the CUDA/AMDGPU kernel profiler (so kernel_profiler must be enabled). Compilation is not recorded.</p>
-<p>Default: <code class="docutils literal notranslate"><span class="pre">False</span></code>.</p>
+<p>Default: <code class="code docutils literal notranslate"><span class="pre">False</span></code>.</p>
 </dd></dl>
 
 </dd></dl>

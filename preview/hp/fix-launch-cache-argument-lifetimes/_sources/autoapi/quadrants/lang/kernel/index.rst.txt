@@ -51,8 +51,8 @@ Module Contents
 
 .. py:class:: GraphDoWhileLevel
 
-   One nested ``qd.graph_do_while`` loop in a ``graph=True`` kernel, indexed by level id (assigned
-   outer-before-inner by the AST transformer). Mirrors the C++ ``GraphDoWhileLevel``.
+   One nested `qd.graph_do_while` loop in a `graph=True` kernel, indexed by level id (assigned
+   outer-before-inner by the AST transformer). Mirrors the C++ `GraphDoWhileLevel`.
 
 
    .. py:attribute:: cond_arg_name
@@ -227,7 +227,7 @@ Module Contents
 
 
    .. py:property:: used_py_dataclass_parameters_by_key_enforcing
-      :type: dict[quadrants.lang._kernel_types.CompiledKernelKeyType, set[str]]
+      :type: dict[quadrants.lang._kernel_types.CompiledKernelKeyType, set[quadrants.lang._name_utils.ArgumentPath]]
 
 
       Return internal metadata for legacy Genesis integrations.

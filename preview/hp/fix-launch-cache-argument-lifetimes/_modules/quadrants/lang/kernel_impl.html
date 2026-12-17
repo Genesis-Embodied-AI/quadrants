@@ -377,18 +377,18 @@
 <span class="sd">    This decorator transforms a Python function into a Quadrants one. Quadrants</span>
 <span class="sd">    will JIT compile it into native instructions.</span>
 
-<span class="sd">    Can be applied bare (``@qd.func``) or with parameters (``@qd.func(requires_top_level=True)``).</span>
+<span class="sd">    Can be applied bare (`@qd.func`) or with parameters (`@qd.func(requires_top_level=True)`).</span>
 
 <span class="sd">    Args:</span>
 <span class="sd">        fn (Callable): The Python function to be decorated</span>
 <span class="sd">        is_real_function (bool): Whether the function is a real function</span>
 <span class="sd">        requires_top_level (bool): **Experimental** (behaviour/API may change). If True, the func may only</span>
-<span class="sd">            be called at the **top level** of a kernel (or directly inside a ``while qd.graph.do_while(...)``</span>
-<span class="sd">            body). Calling it nested inside ordinary runtime ``for`` / ``if`` / ``while`` control flow raises a</span>
+<span class="sd">            be called at the **top level** of a kernel (or directly inside a `while qd.graph.do_while(...)`</span>
+<span class="sd">            body). Calling it nested inside ordinary runtime `for` / `if` / `while` control flow raises a</span>
 <span class="sd">            :class:`QuadrantsSyntaxError` at compile time. Intended for multi-phase device ops whose per-phase</span>
-<span class="sd">            top-level ``for`` loops must each lower to their own offloaded launch (e.g. the ``qd.algorithms``</span>
+<span class="sd">            top-level `for` loops must each lower to their own offloaded launch (e.g. the `qd.algorithms`</span>
 <span class="sd">            reductions / scans / sort); nesting the call demotes those loops out of top-level position,</span>
-<span class="sd">            collapsing the inter-phase grid-wide barriers and silently corrupting the result. ``qd.static``</span>
+<span class="sd">            collapsing the inter-phase grid-wide barriers and silently corrupting the result. `qd.static`</span>
 <span class="sd">            (compile-time) loops do not trip the check.</span>
 
 <span class="sd">    Returns:</span>
@@ -406,10 +406,10 @@
 <span class="sd">    """</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">decorator</span><span class="p">(</span><span class="n">fn</span><span class="p">:</span> <span class="n">F</span><span class="p">,</span> <span class="n">_bare</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">F</span><span class="p">:</span>
-        <span class="c1"># Bare ``@qd.func`` reaches ``decorator`` from inside ``func`` (one extra stack frame); the</span>
-        <span class="c1"># factory form ``@qd.func(...)`` is invoked directly by Python. Add the extra level in the</span>
-        <span class="c1"># bare case so ``_inside_class`` inspects the user's class/def frame in both forms (mirrors</span>
-        <span class="c1"># the offset handling in ``kernel``).</span>
+        <span class="c1"># Bare `@qd.func` reaches `decorator` from inside `func` (one extra stack frame); the</span>
+        <span class="c1"># factory form `@qd.func(...)` is invoked directly by Python. Add the extra level in the</span>
+        <span class="c1"># bare case so `_inside_class` inspects the user's class/def frame in both forms (mirrors</span>
+        <span class="c1"># the offset handling in `kernel`).</span>
         <span class="n">level</span> <span class="o">=</span> <span class="p">(</span><span class="mi">4</span> <span class="k">if</span> <span class="n">_bare</span> <span class="k">else</span> <span class="mi">3</span><span class="p">)</span> <span class="o">+</span> <span class="n">is_real_function</span>
         <span class="n">is_classfunc</span> <span class="o">=</span> <span class="n">_inside_class</span><span class="p">(</span><span class="n">level_of_class_stackframe</span><span class="o">=</span><span class="n">level</span><span class="p">)</span>
 
@@ -586,7 +586,7 @@
 
 <span class="sd">    A Quadrants kernel is a function written in Python, and gets JIT compiled by</span>
 <span class="sd">    Quadrants into native CPU/GPU instructions (e.g. a series of CUDA kernels).</span>
-<span class="sd">    The top-level ``for`` loops are automatically parallelized, and distributed</span>
+<span class="sd">    The top-level `for` loops are automatically parallelized, and distributed</span>
 <span class="sd">    to either a CPU thread pool or massively parallel GPUs.</span>
 
 <span class="sd">    Kernel's gradient kernel would be generated automatically by the AutoDiff system.</span>
@@ -596,10 +596,10 @@
 <span class="sd">            into a CUDA graph on first launch and replayed on subsequent</span>
 <span class="sd">            launches, reducing per-kernel launch overhead. Non-CUDA backends</span>
 <span class="sd">            are not supported currently.</span>
-<span class="sd">        checkpoints: If True, opt into the (experimental) ``qd.checkpoint`` pause / resume model.</span>
-<span class="sd">            ``with qd.checkpoint(cp_id, yield_on=flag):`` blocks in the kernel body become pause points the host can</span>
-<span class="sd">            resume from via ``kernel.resume(from_checkpoint=cp_id)``. Requires ``graph=True``.</span>
-<span class="sd">            ``qd.checkpoint(...)`` in the body is rejected unless this flag is set.</span>
+<span class="sd">        checkpoints: If True, opt into the (experimental) `qd.checkpoint` pause / resume model.</span>
+<span class="sd">            `with qd.checkpoint(cp_id, yield_on=flag):` blocks in the kernel body become pause points the host can</span>
+<span class="sd">            resume from via `kernel.resume(from_checkpoint=cp_id)`. Requires `graph=True`.</span>
+<span class="sd">            `qd.checkpoint(...)` in the body is rejected unless this flag is set.</span>
 
 <span class="sd">    Example::</span>
 
@@ -668,7 +668,7 @@
 
 <div class="viewcode-block" id="data_oriented">
 <a class="viewcode-back" href="../../../autoapi/quadrants/lang/kernel_impl/index.html#quadrants.lang.kernel_impl.data_oriented">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">data_oriented</span><span class="p">(</span><span class="bp">cls</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">stable_members</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">data_oriented</span><span class="p">(</span><span class="bp">cls</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Marks a class as Quadrants compatible.</span>
 
 <span class="sd">    Quadrants kernels can be defined inside a decorated class. Scalar attributes are compile-time constants; use array</span>
@@ -693,24 +693,17 @@
 
 <span class="sd">    Args:</span>
 <span class="sd">        cls (Class): the class to be decorated.</span>
-<span class="sd">        stable_members (bool): launch-context perf hint - if `True`, declares that the class's ndarray-typed members are</span>
-<span class="sd">            allocated once and never reassigned between kernel calls. Quadrants will skip the per-call ndarray-</span>
-<span class="sd">            reference walk that `Kernel.launch_kernel` uses to detect ndarray reassignment on mutable containers (~1-2</span>
-<span class="sd">            us/call savings on Genesis-style containers with dozens of ndarray attrs). Used attributes are protected</span>
-<span class="sd">            from reassignment regardless of this option; unused ndarray members must also remain fixed when this option</span>
-<span class="sd">            is enabled. May also be set as a class-level attribute `_qd_stable_members = True` (equivalent). Has no</span>
-<span class="sd">            effect on fastcache keys. See `docs/source/user_guide/compound_types.md`.</span>
 
 <span class="sd">    Returns:</span>
 <span class="sd">        The decorated class (or, when called with arguments, a decorator).</span>
 <span class="sd">    """</span>
     <span class="k">if</span> <span class="bp">cls</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="k">return</span> <span class="k">lambda</span> <span class="n">c</span><span class="p">:</span> <span class="n">data_oriented</span><span class="p">(</span><span class="n">c</span><span class="p">,</span> <span class="n">stable_members</span><span class="o">=</span><span class="n">stable_members</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">data_oriented</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">make_kernel_indirect</span><span class="p">(</span><span class="n">fun</span><span class="p">,</span> <span class="n">is_property</span><span class="p">,</span> <span class="n">attr_name</span><span class="p">):</span>
-        <span class="c1"># Capture the primal at decoration time so a call skips ``fun``'s ``wrapped_classkernel`` -&gt; ``wrapped_func``</span>
+        <span class="c1"># Capture the primal at decoration time so a call skips `fun`'s `wrapped_classkernel` -&gt; `wrapped_func`</span>
         <span class="c1"># pair. That pair is also where the owner check lives, hence the copy of it below - an unbound</span>
-        <span class="c1"># ``Klass.step(not_an_instance)`` reaches this closure directly.</span>
+        <span class="c1"># `Klass.step(not_an_instance)` reaches this closure directly.</span>
         <span class="n">primal</span> <span class="o">=</span> <span class="n">fun</span><span class="o">.</span><span class="n">_primal</span>
 
         <span class="nd">@wraps</span><span class="p">(</span><span class="n">fun</span><span class="p">)</span>
@@ -725,7 +718,7 @@
                 <span class="k">raise</span> <span class="nb">type</span><span class="p">(</span><span class="n">e</span><span class="p">)(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span> <span class="o">+</span> <span class="nb">str</span><span class="p">(</span><span class="n">e</span><span class="p">))</span> <span class="kn">from</span><span class="w"> </span><span class="kc">None</span>
 
         <span class="n">ret</span> <span class="o">=</span> <span class="n">QuadrantsCallable</span><span class="p">(</span><span class="n">fun</span><span class="p">,</span> <span class="n">_kernel_indirect</span><span class="p">)</span>
-        <span class="c1"># ``QuadrantsCallable.__init__`` ends with ``update_wrapper(self, fun)``, which copies ``fun``'s own ``wrapper``</span>
+        <span class="c1"># `QuadrantsCallable.__init__` ends with `update_wrapper(self, fun)`, which copies `fun`'s own `wrapper`</span>
         <span class="c1"># over the one just passed to the constructor.</span>
         <span class="n">ret</span><span class="o">.</span><span class="n">wrapper</span> <span class="o">=</span> <span class="n">_kernel_indirect</span>
         <span class="c1"># setattr-after-class doesn't trigger __set_name__; set the name explicitly so QuadrantsCallable.__get__ can</span>
@@ -750,8 +743,6 @@
                 <span class="k">if</span> <span class="n">fun</span><span class="o">.</span><span class="n">_is_classkernel</span> <span class="ow">and</span> <span class="n">attr_type</span> <span class="ow">is</span> <span class="ow">not</span> <span class="nb">staticmethod</span><span class="p">:</span>
                     <span class="nb">setattr</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="n">make_kernel_indirect</span><span class="p">(</span><span class="n">fun</span><span class="p">,</span> <span class="n">is_property</span><span class="p">,</span> <span class="n">name</span><span class="p">))</span>
     <span class="bp">cls</span><span class="o">.</span><span class="n">_data_oriented</span> <span class="o">=</span> <span class="kc">True</span>
-    <span class="k">if</span> <span class="n">stable_members</span><span class="p">:</span>
-        <span class="bp">cls</span><span class="o">.</span><span class="n">_qd_stable_members</span> <span class="o">=</span> <span class="kc">True</span>
 
     <span class="k">return</span> <span class="bp">cls</span></div>
 

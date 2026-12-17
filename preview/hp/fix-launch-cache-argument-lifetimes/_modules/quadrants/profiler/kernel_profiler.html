@@ -342,7 +342,7 @@
 <span class="k">class</span><span class="w"> </span><span class="nc">StatisticalResult</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Statistical result of records.</span>
 
-<span class="sd">    Profiling records with the same kernel name will be counted in a ``StatisticalResult`` instance via function ``insert_record(time)``.</span>
+<span class="sd">    Profiling records with the same kernel name will be counted in a `StatisticalResult` instance via function `insert_record(time)`.</span>
 <span class="sd">    Currently, only the kernel elapsed time is counted, other statistics related to the kernel will be added in the feature.</span>
 <span class="sd">    """</span>
 
@@ -377,8 +377,8 @@
 <span class="sd">    Kernel profiler acquires kernel profiling records from backend, counts records in Python scope,</span>
 <span class="sd">    and prints the results to the console by :func:`~quadrants.profiler.kernel_profiler.KernelProfiler.print_info`.</span>
 
-<span class="sd">    ``KernelProfiler`` now support detailed low-level performance metrics (such as memory bandwidth consumption) in its advanced mode.</span>
-<span class="sd">    This mode is only available for the CUDA backend with CUPTI toolkit, i.e. you need ``qd.init(kernel_profiler=True, arch=qd.cuda)``.</span>
+<span class="sd">    `KernelProfiler` now support detailed low-level performance metrics (such as memory bandwidth consumption) in its advanced mode.</span>
+<span class="sd">    This mode is only available for the CUDA backend with CUPTI toolkit, i.e. you need `qd.init(kernel_profiler=True, arch=qd.cuda)`.</span>
 
 <span class="sd">    Note:</span>
 <span class="sd">        For details about using CUPTI in Quadrants, please visit https://docs.taichi-lang.org/docs/profiler#advanced-mode.</span>
@@ -430,10 +430,10 @@
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_total_time_ms</span> <span class="o">/</span> <span class="mi">1000</span>  <span class="c1"># ms to s</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">clear_info</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
-<span class="w">        </span><span class="sd">"""Clear all records both in front-end :class:`~quadrants.profiler.kernel_profiler.KernelProfiler` and back-end instance ``KernelProfilerBase``.</span>
+<span class="w">        </span><span class="sd">"""Clear all records both in front-end :class:`~quadrants.profiler.kernel_profiler.KernelProfiler` and back-end instance `KernelProfilerBase`.</span>
 
 <span class="sd">        Note:</span>
-<span class="sd">            The values of ``self._profiling_mode`` and ``self._metric_list`` will not be cleared.</span>
+<span class="sd">            The values of `self._profiling_mode` and `self._metric_list` will not be cleared.</span>
 <span class="sd">        """</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_check_not_turned_on_with_warning_message</span><span class="p">():</span>
             <span class="k">return</span> <span class="kc">None</span>
@@ -518,7 +518,7 @@
 <span class="w">        </span><span class="sd">"""Clear member variables in :class:`~quadrants.profiler.kernel_profiler.KernelProfiler`.</span>
 
 <span class="sd">        Note:</span>
-<span class="sd">            The values of ``self._profiling_mode`` and ``self._metric_list`` will not be cleared.</span>
+<span class="sd">            The values of `self._profiling_mode` and `self._metric_list` will not be cleared.</span>
 <span class="sd">        """</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_total_time_ms</span> <span class="o">=</span> <span class="mf">0.0</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_traced_records</span><span class="o">.</span><span class="n">clear</span><span class="p">()</span>
@@ -672,12 +672,12 @@
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">get_default_kernel_profiler</span><span class="p">():</span>
-<span class="w">    </span><span class="sd">"""We have only one :class:`~quadrants.profiler.kernelprofiler.KernelProfiler` instance(i.e. ``_qd_kernel_profiler``) now.</span>
+<span class="w">    </span><span class="sd">"""We have only one :class:`~quadrants.profiler.kernelprofiler.KernelProfiler` instance(i.e. `_qd_kernel_profiler`) now.</span>
 
-<span class="sd">    For ``KernelProfiler`` using ``CuptiToolkit``, GPU devices can only work in a certain configuration.</span>
+<span class="sd">    For `KernelProfiler` using `CuptiToolkit`, GPU devices can only work in a certain configuration.</span>
 <span class="sd">    Profiling mode and metrics are configured by the host(CPU) via CUPTI APIs, and device(GPU) will use</span>
 <span class="sd">    its counter registers to collect specific metrics.</span>
-<span class="sd">    So if there are multiple instances of ``KernelProfiler``, the device will work in the latest configuration,</span>
+<span class="sd">    So if there are multiple instances of `KernelProfiler`, the device will work in the latest configuration,</span>
 <span class="sd">    the profiling configuration of other instances will be changed as a result.</span>
 <span class="sd">    For data retention purposes, multiple instances will be considered in the future.</span>
 <span class="sd">    """</span>
@@ -689,10 +689,10 @@
 <span class="k">def</span><span class="w"> </span><span class="nf">print_kernel_profiler_info</span><span class="p">(</span><span class="n">mode</span><span class="o">=</span><span class="s2">"count"</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""Print the profiling results of Quadrants kernels.</span>
 
-<span class="sd">    To enable this profiler, set ``kernel_profiler=True`` in ``qd.init()``.</span>
-<span class="sd">    ``'count'`` mode: print the statistics (min,max,avg time) of launched kernels,</span>
-<span class="sd">    ``'trace'`` mode: print the records of launched kernels with specific profiling metrics (time, memory load/store and core utilization etc.),</span>
-<span class="sd">    and defaults to ``'count'``.</span>
+<span class="sd">    To enable this profiler, set `kernel_profiler=True` in `qd.init()`.</span>
+<span class="sd">    `'count'` mode: print the statistics (min,max,avg time) of launched kernels,</span>
+<span class="sd">    `'trace'` mode: print the records of launched kernels with specific profiling metrics (time, memory load/store and core utilization etc.),</span>
+<span class="sd">    and defaults to `'count'`.</span>
 
 <span class="sd">    Args:</span>
 <span class="sd">        mode (str): the way to print profiling results.</span>
@@ -791,7 +791,7 @@
 <span class="k">def</span><span class="w"> </span><span class="nf">set_kernel_profiler_toolkit</span><span class="p">(</span><span class="n">toolkit_name</span><span class="o">=</span><span class="s2">"default"</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""Set the toolkit used by KernelProfiler.</span>
 
-<span class="sd">    Currently, we only support toolkits: ``'default'`` and ``'cupti'``.</span>
+<span class="sd">    Currently, we only support toolkits: `'default'` and `'cupti'`.</span>
 
 <span class="sd">    Args:</span>
 <span class="sd">        toolkit_name (str): string of toolkit name.</span>
@@ -920,7 +920,7 @@
 <span class="sd">        &gt;&gt;&gt;     qd.profiler.print_kernel_profiler_info('trace')</span>
 
 <span class="sd">    Note:</span>
-<span class="sd">        The configuration of the ``metric_list`` will be clear when exit from this context.</span>
+<span class="sd">        The configuration of the `metric_list` will be clear when exit from this context.</span>
 <span class="sd">    """</span>
     <span class="n">get_default_kernel_profiler</span><span class="p">()</span><span class="o">.</span><span class="n">set_metrics</span><span class="p">(</span><span class="n">metric_list</span><span class="p">)</span>
     <span class="k">yield</span> <span class="n">get_default_kernel_profiler</span><span class="p">()</span>

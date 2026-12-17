@@ -439,16 +439,16 @@
     <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">rhs</span><span class="p">,</span> <span class="n">BufferView</span><span class="p">):</span>
         <span class="k">return</span> <span class="n">rhs</span>
     <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">rhs</span><span class="p">,</span> <span class="n">Struct</span><span class="p">):</span>
-        <span class="c1"># Build the rewrap dict from ``__entries`` directly rather than via ``to_dict()``: ``to_dict()`` recursively</span>
-        <span class="c1"># flattens nested Structs to plain dicts, which then rebuild without their ``_qd_unpacked_groups`` tag. By</span>
-        <span class="c1"># keeping nested Struct instances intact, ``Struct.__init__`` calls ``expr_init`` on each entry, recursing here</span>
+        <span class="c1"># Build the rewrap dict from `__entries` directly rather than via `to_dict()`: `to_dict()` recursively</span>
+        <span class="c1"># flattens nested Structs to plain dicts, which then rebuild without their `_qd_unpacked_groups` tag. By</span>
+        <span class="c1"># keeping nested Struct instances intact, `Struct.__init__` calls `expr_init` on each entry, recursing here</span>
         <span class="c1"># and preserving the tag on every nested level.</span>
         <span class="n">d</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">rhs</span><span class="o">.</span><span class="n">_Struct__entries</span><span class="p">)</span>  <span class="c1"># type: ignore[attr-defined]  # name-mangled access</span>
         <span class="k">if</span> <span class="n">rhs</span><span class="o">.</span><span class="n">_Struct__methods</span><span class="p">:</span>  <span class="c1"># type: ignore[attr-defined]</span>
             <span class="n">d</span><span class="p">[</span><span class="s2">"__struct_methods"</span><span class="p">]</span> <span class="o">=</span> <span class="n">rhs</span><span class="o">.</span><span class="n">_Struct__methods</span>  <span class="c1"># type: ignore[attr-defined]</span>
         <span class="n">new_struct</span> <span class="o">=</span> <span class="n">Struct</span><span class="p">(</span><span class="n">d</span><span class="p">)</span>
         <span class="c1"># Preserve unpacked-vector group metadata on this level (nested levels are handled by the recursion above).</span>
-        <span class="c1"># ``setattr`` (rather than attribute assignment) sidesteps pyright's ``reportAttributeAccessIssue``; ``Struct``</span>
+        <span class="c1"># `setattr` (rather than attribute assignment) sidesteps pyright's `reportAttributeAccessIssue`; `Struct`</span>
         <span class="c1"># doesn't statically declare this attribute -- it's a per-instance metadata tag.</span>
         <span class="n">groups</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">rhs</span><span class="p">,</span> <span class="s2">"_qd_unpacked_groups"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">groups</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
@@ -558,8 +558,8 @@
 <span class="k">def</span><span class="w"> </span><span class="nf">subscript</span><span class="p">(</span><span class="n">ast_builder</span><span class="p">,</span> <span class="n">value</span><span class="p">,</span> <span class="o">*</span><span class="n">_indices</span><span class="p">,</span> <span class="n">skip_reordered</span><span class="o">=</span><span class="kc">False</span><span class="p">):</span>
     <span class="n">dbg_info</span> <span class="o">=</span> <span class="n">_qd_core</span><span class="o">.</span><span class="n">DebugInfo</span><span class="p">(</span><span class="n">get_runtime</span><span class="p">()</span><span class="o">.</span><span class="n">get_current_src_info</span><span class="p">())</span>
     <span class="n">ast_builder</span> <span class="o">=</span> <span class="n">get_runtime</span><span class="p">()</span><span class="o">.</span><span class="n">compiling_callable</span><span class="o">.</span><span class="n">ast_builder</span><span class="p">()</span>
-    <span class="c1"># Ndarray from struct template field: resolve via the AnyArray cache populated by _predeclare_struct_ndarrays</span>
-    <span class="c1"># during kernel compilation.</span>
+    <span class="c1"># Ndarray from struct template field: resolve via the AnyArray cache populated by</span>
+    <span class="c1"># _declare_args_for_ndarrays_in_containers during kernel compilation.</span>
     <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">Ndarray</span><span class="p">):</span>
         <span class="n">kernel_ctx</span> <span class="o">=</span> <span class="n">get_runtime</span><span class="p">()</span><span class="o">.</span><span class="n">_current_kernel_compile_context</span>
         <span class="k">if</span> <span class="n">kernel_ctx</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
@@ -675,10 +675,10 @@
             <span class="n">entries</span> <span class="o">=</span> <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">subscript</span><span class="p">(</span><span class="n">ast_builder</span><span class="p">,</span> <span class="n">v</span><span class="p">,</span> <span class="o">*</span><span class="n">indices</span><span class="p">)</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">value</span><span class="o">.</span><span class="n">_items</span><span class="p">}</span>
             <span class="n">entries</span><span class="p">[</span><span class="s2">"__struct_methods"</span><span class="p">]</span> <span class="o">=</span> <span class="n">value</span><span class="o">.</span><span class="n">struct_methods</span>
             <span class="n">struct</span> <span class="o">=</span> <span class="n">_IntermediateStruct</span><span class="p">(</span><span class="n">entries</span><span class="p">)</span>
-            <span class="c1"># Carry ``_qd_unpacked_groups`` from the originating ``StructType`` (attached to the ``StructField`` in</span>
-            <span class="c1"># ``StructType.field``) onto the per-index intermediate struct so the AST transformer recognises</span>
-            <span class="c1"># ``f[i].r[k]`` as an unpacked-vector group access. Nested StructFields contribute their own tags via the</span>
-            <span class="c1"># recursive ``subscript`` call above, so ``outer_field[i].inner.r[k]`` also works.</span>
+            <span class="c1"># Carry `_qd_unpacked_groups` from the originating `StructType` (attached to the `StructField` in</span>
+            <span class="c1"># `StructType.field`) onto the per-index intermediate struct so the AST transformer recognises</span>
+            <span class="c1"># `f[i].r[k]` as an unpacked-vector group access. Nested StructFields contribute their own tags via the</span>
+            <span class="c1"># recursive `subscript` call above, so `outer_field[i].inner.r[k]` also works.</span>
             <span class="n">groups</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="s2">"_qd_unpacked_groups"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
             <span class="k">if</span> <span class="n">groups</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
                 <span class="nb">setattr</span><span class="p">(</span><span class="n">struct</span><span class="p">,</span> <span class="s2">"_qd_unpacked_groups"</span><span class="p">,</span> <span class="n">groups</span><span class="p">)</span>
@@ -993,7 +993,7 @@
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">on_reset</span><span class="p">(</span><span class="n">hook</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[],</span> <span class="kc">None</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""Register a callback to be invoked on ``reset()``.  Invalidates module-level caches without coupling."""</span>
+<span class="w">    </span><span class="sd">"""Register a callback to be invoked on `reset()`.  Invalidates module-level caches without coupling."""</span>
     <span class="n">_reset_hooks</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">hook</span><span class="p">)</span>
 
 
@@ -1274,19 +1274,19 @@
         <span class="k">else</span><span class="p">:</span>
             <span class="n">axis_seq</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="nb">range</span><span class="p">(</span><span class="n">dim</span><span class="p">))</span>
             <span class="n">shape_seq</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">shape</span><span class="p">)</span>
-        <span class="c1"># Allocate as a SINGLE rank-``dim`` dense SNode, always.</span>
+        <span class="c1"># Allocate as a SINGLE rank-`dim` dense SNode, always.</span>
         <span class="c1">#</span>
-        <span class="c1"># When ``order`` is set the canonical-axis permutation is encoded as:</span>
-        <span class="c1">#   * the SNode is allocated at the *permuted physical shape* (``shape_seq`` above already reflects</span>
-        <span class="c1">#     ``shape[axis_seq]``), using the natural ``axes(0, 1, ..., dim-1)`` declaration, and</span>
-        <span class="c1">#   * the field is tagged with ``_qd_layout = tuple(axis_seq)`` so that ``build_Subscript`` /</span>
-        <span class="c1">#     ``build_struct_for`` permute canonical user indices into physical storage order at the AST level (same</span>
+        <span class="c1"># When `order` is set the canonical-axis permutation is encoded as:</span>
+        <span class="c1">#   * the SNode is allocated at the *permuted physical shape* (`shape_seq` above already reflects</span>
+        <span class="c1">#     `shape[axis_seq]`), using the natural `axes(0, 1, ..., dim-1)` declaration, and</span>
+        <span class="c1">#   * the field is tagged with `_qd_layout = tuple(axis_seq)` so that `build_Subscript` /</span>
+        <span class="c1">#     `build_struct_for` permute canonical user indices into physical storage order at the AST level (same</span>
         <span class="c1">#     rewrite mechanism as layout-tagged ndarrays).</span>
         <span class="c1">#</span>
-        <span class="c1"># A nested stack of rank-1 dense SNodes (one per axis) doubles the number of ``linearize`` / SNode ``lookup``</span>
+        <span class="c1"># A nested stack of rank-1 dense SNodes (one per axis) doubles the number of `linearize` / SNode `lookup`</span>
         <span class="c1"># operations per subscript for no memory-layout benefit (physical byte order is determined by the</span>
         <span class="c1"># shape-permutation, not by SNode nesting depth). See the byte-identity regression tests in</span>
-        <span class="c1"># ``tests/python/test_tensor_layout_physical_bytes.py``.</span>
+        <span class="c1"># `tests/python/test_tensor_layout_physical_bytes.py`.</span>
         <span class="n">flat_axis_seq</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="nb">range</span><span class="p">(</span><span class="n">dim</span><span class="p">))</span>
         <span class="n">phys_offset</span> <span class="o">=</span> <span class="n">offset</span>
         <span class="k">if</span> <span class="n">order</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">offset</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
@@ -1306,7 +1306,7 @@
         <span class="k">if</span> <span class="n">needs_dual</span><span class="p">:</span>
             <span class="n">_create_snode</span><span class="p">(</span><span class="n">flat_axis_seq</span><span class="p">,</span> <span class="n">shape_seq</span><span class="p">,</span> <span class="n">same_level</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span><span class="o">.</span><span class="n">place</span><span class="p">(</span><span class="n">x_dual</span><span class="p">,</span> <span class="n">offset</span><span class="o">=</span><span class="n">phys_offset</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">order</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="c1"># Identity layout is normalised out earlier by ``_layout_to_order`` (``order=`` is not passed when layout</span>
+            <span class="c1"># Identity layout is normalised out earlier by `_layout_to_order` (`order=` is not passed when layout</span>
             <span class="c1"># is the default permutation).</span>
             <span class="n">_qd_layout</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">axis_seq</span><span class="p">)</span>
             <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="s2">"_qd_layout"</span><span class="p">,</span> <span class="n">_qd_layout</span><span class="p">)</span>  <span class="c1"># type: ignore[attr-defined]</span>
@@ -1341,7 +1341,7 @@
 <span class="sd">        needs_dual (bool, optional): whether this field participates in autodiff (forward mode) and thus needs a dual</span>
 <span class="sd">            field to store the gradients.</span>
 <span class="sd">        fill (optional): Initial value, applied once when the field is materialized. Defaults to None (no explicit</span>
-<span class="sd">            initialization). Unlike calling ``field.fill()``, this does not materialize fields immediately.</span>
+<span class="sd">            initialization). Unlike calling `field.fill()`, this does not materialize fields immediately.</span>
 
 <span class="sd">    Example::</span>
 
@@ -1628,7 +1628,7 @@
 <span class="w">    </span><span class="sd">"""Evaluates a Quadrants-scope expression at compile time.</span>
 
 <span class="sd">    `static()` is what enables the so-called metaprogramming in Quadrants. It is</span>
-<span class="sd">    in many ways similar to ``constexpr`` in C++.</span>
+<span class="sd">    in many ways similar to `constexpr` in C++.</span>
 
 <span class="sd">    See also https://docs.taichi-lang.org/docs/meta.</span>
 
@@ -1648,7 +1648,7 @@
 <span class="sd">            &gt;&gt;&gt;     else:</span>
 <span class="sd">            &gt;&gt;&gt;         do_b()</span>
 
-<span class="sd">        Depending on the value of ``cond``, ``run()`` will be directly compiled into either ``do_a()`` or ``do_b()``.</span>
+<span class="sd">        Depending on the value of `cond`, `run()` will be directly compiled into either `do_a()` or `do_b()`.</span>
 <span class="sd">        Thus there won't be a runtime condition check.</span>
 
 <span class="sd">        Another common usage is for compile-time loop unrolling::</span>

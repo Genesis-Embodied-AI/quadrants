@@ -366,160 +366,160 @@
   <section id="module-quadrants.lang.simt.reductions">
 <span id="quadrants-lang-simt-reductions"></span><h1>quadrants.lang.simt.reductions<a class="headerlink" href="#module-quadrants.lang.simt.reductions" title="Link to this heading">#</a></h1>
 <p>Subgroup-scoped reductions and scans.</p>
-<p>Split out from <cite>quadrants.lang.simt.subgroup</cite> to keep that module focused on data movement (shuffle / broadcast /
+<p>Split out from <code class="code docutils literal notranslate"><span class="pre">quadrants.lang.simt.subgroup</span></code> to keep that module focused on data movement (shuffle / broadcast /
 ballot / lanemask / vote primitives) and to keep the “Reductions and scans” user-guide section as a single
 implementation unit.  Public API is unchanged: everything defined here is re-exported by
-<cite>quadrants.lang.simt.subgroup</cite>, so <cite>qd.simt.subgroup.reduce_add(v)</cite> etc. continue to work.</p>
+<code class="code docutils literal notranslate"><span class="pre">quadrants.lang.simt.subgroup</span></code>, so <code class="code docutils literal notranslate"><span class="pre">qd.simt.subgroup.reduce_add(v)</span></code> etc. continue to work.</p>
 <p>The four families live here for distinct reasons:</p>
 <ul class="simple">
-<li><p><cite>reduce_*_tiled</cite>              – <code class="docutils literal notranslate"><span class="pre">shuffle_down</span></code> / <code class="docutils literal notranslate"><span class="pre">shuffle</span></code> butterfly (fan to lane-0 / broadcast variants).</p></li>
-<li><p><cite>segmented_reduce_*_tiled</cite>    – <code class="docutils literal notranslate"><span class="pre">shuffle_up</span></code> Hillis-Steele scan guarded by a bitmask-derived distance to head.</p></li>
-<li><p><cite>inclusive_*_tiled</cite>           – unguarded <code class="docutils literal notranslate"><span class="pre">shuffle_up</span></code> Hillis-Steele scan over a template binary op.</p></li>
-<li><p><cite>exclusive_*_tiled</cite>           – <code class="docutils literal notranslate"><span class="pre">shuffle_up</span></code> shift to seed lane-0 with the op’s identity, then inclusive scan.</p></li>
+<li><p><code class="code docutils literal notranslate"><span class="pre">reduce_*_tiled</span></code>              – <code class="code docutils literal notranslate"><span class="pre">shuffle_down</span></code> / <code class="code docutils literal notranslate"><span class="pre">shuffle</span></code> butterfly (fan to lane-0 / broadcast variants).</p></li>
+<li><p><code class="code docutils literal notranslate"><span class="pre">segmented_reduce_*_tiled</span></code>    – <code class="code docutils literal notranslate"><span class="pre">shuffle_up</span></code> Hillis-Steele scan guarded by a bitmask-derived distance to head.</p></li>
+<li><p><code class="code docutils literal notranslate"><span class="pre">inclusive_*_tiled</span></code>           – unguarded <code class="code docutils literal notranslate"><span class="pre">shuffle_up</span></code> Hillis-Steele scan over a template binary op.</p></li>
+<li><p><code class="code docutils literal notranslate"><span class="pre">exclusive_*_tiled</span></code>           – <code class="code docutils literal notranslate"><span class="pre">shuffle_up</span></code> shift to seed lane-0 with the op’s identity, then inclusive scan.</p></li>
 </ul>
-<p>The four share idiom (shuffle-based reductions over <code class="docutils literal notranslate"><span class="pre">2**log2_size</span></code> consecutive lanes) but not code; only the
-exclusive scans actually invoke a helper defined for another family (<code class="docutils literal notranslate"><span class="pre">_exclusive_scan_tiled</span></code> -&gt; inclusive scan).</p>
+<p>The four share idiom (shuffle-based reductions over <code class="code docutils literal notranslate"><span class="pre">2**log2_size</span></code> consecutive lanes) but not code; only the
+exclusive scans actually invoke a helper defined for another family (<code class="code docutils literal notranslate"><span class="pre">_exclusive_scan_tiled</span></code> -&gt; inclusive scan).</p>
 <section id="functions">
 <h2>Functions<a class="headerlink" href="#functions" title="Link to this heading">#</a></h2>
 <div class="pst-scrollable-table-container"><table class="autosummary longtable table">
 <tbody>
 <tr class="row-odd"><td><p><a class="reference internal" href="#quadrants.lang.simt.reductions.reduce_add_tiled" title="quadrants.lang.simt.reductions.reduce_add_tiled"><code class="xref py py-obj docutils literal notranslate"><span class="pre">reduce_add_tiled</span></code></a>(value, log2_size)</p></td>
-<td><p>Sum <code class="docutils literal notranslate"><span class="pre">value</span></code> across <code class="docutils literal notranslate"><span class="pre">2**log2_size</span></code> consecutive lanes via a <code class="docutils literal notranslate"><span class="pre">shuffle_down</span></code> tree.</p></td>
+<td><p>Sum <code class="code docutils literal notranslate"><span class="pre">value</span></code> across <code class="code docutils literal notranslate"><span class="pre">2**log2_size</span></code> consecutive lanes via a <code class="code docutils literal notranslate"><span class="pre">shuffle_down</span></code> tree.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#quadrants.lang.simt.reductions.reduce_all_add_tiled" title="quadrants.lang.simt.reductions.reduce_all_add_tiled"><code class="xref py py-obj docutils literal notranslate"><span class="pre">reduce_all_add_tiled</span></code></a>(value, log2_size)</p></td>
-<td><p>Sum <code class="docutils literal notranslate"><span class="pre">value</span></code> across <code class="docutils literal notranslate"><span class="pre">2**log2_size</span></code> consecutive lanes via a butterfly XOR.</p></td>
+<td><p>Sum <code class="code docutils literal notranslate"><span class="pre">value</span></code> across <code class="code docutils literal notranslate"><span class="pre">2**log2_size</span></code> consecutive lanes via a butterfly XOR.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#quadrants.lang.simt.reductions.reduce_min_tiled" title="quadrants.lang.simt.reductions.reduce_min_tiled"><code class="xref py py-obj docutils literal notranslate"><span class="pre">reduce_min_tiled</span></code></a>(value, log2_size)</p></td>
-<td><p>Min of <code class="docutils literal notranslate"><span class="pre">value</span></code> across <code class="docutils literal notranslate"><span class="pre">2**log2_size</span></code> consecutive lanes via a <code class="docutils literal notranslate"><span class="pre">shuffle_down</span></code> tree.</p></td>
+<td><p>Min of <code class="code docutils literal notranslate"><span class="pre">value</span></code> across <code class="code docutils literal notranslate"><span class="pre">2**log2_size</span></code> consecutive lanes via a <code class="code docutils literal notranslate"><span class="pre">shuffle_down</span></code> tree.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#quadrants.lang.simt.reductions.reduce_max_tiled" title="quadrants.lang.simt.reductions.reduce_max_tiled"><code class="xref py py-obj docutils literal notranslate"><span class="pre">reduce_max_tiled</span></code></a>(value, log2_size)</p></td>
-<td><p>Max of <code class="docutils literal notranslate"><span class="pre">value</span></code> across <code class="docutils literal notranslate"><span class="pre">2**log2_size</span></code> consecutive lanes via a <code class="docutils literal notranslate"><span class="pre">shuffle_down</span></code> tree.</p></td>
+<td><p>Max of <code class="code docutils literal notranslate"><span class="pre">value</span></code> across <code class="code docutils literal notranslate"><span class="pre">2**log2_size</span></code> consecutive lanes via a <code class="code docutils literal notranslate"><span class="pre">shuffle_down</span></code> tree.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#quadrants.lang.simt.reductions.reduce_all_min_tiled" title="quadrants.lang.simt.reductions.reduce_all_min_tiled"><code class="xref py py-obj docutils literal notranslate"><span class="pre">reduce_all_min_tiled</span></code></a>(value, log2_size)</p></td>
-<td><p>Min of <code class="docutils literal notranslate"><span class="pre">value</span></code> across <code class="docutils literal notranslate"><span class="pre">2**log2_size</span></code> consecutive lanes via a butterfly XOR.</p></td>
+<td><p>Min of <code class="code docutils literal notranslate"><span class="pre">value</span></code> across <code class="code docutils literal notranslate"><span class="pre">2**log2_size</span></code> consecutive lanes via a butterfly XOR.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#quadrants.lang.simt.reductions.reduce_all_max_tiled" title="quadrants.lang.simt.reductions.reduce_all_max_tiled"><code class="xref py py-obj docutils literal notranslate"><span class="pre">reduce_all_max_tiled</span></code></a>(value, log2_size)</p></td>
-<td><p>Max of <code class="docutils literal notranslate"><span class="pre">value</span></code> across <code class="docutils literal notranslate"><span class="pre">2**log2_size</span></code> consecutive lanes via a butterfly XOR.</p></td>
+<td><p>Max of <code class="code docutils literal notranslate"><span class="pre">value</span></code> across <code class="code docutils literal notranslate"><span class="pre">2**log2_size</span></code> consecutive lanes via a butterfly XOR.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#quadrants.lang.simt.reductions.segmented_reduce_add_tiled" title="quadrants.lang.simt.reductions.segmented_reduce_add_tiled"><code class="xref py py-obj docutils literal notranslate"><span class="pre">segmented_reduce_add_tiled</span></code></a>(value, head_flag, log2_size)</p></td>
-<td><p>Per-lane inclusive sum that resets at every non-zero <code class="docutils literal notranslate"><span class="pre">head_flag</span></code>, scoped to <code class="docutils literal notranslate"><span class="pre">2**log2_size</span></code> lanes.</p></td>
+<td><p>Per-lane inclusive sum that resets at every non-zero <code class="code docutils literal notranslate"><span class="pre">head_flag</span></code>, scoped to <code class="code docutils literal notranslate"><span class="pre">2**log2_size</span></code> lanes.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#quadrants.lang.simt.reductions.segmented_reduce_min_tiled" title="quadrants.lang.simt.reductions.segmented_reduce_min_tiled"><code class="xref py py-obj docutils literal notranslate"><span class="pre">segmented_reduce_min_tiled</span></code></a>(value, head_flag, log2_size)</p></td>
-<td><p>Per-lane inclusive min that resets at every non-zero <code class="docutils literal notranslate"><span class="pre">head_flag</span></code>, scoped to <code class="docutils literal notranslate"><span class="pre">2**log2_size</span></code> lanes.</p></td>
+<td><p>Per-lane inclusive min that resets at every non-zero <code class="code docutils literal notranslate"><span class="pre">head_flag</span></code>, scoped to <code class="code docutils literal notranslate"><span class="pre">2**log2_size</span></code> lanes.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#quadrants.lang.simt.reductions.segmented_reduce_max_tiled" title="quadrants.lang.simt.reductions.segmented_reduce_max_tiled"><code class="xref py py-obj docutils literal notranslate"><span class="pre">segmented_reduce_max_tiled</span></code></a>(value, head_flag, log2_size)</p></td>
-<td><p>Per-lane inclusive max that resets at every non-zero <code class="docutils literal notranslate"><span class="pre">head_flag</span></code>, scoped to <code class="docutils literal notranslate"><span class="pre">2**log2_size</span></code> lanes.</p></td>
+<td><p>Per-lane inclusive max that resets at every non-zero <code class="code docutils literal notranslate"><span class="pre">head_flag</span></code>, scoped to <code class="code docutils literal notranslate"><span class="pre">2**log2_size</span></code> lanes.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#quadrants.lang.simt.reductions.inclusive_add_tiled" title="quadrants.lang.simt.reductions.inclusive_add_tiled"><code class="xref py py-obj docutils literal notranslate"><span class="pre">inclusive_add_tiled</span></code></a>(value, log2_size)</p></td>
-<td><p>Inclusive prefix sum across <code class="docutils literal notranslate"><span class="pre">2**log2_size</span></code> consecutive lanes.</p></td>
+<td><p>Inclusive prefix sum across <code class="code docutils literal notranslate"><span class="pre">2**log2_size</span></code> consecutive lanes.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#quadrants.lang.simt.reductions.inclusive_mul_tiled" title="quadrants.lang.simt.reductions.inclusive_mul_tiled"><code class="xref py py-obj docutils literal notranslate"><span class="pre">inclusive_mul_tiled</span></code></a>(value, log2_size)</p></td>
-<td><p>Inclusive prefix product across <code class="docutils literal notranslate"><span class="pre">2**log2_size</span></code> consecutive lanes.</p></td>
+<td><p>Inclusive prefix product across <code class="code docutils literal notranslate"><span class="pre">2**log2_size</span></code> consecutive lanes.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#quadrants.lang.simt.reductions.inclusive_min_tiled" title="quadrants.lang.simt.reductions.inclusive_min_tiled"><code class="xref py py-obj docutils literal notranslate"><span class="pre">inclusive_min_tiled</span></code></a>(value, log2_size)</p></td>
-<td><p>Inclusive prefix min across <code class="docutils literal notranslate"><span class="pre">2**log2_size</span></code> consecutive lanes.  See <cite>inclusive_add_tiled</cite> for the size</p></td>
+<td><p>Inclusive prefix min across <code class="code docutils literal notranslate"><span class="pre">2**log2_size</span></code> consecutive lanes.  See <code class="code docutils literal notranslate"><span class="pre">inclusive_add_tiled</span></code> for the size</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#quadrants.lang.simt.reductions.inclusive_max_tiled" title="quadrants.lang.simt.reductions.inclusive_max_tiled"><code class="xref py py-obj docutils literal notranslate"><span class="pre">inclusive_max_tiled</span></code></a>(value, log2_size)</p></td>
-<td><p>Inclusive prefix max across <code class="docutils literal notranslate"><span class="pre">2**log2_size</span></code> consecutive lanes.  See <cite>inclusive_add_tiled</cite> for the size</p></td>
+<td><p>Inclusive prefix max across <code class="code docutils literal notranslate"><span class="pre">2**log2_size</span></code> consecutive lanes.  See <code class="code docutils literal notranslate"><span class="pre">inclusive_add_tiled</span></code> for the size</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#quadrants.lang.simt.reductions.inclusive_and_tiled" title="quadrants.lang.simt.reductions.inclusive_and_tiled"><code class="xref py py-obj docutils literal notranslate"><span class="pre">inclusive_and_tiled</span></code></a>(value, log2_size)</p></td>
-<td><p>Inclusive prefix bitwise-AND across <code class="docutils literal notranslate"><span class="pre">2**log2_size</span></code> consecutive lanes.  Integer dtypes only.  See</p></td>
+<td><p>Inclusive prefix bitwise-AND across <code class="code docutils literal notranslate"><span class="pre">2**log2_size</span></code> consecutive lanes.  Integer dtypes only.  See</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#quadrants.lang.simt.reductions.inclusive_or_tiled" title="quadrants.lang.simt.reductions.inclusive_or_tiled"><code class="xref py py-obj docutils literal notranslate"><span class="pre">inclusive_or_tiled</span></code></a>(value, log2_size)</p></td>
-<td><p>Inclusive prefix bitwise-OR across <code class="docutils literal notranslate"><span class="pre">2**log2_size</span></code> consecutive lanes.  Integer dtypes only.  See</p></td>
+<td><p>Inclusive prefix bitwise-OR across <code class="code docutils literal notranslate"><span class="pre">2**log2_size</span></code> consecutive lanes.  Integer dtypes only.  See</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#quadrants.lang.simt.reductions.inclusive_xor_tiled" title="quadrants.lang.simt.reductions.inclusive_xor_tiled"><code class="xref py py-obj docutils literal notranslate"><span class="pre">inclusive_xor_tiled</span></code></a>(value, log2_size)</p></td>
-<td><p>Inclusive prefix bitwise-XOR across <code class="docutils literal notranslate"><span class="pre">2**log2_size</span></code> consecutive lanes.  Integer dtypes only.  See</p></td>
+<td><p>Inclusive prefix bitwise-XOR across <code class="code docutils literal notranslate"><span class="pre">2**log2_size</span></code> consecutive lanes.  Integer dtypes only.  See</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#quadrants.lang.simt.reductions.exclusive_add_tiled" title="quadrants.lang.simt.reductions.exclusive_add_tiled"><code class="xref py py-obj docutils literal notranslate"><span class="pre">exclusive_add_tiled</span></code></a>(value, log2_size)</p></td>
-<td><p>Exclusive prefix sum across <code class="docutils literal notranslate"><span class="pre">2**log2_size</span></code> consecutive lanes.</p></td>
+<td><p>Exclusive prefix sum across <code class="code docutils literal notranslate"><span class="pre">2**log2_size</span></code> consecutive lanes.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#quadrants.lang.simt.reductions.exclusive_mul_tiled" title="quadrants.lang.simt.reductions.exclusive_mul_tiled"><code class="xref py py-obj docutils literal notranslate"><span class="pre">exclusive_mul_tiled</span></code></a>(value, log2_size)</p></td>
-<td><p>Exclusive prefix product across <code class="docutils literal notranslate"><span class="pre">2**log2_size</span></code> consecutive lanes.  Lane 0 of each group returns the</p></td>
+<td><p>Exclusive prefix product across <code class="code docutils literal notranslate"><span class="pre">2**log2_size</span></code> consecutive lanes.  Lane 0 of each group returns the</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#quadrants.lang.simt.reductions.exclusive_min_tiled" title="quadrants.lang.simt.reductions.exclusive_min_tiled"><code class="xref py py-obj docutils literal notranslate"><span class="pre">exclusive_min_tiled</span></code></a>(value, log2_size)</p></td>
-<td><p>Exclusive prefix min across <code class="docutils literal notranslate"><span class="pre">2**log2_size</span></code> consecutive lanes.</p></td>
+<td><p>Exclusive prefix min across <code class="code docutils literal notranslate"><span class="pre">2**log2_size</span></code> consecutive lanes.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#quadrants.lang.simt.reductions.exclusive_max_tiled" title="quadrants.lang.simt.reductions.exclusive_max_tiled"><code class="xref py py-obj docutils literal notranslate"><span class="pre">exclusive_max_tiled</span></code></a>(value, log2_size)</p></td>
-<td><p>Exclusive prefix max across <code class="docutils literal notranslate"><span class="pre">2**log2_size</span></code> consecutive lanes.</p></td>
+<td><p>Exclusive prefix max across <code class="code docutils literal notranslate"><span class="pre">2**log2_size</span></code> consecutive lanes.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#quadrants.lang.simt.reductions.exclusive_and_tiled" title="quadrants.lang.simt.reductions.exclusive_and_tiled"><code class="xref py py-obj docutils literal notranslate"><span class="pre">exclusive_and_tiled</span></code></a>(value, log2_size)</p></td>
-<td><p>Exclusive prefix bitwise-AND.  Integer dtypes only.  Lane 0 of each group returns all-bits-set in <code class="docutils literal notranslate"><span class="pre">value</span></code>'s</p></td>
+<td><p>Exclusive prefix bitwise-AND.  Integer dtypes only.  Lane 0 of each group returns all-bits-set in <code class="code docutils literal notranslate"><span class="pre">value</span></code>'s</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#quadrants.lang.simt.reductions.exclusive_or_tiled" title="quadrants.lang.simt.reductions.exclusive_or_tiled"><code class="xref py py-obj docutils literal notranslate"><span class="pre">exclusive_or_tiled</span></code></a>(value, log2_size)</p></td>
-<td><p>Exclusive prefix bitwise-OR.  Integer dtypes only.  Lane 0 of each group returns zero in <code class="docutils literal notranslate"><span class="pre">value</span></code>'s dtype.</p></td>
+<td><p>Exclusive prefix bitwise-OR.  Integer dtypes only.  Lane 0 of each group returns zero in <code class="code docutils literal notranslate"><span class="pre">value</span></code>'s dtype.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#quadrants.lang.simt.reductions.exclusive_xor_tiled" title="quadrants.lang.simt.reductions.exclusive_xor_tiled"><code class="xref py py-obj docutils literal notranslate"><span class="pre">exclusive_xor_tiled</span></code></a>(value, log2_size)</p></td>
-<td><p>Exclusive prefix bitwise-XOR.  Integer dtypes only.  Lane 0 of each group returns zero in <code class="docutils literal notranslate"><span class="pre">value</span></code>'s dtype.</p></td>
+<td><p>Exclusive prefix bitwise-XOR.  Integer dtypes only.  Lane 0 of each group returns zero in <code class="code docutils literal notranslate"><span class="pre">value</span></code>'s dtype.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#quadrants.lang.simt.reductions.reduce_add" title="quadrants.lang.simt.reductions.reduce_add"><code class="xref py py-obj docutils literal notranslate"><span class="pre">reduce_add</span></code></a>(value)</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">reduce_add_tiled</span></code> over the entire subgroup -- lane 0 ends up with the sum across all <code class="docutils literal notranslate"><span class="pre">group_size()</span></code></p></td>
+<td><p><code class="code docutils literal notranslate"><span class="pre">reduce_add_tiled</span></code> over the entire subgroup -- lane 0 ends up with the sum across all <code class="code docutils literal notranslate"><span class="pre">group_size()</span></code></p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#quadrants.lang.simt.reductions.reduce_all_add" title="quadrants.lang.simt.reductions.reduce_all_add"><code class="xref py py-obj docutils literal notranslate"><span class="pre">reduce_all_add</span></code></a>(value)</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">reduce_all_add_tiled</span></code> over the entire subgroup -- every lane ends up with the sum across all lanes.</p></td>
+<td><p><code class="code docutils literal notranslate"><span class="pre">reduce_all_add_tiled</span></code> over the entire subgroup -- every lane ends up with the sum across all lanes.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#quadrants.lang.simt.reductions.reduce_min" title="quadrants.lang.simt.reductions.reduce_min"><code class="xref py py-obj docutils literal notranslate"><span class="pre">reduce_min</span></code></a>(value)</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">reduce_min_tiled</span></code> over the entire subgroup -- lane 0 ends up with the min across all lanes.</p></td>
+<td><p><code class="code docutils literal notranslate"><span class="pre">reduce_min_tiled</span></code> over the entire subgroup -- lane 0 ends up with the min across all lanes.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#quadrants.lang.simt.reductions.reduce_max" title="quadrants.lang.simt.reductions.reduce_max"><code class="xref py py-obj docutils literal notranslate"><span class="pre">reduce_max</span></code></a>(value)</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">reduce_max_tiled</span></code> over the entire subgroup -- lane 0 ends up with the max across all lanes.</p></td>
+<td><p><code class="code docutils literal notranslate"><span class="pre">reduce_max_tiled</span></code> over the entire subgroup -- lane 0 ends up with the max across all lanes.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#quadrants.lang.simt.reductions.reduce_all_min" title="quadrants.lang.simt.reductions.reduce_all_min"><code class="xref py py-obj docutils literal notranslate"><span class="pre">reduce_all_min</span></code></a>(value)</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">reduce_all_min_tiled</span></code> over the entire subgroup -- every lane ends up with the min across all lanes.</p></td>
+<td><p><code class="code docutils literal notranslate"><span class="pre">reduce_all_min_tiled</span></code> over the entire subgroup -- every lane ends up with the min across all lanes.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#quadrants.lang.simt.reductions.reduce_all_max" title="quadrants.lang.simt.reductions.reduce_all_max"><code class="xref py py-obj docutils literal notranslate"><span class="pre">reduce_all_max</span></code></a>(value)</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">reduce_all_max_tiled</span></code> over the entire subgroup -- every lane ends up with the max across all lanes.</p></td>
+<td><p><code class="code docutils literal notranslate"><span class="pre">reduce_all_max_tiled</span></code> over the entire subgroup -- every lane ends up with the max across all lanes.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#quadrants.lang.simt.reductions.inclusive_add" title="quadrants.lang.simt.reductions.inclusive_add"><code class="xref py py-obj docutils literal notranslate"><span class="pre">inclusive_add</span></code></a>(value)</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">inclusive_add_tiled</span></code> over the entire subgroup.</p></td>
+<td><p><code class="code docutils literal notranslate"><span class="pre">inclusive_add_tiled</span></code> over the entire subgroup.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#quadrants.lang.simt.reductions.inclusive_mul" title="quadrants.lang.simt.reductions.inclusive_mul"><code class="xref py py-obj docutils literal notranslate"><span class="pre">inclusive_mul</span></code></a>(value)</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">inclusive_mul_tiled</span></code> over the entire subgroup.</p></td>
+<td><p><code class="code docutils literal notranslate"><span class="pre">inclusive_mul_tiled</span></code> over the entire subgroup.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#quadrants.lang.simt.reductions.inclusive_min" title="quadrants.lang.simt.reductions.inclusive_min"><code class="xref py py-obj docutils literal notranslate"><span class="pre">inclusive_min</span></code></a>(value)</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">inclusive_min_tiled</span></code> over the entire subgroup.</p></td>
+<td><p><code class="code docutils literal notranslate"><span class="pre">inclusive_min_tiled</span></code> over the entire subgroup.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#quadrants.lang.simt.reductions.inclusive_max" title="quadrants.lang.simt.reductions.inclusive_max"><code class="xref py py-obj docutils literal notranslate"><span class="pre">inclusive_max</span></code></a>(value)</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">inclusive_max_tiled</span></code> over the entire subgroup.</p></td>
+<td><p><code class="code docutils literal notranslate"><span class="pre">inclusive_max_tiled</span></code> over the entire subgroup.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#quadrants.lang.simt.reductions.inclusive_and" title="quadrants.lang.simt.reductions.inclusive_and"><code class="xref py py-obj docutils literal notranslate"><span class="pre">inclusive_and</span></code></a>(value)</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">inclusive_and_tiled</span></code> over the entire subgroup.  Integer dtypes only.</p></td>
+<td><p><code class="code docutils literal notranslate"><span class="pre">inclusive_and_tiled</span></code> over the entire subgroup.  Integer dtypes only.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#quadrants.lang.simt.reductions.inclusive_or" title="quadrants.lang.simt.reductions.inclusive_or"><code class="xref py py-obj docutils literal notranslate"><span class="pre">inclusive_or</span></code></a>(value)</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">inclusive_or_tiled</span></code> over the entire subgroup.  Integer dtypes only.</p></td>
+<td><p><code class="code docutils literal notranslate"><span class="pre">inclusive_or_tiled</span></code> over the entire subgroup.  Integer dtypes only.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#quadrants.lang.simt.reductions.inclusive_xor" title="quadrants.lang.simt.reductions.inclusive_xor"><code class="xref py py-obj docutils literal notranslate"><span class="pre">inclusive_xor</span></code></a>(value)</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">inclusive_xor_tiled</span></code> over the entire subgroup.  Integer dtypes only.</p></td>
+<td><p><code class="code docutils literal notranslate"><span class="pre">inclusive_xor_tiled</span></code> over the entire subgroup.  Integer dtypes only.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#quadrants.lang.simt.reductions.exclusive_add" title="quadrants.lang.simt.reductions.exclusive_add"><code class="xref py py-obj docutils literal notranslate"><span class="pre">exclusive_add</span></code></a>(value)</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">exclusive_add_tiled</span></code> over the entire subgroup.</p></td>
+<td><p><code class="code docutils literal notranslate"><span class="pre">exclusive_add_tiled</span></code> over the entire subgroup.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#quadrants.lang.simt.reductions.exclusive_mul" title="quadrants.lang.simt.reductions.exclusive_mul"><code class="xref py py-obj docutils literal notranslate"><span class="pre">exclusive_mul</span></code></a>(value)</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">exclusive_mul_tiled</span></code> over the entire subgroup.</p></td>
+<td><p><code class="code docutils literal notranslate"><span class="pre">exclusive_mul_tiled</span></code> over the entire subgroup.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#quadrants.lang.simt.reductions.exclusive_min" title="quadrants.lang.simt.reductions.exclusive_min"><code class="xref py py-obj docutils literal notranslate"><span class="pre">exclusive_min</span></code></a>(value)</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">exclusive_min_tiled</span></code> over the entire subgroup.</p></td>
+<td><p><code class="code docutils literal notranslate"><span class="pre">exclusive_min_tiled</span></code> over the entire subgroup.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#quadrants.lang.simt.reductions.exclusive_max" title="quadrants.lang.simt.reductions.exclusive_max"><code class="xref py py-obj docutils literal notranslate"><span class="pre">exclusive_max</span></code></a>(value)</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">exclusive_max_tiled</span></code> over the entire subgroup.</p></td>
+<td><p><code class="code docutils literal notranslate"><span class="pre">exclusive_max_tiled</span></code> over the entire subgroup.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#quadrants.lang.simt.reductions.exclusive_and" title="quadrants.lang.simt.reductions.exclusive_and"><code class="xref py py-obj docutils literal notranslate"><span class="pre">exclusive_and</span></code></a>(value)</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">exclusive_and_tiled</span></code> over the entire subgroup.  Integer dtypes only.</p></td>
+<td><p><code class="code docutils literal notranslate"><span class="pre">exclusive_and_tiled</span></code> over the entire subgroup.  Integer dtypes only.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#quadrants.lang.simt.reductions.exclusive_or" title="quadrants.lang.simt.reductions.exclusive_or"><code class="xref py py-obj docutils literal notranslate"><span class="pre">exclusive_or</span></code></a>(value)</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">exclusive_or_tiled</span></code> over the entire subgroup.  Integer dtypes only.</p></td>
+<td><p><code class="code docutils literal notranslate"><span class="pre">exclusive_or_tiled</span></code> over the entire subgroup.  Integer dtypes only.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#quadrants.lang.simt.reductions.exclusive_xor" title="quadrants.lang.simt.reductions.exclusive_xor"><code class="xref py py-obj docutils literal notranslate"><span class="pre">exclusive_xor</span></code></a>(value)</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">exclusive_xor_tiled</span></code> over the entire subgroup.  Integer dtypes only.</p></td>
+<td><p><code class="code docutils literal notranslate"><span class="pre">exclusive_xor_tiled</span></code> over the entire subgroup.  Integer dtypes only.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#quadrants.lang.simt.reductions.segmented_reduce_add" title="quadrants.lang.simt.reductions.segmented_reduce_add"><code class="xref py py-obj docutils literal notranslate"><span class="pre">segmented_reduce_add</span></code></a>(value, head_flag)</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">segmented_reduce_add_tiled</span></code> over the entire subgroup.</p></td>
+<td><p><code class="code docutils literal notranslate"><span class="pre">segmented_reduce_add_tiled</span></code> over the entire subgroup.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#quadrants.lang.simt.reductions.segmented_reduce_min" title="quadrants.lang.simt.reductions.segmented_reduce_min"><code class="xref py py-obj docutils literal notranslate"><span class="pre">segmented_reduce_min</span></code></a>(value, head_flag)</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">segmented_reduce_min_tiled</span></code> over the entire subgroup.</p></td>
+<td><p><code class="code docutils literal notranslate"><span class="pre">segmented_reduce_min_tiled</span></code> over the entire subgroup.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#quadrants.lang.simt.reductions.segmented_reduce_max" title="quadrants.lang.simt.reductions.segmented_reduce_max"><code class="xref py py-obj docutils literal notranslate"><span class="pre">segmented_reduce_max</span></code></a>(value, head_flag)</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">segmented_reduce_max_tiled</span></code> over the entire subgroup.</p></td>
+<td><p><code class="code docutils literal notranslate"><span class="pre">segmented_reduce_max_tiled</span></code> over the entire subgroup.</p></td>
 </tr>
 </tbody>
 </table>
@@ -530,342 +530,342 @@ exclusive scans actually invoke a helper defined for another family (<code class
 <dl class="py function">
 <dt class="sig sig-object py" id="quadrants.lang.simt.reductions.reduce_add_tiled">
 <span class="sig-prename descclassname"><span class="pre">quadrants.lang.simt.reductions.</span></span><span class="sig-name descname"><span class="pre">reduce_add_tiled</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">value</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">log2_size</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="../../../types/annotations/index.html#quadrants.types.annotations.template" title="quadrants.types.annotations.template"><span class="pre">template</span></a><span class="p"><span class="pre">(</span></span><span class="p"><span class="pre">)</span></span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../../_modules/quadrants/lang/simt/reductions.html#reduce_add_tiled"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.simt.reductions.reduce_add_tiled" title="Link to this definition">#</a></dt>
-<dd><p>Sum <code class="docutils literal notranslate"><span class="pre">value</span></code> across <code class="docutils literal notranslate"><span class="pre">2**log2_size</span></code> consecutive lanes via a <code class="docutils literal notranslate"><span class="pre">shuffle_down</span></code> tree.</p>
-<p>The result is valid in lane 0 of each <code class="docutils literal notranslate"><span class="pre">2**log2_size</span></code> group; other lanes hold partial sums.
-Caller must ensure <code class="docutils literal notranslate"><span class="pre">2**log2_size</span></code> does not exceed the active subgroup size on the target
+<dd><p>Sum <code class="code docutils literal notranslate"><span class="pre">value</span></code> across <code class="code docutils literal notranslate"><span class="pre">2**log2_size</span></code> consecutive lanes via a <code class="code docutils literal notranslate"><span class="pre">shuffle_down</span></code> tree.</p>
+<p>The result is valid in lane 0 of each <code class="code docutils literal notranslate"><span class="pre">2**log2_size</span></code> group; other lanes hold partial sums.
+Caller must ensure <code class="code docutils literal notranslate"><span class="pre">2**log2_size</span></code> does not exceed the active subgroup size on the target
 (32 on CUDA / Metal, 64 on AMDGPU – wave64 is forced on every AMDGPU target).</p>
-<p><code class="docutils literal notranslate"><span class="pre">log2_size</span></code> is a compile-time template; the body is fully unrolled into <code class="docutils literal notranslate"><span class="pre">log2_size</span></code>
+<p><code class="code docutils literal notranslate"><span class="pre">log2_size</span></code> is a compile-time template; the body is fully unrolled into <code class="code docutils literal notranslate"><span class="pre">log2_size</span></code>
 shuffle+add operations in the calling kernel’s IR.</p>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="quadrants.lang.simt.reductions.reduce_all_add_tiled">
 <span class="sig-prename descclassname"><span class="pre">quadrants.lang.simt.reductions.</span></span><span class="sig-name descname"><span class="pre">reduce_all_add_tiled</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">value</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">log2_size</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="../../../types/annotations/index.html#quadrants.types.annotations.template" title="quadrants.types.annotations.template"><span class="pre">template</span></a><span class="p"><span class="pre">(</span></span><span class="p"><span class="pre">)</span></span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../../_modules/quadrants/lang/simt/reductions.html#reduce_all_add_tiled"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.simt.reductions.reduce_all_add_tiled" title="Link to this definition">#</a></dt>
-<dd><p>Sum <code class="docutils literal notranslate"><span class="pre">value</span></code> across <code class="docutils literal notranslate"><span class="pre">2**log2_size</span></code> consecutive lanes via a butterfly XOR.</p>
-<p>The result is broadcast to all <code class="docutils literal notranslate"><span class="pre">2**log2_size</span></code> lanes.  Caller must ensure <code class="docutils literal notranslate"><span class="pre">2**log2_size</span></code>
+<dd><p>Sum <code class="code docutils literal notranslate"><span class="pre">value</span></code> across <code class="code docutils literal notranslate"><span class="pre">2**log2_size</span></code> consecutive lanes via a butterfly XOR.</p>
+<p>The result is broadcast to all <code class="code docutils literal notranslate"><span class="pre">2**log2_size</span></code> lanes.  Caller must ensure <code class="code docutils literal notranslate"><span class="pre">2**log2_size</span></code>
 does not exceed the active subgroup size on the target.</p>
-<p><code class="docutils literal notranslate"><span class="pre">log2_size</span></code> is a compile-time template; the body is fully unrolled into <code class="docutils literal notranslate"><span class="pre">log2_size</span></code>
+<p><code class="code docutils literal notranslate"><span class="pre">log2_size</span></code> is a compile-time template; the body is fully unrolled into <code class="code docutils literal notranslate"><span class="pre">log2_size</span></code>
 shuffle+add operations in the calling kernel’s IR.</p>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="quadrants.lang.simt.reductions.reduce_min_tiled">
 <span class="sig-prename descclassname"><span class="pre">quadrants.lang.simt.reductions.</span></span><span class="sig-name descname"><span class="pre">reduce_min_tiled</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">value</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">log2_size</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="../../../types/annotations/index.html#quadrants.types.annotations.template" title="quadrants.types.annotations.template"><span class="pre">template</span></a><span class="p"><span class="pre">(</span></span><span class="p"><span class="pre">)</span></span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../../_modules/quadrants/lang/simt/reductions.html#reduce_min_tiled"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.simt.reductions.reduce_min_tiled" title="Link to this definition">#</a></dt>
-<dd><p>Min of <code class="docutils literal notranslate"><span class="pre">value</span></code> across <code class="docutils literal notranslate"><span class="pre">2**log2_size</span></code> consecutive lanes via a <code class="docutils literal notranslate"><span class="pre">shuffle_down</span></code> tree.</p>
-<p>The result is valid in lane 0 of each <code class="docutils literal notranslate"><span class="pre">2**log2_size</span></code> group; other lanes hold partial mins.  Caller must ensure
-<code class="docutils literal notranslate"><span class="pre">2**log2_size</span></code> does not exceed the active subgroup size on the target (32 on CUDA / Metal / RDNA, 64 on CDNA).</p>
-<p><code class="docutils literal notranslate"><span class="pre">log2_size</span></code> is a compile-time template; the body is fully unrolled into <code class="docutils literal notranslate"><span class="pre">log2_size</span></code> shuffle+min operations in
+<dd><p>Min of <code class="code docutils literal notranslate"><span class="pre">value</span></code> across <code class="code docutils literal notranslate"><span class="pre">2**log2_size</span></code> consecutive lanes via a <code class="code docutils literal notranslate"><span class="pre">shuffle_down</span></code> tree.</p>
+<p>The result is valid in lane 0 of each <code class="code docutils literal notranslate"><span class="pre">2**log2_size</span></code> group; other lanes hold partial mins.  Caller must ensure
+<code class="code docutils literal notranslate"><span class="pre">2**log2_size</span></code> does not exceed the active subgroup size on the target (32 on CUDA / Metal / RDNA, 64 on CDNA).</p>
+<p><code class="code docutils literal notranslate"><span class="pre">log2_size</span></code> is a compile-time template; the body is fully unrolled into <code class="code docutils literal notranslate"><span class="pre">log2_size</span></code> shuffle+min operations in
 the calling kernel’s IR.</p>
-<p>Float NaN handling is implementation-defined: <code class="docutils literal notranslate"><span class="pre">qd.min</span></code> lowers to a backend-specific intrinsic (<code class="docutils literal notranslate"><span class="pre">fminnm</span></code> on PTX,
-<code class="docutils literal notranslate"><span class="pre">llvm.minnum</span></code> on AMDGPU, <code class="docutils literal notranslate"><span class="pre">OpFMin</span></code> on SPIR-V) and these differ on whether NaN propagates or is suppressed.
+<p>Float NaN handling is implementation-defined: <code class="code docutils literal notranslate"><span class="pre">qd.min</span></code> lowers to a backend-specific intrinsic (<code class="code docutils literal notranslate"><span class="pre">fminnm</span></code> on PTX,
+<code class="code docutils literal notranslate"><span class="pre">llvm.minnum</span></code> on AMDGPU, <code class="code docutils literal notranslate"><span class="pre">OpFMin</span></code> on SPIR-V) and these differ on whether NaN propagates or is suppressed.
 Avoid NaN inputs if you need a portable result.</p>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="quadrants.lang.simt.reductions.reduce_max_tiled">
 <span class="sig-prename descclassname"><span class="pre">quadrants.lang.simt.reductions.</span></span><span class="sig-name descname"><span class="pre">reduce_max_tiled</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">value</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">log2_size</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="../../../types/annotations/index.html#quadrants.types.annotations.template" title="quadrants.types.annotations.template"><span class="pre">template</span></a><span class="p"><span class="pre">(</span></span><span class="p"><span class="pre">)</span></span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../../_modules/quadrants/lang/simt/reductions.html#reduce_max_tiled"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.simt.reductions.reduce_max_tiled" title="Link to this definition">#</a></dt>
-<dd><p>Max of <code class="docutils literal notranslate"><span class="pre">value</span></code> across <code class="docutils literal notranslate"><span class="pre">2**log2_size</span></code> consecutive lanes via a <code class="docutils literal notranslate"><span class="pre">shuffle_down</span></code> tree.</p>
-<p>See <cite>reduce_min_tiled</cite> for the size contract, the unrolling shape, and the NaN caveat (with <code class="docutils literal notranslate"><span class="pre">qd.max</span></code> in place of
-<code class="docutils literal notranslate"><span class="pre">qd.min</span></code>).  The result is valid in lane 0 of each group; other lanes hold partial maxes.</p>
+<dd><p>Max of <code class="code docutils literal notranslate"><span class="pre">value</span></code> across <code class="code docutils literal notranslate"><span class="pre">2**log2_size</span></code> consecutive lanes via a <code class="code docutils literal notranslate"><span class="pre">shuffle_down</span></code> tree.</p>
+<p>See <code class="code docutils literal notranslate"><span class="pre">reduce_min_tiled</span></code> for the size contract, the unrolling shape, and the NaN caveat (with <code class="code docutils literal notranslate"><span class="pre">qd.max</span></code> in place of
+<code class="code docutils literal notranslate"><span class="pre">qd.min</span></code>).  The result is valid in lane 0 of each group; other lanes hold partial maxes.</p>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="quadrants.lang.simt.reductions.reduce_all_min_tiled">
 <span class="sig-prename descclassname"><span class="pre">quadrants.lang.simt.reductions.</span></span><span class="sig-name descname"><span class="pre">reduce_all_min_tiled</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">value</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">log2_size</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="../../../types/annotations/index.html#quadrants.types.annotations.template" title="quadrants.types.annotations.template"><span class="pre">template</span></a><span class="p"><span class="pre">(</span></span><span class="p"><span class="pre">)</span></span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../../_modules/quadrants/lang/simt/reductions.html#reduce_all_min_tiled"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.simt.reductions.reduce_all_min_tiled" title="Link to this definition">#</a></dt>
-<dd><p>Min of <code class="docutils literal notranslate"><span class="pre">value</span></code> across <code class="docutils literal notranslate"><span class="pre">2**log2_size</span></code> consecutive lanes via a butterfly XOR.</p>
-<p>The result is broadcast to all <code class="docutils literal notranslate"><span class="pre">2**log2_size</span></code> lanes.  Same size contract, unrolling shape, and NaN caveat as
-<cite>reduce_min_tiled</cite>.  Use this when every lane needs the reduction (e.g. to subtract the min, or to branch on it
-uniformly): same shuffle count as <cite>reduce_min_tiled</cite>, no extra broadcast needed.</p>
+<dd><p>Min of <code class="code docutils literal notranslate"><span class="pre">value</span></code> across <code class="code docutils literal notranslate"><span class="pre">2**log2_size</span></code> consecutive lanes via a butterfly XOR.</p>
+<p>The result is broadcast to all <code class="code docutils literal notranslate"><span class="pre">2**log2_size</span></code> lanes.  Same size contract, unrolling shape, and NaN caveat as
+<code class="code docutils literal notranslate"><span class="pre">reduce_min_tiled</span></code>.  Use this when every lane needs the reduction (e.g. to subtract the min, or to branch on it
+uniformly): same shuffle count as <code class="code docutils literal notranslate"><span class="pre">reduce_min_tiled</span></code>, no extra broadcast needed.</p>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="quadrants.lang.simt.reductions.reduce_all_max_tiled">
 <span class="sig-prename descclassname"><span class="pre">quadrants.lang.simt.reductions.</span></span><span class="sig-name descname"><span class="pre">reduce_all_max_tiled</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">value</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">log2_size</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="../../../types/annotations/index.html#quadrants.types.annotations.template" title="quadrants.types.annotations.template"><span class="pre">template</span></a><span class="p"><span class="pre">(</span></span><span class="p"><span class="pre">)</span></span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../../_modules/quadrants/lang/simt/reductions.html#reduce_all_max_tiled"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.simt.reductions.reduce_all_max_tiled" title="Link to this definition">#</a></dt>
-<dd><p>Max of <code class="docutils literal notranslate"><span class="pre">value</span></code> across <code class="docutils literal notranslate"><span class="pre">2**log2_size</span></code> consecutive lanes via a butterfly XOR.</p>
-<p>The result is broadcast to all <code class="docutils literal notranslate"><span class="pre">2**log2_size</span></code> lanes.  See <cite>reduce_all_min_tiled</cite> (with <code class="docutils literal notranslate"><span class="pre">qd.max</span></code>
-in place of <code class="docutils literal notranslate"><span class="pre">qd.min</span></code>).</p>
+<dd><p>Max of <code class="code docutils literal notranslate"><span class="pre">value</span></code> across <code class="code docutils literal notranslate"><span class="pre">2**log2_size</span></code> consecutive lanes via a butterfly XOR.</p>
+<p>The result is broadcast to all <code class="code docutils literal notranslate"><span class="pre">2**log2_size</span></code> lanes.  See <code class="code docutils literal notranslate"><span class="pre">reduce_all_min_tiled</span></code> (with <code class="code docutils literal notranslate"><span class="pre">qd.max</span></code>
+in place of <code class="code docutils literal notranslate"><span class="pre">qd.min</span></code>).</p>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="quadrants.lang.simt.reductions.segmented_reduce_add_tiled">
 <span class="sig-prename descclassname"><span class="pre">quadrants.lang.simt.reductions.</span></span><span class="sig-name descname"><span class="pre">segmented_reduce_add_tiled</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">value</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">head_flag</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">log2_size</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="../../../types/annotations/index.html#quadrants.types.annotations.template" title="quadrants.types.annotations.template"><span class="pre">template</span></a><span class="p"><span class="pre">(</span></span><span class="p"><span class="pre">)</span></span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../../_modules/quadrants/lang/simt/reductions.html#segmented_reduce_add_tiled"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.simt.reductions.segmented_reduce_add_tiled" title="Link to this definition">#</a></dt>
-<dd><p>Per-lane inclusive sum that resets at every non-zero <code class="docutils literal notranslate"><span class="pre">head_flag</span></code>, scoped to <code class="docutils literal notranslate"><span class="pre">2**log2_size</span></code> lanes.</p>
-<p>Lane <code class="docutils literal notranslate"><span class="pre">i</span></code> returns <code class="docutils literal notranslate"><span class="pre">sum(value[head_below..i+1])</span></code>, where <code class="docutils literal notranslate"><span class="pre">head_below</span></code> is the largest lane index <code class="docutils literal notranslate"><span class="pre">&lt;=</span> <span class="pre">i</span></code> (within
-the lane’s <code class="docutils literal notranslate"><span class="pre">2**log2_size</span></code> group) whose <code class="docutils literal notranslate"><span class="pre">head_flag</span></code> is non-zero.  If no such lane exists inside the group, the
-group’s first lane is treated as an implicit head, so the result is the inclusive sum from <code class="docutils literal notranslate"><span class="pre">group_base</span></code> to <code class="docutils literal notranslate"><span class="pre">i</span></code>.</p>
+<dd><p>Per-lane inclusive sum that resets at every non-zero <code class="code docutils literal notranslate"><span class="pre">head_flag</span></code>, scoped to <code class="code docutils literal notranslate"><span class="pre">2**log2_size</span></code> lanes.</p>
+<p>Lane <code class="code docutils literal notranslate"><span class="pre">i</span></code> returns <code class="code docutils literal notranslate"><span class="pre">sum(value[head_below..i+1])</span></code>, where <code class="code docutils literal notranslate"><span class="pre">head_below</span></code> is the largest lane index <code class="code docutils literal notranslate"><span class="pre">&lt;=</span> <span class="pre">i</span></code> (within
+the lane’s <code class="code docutils literal notranslate"><span class="pre">2**log2_size</span></code> group) whose <code class="code docutils literal notranslate"><span class="pre">head_flag</span></code> is non-zero.  If no such lane exists inside the group, the
+group’s first lane is treated as an implicit head, so the result is the inclusive sum from <code class="code docutils literal notranslate"><span class="pre">group_base</span></code> to <code class="code docutils literal notranslate"><span class="pre">i</span></code>.</p>
 <p>Caller contract:</p>
 <ul class="simple">
-<li><p><code class="docutils literal notranslate"><span class="pre">2**log2_size</span></code> must not exceed the active subgroup size: up to 32 on CUDA / Metal / Vulkan-wave32, up to 64 on
-AMDGPU (wave64).  <code class="docutils literal notranslate"><span class="pre">log2_size</span></code> is a <code class="docutils literal notranslate"><span class="pre">qd.template()</span></code> compile-time constant; the body is fully unrolled into
-<code class="docutils literal notranslate"><span class="pre">log2_size</span></code> <code class="docutils literal notranslate"><span class="pre">shuffle_up</span> <span class="pre">+</span> <span class="pre">add</span></code> pairs.  <code class="docutils literal notranslate"><span class="pre">_segment_head_distance_tiled</span></code> selects between a u32-bitmask path
-(<code class="docutils literal notranslate"><span class="pre">log2_size</span> <span class="pre">&lt;=</span> <span class="pre">5</span></code>, identical IR to the historical wave32-only impl) and a u64-bitmask path
-(<code class="docutils literal notranslate"><span class="pre">log2_size</span> <span class="pre">==</span> <span class="pre">6</span></code>, AMDGPU-only) at compile time, so CUDA / SPIR-V callers see zero overhead from the wave64
+<li><p><code class="code docutils literal notranslate"><span class="pre">2**log2_size</span></code> must not exceed the active subgroup size: up to 32 on CUDA / Metal / Vulkan-wave32, up to 64 on
+AMDGPU (wave64).  <code class="code docutils literal notranslate"><span class="pre">log2_size</span></code> is a <code class="code docutils literal notranslate"><span class="pre">qd.template()</span></code> compile-time constant; the body is fully unrolled into
+<code class="code docutils literal notranslate"><span class="pre">log2_size</span></code> <code class="code docutils literal notranslate"><span class="pre">shuffle_up</span> <span class="pre">+</span> <span class="pre">add</span></code> pairs.  <code class="code docutils literal notranslate"><span class="pre">_segment_head_distance_tiled</span></code> selects between a u32-bitmask path
+(<code class="code docutils literal notranslate"><span class="pre">log2_size</span> <span class="pre">&lt;=</span> <span class="pre">5</span></code>, identical IR to the historical wave32-only impl) and a u64-bitmask path
+(<code class="code docutils literal notranslate"><span class="pre">log2_size</span> <span class="pre">==</span> <span class="pre">6</span></code>, AMDGPU-only) at compile time, so CUDA / SPIR-V callers see zero overhead from the wave64
 support.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">head_flag</span></code> is any integer scalar; the lowering tests <code class="docutils literal notranslate"><span class="pre">head_flag</span> <span class="pre">!=</span> <span class="pre">0</span></code>, so non-binary truthy values work.</p></li>
-<li><p>Same uniform-CF + all-lanes-active contract as the rest of <code class="docutils literal notranslate"><span class="pre">qd.simt.subgroup</span></code>.</p></li>
+<li><p><code class="code docutils literal notranslate"><span class="pre">head_flag</span></code> is any integer scalar; the lowering tests <code class="code docutils literal notranslate"><span class="pre">head_flag</span> <span class="pre">!=</span> <span class="pre">0</span></code>, so non-binary truthy values work.</p></li>
+<li><p>Same uniform-CF + all-lanes-active contract as the rest of <code class="code docutils literal notranslate"><span class="pre">qd.simt.subgroup</span></code>.</p></li>
 </ul>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="quadrants.lang.simt.reductions.segmented_reduce_min_tiled">
 <span class="sig-prename descclassname"><span class="pre">quadrants.lang.simt.reductions.</span></span><span class="sig-name descname"><span class="pre">segmented_reduce_min_tiled</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">value</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">head_flag</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">log2_size</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="../../../types/annotations/index.html#quadrants.types.annotations.template" title="quadrants.types.annotations.template"><span class="pre">template</span></a><span class="p"><span class="pre">(</span></span><span class="p"><span class="pre">)</span></span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../../_modules/quadrants/lang/simt/reductions.html#segmented_reduce_min_tiled"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.simt.reductions.segmented_reduce_min_tiled" title="Link to this definition">#</a></dt>
-<dd><p>Per-lane inclusive min that resets at every non-zero <code class="docutils literal notranslate"><span class="pre">head_flag</span></code>, scoped to <code class="docutils literal notranslate"><span class="pre">2**log2_size</span></code> lanes.</p>
-<p>Lane <code class="docutils literal notranslate"><span class="pre">i</span></code> returns <code class="docutils literal notranslate"><span class="pre">min(value[head_below..i+1])</span></code>; see <cite>segmented_reduce_add_tiled</cite> for the head-flag semantics,
-the <code class="docutils literal notranslate"><span class="pre">2**log2_size</span> <span class="pre">&lt;=</span> <span class="pre">group_size()</span></code> cap, and the truthy-predicate / uniform-CF contract.</p>
-<p>Float NaN handling is implementation-defined: <code class="docutils literal notranslate"><span class="pre">qd.min</span></code> lowers to a backend-specific intrinsic (<code class="docutils literal notranslate"><span class="pre">fminnm</span></code> on
-PTX, <code class="docutils literal notranslate"><span class="pre">llvm.minnum</span></code> on AMDGPU, <code class="docutils literal notranslate"><span class="pre">OpFMin</span></code> on SPIR-V) and these differ on whether NaN propagates or is suppressed.
+<dd><p>Per-lane inclusive min that resets at every non-zero <code class="code docutils literal notranslate"><span class="pre">head_flag</span></code>, scoped to <code class="code docutils literal notranslate"><span class="pre">2**log2_size</span></code> lanes.</p>
+<p>Lane <code class="code docutils literal notranslate"><span class="pre">i</span></code> returns <code class="code docutils literal notranslate"><span class="pre">min(value[head_below..i+1])</span></code>; see <code class="code docutils literal notranslate"><span class="pre">segmented_reduce_add_tiled</span></code> for the head-flag semantics,
+the <code class="code docutils literal notranslate"><span class="pre">2**log2_size</span> <span class="pre">&lt;=</span> <span class="pre">group_size()</span></code> cap, and the truthy-predicate / uniform-CF contract.</p>
+<p>Float NaN handling is implementation-defined: <code class="code docutils literal notranslate"><span class="pre">qd.min</span></code> lowers to a backend-specific intrinsic (<code class="code docutils literal notranslate"><span class="pre">fminnm</span></code> on
+PTX, <code class="code docutils literal notranslate"><span class="pre">llvm.minnum</span></code> on AMDGPU, <code class="code docutils literal notranslate"><span class="pre">OpFMin</span></code> on SPIR-V) and these differ on whether NaN propagates or is suppressed.
 Avoid NaN inputs if you need a portable result.</p>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="quadrants.lang.simt.reductions.segmented_reduce_max_tiled">
 <span class="sig-prename descclassname"><span class="pre">quadrants.lang.simt.reductions.</span></span><span class="sig-name descname"><span class="pre">segmented_reduce_max_tiled</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">value</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">head_flag</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">log2_size</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="../../../types/annotations/index.html#quadrants.types.annotations.template" title="quadrants.types.annotations.template"><span class="pre">template</span></a><span class="p"><span class="pre">(</span></span><span class="p"><span class="pre">)</span></span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../../_modules/quadrants/lang/simt/reductions.html#segmented_reduce_max_tiled"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.simt.reductions.segmented_reduce_max_tiled" title="Link to this definition">#</a></dt>
-<dd><p>Per-lane inclusive max that resets at every non-zero <code class="docutils literal notranslate"><span class="pre">head_flag</span></code>, scoped to <code class="docutils literal notranslate"><span class="pre">2**log2_size</span></code> lanes.</p>
-<p>See <cite>segmented_reduce_min_tiled</cite> (with <code class="docutils literal notranslate"><span class="pre">qd.max</span></code> in place of <code class="docutils literal notranslate"><span class="pre">qd.min</span></code>).  Same head-flag semantics,
-<code class="docutils literal notranslate"><span class="pre">2**log2_size</span> <span class="pre">&lt;=</span> <span class="pre">group_size()</span></code> cap, truthy-predicate / uniform-CF contract, and NaN caveat.</p>
+<dd><p>Per-lane inclusive max that resets at every non-zero <code class="code docutils literal notranslate"><span class="pre">head_flag</span></code>, scoped to <code class="code docutils literal notranslate"><span class="pre">2**log2_size</span></code> lanes.</p>
+<p>See <code class="code docutils literal notranslate"><span class="pre">segmented_reduce_min_tiled</span></code> (with <code class="code docutils literal notranslate"><span class="pre">qd.max</span></code> in place of <code class="code docutils literal notranslate"><span class="pre">qd.min</span></code>).  Same head-flag semantics,
+<code class="code docutils literal notranslate"><span class="pre">2**log2_size</span> <span class="pre">&lt;=</span> <span class="pre">group_size()</span></code> cap, truthy-predicate / uniform-CF contract, and NaN caveat.</p>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="quadrants.lang.simt.reductions.inclusive_add_tiled">
 <span class="sig-prename descclassname"><span class="pre">quadrants.lang.simt.reductions.</span></span><span class="sig-name descname"><span class="pre">inclusive_add_tiled</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">value</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">log2_size</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="../../../types/annotations/index.html#quadrants.types.annotations.template" title="quadrants.types.annotations.template"><span class="pre">template</span></a><span class="p"><span class="pre">(</span></span><span class="p"><span class="pre">)</span></span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../../_modules/quadrants/lang/simt/reductions.html#inclusive_add_tiled"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.simt.reductions.inclusive_add_tiled" title="Link to this definition">#</a></dt>
-<dd><p>Inclusive prefix sum across <code class="docutils literal notranslate"><span class="pre">2**log2_size</span></code> consecutive lanes.</p>
-<p>Lane <code class="docutils literal notranslate"><span class="pre">i</span></code> within each group of <code class="docutils literal notranslate"><span class="pre">2**log2_size</span></code> lanes returns <code class="docutils literal notranslate"><span class="pre">v[group_start]</span> <span class="pre">+</span> <span class="pre">v[group_start</span> <span class="pre">+</span> <span class="pre">1]</span> <span class="pre">+</span> <span class="pre">...</span> <span class="pre">+</span> <span class="pre">v[i]</span></code>.
-Caller must ensure <code class="docutils literal notranslate"><span class="pre">2**log2_size</span></code> does not exceed the active subgroup size on the target (32 on CUDA / Metal, 64
+<dd><p>Inclusive prefix sum across <code class="code docutils literal notranslate"><span class="pre">2**log2_size</span></code> consecutive lanes.</p>
+<p>Lane <code class="code docutils literal notranslate"><span class="pre">i</span></code> within each group of <code class="code docutils literal notranslate"><span class="pre">2**log2_size</span></code> lanes returns <code class="code docutils literal notranslate"><span class="pre">v[group_start]</span> <span class="pre">+</span> <span class="pre">v[group_start</span> <span class="pre">+</span> <span class="pre">1]</span> <span class="pre">+</span> <span class="pre">...</span> <span class="pre">+</span> <span class="pre">v[i]</span></code>.
+Caller must ensure <code class="code docutils literal notranslate"><span class="pre">2**log2_size</span></code> does not exceed the active subgroup size on the target (32 on CUDA / Metal, 64
 on AMDGPU – wave64 is forced on every AMDGPU target).</p>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="quadrants.lang.simt.reductions.inclusive_mul_tiled">
 <span class="sig-prename descclassname"><span class="pre">quadrants.lang.simt.reductions.</span></span><span class="sig-name descname"><span class="pre">inclusive_mul_tiled</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">value</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">log2_size</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="../../../types/annotations/index.html#quadrants.types.annotations.template" title="quadrants.types.annotations.template"><span class="pre">template</span></a><span class="p"><span class="pre">(</span></span><span class="p"><span class="pre">)</span></span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../../_modules/quadrants/lang/simt/reductions.html#inclusive_mul_tiled"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.simt.reductions.inclusive_mul_tiled" title="Link to this definition">#</a></dt>
-<dd><p>Inclusive prefix product across <code class="docutils literal notranslate"><span class="pre">2**log2_size</span></code> consecutive lanes.</p>
-<p>See <cite>inclusive_add_tiled</cite> for the size contract.</p>
+<dd><p>Inclusive prefix product across <code class="code docutils literal notranslate"><span class="pre">2**log2_size</span></code> consecutive lanes.</p>
+<p>See <code class="code docutils literal notranslate"><span class="pre">inclusive_add_tiled</span></code> for the size contract.</p>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="quadrants.lang.simt.reductions.inclusive_min_tiled">
 <span class="sig-prename descclassname"><span class="pre">quadrants.lang.simt.reductions.</span></span><span class="sig-name descname"><span class="pre">inclusive_min_tiled</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">value</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">log2_size</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="../../../types/annotations/index.html#quadrants.types.annotations.template" title="quadrants.types.annotations.template"><span class="pre">template</span></a><span class="p"><span class="pre">(</span></span><span class="p"><span class="pre">)</span></span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../../_modules/quadrants/lang/simt/reductions.html#inclusive_min_tiled"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.simt.reductions.inclusive_min_tiled" title="Link to this definition">#</a></dt>
-<dd><p>Inclusive prefix min across <code class="docutils literal notranslate"><span class="pre">2**log2_size</span></code> consecutive lanes.  See <cite>inclusive_add_tiled</cite> for the size
+<dd><p>Inclusive prefix min across <code class="code docutils literal notranslate"><span class="pre">2**log2_size</span></code> consecutive lanes.  See <code class="code docutils literal notranslate"><span class="pre">inclusive_add_tiled</span></code> for the size
 contract.</p>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="quadrants.lang.simt.reductions.inclusive_max_tiled">
 <span class="sig-prename descclassname"><span class="pre">quadrants.lang.simt.reductions.</span></span><span class="sig-name descname"><span class="pre">inclusive_max_tiled</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">value</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">log2_size</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="../../../types/annotations/index.html#quadrants.types.annotations.template" title="quadrants.types.annotations.template"><span class="pre">template</span></a><span class="p"><span class="pre">(</span></span><span class="p"><span class="pre">)</span></span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../../_modules/quadrants/lang/simt/reductions.html#inclusive_max_tiled"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.simt.reductions.inclusive_max_tiled" title="Link to this definition">#</a></dt>
-<dd><p>Inclusive prefix max across <code class="docutils literal notranslate"><span class="pre">2**log2_size</span></code> consecutive lanes.  See <cite>inclusive_add_tiled</cite> for the size
+<dd><p>Inclusive prefix max across <code class="code docutils literal notranslate"><span class="pre">2**log2_size</span></code> consecutive lanes.  See <code class="code docutils literal notranslate"><span class="pre">inclusive_add_tiled</span></code> for the size
 contract.</p>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="quadrants.lang.simt.reductions.inclusive_and_tiled">
 <span class="sig-prename descclassname"><span class="pre">quadrants.lang.simt.reductions.</span></span><span class="sig-name descname"><span class="pre">inclusive_and_tiled</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">value</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">log2_size</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="../../../types/annotations/index.html#quadrants.types.annotations.template" title="quadrants.types.annotations.template"><span class="pre">template</span></a><span class="p"><span class="pre">(</span></span><span class="p"><span class="pre">)</span></span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../../_modules/quadrants/lang/simt/reductions.html#inclusive_and_tiled"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.simt.reductions.inclusive_and_tiled" title="Link to this definition">#</a></dt>
-<dd><p>Inclusive prefix bitwise-AND across <code class="docutils literal notranslate"><span class="pre">2**log2_size</span></code> consecutive lanes.  Integer dtypes only.  See
-<cite>inclusive_add_tiled</cite> for the size contract.</p>
+<dd><p>Inclusive prefix bitwise-AND across <code class="code docutils literal notranslate"><span class="pre">2**log2_size</span></code> consecutive lanes.  Integer dtypes only.  See
+<code class="code docutils literal notranslate"><span class="pre">inclusive_add_tiled</span></code> for the size contract.</p>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="quadrants.lang.simt.reductions.inclusive_or_tiled">
 <span class="sig-prename descclassname"><span class="pre">quadrants.lang.simt.reductions.</span></span><span class="sig-name descname"><span class="pre">inclusive_or_tiled</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">value</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">log2_size</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="../../../types/annotations/index.html#quadrants.types.annotations.template" title="quadrants.types.annotations.template"><span class="pre">template</span></a><span class="p"><span class="pre">(</span></span><span class="p"><span class="pre">)</span></span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../../_modules/quadrants/lang/simt/reductions.html#inclusive_or_tiled"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.simt.reductions.inclusive_or_tiled" title="Link to this definition">#</a></dt>
-<dd><p>Inclusive prefix bitwise-OR across <code class="docutils literal notranslate"><span class="pre">2**log2_size</span></code> consecutive lanes.  Integer dtypes only.  See
-<cite>inclusive_add_tiled</cite> for the size contract.</p>
+<dd><p>Inclusive prefix bitwise-OR across <code class="code docutils literal notranslate"><span class="pre">2**log2_size</span></code> consecutive lanes.  Integer dtypes only.  See
+<code class="code docutils literal notranslate"><span class="pre">inclusive_add_tiled</span></code> for the size contract.</p>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="quadrants.lang.simt.reductions.inclusive_xor_tiled">
 <span class="sig-prename descclassname"><span class="pre">quadrants.lang.simt.reductions.</span></span><span class="sig-name descname"><span class="pre">inclusive_xor_tiled</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">value</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">log2_size</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="../../../types/annotations/index.html#quadrants.types.annotations.template" title="quadrants.types.annotations.template"><span class="pre">template</span></a><span class="p"><span class="pre">(</span></span><span class="p"><span class="pre">)</span></span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../../_modules/quadrants/lang/simt/reductions.html#inclusive_xor_tiled"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.simt.reductions.inclusive_xor_tiled" title="Link to this definition">#</a></dt>
-<dd><p>Inclusive prefix bitwise-XOR across <code class="docutils literal notranslate"><span class="pre">2**log2_size</span></code> consecutive lanes.  Integer dtypes only.  See
-<cite>inclusive_add_tiled</cite> for the size contract.</p>
+<dd><p>Inclusive prefix bitwise-XOR across <code class="code docutils literal notranslate"><span class="pre">2**log2_size</span></code> consecutive lanes.  Integer dtypes only.  See
+<code class="code docutils literal notranslate"><span class="pre">inclusive_add_tiled</span></code> for the size contract.</p>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="quadrants.lang.simt.reductions.exclusive_add_tiled">
 <span class="sig-prename descclassname"><span class="pre">quadrants.lang.simt.reductions.</span></span><span class="sig-name descname"><span class="pre">exclusive_add_tiled</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">value</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">log2_size</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="../../../types/annotations/index.html#quadrants.types.annotations.template" title="quadrants.types.annotations.template"><span class="pre">template</span></a><span class="p"><span class="pre">(</span></span><span class="p"><span class="pre">)</span></span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../../_modules/quadrants/lang/simt/reductions.html#exclusive_add_tiled"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.simt.reductions.exclusive_add_tiled" title="Link to this definition">#</a></dt>
-<dd><p>Exclusive prefix sum across <code class="docutils literal notranslate"><span class="pre">2**log2_size</span></code> consecutive lanes.</p>
-<p>Lane <code class="docutils literal notranslate"><span class="pre">i</span></code> (with <code class="docutils literal notranslate"><span class="pre">i</span> <span class="pre">&gt;</span> <span class="pre">0</span></code>) within each group of <code class="docutils literal notranslate"><span class="pre">2**log2_size</span></code> lanes returns <code class="docutils literal notranslate"><span class="pre">v[group_start]</span> <span class="pre">+</span>
-<span class="pre">v[group_start</span> <span class="pre">+</span> <span class="pre">1]</span> <span class="pre">+</span> <span class="pre">...</span> <span class="pre">+</span> <span class="pre">v[i</span> <span class="pre">-</span> <span class="pre">1]</span></code>.  Lane 0 of each group returns the additive identity (zero, in <code class="docutils literal notranslate"><span class="pre">value</span></code>’s
+<dd><p>Exclusive prefix sum across <code class="code docutils literal notranslate"><span class="pre">2**log2_size</span></code> consecutive lanes.</p>
+<p>Lane <code class="code docutils literal notranslate"><span class="pre">i</span></code> (with <code class="code docutils literal notranslate"><span class="pre">i</span> <span class="pre">&gt;</span> <span class="pre">0</span></code>) within each group of <code class="code docutils literal notranslate"><span class="pre">2**log2_size</span></code> lanes returns <code class="code docutils literal notranslate"><span class="pre">v[group_start]</span> <span class="pre">+</span>
+<span class="pre">v[group_start</span> <span class="pre">+</span> <span class="pre">1]</span> <span class="pre">+</span> <span class="pre">...</span> <span class="pre">+</span> <span class="pre">v[i</span> <span class="pre">-</span> <span class="pre">1]</span></code>.  Lane 0 of each group returns the additive identity (zero, in <code class="code docutils literal notranslate"><span class="pre">value</span></code>’s
 dtype).</p>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="quadrants.lang.simt.reductions.exclusive_mul_tiled">
 <span class="sig-prename descclassname"><span class="pre">quadrants.lang.simt.reductions.</span></span><span class="sig-name descname"><span class="pre">exclusive_mul_tiled</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">value</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">log2_size</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="../../../types/annotations/index.html#quadrants.types.annotations.template" title="quadrants.types.annotations.template"><span class="pre">template</span></a><span class="p"><span class="pre">(</span></span><span class="p"><span class="pre">)</span></span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../../_modules/quadrants/lang/simt/reductions.html#exclusive_mul_tiled"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.simt.reductions.exclusive_mul_tiled" title="Link to this definition">#</a></dt>
-<dd><p>Exclusive prefix product across <code class="docutils literal notranslate"><span class="pre">2**log2_size</span></code> consecutive lanes.  Lane 0 of each group returns the
-multiplicative identity (one, in <code class="docutils literal notranslate"><span class="pre">value</span></code>’s dtype).</p>
+<dd><p>Exclusive prefix product across <code class="code docutils literal notranslate"><span class="pre">2**log2_size</span></code> consecutive lanes.  Lane 0 of each group returns the
+multiplicative identity (one, in <code class="code docutils literal notranslate"><span class="pre">value</span></code>’s dtype).</p>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="quadrants.lang.simt.reductions.exclusive_min_tiled">
 <span class="sig-prename descclassname"><span class="pre">quadrants.lang.simt.reductions.</span></span><span class="sig-name descname"><span class="pre">exclusive_min_tiled</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">value</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">log2_size</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../../_modules/quadrants/lang/simt/reductions.html#exclusive_min_tiled"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.simt.reductions.exclusive_min_tiled" title="Link to this definition">#</a></dt>
-<dd><p>Exclusive prefix min across <code class="docutils literal notranslate"><span class="pre">2**log2_size</span></code> consecutive lanes.</p>
-<p>Lane 0 of each group returns the dtype-typed identity: <code class="docutils literal notranslate"><span class="pre">+inf</span></code> for real dtypes, the dtype’s maximum
-(<code class="docutils literal notranslate"><span class="pre">np.iinfo(dtype).max</span></code>) for integer dtypes.  See the module-level note for why this op (and <code class="docutils literal notranslate"><span class="pre">exclusive_max</span></code>)
-is a plain Python wrapper rather than <code class="docutils literal notranslate"><span class="pre">&#64;func</span></code>.</p>
+<dd><p>Exclusive prefix min across <code class="code docutils literal notranslate"><span class="pre">2**log2_size</span></code> consecutive lanes.</p>
+<p>Lane 0 of each group returns the dtype-typed identity: <code class="code docutils literal notranslate"><span class="pre">+inf</span></code> for real dtypes, the dtype’s maximum
+(<code class="code docutils literal notranslate"><span class="pre">np.iinfo(dtype).max</span></code>) for integer dtypes.  See the module-level note for why this op (and <code class="code docutils literal notranslate"><span class="pre">exclusive_max</span></code>)
+is a plain Python wrapper rather than <code class="code docutils literal notranslate"><span class="pre">&#64;func</span></code>.</p>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="quadrants.lang.simt.reductions.exclusive_max_tiled">
 <span class="sig-prename descclassname"><span class="pre">quadrants.lang.simt.reductions.</span></span><span class="sig-name descname"><span class="pre">exclusive_max_tiled</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">value</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">log2_size</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../../_modules/quadrants/lang/simt/reductions.html#exclusive_max_tiled"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.simt.reductions.exclusive_max_tiled" title="Link to this definition">#</a></dt>
-<dd><p>Exclusive prefix max across <code class="docutils literal notranslate"><span class="pre">2**log2_size</span></code> consecutive lanes.</p>
-<p>Lane 0 of each group returns the dtype-typed identity: <code class="docutils literal notranslate"><span class="pre">-inf</span></code> for real dtypes, the dtype’s minimum
-(<code class="docutils literal notranslate"><span class="pre">np.iinfo(dtype).min</span></code>) for integer dtypes (<code class="docutils literal notranslate"><span class="pre">0</span></code> for unsigned).</p>
+<dd><p>Exclusive prefix max across <code class="code docutils literal notranslate"><span class="pre">2**log2_size</span></code> consecutive lanes.</p>
+<p>Lane 0 of each group returns the dtype-typed identity: <code class="code docutils literal notranslate"><span class="pre">-inf</span></code> for real dtypes, the dtype’s minimum
+(<code class="code docutils literal notranslate"><span class="pre">np.iinfo(dtype).min</span></code>) for integer dtypes (<code class="code docutils literal notranslate"><span class="pre">0</span></code> for unsigned).</p>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="quadrants.lang.simt.reductions.exclusive_and_tiled">
 <span class="sig-prename descclassname"><span class="pre">quadrants.lang.simt.reductions.</span></span><span class="sig-name descname"><span class="pre">exclusive_and_tiled</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">value</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">log2_size</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="../../../types/annotations/index.html#quadrants.types.annotations.template" title="quadrants.types.annotations.template"><span class="pre">template</span></a><span class="p"><span class="pre">(</span></span><span class="p"><span class="pre">)</span></span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../../_modules/quadrants/lang/simt/reductions.html#exclusive_and_tiled"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.simt.reductions.exclusive_and_tiled" title="Link to this definition">#</a></dt>
-<dd><p>Exclusive prefix bitwise-AND.  Integer dtypes only.  Lane 0 of each group returns all-bits-set in <code class="docutils literal notranslate"><span class="pre">value</span></code>’s
+<dd><p>Exclusive prefix bitwise-AND.  Integer dtypes only.  Lane 0 of each group returns all-bits-set in <code class="code docutils literal notranslate"><span class="pre">value</span></code>’s
 dtype.</p>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="quadrants.lang.simt.reductions.exclusive_or_tiled">
 <span class="sig-prename descclassname"><span class="pre">quadrants.lang.simt.reductions.</span></span><span class="sig-name descname"><span class="pre">exclusive_or_tiled</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">value</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">log2_size</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="../../../types/annotations/index.html#quadrants.types.annotations.template" title="quadrants.types.annotations.template"><span class="pre">template</span></a><span class="p"><span class="pre">(</span></span><span class="p"><span class="pre">)</span></span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../../_modules/quadrants/lang/simt/reductions.html#exclusive_or_tiled"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.simt.reductions.exclusive_or_tiled" title="Link to this definition">#</a></dt>
-<dd><p>Exclusive prefix bitwise-OR.  Integer dtypes only.  Lane 0 of each group returns zero in <code class="docutils literal notranslate"><span class="pre">value</span></code>’s dtype.</p>
+<dd><p>Exclusive prefix bitwise-OR.  Integer dtypes only.  Lane 0 of each group returns zero in <code class="code docutils literal notranslate"><span class="pre">value</span></code>’s dtype.</p>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="quadrants.lang.simt.reductions.exclusive_xor_tiled">
 <span class="sig-prename descclassname"><span class="pre">quadrants.lang.simt.reductions.</span></span><span class="sig-name descname"><span class="pre">exclusive_xor_tiled</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">value</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">log2_size</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="../../../types/annotations/index.html#quadrants.types.annotations.template" title="quadrants.types.annotations.template"><span class="pre">template</span></a><span class="p"><span class="pre">(</span></span><span class="p"><span class="pre">)</span></span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../../_modules/quadrants/lang/simt/reductions.html#exclusive_xor_tiled"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.simt.reductions.exclusive_xor_tiled" title="Link to this definition">#</a></dt>
-<dd><p>Exclusive prefix bitwise-XOR.  Integer dtypes only.  Lane 0 of each group returns zero in <code class="docutils literal notranslate"><span class="pre">value</span></code>’s dtype.</p>
+<dd><p>Exclusive prefix bitwise-XOR.  Integer dtypes only.  Lane 0 of each group returns zero in <code class="code docutils literal notranslate"><span class="pre">value</span></code>’s dtype.</p>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="quadrants.lang.simt.reductions.reduce_add">
 <span class="sig-prename descclassname"><span class="pre">quadrants.lang.simt.reductions.</span></span><span class="sig-name descname"><span class="pre">reduce_add</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">value</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../../_modules/quadrants/lang/simt/reductions.html#reduce_add"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.simt.reductions.reduce_add" title="Link to this definition">#</a></dt>
-<dd><p><code class="docutils literal notranslate"><span class="pre">reduce_add_tiled</span></code> over the entire subgroup – lane 0 ends up with the sum across all <code class="docutils literal notranslate"><span class="pre">group_size()</span></code>
+<dd><p><code class="code docutils literal notranslate"><span class="pre">reduce_add_tiled</span></code> over the entire subgroup – lane 0 ends up with the sum across all <code class="code docutils literal notranslate"><span class="pre">group_size()</span></code>
 lanes.</p>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="quadrants.lang.simt.reductions.reduce_all_add">
 <span class="sig-prename descclassname"><span class="pre">quadrants.lang.simt.reductions.</span></span><span class="sig-name descname"><span class="pre">reduce_all_add</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">value</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../../_modules/quadrants/lang/simt/reductions.html#reduce_all_add"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.simt.reductions.reduce_all_add" title="Link to this definition">#</a></dt>
-<dd><p><code class="docutils literal notranslate"><span class="pre">reduce_all_add_tiled</span></code> over the entire subgroup – every lane ends up with the sum across all lanes.</p>
+<dd><p><code class="code docutils literal notranslate"><span class="pre">reduce_all_add_tiled</span></code> over the entire subgroup – every lane ends up with the sum across all lanes.</p>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="quadrants.lang.simt.reductions.reduce_min">
 <span class="sig-prename descclassname"><span class="pre">quadrants.lang.simt.reductions.</span></span><span class="sig-name descname"><span class="pre">reduce_min</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">value</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../../_modules/quadrants/lang/simt/reductions.html#reduce_min"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.simt.reductions.reduce_min" title="Link to this definition">#</a></dt>
-<dd><p><code class="docutils literal notranslate"><span class="pre">reduce_min_tiled</span></code> over the entire subgroup – lane 0 ends up with the min across all lanes.</p>
+<dd><p><code class="code docutils literal notranslate"><span class="pre">reduce_min_tiled</span></code> over the entire subgroup – lane 0 ends up with the min across all lanes.</p>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="quadrants.lang.simt.reductions.reduce_max">
 <span class="sig-prename descclassname"><span class="pre">quadrants.lang.simt.reductions.</span></span><span class="sig-name descname"><span class="pre">reduce_max</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">value</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../../_modules/quadrants/lang/simt/reductions.html#reduce_max"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.simt.reductions.reduce_max" title="Link to this definition">#</a></dt>
-<dd><p><code class="docutils literal notranslate"><span class="pre">reduce_max_tiled</span></code> over the entire subgroup – lane 0 ends up with the max across all lanes.</p>
+<dd><p><code class="code docutils literal notranslate"><span class="pre">reduce_max_tiled</span></code> over the entire subgroup – lane 0 ends up with the max across all lanes.</p>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="quadrants.lang.simt.reductions.reduce_all_min">
 <span class="sig-prename descclassname"><span class="pre">quadrants.lang.simt.reductions.</span></span><span class="sig-name descname"><span class="pre">reduce_all_min</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">value</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../../_modules/quadrants/lang/simt/reductions.html#reduce_all_min"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.simt.reductions.reduce_all_min" title="Link to this definition">#</a></dt>
-<dd><p><code class="docutils literal notranslate"><span class="pre">reduce_all_min_tiled</span></code> over the entire subgroup – every lane ends up with the min across all lanes.</p>
+<dd><p><code class="code docutils literal notranslate"><span class="pre">reduce_all_min_tiled</span></code> over the entire subgroup – every lane ends up with the min across all lanes.</p>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="quadrants.lang.simt.reductions.reduce_all_max">
 <span class="sig-prename descclassname"><span class="pre">quadrants.lang.simt.reductions.</span></span><span class="sig-name descname"><span class="pre">reduce_all_max</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">value</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../../_modules/quadrants/lang/simt/reductions.html#reduce_all_max"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.simt.reductions.reduce_all_max" title="Link to this definition">#</a></dt>
-<dd><p><code class="docutils literal notranslate"><span class="pre">reduce_all_max_tiled</span></code> over the entire subgroup – every lane ends up with the max across all lanes.</p>
+<dd><p><code class="code docutils literal notranslate"><span class="pre">reduce_all_max_tiled</span></code> over the entire subgroup – every lane ends up with the max across all lanes.</p>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="quadrants.lang.simt.reductions.inclusive_add">
 <span class="sig-prename descclassname"><span class="pre">quadrants.lang.simt.reductions.</span></span><span class="sig-name descname"><span class="pre">inclusive_add</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">value</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../../_modules/quadrants/lang/simt/reductions.html#inclusive_add"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.simt.reductions.inclusive_add" title="Link to this definition">#</a></dt>
-<dd><p><code class="docutils literal notranslate"><span class="pre">inclusive_add_tiled</span></code> over the entire subgroup.</p>
+<dd><p><code class="code docutils literal notranslate"><span class="pre">inclusive_add_tiled</span></code> over the entire subgroup.</p>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="quadrants.lang.simt.reductions.inclusive_mul">
 <span class="sig-prename descclassname"><span class="pre">quadrants.lang.simt.reductions.</span></span><span class="sig-name descname"><span class="pre">inclusive_mul</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">value</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../../_modules/quadrants/lang/simt/reductions.html#inclusive_mul"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.simt.reductions.inclusive_mul" title="Link to this definition">#</a></dt>
-<dd><p><code class="docutils literal notranslate"><span class="pre">inclusive_mul_tiled</span></code> over the entire subgroup.</p>
+<dd><p><code class="code docutils literal notranslate"><span class="pre">inclusive_mul_tiled</span></code> over the entire subgroup.</p>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="quadrants.lang.simt.reductions.inclusive_min">
 <span class="sig-prename descclassname"><span class="pre">quadrants.lang.simt.reductions.</span></span><span class="sig-name descname"><span class="pre">inclusive_min</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">value</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../../_modules/quadrants/lang/simt/reductions.html#inclusive_min"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.simt.reductions.inclusive_min" title="Link to this definition">#</a></dt>
-<dd><p><code class="docutils literal notranslate"><span class="pre">inclusive_min_tiled</span></code> over the entire subgroup.</p>
+<dd><p><code class="code docutils literal notranslate"><span class="pre">inclusive_min_tiled</span></code> over the entire subgroup.</p>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="quadrants.lang.simt.reductions.inclusive_max">
 <span class="sig-prename descclassname"><span class="pre">quadrants.lang.simt.reductions.</span></span><span class="sig-name descname"><span class="pre">inclusive_max</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">value</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../../_modules/quadrants/lang/simt/reductions.html#inclusive_max"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.simt.reductions.inclusive_max" title="Link to this definition">#</a></dt>
-<dd><p><code class="docutils literal notranslate"><span class="pre">inclusive_max_tiled</span></code> over the entire subgroup.</p>
+<dd><p><code class="code docutils literal notranslate"><span class="pre">inclusive_max_tiled</span></code> over the entire subgroup.</p>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="quadrants.lang.simt.reductions.inclusive_and">
 <span class="sig-prename descclassname"><span class="pre">quadrants.lang.simt.reductions.</span></span><span class="sig-name descname"><span class="pre">inclusive_and</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">value</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../../_modules/quadrants/lang/simt/reductions.html#inclusive_and"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.simt.reductions.inclusive_and" title="Link to this definition">#</a></dt>
-<dd><p><code class="docutils literal notranslate"><span class="pre">inclusive_and_tiled</span></code> over the entire subgroup.  Integer dtypes only.</p>
+<dd><p><code class="code docutils literal notranslate"><span class="pre">inclusive_and_tiled</span></code> over the entire subgroup.  Integer dtypes only.</p>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="quadrants.lang.simt.reductions.inclusive_or">
 <span class="sig-prename descclassname"><span class="pre">quadrants.lang.simt.reductions.</span></span><span class="sig-name descname"><span class="pre">inclusive_or</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">value</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../../_modules/quadrants/lang/simt/reductions.html#inclusive_or"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.simt.reductions.inclusive_or" title="Link to this definition">#</a></dt>
-<dd><p><code class="docutils literal notranslate"><span class="pre">inclusive_or_tiled</span></code> over the entire subgroup.  Integer dtypes only.</p>
+<dd><p><code class="code docutils literal notranslate"><span class="pre">inclusive_or_tiled</span></code> over the entire subgroup.  Integer dtypes only.</p>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="quadrants.lang.simt.reductions.inclusive_xor">
 <span class="sig-prename descclassname"><span class="pre">quadrants.lang.simt.reductions.</span></span><span class="sig-name descname"><span class="pre">inclusive_xor</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">value</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../../_modules/quadrants/lang/simt/reductions.html#inclusive_xor"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.simt.reductions.inclusive_xor" title="Link to this definition">#</a></dt>
-<dd><p><code class="docutils literal notranslate"><span class="pre">inclusive_xor_tiled</span></code> over the entire subgroup.  Integer dtypes only.</p>
+<dd><p><code class="code docutils literal notranslate"><span class="pre">inclusive_xor_tiled</span></code> over the entire subgroup.  Integer dtypes only.</p>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="quadrants.lang.simt.reductions.exclusive_add">
 <span class="sig-prename descclassname"><span class="pre">quadrants.lang.simt.reductions.</span></span><span class="sig-name descname"><span class="pre">exclusive_add</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">value</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../../_modules/quadrants/lang/simt/reductions.html#exclusive_add"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.simt.reductions.exclusive_add" title="Link to this definition">#</a></dt>
-<dd><p><code class="docutils literal notranslate"><span class="pre">exclusive_add_tiled</span></code> over the entire subgroup.</p>
+<dd><p><code class="code docutils literal notranslate"><span class="pre">exclusive_add_tiled</span></code> over the entire subgroup.</p>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="quadrants.lang.simt.reductions.exclusive_mul">
 <span class="sig-prename descclassname"><span class="pre">quadrants.lang.simt.reductions.</span></span><span class="sig-name descname"><span class="pre">exclusive_mul</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">value</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../../_modules/quadrants/lang/simt/reductions.html#exclusive_mul"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.simt.reductions.exclusive_mul" title="Link to this definition">#</a></dt>
-<dd><p><code class="docutils literal notranslate"><span class="pre">exclusive_mul_tiled</span></code> over the entire subgroup.</p>
+<dd><p><code class="code docutils literal notranslate"><span class="pre">exclusive_mul_tiled</span></code> over the entire subgroup.</p>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="quadrants.lang.simt.reductions.exclusive_min">
 <span class="sig-prename descclassname"><span class="pre">quadrants.lang.simt.reductions.</span></span><span class="sig-name descname"><span class="pre">exclusive_min</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">value</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../../_modules/quadrants/lang/simt/reductions.html#exclusive_min"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.simt.reductions.exclusive_min" title="Link to this definition">#</a></dt>
-<dd><p><code class="docutils literal notranslate"><span class="pre">exclusive_min_tiled</span></code> over the entire subgroup.</p>
+<dd><p><code class="code docutils literal notranslate"><span class="pre">exclusive_min_tiled</span></code> over the entire subgroup.</p>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="quadrants.lang.simt.reductions.exclusive_max">
 <span class="sig-prename descclassname"><span class="pre">quadrants.lang.simt.reductions.</span></span><span class="sig-name descname"><span class="pre">exclusive_max</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">value</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../../_modules/quadrants/lang/simt/reductions.html#exclusive_max"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.simt.reductions.exclusive_max" title="Link to this definition">#</a></dt>
-<dd><p><code class="docutils literal notranslate"><span class="pre">exclusive_max_tiled</span></code> over the entire subgroup.</p>
+<dd><p><code class="code docutils literal notranslate"><span class="pre">exclusive_max_tiled</span></code> over the entire subgroup.</p>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="quadrants.lang.simt.reductions.exclusive_and">
 <span class="sig-prename descclassname"><span class="pre">quadrants.lang.simt.reductions.</span></span><span class="sig-name descname"><span class="pre">exclusive_and</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">value</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../../_modules/quadrants/lang/simt/reductions.html#exclusive_and"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.simt.reductions.exclusive_and" title="Link to this definition">#</a></dt>
-<dd><p><code class="docutils literal notranslate"><span class="pre">exclusive_and_tiled</span></code> over the entire subgroup.  Integer dtypes only.</p>
+<dd><p><code class="code docutils literal notranslate"><span class="pre">exclusive_and_tiled</span></code> over the entire subgroup.  Integer dtypes only.</p>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="quadrants.lang.simt.reductions.exclusive_or">
 <span class="sig-prename descclassname"><span class="pre">quadrants.lang.simt.reductions.</span></span><span class="sig-name descname"><span class="pre">exclusive_or</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">value</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../../_modules/quadrants/lang/simt/reductions.html#exclusive_or"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.simt.reductions.exclusive_or" title="Link to this definition">#</a></dt>
-<dd><p><code class="docutils literal notranslate"><span class="pre">exclusive_or_tiled</span></code> over the entire subgroup.  Integer dtypes only.</p>
+<dd><p><code class="code docutils literal notranslate"><span class="pre">exclusive_or_tiled</span></code> over the entire subgroup.  Integer dtypes only.</p>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="quadrants.lang.simt.reductions.exclusive_xor">
 <span class="sig-prename descclassname"><span class="pre">quadrants.lang.simt.reductions.</span></span><span class="sig-name descname"><span class="pre">exclusive_xor</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">value</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../../_modules/quadrants/lang/simt/reductions.html#exclusive_xor"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.simt.reductions.exclusive_xor" title="Link to this definition">#</a></dt>
-<dd><p><code class="docutils literal notranslate"><span class="pre">exclusive_xor_tiled</span></code> over the entire subgroup.  Integer dtypes only.</p>
+<dd><p><code class="code docutils literal notranslate"><span class="pre">exclusive_xor_tiled</span></code> over the entire subgroup.  Integer dtypes only.</p>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="quadrants.lang.simt.reductions.segmented_reduce_add">
 <span class="sig-prename descclassname"><span class="pre">quadrants.lang.simt.reductions.</span></span><span class="sig-name descname"><span class="pre">segmented_reduce_add</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">value</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">head_flag</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../../_modules/quadrants/lang/simt/reductions.html#segmented_reduce_add"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.simt.reductions.segmented_reduce_add" title="Link to this definition">#</a></dt>
-<dd><p><code class="docutils literal notranslate"><span class="pre">segmented_reduce_add_tiled</span></code> over the entire subgroup.</p>
-<p><code class="docutils literal notranslate"><span class="pre">log2_size</span> <span class="pre">=</span> <span class="pre">log2_group_size()</span></code> — 5 on wave32 backends, 6 on AMDGPU.</p>
+<dd><p><code class="code docutils literal notranslate"><span class="pre">segmented_reduce_add_tiled</span></code> over the entire subgroup.</p>
+<p><code class="code docutils literal notranslate"><span class="pre">log2_size</span> <span class="pre">=</span> <span class="pre">log2_group_size()</span></code> — 5 on wave32 backends, 6 on AMDGPU.</p>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="quadrants.lang.simt.reductions.segmented_reduce_min">
 <span class="sig-prename descclassname"><span class="pre">quadrants.lang.simt.reductions.</span></span><span class="sig-name descname"><span class="pre">segmented_reduce_min</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">value</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">head_flag</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../../_modules/quadrants/lang/simt/reductions.html#segmented_reduce_min"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.simt.reductions.segmented_reduce_min" title="Link to this definition">#</a></dt>
-<dd><p><code class="docutils literal notranslate"><span class="pre">segmented_reduce_min_tiled</span></code> over the entire subgroup.</p>
+<dd><p><code class="code docutils literal notranslate"><span class="pre">segmented_reduce_min_tiled</span></code> over the entire subgroup.</p>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="quadrants.lang.simt.reductions.segmented_reduce_max">
 <span class="sig-prename descclassname"><span class="pre">quadrants.lang.simt.reductions.</span></span><span class="sig-name descname"><span class="pre">segmented_reduce_max</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">value</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">head_flag</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../../_modules/quadrants/lang/simt/reductions.html#segmented_reduce_max"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.simt.reductions.segmented_reduce_max" title="Link to this definition">#</a></dt>
-<dd><p><code class="docutils literal notranslate"><span class="pre">segmented_reduce_max_tiled</span></code> over the entire subgroup.</p>
+<dd><p><code class="code docutils literal notranslate"><span class="pre">segmented_reduce_max_tiled</span></code> over the entire subgroup.</p>
 </dd></dl>
 
 </section>

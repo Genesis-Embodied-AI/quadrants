@@ -508,11 +508,11 @@
     <span class="k">def</span><span class="w"> </span><span class="nf">lazy_grad</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
 <span class="w">        </span><span class="sd">"""Automatically place the adjoint fields following the layout of their primal fields.</span>
 
-<span class="sd">        Users don't need to specify ``needs_grad`` when they define scalar/vector/matrix fields (primal fields) using autodiff.</span>
-<span class="sd">        When all the primal fields are defined, using ``quadrants.root.lazy_grad()`` could automatically generate</span>
+<span class="sd">        Users don't need to specify `needs_grad` when they define scalar/vector/matrix fields (primal fields) using autodiff.</span>
+<span class="sd">        When all the primal fields are defined, using `quadrants.root.lazy_grad()` could automatically generate</span>
 <span class="sd">        their corresponding adjoint fields (gradient field).</span>
 
-<span class="sd">        To know more details about primal, adjoint fields and ``lazy_grad()``,</span>
+<span class="sd">        To know more details about primal, adjoint fields and `lazy_grad()`,</span>
 <span class="sd">        please see Page 4 and Page 13-14 of DiffQuadrants Paper: https://arxiv.org/pdf/1910.00935.pdf</span>
 <span class="sd">        """</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">ptr</span><span class="o">.</span><span class="n">lazy_grad</span><span class="p">()</span></div>
@@ -862,8 +862,8 @@
 <span class="sd">    """</span>
     <span class="c1"># Layout-tagged fields: permute canonical user-supplied indices into physical storage order before passing to</span>
     <span class="c1"># the SNode layer, matching the canonical-&gt;physical rewrite applied to regular subscripts in</span>
-    <span class="c1"># ``build_Subscript``. Without this, ``get_addr(f, [i, j, k])`` would be the only access path that treats</span>
-    <span class="c1"># its arguments as already-physical and would return addresses inconsistent with ``f[i, j, k]``.</span>
+    <span class="c1"># `build_Subscript`. Without this, `get_addr(f, [i, j, k])` would be the only access path that treats</span>
+    <span class="c1"># its arguments as already-physical and would return addresses inconsistent with `f[i, j, k]`.</span>
     <span class="n">layout</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">f</span><span class="p">,</span> <span class="s2">"_qd_layout"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">layout</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">layout_t</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">layout</span><span class="p">)</span>

@@ -407,7 +407,7 @@
 
 <span class="sd">        sub = view.subview(offset=4, size=8)</span>
 
-<span class="sd">    Annotate kernel/func parameters with ``BufferView[dtype]`` or plain ``BufferView``::</span>
+<span class="sd">    Annotate kernel/func parameters with `BufferView[dtype]` or plain `BufferView`::</span>
 
 <span class="sd">        @qd.kernel</span>
 <span class="sd">        def k(v: BufferView[qd.f32]):</span>
@@ -419,7 +419,7 @@
 
     <span class="nd">@classmethod</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">__class_getitem__</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">dtype</span><span class="p">):</span>
-<span class="w">        </span><span class="sd">"""Enable ``BufferView[qd.f32]`` as a kernel/func type annotation."""</span>
+<span class="w">        </span><span class="sd">"""Enable `BufferView[qd.f32]` as a kernel/func type annotation."""</span>
         <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">dtype</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">):</span>
             <span class="k">return</span> <span class="n">BufferViewType</span><span class="p">(</span><span class="o">*</span><span class="n">dtype</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">BufferViewType</span><span class="p">(</span><span class="n">dtype</span><span class="p">)</span>
@@ -471,7 +471,7 @@
 <div class="viewcode-block" id="BufferView.shape">
 <a class="viewcode-back" href="../../../autoapi/quadrants/lang/buffer_view/index.html#quadrants.lang.buffer_view.BufferView.shape">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">shape</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
-<span class="w">        </span><span class="sd">"""Returns the shape of this view as a tuple, e.g. ``(16,)``."""</span>
+<span class="w">        </span><span class="sd">"""Returns the shape of this view as a tuple, e.g. `(16,)`."""</span>
         <span class="k">return</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">size</span><span class="p">,)</span></div>
 
 
@@ -524,7 +524,7 @@
         <span class="k">return</span> <span class="n">BufferView</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">arr</span><span class="p">,</span> <span class="n">new_offset</span><span class="p">,</span> <span class="n">size_expr</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__getitem__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">key</span><span class="p">):</span>
-<span class="w">        </span><span class="sd">"""Slice a view to create a subview (host-side only): ``view[2:6]``.</span>
+<span class="w">        </span><span class="sd">"""Slice a view to create a subview (host-side only): `view[2:6]`.</span>
 
 <span class="sd">        In kernels, slicing goes through impl.subscript() -&gt; subview() instead.</span>
 <span class="sd">        """</span>
