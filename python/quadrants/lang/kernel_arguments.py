@@ -1,5 +1,3 @@
-# type: ignore
-
 import inspect
 
 import quadrants.lang
