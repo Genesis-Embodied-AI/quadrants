@@ -227,7 +227,7 @@ def test_two_kernels_reuse_in_memory_frozen_dataclass_arg_types(monkeypatch: pyt
     def reject_inference(*args: object, **kwargs: object) -> typing.NoReturn:
         raise AssertionError("unchanged arguments should reuse inferred metadata")
 
-    monkeypatch.setattr(specialization_signatures, "infer_kernel_dataclass_arg_types", reject_inference)
+    monkeypatch.setattr(specialization_signatures, "infer_kernel_runtime_arg_metas", reject_inference)
     first[0] = 9
     assert read(state) == 9
     assert twice(state) == 18
@@ -367,7 +367,7 @@ def test_alternating_frozen_dataclasses_reuse_metadata(monkeypatch: pytest.Monke
     def reject_inference(*args: object, **kwargs: object) -> typing.NoReturn:
         raise AssertionError("cached argument combinations should reuse their metadata")
 
-    monkeypatch.setattr(specialization_signatures, "infer_kernel_dataclass_arg_types", reject_inference)
+    monkeypatch.setattr(specialization_signatures, "infer_kernel_runtime_arg_metas", reject_inference)
     assert read(integer_state) == 3.0
     assert read._primal._mapper.mapper_current_launch is integer_launch
     assert read(float_state) == 7.5
