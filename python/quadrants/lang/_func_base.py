@@ -478,29 +478,29 @@ class FuncBase:
         return int(x)
 
     @staticmethod
-    def _set_args_from_binding(
-        binding: ArgumentLaunchPlan,
+    def _set_args_from_launch_plan(
+        argument_launch_plan: ArgumentLaunchPlan,
         launch_ctx: KernelLaunchContext,
         launch_ctx_buffer: DefaultDict[KernelBatchedArgType, list[tuple]],
         v: Any,
         callbacks: list[Callable[[], Any]],
     ) -> bool:
         """Supply current values to recorded native slots and return whether the launch buffer is reusable."""
-        needed_arg_type = binding.annotation
-        index = binding.slot
+        needed_arg_type = argument_launch_plan.annotation
+        index = argument_launch_plan.slot
         if index is None:
             cacheable = True
             if is_runtime_dataclass_schema(needed_arg_type):
                 values = _get_frozen_dc_unwrapped(v, needed_arg_type, needed_arg_type.fields)
-                for name, member in binding.members:
-                    member_cacheable = FuncBase._set_args_from_binding(
-                        member, launch_ctx, launch_ctx_buffer, values[name], callbacks
+                for name, member_launch_plan in argument_launch_plan.members:
+                    member_cacheable = FuncBase._set_args_from_launch_plan(
+                        member_launch_plan, launch_ctx, launch_ctx_buffer, values[name], callbacks
                     )
-                    cacheable &= member_cacheable or id(member.annotation) in primitive_types.type_ids
+                    cacheable &= member_cacheable or id(member_launch_plan.annotation) in primitive_types.type_ids
             else:
-                for name, member in binding.members:
-                    cacheable &= FuncBase._set_args_from_binding(
-                        member, launch_ctx, launch_ctx_buffer, getattr(v, name), callbacks
+                for name, member_launch_plan in argument_launch_plan.members:
+                    cacheable &= FuncBase._set_args_from_launch_plan(
+                        member_launch_plan, launch_ctx, launch_ctx_buffer, getattr(v, name), callbacks
                     )
             return cacheable
 

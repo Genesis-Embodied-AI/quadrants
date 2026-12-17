@@ -65,7 +65,7 @@ def _decl_and_create_variable(
     # FIXME: Narrow this type to explicit signature variants.
     this_arg_mem_spec_sig: tuple[Any, ...] | None,
     prefix_name: str,
-    binding: ArgumentLaunchPlan,
+    argument_launch_plan: ArgumentLaunchPlan,
     py_value: Any = None,
 ) -> tuple[bool, Any]:
     """Return (needs_declaration_call, value).
@@ -94,7 +94,7 @@ def _decl_and_create_variable(
                     needs_grad,
                     BoundaryMode(boundary),
                     layout,
-                    binding,
+                    argument_launch_plan,
                 ),
             )
         if marker == _TENSOR_T_FIELD_MARKER:
@@ -109,7 +109,7 @@ def _decl_and_create_variable(
             (
                 to_quadrants_type(this_arg_mem_spec_sig),
                 full_name,
-                binding,
+                argument_launch_plan,
             ),
         )
     if isinstance(annotation, ndarray_type.NdarrayType):
@@ -129,14 +129,14 @@ def _decl_and_create_variable(
                 needs_grad,
                 BoundaryMode(boundary),
                 layout,
-                binding,
+                argument_launch_plan,
             ),
         )
     if isinstance(annotation, MatrixType):
-        return False, kernel_arguments.decl_matrix_arg(annotation, name, binding)
+        return False, kernel_arguments.decl_matrix_arg(annotation, name, argument_launch_plan)
     if isinstance(annotation, StructType):
-        return False, kernel_arguments.decl_struct_arg(annotation, name, binding)
-    return False, kernel_arguments.decl_scalar_arg(annotation, name, binding)
+        return False, kernel_arguments.decl_struct_arg(annotation, name, argument_launch_plan)
+    return False, kernel_arguments.decl_scalar_arg(annotation, name, argument_launch_plan)
 
 
 def bind_kernel_arg(
@@ -144,12 +144,14 @@ def bind_kernel_arg(
     argument_name: str,
     argument_type: Any,
     this_arg_mem_spec_sig: tuple[Any, ...] | None,
-    binding: ArgumentLaunchPlan,
+    argument_launch_plan: ArgumentLaunchPlan,
     arg_value: Any = None,
 ) -> None:
     """Bind a direct kernel argument, delegating dataclasses to the shared member binder."""
     if is_runtime_dataclass_schema(argument_type):
-        declare_dataclass_arguments(ctx, (argument_name,), argument_type, this_arg_mem_spec_sig, binding, arg_value)
+        declare_dataclass_arguments(
+            ctx, (argument_name,), argument_type, this_arg_mem_spec_sig, argument_launch_plan, arg_value
+        )
         return
 
     needs_declaration_call, obj = _decl_and_create_variable(
@@ -158,7 +160,7 @@ def bind_kernel_arg(
         argument_name,
         this_arg_mem_spec_sig if ctx.arg_mem_spec_sigs is not None else None,
         "",
-        binding,
+        argument_launch_plan,
         arg_value,
     )
     if needs_declaration_call:
@@ -173,11 +175,11 @@ def declare_dataclass_arguments(
     parent_argument_path: ArgumentPath,
     argument_type: Any,
     this_arg_mem_spec_sig: tuple[Any, ...] | None,
-    binding: ArgumentLaunchPlan,
+    argument_launch_plan: ArgumentLaunchPlan,
     arg_value: Any = None,
 ) -> None:
     """Declare native arguments for a dataclass tree and record their launch slots during compilation."""
-    binding.annotation = argument_type
+    argument_launch_plan.annotation = argument_type
     pruning = ctx.kernel_compile_context.pruning
     func_id = ctx.func.func_id
     ctx.create_variable(format_argument_path(parent_argument_path), arg_value)
@@ -215,7 +217,7 @@ def declare_dataclass_arguments(
                 argument_path,
                 field.type,
                 this_arg_mem_spec_sig[field_idx] if this_arg_mem_spec_sig is not None else None,
-                binding.get_member(field.name),
+                argument_launch_plan.get_member(field.name),
                 child,
             )
             value = child
@@ -228,10 +230,10 @@ def declare_dataclass_arguments(
                 if this_arg_mem_spec_sig is not None
                 else _build_arg_mem_spec_sig(child, field.type, format_argument_path(argument_path))
             )
-            member_binding = binding.get_member(field.name)
-            member_binding.annotation = field.type
+            member_launch_plan = argument_launch_plan.get_member(field.name)
+            member_launch_plan.annotation = field.type
             needs_declaration_call, value = _decl_and_create_variable(
-                ctx, field.type, format_argument_path(argument_path), field_mem_spec_sig, "", member_binding, child
+                ctx, field.type, format_argument_path(argument_path), field_mem_spec_sig, "", member_launch_plan, child
             )
             if needs_declaration_call:
                 decl_type_func, type_args = value
@@ -270,7 +272,9 @@ def declare_args_for_ndarrays_in_containers(ctx: FuncCompilePassContext) -> None
     # `seen` is required, not defensive: Genesis object graphs have cross-references (solver <-> scene <-> sim).
     # Sharing it across the whole arg is safe because the ndarray set rooted at a node does not depend on the path taken
     # to reach it.
-    def _walk_obj(obj: Any, arg_idx: int, path: tuple[str, ...], seen: set[int], binding: ArgumentLaunchPlan) -> None:
+    def _walk_obj(
+        obj: Any, arg_idx: int, path: tuple[str, ...], seen: set[int], argument_launch_plan: ArgumentLaunchPlan
+    ) -> None:
         # Already handled by declare_dataclass_arguments.
         if id(obj) in ctx.kernel_compile_context.current_pass.bound_dataclass_ids:
             return
@@ -281,28 +285,28 @@ def declare_args_for_ndarrays_in_containers(ctx: FuncCompilePassContext) -> None
                 if isinstance(child, _TensorClass):
                     child = child._unwrap()
                 if isinstance(child, _ndarray.Ndarray):
-                    _register_ndarray(child, arg_idx, (*path, field.name), binding.get_member(field.name))
+                    _register_ndarray(child, arg_idx, (*path, field.name), argument_launch_plan.get_member(field.name))
                 elif is_dataclass_instance(child) or is_data_oriented(child):
                     child_id = id(child)
                     if child_id in seen:
                         continue
                     seen.add(child_id)
-                    _walk_obj(child, arg_idx, (*path, field.name), seen, binding.get_member(field.name))
+                    _walk_obj(child, arg_idx, (*path, field.name), seen, argument_launch_plan.get_member(field.name))
         else:
             for attr_name, attr_val in vars(obj).items():
                 if isinstance(attr_val, _TensorClass):
                     attr_val = attr_val._unwrap()
                 if isinstance(attr_val, _ndarray.Ndarray):
-                    _register_ndarray(attr_val, arg_idx, (*path, attr_name), binding.get_member(attr_name))
+                    _register_ndarray(attr_val, arg_idx, (*path, attr_name), argument_launch_plan.get_member(attr_name))
                 elif is_dataclass_instance(attr_val) or is_data_oriented(attr_val):
                     attr_id = id(attr_val)
                     if attr_id in seen:
                         continue
                     seen.add(attr_id)
-                    _walk_obj(attr_val, arg_idx, (*path, attr_name), seen, binding.get_member(attr_name))
+                    _walk_obj(attr_val, arg_idx, (*path, attr_name), seen, argument_launch_plan.get_member(attr_name))
 
     def _register_ndarray(
-        nd: _ndarray.Ndarray, arg_idx: int, attr_chain: tuple[str, ...], binding: ArgumentLaunchPlan
+        nd: _ndarray.Ndarray, arg_idx: int, attr_chain: tuple[str, ...], argument_launch_plan: ArgumentLaunchPlan
     ) -> None:
         key = id(nd)
         if key in cache:
@@ -336,8 +340,8 @@ def declare_args_for_ndarrays_in_containers(ctx: FuncCompilePassContext) -> None
         # rather than the ndarray itself, as happens inside an inlined `@qd.func` body.
         arr._qd_source_ndarray_id = key
         cache[key] = arr
-        binding.annotation = ndarray_type.NdarrayType()
-        binding.slot = arg_id_vec[0]
+        argument_launch_plan.annotation = ndarray_type.NdarrayType()
+        argument_launch_plan.slot = arg_id_vec[0]
         argument_path = (runtime_arg_metas[arg_idx].name, *attr_chain)
         pass_ctx.ndarray_argument_paths.update(argument_path[:length] for length in range(2, len(argument_path) + 1))
 
@@ -358,9 +362,9 @@ def declare_args_for_ndarrays_in_containers(ctx: FuncCompilePassContext) -> None
         if isinstance(val, _ndarray.Ndarray):
             continue
         if is_dataclass_instance(val):
-            _walk_obj(val, i, (), {id(val)}, pass_ctx.argument_bindings[i])
+            _walk_obj(val, i, (), {id(val)}, pass_ctx.argument_launch_plans[i])
         elif hasattr(val, "__dict__"):
-            _walk_obj(val, i, (), {id(val)}, pass_ctx.argument_bindings[i])
+            _walk_obj(val, i, (), {id(val)}, pass_ctx.argument_launch_plans[i])
 
 
 def _unwrap_tensor(data: Any) -> Any:

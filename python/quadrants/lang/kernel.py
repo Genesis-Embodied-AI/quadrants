@@ -103,7 +103,7 @@ class LaunchContextBufferCache:
     # buffer is allowing skipping recursive processing of all the input arguments one-by-one, which is adding a
     # significant overhead, without changing anything in regards of the function calls to the launch context that must
     # be made for a given kernel. You can understand this as resolving the static part of the entire control flow of
-    # '_set_args_from_binding' for a given set of arguments, which is (mostly surely uniquely) characterized by its
+    # '_set_args_from_launch_plan' for a given set of arguments, which is (mostly surely uniquely) characterized by its
     # hash, gathering all the instructions that cannot be evaluated statically and packing them in a buffer without
     # evaluating them at this point. This buffer is then cached once and for all and evaluated every time the exact same
     # set of input argument is passed. This means that, ultimately, it will result in the exact same function calls with
@@ -707,7 +707,9 @@ class Kernel(FuncBase):
                 if _pass == 1:
                     assert key not in self._materialized_kernels
                     self._materialized_kernels[key] = quadrants_kernel
-                    self._launch_plan_by_key[key] = create_kernel_launch_plan(kernel_ctx.current_pass.argument_bindings)
+                    self._launch_plan_by_key[key] = create_kernel_launch_plan(
+                        kernel_ctx.current_pass.argument_launch_plans
+                    )
                     pruning.used_vars_by_func_id[Pruning.KERNEL_FUNC_ID].update(
                         kernel_ctx.current_pass.ndarray_argument_paths
                     )
@@ -778,9 +780,9 @@ class Kernel(FuncBase):
         if not self._launch_context_buffer_cache.populate_launch_ctx_from_cache(args_hash, launch_ctx):
             launch_ctx_buffer: dict[KernelBatchedArgType, list[tuple]] = defaultdict(list)
             is_launch_ctx_cacheable = True
-            for arg_index, binding in self._launch_plan_by_key[key]:
-                is_launch_ctx_cacheable &= self._set_args_from_binding(
-                    binding, launch_ctx, launch_ctx_buffer, args[arg_index], callbacks
+            for arg_index, argument_launch_plan in self._launch_plan_by_key[key]:
+                is_launch_ctx_cacheable &= self._set_args_from_launch_plan(
+                    argument_launch_plan, launch_ctx, launch_ctx_buffer, args[arg_index], callbacks
                 )
 
             kernel_args_count_by_type = defaultdict(int)

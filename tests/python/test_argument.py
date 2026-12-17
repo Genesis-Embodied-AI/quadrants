@@ -352,7 +352,7 @@ def test_argument_values_follow_recorded_slots(reorder: str, monkeypatch: pytest
             argument_name: str,
             argument_type: Any,
             this_arg_mem_spec_sig: tuple[Any, ...] | None,
-            binding: ArgumentLaunchPlan,
+            argument_launch_plan: ArgumentLaunchPlan,
             arg_value: Any = None,
         ) -> None:
             pending.append(
@@ -361,7 +361,7 @@ def test_argument_values_follow_recorded_slots(reorder: str, monkeypatch: pytest
                     argument_name,
                     argument_type,
                     this_arg_mem_spec_sig,
-                    binding,
+                    argument_launch_plan,
                     arg_value,
                 )
             )
@@ -374,15 +374,15 @@ def test_argument_values_follow_recorded_slots(reorder: str, monkeypatch: pytest
     else:
         create_plan = kernel_module.create_kernel_launch_plan
 
-        def reverse_members(binding: ArgumentLaunchPlan) -> None:
-            binding.members.reverse()
-            for _, member in binding.members:
-                reverse_members(member)
+        def reverse_members(argument_launch_plan: ArgumentLaunchPlan) -> None:
+            argument_launch_plan.members.reverse()
+            for _, member_launch_plan in argument_launch_plan.members:
+                reverse_members(member_launch_plan)
 
-        def create_reversed_plan(bindings: list[ArgumentLaunchPlan]) -> KernelLaunchPlan:
-            plan = create_plan(bindings)
-            for _, binding in plan:
-                reverse_members(binding)
+        def create_reversed_plan(argument_launch_plans: list[ArgumentLaunchPlan]) -> KernelLaunchPlan:
+            plan = create_plan(argument_launch_plans)
+            for _, argument_launch_plan in plan:
+                reverse_members(argument_launch_plan)
             return tuple(reversed(plan))
 
         monkeypatch.setattr(kernel_module, "create_kernel_launch_plan", create_reversed_plan)

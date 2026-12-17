@@ -18,17 +18,21 @@ class ArgumentLaunchPlan:
 
     def get_member(self, name: str) -> "ArgumentLaunchPlan":
         """Get or create a member record during compilation, sharing its parent with other members."""
-        for member_name, binding in self.members:
+        for member_name, argument_launch_plan in self.members:
             if member_name == name:
-                return binding
+                return argument_launch_plan
 
-        binding = ArgumentLaunchPlan()
-        self.members.append((name, binding))
-        return binding
+        argument_launch_plan = ArgumentLaunchPlan()
+        self.members.append((name, argument_launch_plan))
+        return argument_launch_plan
 
     def prune_unused_members(self) -> bool:
-        """Remove compile-time-only children and return whether this binding supplies any native arguments."""
-        self.members[:] = [(name, binding) for name, binding in self.members if binding.prune_unused_members()]
+        """Remove compile-time-only children and return whether this plan supplies any native arguments."""
+        self.members[:] = [
+            (name, argument_launch_plan)
+            for name, argument_launch_plan in self.members
+            if argument_launch_plan.prune_unused_members()
+        ]
         return self.slot is not None or bool(self.members)
 
 
@@ -36,7 +40,11 @@ KernelLaunchPlan = tuple[tuple[int, ArgumentLaunchPlan], ...]
 
 
 def create_kernel_launch_plan(
-    argument_bindings: list[ArgumentLaunchPlan],
+    argument_launch_plans: list[ArgumentLaunchPlan],
 ) -> KernelLaunchPlan:
     """Keep runtime roots with their Python argument indices after native parameter declaration is complete."""
-    return tuple((index, binding) for index, binding in enumerate(argument_bindings) if binding.prune_unused_members())
+    return tuple(
+        (index, argument_launch_plan)
+        for index, argument_launch_plan in enumerate(argument_launch_plans)
+        if argument_launch_plan.prune_unused_members()
+    )

@@ -50,7 +50,7 @@ class FunctionDefTransformer:
         compiling_callable.finalize_rets()
 
         pass_ctx = ctx.kernel_compile_context.current_pass
-        pass_ctx.argument_bindings = [ArgumentLaunchPlan(meta.annotation) for meta in runtime_arg_metas]
+        pass_ctx.argument_launch_plans = [ArgumentLaunchPlan(meta.annotation) for meta in runtime_arg_metas]
         for i in range(len(args.args)):
             runtime_arg_meta = runtime_arg_metas[i]
             bind_kernel_arg(
@@ -58,7 +58,7 @@ class FunctionDefTransformer:
                 runtime_arg_meta.name,
                 runtime_arg_meta.annotation,
                 ctx.arg_mem_spec_sigs[i] if ctx.arg_mem_spec_sigs is not None else (),
-                pass_ctx.argument_bindings[i],
+                pass_ctx.argument_launch_plans[i],
                 ctx.py_args[i] if ctx.py_args is not None else None,
             )
 
@@ -79,10 +79,10 @@ class FunctionDefTransformer:
                 # Discovery also visits unused dataclasses, so skip binding here and reject only if accessed.
                 continue
             schema, _ = schema_entry
-            binding = pass_ctx.argument_bindings[arg_idx]
+            argument_launch_plan = pass_ctx.argument_launch_plans[arg_idx]
             for member_name in path:
-                binding = binding.get_member(member_name)
-            declare_dataclass_arguments(ctx, argument_path, schema, None, binding, dataclass_instance)
+                argument_launch_plan = argument_launch_plan.get_member(member_name)
+            declare_dataclass_arguments(ctx, argument_path, schema, None, argument_launch_plan, dataclass_instance)
         declare_args_for_ndarrays_in_containers(ctx)
         compiling_callable.finalize_params()
         # remove original args
