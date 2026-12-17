@@ -336,7 +336,8 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">quadrants._lib.core.quadrants_python</span><span class="w"> </span><span class="kn">import</span> <span class="n">DataTypeCxx</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_create_optional_dtype</span><span class="p">(</span><span class="bp">self</span><span class="p">:</span> <span class="n">DataTypeCxx</span><span class="p">,</span> <span class="n">other</span><span class="p">:</span> <span class="nb">object</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">object</span><span class="p">:</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_datatype_cxx_or_operator</span><span class="p">(</span><span class="bp">self</span><span class="p">:</span> <span class="n">DataTypeCxx</span><span class="p">,</span> <span class="n">other</span><span class="p">:</span> <span class="nb">object</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">object</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Handle dtype unions such as `qd.f32 | None`, returning `typing.Optional[qd.f32]`."""</span>
     <span class="k">if</span> <span class="n">other</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">other</span> <span class="ow">is</span> <span class="nb">type</span><span class="p">(</span><span class="kc">None</span><span class="p">):</span>
         <span class="k">return</span> <span class="n">cast</span><span class="p">(</span><span class="n">Any</span><span class="p">,</span> <span class="n">Optional</span><span class="p">)[</span><span class="bp">self</span><span class="p">]</span>
 
@@ -344,7 +345,7 @@
 
 
 <span class="c1"># Primitive dtypes are C++ instances, so Python's default type union operator does not apply.</span>
-<span class="nb">setattr</span><span class="p">(</span><span class="n">qd_python_core</span><span class="o">.</span><span class="n">DataTypeCxx</span><span class="p">,</span> <span class="s2">"__or__"</span><span class="p">,</span> <span class="n">_create_optional_dtype</span><span class="p">)</span>
+<span class="nb">setattr</span><span class="p">(</span><span class="n">qd_python_core</span><span class="o">.</span><span class="n">DataTypeCxx</span><span class="p">,</span> <span class="s2">"__or__"</span><span class="p">,</span> <span class="n">_datatype_cxx_or_operator</span><span class="p">)</span>
 
 
 <span class="c1"># ========================================</span>
