@@ -63,6 +63,7 @@ from quadrants.lang.matrix import MatrixType
 from quadrants.lang.struct import StructType
 from quadrants.lang.util import (
     get_member_at_path,
+    is_container,
     is_data_oriented,
     is_dataclass_instance,
     to_quadrants_type,
@@ -352,11 +353,7 @@ def declare_args_for_ndarrays_in_containers(ctx: FuncCompilePassContext) -> None
                     child = child._unwrap()
                 if isinstance(child, _ndarray.Ndarray):
                     _register_ndarray(child, arg_idx, (*path, index))
-                elif (
-                    isinstance(child, (QdTuple, BoundQuadrantsCallable))
-                    or is_dataclass_instance(child)
-                    or is_data_oriented(child)
-                ):
+                elif is_container(child) or isinstance(child, BoundQuadrantsCallable):
                     _walk_obj(child, arg_idx, (*path, index), seen)
             return
 
@@ -379,7 +376,7 @@ def declare_args_for_ndarrays_in_containers(ctx: FuncCompilePassContext) -> None
                     attr_val = attr_val._unwrap()
                 if isinstance(attr_val, _ndarray.Ndarray):
                     _register_ndarray(attr_val, arg_idx, (*path, attr_name))
-                elif is_dataclass_instance(attr_val) or is_data_oriented(attr_val) or isinstance(attr_val, QdTuple):
+                elif is_container(attr_val):
                     attr_id = id(attr_val)
                     if attr_id in seen:
                         continue

@@ -9,9 +9,8 @@ from weakref import ReferenceType, ref
 from quadrants import _logging, _warnings
 from quadrants.lang import impl
 from quadrants.lang._container_members import walk_containers
-from quadrants.lang._qd_tuple import QdTuple
 from quadrants.lang._weak_identity_cache import WeakIdentityCache
-from quadrants.lang.util import is_data_oriented, is_dataclass_instance
+from quadrants.lang.util import is_container
 
 AliasKey: TypeAlias = tuple[tuple[int, ...], ...]
 
@@ -47,7 +46,7 @@ def get_container_alias_key(py_args: Sequence[Any]) -> AliasKey:
     serials: dict[int, int] = {}
     result: list[tuple[int, ...]] = []
     for py_arg in py_args:
-        if not (isinstance(py_arg, QdTuple) or is_dataclass_instance(py_arg) or is_data_oriented(py_arg)):
+        if not is_container(py_arg):
             result.append(())
             continue
 
@@ -96,10 +95,7 @@ def cached_get_container_alias_key(py_args: tuple[Any, ...]) -> AliasKey:
     Reuse the cached key when the same container objects occupy the same argument positions.
     """
     global _cache_capacity, _num_cache_evictions
-    container_ids = tuple(
-        id(py_arg) if isinstance(py_arg, QdTuple) or is_dataclass_instance(py_arg) or is_data_oriented(py_arg) else None
-        for py_arg in py_args
-    )
+    container_ids = tuple(id(py_arg) if is_container(py_arg) else None for py_arg in py_args)
     cached_alias_key_entry = _alias_key_by_container_ids.get(container_ids)
     if cached_alias_key_entry is not None:
         alias_key, _ = cached_alias_key_entry
