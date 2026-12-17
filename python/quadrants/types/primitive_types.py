@@ -1,11 +1,11 @@
-from typing import Optional, Union
+from typing import Any, Optional, Union, cast
 
 from quadrants._lib import core as qd_python_core
 
 
 def _create_optional_dtype(self: qd_python_core.DataTypeCxx, other: object) -> object:
     if other is None or other is type(None):
-        return Optional.__getitem__(self)
+        return cast(Any, Optional)[self]
 
     return NotImplemented
 
