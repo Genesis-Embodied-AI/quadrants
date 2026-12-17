@@ -69,7 +69,6 @@ _schema_by_dataclass_type_and_member_types: dict[tuple[int, tuple[tuple[str, int
 _field_names_and_finality_by_dataclass_type: dict[int, tuple[type, tuple[tuple[str, bool], ...]]] = {}
 # Matrix/vector type descriptions, keyed by rows, columns, dimensionality, and scalar dtype.
 _matrix_types: dict[tuple[int, int, int, DataTypeCxx], MatrixType] = {}
-# Shared buffer-view type description; contains no instance data.
 # Shared array type description; actual dtype and rank are checked during specialization.
 _array_annotation = ndarray_type.NdarrayType()
 
