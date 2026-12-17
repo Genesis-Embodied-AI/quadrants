@@ -367,6 +367,10 @@ def is_dataclass_instance(obj: Any) -> TypeGuard["DataclassInstance"]:
     return False
 
 
+def is_container(obj: object) -> bool:
+    return is_dataclass_instance(obj) or is_data_oriented(obj)
+
+
 def is_qd_template(annotation: Any) -> bool:
     return annotation is Template or type(annotation) is Template
 
