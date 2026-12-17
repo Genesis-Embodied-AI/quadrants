@@ -486,11 +486,7 @@ class FuncBase:
             else:
                 for name, member in binding.members:
                     cacheable &= FuncBase._set_args_from_binding(
-                        member,
-                        launch_ctx,
-                        launch_ctx_buffer,
-                        getattr(v, name),
-                        callbacks,
+                        member, launch_ctx, launch_ctx_buffer, getattr(v, name), callbacks
                     )
             return cacheable
 

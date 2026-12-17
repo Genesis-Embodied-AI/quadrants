@@ -331,8 +331,8 @@ def test_arg_4k():
 def test_argument_values_follow_recorded_slots(reorder: str, monkeypatch: pytest.MonkeyPatch) -> None:
     """Check that reversing native declarations or launch traversal still sends each value to the correct slot.
 
-    Direct scalars, nested dataclass members, and ndarrays must keep their values distinct. Changing inputs on the second
-    call exercises an uncached launch using the same compiled kernel.
+    Direct scalars, nested dataclass members, and ndarrays must keep their values distinct. Changing inputs on the
+    second call exercises an uncached launch using the same compiled kernel.
     """
     import dataclasses
     import importlib

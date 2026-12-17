@@ -8,8 +8,8 @@ from typing import Any
 class ArgumentBinding:
     """Describe a runtime leaf or a container whose children supply native arguments.
 
-    These records belong to one compiled specialization, not to a shared schema or a Python argument instance. Compilation
-    fills the slots and members; launch only reads them.
+    These records belong to one compiled specialization, not to a shared schema or a Python argument instance.
+    Compilation fills the slots and members; launch only reads them.
     """
 
     annotation: Any = None
