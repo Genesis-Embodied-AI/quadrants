@@ -6,7 +6,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>quadrants.lang.ops &#8212; Quadrants 1.5.1 documentation</title>
+    <title>quadrants.lang.ops &#8212; Quadrants 1.6.0 documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../../_static/documentation_options.js?v=44dfd65d"></script>
+    <script src="../../../_static/documentation_options.js?v=72d88caf"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -59,7 +59,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.5.1" />
+  <meta name="docsearch:version" content="1.6.0" />
   
     
     <script src="../../../_static/searchtools.js"></script>
@@ -127,7 +127,7 @@
   
   
   
-    <p class="title logo__title">Quadrants 1.5.1 documentation</p>
+    <p class="title logo__title">Quadrants 1.6.0 documentation</p>
   
 </a></div>
     
@@ -1541,11 +1541,11 @@
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">clz</span><span class="p">(</span><span class="n">a</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">"""Count the number of leading zero bits in ``a``.</span>
+<span class="w">    </span><span class="sd">"""Count the number of leading zero bits in `a`.</span>
 
-<span class="sd">    Accepts ``i32``, ``u32``, ``i64`` and ``u64`` on every supported backend; the result is always returned as an</span>
-<span class="sd">    ``i32`` in ``[0, bitwidth(a)]`` (``clz(0) == bitwidth(a)``). The count is over the unsigned bit pattern, so</span>
-<span class="sd">    ``clz(-1) == 0`` regardless of input signedness.</span>
+<span class="sd">    Accepts `i32`, `u32`, `i64` and `u64` on every supported backend; the result is always returned as an</span>
+<span class="sd">    `i32` in `[0, bitwidth(a)]` (`clz(0) == bitwidth(a)`). The count is over the unsigned bit pattern, so</span>
+<span class="sd">    `clz(-1) == 0` regardless of input signedness.</span>
 <span class="sd">    """</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_clz</span><span class="p">(</span><span class="n">_</span><span class="p">):</span>
@@ -1564,11 +1564,11 @@
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">ffs</span><span class="p">(</span><span class="n">a</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">"""Find first (lowest) set bit in ``a``.</span>
+<span class="w">    </span><span class="sd">"""Find first (lowest) set bit in `a`.</span>
 
-<span class="sd">    Returns the 1-indexed position of the lowest set bit in ``a`` as an ``i32``, with ``ffs(0) == 0`` (the CUDA</span>
-<span class="sd">    ``__ffs`` convention). Accepts ``i32``, ``u32``, ``i64`` and ``u64`` on every supported backend; the count is over</span>
-<span class="sd">    the unsigned bit pattern, so ``ffs(-1) == 1`` regardless of input signedness.</span>
+<span class="sd">    Returns the 1-indexed position of the lowest set bit in `a` as an `i32`, with `ffs(0) == 0` (the CUDA</span>
+<span class="sd">    `__ffs` convention). Accepts `i32`, `u32`, `i64` and `u64` on every supported backend; the count is over</span>
+<span class="sd">    the unsigned bit pattern, so `ffs(-1) == 1` regardless of input signedness.</span>
 <span class="sd">    """</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_ffs</span><span class="p">(</span><span class="n">_</span><span class="p">):</span>

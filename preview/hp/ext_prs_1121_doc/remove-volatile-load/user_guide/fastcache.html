@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Fastcache &#8212; Quadrants 1.5.1 documentation</title>
+    <title>Fastcache &#8212; Quadrants 1.6.0 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=44dfd65d"></script>
+    <script src="../_static/documentation_options.js?v=72d88caf"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -62,7 +62,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.5.1" />
+  <meta name="docsearch:version" content="1.6.0" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -130,7 +130,7 @@
   
   
   
-    <p class="title logo__title">Quadrants 1.5.1 documentation</p>
+    <p class="title logo__title">Quadrants 1.6.0 documentation</p>
   
 </a></div>
     
@@ -307,7 +307,6 @@
 <li class="toctree-l1"><a class="reference internal" href="linalg_per_thread.html">Per-thread linear algebra</a></li>
 <li class="toctree-l1"><a class="reference internal" href="tensor.html">Tensors</a></li>
 <li class="toctree-l1"><a class="reference internal" href="compound_types.html">Compound types</a></li>
-<li class="toctree-l1"><a class="reference internal" href="buffer_view.html">BufferView</a></li>
 <li class="toctree-l1"><a class="reference internal" href="static.html">qd.static</a></li>
 <li class="toctree-l1"><a class="reference internal" href="sub_functions.html">Sub-functions</a></li>
 <li class="toctree-l1"><a class="reference internal" href="parallelization.html">Parallelization</a></li>
@@ -576,7 +575,7 @@
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="compound_types.html#qd-data-oriented"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">&#64;qd.data_oriented</span></code></span></a> objects</p></td>
 <td><p>Yes</p></td>
-<td><p>member types recursively; primitive member types and values baked into kernel, unless declared <code class="docutils literal notranslate"><span class="pre">template_primitives=False</span></code>, in which case primitive members contribute their <em>type</em> only (see <a class="reference internal" href="#compound-type-cache-keying">Appendix - compound-type cache keying</a>)</p></td>
+<td><p>member types recursively; primitive member types and values baked into kernel (see <a class="reference internal" href="#compound-type-cache-keying">Appendix - compound-type cache keying</a>)</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">qd.Template</span></code> primitives (int, float, bool)</p></td>
 <td><p>Yes</p></td>
@@ -667,7 +666,7 @@
 <p><strong><code class="docutils literal notranslate"><span class="pre">&#64;qd.data_oriented</span></code>:</strong> each attribute in <code class="docutils literal notranslate"><span class="pre">vars(obj)</span></code> is hashed. For each child:</p>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">qd.ndarray</span></code> member - <code class="docutils literal notranslate"><span class="pre">(dtype,</span> <span class="pre">ndim,</span> <span class="pre">layout)</span></code> is included in the cache key. Element values are not.</p></li>
-<li><p>Primitive (<code class="docutils literal notranslate"><span class="pre">int</span></code> / <code class="docutils literal notranslate"><span class="pre">float</span></code> / <code class="docutils literal notranslate"><span class="pre">bool</span></code> / <code class="docutils literal notranslate"><span class="pre">enum.Enum</span></code>) member - value is baked into the kernel (same semantics as a <code class="docutils literal notranslate"><span class="pre">qd.Template</span></code> primitive). Two instances of the same class with different primitive member values get different cache entries. <strong>Exception:</strong> if the class is declared <code class="docutils literal notranslate"><span class="pre">&#64;qd.data_oriented(template_primitives=False)</span></code>, primitive members are lifted to runtime scalar args rather than baked, so only their <em>type</em> contributes to the cache key - two instances with different primitive values share one cache entry and changing a value does not recompile.</p></li>
+<li><p>Primitive (<code class="docutils literal notranslate"><span class="pre">int</span></code> / <code class="docutils literal notranslate"><span class="pre">float</span></code> / <code class="docutils literal notranslate"><span class="pre">bool</span></code> / <code class="docutils literal notranslate"><span class="pre">enum.Enum</span></code>) member - value is baked into the kernel (same semantics as a <code class="docutils literal notranslate"><span class="pre">qd.Template</span></code> primitive). Two instances of the same class with different primitive member values get different cache entries.</p></li>
 <li><p>Nested <code class="docutils literal notranslate"><span class="pre">&#64;qd.data_oriented</span></code> member - recurses.</p></li>
 <li><p>Nested <code class="docutils literal notranslate"><span class="pre">dataclasses.dataclass</span></code> member - recurses (with the dataclass rules below).</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">qd.field</span></code> member - fastcache is disabled for the entire kernel call. The kernel still runs via normal compilation; a warn-level log line is emitted. See <a class="reference internal" href="#why-qd-field-disables-fastcache">Why <code class="docutils literal notranslate"><span class="pre">qd.field</span></code> disables fastcache</a> for the reason.</p></li>

@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>quadrants.lang.misc &#8212; Quadrants 1.5.1 documentation</title>
+    <title>quadrants.lang.misc &#8212; Quadrants 1.6.0 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../../../_static/documentation_options.js?v=44dfd65d"></script>
+    <script src="../../../../_static/documentation_options.js?v=72d88caf"></script>
     <script src="../../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -62,7 +62,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.5.1" />
+  <meta name="docsearch:version" content="1.6.0" />
   
     
     <script src="../../../../_static/searchtools.js"></script>
@@ -130,7 +130,7 @@
   
   
   
-    <p class="title logo__title">Quadrants 1.5.1 documentation</p>
+    <p class="title logo__title">Quadrants 1.6.0 documentation</p>
   
 </a></div>
     
@@ -373,10 +373,10 @@
 <td><p>Axis 1. For multi-dimensional arrays it's the direction across the columns.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#quadrants.lang.misc.k" title="quadrants.lang.misc.k"><code class="xref py py-obj docutils literal notranslate"><span class="pre">k</span></code></a></p></td>
-<td><p>Axis 2. For arrays of dimension <cite>d</cite> &gt;= 3, view each cell as an array of</p></td>
+<td><p>Axis 2. For arrays of dimension <code class="code docutils literal notranslate"><span class="pre">d</span></code> &gt;= 3, view each cell as an array of</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#quadrants.lang.misc.l" title="quadrants.lang.misc.l"><code class="xref py py-obj docutils literal notranslate"><span class="pre">l</span></code></a></p></td>
-<td><p>Axis 3. For arrays of dimension <cite>d</cite> &gt;= 4, view each cell as an array of</p></td>
+<td><p>Axis 3. For arrays of dimension <code class="code docutils literal notranslate"><span class="pre">d</span></code> &gt;= 4, view each cell as an array of</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#quadrants.lang.misc.ij" title="quadrants.lang.misc.ij"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ij</span></code></a></p></td>
 <td><p>Axes (0, 1).</p></td>
@@ -513,14 +513,14 @@ For a 1d array it’s the direction along this array.</p>
 <dl class="py data">
 <dt class="sig sig-object py" id="quadrants.lang.misc.k">
 <span class="sig-prename descclassname"><span class="pre">quadrants.lang.misc.</span></span><span class="sig-name descname"><span class="pre">k</span></span><a class="reference internal" href="../../../../_modules/quadrants/lang/misc.html#k"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.misc.k" title="Link to this definition">#</a></dt>
-<dd><p>Axis 2. For arrays of dimension <cite>d</cite> &gt;= 3, view each cell as an array of
+<dd><p>Axis 2. For arrays of dimension <code class="code docutils literal notranslate"><span class="pre">d</span></code> &gt;= 3, view each cell as an array of
 lower dimension d-2, it’s the first axis of this cell.</p>
 </dd></dl>
 
 <dl class="py data">
 <dt class="sig sig-object py" id="quadrants.lang.misc.l">
 <span class="sig-prename descclassname"><span class="pre">quadrants.lang.misc.</span></span><span class="sig-name descname"><span class="pre">l</span></span><a class="reference internal" href="../../../../_modules/quadrants/lang/misc.html#l"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.misc.l" title="Link to this definition">#</a></dt>
-<dd><p>Axis 3. For arrays of dimension <cite>d</cite> &gt;= 4, view each cell as an array of
+<dd><p>Axis 3. For arrays of dimension <code class="code docutils literal notranslate"><span class="pre">d</span></code> &gt;= 4, view each cell as an array of
 lower dimension d-2, it’s the second axis of this cell.</p>
 </dd></dl>
 
@@ -693,19 +693,19 @@ importantly, it sets the backend used throughout the program.</p>
 <li><p><strong>src_keyed_cache</strong> – Enable the source-keyed cache for &#64;qd.kernel(fastcache=True). Defaults to True, or
 QD_SRC_KEYED_CACHE when set. src_ll_cache and QD_SRC_LL_CACHE are aliases.</p></li>
 <li><p><strong>**kwargs</strong> – <p>Quadrants provides highly customizable compilation through
-<code class="docutils literal notranslate"><span class="pre">kwargs</span></code>, which allows for fine grained control of Quadrants compiler
+<code class="code docutils literal notranslate"><span class="pre">kwargs</span></code>, which allows for fine grained control of Quadrants compiler
 behavior. Below we list some of the most frequently used ones. For the full configuration reference, see
 <a class="reference external" href="https://genesis-embodied-ai.github.io/quadrants/user_guide/init_options.html#all-options">qd.init options</a>.</p>
 <ul>
-<li><p><code class="docutils literal notranslate"><span class="pre">cpu_max_num_threads</span></code> (int): Sets the number of threads used by the CPU thread pool.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">debug</span></code> (bool): Enables the debug mode, under which Quadrants does a few more things like boundary checks.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">print_ir</span></code> (bool): Prints the CHI IR of the Quadrants kernels.</p></li>
+<li><p><code class="code docutils literal notranslate"><span class="pre">cpu_max_num_threads</span></code> (int): Sets the number of threads used by the CPU thread pool.</p></li>
+<li><p><code class="code docutils literal notranslate"><span class="pre">debug</span></code> (bool): Enables the debug mode, under which Quadrants does a few more things like boundary checks.</p></li>
+<li><p><code class="code docutils literal notranslate"><span class="pre">print_ir</span></code> (bool): Prints the CHI IR of the Quadrants kernels.</p></li>
 </ul>
-<p><a href="#id1"><span class="problematic" id="id2">*</span></a><code class="docutils literal notranslate"><span class="pre">offline_cache</span></code> (bool): Enables offline cache of the compiled kernels. Default to True. When this is enabled Quadrants will cache compiled kernel on your local disk to accelerate future calls.
-<a href="#id3"><span class="problematic" id="id4">*</span></a><code class="docutils literal notranslate"><span class="pre">random_seed</span></code> (int): Sets the seed of the random generator. The default is 0.
-<a href="#id5"><span class="problematic" id="id6">*</span></a><code class="docutils literal notranslate"><span class="pre">debug_dump_path</span></code> (str): base path for QD_DUMP_IR and similar. QD_LOAD_IR and QUADRANTS_LOAD_PTX read</p>
+<p><a href="#id1"><span class="problematic" id="id2">*</span></a><code class="code docutils literal notranslate"><span class="pre">offline_cache</span></code> (bool): Enables offline cache of the compiled kernels. Default to True. When this is enabled Quadrants will cache compiled kernel on your local disk to accelerate future calls.
+<a href="#id3"><span class="problematic" id="id4">*</span></a><code class="code docutils literal notranslate"><span class="pre">random_seed</span></code> (int): Sets the seed of the random generator. The default is 0.
+<a href="#id5"><span class="problematic" id="id6">*</span></a><code class="code docutils literal notranslate"><span class="pre">debug_dump_path</span></code> (str): base path for QD_DUMP_IR and similar. QD_LOAD_IR and QUADRANTS_LOAD_PTX read</p>
 <blockquote>
-<div><p>replacement IR / PTX from this directory, and require <cite>offline_cache=False</cite> and <cite>src_keyed_cache=False</cite>.</p>
+<div><p>replacement IR / PTX from this directory, and require <code class="code docutils literal notranslate"><span class="pre">offline_cache=False</span></code> and <code class="code docutils literal notranslate"><span class="pre">src_keyed_cache=False</span></code>.</p>
 </div></blockquote>
 </p></li>
 </ul>
@@ -737,7 +737,7 @@ for how BLS is used.</p>
 <span class="sig-prename descclassname"><span class="pre">quadrants.lang.misc.</span></span><span class="sig-name descname"><span class="pre">mesh_local</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="o"><span class="pre">*</span></span><span class="n"><span class="pre">args</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/quadrants/lang/misc.html#mesh_local"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.misc.mesh_local" title="Link to this definition">#</a></dt>
 <dd><p>Hints the compiler to cache the mesh attributes
 and to enable the mesh BLS optimization,
-only available for backends supporting <cite>qd.extension.mesh</cite> and to use with mesh-for loop.</p>
+only available for backends supporting <code class="code docutils literal notranslate"><span class="pre">qd.extension.mesh</span></code> and to use with mesh-for loop.</p>
 <p>Related to <a class="github reference external" href="https://github.com/taichi-dev/taichi/issues/3608">taichi-dev/taichi#3608</a></p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -775,18 +775,18 @@ only available for backends supporting <cite>qd.extension.mesh</cite> and to use
 <dd><p>Hints the compiler that a value is between a specified range,
 for the compiler to perform scatchpad optimization, and return the
 value untouched.</p>
-<p>The assumed range is <cite>[base + low, base + high)</cite>.</p>
+<p>The assumed range is <code class="code docutils literal notranslate"><span class="pre">[base</span> <span class="pre">+</span> <span class="pre">low,</span> <span class="pre">base</span> <span class="pre">+</span> <span class="pre">high)</span></code>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>val</strong> (<em>Number</em>) – The input value.</p></li>
 <li><p><strong>base</strong> (<em>Number</em>) – The base point for the range interval.</p></li>
-<li><p><strong>low</strong> (<em>Number</em>) – The lower offset relative to <cite>base</cite> (included).</p></li>
-<li><p><strong>high</strong> (<em>Number</em>) – The higher offset relative to <cite>base</cite> (excluded).</p></li>
+<li><p><strong>low</strong> (<em>Number</em>) – The lower offset relative to <code class="code docutils literal notranslate"><span class="pre">base</span></code> (included).</p></li>
+<li><p><strong>high</strong> (<em>Number</em>) – The higher offset relative to <code class="code docutils literal notranslate"><span class="pre">base</span></code> (excluded).</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p>Return the input <cite>value</cite> untouched.</p>
+<dd class="field-even"><p>Return the input <code class="code docutils literal notranslate"><span class="pre">value</span></code> untouched.</p>
 </dd>
 </dl>
 <p>Example:</p>
@@ -806,7 +806,7 @@ value untouched.</p>
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>block_dim</strong> (<em>int</em>) – The number of threads in a block on GPU</p></li>
-<li><p><strong>serialize</strong> (<em>bool</em>) – Whether to let the for loop execute serially, <cite>serialize=True</cite> equals to <cite>parallelize=1</cite></p></li>
+<li><p><strong>serialize</strong> (<em>bool</em>) – Whether to let the for loop execute serially, <code class="code docutils literal notranslate"><span class="pre">serialize=True</span></code> equals to <code class="code docutils literal notranslate"><span class="pre">parallelize=1</span></code></p></li>
 <li><p><strong>parallelize</strong> (<em>int</em>) – The number of threads to use on CPU</p></li>
 <li><p><strong>bit_vectorize</strong> (<em>bool</em>) – Whether to enable bit vectorization of struct fors on quant_arrays.</p></li>
 <li><p><strong>name</strong> (<em>str</em>) – Optional name for this loop, used in GPU kernel names for profiling and debugging.</p></li>
@@ -856,26 +856,26 @@ value untouched.</p>
 <dt class="sig sig-object py" id="quadrants.lang.misc.graph_do_while">
 <span class="sig-prename descclassname"><span class="pre">quadrants.lang.misc.</span></span><span class="sig-name descname"><span class="pre">graph_do_while</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">condition</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">bool</span></span></span><a class="reference internal" href="../../../../_modules/quadrants/lang/misc.html#graph_do_while"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.misc.graph_do_while" title="Link to this definition">#</a></dt>
 <dd><p>Marks a while loop as a CUDA graph do-while conditional node.</p>
-<p>Used as <code class="docutils literal notranslate"><span class="pre">while</span> <span class="pre">qd.graph.do_while(flag):</span></code> inside a <code class="docutils literal notranslate"><span class="pre">&#64;qd.kernel(graph=True)</span></code> kernel. The loop body repeats while
-<code class="docutils literal notranslate"><span class="pre">flag</span></code> (a scalar <code class="docutils literal notranslate"><span class="pre">qd.i32</span></code> ndarray) is non-zero.</p>
+<p>Used as <code class="code docutils literal notranslate"><span class="pre">while</span> <span class="pre">qd.graph.do_while(flag):</span></code> inside a <code class="code docutils literal notranslate"><span class="pre">&#64;qd.kernel(graph=True)</span></code> kernel. The loop body repeats while
+<code class="code docutils literal notranslate"><span class="pre">flag</span></code> (a scalar <code class="code docutils literal notranslate"><span class="pre">qd.i32</span></code> ndarray) is non-zero.</p>
 <p>On SM 9.0+ (Hopper) GPUs this compiles to a native CUDA graph conditional while node. On older CUDA GPUs and
 non-CUDA backends it falls back to a host-side do-while loop.</p>
-<p>Only statements <strong>inside</strong> the <code class="docutils literal notranslate"><span class="pre">while</span> <span class="pre">qd.graph.do_while(...):</span></code> block repeat. Work placed before or after the block
-at the kernel top level – a <code class="docutils literal notranslate"><span class="pre">for</span></code>-loop or a bare statement – runs exactly once, so one-time init / writeback can
+<p>Only statements <strong>inside</strong> the <code class="code docutils literal notranslate"><span class="pre">while</span> <span class="pre">qd.graph.do_while(...):</span></code> block repeat. Work placed before or after the block
+at the kernel top level – a <code class="code docutils literal notranslate"><span class="pre">for</span></code>-loop or a bare statement – runs exactly once, so one-time init / writeback can
 live in the same kernel (or in separate non-graph kernels). Loop-carried state held in global memory carries
 normally between iterations because nothing outside the loop body resets it.</p>
 <div class="admonition warning">
 <p class="admonition-title">Warning</p>
-<p>Reset the condition flag <strong>outside</strong> the loop body, never inside it. A reset such as <code class="docutils literal notranslate"><span class="pre">counter[()]</span> <span class="pre">=</span> <span class="pre">N</span></code> placed
-within the <code class="docutils literal notranslate"><span class="pre">while</span></code> block is re-applied every iteration and the loop never terminates. Reset it before the loop
-(a bare top-level statement runs once) or on the host between launches (<code class="docutils literal notranslate"><span class="pre">counter.fill(N)</span></code>).</p>
+<p>Reset the condition flag <strong>outside</strong> the loop body, never inside it. A reset such as <code class="code docutils literal notranslate"><span class="pre">counter[()]</span> <span class="pre">=</span> <span class="pre">N</span></code> placed
+within the <code class="code docutils literal notranslate"><span class="pre">while</span></code> block is re-applied every iteration and the loop never terminates. Reset it before the loop
+(a bare top-level statement runs once) or on the host between launches (<code class="code docutils literal notranslate"><span class="pre">counter.fill(N)</span></code>).</p>
 </div>
-<p>Bare statements (assignments, <code class="docutils literal notranslate"><span class="pre">if</span></code>, <code class="docutils literal notranslate"><span class="pre">&#64;qd.func</span></code> calls) are allowed at the kernel top level and inside a
-<code class="docutils literal notranslate"><span class="pre">qd.graph.do_while</span></code> body; each runs at the loop level it is written at (top level = once, inside a loop = every
-iteration). The one structural rule is that a <code class="docutils literal notranslate"><span class="pre">qd.graph.do_while</span></code> <code class="docutils literal notranslate"><span class="pre">while</span></code>-loop may appear only at the kernel top
-level or directly inside another <code class="docutils literal notranslate"><span class="pre">qd.graph.do_while</span></code> body, not inside a <code class="docutils literal notranslate"><span class="pre">for</span></code>-loop.</p>
+<p>Bare statements (assignments, <code class="code docutils literal notranslate"><span class="pre">if</span></code>, <code class="code docutils literal notranslate"><span class="pre">&#64;qd.func</span></code> calls) are allowed at the kernel top level and inside a
+<code class="code docutils literal notranslate"><span class="pre">qd.graph.do_while</span></code> body; each runs at the loop level it is written at (top level = once, inside a loop = every
+iteration). The one structural rule is that a <code class="code docutils literal notranslate"><span class="pre">qd.graph.do_while</span></code> <code class="code docutils literal notranslate"><span class="pre">while</span></code>-loop may appear only at the kernel top
+level or directly inside another <code class="code docutils literal notranslate"><span class="pre">qd.graph.do_while</span></code> body, not inside a <code class="code docutils literal notranslate"><span class="pre">for</span></code>-loop.</p>
 <p>This function should not be called directly at runtime; it is recognized and transformed during AST compilation.
-Requires <code class="docutils literal notranslate"><span class="pre">&#64;qd.kernel(graph=True)</span></code>.</p>
+Requires <code class="code docutils literal notranslate"><span class="pre">&#64;qd.kernel(graph=True)</span></code>.</p>
 </dd></dl>
 
 <dl class="py function">
@@ -890,7 +890,7 @@ Requires <code class="docutils literal notranslate"><span class="pre">&#64;qd.ke
 <dd><p>Returns the global thread id of this running thread,
 only available for cpu and cuda backends.</p>
 <p>For cpu backends this is equal to the cpu thread id,
-For cuda backends this is equal to <cite>block_id * block_dim + thread_id</cite>.</p>
+For cuda backends this is equal to <code class="code docutils literal notranslate"><span class="pre">block_id</span> <span class="pre">*</span> <span class="pre">block_dim</span> <span class="pre">+</span> <span class="pre">thread_id</span></code>.</p>
 <p>Example:</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">f</span> <span class="o">=</span> <span class="n">qd</span><span class="o">.</span><span class="n">field</span><span class="p">(</span><span class="n">qd</span><span class="o">.</span><span class="n">f32</span><span class="p">,</span> <span class="n">shape</span><span class="o">=</span><span class="p">(</span><span class="mi">16</span><span class="p">,</span> <span class="mi">16</span><span class="p">))</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nd">@qd</span><span class="o">.</span><span class="n">kernel</span>
@@ -907,7 +907,7 @@ For cuda backends this is equal to <cite>block_id * block_dim + thread_id</cite>
 <dt class="sig sig-object py" id="quadrants.lang.misc.mesh_patch_idx">
 <span class="sig-prename descclassname"><span class="pre">quadrants.lang.misc.</span></span><span class="sig-name descname"><span class="pre">mesh_patch_idx</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/quadrants/lang/misc.html#mesh_patch_idx"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.misc.mesh_patch_idx" title="Link to this definition">#</a></dt>
 <dd><p>Returns the internal mesh patch id of this running thread,
-only available for backends supporting <cite>qd.extension.mesh</cite> and to use within mesh-for loop.</p>
+only available for backends supporting <code class="code docutils literal notranslate"><span class="pre">qd.extension.mesh</span></code> and to use within mesh-for loop.</p>
 <p>Related to <a class="github reference external" href="https://github.com/taichi-dev/taichi/issues/3608">taichi-dev/taichi#3608</a></p>
 </dd></dl>
 

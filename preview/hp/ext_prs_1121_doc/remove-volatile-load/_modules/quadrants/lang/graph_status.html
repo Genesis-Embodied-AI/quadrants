@@ -6,7 +6,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>quadrants.lang.graph_status &#8212; Quadrants 1.5.1 documentation</title>
+    <title>quadrants.lang.graph_status &#8212; Quadrants 1.6.0 documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../../_static/documentation_options.js?v=44dfd65d"></script>
+    <script src="../../../_static/documentation_options.js?v=72d88caf"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -59,7 +59,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.5.1" />
+  <meta name="docsearch:version" content="1.6.0" />
   
     
     <script src="../../../_static/searchtools.js"></script>
@@ -127,7 +127,7 @@
   
   
   
-    <p class="title logo__title">Quadrants 1.5.1 documentation</p>
+    <p class="title logo__title">Quadrants 1.6.0 documentation</p>
   
 </a></div>
     
@@ -330,12 +330,12 @@
                 <article class="bd-article">
                   
   <h1>Source code for quadrants.lang.graph_status</h1><div class="highlight"><pre>
-<span></span><span class="sd">"""Plain-Python container returned from graph kernels that contain ``qd.checkpoint(yield_on=...)``.</span>
+<span></span><span class="sd">"""Plain-Python container returned from graph kernels that contain `qd.checkpoint(yield_on=...)`.</span>
 
-<span class="sd">Lives in its own module (with no Quadrants-internal imports) so it can be imported safely from both ``kernel.py`` and</span>
-<span class="sd">``misc.py`` without re-introducing the circular import chain that ``misc.py -&gt; impl.py -&gt; kernel.py`` would create.</span>
+<span class="sd">Lives in its own module (with no Quadrants-internal imports) so it can be imported safely from both `kernel.py` and</span>
+<span class="sd">`misc.py` without re-introducing the circular import chain that `misc.py -&gt; impl.py -&gt; kernel.py` would create.</span>
 
-<span class="sd">Re-exported via ``qd.lang.misc`` (and therefore as ``qd.GraphStatus``) for the user-facing canonical import path.</span>
+<span class="sd">Re-exported via `qd.lang.misc` (and therefore as `qd.GraphStatus`) for the user-facing canonical import path.</span>
 <span class="sd">"""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
@@ -344,18 +344,18 @@
 <div class="viewcode-block" id="GraphStatus">
 <a class="viewcode-back" href="../../../autoapi/quadrants/lang/graph_status/index.html#quadrants.lang.graph_status.GraphStatus">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">GraphStatus</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""Result returned by a graph kernel that contains ``qd.checkpoint(cp_id, yield_on=...)`` blocks.</span>
+<span class="w">    </span><span class="sd">"""Result returned by a graph kernel that contains `qd.checkpoint(cp_id, yield_on=...)` blocks.</span>
 
 <span class="sd">    .. warning::</span>
 
-<span class="sd">        **Experimental.** ``GraphStatus`` is part of the experimental ``qd.checkpoint`` surface; its attributes and</span>
+<span class="sd">        **Experimental.** `GraphStatus` is part of the experimental `qd.checkpoint` surface; its attributes and</span>
 <span class="sd">        the conditions under which it is returned may change in any future release without a deprecation cycle.</span>
 
-<span class="sd">    Returned from ``kernel(...)`` and ``kernel.resume(..., from_checkpoint=label)`` whenever the kernel was decorated</span>
-<span class="sd">    with ``@qd.kernel(graph=True, checkpoints=True)``. Read ``status.yielded`` to decide whether to keep running the</span>
-<span class="sd">    host loop, and ``status.checkpoint`` to find out which checkpoint asked the host to handle something.</span>
+<span class="sd">    Returned from `kernel(...)` and `kernel.resume(..., from_checkpoint=label)` whenever the kernel was decorated</span>
+<span class="sd">    with `@qd.kernel(graph=True, checkpoints=True)`. Read `status.yielded` to decide whether to keep running the</span>
+<span class="sd">    host loop, and `status.checkpoint` to find out which checkpoint asked the host to handle something.</span>
 
-<span class="sd">    Canonical usage (see ``graph.md``)::</span>
+<span class="sd">    Canonical usage (see `graph.md`)::</span>
 
 <span class="sd">        from enum import IntEnum</span>
 
@@ -371,11 +371,11 @@
 <span class="sd">                                 from_checkpoint=status.checkpoint)</span>
 
 <span class="sd">    Attributes:</span>
-<span class="sd">        yielded: ``True`` iff one of the kernel's checkpoints paused on the most recent launch (i.e. its ``yield_on=``</span>
-<span class="sd">            flag was non-zero). ``False`` means the kernel completed normally and the host loop should exit.</span>
-<span class="sd">        checkpoint: The ``cp_id`` label of the checkpoint that paused (an ``int`` or the original ``IntEnum`` instance</span>
-<span class="sd">            you passed to ``qd.checkpoint(cp_id, ...)``), or ``None`` when ``yielded`` is ``False``. Pass it to</span>
-<span class="sd">            ``kernel.resume(..., from_checkpoint=...)`` to continue from that point on the next launch.</span>
+<span class="sd">        yielded: `True` iff one of the kernel's checkpoints paused on the most recent launch (i.e. its `yield_on=`</span>
+<span class="sd">            flag was non-zero). `False` means the kernel completed normally and the host loop should exit.</span>
+<span class="sd">        checkpoint: The `cp_id` label of the checkpoint that paused (an `int` or the original `IntEnum` instance</span>
+<span class="sd">            you passed to `qd.checkpoint(cp_id, ...)`), or `None` when `yielded` is `False`. Pass it to</span>
+<span class="sd">            `kernel.resume(..., from_checkpoint=...)` to continue from that point on the next launch.</span>
 <span class="sd">    """</span>
 
     <span class="vm">__slots__</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"yielded"</span><span class="p">,</span> <span class="s2">"checkpoint"</span><span class="p">)</span>

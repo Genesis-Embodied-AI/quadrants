@@ -6,7 +6,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>quadrants.lang.ast.ast_transformers.graph_api &#8212; Quadrants 1.5.1 documentation</title>
+    <title>quadrants.lang.ast.ast_transformers.graph_api &#8212; Quadrants 1.6.0 documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../../../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../../../../_static/documentation_options.js?v=44dfd65d"></script>
+    <script src="../../../../../_static/documentation_options.js?v=72d88caf"></script>
     <script src="../../../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -59,7 +59,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.5.1" />
+  <meta name="docsearch:version" content="1.6.0" />
   
     
     <script src="../../../../../_static/searchtools.js"></script>
@@ -127,7 +127,7 @@
   
   
   
-    <p class="title logo__title">Quadrants 1.5.1 documentation</p>
+    <p class="title logo__title">Quadrants 1.6.0 documentation</p>
   
 </a></div>
     
@@ -332,13 +332,13 @@
   <h1>Source code for quadrants.lang.ast.ast_transformers.graph_api</h1><div class="highlight"><pre>
 <span></span><span class="c1"># type: ignore</span>
 <span class="sd">"""Shared syntactic recognition of the graph-structuring kernel constructs, covering both the canonical</span>
-<span class="sd">``qd.graph.&lt;name&gt;`` namespace spelling and the deprecated flat ``qd.graph_&lt;name&gt;`` spelling.</span>
+<span class="sd">`qd.graph.&lt;name&gt;` namespace spelling and the deprecated flat `qd.graph_&lt;name&gt;` spelling.</span>
 
-<span class="sd">These constructs (``do_while``, ``parallel_context``, ``parallel``) are lowered at compile time and never actually</span>
+<span class="sd">These constructs (`do_while`, `parallel_context`, `parallel`) are lowered at compile time and never actually</span>
 <span class="sd">called, so the AST transformers recognize them purely by their source spelling. Matching both spellings lives here in</span>
-<span class="sd">one place so the several detection sites (``ast_transformer.py``, ``graph_parallel_transformer.py``,</span>
-<span class="sd">``function_def_transformer.py``) stay in sync. Using the deprecated flat spelling emits a ``DeprecationWarning`` at</span>
-<span class="sd">compile time (see ``warn_if_deprecated``), which is the only place a warning can fire: the flat functions are recognized</span>
+<span class="sd">one place so the several detection sites (`ast_transformer.py`, `graph_parallel_transformer.py`,</span>
+<span class="sd">`function_def_transformer.py`) stay in sync. Using the deprecated flat spelling emits a `DeprecationWarning` at</span>
+<span class="sd">compile time (see `warn_if_deprecated`), which is the only place a warning can fire: the flat functions are recognized</span>
 <span class="sd">by the AST transformer and never executed inside a kernel.</span>
 <span class="sd">"""</span>
 
@@ -347,7 +347,7 @@
 <span class="kn">import</span><span class="w"> </span><span class="nn">ast</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">warnings</span>
 
-<span class="c1"># Canonical attribute name under ``qd.graph`` -&gt; deprecated flat ``qd.&lt;name&gt;`` spelling.</span>
+<span class="c1"># Canonical attribute name under `qd.graph` -&gt; deprecated flat `qd.&lt;name&gt;` spelling.</span>
 <span class="n">_FLAT_NAME</span> <span class="o">=</span> <span class="p">{</span>
     <span class="s2">"do_while"</span><span class="p">:</span> <span class="s2">"graph_do_while"</span><span class="p">,</span>
     <span class="s2">"parallel_context"</span><span class="p">:</span> <span class="s2">"graph_parallel_context"</span><span class="p">,</span>
@@ -356,8 +356,8 @@
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_value_is_graph</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="n">ast</span><span class="o">.</span><span class="n">expr</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""True if *value* is the ``graph`` of a ``&lt;...&gt;.graph.&lt;attr&gt;`` chain (e.g. the ``graph`` in ``qd.graph.do_while``)</span>
-<span class="sd">    or a bare ``graph`` name (``from quadrants import graph; graph.do_while(...)``)."""</span>
+<span class="w">    </span><span class="sd">"""True if *value* is the `graph` of a `&lt;...&gt;.graph.&lt;attr&gt;` chain (e.g. the `graph` in `qd.graph.do_while`)</span>
+<span class="sd">    or a bare `graph` name (`from quadrants import graph; graph.do_while(...)`)."""</span>
     <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">ast</span><span class="o">.</span><span class="n">Attribute</span><span class="p">):</span>
         <span class="k">return</span> <span class="n">value</span><span class="o">.</span><span class="n">attr</span> <span class="o">==</span> <span class="s2">"graph"</span>
     <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">ast</span><span class="o">.</span><span class="n">Name</span><span class="p">):</span>
@@ -368,8 +368,8 @@
 <div class="viewcode-block" id="is_deprecated_spelling">
 <a class="viewcode-back" href="../../../../../autoapi/quadrants/lang/ast/ast_transformers/graph_api/index.html#quadrants.lang.ast.ast_transformers.graph_api.is_deprecated_spelling">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">is_deprecated_spelling</span><span class="p">(</span><span class="n">func</span><span class="p">:</span> <span class="n">ast</span><span class="o">.</span><span class="n">expr</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""True if *func* uses the deprecated flat ``qd.graph_&lt;name&gt;`` spelling (attribute ``x.graph_&lt;name&gt;`` or bare name</span>
-<span class="sd">    ``graph_&lt;name&gt;``)."""</span>
+<span class="w">    </span><span class="sd">"""True if *func* uses the deprecated flat `qd.graph_&lt;name&gt;` spelling (attribute `x.graph_&lt;name&gt;` or bare name</span>
+<span class="sd">    `graph_&lt;name&gt;`)."""</span>
     <span class="n">flat</span> <span class="o">=</span> <span class="n">_FLAT_NAME</span><span class="p">[</span><span class="n">name</span><span class="p">]</span>
     <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">func</span><span class="p">,</span> <span class="n">ast</span><span class="o">.</span><span class="n">Attribute</span><span class="p">)</span> <span class="ow">and</span> <span class="n">func</span><span class="o">.</span><span class="n">attr</span> <span class="o">==</span> <span class="n">flat</span><span class="p">:</span>
         <span class="k">return</span> <span class="kc">True</span>
@@ -382,8 +382,8 @@
 <div class="viewcode-block" id="matches">
 <a class="viewcode-back" href="../../../../../autoapi/quadrants/lang/ast/ast_transformers/graph_api/index.html#quadrants.lang.ast.ast_transformers.graph_api.matches">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">matches</span><span class="p">(</span><span class="n">func</span><span class="p">:</span> <span class="n">ast</span><span class="o">.</span><span class="n">expr</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""True if *func* refers to the construct *name*, in either the canonical ``qd.graph.&lt;name&gt;`` spelling or the</span>
-<span class="sd">    deprecated flat ``qd.graph_&lt;name&gt;`` spelling. ``name`` is one of ``do_while`` / ``parallel_context`` / ``parallel``.</span>
+<span class="w">    </span><span class="sd">"""True if *func* refers to the construct *name*, in either the canonical `qd.graph.&lt;name&gt;` spelling or the</span>
+<span class="sd">    deprecated flat `qd.graph_&lt;name&gt;` spelling. `name` is one of `do_while` / `parallel_context` / `parallel`.</span>
 <span class="sd">    """</span>
     <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">func</span><span class="p">,</span> <span class="n">ast</span><span class="o">.</span><span class="n">Attribute</span><span class="p">)</span> <span class="ow">and</span> <span class="n">func</span><span class="o">.</span><span class="n">attr</span> <span class="o">==</span> <span class="n">name</span> <span class="ow">and</span> <span class="n">_value_is_graph</span><span class="p">(</span><span class="n">func</span><span class="o">.</span><span class="n">value</span><span class="p">):</span>
         <span class="k">return</span> <span class="kc">True</span>
@@ -394,9 +394,9 @@
 <div class="viewcode-block" id="warn_if_deprecated">
 <a class="viewcode-back" href="../../../../../autoapi/quadrants/lang/ast/ast_transformers/graph_api/index.html#quadrants.lang.ast.ast_transformers.graph_api.warn_if_deprecated">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">warn_if_deprecated</span><span class="p">(</span><span class="n">func</span><span class="p">:</span> <span class="n">ast</span><span class="o">.</span><span class="n">expr</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""If *func* uses the deprecated flat ``qd.graph_&lt;name&gt;`` spelling, emit a ``DeprecationWarning`` pointing at the</span>
-<span class="sd">    canonical ``qd.graph.&lt;name&gt;`` spelling. Called once from each construct's lowering entry point so the warning fires</span>
-<span class="sd">    per use-site (deduplicated to once per message by the ``filterwarnings('once', ...)`` set up in ``lang/misc.py``).</span>
+<span class="w">    </span><span class="sd">"""If *func* uses the deprecated flat `qd.graph_&lt;name&gt;` spelling, emit a `DeprecationWarning` pointing at the</span>
+<span class="sd">    canonical `qd.graph.&lt;name&gt;` spelling. Called once from each construct's lowering entry point so the warning fires</span>
+<span class="sd">    per use-site (deduplicated to once per message by the `filterwarnings('once', ...)` set up in `lang/misc.py`).</span>
 <span class="sd">    """</span>
     <span class="k">if</span> <span class="n">is_deprecated_spelling</span><span class="p">(</span><span class="n">func</span><span class="p">,</span> <span class="n">name</span><span class="p">):</span>
         <span class="n">flat</span> <span class="o">=</span> <span class="n">_FLAT_NAME</span><span class="p">[</span><span class="n">name</span><span class="p">]</span>

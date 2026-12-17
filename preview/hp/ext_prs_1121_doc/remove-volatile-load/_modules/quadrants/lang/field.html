@@ -6,7 +6,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>quadrants.lang.field &#8212; Quadrants 1.5.1 documentation</title>
+    <title>quadrants.lang.field &#8212; Quadrants 1.6.0 documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../../_static/documentation_options.js?v=44dfd65d"></script>
+    <script src="../../../_static/documentation_options.js?v=72d88caf"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -59,7 +59,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.5.1" />
+  <meta name="docsearch:version" content="1.6.0" />
   
     
     <script src="../../../_static/searchtools.js"></script>
@@ -127,7 +127,7 @@
   
   
   
-    <p class="title logo__title">Quadrants 1.5.1 documentation</p>
+    <p class="title logo__title">Quadrants 1.6.0 documentation</p>
   
 </a></div>
     
@@ -361,14 +361,14 @@
 <span class="c1"># ---------------------------------------------------------------------------</span>
 <span class="c1"># DLPack canonical-view patch for layout-tagged fields.</span>
 <span class="c1">#</span>
-<span class="c1"># The C++ ``field_to_dlpack`` derives the physical-memory axis order from the SNode chain. For layout-tagged fields</span>
-<span class="c1"># built via the new flat-rank-N allocation path (see ``lang/impl.py::_field``), the SNode chain is in natural order and</span>
+<span class="c1"># The C++ `field_to_dlpack` derives the physical-memory axis order from the SNode chain. For layout-tagged fields</span>
+<span class="c1"># built via the new flat-rank-N allocation path (see `lang/impl.py::_field`), the SNode chain is in natural order and</span>
 <span class="c1"># C++ reports the *permuted physical* shape with identity strides. We patch the returned DLManagedTensor in place here</span>
-<span class="c1"># so consumers (``torch.utils.dlpack.from_dlpack`` et al.) observe the canonical shape and matching permuted strides —</span>
-<span class="c1"># byte-identical to the view layout-tagged ndarrays produce via the ``ndarray_to_dlpack`` ``layout=`` parameter.</span>
+<span class="c1"># so consumers (`torch.utils.dlpack.from_dlpack` et al.) observe the canonical shape and matching permuted strides -</span>
+<span class="c1"># byte-identical to the view layout-tagged ndarrays produce via the `ndarray_to_dlpack` `layout=` parameter.</span>
 <span class="c1">#</span>
-<span class="c1"># The struct layouts below match the DLPack v1 ABI exactly. Only the fields we need to read (``ndim``) and mutate</span>
-<span class="c1"># (``shape``, ``strides``) are referenced, so additions to DLTensor / DLManagedTensor that land after this writes in</span>
+<span class="c1"># The struct layouts below match the DLPack v1 ABI exactly. Only the fields we need to read (`ndim`) and mutate</span>
+<span class="c1"># (`shape`, `strides`) are referenced, so additions to DLTensor / DLManagedTensor that land after this writes in</span>
 <span class="c1"># newer DLPack versions won't affect correctness.</span>
 <span class="c1"># ---------------------------------------------------------------------------</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">_DLDevice</span><span class="p">(</span><span class="n">ctypes</span><span class="o">.</span><span class="n">Structure</span><span class="p">):</span>
@@ -404,7 +404,7 @@
 
 
 <span class="k">class</span><span class="w"> </span><span class="nc">_DLManagedTensorVersioned</span><span class="p">(</span><span class="n">ctypes</span><span class="o">.</span><span class="n">Structure</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">"""Matches the C ``DLManagedTensorVersioned`` layout: version, manager_ctx, deleter, flags, then dl_tensor."""</span>
+<span class="w">    </span><span class="sd">"""Matches the C `DLManagedTensorVersioned` layout: version, manager_ctx, deleter, flags, then dl_tensor."""</span>
 
     <span class="n">_fields_</span> <span class="o">=</span> <span class="p">[</span>
         <span class="p">(</span><span class="s2">"version"</span><span class="p">,</span> <span class="n">_DLPackVersion</span><span class="p">),</span>
@@ -419,25 +419,25 @@
 <span class="w">    </span><span class="sd">"""Mutate the DLManagedTensor inside *capsule* so its shape/strides expose a canonical view of the</span>
 <span class="sd">    permuted-physical field buffer.</span>
 
-<span class="sd">    Supports both v0 (``"dltensor"``) and v1 (``"dltensor_versioned"``) capsules.</span>
+<span class="sd">    Supports both v0 (`"dltensor"`) and v1 (`"dltensor_versioned"`) capsules.</span>
 
 <span class="sd">    Invariants (input):</span>
-<span class="sd">      * ``shape[i]`` = physical shape along axis ``i`` of the SNode (which is the *permuted* shape the field was</span>
+<span class="sd">      * `shape[i]` = physical shape along axis `i` of the SNode (which is the *permuted* shape the field was</span>
 <span class="sd">        allocated at).</span>
-<span class="sd">      * ``strides[i]`` = physical stride along axis ``i`` (row-major over the permuted shape).</span>
+<span class="sd">      * `strides[i]` = physical stride along axis `i` (row-major over the permuted shape).</span>
 
 <span class="sd">    Invariants (output):</span>
-<span class="sd">      * ``shape[a]`` = canonical-axis-``a`` extent = input ``shape[invperm[a]]``.</span>
-<span class="sd">      * ``strides[a]`` = canonical-axis-``a`` stride = input ``strides[invperm[a]]``.</span>
+<span class="sd">      * `shape[a]` = canonical-axis-`a` extent = input `shape[invperm[a]]`.</span>
+<span class="sd">      * `strides[a]` = canonical-axis-`a` stride = input `strides[invperm[a]]`.</span>
 
-<span class="sd">    ``invperm`` inverts the ``_qd_layout`` permutation by the convention that ``layout[p]`` is the canonical axis at</span>
-<span class="sd">    physical nesting position ``p``, so ``invperm[canonical_axis] = physical_axis``.</span>
+<span class="sd">    `invperm` inverts the `_qd_layout` permutation by the convention that `layout[p]` is the canonical axis at</span>
+<span class="sd">    physical nesting position `p`, so `invperm[canonical_axis] = physical_axis`.</span>
 <span class="sd">    """</span>
     <span class="n">ndim</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">layout</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">ndim</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
         <span class="k">return</span>
     <span class="k">if</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">layout</span><span class="p">)</span> <span class="o">==</span> <span class="nb">tuple</span><span class="p">(</span><span class="nb">range</span><span class="p">(</span><span class="n">ndim</span><span class="p">)):</span>
-        <span class="k">return</span>  <span class="c1"># identity layout — nothing to do</span>
+        <span class="k">return</span>  <span class="c1"># identity layout - nothing to do</span>
     <span class="n">_PyCapsule_IsValid</span> <span class="o">=</span> <span class="n">ctypes</span><span class="o">.</span><span class="n">pythonapi</span><span class="o">.</span><span class="n">PyCapsule_IsValid</span>
     <span class="n">_PyCapsule_IsValid</span><span class="o">.</span><span class="n">restype</span> <span class="o">=</span> <span class="n">ctypes</span><span class="o">.</span><span class="n">c_int</span>
     <span class="n">_PyCapsule_IsValid</span><span class="o">.</span><span class="n">argtypes</span> <span class="o">=</span> <span class="p">[</span><span class="n">ctypes</span><span class="o">.</span><span class="n">py_object</span><span class="p">,</span> <span class="n">ctypes</span><span class="o">.</span><span class="n">c_char_p</span><span class="p">]</span>
@@ -456,7 +456,7 @@
 
     <span class="k">if</span> <span class="n">t</span><span class="o">.</span><span class="n">ndim</span> <span class="o">&lt;</span> <span class="n">ndim</span><span class="p">:</span>
         <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"field_to_dlpack returned ndim=</span><span class="si">{</span><span class="n">t</span><span class="o">.</span><span class="n">ndim</span><span class="si">}</span><span class="s2"> but layout has rank </span><span class="si">{</span><span class="n">ndim</span><span class="si">}</span><span class="s2">; cannot patch"</span><span class="p">)</span>
-    <span class="c1"># Only the first ``ndim`` axes carry the canonical permutation; any trailing axes (element dims for VectorField /</span>
+    <span class="c1"># Only the first `ndim` axes carry the canonical permutation; any trailing axes (element dims for VectorField /</span>
     <span class="c1"># MatrixField) are already in innermost identity position and must not be permuted.</span>
     <span class="n">shape_phys</span> <span class="o">=</span> <span class="p">[</span><span class="nb">int</span><span class="p">(</span><span class="n">t</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="n">i</span><span class="p">])</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">ndim</span><span class="p">)]</span>
     <span class="n">strides_phys</span> <span class="o">=</span> <span class="p">[</span><span class="nb">int</span><span class="p">(</span><span class="n">t</span><span class="o">.</span><span class="n">strides</span><span class="p">[</span><span class="n">i</span><span class="p">])</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">ndim</span><span class="p">)]</span>
@@ -543,9 +543,9 @@
 <span class="p">):</span>
 <span class="w">    </span><span class="sd">"""Try to return a zero-copy torch tensor via DLPack.</span>
 
-<span class="sd">    Returns the tensor on success. When ``copy is False``, raises ``ValueError`` if zero-copy is not available. When</span>
-<span class="sd">    ``copy is None``, returns ``None`` if zero-copy is not available (allowing the caller to fall back to a copy). Does</span>
-<span class="sd">    NOT call ``torch.mps.synchronize()`` -- the caller is expected to handle MPS sync for the copy=True (kernel-copy)</span>
+<span class="sd">    Returns the tensor on success. When `copy is False`, raises `ValueError` if zero-copy is not available. When</span>
+<span class="sd">    `copy is None`, returns `None` if zero-copy is not available (allowing the caller to fall back to a copy). Does</span>
+<span class="sd">    NOT call `torch.mps.synchronize()` -- the caller is expected to handle MPS sync for the copy=True (kernel-copy)</span>
 <span class="sd">    path instead.</span>
 <span class="sd">    """</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">_can_zerocopy_field</span><span class="p">(</span><span class="n">field</span><span class="p">,</span> <span class="n">is_scalar</span><span class="o">=</span><span class="n">is_scalar</span><span class="p">,</span> <span class="n">is_ndarray</span><span class="o">=</span><span class="n">is_ndarray</span><span class="p">):</span>
@@ -582,11 +582,11 @@
 
 
 <span class="k">class</span><span class="w"> </span><span class="nc">_DLPackV1Adapter</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""Wraps a DLPack PyCapsule into a v1-compatible object for ``np.from_dlpack``.</span>
+<span class="w">    </span><span class="sd">"""Wraps a DLPack PyCapsule into a v1-compatible object for `np.from_dlpack`.</span>
 
-<span class="sd">    NumPy &gt;= 1.23 requires the v1 protocol -- an object exposing ``__dlpack__`` and ``__dlpack_device__``. The capsule</span>
-<span class="sd">    itself can be either v0 (``"dltensor"``) or v1 (``"dltensor_versioned"``); this adapter just satisfies the protocol</span>
-<span class="sd">    so ``np.from_dlpack`` can call ``__dlpack__()`` to retrieve it.</span>
+<span class="sd">    NumPy &gt;= 1.23 requires the v1 protocol -- an object exposing `__dlpack__` and `__dlpack_device__`. The capsule</span>
+<span class="sd">    itself can be either v0 (`"dltensor"`) or v1 (`"dltensor_versioned"`); this adapter just satisfies the protocol</span>
+<span class="sd">    so `np.from_dlpack` can call `__dlpack__()` to retrieve it.</span>
 <span class="sd">    """</span>
 
     <span class="vm">__slots__</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"_capsule"</span><span class="p">,)</span>
@@ -604,8 +604,8 @@
 <span class="k">def</span><span class="w"> </span><span class="nf">_try_zerocopy_numpy</span><span class="p">(</span><span class="n">field</span><span class="p">:</span> <span class="s2">"Field | Ndarray"</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">copy</span><span class="p">,</span> <span class="n">is_scalar</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span> <span class="n">is_ndarray</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""Try to return a zero-copy numpy array via DLPack.</span>
 
-<span class="sd">    Returns the array on success, or ``None`` when zero-copy is unsupported and ``copy`` is not ``False``. Raises</span>
-<span class="sd">    ``ValueError`` when ``copy=False`` but zero-copy is not available.</span>
+<span class="sd">    Returns the array on success, or `None` when zero-copy is unsupported and `copy` is not `False`. Raises</span>
+<span class="sd">    `ValueError` when `copy=False` but zero-copy is not available.</span>
 <span class="sd">    """</span>
     <span class="k">if</span> <span class="n">impl</span><span class="o">.</span><span class="n">current_cfg</span><span class="p">()</span><span class="o">.</span><span class="n">arch</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">_ARCH_CPU</span><span class="p">:</span>
         <span class="k">if</span> <span class="n">copy</span> <span class="ow">is</span> <span class="kc">False</span><span class="p">:</span>
@@ -704,13 +704,13 @@
         <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">_shape</span><span class="p">:</span>
             <span class="n">phys</span> <span class="o">=</span> <span class="n">cast</span><span class="p">(</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="o">...</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">_snode</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>
             <span class="c1"># For layout-tagged fields the SNode is allocated at the permuted *physical* shape; surface the</span>
-            <span class="c1"># caller-facing *canonical* shape (inverse permutation) to match the ``Tensor`` / ``Ndarray`` contract</span>
-            <span class="c1"># where ``.shape`` is always what was passed into the factory.</span>
+            <span class="c1"># caller-facing *canonical* shape (inverse permutation) to match the `Tensor` / `Ndarray` contract</span>
+            <span class="c1"># where `.shape` is always what was passed into the factory.</span>
             <span class="n">layout</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"_qd_layout"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
             <span class="k">if</span> <span class="n">layout</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
                 <span class="n">layout_t</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">layout</span><span class="p">)</span>
                 <span class="k">if</span> <span class="n">layout_t</span> <span class="o">!=</span> <span class="nb">tuple</span><span class="p">(</span><span class="nb">range</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">layout_t</span><span class="p">)))</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">phys</span><span class="p">)</span> <span class="o">==</span> <span class="nb">len</span><span class="p">(</span><span class="n">layout_t</span><span class="p">):</span>
-                    <span class="c1"># ``phys[p] = canonical[layout[p]]`` ⇒ ``canonical[a] = phys[inv_layout[a]]``.</span>
+                    <span class="c1"># `phys[p] = canonical[layout[p]]` =&gt; `canonical[a] = phys[inv_layout[a]]`.</span>
                     <span class="n">inv</span> <span class="o">=</span> <span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">*</span> <span class="nb">len</span><span class="p">(</span><span class="n">layout_t</span><span class="p">)</span>
                     <span class="k">for</span> <span class="n">p</span><span class="p">,</span> <span class="n">a</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">layout_t</span><span class="p">):</span>
                         <span class="n">inv</span><span class="p">[</span><span class="n">a</span><span class="p">]</span> <span class="o">=</span> <span class="n">p</span>
@@ -723,14 +723,14 @@
 <div class="viewcode-block" id="Field.layout">
 <a class="viewcode-back" href="../../../autoapi/quadrants/lang/field/index.html#quadrants.lang.field.Field.layout">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">layout</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
-<span class="w">        </span><span class="sd">"""Canonical-axis-permutation tuple, or ``None`` for identity.</span>
+<span class="w">        </span><span class="sd">"""Canonical-axis-permutation tuple, or `None` for identity.</span>
 
-<span class="sd">        Mirrors :attr:`Ndarray.layout`: returns the same value the caller passed to ``qd.tensor(..., layout=...)``</span>
-<span class="sd">        (or ``None`` if that kwarg was omitted / was the identity permutation). Lets downstream code introspect the</span>
+<span class="sd">        Mirrors :attr:`Ndarray.layout`: returns the same value the caller passed to `qd.tensor(..., layout=...)`</span>
+<span class="sd">        (or `None` if that kwarg was omitted / was the identity permutation). Lets downstream code introspect the</span>
 <span class="sd">        physical layout without having to know which backend produced the tensor.</span>
 
-<span class="sd">        Fields constructed directly via ``qd.field(..., order=...)`` also report their layout here — the ``order=``</span>
-<span class="sd">        axis-string is translated into an integer permutation and stashed on the same ``_qd_layout`` attribute that</span>
+<span class="sd">        Fields constructed directly via `qd.field(..., order=...)` also report their layout here - the `order=`</span>
+<span class="sd">        axis-string is translated into an integer permutation and stashed on the same `_qd_layout` attribute that</span>
 <span class="sd">        layout-tagged ndarrays use.</span>
 <span class="sd">        """</span>
         <span class="n">layout</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"_qd_layout"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
@@ -790,10 +790,10 @@
     <span class="k">def</span><span class="w"> </span><span class="nf">has_grad</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""Whether this field's adjoint (reverse-mode gradient) SNode is allocated.</span>
 
-<span class="sd">        ``self.grad`` is non-``None`` for every real-dtype field (the wrapper is allocated up-front so</span>
-<span class="sd">        ``qd.root.lazy_grad()`` can populate it later); the actual placed-or-not signal is whether the underlying</span>
-<span class="sd">        SNode has been placed via ``needs_grad=True``, ``qd.root.lazy_grad()``, or an explicit</span>
-<span class="sd">        ``qd.root.dense(...).place(field.grad)``. Mirrors ``self.snode.ptr.has_adjoint()``.</span>
+<span class="sd">        `self.grad` is non-`None` for every real-dtype field (the wrapper is allocated up-front so</span>
+<span class="sd">        `qd.root.lazy_grad()` can populate it later); the actual placed-or-not signal is whether the underlying</span>
+<span class="sd">        SNode has been placed via `needs_grad=True`, `qd.root.lazy_grad()`, or an explicit</span>
+<span class="sd">        `qd.root.dense(...).place(field.grad)`. Mirrors `self.snode.ptr.has_adjoint()`.</span>
 <span class="sd">        """</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">grad</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">grad</span><span class="o">.</span><span class="n">_loop_range</span><span class="p">()</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span></div>
 
@@ -803,20 +803,20 @@
     <span class="k">def</span><span class="w"> </span><span class="nf">has_dual</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""Whether this field's dual (forward-mode gradient) SNode is allocated.</span>
 
-<span class="sd">        Same semantics as :meth:`has_grad` for the dual companion. Mirrors ``self.snode.ptr.has_dual()``.</span>
+<span class="sd">        Same semantics as :meth:`has_grad` for the dual companion. Mirrors `self.snode.ptr.has_dual()`.</span>
 <span class="sd">        """</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">dual</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">dual</span><span class="o">.</span><span class="n">_loop_range</span><span class="p">()</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span></div>
 
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_require_placed</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">"""Raise ``QuadrantsRuntimeError`` if this field's underlying SNode has never been placed.</span>
+<span class="w">        </span><span class="sd">"""Raise `QuadrantsRuntimeError` if this field's underlying SNode has never been placed.</span>
 
-<span class="sd">        ``create_field_member`` allocates an adjoint / dual ``FieldExpression`` for every real-dtype field so that</span>
-<span class="sd">        ``qd.root.lazy_grad()`` / ``qd.root.lazy_dual()`` can place it on demand, but ``_field()`` only calls</span>
-<span class="sd">        ``place_child`` when ``needs_grad`` / ``needs_dual`` is set. Reaching the wrapper directly and writing or</span>
-<span class="sd">        reading it (e.g. ``field.grad.fill(0.0)``) before the SNode is placed used to crash deep inside ``fill_field``</span>
-<span class="sd">        AST compilation with ``AttributeError: 'NoneType' object has no attribute 'data_type'``. Surface the same</span>
-<span class="sd">        situation as a clear ``QuadrantsRuntimeError`` so callers see the actual problem instead of a stack frame in</span>
+<span class="sd">        `create_field_member` allocates an adjoint / dual `FieldExpression` for every real-dtype field so that</span>
+<span class="sd">        `qd.root.lazy_grad()` / `qd.root.lazy_dual()` can place it on demand, but `_field()` only calls</span>
+<span class="sd">        `place_child` when `needs_grad` / `needs_dual` is set. Reaching the wrapper directly and writing or</span>
+<span class="sd">        reading it (e.g. `field.grad.fill(0.0)`) before the SNode is placed used to crash deep inside `fill_field`</span>
+<span class="sd">        AST compilation with `AttributeError: 'NoneType' object has no attribute 'data_type'`. Surface the same</span>
+<span class="sd">        situation as a clear `QuadrantsRuntimeError` so callers see the actual problem instead of a stack frame in</span>
 <span class="sd">        kernel template instantiation.</span>
 <span class="sd">        """</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_loop_range</span><span class="p">()</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
@@ -841,8 +841,8 @@
 <span class="w">        </span><span class="sd">"""Converts `self` to a numpy array.</span>
 
 <span class="sd">        Args:</span>
-<span class="sd">            copy: ``True`` (default) returns an independent copy, ``False`` requires zero-copy or raises,</span>
-<span class="sd">                ``None`` uses zero-copy when available and falls back to a copy otherwise.</span>
+<span class="sd">            copy: `True` (default) returns an independent copy, `False` requires zero-copy or raises,</span>
+<span class="sd">                `None` uses zero-copy when available and falls back to a copy otherwise.</span>
 
 <span class="sd">        Returns:</span>
 <span class="sd">            numpy.ndarray: The result numpy array.</span>
@@ -858,8 +858,8 @@
 
 <span class="sd">        Args:</span>
 <span class="sd">            device (torch.device, optional): The desired device of returned tensor.</span>
-<span class="sd">            copy: ``True`` (default) returns an independent copy, ``False`` requires zero-copy or raises,</span>
-<span class="sd">                ``None`` uses zero-copy when available and falls back to a copy otherwise.</span>
+<span class="sd">            copy: `True` (default) returns an independent copy, `False` requires zero-copy or raises,</span>
+<span class="sd">                `None` uses zero-copy when available and falls back to a copy otherwise.</span>
 
 <span class="sd">        Returns:</span>
 <span class="sd">            torch.tensor: The result torch tensor.</span>
@@ -940,10 +940,10 @@
         <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">key</span><span class="p">)</span> <span class="o">!=</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">shape</span><span class="p">):</span>
             <span class="k">raise</span> <span class="ne">AssertionError</span><span class="p">(</span><span class="s2">"Slicing is not supported on qd.field"</span><span class="p">)</span>
 
-        <span class="c1"># For layout-tagged fields (``_qd_layout = (a0, a1, ..., a_{N-1})`` canonical-axis permutation), the user writes</span>
+        <span class="c1"># For layout-tagged fields (`_qd_layout = (a0, a1, ..., a_{N-1})` canonical-axis permutation), the user writes</span>
         <span class="c1"># indices in canonical order but the underlying flat rank-N SNode is allocated at the permuted physical shape</span>
-        <span class="c1"># and expects physical-order indices. Mirrors ``Tensor._permute_key`` in ``_tensor_wrapper.py``. Uses the same</span>
-        <span class="c1"># convention as :func:`build_Subscript`: physical index at nesting level ``p`` is ``canonical[layout[p]]``.</span>
+        <span class="c1"># and expects physical-order indices. Mirrors `Tensor._permute_key` in `_tensor_wrapper.py`. Uses the same</span>
+        <span class="c1"># convention as :func:`build_Subscript`: physical index at nesting level `p` is `canonical[layout[p]]`.</span>
         <span class="n">layout</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"_qd_layout"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">layout</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">layout_t</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">layout</span><span class="p">)</span>
@@ -990,10 +990,10 @@
 <span class="w">        </span><span class="sd">"""Export this field as a DLPack capsule.</span>
 
 <span class="sd">        Args:</span>
-<span class="sd">            versioned: If True, emit a DLPack v1 ``DLManagedTensorVersioned`` capsule (``"dltensor_versioned"``,</span>
-<span class="sd">                ``flags=0``). NumPy &gt;= 2.1 can consume v1 capsules and returns writable arrays; NumPy 2.0 marks v0</span>
+<span class="sd">            versioned: If True, emit a DLPack v1 `DLManagedTensorVersioned` capsule (`"dltensor_versioned"`,</span>
+<span class="sd">                `flags=0`). NumPy &gt;= 2.1 can consume v1 capsules and returns writable arrays; NumPy 2.0 marks v0</span>
 <span class="sd">                capsules read-only; NumPy &lt; 2.1 cannot consume v1 capsules at all. If False (default), emit a v0</span>
-<span class="sd">                ``DLManagedTensor`` (``"dltensor"``), required by ``torch.utils.dlpack.from_dlpack``.</span>
+<span class="sd">                `DLManagedTensor` (`"dltensor"`), required by `torch.utils.dlpack.from_dlpack`.</span>
 
 <span class="sd">        Note: caller is responsible for calling qd.sync() between modifying the field and reading it.</span>
 <span class="sd">        """</span>
@@ -1001,18 +1001,18 @@
         <span class="k">try</span><span class="p">:</span>
             <span class="n">capsule</span> <span class="o">=</span> <span class="n">impl</span><span class="o">.</span><span class="n">get_runtime</span><span class="p">()</span><span class="o">.</span><span class="n">prog</span><span class="o">.</span><span class="n">field_to_dlpack</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_snode</span><span class="o">.</span><span class="n">ptr</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="n">versioned</span><span class="o">=</span><span class="n">versioned</span><span class="p">)</span>
         <span class="k">except</span> <span class="ne">ModuleNotFoundError</span><span class="p">:</span>
-            <span class="c1"># The C++ ``field_to_dlpack`` calls ``torch_supports_byte_offset`` which unconditionally does ``import</span>
-            <span class="c1"># torch``. Guard here so callers that don't need torch (e.g. raw DLPack consumers) get a clear error</span>
+            <span class="c1"># The C++ `field_to_dlpack` calls `torch_supports_byte_offset` which unconditionally does `import</span>
+            <span class="c1"># torch`. Guard here so callers that don't need torch (e.g. raw DLPack consumers) get a clear error</span>
             <span class="c1"># instead of a worker crash.</span>
             <span class="k">raise</span> <span class="ne">ModuleNotFoundError</span><span class="p">(</span>
                 <span class="s2">"field.to_dlpack() requires torch to be installed "</span>
                 <span class="s2">"(the C++ layer checks torch version for DLPack byte_offset support)"</span>
             <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="kc">None</span>
         <span class="c1"># For layout-tagged fields the underlying dense SNode is allocated at the *permuted physical* shape; the C++</span>
-        <span class="c1"># ``field_to_dlpack`` reports that physical shape because the SNode hierarchy no longer encodes the</span>
-        <span class="c1"># canonical-axis permutation (which now lives on the Python-side ``_qd_layout`` attribute instead of nested</span>
+        <span class="c1"># `field_to_dlpack` reports that physical shape because the SNode hierarchy no longer encodes the</span>
+        <span class="c1"># canonical-axis permutation (which now lives on the Python-side `_qd_layout` attribute instead of nested</span>
         <span class="c1"># rank-1 SNodes). Patch the DLManagedTensor in place so consumers see the canonical shape with permuted</span>
-        <span class="c1"># strides — the same view contract that layout-tagged ndarrays produce.</span>
+        <span class="c1"># strides - the same view contract that layout-tagged ndarrays produce.</span>
         <span class="n">layout</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"_qd_layout"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">layout</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">_patch_field_dlpack_canonical</span><span class="p">(</span><span class="n">capsule</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">layout</span><span class="p">))</span>
@@ -1040,12 +1040,12 @@
 <div class="viewcode-block" id="ScalarField.to_numpy">
 <a class="viewcode-back" href="../../../autoapi/quadrants/lang/field/index.html#quadrants.lang.field.ScalarField.to_numpy">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">to_numpy</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">copy</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
-<span class="w">        </span><span class="sd">"""Converts this field to a ``numpy.ndarray``.</span>
+<span class="w">        </span><span class="sd">"""Converts this field to a `numpy.ndarray`.</span>
 
 <span class="sd">        Args:</span>
 <span class="sd">            dtype: Optional target numpy dtype.</span>
-<span class="sd">            copy: ``True`` (default) returns an independent copy, ``False`` requires zero-copy or raises,</span>
-<span class="sd">                ``None`` uses zero-copy when available and falls back to a copy otherwise.</span>
+<span class="sd">            copy: `True` (default) returns an independent copy, `False` requires zero-copy or raises,</span>
+<span class="sd">                `None` uses zero-copy when available and falls back to a copy otherwise.</span>
 <span class="sd">        """</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_require_placed</span><span class="p">()</span>
         <span class="k">if</span> <span class="n">copy</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">True</span><span class="p">:</span>
@@ -1077,12 +1077,12 @@
 <div class="viewcode-block" id="ScalarField.to_torch">
 <a class="viewcode-back" href="../../../autoapi/quadrants/lang/field/index.html#quadrants.lang.field.ScalarField.to_torch">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">to_torch</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">device</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">copy</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
-<span class="w">        </span><span class="sd">"""Converts this field to a ``torch.Tensor``.</span>
+<span class="w">        </span><span class="sd">"""Converts this field to a `torch.Tensor`.</span>
 
 <span class="sd">        Args:</span>
 <span class="sd">            device: Optional torch device for the returned tensor.</span>
-<span class="sd">            copy: ``True`` (default) returns an independent copy, ``False`` requires zero-copy or raises,</span>
-<span class="sd">                ``None`` uses zero-copy when available and falls back to a copy otherwise.</span>
+<span class="sd">            copy: `True` (default) returns an independent copy, `False` requires zero-copy or raises,</span>
+<span class="sd">                `None` uses zero-copy when available and falls back to a copy otherwise.</span>
 <span class="sd">        """</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_require_placed</span><span class="p">()</span>
         <span class="k">if</span> <span class="n">copy</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">True</span><span class="p">:</span>

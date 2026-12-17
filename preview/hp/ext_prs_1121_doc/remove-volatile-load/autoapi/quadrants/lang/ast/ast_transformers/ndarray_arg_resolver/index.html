@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>quadrants.lang.ast.ast_transformers.ndarray_arg_resolver &#8212; Quadrants 1.5.1 documentation</title>
+    <title>quadrants.lang.ast.ast_transformers.ndarray_arg_resolver &#8212; Quadrants 1.6.0 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../../../../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../../../../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../../../../../_static/documentation_options.js?v=44dfd65d"></script>
+    <script src="../../../../../../_static/documentation_options.js?v=72d88caf"></script>
     <script src="../../../../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -62,7 +62,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.5.1" />
+  <meta name="docsearch:version" content="1.6.0" />
   
     
     <script src="../../../../../../_static/searchtools.js"></script>
@@ -130,7 +130,7 @@
   
   
   
-    <p class="title logo__title">Quadrants 1.5.1 documentation</p>
+    <p class="title logo__title">Quadrants 1.6.0 documentation</p>
   
 </a></div>
     
@@ -369,22 +369,22 @@
   <section id="module-quadrants.lang.ast.ast_transformers.ndarray_arg_resolver">
 <span id="quadrants-lang-ast-ast-transformers-ndarray-arg-resolver"></span><h1>quadrants.lang.ast.ast_transformers.ndarray_arg_resolver<a class="headerlink" href="#module-quadrants.lang.ast.ast_transformers.ndarray_arg_resolver" title="Link to this heading">#</a></h1>
 <p>Resolve an ndarray-referencing AST expression to its flat C++ kernel arg-id at AST-build time.</p>
-<p>Lives alongside <code class="docutils literal notranslate"><span class="pre">checkpoint_transformer.py</span></code> / <code class="docutils literal notranslate"><span class="pre">call_transformer.py</span></code> so the central <code class="docutils literal notranslate"><span class="pre">ast_transformer.py</span></code> file
-doesn’t have to grow per-feature. Both <code class="docutils literal notranslate"><span class="pre">qd.checkpoint(yield_on=...)</span></code> (via
-<code class="docutils literal notranslate"><span class="pre">CheckpointTransformer.build_checkpoint_with</span></code>) and <code class="docutils literal notranslate"><span class="pre">qd.graph_do_while(...)</span></code> (via <code class="docutils literal notranslate"><span class="pre">ASTTransformer.build_While</span></code>)
+<p>Lives alongside <code class="code docutils literal notranslate"><span class="pre">checkpoint_transformer.py</span></code> / <code class="code docutils literal notranslate"><span class="pre">call_transformer.py</span></code> so the central <code class="code docutils literal notranslate"><span class="pre">ast_transformer.py</span></code> file
+doesn’t have to grow per-feature. Both <code class="code docutils literal notranslate"><span class="pre">qd.checkpoint(yield_on=...)</span></code> (via
+<code class="code docutils literal notranslate"><span class="pre">CheckpointTransformer.build_checkpoint_with</span></code>) and <code class="code docutils literal notranslate"><span class="pre">qd.graph_do_while(...)</span></code> (via <code class="code docutils literal notranslate"><span class="pre">ASTTransformer.build_While</span></code>)
 share this helper: each form takes a control-flag / counter ndarray argument that may be a bare kernel parameter
-(e.g. <code class="docutils literal notranslate"><span class="pre">flag</span></code>), a <code class="docutils literal notranslate"><span class="pre">&#64;qd.data_oriented</span></code> member ndarray (e.g. <code class="docutils literal notranslate"><span class="pre">self.flag</span></code>), or a <code class="docutils literal notranslate"><span class="pre">&#64;dataclasses.dataclass</span></code>
-parameter member (e.g. <code class="docutils literal notranslate"><span class="pre">params.flag</span></code>). All three flatten to the same <code class="docutils literal notranslate"><span class="pre">ExternalTensorExpression</span></code> after AST build,
+(e.g. <code class="code docutils literal notranslate"><span class="pre">flag</span></code>), a <code class="code docutils literal notranslate"><span class="pre">&#64;qd.data_oriented</span></code> member ndarray (e.g. <code class="code docutils literal notranslate"><span class="pre">self.flag</span></code>), or a <code class="code docutils literal notranslate"><span class="pre">&#64;dataclasses.dataclass</span></code>
+parameter member (e.g. <code class="code docutils literal notranslate"><span class="pre">params.flag</span></code>). All three flatten to the same <code class="code docutils literal notranslate"><span class="pre">ExternalTensorExpression</span></code> after AST build,
 so resolving the arg-id here – once, at kernel build time – means the runtime launch path can forward it directly
-with no per-launch name matching (which was the original <code class="docutils literal notranslate"><span class="pre">_checkpoint_helpers</span></code> approach and is incompatible with
+with no per-launch name matching (which was the original <code class="code docutils literal notranslate"><span class="pre">_checkpoint_helpers</span></code> approach and is incompatible with
 member-ndarray flattening, since the flattened name is synthesised).</p>
-<p>See <code class="docutils literal notranslate"><span class="pre">docs/source/user_guide/graph.md</span></code> for the user-facing surface.</p>
+<p>See <code class="code docutils literal notranslate"><span class="pre">docs/source/user_guide/graph.md</span></code> for the user-facing surface.</p>
 <section id="functions">
 <h2>Functions<a class="headerlink" href="#functions" title="Link to this heading">#</a></h2>
 <div class="pst-scrollable-table-container"><table class="autosummary longtable table">
 <tbody>
 <tr class="row-odd"><td><p><a class="reference internal" href="#quadrants.lang.ast.ast_transformers.ndarray_arg_resolver.resolve_ndarray_kernel_arg_id" title="quadrants.lang.ast.ast_transformers.ndarray_arg_resolver.resolve_ndarray_kernel_arg_id"><code class="xref py py-obj docutils literal notranslate"><span class="pre">resolve_ndarray_kernel_arg_id</span></code></a>(ctx, kernel, node, usage) → tuple[str, int]</p></td>
-<td><p>Resolve <code class="docutils literal notranslate"><span class="pre">node</span></code> to <code class="docutils literal notranslate"><span class="pre">(label,</span> <span class="pre">flat_cpp_arg_id)</span></code> at AST-build time.</p></td>
+<td><p>Resolve <code class="code docutils literal notranslate"><span class="pre">node</span></code> to <code class="code docutils literal notranslate"><span class="pre">(label,</span> <span class="pre">flat_cpp_arg_id)</span></code> at AST-build time.</p></td>
 </tr>
 </tbody>
 </table>
@@ -395,16 +395,16 @@ member-ndarray flattening, since the flattened name is synthesised).</p>
 <dl class="py function">
 <dt class="sig sig-object py" id="quadrants.lang.ast.ast_transformers.ndarray_arg_resolver.resolve_ndarray_kernel_arg_id">
 <span class="sig-prename descclassname"><span class="pre">quadrants.lang.ast.ast_transformers.ndarray_arg_resolver.</span></span><span class="sig-name descname"><span class="pre">resolve_ndarray_kernel_arg_id</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ctx</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="../../ast_transformer_utils/index.html#quadrants.lang.ast.ast_transformer_utils.FuncCompilePassContext" title="quadrants.lang.ast.ast_transformer_utils.FuncCompilePassContext"><span class="pre">quadrants.lang.ast.ast_transformer_utils.FuncCompilePassContext</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">kernel</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">node</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">ast.expr</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">usage</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">int</span><span class="p"><span class="pre">]</span></span></span></span><a class="reference internal" href="../../../../../../_modules/quadrants/lang/ast/ast_transformers/ndarray_arg_resolver.html#resolve_ndarray_kernel_arg_id"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.ast.ast_transformers.ndarray_arg_resolver.resolve_ndarray_kernel_arg_id" title="Link to this definition">#</a></dt>
-<dd><p>Resolve <code class="docutils literal notranslate"><span class="pre">node</span></code> to <code class="docutils literal notranslate"><span class="pre">(label,</span> <span class="pre">flat_cpp_arg_id)</span></code> at AST-build time.</p>
-<p>Shared between <code class="docutils literal notranslate"><span class="pre">qd.checkpoint(yield_on=...)</span></code> and <code class="docutils literal notranslate"><span class="pre">qd.graph_do_while(...)</span></code> to turn the control-flag argument into
-the flat C++ arg-id the runtime matches against. <code class="docutils literal notranslate"><span class="pre">node</span></code> is an <code class="docutils literal notranslate"><span class="pre">ast.Name</span></code> (a bare kernel parameter, e.g.
-<code class="docutils literal notranslate"><span class="pre">flag</span></code>) or an <code class="docutils literal notranslate"><span class="pre">ast.Attribute</span></code> chain (e.g. <code class="docutils literal notranslate"><span class="pre">self.flag</span></code> for a <code class="docutils literal notranslate"><span class="pre">&#64;qd.data_oriented</span></code> owner, or <code class="docutils literal notranslate"><span class="pre">params.flag</span></code>
-where <code class="docutils literal notranslate"><span class="pre">params</span></code> is a <code class="docutils literal notranslate"><span class="pre">&#64;dataclasses.dataclass</span></code> kernel parameter). We build the expression through the normal AST
+<dd><p>Resolve <code class="code docutils literal notranslate"><span class="pre">node</span></code> to <code class="code docutils literal notranslate"><span class="pre">(label,</span> <span class="pre">flat_cpp_arg_id)</span></code> at AST-build time.</p>
+<p>Shared between <code class="code docutils literal notranslate"><span class="pre">qd.checkpoint(yield_on=...)</span></code> and <code class="code docutils literal notranslate"><span class="pre">qd.graph_do_while(...)</span></code> to turn the control-flag argument into
+the flat C++ arg-id the runtime matches against. <code class="code docutils literal notranslate"><span class="pre">node</span></code> is an <code class="code docutils literal notranslate"><span class="pre">ast.Name</span></code> (a bare kernel parameter, e.g.
+<code class="code docutils literal notranslate"><span class="pre">flag</span></code>) or an <code class="code docutils literal notranslate"><span class="pre">ast.Attribute</span></code> chain (e.g. <code class="code docutils literal notranslate"><span class="pre">self.flag</span></code> for a <code class="code docutils literal notranslate"><span class="pre">&#64;qd.data_oriented</span></code> owner, or <code class="code docutils literal notranslate"><span class="pre">params.flag</span></code>
+where <code class="code docutils literal notranslate"><span class="pre">params</span></code> is a <code class="code docutils literal notranslate"><span class="pre">&#64;dataclasses.dataclass</span></code> kernel parameter). We build the expression through the normal AST
 machinery and read the arg-id off the resulting external-tensor expression – this unifies the bare-param and
 member-ndarray cases, since both flatten to a real ndarray kernel argument carrying its arg-id on the
-<code class="docutils literal notranslate"><span class="pre">ExternalTensorExpression</span></code>.</p>
-<p><code class="docutils literal notranslate"><span class="pre">usage</span></code> is the call form (e.g. <code class="docutils literal notranslate"><span class="pre">&quot;qd.checkpoint(yield_on=...)&quot;</span></code>) used in the error message. Raises
-<code class="docutils literal notranslate"><span class="pre">QuadrantsSyntaxError</span></code> if the expression does not resolve to an ndarray kernel argument.</p>
+<code class="code docutils literal notranslate"><span class="pre">ExternalTensorExpression</span></code>.</p>
+<p><code class="code docutils literal notranslate"><span class="pre">usage</span></code> is the call form (e.g. <code class="code docutils literal notranslate"><span class="pre">&quot;qd.checkpoint(yield_on=...)&quot;</span></code>) used in the error message. Raises
+<code class="code docutils literal notranslate"><span class="pre">QuadrantsSyntaxError</span></code> if the expression does not resolve to an ndarray kernel argument.</p>
 </dd></dl>
 
 </section>

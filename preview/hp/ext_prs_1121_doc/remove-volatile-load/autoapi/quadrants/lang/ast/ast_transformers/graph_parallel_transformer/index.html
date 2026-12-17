@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>quadrants.lang.ast.ast_transformers.graph_parallel_transformer &#8212; Quadrants 1.5.1 documentation</title>
+    <title>quadrants.lang.ast.ast_transformers.graph_parallel_transformer &#8212; Quadrants 1.6.0 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../../../../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../../../../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../../../../../_static/documentation_options.js?v=44dfd65d"></script>
+    <script src="../../../../../../_static/documentation_options.js?v=72d88caf"></script>
     <script src="../../../../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -62,7 +62,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.5.1" />
+  <meta name="docsearch:version" content="1.6.0" />
   
     
     <script src="../../../../../../_static/searchtools.js"></script>
@@ -130,7 +130,7 @@
   
   
   
-    <p class="title logo__title">Quadrants 1.5.1 documentation</p>
+    <p class="title logo__title">Quadrants 1.6.0 documentation</p>
   
 </a></div>
     
@@ -368,15 +368,15 @@
                   
   <section id="module-quadrants.lang.ast.ast_transformers.graph_parallel_transformer">
 <span id="quadrants-lang-ast-ast-transformers-graph-parallel-transformer"></span><h1>quadrants.lang.ast.ast_transformers.graph_parallel_transformer<a class="headerlink" href="#module-quadrants.lang.ast.ast_transformers.graph_parallel_transformer" title="Link to this heading">#</a></h1>
-<p>AST recognition, validation, and lowering for <code class="docutils literal notranslate"><span class="pre">qd.graph_parallel_context()</span></code> / <code class="docutils literal notranslate"><span class="pre">qd.graph_parallel()</span></code> blocks.</p>
-<p>Lives alongside <code class="docutils literal notranslate"><span class="pre">checkpoint_transformer.py</span></code> / <code class="docutils literal notranslate"><span class="pre">function_def_transformer.py</span></code> so that <code class="docutils literal notranslate"><span class="pre">ast_transformer.py</span></code> doesn’t
-have to grow per-feature. <code class="docutils literal notranslate"><span class="pre">ASTTransformer.build_With</span></code> forwards <code class="docutils literal notranslate"><span class="pre">qd.graph_parallel_context()</span></code> regions and their
-<code class="docutils literal notranslate"><span class="pre">qd.graph_parallel()</span></code> sections into the static methods here.</p>
-<p>A <code class="docutils literal notranslate"><span class="pre">qd.graph_parallel_context()</span></code> region tags its body with a per-kernel region id (via
-<code class="docutils literal notranslate"><span class="pre">begin/end_graph_parallel_context</span></code>) and each <code class="docutils literal notranslate"><span class="pre">qd.graph_parallel()</span></code> section inside lowers to a stream-parallel group
-(via <code class="docutils literal notranslate"><span class="pre">begin/end_stream_parallel</span></code>). The graph builder forks the distinct groups of one region in a contiguous run and
+<p>AST recognition, validation, and lowering for <code class="code docutils literal notranslate"><span class="pre">qd.graph_parallel_context()</span></code> / <code class="code docutils literal notranslate"><span class="pre">qd.graph_parallel()</span></code> blocks.</p>
+<p>Lives alongside <code class="code docutils literal notranslate"><span class="pre">checkpoint_transformer.py</span></code> / <code class="code docutils literal notranslate"><span class="pre">function_def_transformer.py</span></code> so that <code class="code docutils literal notranslate"><span class="pre">ast_transformer.py</span></code> doesn’t
+have to grow per-feature. <code class="code docutils literal notranslate"><span class="pre">ASTTransformer.build_With</span></code> forwards <code class="code docutils literal notranslate"><span class="pre">qd.graph_parallel_context()</span></code> regions and their
+<code class="code docutils literal notranslate"><span class="pre">qd.graph_parallel()</span></code> sections into the static methods here.</p>
+<p>A <code class="code docutils literal notranslate"><span class="pre">qd.graph_parallel_context()</span></code> region tags its body with a per-kernel region id (via
+<code class="code docutils literal notranslate"><span class="pre">begin/end_graph_parallel_context</span></code>) and each <code class="code docutils literal notranslate"><span class="pre">qd.graph_parallel()</span></code> section inside lowers to a stream-parallel group
+(via <code class="code docutils literal notranslate"><span class="pre">begin/end_stream_parallel</span></code>). The graph builder forks the distinct groups of one region in a contiguous run and
 joins them; the region id keeps two back-to-back regions apart (each gets its own join). See
-<code class="docutils literal notranslate"><span class="pre">docs/source/user_guide/graph.md</span></code> for the user-facing surface.</p>
+<code class="code docutils literal notranslate"><span class="pre">docs/source/user_guide/graph.md</span></code> for the user-facing surface.</p>
 <section id="classes">
 <h2>Classes<a class="headerlink" href="#classes" title="Link to this heading">#</a></h2>
 <div class="pst-scrollable-table-container"><table class="autosummary longtable table">
@@ -396,25 +396,25 @@ joins them; the region id keeps two back-to-back regions apart (each gets its ow
 <dd><dl class="py method">
 <dt class="sig sig-object py" id="quadrants.lang.ast.ast_transformers.graph_parallel_transformer.GraphParallelTransformer.is_graph_parallel_context_call">
 <span class="property"><span class="k"><span class="pre">static</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">is_graph_parallel_context_call</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">node</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">ast.expr</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">bool</span></span></span><a class="reference internal" href="../../../../../../_modules/quadrants/lang/ast/ast_transformers/graph_parallel_transformer.html#GraphParallelTransformer.is_graph_parallel_context_call"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.ast.ast_transformers.graph_parallel_transformer.GraphParallelTransformer.is_graph_parallel_context_call" title="Link to this definition">#</a></dt>
-<dd><p>If <em>node</em> is a <code class="docutils literal notranslate"><span class="pre">qd.graph.parallel_context()</span></code> (or deprecated <code class="docutils literal notranslate"><span class="pre">qd.graph_parallel_context()</span></code>) call return
+<dd><p>If <em>node</em> is a <code class="code docutils literal notranslate"><span class="pre">qd.graph.parallel_context()</span></code> (or deprecated <code class="code docutils literal notranslate"><span class="pre">qd.graph_parallel_context()</span></code>) call return
 True, else False.</p>
 </dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="quadrants.lang.ast.ast_transformers.graph_parallel_transformer.GraphParallelTransformer.is_parallel_section_call">
 <span class="property"><span class="k"><span class="pre">static</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">is_parallel_section_call</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">node</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">ast.expr</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">bool</span></span></span><a class="reference internal" href="../../../../../../_modules/quadrants/lang/ast/ast_transformers/graph_parallel_transformer.html#GraphParallelTransformer.is_parallel_section_call"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.ast.ast_transformers.graph_parallel_transformer.GraphParallelTransformer.is_parallel_section_call" title="Link to this definition">#</a></dt>
-<dd><p>If <em>node</em> is a <code class="docutils literal notranslate"><span class="pre">qd.graph.parallel()</span></code> (or deprecated <code class="docutils literal notranslate"><span class="pre">qd.graph_parallel()</span></code>) section call return True, else
-False. The call shape is validated here so misuse raises at the <code class="docutils literal notranslate"><span class="pre">with</span></code> site rather than later.</p>
+<dd><p>If <em>node</em> is a <code class="code docutils literal notranslate"><span class="pre">qd.graph.parallel()</span></code> (or deprecated <code class="code docutils literal notranslate"><span class="pre">qd.graph_parallel()</span></code>) section call return True, else
+False. The call shape is validated here so misuse raises at the <code class="code docutils literal notranslate"><span class="pre">with</span></code> site rather than later.</p>
 </dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="quadrants.lang.ast.ast_transformers.graph_parallel_transformer.GraphParallelTransformer.build_graph_parallel_context_with">
 <span class="property"><span class="k"><span class="pre">static</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">build_graph_parallel_context_with</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ctx</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="../../ast_transformer_utils/index.html#quadrants.lang.ast.ast_transformer_utils.FuncCompilePassContext" title="quadrants.lang.ast.ast_transformer_utils.FuncCompilePassContext"><span class="pre">quadrants.lang.ast.ast_transformer_utils.FuncCompilePassContext</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">node</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">ast.With</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">build_stmts</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="reference internal" href="../../../../../../_modules/quadrants/lang/ast/ast_transformers/graph_parallel_transformer.html#GraphParallelTransformer.build_graph_parallel_context_with"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.ast.ast_transformers.graph_parallel_transformer.GraphParallelTransformer.build_graph_parallel_context_with" title="Link to this definition">#</a></dt>
-<dd><p>Handles <code class="docutils literal notranslate"><span class="pre">with</span> <span class="pre">qd.graph_parallel_context():</span></code> fork/join regions.</p>
+<dd><p>Handles <code class="code docutils literal notranslate"><span class="pre">with</span> <span class="pre">qd.graph_parallel_context():</span></code> fork/join regions.</p>
 <p>Validates the use-site (kernel must be graph=True, no nesting), then validates the whole region grammar up-front
-via <code class="docutils literal notranslate"><span class="pre">validate_region</span></code> (the single source of truth for what a region / section may contain), then walks the
+via <code class="code docutils literal notranslate"><span class="pre">validate_region</span></code> (the single source of truth for what a region / section may contain), then walks the
 body. The region is bracketed with begin/end_graph_parallel_context() so its body carries a per-kernel region id,
-and each <code class="docutils literal notranslate"><span class="pre">qd.graph_parallel</span></code> section inside lowers to a stream-parallel group (via begin/end_stream_parallel).
+and each <code class="code docutils literal notranslate"><span class="pre">qd.graph_parallel</span></code> section inside lowers to a stream-parallel group (via begin/end_stream_parallel).
 The graph builder forks the distinct groups of one region in a contiguous run and joins them; the region id keeps
 two back-to-back regions apart (each gets its own join).</p>
 </dd></dl>
@@ -422,19 +422,19 @@ two back-to-back regions apart (each gets its own join).</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="quadrants.lang.ast.ast_transformers.graph_parallel_transformer.GraphParallelTransformer.validate_region">
 <span class="property"><span class="k"><span class="pre">static</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">validate_region</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ctx</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="../../ast_transformer_utils/index.html#quadrants.lang.ast.ast_transformer_utils.FuncCompilePassContext" title="quadrants.lang.ast.ast_transformer_utils.FuncCompilePassContext"><span class="pre">quadrants.lang.ast.ast_transformer_utils.FuncCompilePassContext</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">node</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">ast.With</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="reference internal" href="../../../../../../_modules/quadrants/lang/ast/ast_transformers/graph_parallel_transformer.html#GraphParallelTransformer.validate_region"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.ast.ast_transformers.graph_parallel_transformer.GraphParallelTransformer.validate_region" title="Link to this definition">#</a></dt>
-<dd><p>Validate an entire <code class="docutils literal notranslate"><span class="pre">qd.graph_parallel_context()</span></code> region (body + every section’s body) up-front. The single
+<dd><p>Validate an entire <code class="code docutils literal notranslate"><span class="pre">qd.graph_parallel_context()</span></code> region (body + every section’s body) up-front. The single
 entry point for the region/section grammar; see the block comment above.</p>
 </dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="quadrants.lang.ast.ast_transformers.graph_parallel_transformer.GraphParallelTransformer.build_parallel_section_with">
 <span class="property"><span class="k"><span class="pre">static</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">build_parallel_section_with</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ctx</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="../../ast_transformer_utils/index.html#quadrants.lang.ast.ast_transformer_utils.FuncCompilePassContext" title="quadrants.lang.ast.ast_transformer_utils.FuncCompilePassContext"><span class="pre">quadrants.lang.ast.ast_transformer_utils.FuncCompilePassContext</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">node</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">ast.With</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">build_stmts</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="reference internal" href="../../../../../../_modules/quadrants/lang/ast/ast_transformers/graph_parallel_transformer.html#GraphParallelTransformer.build_parallel_section_with"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.ast.ast_transformers.graph_parallel_transformer.GraphParallelTransformer.build_parallel_section_with" title="Link to this definition">#</a></dt>
-<dd><p>Handles a <code class="docutils literal notranslate"><span class="pre">with</span> <span class="pre">qd.graph_parallel():</span></code> section of a <code class="docutils literal notranslate"><span class="pre">qd.graph_parallel_context()</span></code> region.</p>
-<p>The section body grammar is validated up-front by <code class="docutils literal notranslate"><span class="pre">validate_region</span></code> (called from
-<code class="docutils literal notranslate"><span class="pre">build_graph_parallel_context_with</span></code>); here we only re-check the use-site (a section must be inside a region –
-a case <code class="docutils literal notranslate"><span class="pre">validate_region</span></code> never sees) and then reuse the stream-parallel tagging: begin_stream_parallel()
-assigns this <code class="docutils literal notranslate"><span class="pre">qd.graph_parallel</span></code> section a fresh <code class="docutils literal notranslate"><span class="pre">stream_parallel_group_id</span></code> that every for-loop in the body
-inherits, so the offloaded tasks carry the <code class="docutils literal notranslate"><span class="pre">qd.graph_parallel</span></code> section id all the way to the graph builder.</p>
+<dd><p>Handles a <code class="code docutils literal notranslate"><span class="pre">with</span> <span class="pre">qd.graph_parallel():</span></code> section of a <code class="code docutils literal notranslate"><span class="pre">qd.graph_parallel_context()</span></code> region.</p>
+<p>The section body grammar is validated up-front by <code class="code docutils literal notranslate"><span class="pre">validate_region</span></code> (called from
+<code class="code docutils literal notranslate"><span class="pre">build_graph_parallel_context_with</span></code>); here we only re-check the use-site (a section must be inside a region –
+a case <code class="code docutils literal notranslate"><span class="pre">validate_region</span></code> never sees) and then reuse the stream-parallel tagging: begin_stream_parallel()
+assigns this <code class="code docutils literal notranslate"><span class="pre">qd.graph_parallel</span></code> section a fresh <code class="code docutils literal notranslate"><span class="pre">stream_parallel_group_id</span></code> that every for-loop in the body
+inherits, so the offloaded tasks carry the <code class="code docutils literal notranslate"><span class="pre">qd.graph_parallel</span></code> section id all the way to the graph builder.</p>
 </dd></dl>
 
 </dd></dl>

@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>quadrants.lang.ast.ast_transformer &#8212; Quadrants 1.5.1 documentation</title>
+    <title>quadrants.lang.ast.ast_transformer &#8212; Quadrants 1.6.0 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../../../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../../../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../../../../_static/documentation_options.js?v=44dfd65d"></script>
+    <script src="../../../../../_static/documentation_options.js?v=72d88caf"></script>
     <script src="../../../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -62,7 +62,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.5.1" />
+  <meta name="docsearch:version" content="1.6.0" />
   
     
     <script src="../../../../../_static/searchtools.js"></script>
@@ -130,7 +130,7 @@
   
   
   
-    <p class="title logo__title">Quadrants 1.5.1 documentation</p>
+    <p class="title logo__title">Quadrants 1.6.0 documentation</p>
   
 </a></div>
     
@@ -446,7 +446,7 @@
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>ctx</strong> (<em>ast_builder_utils.BuilderContext</em>) – The builder context.</p></li>
-<li><p><strong>target</strong> (<em>ast.Name</em>) – A variable name. <cite>target.id</cite> holds the name as a string.</p></li>
+<li><p><strong>target</strong> (<em>ast.Name</em>) – A variable name. <code class="code docutils literal notranslate"><span class="pre">target.id</span></code> holds the name as a string.</p></li>
 <li><p><strong>annotation</strong> – A type we hope to assign to the target</p></li>
 <li><p><strong>value</strong> – A node representing the value.</p></li>
 <li><p><strong>is_static_assign</strong> – A boolean value indicating whether this is a static assignment</p></li>
@@ -469,7 +469,7 @@ The function should be called only if the node target is a tuple.</p>
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>ctx</strong> (<em>ast_builder_utils.BuilderContext</em>) – The builder context.</p></li>
-<li><p><strong>node_target</strong> (<em>ast.Tuple</em>) – A list or tuple object. <cite>node_target.elts</cite> holds a</p></li>
+<li><p><strong>node_target</strong> (<em>ast.Tuple</em>) – A list or tuple object. <code class="code docutils literal notranslate"><span class="pre">node_target.elts</span></code> holds a</p></li>
 <li><p><strong>elements.</strong> (<em>list</em><em> of </em><em>nodes representing the</em>)</p></li>
 <li><p><strong>values</strong> – A node/list representing the values.</p></li>
 <li><p><strong>is_static_assign</strong> – A boolean value indicating whether this is a static assignment</p></li>
@@ -486,7 +486,7 @@ The function should be called only if the node target is a tuple.</p>
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>ctx</strong> (<em>ast_builder_utils.BuilderContext</em>) – The builder context.</p></li>
-<li><p><strong>target</strong> (<em>ast.Name</em>) – A variable name. <cite>target.id</cite> holds the name as</p></li>
+<li><p><strong>target</strong> (<em>ast.Name</em>) – A variable name. <code class="code docutils literal notranslate"><span class="pre">target.id</span></code> holds the name as</p></li>
 <li><p><strong>string.</strong> (<em>a</em>)</p></li>
 <li><p><strong>value</strong> – A node representing the value.</p></li>
 <li><p><strong>is_static_assign</strong> – A boolean value indicating whether this is a static assignment</p></li>
