@@ -163,6 +163,8 @@ class LaunchContextBufferCache:
             _self._launch_ctx_cache_tracker.pop(_hash, None)
 
         # Container IDs are part of the key. Expire the entry before Python can reuse an argument's ID.
+        # No recursion is needed: each argument keeps its nested members alive. This relies on used member
+        # references remaining unchanged; weak references alone cannot detect member replacement.
         try:
             launch_ctx_cache_tracker_ += [
                 ReferenceType(py_arg, _evict_callback)
