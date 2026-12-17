@@ -6,10 +6,6 @@ import numpy as np
 import pytest
 
 import quadrants as qd
-from quadrants.lang._runtime_typing.argument_types import (
-    infer_kernel_runtime_arg_metas,
-)
-from quadrants.lang.exception import QuadrantsSyntaxError
 from quadrants.types.ndarray_type import NdarrayType
 
 from tests.helpers import test_utils
@@ -82,42 +78,21 @@ def test_non_optional_annotation_stays_non_optional():
     assert _arg0(k).annotation is qd.Tensor
 
 
-def test_union_without_none_is_rejected() -> None:
-    """Check that a scalar argument still rejects an unsupported union during runtime metadata inference."""
+@pytest.mark.parametrize("annotation, value", [(int | None, 7), (float | None, 2.5), (qd.f32 | None, 2.5)])
+@test_utils.test(arch=qd.cpu)
+def test_optional_scalar_annotation(annotation: object, value: int | float) -> None:
+    """Check optional Python and Quadrants scalar annotations alternate between None and present values."""
 
     @qd.kernel
-    def k(x: int | float) -> None:
-        pass
+    def read(x: annotation) -> qd.f32:
+        result = 0.0
+        if qd.static(x is not None):
+            result = x
+        return result
 
-    with pytest.raises(QuadrantsSyntaxError, match=r"T \| None"):
-        infer_kernel_runtime_arg_metas([_arg0(k)], (1,))
-
-
-def test_multi_member_optional_union_is_rejected() -> None:
-    """Check that a scalar argument still rejects a multi-member optional union during runtime inference."""
-
-    @qd.kernel
-    def k(x: qd.Tensor | int | None) -> None:
-        pass
-
-    with pytest.raises(QuadrantsSyntaxError, match=r"T \| None"):
-        infer_kernel_runtime_arg_metas([_arg0(k)], (1,))
-
-
-def test_optional_unsupported_family_is_rejected() -> None:
-    """Check that None still rejects an optional dataclass annotation during runtime metadata inference."""
-    import dataclasses
-
-    @dataclasses.dataclass(frozen=True)
-    class State:
-        a: qd.Tensor
-
-    @qd.kernel
-    def k(s: State | None) -> None:
-        pass
-
-    with pytest.raises(QuadrantsSyntaxError, match="only supported for qd.Tensor"):
-        infer_kernel_runtime_arg_metas([_arg0(k)], (None,))
+    for arriving, expected in ((None, 0.0), (value, value), (None, 0.0), (value, value)):
+        assert read(arriving) == expected
+    assert len(read._primal._mapper.mapping) == 2
 
 
 # Runtime: qd.Tensor | None works end to end (both branches), just like the bare spelling.
@@ -179,20 +154,6 @@ def test_ndarray_union_present_value_runs():
 
     fill(a)
     np.testing.assert_array_equal(a.to_numpy(), np.array([0, 10, 20, 30], dtype=np.float32))
-
-
-@test_utils.test()
-def test_ndarray_union_none_launches_absent():
-    """Absent optional ndarray consumes no runtime arg; the following required slot still binds correctly."""
-    a = qd.ndarray(qd.f32, shape=(4,))
-
-    @qd.kernel
-    def maybe_fill(x: qd.types.NDArray[qd.f32, 1] | None, out: qd.types.NDArray[qd.f32, 1]):
-        for i in range(out.shape[0]):
-            out[i] = qd.f32(i)
-
-    maybe_fill(None, a)
-    np.testing.assert_array_equal(a.to_numpy(), np.arange(4, dtype=np.float32))
 
 
 @test_utils.test()

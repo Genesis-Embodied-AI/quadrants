@@ -327,7 +327,7 @@ class FuncBase:
                     if self.is_real_function:
                         raise
 
-                    # Runtime tuples and dataclasses replace the declared annotation before validation.
+                    # None, runtime tuples, and dataclasses replace the declared annotation before validation.
                     annotation = param.annotation
                     optional = False
                     annotation_error = error

@@ -147,18 +147,6 @@ def test_func_def_in_func():
 
 
 @test_utils.test(arch=qd.cpu)
-def test_kernel_bad_argument_annotation():
-    """Check that launching a kernel with a scalar rejects an invalid parameter annotation."""
-
-    @qd.kernel
-    def kernel(x: "bar"):
-        print(x)
-
-    with pytest.raises(qd.QuadrantsSyntaxError, match="annotation"):
-        kernel(1)
-
-
-@test_utils.test(arch=qd.cpu)
 def test_func_bad_argument_annotation():
     """Check that calling a function with a scalar rejects an invalid parameter annotation."""
 

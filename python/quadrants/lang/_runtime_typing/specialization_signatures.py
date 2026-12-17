@@ -40,8 +40,9 @@ def update_kernel_dataclass_metadata(
     # internal handling, not user annotations.
     kernel._current_launch.runtime_template_slot_locations = [
         i
-        for i in kernel._declared_template_slot_locations
-        if not is_runtime_dataclass_schema(kernel._current_launch.runtime_arg_metas[i].annotation)
+        for i, arg_meta in enumerate(kernel._current_launch.runtime_arg_metas)
+        if (py_objs[i] is None or i in kernel._declared_template_slot_locations)
+        and not is_runtime_dataclass_schema(arg_meta.annotation)
     ]
     has_deferred_error = False
     for i, arg_meta in enumerate(kernel._current_launch.runtime_arg_metas):
