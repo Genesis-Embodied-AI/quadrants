@@ -31,7 +31,7 @@ Functions
 Module Contents
 ---------------
 
-.. py:class:: ArgMetadata(annotation, name, default=inspect.Parameter.empty, optional=False)
+.. py:class:: ArgMetadata(annotation: Any, name: str, default: Any = inspect.Parameter.empty, optional: bool = False, annotation_error: quadrants.lang.exception.QuadrantsSyntaxError | None = None)
 
    Metadata about an argument to a function
 
@@ -47,6 +47,11 @@ Module Contents
 
    .. py:attribute:: optional
       :value: False
+
+
+
+   .. py:attribute:: annotation_error
+      :value: None
 
 
 
@@ -75,17 +80,17 @@ Module Contents
    .. py:method:: subscript(i, j)
 
 
-.. py:function:: decl_scalar_arg(dtype: Any, name: str, binding: quadrants.lang._kernel_launch_plan.ArgumentBinding | None = None) -> quadrants.lang.expr.Expr
+.. py:function:: decl_scalar_arg(dtype: Any, name: str, argument_launch_plan: quadrants.lang._kernel_launch_plan.ArgumentLaunchPlan | None = None) -> quadrants.lang.expr.Expr
 
 .. py:function:: get_type_for_kernel_args(dtype, name)
 
-.. py:function:: decl_matrix_arg(matrixtype: quadrants.lang.matrix.MatrixType, name: str, binding: quadrants.lang._kernel_launch_plan.ArgumentBinding | None = None) -> quadrants.lang.expr.Expr | quadrants.lang.matrix.Matrix
+.. py:function:: decl_matrix_arg(matrixtype: quadrants.lang.matrix.MatrixType, name: str, argument_launch_plan: quadrants.lang._kernel_launch_plan.ArgumentLaunchPlan | None = None) -> quadrants.lang.expr.Expr | quadrants.lang.matrix.Matrix
 
-.. py:function:: decl_struct_arg(structtype: quadrants.lang.struct.StructType, name: str, binding: quadrants.lang._kernel_launch_plan.ArgumentBinding | None = None) -> quadrants.lang.struct.Struct
+.. py:function:: decl_struct_arg(structtype: quadrants.lang.struct.StructType, name: str, argument_launch_plan: quadrants.lang._kernel_launch_plan.ArgumentLaunchPlan | None = None) -> quadrants.lang.struct.Struct
 
-.. py:function:: decl_sparse_matrix(dtype: Any, name: str, binding: quadrants.lang._kernel_launch_plan.ArgumentBinding | None = None) -> SparseMatrixProxy
+.. py:function:: decl_sparse_matrix(dtype: Any, name: str, argument_launch_plan: quadrants.lang._kernel_launch_plan.ArgumentLaunchPlan | None = None) -> SparseMatrixProxy
 
-.. py:function:: decl_ndarray_arg(element_type: quadrants._lib.core.quadrants_python.DataTypeCxx, ndim: int, name: str, needs_grad: bool, boundary: quadrants._lib.core.quadrants_python.BoundaryMode, layout=None, binding: quadrants.lang._kernel_launch_plan.ArgumentBinding | None = None) -> quadrants.lang.any_array.AnyArray
+.. py:function:: decl_ndarray_arg(element_type: quadrants._lib.core.quadrants_python.DataTypeCxx, ndim: int, name: str, needs_grad: bool, boundary: quadrants._lib.core.quadrants_python.BoundaryMode, layout=None, argument_launch_plan: quadrants.lang._kernel_launch_plan.ArgumentLaunchPlan | None = None) -> quadrants.lang.any_array.AnyArray
 
 .. py:function:: decl_ret(dtype)
 

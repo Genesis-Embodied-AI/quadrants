@@ -1,0 +1,50 @@
+quadrants.lang.ast.ast_transformers.argument_declarations
+=========================================================
+
+.. py:module:: quadrants.lang.ast.ast_transformers.argument_declarations
+
+.. autoapi-nested-parse::
+
+   Bind kernel and inline-function arguments to compiler values.
+
+
+
+Functions
+---------
+
+.. autoapisummary::
+
+   quadrants.lang.ast.ast_transformers.argument_declarations.bind_kernel_arg
+   quadrants.lang.ast.ast_transformers.argument_declarations.declare_dataclass_arguments
+   quadrants.lang.ast.ast_transformers.argument_declarations.declare_args_for_ndarrays_in_containers
+   quadrants.lang.ast.ast_transformers.argument_declarations.bind_func_arg
+
+
+Module Contents
+---------------
+
+.. py:function:: bind_kernel_arg(ctx: quadrants.lang.ast.ast_transformer_utils.FuncCompilePassContext, argument_name: str, argument_type: Any, this_arg_mem_spec_sig: tuple[Any, ...] | None, argument_launch_plan: quadrants.lang._kernel_launch_plan.ArgumentLaunchPlan, arg_value: Any = None) -> None
+
+   Bind a direct kernel argument, delegating dataclasses to the shared member binder.
+
+
+.. py:function:: declare_dataclass_arguments(ctx: quadrants.lang.ast.ast_transformer_utils.FuncCompilePassContext, parent_argument_path: quadrants.lang._name_utils.ArgumentPath, argument_type: Any, this_arg_mem_spec_sig: tuple[Any, ...] | None, argument_launch_plan: quadrants.lang._kernel_launch_plan.ArgumentLaunchPlan, arg_value: Any = None) -> None
+
+   Declare native arguments for a dataclass tree and record their launch slots during compilation.
+
+
+.. py:function:: declare_args_for_ndarrays_in_containers(ctx: quadrants.lang.ast.ast_transformer_utils.FuncCompilePassContext) -> None
+
+   Walk template args that are structs and pre-declare any `Ndarray` attributes as kernel args (via
+   `decl_ndarray_arg`) so they are registered before `finalize_params`. The resulting `AnyArray` objects are
+   cached on the kernel compilation context for later lookup by `build_Attribute`.
+
+   Record each array's native slot in the shared launch plan. Keep its argument path separately for pruning only.
+
+   Pruning: the enforcing pass registers only the ndarrays the first pass saw accessed
+   (`pruning.used_struct_ndarray_ids`), dropping the rest from the kernel's parameter list. The first pass must
+   register everything, since that is what lets `build_Attribute` resolve the accesses that populate the set.
+
+
+.. py:function:: bind_func_arg(ctx: quadrants.lang.ast.ast_transformer_utils.FuncCompilePassContext, argument_name: str, argument_type: Any, data: Any) -> None
+

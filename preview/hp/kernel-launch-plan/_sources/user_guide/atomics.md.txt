@@ -4,8 +4,6 @@ Atomic read-modify-write operations on a single memory location. Atomics guarant
 
 Augmented assignments (`+=`, `-=`, `&=`, `|=`, `^=`) are non-atomic. Use the explicit functions below for concurrent updates, including reductions across parallel loop iterations. See the [migration guide](migrating_From_quadrants.md#augmented-assignments-are-non-atomic).
 
-The companion read-side primitive `qd.volatile_load(target)` is documented at the end of this page (`### qd.volatile_load(target)`); it pairs with atomic stores in producer / consumer patterns where the reader must observe every update from another thread or block, and is the recommended approach for spin-wait loops.
-
 ## What's available
 
 Vulkan and Metal use SPIR-V, an intermediate shader format; the support table groups these backends together.
@@ -137,50 +135,6 @@ def cas_loop_max():
 
 Currently restricted to integer dtypes (`i32` / `u32` / `i64` / `u64`); float CAS is rejected at compile time. The Metal `i64` / `u64` caveat in the support table footnote applies here too. There is no shared-memory CAS path yet.
 
-### `qd.volatile_load(target)`
-
-Read `target` from memory with **volatile** semantics: the compiler is forbidden from caching, hoisting, or merging the load with prior reads of the same address. Strictly speaking this is not an atomic op (it does not modify the cell, and per-thread it is no more atomic than an ordinary load) - it lives on this page because it is the read-side counterpart to `qd.atomic_*` in producer / consumer patterns. Without it, a spin-wait loop reading a location written by another thread or block has undefined behavior.
-
-```python
-val = qd.volatile_load(target)
-# Effect:
-#   load(target) — but the load is guaranteed to actually go to memory on every call,
-#   not be reused from a register or hoisted out of an enclosing loop.
-```
-
-`target` must be a global lvalue (a field or ndarray subscript); function-scope local arrays are rejected because a local cannot be observed by another thread. Bit-packed / quantized fields (where several logical values share one physical memory word) are also rejected, because volatile semantics on one packed value inside a shared word are not meaningful.
-
-The volatile guarantee holds even inside loops and across repeated reads of the same address: the compiler will not hoist the load out of an enclosing loop, reuse the value of an earlier read, or serve it from a read-only cache. Per-backend lowering details are in the advanced section below.
-
-#### Spin-wait pattern (the canonical use case)
-
-The naive approach
-
-```python
-while flags[prev] == STATE_INVALID:
-    pass
-```
-
-is undefined: the compiler may hoist `flags[prev]` out of the loop, turning the spin into an infinite loop. `qd.volatile_load` is the cheapest correct approach on every backend:
-
-```python
-while qd.volatile_load(flags[prev]) == STATE_INVALID:
-    pass
-```
-
-The two older workarounds remain correct but pay a perf tax over the volatile load:
-
-- `qd.simt.grid.mem_fence()` inside the loop body - adds a device-scope fence on every iteration. A fence does not replace atomic flag accesses in the [publication protocol](#publishing-other-data). Metal orders non-atomic payload accesses too; Vulkan on macOS uses [MoltenVK, a Vulkan-to-Metal translation layer](supported_systems.md#backend--os-matrix), with separate portability restrictions (see [grid](grid.md)).
-- `qd.atomic_or(flags[prev], 0)` — forces a memory round-trip via an atomic RMW. Pays for the read-modify-write hardware path even though we only want to read; contention with concurrent stores is worse than a plain volatile load.
-
-`qd.volatile_load` works on every backend uniformly, has no contention overhead, and matches what CUDA / OpenCL programmers reach for in the same situation.
-
-#### Pairing with the producer
-
-A volatile load prevents the compiler from hoisting or merging that load. It supplies neither atomic synchronization nor [acquire ordering](https://en.cppreference.com/w/cpp/atomic/memory_order.html#Release-Acquire_ordering) for other data. Follow the [publication guidance](#publishing-other-data); volatile polling alone is insufficient to publish a payload.
-
-The decoupled-look-back scan in [grid](grid.md) shows the full pattern.
-
 ## Performance and portability notes
 
 - **Atomic contention is the silent killer of throughput.** The cost of `qd.atomic_add(counter, 1)` from every thread is dominated by serialization at the location, not by the per-thread arithmetic. If many threads hit the same slot, prefer a two-stage scheme: per-warp / per-block reduction first ([`qd.simt.block.reduce`](block.md) or [`qd.simt.subgroup.reduce_add`](subgroup.md#reductions-and-scans)), then a single atomic per warp / block.
@@ -255,15 +209,6 @@ Key:
 - `gfx906`, `gfx90a`, `gfx1030`, `gfx1100`: all f32 / f64 float atomics expand to CAS.
 
 ³ SPIR-V float `atomic_add` lowers to `OpAtomicFAddEXT` when the matching `spirv_has_atomic_float{32,64}_add` capability is present on the device, and to a CAS loop with a GLSL.std.450 payload otherwise. Quadrants does not currently emit `OpAtomicFMinEXT` / `OpAtomicFMaxEXT`, so float min/max is always CAS on SPIR-V backends.
-
-### `qd.volatile_load` lowering
-
-| Backend          | Lowering                                                                                  |
-|------------------|-------------------------------------------------------------------------------------------|
-| CUDA             | LLVM `load volatile` -> PTX `ld.volatile.global`.                                          |
-| AMDGPU           | LLVM `load volatile` -> unhoistable `global_load_*` (the optimizer is inhibited from forwarding / merging). |
-| Vulkan / Metal   | SPIR-V `OpLoad` with the `Volatile` `MemoryAccess` mask, propagated through SPIRV-Cross to a re-read on every use in the generated MSL / GLSL. |
-| CPU (x86_64)     | LLVM `load volatile` (the optimizer cannot hoist or merge it; the runtime cost is identical to an ordinary load on x86). |
 
 ## Related
 

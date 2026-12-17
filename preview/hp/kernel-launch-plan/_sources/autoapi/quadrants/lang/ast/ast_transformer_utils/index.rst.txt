@@ -295,8 +295,8 @@ Module Contents
       :type:  set[quadrants.lang._name_utils.ArgumentPath]
 
 
-   .. py:attribute:: argument_bindings
-      :type:  list[quadrants.lang._kernel_launch_plan.ArgumentBinding]
+   .. py:attribute:: argument_launch_plans
+      :type:  list[quadrants.lang._kernel_launch_plan.ArgumentLaunchPlan]
       :value: []
 
 

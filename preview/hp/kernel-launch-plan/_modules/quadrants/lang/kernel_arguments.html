@@ -6,7 +6,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>quadrants.lang.kernel_arguments &#8212; Quadrants 1.5.1 documentation</title>
+    <title>quadrants.lang.kernel_arguments &#8212; Quadrants 1.6.0 documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../../_static/documentation_options.js?v=44dfd65d"></script>
+    <script src="../../../_static/documentation_options.js?v=72d88caf"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -59,7 +59,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.5.1" />
+  <meta name="docsearch:version" content="1.6.0" />
   
     
     <script src="../../../_static/searchtools.js"></script>
@@ -127,7 +127,7 @@
   
   
   
-    <p class="title logo__title">Quadrants 1.5.1 documentation</p>
+    <p class="title logo__title">Quadrants 1.6.0 documentation</p>
   
 </a></div>
     
@@ -340,8 +340,9 @@
     <span class="n">DataTypeCxx</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">quadrants.lang</span><span class="w"> </span><span class="kn">import</span> <span class="n">impl</span><span class="p">,</span> <span class="n">ops</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">quadrants.lang._kernel_launch_plan</span><span class="w"> </span><span class="kn">import</span> <span class="n">ArgumentBinding</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">quadrants.lang._kernel_launch_plan</span><span class="w"> </span><span class="kn">import</span> <span class="n">ArgumentLaunchPlan</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">quadrants.lang.any_array</span><span class="w"> </span><span class="kn">import</span> <span class="n">AnyArray</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">quadrants.lang.exception</span><span class="w"> </span><span class="kn">import</span> <span class="n">QuadrantsSyntaxError</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">quadrants.lang.expr</span><span class="w"> </span><span class="kn">import</span> <span class="n">Expr</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">quadrants.lang.matrix</span><span class="w"> </span><span class="kn">import</span> <span class="n">Matrix</span><span class="p">,</span> <span class="n">MatrixType</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">quadrants.lang.struct</span><span class="w"> </span><span class="kn">import</span> <span class="n">Struct</span><span class="p">,</span> <span class="n">StructType</span>
@@ -357,7 +358,14 @@
 <span class="sd">    Metadata about an argument to a function</span>
 <span class="sd">    """</span>
 
-    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">annotation</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="n">inspect</span><span class="o">.</span><span class="n">Parameter</span><span class="o">.</span><span class="n">empty</span><span class="p">,</span> <span class="n">optional</span><span class="o">=</span><span class="kc">False</span><span class="p">):</span>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">annotation</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
+        <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+        <span class="n">default</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="n">inspect</span><span class="o">.</span><span class="n">Parameter</span><span class="o">.</span><span class="n">empty</span><span class="p">,</span>
+        <span class="n">optional</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+        <span class="n">annotation_error</span><span class="p">:</span> <span class="n">QuadrantsSyntaxError</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 <div class="viewcode-block" id="ArgMetadata.annotation">
 <a class="viewcode-back" href="../../../autoapi/quadrants/lang/kernel_arguments/index.html#quadrants.lang.kernel_arguments.ArgMetadata.annotation">[docs]</a>
         <span class="bp">self</span><span class="o">.</span><span class="n">annotation</span> <span class="o">=</span> <span class="n">annotation</span></div>
@@ -374,6 +382,10 @@
 <div class="viewcode-block" id="ArgMetadata.optional">
 <a class="viewcode-back" href="../../../autoapi/quadrants/lang/kernel_arguments/index.html#quadrants.lang.kernel_arguments.ArgMetadata.optional">[docs]</a>
         <span class="bp">self</span><span class="o">.</span><span class="n">optional</span> <span class="o">=</span> <span class="n">optional</span></div>
+
+<div class="viewcode-block" id="ArgMetadata.annotation_error">
+<a class="viewcode-back" href="../../../autoapi/quadrants/lang/kernel_arguments/index.html#quadrants.lang.kernel_arguments.ArgMetadata.annotation_error">[docs]</a>
+        <span class="bp">self</span><span class="o">.</span><span class="n">annotation_error</span> <span class="o">=</span> <span class="n">annotation_error</span></div>
 
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__repr__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
@@ -439,7 +451,7 @@
 
 <div class="viewcode-block" id="decl_scalar_arg">
 <a class="viewcode-back" href="../../../autoapi/quadrants/lang/kernel_arguments/index.html#quadrants.lang.kernel_arguments.decl_scalar_arg">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">decl_scalar_arg</span><span class="p">(</span><span class="n">dtype</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">binding</span><span class="p">:</span> <span class="n">ArgumentBinding</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Expr</span><span class="p">:</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">decl_scalar_arg</span><span class="p">(</span><span class="n">dtype</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">argument_launch_plan</span><span class="p">:</span> <span class="n">ArgumentLaunchPlan</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Expr</span><span class="p">:</span>
     <span class="n">is_ref</span> <span class="o">=</span> <span class="kc">False</span>
     <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">dtype</span><span class="p">,</span> <span class="n">RefType</span><span class="p">):</span>
         <span class="n">is_ref</span> <span class="o">=</span> <span class="kc">True</span>
@@ -450,8 +462,8 @@
     <span class="k">else</span><span class="p">:</span>
         <span class="n">arg_id</span> <span class="o">=</span> <span class="n">impl</span><span class="o">.</span><span class="n">get_runtime</span><span class="p">()</span><span class="o">.</span><span class="n">compiling_callable</span><span class="o">.</span><span class="n">insert_scalar_param</span><span class="p">(</span><span class="n">dtype</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span>
 
-    <span class="k">if</span> <span class="n">binding</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="n">binding</span><span class="o">.</span><span class="n">slot</span> <span class="o">=</span> <span class="n">arg_id</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+    <span class="k">if</span> <span class="n">argument_launch_plan</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">argument_launch_plan</span><span class="o">.</span><span class="n">slot</span> <span class="o">=</span> <span class="n">arg_id</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
 
     <span class="n">argload_di</span> <span class="o">=</span> <span class="n">_qd_core</span><span class="o">.</span><span class="n">DebugInfo</span><span class="p">(</span><span class="n">impl</span><span class="o">.</span><span class="n">get_runtime</span><span class="p">()</span><span class="o">.</span><span class="n">get_current_src_info</span><span class="p">())</span>
     <span class="k">return</span> <span class="n">Expr</span><span class="p">(</span><span class="n">_qd_core</span><span class="o">.</span><span class="n">make_arg_load_expr</span><span class="p">(</span><span class="n">arg_id</span><span class="p">,</span> <span class="n">dtype</span><span class="p">,</span> <span class="n">is_ref</span><span class="p">,</span> <span class="n">create_load</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">dbg_info</span><span class="o">=</span><span class="n">argload_di</span><span class="p">))</span></div>
@@ -485,11 +497,13 @@
 
 <div class="viewcode-block" id="decl_matrix_arg">
 <a class="viewcode-back" href="../../../autoapi/quadrants/lang/kernel_arguments/index.html#quadrants.lang.kernel_arguments.decl_matrix_arg">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">decl_matrix_arg</span><span class="p">(</span><span class="n">matrixtype</span><span class="p">:</span> <span class="n">MatrixType</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">binding</span><span class="p">:</span> <span class="n">ArgumentBinding</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Expr</span> <span class="o">|</span> <span class="n">Matrix</span><span class="p">:</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">decl_matrix_arg</span><span class="p">(</span>
+    <span class="n">matrixtype</span><span class="p">:</span> <span class="n">MatrixType</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">argument_launch_plan</span><span class="p">:</span> <span class="n">ArgumentLaunchPlan</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Expr</span> <span class="o">|</span> <span class="n">Matrix</span><span class="p">:</span>
     <span class="n">arg_type</span> <span class="o">=</span> <span class="n">get_type_for_kernel_args</span><span class="p">(</span><span class="n">matrixtype</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span>
     <span class="n">arg_id</span> <span class="o">=</span> <span class="n">impl</span><span class="o">.</span><span class="n">get_runtime</span><span class="p">()</span><span class="o">.</span><span class="n">compiling_callable</span><span class="o">.</span><span class="n">insert_scalar_param</span><span class="p">(</span><span class="n">arg_type</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span>
-    <span class="k">if</span> <span class="n">binding</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="n">binding</span><span class="o">.</span><span class="n">slot</span> <span class="o">=</span> <span class="n">arg_id</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+    <span class="k">if</span> <span class="n">argument_launch_plan</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">argument_launch_plan</span><span class="o">.</span><span class="n">slot</span> <span class="o">=</span> <span class="n">arg_id</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
 
     <span class="n">argload_di</span> <span class="o">=</span> <span class="n">_qd_core</span><span class="o">.</span><span class="n">DebugInfo</span><span class="p">(</span><span class="n">impl</span><span class="o">.</span><span class="n">get_runtime</span><span class="p">()</span><span class="o">.</span><span class="n">get_current_src_info</span><span class="p">())</span>
     <span class="n">arg_load</span> <span class="o">=</span> <span class="n">Expr</span><span class="p">(</span><span class="n">_qd_core</span><span class="o">.</span><span class="n">make_arg_load_expr</span><span class="p">(</span><span class="n">arg_id</span><span class="p">,</span> <span class="n">arg_type</span><span class="p">,</span> <span class="n">create_load</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">dbg_info</span><span class="o">=</span><span class="n">argload_di</span><span class="p">))</span>
@@ -499,11 +513,13 @@
 
 <div class="viewcode-block" id="decl_struct_arg">
 <a class="viewcode-back" href="../../../autoapi/quadrants/lang/kernel_arguments/index.html#quadrants.lang.kernel_arguments.decl_struct_arg">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">decl_struct_arg</span><span class="p">(</span><span class="n">structtype</span><span class="p">:</span> <span class="n">StructType</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">binding</span><span class="p">:</span> <span class="n">ArgumentBinding</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Struct</span><span class="p">:</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">decl_struct_arg</span><span class="p">(</span>
+    <span class="n">structtype</span><span class="p">:</span> <span class="n">StructType</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">argument_launch_plan</span><span class="p">:</span> <span class="n">ArgumentLaunchPlan</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Struct</span><span class="p">:</span>
     <span class="n">arg_type</span> <span class="o">=</span> <span class="n">get_type_for_kernel_args</span><span class="p">(</span><span class="n">structtype</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span>
     <span class="n">arg_id</span> <span class="o">=</span> <span class="n">impl</span><span class="o">.</span><span class="n">get_runtime</span><span class="p">()</span><span class="o">.</span><span class="n">compiling_callable</span><span class="o">.</span><span class="n">insert_scalar_param</span><span class="p">(</span><span class="n">arg_type</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span>
-    <span class="k">if</span> <span class="n">binding</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="n">binding</span><span class="o">.</span><span class="n">slot</span> <span class="o">=</span> <span class="n">arg_id</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+    <span class="k">if</span> <span class="n">argument_launch_plan</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">argument_launch_plan</span><span class="o">.</span><span class="n">slot</span> <span class="o">=</span> <span class="n">arg_id</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
 
     <span class="n">argload_di</span> <span class="o">=</span> <span class="n">_qd_core</span><span class="o">.</span><span class="n">DebugInfo</span><span class="p">(</span><span class="n">impl</span><span class="o">.</span><span class="n">get_runtime</span><span class="p">()</span><span class="o">.</span><span class="n">get_current_src_info</span><span class="p">())</span>
     <span class="n">arg_load</span> <span class="o">=</span> <span class="n">Expr</span><span class="p">(</span><span class="n">_qd_core</span><span class="o">.</span><span class="n">make_arg_load_expr</span><span class="p">(</span><span class="n">arg_id</span><span class="p">,</span> <span class="n">arg_type</span><span class="p">,</span> <span class="n">create_load</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">dbg_info</span><span class="o">=</span><span class="n">argload_di</span><span class="p">))</span>
@@ -513,13 +529,15 @@
 
 <div class="viewcode-block" id="decl_sparse_matrix">
 <a class="viewcode-back" href="../../../autoapi/quadrants/lang/kernel_arguments/index.html#quadrants.lang.kernel_arguments.decl_sparse_matrix">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">decl_sparse_matrix</span><span class="p">(</span><span class="n">dtype</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">binding</span><span class="p">:</span> <span class="n">ArgumentBinding</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">SparseMatrixProxy</span><span class="p">:</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">decl_sparse_matrix</span><span class="p">(</span>
+    <span class="n">dtype</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">argument_launch_plan</span><span class="p">:</span> <span class="n">ArgumentLaunchPlan</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">SparseMatrixProxy</span><span class="p">:</span>
     <span class="n">value_type</span> <span class="o">=</span> <span class="n">cook_dtype</span><span class="p">(</span><span class="n">dtype</span><span class="p">)</span>
     <span class="n">ptr_type</span> <span class="o">=</span> <span class="n">cook_dtype</span><span class="p">(</span><span class="n">u64</span><span class="p">)</span>
     <span class="c1"># Treat the sparse matrix argument as a scalar since we only need to pass in the base pointer</span>
     <span class="n">arg_id</span> <span class="o">=</span> <span class="n">impl</span><span class="o">.</span><span class="n">get_runtime</span><span class="p">()</span><span class="o">.</span><span class="n">compiling_callable</span><span class="o">.</span><span class="n">insert_scalar_param</span><span class="p">(</span><span class="n">ptr_type</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span>
-    <span class="k">if</span> <span class="n">binding</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="n">binding</span><span class="o">.</span><span class="n">slot</span> <span class="o">=</span> <span class="n">arg_id</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+    <span class="k">if</span> <span class="n">argument_launch_plan</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">argument_launch_plan</span><span class="o">.</span><span class="n">slot</span> <span class="o">=</span> <span class="n">arg_id</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
 
     <span class="n">argload_di</span> <span class="o">=</span> <span class="n">_qd_core</span><span class="o">.</span><span class="n">DebugInfo</span><span class="p">(</span><span class="n">impl</span><span class="o">.</span><span class="n">get_runtime</span><span class="p">()</span><span class="o">.</span><span class="n">get_current_src_info</span><span class="p">())</span>
     <span class="k">return</span> <span class="n">SparseMatrixProxy</span><span class="p">(</span>
@@ -537,11 +555,11 @@
     <span class="n">needs_grad</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span>
     <span class="n">boundary</span><span class="p">:</span> <span class="n">BoundaryMode</span><span class="p">,</span>
     <span class="n">layout</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
-    <span class="n">binding</span><span class="p">:</span> <span class="n">ArgumentBinding</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">argument_launch_plan</span><span class="p">:</span> <span class="n">ArgumentLaunchPlan</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">AnyArray</span><span class="p">:</span>
     <span class="n">arg_id</span> <span class="o">=</span> <span class="n">impl</span><span class="o">.</span><span class="n">get_runtime</span><span class="p">()</span><span class="o">.</span><span class="n">compiling_callable</span><span class="o">.</span><span class="n">insert_ndarray_param</span><span class="p">(</span><span class="n">element_type</span><span class="p">,</span> <span class="n">ndim</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="n">needs_grad</span><span class="p">)</span>
-    <span class="k">if</span> <span class="n">binding</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="n">binding</span><span class="o">.</span><span class="n">slot</span> <span class="o">=</span> <span class="n">arg_id</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+    <span class="k">if</span> <span class="n">argument_launch_plan</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">argument_launch_plan</span><span class="o">.</span><span class="n">slot</span> <span class="o">=</span> <span class="n">arg_id</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
 
     <span class="k">return</span> <span class="n">AnyArray</span><span class="p">(</span>
         <span class="n">_qd_core</span><span class="o">.</span><span class="n">make_external_tensor_expr</span><span class="p">(</span><span class="n">element_type</span><span class="p">,</span> <span class="n">ndim</span><span class="p">,</span> <span class="n">arg_id</span><span class="p">,</span> <span class="n">needs_grad</span><span class="p">,</span> <span class="n">boundary</span><span class="p">),</span>

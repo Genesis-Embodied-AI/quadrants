@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Grid primitives &#8212; Quadrants 1.5.1 documentation</title>
+    <title>Grid primitives &#8212; Quadrants 1.6.0 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=44dfd65d"></script>
+    <script src="../_static/documentation_options.js?v=72d88caf"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -62,7 +62,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.5.1" />
+  <meta name="docsearch:version" content="1.6.0" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -130,7 +130,7 @@
   
   
   
-    <p class="title logo__title">Quadrants 1.5.1 documentation</p>
+    <p class="title logo__title">Quadrants 1.6.0 documentation</p>
   
 </a></div>
     
@@ -513,13 +513,6 @@
 </div>
 <p>is therefore unsafe: the compiler may read the flag once and reuse that value on every iteration. If the first read sees <code class="docutils literal notranslate"><span class="pre">STATE_INVALID</span></code>, the loop can spin forever. The following approaches differ in the guarantees they provide:</p>
 <ul>
-<li><p><strong>Volatile load</strong> (recommended; cross-backend, cheapest):</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">while</span> <span class="n">qd</span><span class="o">.</span><span class="n">volatile_load</span><span class="p">(</span><span class="n">flags</span><span class="p">[</span><span class="n">prev</span><span class="p">])</span> <span class="o">==</span> <span class="n">STATE_INVALID</span><span class="p">:</span>
-    <span class="k">pass</span>
-</pre></div>
-</div>
-<p><code class="docutils literal notranslate"><span class="pre">qd.volatile_load</span></code> prevents the compiler from replacing repeated reads with a previously read value. This alone does not synchronize access to a separate payload; follow the <a class="reference internal" href="atomics.html#publishing-other-data"><span class="std std-ref">atomic-flag publication protocol</span></a>. Instruction-level details are in the <a class="reference internal" href="atomics.html#qd-volatile-load-lowering"><span class="std std-ref">advanced volatile-load reference</span></a>.</p>
-</li>
 <li><p><strong>Fence inside the loop body</strong> (used in the example above; legacy approach):</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">while</span> <span class="n">flags</span><span class="p">[</span><span class="n">prev</span><span class="p">]</span> <span class="o">==</span> <span class="n">STATE_INVALID</span><span class="p">:</span>
     <span class="n">qd</span><span class="o">.</span><span class="n">simt</span><span class="o">.</span><span class="n">grid</span><span class="o">.</span><span class="n">mem_fence</span><span class="p">()</span>
@@ -532,7 +525,7 @@
     <span class="k">pass</span>
 </pre></div>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">qd.atomic_or(x,</span> <span class="pre">0)</span></code> is an atomic op that returns the current value without modifying it, which forces a real memory access on every iteration and additionally pins down ordering. Cheaper than a per-iteration full grid fence but still pays the atomic read-modify-write cost (and contention with concurrent stores on the same cell). Was previously the only Metal-portable approach; <code class="docutils literal notranslate"><span class="pre">qd.volatile_load</span></code> now covers Metal too and is preferred for new code. Useful as a paired idiom with an atomic <em>store</em> on the producer side (<code class="docutils literal notranslate"><span class="pre">qd.atomic_or(flags[bid],</span> <span class="pre">STATE_AGGREGATE)</span></code>) when the producer also wants atomic-store semantics.</p>
+<p><code class="docutils literal notranslate"><span class="pre">qd.atomic_or(x,</span> <span class="pre">0)</span></code> is an atomic op that returns the current value without modifying it, which forces a real memory access on every iteration and additionally pins down ordering. Cheaper than a per-iteration full grid fence but still pays the atomic read-modify-write cost (and contention with concurrent stores on the same cell). Useful as a paired idiom with an atomic <em>store</em> on the producer side (<code class="docutils literal notranslate"><span class="pre">qd.atomic_or(flags[bid],</span> <span class="pre">STATE_AGGREGATE)</span></code>) when the producer also wants atomic-store semantics.</p>
 </li>
 </ul>
 </section>
