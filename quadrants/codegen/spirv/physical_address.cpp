@@ -3,7 +3,7 @@
 namespace quadrants::lang::spirv {
 
 PhysicalAddress::PhysicalAddress(IRBuilder &ir, Value base, std::optional<Value> element_index)
-    : ir_(&ir), base_(base), element_index_(element_index) {
+    : ir_(&ir), base_address_(base), element_index_(element_index) {
 }
 
 // Metal physical-pointer store workaround (Apple Feedback FB26036749).
@@ -41,8 +41,8 @@ Value PhysicalAddress::get_element_pointer(SType element_type) const {
 }
 
 Value PhysicalAddress::get_indexed_element_pointer(SType element_pointer_type) const {
-  // ElementType *base_pointer = reinterpret_cast<ElementType *>(base_address);
-  const auto base_pointer = ir_->make_value(spv::OpConvertUToPtr, element_pointer_type, base_);
+  // ElementType *base_pointer = reinterpret_cast<ElementType *>(base_address_);
+  const auto base_pointer = ir_->make_value(spv::OpConvertUToPtr, element_pointer_type, base_address_);
   // ElementType *element_pointer = &base_pointer[element_index];
   auto element_pointer = ir_->make_value(spv::OpPtrAccessChain, element_pointer_type, base_pointer, *element_index_);
   element_pointer.flag = ValueKind::kPhysicalPtr;
@@ -55,7 +55,7 @@ Value PhysicalAddress::get_scalar_member_pointer(SType element_type, SType eleme
   std::vector<std::tuple<SType, std::string, size_t>> members = {{element_type, "_m0", 0}};
   const auto wrapper_type = ir_->create_struct_type(members);
   const auto wrapper_pointer_type = ir_->get_pointer_type(wrapper_type, spv::StorageClassPhysicalStorageBuffer);
-  const auto wrapper_pointer = ir_->make_value(spv::OpConvertUToPtr, wrapper_pointer_type, base_);
+  const auto wrapper_pointer = ir_->make_value(spv::OpConvertUToPtr, wrapper_pointer_type, base_address_);
   auto element_pointer =
       ir_->make_value(spv::OpAccessChain, element_pointer_type, wrapper_pointer, ir_->const_i32_zero_);
   element_pointer.flag = ValueKind::kPhysicalPtr;
@@ -64,7 +64,7 @@ Value PhysicalAddress::get_scalar_member_pointer(SType element_type, SType eleme
 
 Value PhysicalAddress::get_wrapped_element_pointer(SType element_type, SType wrapper_type) const {
   const auto wrapper_pointer_type = ir_->get_pointer_type(wrapper_type, spv::StorageClassPhysicalStorageBuffer);
-  const auto buffer = ir_->make_value(spv::OpConvertUToPtr, wrapper_pointer_type, base_);
+  const auto buffer = ir_->make_value(spv::OpConvertUToPtr, wrapper_pointer_type, base_address_);
   const auto pointer_type = ir_->get_pointer_type(element_type, spv::StorageClassPhysicalStorageBuffer);
   return ir_->make_value(spv::OpAccessChain, pointer_type, buffer, ir_->const_i32_zero_,
                          element_index_.value_or(ir_->const_i32_zero_));

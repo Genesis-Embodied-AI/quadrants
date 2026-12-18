@@ -24,7 +24,7 @@ class PhysicalAddress {
 
   IRBuilder *ir_;
   // Original base when recorded; otherwise the final element address.
-  Value base_;
+  Value base_address_;
   // Absent when the original base/index decomposition is unavailable.
   std::optional<Value> element_index_;
 };
