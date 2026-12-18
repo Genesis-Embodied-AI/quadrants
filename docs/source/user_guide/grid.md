@@ -62,8 +62,6 @@ The three `grid.mem_fence()` calls are doing different jobs:
 
 The fence does not require thread convergence, which is why it appears inside `if tid == 0` without deadlocking — `qd.simt.block.sync()` would deadlock there; `grid.mem_fence()` is safe.
 
-> **Metal publication:** MSL 3.2 device fences order non-atomic payload accesses; the payload does not need to be atomic solely because the backend is Metal. Use the [atomic-flag publication protocol](atomics.md#publishing-other-data): write the payload, fence, update the flag atomically; observe the flag atomically, fence, read the payload.
-
 #### Spin-wait gotcha
 
 An ordinary array read does not tell the compiler that another thread may change the value. A naive spin-wait
