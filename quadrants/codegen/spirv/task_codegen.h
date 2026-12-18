@@ -211,6 +211,7 @@ class TaskCodegen : public IRVisitor {
     spirv::Value base_ptr;
     spirv::Value element_index;
   };
+  PhysicalPtrComponents get_physical_pointer_components(const Stmt *ptr) const;
   std::unordered_map<const Stmt *, PhysicalPtrComponents> physical_ptr_components_;
 
   bool use_volatile_buffer_access_{false};

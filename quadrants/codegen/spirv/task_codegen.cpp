@@ -2344,6 +2344,17 @@ void TaskCodegen::generate_struct_for_kernel(OffloadedStmt *stmt) {
   task_attribs_.buffer_binds = get_buffer_binds();
 }
 
+// Preserve the original base/index for Metal when available. A final element address is represented as that base
+// address with index zero, so callers can use the same buffer-indexing operations in either case.
+TaskCodegen::PhysicalPtrComponents TaskCodegen::get_physical_pointer_components(const Stmt *ptr) const {
+  const auto components = physical_ptr_components_.find(ptr);
+  if (components != physical_ptr_components_.end()) {
+    return components->second;
+  }
+
+  return {ir_->query_value(ptr->raw_name()), ir_->const_i32_zero_};
+}
+
 // Return the address in device memory for a global/storage-buffer access. Only works for device-buffer-backed pointers
 // (via ptr_to_buffers_), not workgroup arrays - those already have a pointer from OpAccessChain.
 spirv::Value TaskCodegen::at_buffer(const Stmt *ptr, DataType dt) {
@@ -2352,16 +2363,12 @@ spirv::Value TaskCodegen::at_buffer(const Stmt *ptr, DataType dt) {
   if (ptr_val.stype.dt == PrimitiveType::u64) {
     auto elem_type = ir_->get_primitive_type(dt);
     auto ptr_elem_type = ir_->get_pointer_type(elem_type, spv::StorageClassPhysicalStorageBuffer);
-    std::unordered_map<const Stmt *, PhysicalPtrComponents>::iterator comp_it = physical_ptr_components_.find(ptr);
     if (!buffer_member_decorations_.empty()) {
       auto &storage = ir_->get_storage_builder();
       auto layout = storage.create_struct({create_member("elements", storage.create_runtime_array(elem_type))
                                                .set_offset(0)
                                                .set_decorations(buffer_member_decorations_)});
-      // Preserve the separate base/index for Metal. A final element address is equivalent to that base plus index zero.
-      const auto base = comp_it != physical_ptr_components_.end() ? comp_it->second.base_ptr : ptr_val;
-      const auto index =
-          comp_it != physical_ptr_components_.end() ? comp_it->second.element_index : ir_->const_i32_zero_;
+      const auto [base, index] = get_physical_pointer_components(ptr);
       auto buffer = storage.create_pointer_from_address(base, layout, PhysicalAccess::naturally_aligned_volatile_loads);
       return buffer.get_member("elements")[index].get_address();
     }
@@ -2369,6 +2376,7 @@ spirv::Value TaskCodegen::at_buffer(const Stmt *ptr, DataType dt) {
     // Prefer base-pointer + OpPtrAccessChain when we have decomposed components.  This makes SPIRV-Cross emit
     // base[index]  instead of per-element  reinterpret_cast<device T*>(ulong_expr)  which triggers a Metal shader
     // compiler miscompilation bug when the stored value is loop-invariant.
+    const auto comp_it = physical_ptr_components_.find(ptr);
     if (comp_it != physical_ptr_components_.end()) {
       auto &comp = comp_it->second;
       spirv::Value base_ptr = ir_->make_value(spv::OpConvertUToPtr, ptr_elem_type, comp.base_ptr);
