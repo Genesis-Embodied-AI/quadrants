@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Grid primitives &#8212; Quadrants 1.6.0 documentation</title>
+    <title>Grid primitives &#8212; Quadrants 1.6.1 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=72d88caf"></script>
+    <script src="../_static/documentation_options.js?v=d6a008b6"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -62,7 +62,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.6.0" />
+  <meta name="docsearch:version" content="1.6.1" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -130,7 +130,7 @@
   
   
   
-    <p class="title logo__title">Quadrants 1.6.0 documentation</p>
+    <p class="title logo__title">Quadrants 1.6.1 documentation</p>
   
 </a></div>
     
@@ -547,7 +547,7 @@
 <ul class="simple">
 <li><p><strong>CUDA</strong>: <code class="docutils literal notranslate"><span class="pre">__threadfence()</span></code> (NVVM intrinsic <code class="docutils literal notranslate"><span class="pre">nvvm_membar_gl</span></code>).</p></li>
 <li><p><strong>AMDGPU</strong>: an LLVM IR <code class="docutils literal notranslate"><span class="pre">fence</span> <span class="pre">syncscope(&quot;agent&quot;)</span> <span class="pre">acq_rel</span></code> synthesized in <code class="docutils literal notranslate"><span class="pre">llvm_context.cpp::patch_fence</span></code> after the bitcode is retargeted to AMDGCN. (We can’t use <code class="docutils literal notranslate"><span class="pre">__builtin_amdgcn_fence</span></code> directly because the runtime stubs are compiled host-side.)</p></li>
-<li><p><strong>Vulkan</strong>: SPIR-V <code class="docutils literal notranslate"><span class="pre">OpMemoryBarrier(ScopeDevice,</span> <span class="pre">AcquireRelease</span> <span class="pre">|</span> <span class="pre">UniformMemory)</span></code> emitted by <code class="docutils literal notranslate"><span class="pre">spirv_codegen.cpp</span></code> for the <code class="docutils literal notranslate"><span class="pre">gridMemoryBarrier</span></code> internal op.</p></li>
+<li><p><strong>Vulkan</strong>: SPIR-V <code class="docutils literal notranslate"><span class="pre">OpMemoryBarrier(ScopeDevice,</span> <span class="pre">AcquireRelease</span> <span class="pre">|</span> <span class="pre">UniformMemory)</span></code> emitted by <code class="docutils literal notranslate"><span class="pre">task_codegen.cpp</span></code> for the <code class="docutils literal notranslate"><span class="pre">gridMemoryBarrier</span></code> internal op.</p></li>
 <li><p><strong>Metal</strong>: same SPIR-V op as Vulkan; SPIRV-Cross targets MSL 3.2 and emits <code class="docutils literal notranslate"><span class="pre">atomic_thread_fence(mem_flags::mem_device</span> <span class="pre">|</span> <span class="pre">mem_flags::mem_threadgroup,</span> <span class="pre">memory_order_seq_cst,</span> <span class="pre">thread_scope_device)</span></code>. This orders both non-atomic and atomic memory accesses on Apple Silicon with macOS 15+.</p></li>
 </ul>
 </section>
