@@ -71,7 +71,7 @@ TEST(PhysicalAddress, PreservesBaseBeforeIndexing) {
       compiler.set_msl_options(options);
       EXPECT_NE(compiler.compile().find("atomic_fetch_add_explicit"), std::string::npos);
 #endif
-  }
+    }
   }
 }
 
