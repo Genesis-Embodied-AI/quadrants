@@ -12,13 +12,15 @@ bool IRBuilder::supports_coherent_buffer_helper(DataType dtype) {
 }
 
 Value IRBuilder::load_coherent_buffer(Value base, Value index, const SType &element_type) {
-  QD_ASSERT(supports_coherent_buffer_helper(element_type.dt));
+  QD_ERROR_IF(!supports_coherent_buffer_helper(element_type.dt),
+              "Coherent GLSL buffer loads support only u32, i32 and f32; got {}", element_type.dt->to_string());
   uses_coherent_buffer_helper_ = true;
   return call_glsl_function("load_coherent_" + element_type.dt->to_string(), element_type, {base, index});
 }
 
 void IRBuilder::store_coherent_buffer(Value base, Value index, Value value) {
-  QD_ASSERT(supports_coherent_buffer_helper(value.stype.dt));
+  QD_ERROR_IF(!supports_coherent_buffer_helper(value.stype.dt),
+              "Coherent GLSL buffer stores support only u32, i32 and f32; got {}", value.stype.dt->to_string());
   uses_coherent_buffer_helper_ = true;
   call_glsl_function("store_coherent_" + value.stype.dt->to_string(), t_void_, {base, index, value});
 }
