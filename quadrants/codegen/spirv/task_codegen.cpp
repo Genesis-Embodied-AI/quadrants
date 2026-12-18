@@ -901,11 +901,11 @@ void TaskCodegen::visit(ExternalPtrStmt *stmt) {
     spirv::Value addr = ops_->add(base_addr, ir_->make_value(spv::OpSConvert, ir_->u64_type(), linear_offset));
     ir_->register_value(stmt->raw_name(), addr);
 
-    // Preserve base and index for the Metal workaround documented under FB26036749 in TaskCodegen::at_buffer().
+    // Preserve base and index for the workaround documented under FB26036749 in PhysicalAddress::get_element_pointer().
     size_t type_size = ir_->get_primitive_type_size(stmt->ret_type.ptr_removed());
     spirv::Value elem_index = ir_->make_value(spv::OpShiftRightLogical, ir_->i32_type(), linear_offset,
                                               ir_->int_immediate_number(ir_->i32_type(), log2int(type_size)));
-    physical_addresses_by_stmt_[stmt] = {base_addr, elem_index};
+    physical_addresses_by_stmt_.insert_or_assign(stmt, PhysicalAddress(*ir_, base_addr, elem_index));
   } else {
     ir_->register_value(stmt->raw_name(), linear_offset);
   }
@@ -2343,13 +2343,13 @@ void TaskCodegen::generate_struct_for_kernel(OffloadedStmt *stmt) {
 
 // ExternalPtrStmt records the base and index; derived pointers such as MatrixPtrStmt do not propagate them.
 // Without recorded components, return the final address with no index: the base/index workaround is unavailable.
-TaskCodegen::PhysicalAddress TaskCodegen::get_physical_address(const Stmt *ptr) {
+PhysicalAddress TaskCodegen::get_physical_address(const Stmt *ptr) {
   const auto it = physical_addresses_by_stmt_.find(ptr);
   if (it != physical_addresses_by_stmt_.end()) {
     return it->second;
   }
 
-  return {ir_->query_value(ptr->raw_name()), std::nullopt};
+  return PhysicalAddress(*ir_, ir_->query_value(ptr->raw_name()));
 }
 
 // Return a cached SPIR-V struct type containing a runtime-sized array of elem_type, with the requested memory
@@ -2387,90 +2387,13 @@ spirv::Value TaskCodegen::at_buffer(const Stmt *ptr, DataType dt) {
   spirv::Value ptr_val = ir_->query_value(ptr->raw_name());
 
   if (ptr_val.stype.dt == PrimitiveType::u64) {
-    auto elem_type = ir_->get_primitive_type(dt);
-    auto ptr_elem_type = ir_->get_pointer_type(elem_type, spv::StorageClassPhysicalStorageBuffer);
+    const auto elem_type = ir_->get_primitive_type(dt);
     const auto address = get_physical_address(ptr);
     if (!buffer_member_decorations_.empty()) {
-      // A structure member carries the requested decorations while preserving the separate base address and index.
-      const spirv::SType array_wrapper = get_decorated_array_wrapper_type(elem_type);
-      const spirv::SType array_wrapper_ptr =
-          ir_->get_pointer_type(array_wrapper, spv::StorageClassPhysicalStorageBuffer);
-      // Think of an array laid out consecutively in GPU memory, with each element occupying four bytes:
-      //
-      //   Address:      1000    1004    1008    1012
-      //   Element:      a[0]    a[1]    a[2]    a[3]
-      //
-      // - Base address: where the array starts, 1000.
-      // - Index: which element we want, 3 for a[3].
-      // - Element address: where that particular element lives, 1012.
-      //
-      //   element address = base address + index * element size
-      //              1012 = 1000         + 3     * 4
-      //
-      // address retains the original base and index when available. Otherwise it holds the final element address
-      // with no recorded index. Handle both cases:
-      //
-      //   Separate pieces available: use base 1000, index 3
-      //   Only final address known:  use base 1012, index 0
-      //
-      // Both identify the same memory location. The wrapper lets us express the access as buffer->elements[index],
-      // through the member carrying the Coherent decoration.
-      const spirv::Value index = address.element_index.value_or(ir_->const_i32_zero_);
-      // array_wrapper_ptr represents the type Buffer*
-      // Buffer *buffer_ptr = reinterpret_cast<Buffer *>(address.base);
-      const spirv::Value buffer_ptr = ir_->make_value(spv::OpConvertUToPtr, array_wrapper_ptr, address.base);
-      // ptr_elem_type represents the type ElementType*
-      // ElementType *elem_ptr = &buffer_ptr->elements[index];
-      spirv::Value elem_ptr =
-          ir_->make_value(spv::OpAccessChain, ptr_elem_type, buffer_ptr, ir_->const_i32_zero_, index);
-      // Mark this as a physical pointer so later loads emit explicit alignment and Volatile, and stores emit
-      // explicit alignment. This is compiler bookkeeping; it emits no GPU instruction or synchronization.
-      elem_ptr.flag = ValueKind::kPhysicalPtr;
-      return elem_ptr;
+      return address.get_array_element_pointer(elem_type, get_decorated_array_wrapper_type(elem_type));
     }
 
-    // Metal physical-pointer store workaround (Apple Feedback FB26036749).
-    //
-    // A standalone Metal reproducer silently drops stores when the element's integer GPU address is calculated
-    // before casting to a device pointer, the offset includes a runtime stride multiplication, and the stored value
-    // is constant within a row. For a 4x7 array filled with 99, only the first row is written (7/28 correct).
-    // A row-index store leaves all elements zero. Command buffers complete without errors.
-    //
-    // Failing form (int elements, stride measured in elements):
-    //   *reinterpret_cast<device int*>(address + ulong((row * runtime_stride + col) * sizeof(int))) = 99;
-    // Working form:
-    //   device int* base = reinterpret_cast<device int*>(address);
-    //   base[row * runtime_stride + col] = 99;
-    //
-    // Preserve the separate base and index so OpConvertUToPtr followed by OpPtrAccessChain produces the working
-    // typed-indexing form in SPIRV-Cross. Casting the calculated element address and appending [0] does not preserve
-    // that distinction. These are expression shapes, not requirements about Metal allocation boundaries.
-    //
-    // In the reproducer, a volatile pointer or struct wrapper does not fix the failure. A hardcoded stride, linear
-    // addressing without row/column decomposition, or a value depending on both row and column passes. These are
-    // observed controls, not a complete characterization of which address expressions the compiler handles safely.
-    //
-    // Reproduced on physical Apple M4 and M5 GPUs. The M5 recheck on macOS 27.3 (26C62), Xcode 27.3 (27C47), fails
-    // identically under MSL 3.0 and 3.2 in three runs each. Apple Paravirtual devices in macOS 15/26 CI do not
-    // reproduce the dropped-row failure, so passing there is insufficient evidence to remove this workaround.
-    // The exact faulty stage in Apple's Metal compiler has not been isolated.
-    if (address.element_index) {
-      spirv::Value base_ptr = ir_->make_value(spv::OpConvertUToPtr, ptr_elem_type, address.base);
-      spirv::Value elem_ptr = ir_->make_value(spv::OpPtrAccessChain, ptr_elem_type, base_ptr, *address.element_index);
-      elem_ptr.flag = ValueKind::kPhysicalPtr;
-      return elem_ptr;
-    }
-
-    // Fallback: wrap in a single-member struct so that OpAccessChain produces an lvalue.  SPIRV-Cross emits &expr for
-    // atomic operations; without this wrapper the bare OpConvertUToPtr rvalue produces invalid MSL on Metal.
-    std::vector<std::tuple<spirv::SType, std::string, size_t>> members = {{elem_type, "_m0", 0}};
-    auto wrapper_struct = ir_->create_struct_type(members);
-    auto ptr_struct_type = ir_->get_pointer_type(wrapper_struct, spv::StorageClassPhysicalStorageBuffer);
-    spirv::Value struct_ptr = ir_->make_value(spv::OpConvertUToPtr, ptr_struct_type, address.base);
-
-    spirv::Value elem_ptr = ir_->make_value(spv::OpAccessChain, ptr_elem_type, struct_ptr, ir_->const_i32_zero_);
-    elem_ptr.flag = ValueKind::kPhysicalPtr;
-    return elem_ptr;
+    return address.get_element_pointer(elem_type);
   }
 
   QD_ERROR_IF(!is_integral(ptr_val.stype.dt), "at_buffer failed, `ptr_val.stype.dt` is not integral. Stmt = {} : {}",
