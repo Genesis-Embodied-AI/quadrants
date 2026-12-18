@@ -902,8 +902,8 @@ void TaskCodegen::visit(ExternalPtrStmt *stmt) {
     ir_->register_value(stmt->raw_name(), addr);
 
     // Save decomposed base pointer and element index so at_buffer() can emit OpConvertUToPtr on the base address once
-    // and use OpPtrAccessChain for element access.  This avoids a Metal shader compiler bug where per-element
-    // reinterpret_cast from ulong arithmetic is miscompiled when the stored value is loop-invariant.
+    // and use OpPtrAccessChain for element access. Apple Feedback FB26036749: per-element reinterpret_cast from
+    // ulong arithmetic can drop stores when the offset includes a runtime stride and the value is row-uniform.
     size_t type_size = ir_->get_primitive_type_size(stmt->ret_type.ptr_removed());
     spirv::Value elem_index = ir_->make_value(spv::OpShiftRightLogical, ir_->i32_type(), linear_offset,
                                               ir_->int_immediate_number(ir_->i32_type(), log2int(type_size)));
@@ -2353,8 +2353,8 @@ spirv::Value TaskCodegen::at_buffer(const Stmt *ptr, DataType dt) {
     auto ptr_elem_type = ir_->get_pointer_type(elem_type, spv::StorageClassPhysicalStorageBuffer);
 
     // Prefer base-pointer + OpPtrAccessChain when we have decomposed components.  This makes SPIRV-Cross emit
-    // base[index]  instead of per-element  reinterpret_cast<device T*>(ulong_expr)  which triggers a Metal shader
-    // compiler miscompilation bug when the stored value is loop-invariant.
+    // base[index] instead of per-element reinterpret_cast<device T*>(ulong_expr). Apple Feedback FB26036749 tracks
+    // dropped stores with a runtime stride and a row-uniform value; typed pointer indexing avoids the failure.
     auto comp_it = physical_ptr_components_.find(ptr);
     if (comp_it != physical_ptr_components_.end()) {
       auto &comp = comp_it->second;
