@@ -142,17 +142,25 @@ class InstrBuilder {
     return *this;
   }
 
-#define ADD(var, id)                \
-  InstrBuilder &add(const var &v) { \
-    data_.push_back(id);            \
-    return *this;                   \
+  InstrBuilder &add(const Value &v) {
+    data_.push_back(v.id);
+    return *this;
   }
 
-  ADD(Value, v.id);
-  ADD(SType, v.id);
-  ADD(Label, v.id);
-  ADD(uint32_t, v);
-#undef ADD
+  InstrBuilder &add(const SType &v) {
+    data_.push_back(v.id);
+    return *this;
+  }
+
+  InstrBuilder &add(const Label &v) {
+    data_.push_back(v.id);
+    return *this;
+  }
+
+  InstrBuilder &add(const uint32_t &v) {
+    data_.push_back(v);
+    return *this;
+  }
 
   InstrBuilder &add(const std::vector<uint32_t> &v) {
     for (const auto &v0 : v) {
