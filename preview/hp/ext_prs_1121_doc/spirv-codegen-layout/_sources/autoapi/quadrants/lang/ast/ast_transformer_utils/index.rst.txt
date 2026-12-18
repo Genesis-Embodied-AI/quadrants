@@ -263,11 +263,11 @@ Module Contents
    Bases: :py:obj:`NamedTuple`
 
 
-   A member's pruning name, declared type, and result of compiling an access.
+   A member's pruning path, declared type, and result of compiling an access.
 
 
-   .. py:attribute:: name
-      :type:  str
+   .. py:attribute:: argument_path
+      :type:  quadrants.lang._name_utils.ArgumentPath
 
 
    .. py:attribute:: annotation
@@ -276,12 +276,6 @@ Module Contents
 
    .. py:attribute:: member_access_result
       :type:  Any
-
-
-   .. py:attribute:: reject_in_static_scope
-      :type:  bool
-      :value: False
-
 
 
 .. py:class:: KernelCompilePassContext(pass_idx: int)
@@ -297,7 +291,7 @@ Module Contents
       :type:  dict[int, Any]
 
 
-   .. py:attribute:: struct_ndarray_launch_info
+   .. py:attribute:: argument_slots_and_paths_for_ndarrays_in_containers
       :type:  list[tuple[int, int, tuple[str, ...]]]
       :value: []
 
@@ -308,7 +302,7 @@ Module Contents
 
 
    .. py:attribute:: runtime_schema_by_id
-      :type:  dict[int, tuple[type, str]]
+      :type:  dict[int, tuple[quadrants.lang._runtime_typing.types.DataclassSchema, str]]
 
 
    .. py:attribute:: binding_by_member
@@ -319,14 +313,8 @@ Module Contents
       :type:  set[int]
 
 
-   .. py:attribute:: runtime_scalar_launch_infos
-      :type:  list[tuple[int, int, tuple[str, ...], Literal['f', 'i', 'u']]]
-      :value: []
-
-
-
    .. py:attribute:: launch_infos_for_root_dataclasses_in_data_oriented
-      :type:  list[tuple[int, tuple[str, ...], str, type]]
+      :type:  list[tuple[int, tuple[str, ...], quadrants.lang._name_utils.ArgumentPath, type]]
       :value: []
 
 
@@ -346,13 +334,13 @@ Module Contents
    .. py:method:: register_outer_dataclass_schemas_in_data_oriented_args(py_args: tuple[Any, ...], arg_metas: list[quadrants.lang.kernel_arguments.ArgMetadata], outer_dataclass_schemas_in_data_oriented_args: quadrants.lang._fast_caching.args_hasher.OuterDataclassSchemasInDataOrientedArgs) -> None
 
 
-   .. py:method:: register_runtime_dataclass_schema_tree(dataclass_instance: quadrants.lang._runtime_typing.types.DataclassInstance, schema: type, name: str) -> None
+   .. py:method:: register_runtime_dataclass_schema_tree(dataclass_instance: quadrants.lang._runtime_typing.types.DataclassInstance, schema: quadrants.lang._runtime_typing.types.DataclassSchema, name: str) -> None
 
       Register this dataclass's schema and all nested dataclass schemas for this pass.
 
 
 
-.. py:class:: FuncCompilePassContext(kernel_compile_context: KernelCompileContext, runtime_template_slot_locations, end_lineno: int, is_kernel: bool, func: quadrants.lang._func_base.FuncBase, runtime_arg_metas: list[quadrants.lang.kernel_arguments.ArgMetadata], arg_mem_spec_sigs: list[tuple[Any, ...]] | None, global_vars: dict[str, Any], template_vars: dict[str, Any], is_pure: bool, py_args: tuple[Any, ...], file: str, src: list[str], start_lineno: int, ast_builder: quadrants._lib.core.quadrants_python.ASTBuilder | None, is_real_function: bool, autodiff_mode: AutodiffMode, raise_on_templated_floats: bool)
+.. py:class:: FuncCompilePassContext(kernel_compile_context: KernelCompileContext, runtime_template_slot_locations, end_lineno: int, is_kernel: bool, func: quadrants.lang._func_base.FuncBase, runtime_arg_metas: list[quadrants.lang.kernel_arguments.ArgMetadata], arg_mem_spec_sigs: list[tuple[Any, ...]] | None, global_vars: dict[str, Any], template_vars: dict[str, Any], is_pure: bool, py_args: tuple[Any, ...], file: str, src: list[str], start_lineno: int, ast_builder: quadrants._lib.core.quadrants_python.ASTBuilder | None, is_real_function: bool, autodiff_mode: AutodiffMode)
 
    State for compiling one kernel or qd.func invocation during one compiler pass.
 
@@ -408,10 +396,6 @@ Module Contents
 
    .. py:attribute:: template_vars
       :type:  dict[str, Any]
-
-
-   .. py:attribute:: struct_locals
-      :type:  set[str]
 
 
    .. py:attribute:: is_pure
@@ -486,6 +470,10 @@ Module Contents
       :type:  set[str]
 
 
+   .. py:attribute:: data_oriented_arg_path_by_id
+      :type:  dict[int, tuple[Any, quadrants.lang._name_utils.ArgumentPath]] | None
+
+
    .. py:attribute:: only_parse_function_def
       :type:  bool
       :value: False
@@ -505,9 +493,6 @@ Module Contents
       :type:  bool
       :value: False
 
-
-
-   .. py:attribute:: raise_on_templated_floats
 
 
    .. py:attribute:: expanding_dataclass_call_parameters

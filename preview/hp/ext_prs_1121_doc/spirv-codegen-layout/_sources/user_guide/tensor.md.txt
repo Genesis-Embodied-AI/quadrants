@@ -172,12 +172,12 @@ src = np.zeros((N, B), dtype=np.float32)
 a.from_numpy(src)
 assert (a.to_numpy() == src).all()
 
-# DLPack carries the canonical shape with permuted strides; the resulting torch tensor is a transposed view of the underlying buffer (no data movement until you call ``.contiguous()``).
+# DLPack carries the canonical shape with permuted strides; the resulting torch tensor is a transposed view of the underlying buffer (no data movement until you call `.contiguous()`).
 import torch
 t = torch.utils.dlpack.from_dlpack(a.to_dlpack())
 assert tuple(t.shape) == (N, B)
 
-# ``to_torch`` / ``from_torch`` are equivalent on either backend.
+# `to_torch` / `from_torch` are equivalent on either backend.
 out = a.to_torch()
 assert tuple(out.shape) == (N, B)
 a.from_torch(out)

@@ -6,7 +6,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>quadrants.lang.ast.ast_transformers.call_transformer &#8212; Quadrants 1.5.1 documentation</title>
+    <title>quadrants.lang.ast.ast_transformers.call_transformer &#8212; Quadrants 1.6.1 documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../../../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../../../../_static/documentation_options.js?v=44dfd65d"></script>
+    <script src="../../../../../_static/documentation_options.js?v=d6a008b6"></script>
     <script src="../../../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -59,7 +59,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.5.1" />
+  <meta name="docsearch:version" content="1.6.1" />
   
     
     <script src="../../../../../_static/searchtools.js"></script>
@@ -127,7 +127,7 @@
   
   
   
-    <p class="title logo__title">Quadrants 1.5.1 documentation</p>
+    <p class="title logo__title">Quadrants 1.6.1 documentation</p>
   
 </a></div>
     
@@ -514,13 +514,13 @@
             <span class="n">build_stmts</span><span class="p">(</span><span class="n">ctx</span><span class="p">,</span> <span class="n">node</span><span class="o">.</span><span class="n">args</span><span class="p">)</span>
             <span class="n">build_stmts</span><span class="p">(</span><span class="n">ctx</span><span class="p">,</span> <span class="n">node</span><span class="o">.</span><span class="n">keywords</span><span class="p">)</span>
         <span class="n">func</span> <span class="o">=</span> <span class="n">node</span><span class="o">.</span><span class="n">func</span><span class="o">.</span><span class="n">ptr</span>
-        <span class="c1"># A ``@qd.func(requires_top_level=True)`` may only be called at the top level of a kernel (or</span>
-        <span class="c1"># directly inside a ``graph_do_while`` body). Nesting it in a runtime for / if / while demotes</span>
+        <span class="c1"># A `@qd.func(requires_top_level=True)` may only be called at the top level of a kernel (or</span>
+        <span class="c1"># directly inside a `graph_do_while` body). Nesting it in a runtime for / if / while demotes</span>
         <span class="c1"># its phase loops out of top-level position, collapsing the per-phase grid-wide barriers and</span>
         <span class="c1"># corrupting the result, so reject it here at trace time rather than miscompiling silently.</span>
-        <span class="c1"># ``qd.static`` (compile-time) loops do not set ``is_in_non_static_control_flow``. The</span>
-        <span class="c1"># ``_including_caller`` variant also catches the marked func being reached through an unmarked</span>
-        <span class="c1"># intermediate ``@qd.func`` that was itself called from runtime control flow.</span>
+        <span class="c1"># `qd.static` (compile-time) loops do not set `is_in_non_static_control_flow`. The</span>
+        <span class="c1"># `_including_caller` variant also catches the marked func being reached through an unmarked</span>
+        <span class="c1"># intermediate `@qd.func` that was itself called from runtime control flow.</span>
         <span class="k">if</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">func</span><span class="p">,</span> <span class="s2">"_qd_requires_top_level"</span><span class="p">,</span> <span class="kc">False</span><span class="p">)</span> <span class="ow">and</span> <span class="n">ctx</span><span class="o">.</span><span class="n">is_in_non_static_control_flow_including_caller</span><span class="p">():</span>
             <span class="n">func_name</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">func</span><span class="p">,</span> <span class="s2">"__name__"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">"this @qd.func"</span>
             <span class="k">raise</span> <span class="n">QuadrantsSyntaxError</span><span class="p">(</span>
