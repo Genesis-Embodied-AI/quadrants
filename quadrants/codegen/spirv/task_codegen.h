@@ -7,6 +7,7 @@
 #include "quadrants/codegen/spirv/kernel_utils.h"
 #include "quadrants/codegen/spirv/spirv_ir_builder.h"
 #include "quadrants/codegen/spirv/spirv_operations.h"
+#include "quadrants/codegen/spirv/physical_address.h"
 #include "quadrants/codegen/spirv/kernel_utils.h"
 
 #include <spirv-tools/libspirv.hpp>
@@ -105,7 +106,7 @@ class TaskCodegen : public IRVisitor {
   void gen_array_range(Stmt *stmt);
   void generate_range_for_kernel(OffloadedStmt *stmt);
   void generate_struct_for_kernel(OffloadedStmt *stmt);
-  spirv::Value at_buffer(const Stmt *ptr, DataType dt);
+  spirv::Value at_buffer(const Stmt *address_returning_stmt, DataType dt);
   spirv::Value load_buffer(const Stmt *ptr, DataType dt);
   void store_buffer(const Stmt *ptr, spirv::Value val);
   spirv::Value get_buffer_value(BufferInfo buffer, DataType dt);
@@ -203,11 +204,7 @@ class TaskCodegen : public IRVisitor {
   std::unordered_set<const Stmt *> uint_backed_shared_float_ptr_stmts_;
   std::unordered_map<std::vector<int>, Value, hashing::Hasher<std::vector<int>>> argid_to_tex_value_;
 
-  struct PhysicalPtrComponents {
-    spirv::Value base_ptr;
-    spirv::Value element_index;
-  };
-  std::unordered_map<const Stmt *, PhysicalPtrComponents> physical_ptr_components_;
+  std::unique_ptr<PhysicalAddresses> physical_addresses_;
 
   bool use_volatile_buffer_access_{false};
 
