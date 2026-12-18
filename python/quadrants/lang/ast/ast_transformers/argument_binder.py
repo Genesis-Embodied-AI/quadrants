@@ -392,7 +392,7 @@ def bind_func_arg(
         ctx.create_variable(argument_name, data)
         return None
 
-    # qd.Tensor and unannotated arrays in @qd.func use pass-by-reference. Specialization signatures are only available for
+    # qd.Tensor and unannotated arrays in @qd.func use pass-by-reference. Specialization signatures exist only for
     # top-level @qd.kernel args. Unwrap any Tensor wrapper, then create the variable directly - ndarray and field impls
     # are both valid pass-by-reference arguments.
     if argument_type is _TensorClass or (argument_type is Parameter.empty and isinstance(data, any_array.AnyArray)):
