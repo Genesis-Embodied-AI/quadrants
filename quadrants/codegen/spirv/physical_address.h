@@ -14,9 +14,6 @@ class PhysicalAddress {
 
   Value get_element_pointer(SType element_type) const;
 
-  // Access the element through member zero of a caller-supplied struct containing a runtime array.
-  Value get_wrapped_element_pointer(SType element_type, SType wrapper_type) const;
-
  private:
   Value get_indexed_element_pointer(SType element_pointer_type) const;
   Value get_scalar_member_pointer(SType element_type, SType element_pointer_type) const;
