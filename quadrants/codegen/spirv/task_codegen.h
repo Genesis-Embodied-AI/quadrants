@@ -204,6 +204,9 @@ class TaskCodegen : public IRVisitor {
   std::unordered_set<const Stmt *> uint_backed_shared_float_ptr_stmts_;
   std::unordered_map<std::vector<int>, Value, hashing::Hasher<std::vector<int>>> argid_to_tex_value_;
 
+  // Keep address lookup and fallback bookkeeping out of access generation, while preserving separate base/index
+  // expressions for the Metal workaround (FB26036749). An optional index distinguishes a recorded zero index from
+  // an unavailable decomposition, so callers can preserve the existing pointer-generation paths.
   struct PhysicalAddress {
     // Original base when recorded; otherwise the final element address.
     spirv::Value base;
