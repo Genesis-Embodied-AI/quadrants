@@ -213,11 +213,14 @@ class InstrBuilder {
   };
 };
 
+class StorageBuilder;
+
 // Builder to build up a single SPIR-V module
 class IRBuilder {
  public:
-  IRBuilder(Arch arch, const DeviceCapabilityConfig *caps) : arch_(arch), caps_(caps) {
-  }
+  IRBuilder(Arch arch, const DeviceCapabilityConfig *caps);
+  ~IRBuilder();
+  StorageBuilder &get_storage_builder();
 
   template <typename... Args>
   void debug_name(spv::Op op, Args &&...args) {
@@ -501,6 +504,7 @@ class IRBuilder {
   Value const_i32_one_;
 
  private:
+  std::unique_ptr<StorageBuilder> storage_builder_;
   // Link the kernel with the supplied GLSL libraries and return the combined SPIR-V module.
   static std::vector<uint32_t> link_shader_helpers(const std::vector<uint32_t> &kernel,
                                                    std::vector<std::vector<uint32_t>> libraries);

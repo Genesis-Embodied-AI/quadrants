@@ -1,4 +1,5 @@
 #include "quadrants/codegen/spirv/spirv_ir_builder.h"
+#include "quadrants/codegen/spirv/storage_builder.h"
 #include "fp16.h"
 #include <cstdint>
 #include <iterator>
@@ -9,6 +10,18 @@
 namespace quadrants::lang {
 
 namespace spirv {
+
+IRBuilder::IRBuilder(Arch arch, const DeviceCapabilityConfig *caps) : arch_(arch), caps_(caps) {
+}
+
+IRBuilder::~IRBuilder() = default;
+
+StorageBuilder &IRBuilder::get_storage_builder() {
+  if (!storage_builder_) {
+    storage_builder_ = std::make_unique<StorageBuilder>(*this);
+  }
+  return *storage_builder_;
+}
 
 // Link the kernel with the supplied compiled GLSL helper libraries, resolving imported functions to their
 // implementations. Return the combined SPIR-V module, or report an error if linking fails.
@@ -723,42 +736,18 @@ Value IRBuilder::buffer_argument(const SType &value_type,
                                  uint32_t binding,
                                  const std::string &name,
                                  const std::vector<spv::Decoration> &member_decorations) {
-  const auto storage_class = spv::StorageClassStorageBuffer;
-
-  SType sarr_type = get_struct_array_type(value_type, 0);
-  for (spv::Decoration decoration : member_decorations) {
-    this->decorate(spv::OpMemberDecorate, sarr_type, 0, decoration);
-  }
-
-  auto typed_name = name + "_" + value_type.dt.to_string();
-
-  this->debug_name(spv::OpName, sarr_type, typed_name + "_struct_array");
-
-  SType ptr_type = get_pointer_type(sarr_type, storage_class);
-
-  this->debug_name(spv::OpName, sarr_type, typed_name + "_ptr");
-
-  Value val = new_value(ptr_type, ValueKind::kStructArrayPtr);
-  ib_.begin(spv::OpVariable).add_seq(ptr_type, val, storage_class).commit(&global_);
-
-  this->debug_name(spv::OpName, val, typed_name);
-
-  this->decorate(spv::OpDecorate, val, spv::DecorationDescriptorSet, descriptor_set);
-  this->decorate(spv::OpDecorate, val, spv::DecorationBinding, binding);
-  return val;
+  auto &storage = get_storage_builder();
+  // Preserve the existing bool-array storage representation; task-level bool loads/stores use byte views instead.
+  auto element = value_type.dt == PrimitiveType::u1 ? i32_type() : value_type;
+  auto layout = storage.create_struct({
+      create_member("elements", storage.create_runtime_array(element)).set_offset(0).set_decorations(member_decorations)});
+  return storage.bind_storage_buffer(layout, descriptor_set, binding, name + "_" + value_type.dt.to_string()).get_address();
 }
 
 Value IRBuilder::struct_array_access(const SType &res_type, Value buffer, Value index) {
-  QD_ASSERT(buffer.flag == ValueKind::kStructArrayPtr);
-  QD_ASSERT(res_type.flag == TypeKind::kPrimitive);
-
-  const auto storage_class = spv::StorageClassStorageBuffer;
-
-  SType ptr_type = this->get_pointer_type(res_type, storage_class);
-  Value ret = new_value(ptr_type, ValueKind::kVariablePtr);
-  ib_.begin(spv::OpAccessChain).add_seq(ptr_type, ret, buffer, const_i32_zero_, index).commit(&function_);
-
-  return ret;
+  auto element = get_storage_builder().get_bound_buffer(buffer).get_member("elements")[index].get_address();
+  QD_ERROR_IF(element.stype.element_type_id != res_type.id, "Buffer access type does not match its declared element type");
+  return element;
 }
 
 // Emit a call to a named GLSL function taking and returning a uint32, and return the value representing its result.

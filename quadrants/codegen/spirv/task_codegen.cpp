@@ -16,6 +16,7 @@
 #include "quadrants/util/line_appender.h"
 #include "quadrants/codegen/spirv/kernel_utils.h"
 #include "quadrants/codegen/spirv/spirv_ir_builder.h"
+#include "quadrants/codegen/spirv/storage_builder.h"
 #include "quadrants/codegen/spirv/spirv_shared_array_retyping.h"
 #include "quadrants/ir/analysis.h"
 #include "quadrants/ir/transforms.h"
@@ -2343,35 +2344,6 @@ void TaskCodegen::generate_struct_for_kernel(OffloadedStmt *stmt) {
   task_attribs_.buffer_binds = get_buffer_binds();
 }
 
-// Return a cached SPIR-V struct type containing a runtime-sized array of elem_type, with the requested memory
-// decorations (such as Coherent) on its array member. Cache by element type; this declares a type, not GPU storage.
-// We wrap the array because this code attaches Coherent using OpMemberDecorate, which requires a struct member as its
-// target. An array type alone has no struct members to decorate.
-spirv::SType TaskCodegen::get_decorated_array_wrapper_type(spirv::SType elem_type) {
-  spirv::SType &array_wrapper = cached_decorated_buffer_type_by_elem_type_id_[elem_type.id];
-  if (!array_wrapper.id) {
-    // Create a SPIR-V type conceptually equivalent to:
-    //
-    //   struct Buffer {
-    //     ElementType elements[];
-    //   };
-    //
-    // - elem_type specifies the array's element type.
-    // - 0 means runtime-sized, rather than an array of zero elements. A positive number specifies a fixed length.
-    // - The array starts at byte offset zero, and the struct is marked as a buffer block.
-    //
-    // This returns a description of the type; it does not allocate GPU memory. The subsequent decorate() calls
-    // attach the requested decorations, including Coherent for Metal tasks with grid fences, to the array member.
-    array_wrapper = ir_->get_struct_array_type(elem_type, /*num_elems=*/0);
-    for (spv::Decoration decoration : buffer_member_decorations_) {
-      // Member 0 is the entire elements array in the wrapper struct, not elements[0].
-      ir_->decorate(spv::OpMemberDecorate, array_wrapper, /*member_index=*/0, decoration);
-    }
-  }
-
-  return array_wrapper;
-}
-
 // Return the address in device memory for a global/storage-buffer access. Only works for device-buffer-backed pointers
 // (via ptr_to_buffers_), not workgroup arrays - those already have a pointer from OpAccessChain.
 spirv::Value TaskCodegen::at_buffer(const Stmt *ptr, DataType dt) {
@@ -2382,43 +2354,15 @@ spirv::Value TaskCodegen::at_buffer(const Stmt *ptr, DataType dt) {
     auto ptr_elem_type = ir_->get_pointer_type(elem_type, spv::StorageClassPhysicalStorageBuffer);
     std::unordered_map<const Stmt *, PhysicalPtrComponents>::iterator comp_it = physical_ptr_components_.find(ptr);
     if (!buffer_member_decorations_.empty()) {
-      // A structure member carries the requested decorations while preserving the separate base address and index.
-      const spirv::SType array_wrapper = get_decorated_array_wrapper_type(elem_type);
-      const spirv::SType array_wrapper_ptr = ir_->get_pointer_type(array_wrapper, spv::StorageClassPhysicalStorageBuffer);
-      // Think of an array laid out consecutively in GPU memory, with each element occupying four bytes:
-      //
-      //   Address:      1000    1004    1008    1012
-      //   Element:      a[0]    a[1]    a[2]    a[3]
-      //
-      // - Base address: where the array starts, 1000.
-      // - Index: which element we want, 3 for a[3].
-      // - Element address: where that particular element lives, 1012.
-      //
-      //   element address = base address + index * element size
-      //              1012 = 1000         + 3     * 4
-      //
-      // physical_ptr_components_ may retain the separate base and index, or ptr_val may be all we have: the final
-      // element address. Handle both cases:
-      //
-      //   Separate pieces available: use base 1000, index 3
-      //   Only final address known:  use base 1012, index 0
-      //
-      // Both identify the same memory location. The wrapper lets us express the access as buffer->elements[index],
-      // through the member carrying the Coherent decoration.
-      const spirv::Value base = comp_it != physical_ptr_components_.end() ? comp_it->second.base_ptr : ptr_val;
-      const spirv::Value index =
-          comp_it != physical_ptr_components_.end() ? comp_it->second.element_index : ir_->const_i32_zero_;
-      // array_wrapper_ptr represents the type Buffer*
-      // Buffer *buffer_ptr = reinterpret_cast<Buffer *>(base);
-      const spirv::Value buffer_ptr = ir_->make_value(spv::OpConvertUToPtr, array_wrapper_ptr, base);
-      // ptr_elem_type represents the type ElementType*
-      // ElementType *elem_ptr = &buffer_ptr->elements[index];
-      spirv::Value elem_ptr =
-          ir_->make_value(spv::OpAccessChain, ptr_elem_type, buffer_ptr, ir_->const_i32_zero_, index);
-      // Mark this as a physical pointer so later loads emit explicit alignment and Volatile, and stores emit
-      // explicit alignment. This is compiler bookkeeping; it emits no GPU instruction or synchronization.
-      elem_ptr.flag = ValueKind::kPhysicalPtr;
-      return elem_ptr;
+      auto &storage = ir_->get_storage_builder();
+      auto layout = storage.create_struct({create_member("elements", storage.create_runtime_array(elem_type))
+                                               .set_offset(0)
+                                               .set_decorations(buffer_member_decorations_)});
+      // Preserve the separate base/index for Metal. A final element address is equivalent to that base plus index zero.
+      const auto base = comp_it != physical_ptr_components_.end() ? comp_it->second.base_ptr : ptr_val;
+      const auto index = comp_it != physical_ptr_components_.end() ? comp_it->second.element_index : ir_->const_i32_zero_;
+      auto buffer = storage.create_pointer_from_address(base, layout, PhysicalAccess::naturally_aligned_volatile_loads);
+      return buffer.get_member("elements")[index].get_address();
     }
 
     // Prefer base-pointer + OpPtrAccessChain when we have decomposed components.  This makes SPIRV-Cross emit

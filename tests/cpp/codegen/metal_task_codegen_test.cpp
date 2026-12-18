@@ -63,9 +63,9 @@ TEST(MetalTaskCodegen, CoherenceForGridFencesOnly) {
               ++coherent_members;
             }
           }
-          // One ordinary buffer and one reused physical-pointer wrapper need the decoration.
+          // Descriptor and physical accesses share one immutable coherent layout.
           const bool coherent = metal_codegen && barrier == "gridMemoryBarrier";
-          EXPECT_EQ(coherent_members, coherent ? 2u : 0u);
+          EXPECT_EQ(coherent_members, coherent ? 1u : 0u);
 #ifdef QD_WITH_METAL
           spirv_cross::CompilerMSL compiler(module);
           spirv_cross::CompilerMSL::Options options;
@@ -89,6 +89,98 @@ TEST(MetalTaskCodegen, CoherenceForGridFencesOnly) {
       }
     }
   }
+}
+
+// Check that coherent physical loads and stores retain every scalar storage type through the shared storage API.
+TEST(MetalTaskCodegen, TypedCoherentBufferAccesses) {
+  for (DataType dtype : {PrimitiveType::u1, PrimitiveType::u8, PrimitiveType::i8, PrimitiveType::u16,
+                         PrimitiveType::i16, PrimitiveType::u32, PrimitiveType::i32, PrimitiveType::u64,
+                         PrimitiveType::i64, PrimitiveType::f16, PrimitiveType::f32, PrimitiveType::f64}) {
+    SCOPED_TRACE(dtype->to_string());
+    OffloadedStmt task(OffloadedTaskType::serial, Arch::metal, nullptr);
+    task.body->push_back<InternalFuncStmt>("gridMemoryBarrier", std::vector<Stmt *>{});
+    auto *address = task.body->push_back<ConstStmt>(TypedConstant(uint64_t(4096)));
+    auto *sink = task.body->push_back<GlobalTemporaryStmt>(0, dtype);
+    auto *loaded = task.body->push_back<GlobalLoadStmt>(address);
+    loaded->ret_type = dtype;
+    task.body->push_back<GlobalStoreStmt>(address, loaded);
+    task.body->push_back<GlobalStoreStmt>(sink, loaded);
+    CompileConfig config;
+    KernelContextAttributes context;
+    DeviceCapabilityConfig caps;
+    caps.set(DeviceCapability::spirv_version, 0x10500);
+    caps.set(DeviceCapability::spirv_has_int64, 1);
+    caps.set(DeviceCapability::spirv_has_physical_storage_buffer, 1);
+    const bool narrow8 = dtype == PrimitiveType::u1 || dtype == PrimitiveType::u8 || dtype == PrimitiveType::i8;
+    const bool narrow16 = dtype == PrimitiveType::u16 || dtype == PrimitiveType::i16;
+    caps.set(DeviceCapability::spirv_has_int8, narrow8);
+    caps.set(DeviceCapability::spirv_has_int16, narrow16);
+    caps.set(DeviceCapability::spirv_has_float16, dtype == PrimitiveType::f16);
+    caps.set(DeviceCapability::spirv_has_float64, dtype == PrimitiveType::f64);
+    caps.set(DeviceCapability::spirv_has_storage_buffer_8bit_access, narrow8);
+    caps.set(DeviceCapability::spirv_has_storage_buffer_16bit_access, narrow16 || dtype == PrimitiveType::f16);
+    TaskCodegen::Params params{};
+    params.task_ir = &task;
+    params.arch = Arch::metal;
+    params.caps = &caps;
+    params.compile_config = &config;
+    params.ctx_attribs = &context;
+    params.qd_kernel_name = "compiled_buffer_helpers";
+    MetalTaskCodegen codegen(params);
+    const auto module = codegen.run().spirv_code;
+    spvtools::SpirvTools tools(SPV_ENV_VULKAN_1_2);
+    std::string diagnostics;
+    tools.SetMessageConsumer([&](spv_message_level_t, const char *, const spv_position_t &, const char *message) {
+      diagnostics += message;
+      diagnostics += '\n';
+    });
+    EXPECT_TRUE(tools.Validate(module)) << diagnostics;
+    std::string assembly;
+    ASSERT_TRUE(tools.Disassemble(module, &assembly));
+    EXPECT_EQ(assembly.find("OpFunctionCall"), std::string::npos);
+    EXPECT_NE(assembly.find("Coherent"), std::string::npos);
+    EXPECT_NE(assembly.find("Volatile"), std::string::npos);
+    EXPECT_EQ(assembly.find(" Import"), std::string::npos);
+  }
+}
+
+// Check that coherent physical atomics remain valid through the shared member/index API.
+TEST(MetalTaskCodegen, TypedCoherentPhysicalAtomics) {
+  OffloadedStmt task(OffloadedTaskType::serial, Arch::metal, nullptr);
+  task.body->push_back<InternalFuncStmt>("gridMemoryBarrier", std::vector<Stmt *>{});
+  auto *address = task.body->push_back<ConstStmt>(TypedConstant(uint64_t(4096)));
+  // The numeric device address points to a u32, as a lowered external-array pointer would.
+  address->ret_type = PrimitiveType::u32;
+  address->ret_type.set_is_pointer(true);
+  auto *value = task.body->push_back<ConstStmt>(TypedConstant(uint32_t(7)));
+  auto *atomic = task.body->push_back<AtomicOpStmt>(AtomicOpType::add, address, value);
+  atomic->ret_type = PrimitiveType::u32;
+  CompileConfig config;
+  KernelContextAttributes context;
+  DeviceCapabilityConfig caps;
+  caps.set(DeviceCapability::spirv_version, 0x10500);
+  caps.set(DeviceCapability::spirv_has_int64, 1);
+  caps.set(DeviceCapability::spirv_has_physical_storage_buffer, 1);
+  TaskCodegen::Params params{};
+  params.task_ir = &task;
+  params.arch = Arch::metal;
+  params.caps = &caps;
+  params.compile_config = &config;
+  params.ctx_attribs = &context;
+  params.qd_kernel_name = "typed_coherent_atomic";
+  MetalTaskCodegen codegen(params);
+  const auto module = codegen.run().spirv_code;
+  spvtools::SpirvTools tools(SPV_ENV_VULKAN_1_2);
+  std::string diagnostics;
+  tools.SetMessageConsumer([&](spv_message_level_t, const char *, const spv_position_t &, const char *message) {
+    diagnostics += message;
+    diagnostics += '\n';
+  });
+  EXPECT_TRUE(tools.Validate(module)) << diagnostics;
+  std::string assembly;
+  ASSERT_TRUE(tools.Disassemble(module, &assembly));
+  EXPECT_NE(assembly.find("OpAtomicIAdd"), std::string::npos);
+  EXPECT_NE(assembly.find("Coherent"), std::string::npos);
 }
 
 }  // namespace
