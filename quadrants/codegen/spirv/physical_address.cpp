@@ -53,6 +53,14 @@ Value PhysicalAddress::get_indexed_element_pointer(SType element_type) const {
   return element_pointer;
 }
 
+// Requires wrapper_type to describe a struct whose first member is an array of element_type at byte offset zero:
+//
+//   struct Buffer {
+//     ElementType elements[];
+//   };
+//
+// The access selects struct member 0, then indexes that array. This method does not verify the layout; the caller
+// must supply the correct wrapper type.
 Value PhysicalAddress::get_wrapped_element_pointer(SType element_type, SType wrapper_type) const {
   // using wrapper_pointer_type = Buffer *;
   const auto wrapper_pointer_type = ir_->get_pointer_type(wrapper_type, spv::StorageClassPhysicalStorageBuffer);
