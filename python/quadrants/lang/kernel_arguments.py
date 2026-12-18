@@ -8,11 +8,12 @@ from quadrants._lib.core.quadrants_python import (
     DataTypeCxx,
 )
 from quadrants.lang import impl, ops
+from quadrants.lang._kernel_launch_plan import ArgumentLaunchPlan
 from quadrants.lang.any_array import AnyArray
 from quadrants.lang.exception import QuadrantsSyntaxError
 from quadrants.lang.expr import Expr
-from quadrants.lang.matrix import MatrixType
-from quadrants.lang.struct import StructType
+from quadrants.lang.matrix import Matrix, MatrixType
+from quadrants.lang.struct import Struct, StructType
 from quadrants.lang.util import cook_dtype
 from quadrants.types.compound_types import CompoundType
 from quadrants.types.primitive_types import RefType, u64
@@ -71,7 +72,7 @@ class SparseMatrixProxy:
         return SparseMatrixEntry(self.ptr, i, j, self.dtype)
 
 
-def decl_scalar_arg(dtype, name):
+def decl_scalar_arg(dtype: Any, name: str, argument_launch_plan: ArgumentLaunchPlan | None = None) -> Expr:
     is_ref = False
     if isinstance(dtype, RefType):
         is_ref = True
@@ -81,6 +82,9 @@ def decl_scalar_arg(dtype, name):
         arg_id = impl.get_runtime().compiling_callable.insert_pointer_param(dtype, name)
     else:
         arg_id = impl.get_runtime().compiling_callable.insert_scalar_param(dtype, name)
+
+    if argument_launch_plan is not None:
+        argument_launch_plan.slot = arg_id[0]
 
     argload_di = _qd_core.DebugInfo(impl.get_runtime().get_current_src_info())
     return Expr(_qd_core.make_arg_load_expr(arg_id, dtype, is_ref, create_load=True, dbg_info=argload_di))
@@ -108,27 +112,42 @@ def get_type_for_kernel_args(dtype, name):
     return dtype
 
 
-def decl_matrix_arg(matrixtype, name):
+def decl_matrix_arg(
+    matrixtype: MatrixType, name: str, argument_launch_plan: ArgumentLaunchPlan | None = None
+) -> Expr | Matrix:
     arg_type = get_type_for_kernel_args(matrixtype, name)
     arg_id = impl.get_runtime().compiling_callable.insert_scalar_param(arg_type, name)
+    if argument_launch_plan is not None:
+        argument_launch_plan.slot = arg_id[0]
+
     argload_di = _qd_core.DebugInfo(impl.get_runtime().get_current_src_info())
     arg_load = Expr(_qd_core.make_arg_load_expr(arg_id, arg_type, create_load=False, dbg_info=argload_di))
     return matrixtype.from_quadrants_object(arg_load)
 
 
-def decl_struct_arg(structtype, name):
+def decl_struct_arg(
+    structtype: StructType, name: str, argument_launch_plan: ArgumentLaunchPlan | None = None
+) -> Struct:
     arg_type = get_type_for_kernel_args(structtype, name)
     arg_id = impl.get_runtime().compiling_callable.insert_scalar_param(arg_type, name)
+    if argument_launch_plan is not None:
+        argument_launch_plan.slot = arg_id[0]
+
     argload_di = _qd_core.DebugInfo(impl.get_runtime().get_current_src_info())
     arg_load = Expr(_qd_core.make_arg_load_expr(arg_id, arg_type, create_load=False, dbg_info=argload_di))
     return structtype.from_quadrants_object(arg_load)
 
 
-def decl_sparse_matrix(dtype, name):
+def decl_sparse_matrix(
+    dtype: Any, name: str, argument_launch_plan: ArgumentLaunchPlan | None = None
+) -> SparseMatrixProxy:
     value_type = cook_dtype(dtype)
     ptr_type = cook_dtype(u64)
     # Treat the sparse matrix argument as a scalar since we only need to pass in the base pointer
     arg_id = impl.get_runtime().compiling_callable.insert_scalar_param(ptr_type, name)
+    if argument_launch_plan is not None:
+        argument_launch_plan.slot = arg_id[0]
+
     argload_di = _qd_core.DebugInfo(impl.get_runtime().get_current_src_info())
     return SparseMatrixProxy(
         _qd_core.make_arg_load_expr(arg_id, ptr_type, is_ptr=False, dbg_info=argload_di), value_type
@@ -142,8 +161,12 @@ def decl_ndarray_arg(
     needs_grad: bool,
     boundary: BoundaryMode,
     layout=None,
+    argument_launch_plan: ArgumentLaunchPlan | None = None,
 ) -> AnyArray:
     arg_id = impl.get_runtime().compiling_callable.insert_ndarray_param(element_type, ndim, name, needs_grad)
+    if argument_launch_plan is not None:
+        argument_launch_plan.slot = arg_id[0]
+
     return AnyArray(
         _qd_core.make_external_tensor_expr(element_type, ndim, arg_id, needs_grad, boundary),
         _qd_layout=layout,

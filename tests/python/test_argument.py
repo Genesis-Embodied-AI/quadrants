@@ -324,3 +324,86 @@ def test_arg_4k():
 
     a = vec1024([i for i in range(1024)])
     assert bar(a) == 523776
+
+
+@pytest.mark.parametrize("reorder", ["declarations", "launch"])
+@test_utils.test(arch=qd.cpu)
+def test_argument_values_follow_recorded_slots(reorder: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Check that reversing native declarations or launch traversal still sends each value to the correct slot.
+
+    Direct scalars, nested dataclass members, and ndarrays must keep their values distinct. Changing inputs on the
+    second call exercises an uncached launch using the same compiled kernel.
+    """
+    import dataclasses
+    import importlib
+    from typing import Any
+
+    kernel_module = importlib.import_module("quadrants.lang.kernel")
+    from quadrants.lang._kernel_launch_plan import ArgumentLaunchPlan, KernelLaunchPlan
+    from quadrants.lang.ast.ast_transformer_utils import FuncCompilePassContext
+    from quadrants.lang.ast.ast_transformers import function_def_transformer
+
+    if reorder == "declarations":
+        bind_kernel_arg = function_def_transformer.bind_kernel_arg
+        pending: list[tuple[Any, ...]] = []
+
+        def bind_in_reverse(
+            ctx: FuncCompilePassContext,
+            argument_name: str,
+            argument_type: Any,
+            this_arg_mem_spec_sig: tuple[Any, ...] | None,
+            argument_launch_plan: ArgumentLaunchPlan,
+            arg_value: Any = None,
+        ) -> None:
+            pending.append(
+                (
+                    ctx,
+                    argument_name,
+                    argument_type,
+                    this_arg_mem_spec_sig,
+                    argument_launch_plan,
+                    arg_value,
+                )
+            )
+            if len(pending) == len(ctx.runtime_arg_metas):
+                for args in reversed(pending):
+                    bind_kernel_arg(*args)
+                pending.clear()
+
+        monkeypatch.setattr(function_def_transformer, "bind_kernel_arg", bind_in_reverse)
+    else:
+        create_plan = kernel_module.create_kernel_launch_plan
+
+        def reverse_members(argument_launch_plan: ArgumentLaunchPlan) -> None:
+            argument_launch_plan.members.reverse()
+            for _, member_launch_plan in argument_launch_plan.members:
+                reverse_members(member_launch_plan)
+
+        def create_reversed_plan(argument_launch_plans: list[ArgumentLaunchPlan]) -> KernelLaunchPlan:
+            plan = create_plan(argument_launch_plans)
+            for _, argument_launch_plan in plan:
+                reverse_members(argument_launch_plan)
+            return tuple(reversed(plan))
+
+        monkeypatch.setattr(kernel_module, "create_kernel_launch_plan", create_reversed_plan)
+
+    @dataclasses.dataclass(frozen=True)
+    class Inner:
+        value: int
+
+    @dataclasses.dataclass(frozen=True)
+    class State:
+        value: int
+        inner: Inner
+        unused: int = 99
+
+    @qd.kernel
+    def run(bias: qd.i32, state: State, array: qd.types.NDArray[qd.i32, 1]) -> qd.i32:
+        return bias + 10 * state.value + 100 * state.inner.value + 1000 * array[0]
+
+    array = qd.ndarray(qd.i32, shape=1)
+    array[0] = 4
+    state = State(2, Inner(3))
+    assert run(1, state, array) == 4321
+    array[0] = 6
+    assert run(8, state, array) == 6328

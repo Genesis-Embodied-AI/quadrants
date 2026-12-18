@@ -7,6 +7,7 @@ from quadrants.lang import (
     impl,
     kernel_arguments,
 )
+from quadrants.lang._kernel_launch_plan import ArgumentLaunchPlan
 from quadrants.lang._name_utils import (
     create_argument_path_from_parts,
 )
@@ -14,11 +15,11 @@ from quadrants.lang.ast.ast_transformer_utils import (
     FuncCompilePassContext,
 )
 from quadrants.lang.ast.ast_transformers import graph_api
-from quadrants.lang.ast.ast_transformers.argument_binder import (
-    bind_dataclass,
+from quadrants.lang.ast.ast_transformers.argument_declarations import (
     bind_func_arg,
     bind_kernel_arg,
     declare_args_for_ndarrays_in_containers,
+    declare_dataclass_arguments,
 )
 from quadrants.lang.ast.ast_transformers.checkpoint_transformer import (
     CheckpointTransformer,
@@ -48,6 +49,8 @@ class FunctionDefTransformer:
         assert compiling_callable is not None
         compiling_callable.finalize_rets()
 
+        pass_ctx = ctx.kernel_compile_context.current_pass
+        pass_ctx.argument_launch_plans = [ArgumentLaunchPlan(meta.annotation) for meta in runtime_arg_metas]
         for i in range(len(args.args)):
             runtime_arg_meta = runtime_arg_metas[i]
             bind_kernel_arg(
@@ -55,6 +58,7 @@ class FunctionDefTransformer:
                 runtime_arg_meta.name,
                 runtime_arg_meta.annotation,
                 ctx.arg_mem_spec_sigs[i] if ctx.arg_mem_spec_sigs is not None else (),
+                pass_ctx.argument_launch_plans[i],
                 ctx.py_args[i] if ctx.py_args is not None else None,
             )
 
@@ -75,10 +79,10 @@ class FunctionDefTransformer:
                 # Discovery also visits unused dataclasses, so skip binding here and reject only if accessed.
                 continue
             schema, _ = schema_entry
-            bind_dataclass(ctx, argument_path, schema, None, dataclass_instance)
-            ctx.kernel_compile_context.current_pass.launch_infos_for_root_dataclasses_in_data_oriented.append(
-                (arg_idx, path, argument_path, schema)
-            )
+            argument_launch_plan = pass_ctx.argument_launch_plans[arg_idx]
+            for member_name in path:
+                argument_launch_plan = argument_launch_plan.get_member(member_name)
+            declare_dataclass_arguments(ctx, argument_path, schema, None, argument_launch_plan, dataclass_instance)
         declare_args_for_ndarrays_in_containers(ctx)
         compiling_callable.finalize_params()
         # remove original args

@@ -29,17 +29,11 @@ from quadrants._lib.core.quadrants_python import KernelLaunchContext
 from quadrants._tensor_wrapper import _TENSOR_WRAPPER_TYPES
 from quadrants._tensor_wrapper import Tensor as _TensorClass
 from quadrants.lang import impl
-from quadrants.lang._name_utils import (
-    ArgumentPath,
-    create_argument_path,
-    format_argument_path,
-)
 from quadrants.lang._ndarray import Ndarray
 from quadrants.lang._runtime_typing.dataclass_schemas import is_dataclass_annotation
 from quadrants.lang._runtime_typing.types import (
     DataclassMember,
     DataclassSchema,
-    DeferredMemberType,
     is_runtime_dataclass_schema,
 )
 from quadrants.lang._signature import get_func_signature
@@ -74,6 +68,7 @@ from quadrants.types.utils import is_signed
 # scope to avoid per-call alloc.
 _TENSOR_T_NDARRAY_LAUNCH_ANNOTATION = ndarray_type.NdarrayType()
 
+from ._kernel_launch_plan import ArgumentLaunchPlan
 from ._kernel_specialization_mapper import KernelSpecializationMapper
 from ._kernel_specialization_mapper_hotpath import _is_external_array
 from ._kernel_types import KernelBatchedArgType
@@ -87,65 +82,7 @@ _ARG_EMPTY = inspect.Parameter.empty
 _arch_cuda = _qd_core.Arch.cuda
 _is_cpython = sys.implementation.name == "cpython"
 
-# PERF: Frozen-dataclass dispatch caching.
-#
-# When a frozen dataclass (e.g. Genesis's StructConstraintState with ~43 fields) is passed to a kernel, the per-launch
-# field iteration in `_recursive_set_args` is expensive: it loops over all fields, filters by
-# `used_py_dataclass_parameters`, calls `getattr` + `_unwrap` for each, and makes two recursive calls per field.
-# On the old `@qd.data_oriented` + `qd.template()` path this cost was zero (template args skip the launch loop).
-#
-# Two caches eliminate this overhead:
-#
-# 1. **Field plan cache** (module-level): for a given (struct class, used_parameters set, basename) triple, pre-compute
-#    which fields are active and their (name, full_name, type) tuples. Reduces the 43-iteration filter loop to ~10-15
-#    direct entries.
-#
-# 2. **Unwrapped-value cache** (per-instance `_qd_dc_unwrapped`): for a frozen dataclass, field values never change,
-#    so cache each field's unwrapped (post-`_unwrap()`) value, eliminating `getattr` + `_unwrap()` per launch.
-#    Keyed by `id(annotated_type)` so one instance reused under several ancestor annotations keeps a per-view entry.
-
-_frozen_dc_plans: dict[
-    tuple[int, DataclassSchema, ArgumentPath], tuple[set[ArgumentPath], tuple[tuple[str, ArgumentPath, Any], ...]]
-] = {}
-
-_frozen_dc_plans_hook_registered = False
-
-
-def _ensure_frozen_dc_plans_reset_hook():
-    global _frozen_dc_plans_hook_registered
-    if not _frozen_dc_plans_hook_registered:
-        impl.on_reset(_frozen_dc_plans.clear)
-        _frozen_dc_plans_hook_registered = True
-
-
-def _get_frozen_dc_plan(
-    used_params: set[ArgumentPath],
-    struct_cls: DataclassSchema,
-    basename: ArgumentPath,
-    fields_dict: Mapping[str, DataclassMember],
-) -> tuple[tuple[str, ArgumentPath, Any], ...]:
-    _ensure_frozen_dc_plans_reset_hook()
-    key = (id(used_params), struct_cls, basename)
-    entry = _frozen_dc_plans.get(key)
-    # Guard against id() reuse: after the original set is garbage-collected, a new set can be allocated at the same
-    # address. mimalloc (default in CPython 3.13+) makes this significantly more likely. Validate with an identity check
-    # so a stale plan from a different kernel specialization is never returned.
-    if entry is not None and entry[0] is used_params:
-        return entry[1]
-    # `Final[T]` fields are baked constants with no runtime arg slot, so exclude them from the plan to keep the arg
-    # count consistent.
-    final_names = struct_cls.final_names
-    entries: list[tuple[str, ArgumentPath, Any]] = []
-    for field in fields_dict.values():
-        if field.name in final_names:
-            continue
-        full_name = create_argument_path(basename, field.name)
-        if full_name not in used_params:
-            continue
-        entries.append((field.name, full_name, field.type))
-    plan = tuple(entries)
-    _frozen_dc_plans[key] = (used_params, plan)
-    return plan
+# Frozen instances cache unwrapped member values; launch structure and native slots belong to each specialization.
 
 
 def _compute_frozen_dc_unwrapped(v: Any, fields_dict: Mapping[str, DataclassMember]) -> dict[str, Any]:
@@ -541,36 +478,37 @@ class FuncBase:
         return int(x)
 
     @staticmethod
-    def _recursive_set_args(
-        used_py_dataclass_parameters: set[ArgumentPath],
-        py_dataclass_basename: ArgumentPath,
+    def _set_args_from_launch_plan(
+        argument_launch_plan: ArgumentLaunchPlan,
         launch_ctx: KernelLaunchContext,
         launch_ctx_buffer: DefaultDict[KernelBatchedArgType, list[tuple]],
-        needed_arg_type: Type,
-        provided_arg_type: Type,
         v: Any,
-        index: int,
-        actual_argument_slot: int,
         callbacks: list[Callable[[], Any]],
-    ) -> tuple[int, bool]:
-        """
-        This function processes all the input python-side arguments of a given kernel so as to add them to the current
-        launch context of a given kernel. Apart from a few exceptions, no call is made to the launch context directly,
-        but rather accumulated in a buffer to be called all at once in a later stage. This avoid accumulating pybind11
-        overhead for every single argument.
+    ) -> bool:
+        """Supply current values to recorded native slots and return whether the launch buffer is reusable."""
+        needed_arg_type = argument_launch_plan.annotation
+        index = argument_launch_plan.slot
+        if index is None:
+            cacheable = True
+            if is_runtime_dataclass_schema(needed_arg_type):
+                values = _get_frozen_dc_unwrapped(v, needed_arg_type, needed_arg_type.fields)
+                for name, member_launch_plan in argument_launch_plan.members:
+                    member_cacheable = FuncBase._set_args_from_launch_plan(
+                        member_launch_plan, launch_ctx, launch_ctx_buffer, values[name], callbacks
+                    )
+                    cacheable &= member_cacheable or id(member_launch_plan.annotation) in primitive_types.type_ids
+            else:
+                for name, member_launch_plan in argument_launch_plan.members:
+                    cacheable &= FuncBase._set_args_from_launch_plan(
+                        member_launch_plan, launch_ctx, launch_ctx_buffer, getattr(v, name), callbacks
+                    )
+            return cacheable
 
-        Returns the number of underlying kernel args being set for a given Python arg, and whether the launch context
-        buffer can be cached (see 'launch_kernel' for details).
-
-        Note that templates don't set kernel args, and a single scalar, an external array (numpy or torch) or a quadrants
-        ndarray all set 1 kernel arg. Similarlty, a struct of N ndarrays would set N kernel args.
-        """
-        if actual_argument_slot >= MAX_ARG_NUM:
+        if index >= MAX_ARG_NUM:
             raise QuadrantsRuntimeError(
                 f"The number of elements in kernel arguments is too big! Do not exceed {MAX_ARG_NUM} on "
                 f"{_qd_core.arch_name(impl.current_cfg().arch)} backend."
             )
-        actual_argument_slot += 1
 
         # `qd.Tensor` wrappers passed as struct fields. The top-level kernel-arg unwrap hook in `Kernel.__call__`
         # strips wrappers off positional / keyword args before they reach the template-mapper or this dispatch path, but
@@ -590,9 +528,6 @@ class FuncBase:
 
         needed_arg_type_id = id(needed_arg_type)
         needed_arg_basetype = type(needed_arg_type)
-        if needed_arg_basetype is DeferredMemberType:
-            needed_arg_type.bind(format_argument_path(py_dataclass_basename)).raise_invalid_member_exception()
-
         # qd.Tensor value-dispatch at launch time. Re-target the annotation to the concrete branch resolved from the
         # runtime value, then fall through to the existing dispatch logic. Wrapper instances are unwrapped earlier (in
         # `Kernel.__call__`, plus the defensive in-struct unwrap immediately above); by the time we get here `v`
@@ -609,54 +544,24 @@ class FuncBase:
                 v = cast(Any, v)
             else:
                 # Field/SNode/scalar template: launch path is a no-op (templates don't set kernel args).
-                return 0, True
+                return True
 
         # Note: do not use sth like "needed == f32". That would be slow.
         if needed_arg_type_id in primitive_types.real_type_ids:
             if not isinstance(v, (float, int, np.floating, np.integer)):
-                raise QuadrantsRuntimeTypeError.get((index,), needed_arg_type.to_string(), provided_arg_type)
+                raise QuadrantsRuntimeTypeError.get((index,), needed_arg_type.to_string(), type(v))
             launch_ctx_buffer[_FLOAT].append((index, float(v)))
-            return 1, False
+            return False
         if needed_arg_type_id in primitive_types.integer_type_ids:
             if not isinstance(v, (int, np.integer, np.bool_)):
-                raise QuadrantsRuntimeTypeError.get((index,), needed_arg_type.to_string(), provided_arg_type)
+                raise QuadrantsRuntimeTypeError.get((index,), needed_arg_type.to_string(), type(v))
             v = int(v)
             if is_signed(cook_dtype(needed_arg_type)):
                 launch_ctx_buffer[_INT].append((index, v))
             else:
                 launch_ctx_buffer[_UINT].append((index, v))
             # See for reference: https://docs.python.org/3/c-api/long.html#c.PyLong_FromLong
-            return 1, _is_cpython and -5 <= v <= 256
-        if is_runtime_dataclass_schema(needed_arg_type):
-            needed_arg_fields = needed_arg_type.fields
-            expected_type = needed_arg_type.dataclass_type
-            assert provided_arg_type is expected_type
-            idx = 0
-            is_launch_ctx_cacheable = True
-            # PERF: Cache active field paths and unwrapped values to avoid scanning unused fields on each launch.
-            plan = _get_frozen_dc_plan(
-                used_py_dataclass_parameters, needed_arg_type, py_dataclass_basename, needed_arg_fields
-            )
-            unwrapped = _get_frozen_dc_unwrapped(v, needed_arg_type, needed_arg_fields)
-            for field_name, field_full_name, field_type in plan:
-                field_value = unwrapped[field_name]
-                num_args_, is_member_cacheable = FuncBase._recursive_set_args(
-                    used_py_dataclass_parameters,
-                    field_full_name,
-                    launch_ctx,
-                    launch_ctx_buffer,
-                    field_type,
-                    type(field_value),
-                    field_value,
-                    index + idx,
-                    actual_argument_slot,
-                    callbacks,
-                )
-                idx += num_args_
-                # Frozen scalar members cannot change; other members may still have mutable contents.
-                is_launch_ctx_cacheable &= is_member_cacheable or id(field_type) in primitive_types.type_ids
-            return idx, is_launch_ctx_cacheable
-
+            return _is_cpython and -5 <= v <= 256
         if needed_arg_basetype is ndarray_type.NdarrayType and isinstance(v, Ndarray):
             v_primal = v.arr
             v_grad = v.grad.arr if v.grad else None
@@ -664,7 +569,7 @@ class FuncBase:
                 launch_ctx_buffer[_QD_ARRAY].append((index, v_primal))
             else:
                 launch_ctx_buffer[_QD_ARRAY_WITH_GRAD].append((index, v_primal, v_grad))
-            return 1, True
+            return True
         if needed_arg_basetype is ndarray_type.NdarrayType:
             # v is things like torch Tensor and numpy array
             # Not adding type for this, since adds additional dependencies
@@ -762,7 +667,7 @@ class FuncBase:
                 raise QuadrantsRuntimeTypeError(
                     f"Argument {needed_arg_type} cannot be converted into required type {v}"
                 )
-            return 1, False
+            return False
         if issubclass(needed_arg_basetype, MatrixType):
             cast_func: Callable[[Any], int | float] | None = None
             if needed_arg_type.dtype in primitive_types.real_types:
@@ -784,21 +689,21 @@ class FuncBase:
 
             v = needed_arg_type(*v)
             needed_arg_type.set_kernel_struct_args(v, launch_ctx, (index,))
-            return 1, False
+            return False
         if needed_arg_basetype is StructType:
             # Unclear how to make the following pass typing checks StructType implements __instancecheck__,
             # which should be a classmethod, but is currently an instance method.
             # TODO: look into this more deeply at some point
             if not isinstance(v, needed_arg_type):  # type: ignore
                 raise QuadrantsRuntimeTypeError(
-                    f"Argument {provided_arg_type} cannot be converted into required type {needed_arg_type}"
+                    f"Argument {type(v)} cannot be converted into required type {needed_arg_type}"
                 )
             needed_arg_type.set_kernel_struct_args(v, launch_ctx, (index,))
-            return 1, False
+            return False
         if needed_arg_type is template or needed_arg_basetype is template:
-            return 0, True
+            return True
         if needed_arg_basetype is sparse_matrix_builder:
             # Pass only the base pointer of the qd.types.sparse_matrix_builder() argument
             launch_ctx_buffer[_UINT].append((index, v._get_ndarray_addr()))
-            return 1, True
+            return True
         raise ValueError(f"Argument type mismatch. Expecting {needed_arg_type}, got {type(v)}.")

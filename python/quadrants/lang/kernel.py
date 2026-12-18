@@ -6,7 +6,6 @@ import pathlib
 import time
 import warnings
 from collections import defaultdict
-from dataclasses import _FIELDS  # type: ignore[reportAttributeAccessIssue]
 
 # Must import 'partial' directly instead of the entire module to avoid attribute lookup overhead.
 from functools import partial
@@ -16,6 +15,10 @@ from typing import Any, Callable
 from weakref import ReferenceType
 
 from quadrants import _logging
+from quadrants.lang._kernel_launch_plan import (
+    KernelLaunchPlan,
+    create_kernel_launch_plan,
+)
 from quadrants.lang._name_utils import ArgumentPath
 
 _GRAPH_ENABLED = os.environ.get("QD_GRAPH", "1") == "1"
@@ -69,7 +72,6 @@ from quadrants.lang.kernel_arguments import ArgMetadata
 from quadrants.lang.shell import _shell_pop_print
 from quadrants.lang.util import cook_dtype, is_container, is_dataclass_instance
 from quadrants.types import (
-    ndarray_type,
     primitive_types,
     template,
 )
@@ -100,21 +102,19 @@ class LaunchContextBufferCache:
     # Here, we are tracking whether a launch context buffer can be cached. The point of caching the launch context
     # buffer is allowing skipping recursive processing of all the input arguments one-by-one, which is adding a
     # significant overhead, without changing anything in regards of the function calls to the launch context that must
-    # be made for a given kernel.
-    # You can understand this as resolving the static part of the entire control flow of '_recursive_set_args' for a
-    # given set of arguments, which is (mostly surely uniquely) characterized by its hash, gathering all the
-    # instructions that cannot be evaluated statically and packing them in a buffer without evaluating them at this
-    # point. This buffer is then cached once and for all and evaluated every time the exact same set of input argument
-    # is passed. This means that, ultimately, it will result in the exact same function calls with or without caching.
-    # In this particular case, the function calls corresponds to adding arguments to the current context for this kernel
-    # call.
-    # A launch context buffer is considered cache-friendly if and only if no direct call to the launch context where
-    # made preemptively during the recursive processing of the arguments, all of parameters of the arguments are
-    # pointers, the address of these pointers cannot change, and the set of parameters is fixed.
+    # be made for a given kernel. You can understand this as resolving the static part of the entire control flow of
+    # '_set_args_from_launch_plan' for a given set of arguments, which is (mostly surely uniquely) characterized by its
+    # hash, gathering all the instructions that cannot be evaluated statically and packing them in a buffer without
+    # evaluating them at this point. This buffer is then cached once and for all and evaluated every time the exact same
+    # set of input argument is passed. This means that, ultimately, it will result in the exact same function calls with
+    # or without caching. In this particular case, the function calls corresponds to adding arguments to the current
+    # context for this kernel call. A launch context buffer is considered cache-friendly if and only if no direct call
+    # to the launch context where made preemptively during the recursive processing of the arguments, all of parameters
+    # of the arguments are pointers, the address of these pointers cannot change, and the set of parameters is fixed.
     # The lifetime of a cache entry is bound to the lifetime of any of its input arguments: the first being garbage
     # collected will invalidate the entire entry. Moreover, the entire cache registry is bound to the lifetime of the
-    # quadrants prog itself, which means that calling `qd.reset()` will automatically clear the cache. Note that the cache
-    # stores wear references to pointers, so it does not hold alife any allocated memory.
+    # quadrants prog itself, which means that calling `qd.reset()` will automatically clear the cache. Note that the
+    # cache stores wear references to pointers, so it does not hold alife any allocated memory.
     def __init__(self) -> None:
         # Keep track of quadrants runtime to automatically clear cache if destroyed
         self._prog_weakref: ReferenceType[Program] | None = None
@@ -399,12 +399,7 @@ class Kernel(FuncBase):
         self.fe_ll_cache_observations: FeLlCacheObservations = FeLlCacheObservations()
 
         self._launch_context_buffer_cache = LaunchContextBufferCache()
-        self._argument_slots_and_paths_for_ndarrays_in_containers_by_key: dict[
-            CompiledKernelKeyType, list[tuple[int, int, tuple[str, ...]]]
-        ] = {}
-        self._launch_infos_for_root_dataclasses_in_data_oriented_by_key: dict[
-            CompiledKernelKeyType, list[tuple[int, tuple[str, ...], ArgumentPath, type]]
-        ] = {}
+        self._launch_plan_by_key: dict[CompiledKernelKeyType, KernelLaunchPlan] = {}
         self._tensor_unwrap_indices: tuple[int, ...] | None = None
         impl.on_reset(self._on_reset)
 
@@ -532,8 +527,7 @@ class Kernel(FuncBase):
         )
         self._kernel_cpp = None
         self._used_py_dataclass_parameters_by_key_enforcing.clear()
-        self._argument_slots_and_paths_for_ndarrays_in_containers_by_key.clear()
-        self._launch_infos_for_root_dataclasses_in_data_oriented_by_key.clear()
+        self._launch_plan_by_key.clear()
         self._tensor_unwrap_indices = None
         self._launch_context_buffer_cache = LaunchContextBufferCache()
 
@@ -713,23 +707,13 @@ class Kernel(FuncBase):
                 if _pass == 1:
                     assert key not in self._materialized_kernels
                     self._materialized_kernels[key] = quadrants_kernel
-                    self._argument_slots_and_paths_for_ndarrays_in_containers_by_key[key] = (
-                        kernel_ctx.current_pass.argument_slots_and_paths_for_ndarrays_in_containers
+                    self._launch_plan_by_key[key] = create_kernel_launch_plan(
+                        kernel_ctx.current_pass.argument_launch_plans
                     )
-                    # Both folds bring data_oriented member accesses into the kernel's used-argument-paths set, which
-                    # dataclass-member binding is the only other contributor to. Without them the narrow args hash walks
-                    # nothing for a data_oriented arg, and a change of member dtype or value cannot invalidate the cache
-                    # entry.
-                    pruning.fold_struct_nd_paths(
-                        self._argument_slots_and_paths_for_ndarrays_in_containers_by_key.get(key, []),
-                        self._current_launch.runtime_arg_metas,
+                    pruning.used_vars_by_func_id[Pruning.KERNEL_FUNC_ID].update(
+                        kernel_ctx.current_pass.ndarray_argument_paths
                     )
                     pruning.fold_arg_paths()
-                    # Keep this map empty without nested dataclass inputs, avoiding per-key lookups at launch.
-                    if kernel_ctx.current_pass.launch_infos_for_root_dataclasses_in_data_oriented:
-                        self._launch_infos_for_root_dataclasses_in_data_oriented_by_key[key] = (
-                            kernel_ctx.current_pass.launch_infos_for_root_dataclasses_in_data_oriented
-                        )
                 else:
                     # Propagate used-sets across call edges to a fixpoint (order-independent) before collapsing argument
                     # paths to their used prefixes below.
@@ -795,77 +779,10 @@ class Kernel(FuncBase):
         args_hash: "ArgsHash" = (id(t_kernel), *[id(arg) for arg in args])
         if not self._launch_context_buffer_cache.populate_launch_ctx_from_cache(args_hash, launch_ctx):
             launch_ctx_buffer: dict[KernelBatchedArgType, list[tuple]] = defaultdict(list)
-            actual_argument_slot = 0
             is_launch_ctx_cacheable = True
-            template_num = 0
-            i_out = 0
-            # `checkpoint_yield_on_cpp_arg_ids` is populated at AST-build time (see
-            # `CheckpointTransformer.build_checkpoint_with`); no per-arg name match is needed here. The launch path
-            # below forwards the table to the launch context with a single `forward_yield_on_table_to_ctx` call.
-            for i_in, val in enumerate(args):
-                needed_ = self._current_launch.runtime_arg_metas[i_in].annotation
-                if needed_ is template or type(needed_) is template:
-                    template_num += 1
-                    i_out += 1
-                    continue
-                if (
-                    val is None
-                    and self._current_launch.runtime_arg_metas[i_in].optional
-                    and type(self._current_launch.runtime_arg_metas[i_in].annotation) is ndarray_type.NdarrayType
-                ):
-                    # Optional ndarray + None is specialized away at compile time, so it consumes no runtime arg.
-                    continue
-                # An all-Field dataclass unwraps to zero launch-context slots, so skip _recursive_set_args(). That also
-                # skips its provided-is-needed type check, so only shortcut when _qd_all_field is cached True for THIS
-                # exact annotation (proof the check already ran and passed for it) - hence the per-annotation id() key.
-                _all_field_cache = getattr(val, "_qd_all_field", None)
-                if _all_field_cache is not None and getattr(needed_, _FIELDS, None) is not None:
-                    _af_hit = _all_field_cache.get(id(needed_))
-                    if _af_hit is not None and _af_hit[0] is needed_ and _af_hit[1]:
-                        continue
-                # `graph_do_while_levels[*].cond_cpp_arg_id` is also populated at AST-build time (see
-                # `ASTTransformer.build_While` -> `_resolve_ndarray_kernel_arg_id`), so the launch path forwards it
-                # directly below without per-arg name matching here. This uniformly handles bare parameter conditions
-                # (`qd.graph_do_while(counter)`) and `@qd.data_oriented` member conditions
-                # (`qd.graph_do_while(self.counter)`).
-                num_args_, is_launch_ctx_cacheable_ = self._recursive_set_args(
-                    self._used_py_dataclass_parameters_by_key_enforcing[key],
-                    (self._current_launch.runtime_arg_metas[i_in].name,),
-                    launch_ctx,
-                    launch_ctx_buffer,
-                    needed_,
-                    type(val),
-                    val,
-                    i_out - template_num,
-                    actual_argument_slot,
-                    callbacks,
-                )
-                i_out += num_args_
-                is_launch_ctx_cacheable &= is_launch_ctx_cacheable_
-
-            if self._launch_infos_for_root_dataclasses_in_data_oriented_by_key:
-                launch_infos = self._launch_infos_for_root_dataclasses_in_data_oriented_by_key.get(key, ())
-                for arg_idx, path, argument_path, dataclass_type in launch_infos:
-                    dataclass_instance = self._get_live_container_member(args, arg_idx, path)
-                    num_args, cacheable = self._recursive_set_args(
-                        self._used_py_dataclass_parameters_by_key_enforcing[key],
-                        argument_path,
-                        launch_ctx,
-                        launch_ctx_buffer,
-                        dataclass_type,
-                        type(dataclass_instance),
-                        dataclass_instance,
-                        i_out - template_num,
-                        actual_argument_slot,
-                        callbacks,
-                    )
-                    i_out += num_args
-                    is_launch_ctx_cacheable &= cacheable
-
-            struct_nd_info = self._argument_slots_and_paths_for_ndarrays_in_containers_by_key.get(key)
-            if struct_nd_info:
-                self._set_args_for_ndarrays_in_containers(
-                    struct_nd_info, args, launch_ctx_buffer, is_launch_ctx_cacheable
+            for arg_index, argument_launch_plan in self._launch_plan_by_key[key]:
+                is_launch_ctx_cacheable &= self._set_args_from_launch_plan(
+                    argument_launch_plan, launch_ctx, launch_ctx_buffer, args[arg_index], callbacks
                 )
 
             kernel_args_count_by_type = defaultdict(int)
@@ -981,40 +898,6 @@ class Kernel(FuncBase):
         if ret_type in primitive_types.real_types:
             return launch_ctx.get_struct_ret_float(indices)
         raise QuadrantsRuntimeTypeError(f"Invalid return type on index={indices}")
-
-    @staticmethod
-    def _get_live_container_member(args: tuple[Any, ...], template_arg_idx: int, attr_chain: tuple[str, ...]) -> Any:
-        """Read a live member through stored attributes and unwrap a Tensor result."""
-        obj = args[template_arg_idx]
-        for attr_name in attr_chain:
-            obj = getattr(obj, attr_name)
-        if type(obj) in _TENSOR_WRAPPER_TYPES:
-            obj = obj._unwrap()
-        return obj
-
-    @staticmethod
-    def _set_args_for_ndarrays_in_containers(
-        launch_info: list,
-        args: tuple,
-        launch_ctx_buffer: dict,
-        is_launch_ctx_cacheable: bool,
-    ) -> None:
-        """Set ndarray kernel args that were pre-declared from struct template fields during compilation."""
-        from quadrants.lang._ndarray import Ndarray  # pylint: disable=C0415
-
-        for arg_id, template_arg_idx, attr_chain in launch_info:
-            obj = args[template_arg_idx]
-            for attr_name in attr_chain:
-                obj = getattr(obj, attr_name)
-            if type(obj) in _TENSOR_WRAPPER_TYPES:
-                obj = obj._unwrap()
-            assert isinstance(obj, Ndarray), f"Expected Ndarray at {attr_chain}, got {type(obj)}"
-            v_primal = obj.arr
-            v_grad = obj.grad.arr if obj.grad else None
-            if v_grad is None:
-                launch_ctx_buffer[_QD_ARRAY].append((arg_id, v_primal))
-            else:
-                launch_ctx_buffer[_QD_ARRAY_WITH_GRAD].append((arg_id, v_primal, v_grad))
 
     def ensure_compiled(self, *py_args: tuple[Any, ...]) -> tuple[Callable, int, AutodiffMode]:
         try:
