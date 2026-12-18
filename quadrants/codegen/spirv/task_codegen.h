@@ -7,6 +7,7 @@
 #include "quadrants/codegen/spirv/kernel_utils.h"
 #include "quadrants/codegen/spirv/spirv_ir_builder.h"
 #include "quadrants/codegen/spirv/spirv_operations.h"
+#include "quadrants/codegen/spirv/shader_buffer.h"
 #include "quadrants/codegen/spirv/kernel_utils.h"
 
 #include <spirv-tools/libspirv.hpp>
@@ -104,7 +105,7 @@ class TaskCodegen : public IRVisitor {
   std::vector<spv::Decoration> buffer_member_decorations_;
 
  private:
-  spirv::SType get_decorated_array_wrapper_type(spirv::SType elem_type);
+  ShaderBufferElement get_coherent_buffer_element(const Stmt *ptr, DataType dt);
   void emit_headers();
   void generate_serial_kernel(OffloadedStmt *stmt);
   void gen_array_range(Stmt *stmt);
@@ -169,6 +170,7 @@ class TaskCodegen : public IRVisitor {
 
   std::shared_ptr<spirv::IRBuilder> ir_;  // spirv binary code builder
   std::unique_ptr<spirv::SpirvOperations> ops_;
+  std::unique_ptr<ShaderBufferBuilder> shader_;
   std::unordered_map<std::pair<BufferInfo, int>, spirv::Value, BufferInfoTypeTupleHasher> buffer_value_map_;
   std::unordered_map<std::pair<BufferInfo, int>, uint32_t, BufferInfoTypeTupleHasher> buffer_binding_map_;
   // All existing type views of each underlying storage buffer, in creation order. When a second or later view is minted
@@ -213,9 +215,6 @@ class TaskCodegen : public IRVisitor {
     spirv::Value element_index;
   };
   std::unordered_map<const Stmt *, PhysicalPtrComponents> physical_ptr_components_;
-
-  // Member decorations are fixed per task, so decorated wrapper types can be reused by element type.
-  std::unordered_map<uint32_t, spirv::SType> cached_decorated_buffer_type_by_elem_type_id_;
 
   bool use_volatile_buffer_access_{false};
 

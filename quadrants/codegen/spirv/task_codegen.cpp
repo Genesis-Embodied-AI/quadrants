@@ -104,6 +104,7 @@ TaskCodegen::TaskCodegen(const Params &params)
   fill_snode_to_root();
   ir_ = std::make_shared<spirv::IRBuilder>(arch_, caps_);
   ops_ = std::make_unique<spirv::SpirvOperations>(*ir_);
+  shader_ = std::make_unique<ShaderBufferBuilder>(*ir_);
   // Workaround for Metal/MoltenVK shader compiler bug: the compiler incorrectly hoists storage buffer loads out of
   // loops (LICM), causing stale reads when a buffer is written and re-read within the same loop. Marking buffer
   // accesses as Volatile prevents this optimization.
@@ -2343,33 +2344,13 @@ void TaskCodegen::generate_struct_for_kernel(OffloadedStmt *stmt) {
   task_attribs_.buffer_binds = get_buffer_binds();
 }
 
-// Return a cached SPIR-V struct type containing a runtime-sized array of elem_type, with the requested memory
-// decorations (such as Coherent) on its array member. Cache by element type; this declares a type, not GPU storage.
-// We wrap the array because this code attaches Coherent using OpMemberDecorate, which requires a struct member as its
-// target. An array type alone has no struct members to decorate.
-spirv::SType TaskCodegen::get_decorated_array_wrapper_type(spirv::SType elem_type) {
-  spirv::SType &array_wrapper = cached_decorated_buffer_type_by_elem_type_id_[elem_type.id];
-  if (!array_wrapper.id) {
-    // Create a SPIR-V type conceptually equivalent to:
-    //
-    //   struct Buffer {
-    //     ElementType elements[];
-    //   };
-    //
-    // - elem_type specifies the array's element type.
-    // - 0 means runtime-sized, rather than an array of zero elements. A positive number specifies a fixed length.
-    // - The array starts at byte offset zero, and the struct is marked as a buffer block.
-    //
-    // This returns a description of the type; it does not allocate GPU memory. The subsequent decorate() calls
-    // attach the requested decorations, including Coherent for Metal tasks with grid fences, to the array member.
-    array_wrapper = ir_->get_struct_array_type(elem_type, /*num_elems=*/0);
-    for (spv::Decoration decoration : buffer_member_decorations_) {
-      // Member 0 is the entire elements array in the wrapper struct, not elements[0].
-      ir_->decorate(spv::OpMemberDecorate, array_wrapper, /*member_index=*/0, decoration);
-    }
-  }
-
-  return array_wrapper;
+ShaderBufferElement TaskCodegen::get_coherent_buffer_element(const Stmt *ptr, DataType dt) {
+  const auto components = physical_ptr_components_.find(ptr);
+  const bool has_components = components != physical_ptr_components_.end();
+  // Preserve base + index when available; a final element address is equivalent to that address + index zero.
+  const auto base = has_components ? components->second.base_ptr : ir_->query_value(ptr->raw_name());
+  const auto index = has_components ? components->second.element_index : ir_->const_i32_zero_;
+  return shader_->create_buffer_reference(base, dt, BufferCoherence::coherent)[index];
 }
 
 // Return the address in device memory for a global/storage-buffer access. Only works for device-buffer-backed pointers
@@ -2382,43 +2363,7 @@ spirv::Value TaskCodegen::at_buffer(const Stmt *ptr, DataType dt) {
     auto ptr_elem_type = ir_->get_pointer_type(elem_type, spv::StorageClassPhysicalStorageBuffer);
     std::unordered_map<const Stmt *, PhysicalPtrComponents>::iterator comp_it = physical_ptr_components_.find(ptr);
     if (!buffer_member_decorations_.empty()) {
-      // A structure member carries the requested decorations while preserving the separate base address and index.
-      const spirv::SType array_wrapper = get_decorated_array_wrapper_type(elem_type);
-      const spirv::SType array_wrapper_ptr = ir_->get_pointer_type(array_wrapper, spv::StorageClassPhysicalStorageBuffer);
-      // Think of an array laid out consecutively in GPU memory, with each element occupying four bytes:
-      //
-      //   Address:      1000    1004    1008    1012
-      //   Element:      a[0]    a[1]    a[2]    a[3]
-      //
-      // - Base address: where the array starts, 1000.
-      // - Index: which element we want, 3 for a[3].
-      // - Element address: where that particular element lives, 1012.
-      //
-      //   element address = base address + index * element size
-      //              1012 = 1000         + 3     * 4
-      //
-      // physical_ptr_components_ may retain the separate base and index, or ptr_val may be all we have: the final
-      // element address. Handle both cases:
-      //
-      //   Separate pieces available: use base 1000, index 3
-      //   Only final address known:  use base 1012, index 0
-      //
-      // Both identify the same memory location. The wrapper lets us express the access as buffer->elements[index],
-      // through the member carrying the Coherent decoration.
-      const spirv::Value base = comp_it != physical_ptr_components_.end() ? comp_it->second.base_ptr : ptr_val;
-      const spirv::Value index =
-          comp_it != physical_ptr_components_.end() ? comp_it->second.element_index : ir_->const_i32_zero_;
-      // array_wrapper_ptr represents the type Buffer*
-      // Buffer *buffer_ptr = reinterpret_cast<Buffer *>(base);
-      const spirv::Value buffer_ptr = ir_->make_value(spv::OpConvertUToPtr, array_wrapper_ptr, base);
-      // ptr_elem_type represents the type ElementType*
-      // ElementType *elem_ptr = &buffer_ptr->elements[index];
-      spirv::Value elem_ptr =
-          ir_->make_value(spv::OpAccessChain, ptr_elem_type, buffer_ptr, ir_->const_i32_zero_, index);
-      // Mark this as a physical pointer so later loads emit explicit alignment and Volatile, and stores emit
-      // explicit alignment. This is compiler bookkeeping; it emits no GPU instruction or synchronization.
-      elem_ptr.flag = ValueKind::kPhysicalPtr;
-      return elem_ptr;
+      return get_coherent_buffer_element(ptr, dt).get_address();
     }
 
     // Prefer base-pointer + OpPtrAccessChain when we have decomposed components.  This makes SPIRV-Cross emit
@@ -2490,8 +2435,9 @@ spirv::Value TaskCodegen::load_buffer(const Stmt *ptr, DataType dt) {
 
   DataType qd_buffer_type = pick_buffer_access_type(dt, ptr_val, *ir_);
 
-  auto buf_ptr = at_buffer(ptr, qd_buffer_type);
-  auto val_bits = ir_->load_variable(buf_ptr, ir_->get_primitive_type(qd_buffer_type));
+  const auto val_bits = ptr_val.stype.dt == PrimitiveType::u64 && !buffer_member_decorations_.empty()
+                            ? get_coherent_buffer_element(ptr, qd_buffer_type).load()
+                            : ir_->load_variable(at_buffer(ptr, qd_buffer_type), ir_->get_primitive_type(qd_buffer_type));
   if (dt->is_primitive(PrimitiveTypeID::u1))
     return ops_->cast(ir_->bool_type(), val_bits);
   return qd_buffer_type == dt ? val_bits : ir_->make_value(spv::OpBitcast, ir_->get_primitive_type(dt), val_bits);
@@ -2506,7 +2452,6 @@ void TaskCodegen::store_buffer(const Stmt *ptr, spirv::Value val) {
     qd_buffer_type = PrimitiveType::i8;
   }
 
-  auto buf_ptr = at_buffer(ptr, qd_buffer_type);
   spirv::Value val_bits;
   if (val.stype.dt == qd_buffer_type) {
     val_bits = val;
@@ -2523,7 +2468,11 @@ void TaskCodegen::store_buffer(const Stmt *ptr, spirv::Value val) {
   } else {
     val_bits = ir_->make_value(spv::OpBitcast, ir_->get_primitive_type(qd_buffer_type), val);
   }
-  ir_->store_variable(buf_ptr, val_bits);
+  if (ptr_val.stype.dt == PrimitiveType::u64 && !buffer_member_decorations_.empty()) {
+    get_coherent_buffer_element(ptr, qd_buffer_type).store(val_bits);
+  } else {
+    ir_->store_variable(at_buffer(ptr, qd_buffer_type), val_bits);
+  }
 }
 
 spirv::Value TaskCodegen::get_buffer_value(BufferInfo buffer, DataType dt) {
