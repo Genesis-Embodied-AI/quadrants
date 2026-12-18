@@ -160,7 +160,7 @@ Explicit atomic calls guarantee **SC on CPU and relaxed ordering on all GPUs**. 
 
 ### Publishing other data
 
-On CUDA, AMDGPU, and Vulkan on Linux/Windows:
+On CUDA, AMDGPU, Vulkan (including macOS), and Metal:
 
 - **Producer:** write the payload, fence, then publish the ready flag with an atomic operation such as `qd.atomic_exchange(flag, READY)`.
 - **Consumer:** poll the flag atomically, for example with `qd.atomic_or(flag, 0)` on an integer flag. After observing `READY`, fence, then read the payload.
@@ -171,7 +171,7 @@ Use [`qd.simt.block.mem_fence()`](block.md#blockmem_fence) when both sides are i
 
 Memory ordering does not guarantee that the producer will get a chance to run. Waiting blocks can occupy the GPU resources needed by producers that have not started. See [progress restrictions](grid.md#progress-and-deadlock) before using an in-kernel polling loop; separate producer and consumer kernel launches avoid that scheduling dependency.
 
-Metal fences are not working correctly yet; use separate producer and consumer kernel launches on Metal. Vulkan on macOS uses [MoltenVK, a Vulkan-to-Metal translation layer](supported_systems.md#backend--os-matrix); use separate kernel launches on that path until its device-scope fence behavior is verified. CPU atomics guarantee SC ordering; the SIMT fence functions above are GPU-only.
+On macOS, Metal and Vulkan through [MoltenVK](supported_systems.md#backend--os-matrix) support this cross-block protocol. Quadrants supplies coherent buffer accesses for tasks containing a grid fence; both producer and consumer fences are still required. CPU atomics guarantee SC ordering; the SIMT fence functions above are GPU-only.
 
 ## Under the hood (advanced)
 

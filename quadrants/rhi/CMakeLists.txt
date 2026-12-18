@@ -28,41 +28,16 @@ endif()
 if (QD_WITH_VULKAN)
     set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -DQD_WITH_VULKAN")
     if (APPLE)
-        # MoltenVK comes from the LunarG Vulkan SDK. Sources are tried in order: explicit `$MOLTENVK_DIR`
-        # (set by `build.py --shell`), then `$VULKAN_SDK/lib` (LunarG's globally-installed layout, also what
-        # `build.py --shell` exports), then the previously-extracted SDK under the `qd-build-cache` that
-        # `build.py --shell` populated on a prior invocation - this last fallback is what lets a plain
-        # `cmake .` reconfigure without re-entering the build shell every time. No legacy-pin fallback on
-        # purpose: the prior third-party dylib predates `VK_KHR_buffer_device_address` and is unusable for
-        # the on-device adstack sizer.
-        set(_MVK_CANDIDATES "")
-        if(DEFINED ENV{MOLTENVK_DIR})
-            list(APPEND _MVK_CANDIDATES "$ENV{MOLTENVK_DIR}")
+        # build.py provisions the pinned MoltenVK translator independently of the Vulkan SDK.
+        if(NOT "$ENV{MOLTENVK_DIR}" STREQUAL "")
+            set(MOLTEN_VK "$ENV{MOLTENVK_DIR}/libMoltenVK.dylib" CACHE FILEPATH "Bundled MoltenVK dylib" FORCE)
         endif()
-        if(DEFINED ENV{VULKAN_SDK})
-            list(APPEND _MVK_CANDIDATES "$ENV{VULKAN_SDK}/lib")
-        endif()
-        # `build.py --shell` extracts the SDK to `~/.cache/qd-build-cache/vulkan-macos-<VER>/macOS/lib`.
-        # Glob for any version under that directory so developers don't have to re-enter the build shell.
-        file(GLOB _MVK_CACHE_CANDIDATES "$ENV{HOME}/.cache/qd-build-cache/vulkan-macos-*/macOS/lib")
-        list(APPEND _MVK_CANDIDATES ${_MVK_CACHE_CANDIDATES})
-        set(MOLTEN_VK "")
-        foreach(_dir ${_MVK_CANDIDATES})
-            if(EXISTS "${_dir}/libMoltenVK.dylib")
-                set(MOLTEN_VK "${_dir}/libMoltenVK.dylib")
-                break()
-            endif()
-        endforeach()
-        if(NOT MOLTEN_VK)
+        if(NOT EXISTS "${MOLTEN_VK}")
             message(FATAL_ERROR
-                "MoltenVK: cannot locate `libMoltenVK.dylib`. Searched: `$MOLTENVK_DIR`, `$VULKAN_SDK/lib`, "
-                "and `~/.cache/qd-build-cache/vulkan-macos-*/macOS/lib` (populated by `build.py --shell`). "
-                "Run `./build.py --shell` once to fetch LunarG's Vulkan SDK, or install the LunarG Vulkan "
-                "SDK globally, before configuring Quadrants with `QD_WITH_VULKAN=ON`. The adstack sizer "
-                "shader requires a MoltenVK with `VK_KHR_buffer_device_address` (>= 1.2.1); shipping an "
-                "older pin would hard-error every reverse-mode kernel at launch time.")
+                "MoltenVK: set MOLTENVK_DIR to the directory containing libMoltenVK.dylib "
+                "or run ./build.py --shell to provision the pinned driver.")
         endif()
-        message(STATUS "MoltenVK: using LunarG Vulkan SDK copy at ${MOLTEN_VK}")
+        message(STATUS "MoltenVK: using ${MOLTEN_VK}")
         configure_file(${MOLTEN_VK} ${CMAKE_BINARY_DIR}/libMoltenVK.dylib COPYONLY)
         install(FILES ${CMAKE_BINARY_DIR}/libMoltenVK.dylib DESTINATION ${INSTALL_LIB_DIR}/runtime)
     endif()

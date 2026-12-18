@@ -8,11 +8,9 @@ Grid ops live under `qd.simt.grid`. The namespace currently contains a single op
 
 | Op                        | CUDA | AMDGPU | Vulkan | Metal |
 |---------------------------|------|--------|--------|-------|
-| `qd.simt.grid.mem_fence()`| yes  | yes    | yes\*  | broken |
+| `qd.simt.grid.mem_fence()`| yes  | yes    | yes    | yes   |
 
-\* Vulkan on Linux/Windows supports device-scope memory fences. Vulkan on macOS uses MoltenVK, a Vulkan-to-Metal translation layer. Use separate kernel launches for publication on that path because its cross-block fence behavior has not been verified. Metal targets Metal Shading Language (MSL) 3.2 on macOS 15+, but its fences are not working correctly yet. Use separate producer and consumer kernel launches on Metal too.
-
-> FIXME: Fix Metal's device-scope memory fences and validate producer-consumer publication before marking Metal as supported above.
+Vulkan on macOS uses MoltenVK, a Vulkan-to-Metal translation layer. Both that path and native Metal support the publication protocol below. Native Metal targets Metal Shading Language (MSL) 3.2 on macOS 15+.
 
 ### Naming and deprecated alias
 
@@ -84,11 +82,11 @@ The compiler may read the flag once and reuse that value on every iteration, cau
 
 Correct memory ordering does not guarantee scheduling progress: the producer must be able to run while the consumer waits. GPUs can run only a limited number of blocks at once. If waiting blocks occupy the resources needed by producers that have not started, the kernel can deadlock. Do not assume that blocks start in index order, or that a producer thread can always advance while another thread spins.
 
-Use an in-kernel polling scheme only when its scheduling and thread-participation requirements are established for the target backend and launch configuration. Otherwise, launch the producer kernel first and the consumer kernel afterward, with the normal ordering between kernel launches. Use separate kernel launches on Metal, whose fences are not working correctly yet, and Vulkan on macOS, whose device-scope fence behavior has not been verified.
+Use an in-kernel polling scheme only when its scheduling and thread-participation requirements are established for the target backend and launch configuration. Otherwise, launch the producer kernel first and the consumer kernel afterward, with the normal ordering between kernel launches.
 
 ## Performance and portability notes
 
-- **GPU portability.** Use this protocol on CUDA, AMDGPU, or Vulkan on Linux/Windows. Use separate kernel launches on Metal while its fences remain broken, and on Vulkan on macOS until its device-fence lowering is verified.
+- **GPU portability.** This protocol applies to CUDA, AMDGPU, Vulkan (including macOS through MoltenVK), and Metal. The scheduling restrictions above still apply on every backend.
 - **Fence cost varies by device and workload.** In tight loops, batch multiple payload writes before the publication fence where the synchronization protocol allows it.
 - **Pair fences with atomic flag accesses.** The producer fences before publishing the flag atomically; the consumer fences after observing it atomically and before reading the payload. An atomic flag read alone does not order the payload read.
 - **Not a substitute for atomics on contended locations.** A fence orders writes but does not serialize them. If multiple blocks write to the same location, you need an atomic regardless of how the fence is placed.
@@ -99,8 +97,8 @@ Use an in-kernel polling scheme only when its scheduling and thread-participatio
 
 - **CUDA**: `__threadfence()` (NVVM intrinsic `nvvm_membar_gl`).
 - **AMDGPU**: an LLVM IR `fence syncscope("agent") acq_rel` synthesized in `llvm_context.cpp::patch_fence` after the bitcode is retargeted to AMDGCN. (We can't use `__builtin_amdgcn_fence` directly because the runtime stubs are compiled host-side.)
-- **Vulkan**: SPIR-V `OpMemoryBarrier(ScopeDevice, AcquireRelease | UniformMemory)` emitted by `spirv_codegen.cpp` for the `gridMemoryBarrier` internal op.
-- **Metal**: same SPIR-V op as Vulkan; SPIRV-Cross targets MSL 3.2 and emits `atomic_thread_fence(mem_flags::mem_device | mem_flags::mem_threadgroup, memory_order_seq_cst, thread_scope_device)`. The current Metal fence behavior is not working correctly yet; this lowering must not be taken as a working publication guarantee.
+- **Vulkan**: SPIR-V `OpMemoryBarrier(ScopeDevice, AcquireRelease | UniformMemory)` emitted by `task_codegen.cpp` for the `gridMemoryBarrier` internal op. On macOS, Quadrants also marks buffer members Coherent in tasks containing this fence, and the bundled MoltenVK translates these accesses for Metal.
+- **Metal**: same SPIR-V op as Vulkan; SPIRV-Cross targets MSL 3.2 and emits `atomic_thread_fence(mem_flags::mem_device | mem_flags::mem_threadgroup, memory_order_seq_cst, thread_scope_device)`. Quadrants also marks buffer members Coherent in tasks containing a grid fence, which SPIRV-Cross translates to `coherent(device)`. Coherent accesses provide cross-threadgroup visibility, while the producer and consumer fences order payload accesses around the atomic flag. Neither replaces the other.
 
 ## Related
 
