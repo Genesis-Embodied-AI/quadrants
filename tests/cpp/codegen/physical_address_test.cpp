@@ -96,6 +96,8 @@ TEST(PhysicalAddress, TaskCodegenHandlesScalarAtomicPointer) {
     SCOPED_TRACE(arch_name(arch));
     OffloadedStmt task(OffloadedTaskType::serial, arch, nullptr);
     Stmt *address = task.body->push_back<ConstStmt>(TypedConstant(uint64_t(8192)));
+    // The generated value is a numeric address; its pointee is a 32-bit element.
+    address->ret_type = TypeFactory::get_instance().get_pointer_type(PrimitiveType::u32);
     Stmt *value = task.body->push_back<ConstStmt>(TypedConstant(uint32_t(7)));
     task.body->push_back<GlobalStoreStmt>(address, value);
     auto *atomic = task.body->push_back<AtomicOpStmt>(AtomicOpType::add, address, value);
