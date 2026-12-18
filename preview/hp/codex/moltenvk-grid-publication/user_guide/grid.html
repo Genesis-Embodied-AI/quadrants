@@ -500,9 +500,6 @@
 <li><p>The third is the symmetric reader-side fence: after observing the predecessor’s flag, the reader needs to refresh its view of <code class="docutils literal notranslate"><span class="pre">partials[prev]</span></code> (the scope of which is already global, but the fence pins down the ordering).</p></li>
 </ol>
 <p>The fence does not require thread convergence, which is why it appears inside <code class="docutils literal notranslate"><span class="pre">if</span> <span class="pre">tid</span> <span class="pre">==</span> <span class="pre">0</span></code> without deadlocking — <code class="docutils literal notranslate"><span class="pre">qd.simt.block.sync()</span></code> would deadlock there; <code class="docutils literal notranslate"><span class="pre">grid.mem_fence()</span></code> is safe.</p>
-<blockquote>
-<div><p><strong>Metal publication:</strong> MSL 3.2 device fences order non-atomic payload accesses; the payload does not need to be atomic solely because the backend is Metal. Use the <a class="reference internal" href="atomics.html#publishing-other-data"><span class="std std-ref">atomic-flag publication protocol</span></a>: write the payload, fence, update the flag atomically; observe the flag atomically, fence, read the payload.</p>
-</div></blockquote>
 <section id="spin-wait-gotcha">
 <h4>Spin-wait gotcha<a class="headerlink" href="#spin-wait-gotcha" title="Link to this heading">#</a></h4>
 <p>An ordinary array read does not tell the compiler that another thread may change the value. A naive spin-wait</p>
