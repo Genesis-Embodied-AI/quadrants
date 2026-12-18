@@ -901,9 +901,7 @@ void TaskCodegen::visit(ExternalPtrStmt *stmt) {
     spirv::Value addr = ops_->add(base_addr, ir_->make_value(spv::OpSConvert, ir_->u64_type(), linear_offset));
     ir_->register_value(stmt->raw_name(), addr);
 
-    // Save decomposed base pointer and element index so at_buffer() can emit OpConvertUToPtr on the base address once
-    // and use OpPtrAccessChain for element access.  This avoids a Metal shader compiler bug where per-element
-    // reinterpret_cast from ulong arithmetic is miscompiled when the stored value is loop-invariant.
+    // Preserve base and index for the Metal workaround documented under FB26036749 in TaskCodegen::at_buffer().
     size_t type_size = ir_->get_primitive_type_size(stmt->ret_type.ptr_removed());
     spirv::Value elem_index = ir_->make_value(spv::OpShiftRightLogical, ir_->i32_type(), linear_offset,
                                               ir_->int_immediate_number(ir_->i32_type(), log2int(type_size)));
@@ -2422,9 +2420,34 @@ spirv::Value TaskCodegen::at_buffer(const Stmt *ptr, DataType dt) {
       return elem_ptr;
     }
 
-    // Prefer base-pointer + OpPtrAccessChain when we have decomposed components.  This makes SPIRV-Cross emit
-    // base[index]  instead of per-element  reinterpret_cast<device T*>(ulong_expr)  which triggers a Metal shader
-    // compiler miscompilation bug when the stored value is loop-invariant.
+    // Metal physical-pointer store workaround (Apple Feedback FB26036749).
+    //
+    // A standalone Metal reproducer silently drops stores when the element's integer GPU address is calculated
+    // before casting to a device pointer, the offset includes a runtime stride multiplication, and the stored value
+    // is constant within a row. For a 4x7 array filled with 99, only the first row is written (7/28 correct).
+    // A row-index store leaves all elements zero. Command buffers complete without errors.
+    //
+    // Failing form (int elements, stride measured in elements):
+    //   *reinterpret_cast<device int*>(address + ulong((row * runtime_stride + col) * sizeof(int))) = 99;
+    // Working form:
+    //   device int* base = reinterpret_cast<device int*>(address);
+    //   base[row * runtime_stride + col] = 99;
+    //
+    // Preserve the separate base and index so OpConvertUToPtr followed by OpPtrAccessChain produces the working
+    // typed-indexing form in SPIRV-Cross. Casting the calculated element address and appending [0] does not preserve
+    // that distinction. These are expression shapes, not requirements about Metal allocation boundaries.
+    //
+    // In the reproducer, a volatile pointer or struct wrapper does not fix the failure. A hardcoded stride, linear
+    // addressing without row/column decomposition, or a value depending on both row and column passes. These are
+    // observed controls, not a complete characterization of which address expressions the compiler handles safely.
+    //
+    // Reproduced on physical Apple M4 and M5 GPUs. The M5 recheck on macOS 27.3 (26C62), Xcode 27.3 (27C47), fails
+    // identically under MSL 3.0 and 3.2 in three runs each. Apple Paravirtual devices in macOS 15/26 CI do not
+    // reproduce the dropped-row failure, so passing there is insufficient evidence to remove this workaround.
+    // The exact faulty stage in Apple's Metal compiler has not been isolated.
+    //
+    // ExternalPtrStmt records these components; derived pointers such as MatrixPtrStmt do not propagate them.
+    // If no entry exists, the fallback below uses the final address and cannot apply this base/index workaround.
     if (comp_it != physical_ptr_components_.end()) {
       auto &comp = comp_it->second;
       spirv::Value base_ptr = ir_->make_value(spv::OpConvertUToPtr, ptr_elem_type, comp.base_ptr);
