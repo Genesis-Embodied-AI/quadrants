@@ -41,6 +41,7 @@ TEST(SpirvVersion, ValidatesBuffersAndGlobalInterfaces) {
   //     // catch missing registrations after the interface changes; the additions' numerical results are not tested.
   //     v += gl_GlobalInvocationID.x;   // Exercise the registered entry-point input path.
   //     v += gl_LocalInvocationID.x;    // Check that a second registered input is included, not just the first.
+  //     v += gl_WorkGroupID.x + gl_WorkGroupID.y;  // Exercise repeated calls through the shared GLSL bridge.
   //     // This input uses global_values. The two inputs above use
   //     // entry_point_inputs_ and would not catch a missing global_values list in the entry-point interface.
   //     v += gl_SubgroupInvocationID;
@@ -92,6 +93,9 @@ TEST(SpirvVersion, ValidatesBuffersAndGlobalInterfaces) {
       v = ops.add(v, ops.get_global_invocation_id(0));
       // v += gl_LocalInvocationID.x;  // Registers another input through entry_point_inputs_.
       v = ops.add(v, ops.get_local_invocation_id(0));
+      // Call the same imported GLSL helper twice, reusing its declaration.
+      v = ops.add(v, ops.get_work_group_id(0));
+      v = ops.add(v, ops.get_work_group_id(1));
       // v += gl_SubgroupInvocationID;  // Registers this input through global_values instead.
       v = ops.add(v, ops.get_subgroup_invocation_id());
       // v += next_random();  // Adds private RNG state to global_values; array_buffer supplies initialization data.

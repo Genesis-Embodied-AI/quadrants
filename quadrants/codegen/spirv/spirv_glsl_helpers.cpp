@@ -53,8 +53,8 @@ void IRBuilder::store_coherent_buffer(Value base, Value index, Value value) {
 // glsl_functions_. glslang supplies the helper body. The GLSL parameter retains value semantics: a
 // write through the pointer changes only the temporary argument, not the caller's original input.
 Value IRBuilder::call_glsl_function(const std::string &name,
-                                             const SType &return_type,
-                                             const std::vector<Value> &arguments) {
+                                    const SType &return_type,
+                                    const std::vector<Value> &arguments) {
   auto &function = glsl_functions_[name];
   if (!function.id) {
     std::vector<SType> parameter_types;
