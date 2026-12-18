@@ -2352,7 +2352,8 @@ spirv::Value TaskCodegen::at_buffer(const Stmt *address_returning_stmt, DataType
         .get_element_pointer(ir_->get_primitive_type(dt));
   }
 
-  QD_ERROR_IF(!is_integral(address_value.stype.dt), "at_buffer failed, `address_value.stype.dt` is not integral. Stmt = {} : {}",
+  QD_ERROR_IF(!is_integral(address_value.stype.dt),
+              "at_buffer failed, `address_value.stype.dt` is not integral. Stmt = {} : {}",
               address_returning_stmt->name(), address_returning_stmt->type_hint());
 
   spirv::Value buffer = get_buffer_value(ptr_to_buffers_.at(address_returning_stmt), dt);
