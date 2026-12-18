@@ -2385,6 +2385,26 @@ spirv::Value TaskCodegen::at_buffer(const Stmt *ptr, DataType dt) {
       // A structure member carries the requested decorations while preserving the separate base address and index.
       const spirv::SType array_wrapper = get_decorated_array_wrapper_type(elem_type);
       const spirv::SType array_wrapper_ptr = ir_->get_pointer_type(array_wrapper, spv::StorageClassPhysicalStorageBuffer);
+      // Think of an array laid out consecutively in GPU memory, with each element occupying four bytes:
+      //
+      //   Address:      1000    1004    1008    1012
+      //   Element:      a[0]    a[1]    a[2]    a[3]
+      //
+      // - Base address: where the array starts, 1000.
+      // - Index: which element we want, 3 for a[3].
+      // - Element address: where that particular element lives, 1012.
+      //
+      //   element address = base address + index * element size
+      //              1012 = 1000         + 3     * 4
+      //
+      // physical_ptr_components_ may retain the separate base and index, or ptr_val may be all we have: the final
+      // element address. Handle both cases:
+      //
+      //   Separate pieces available: use base 1000, index 3
+      //   Only final address known:  use base 1012, index 0
+      //
+      // Both identify the same memory location. The wrapper lets us express the access as buffer->elements[index],
+      // through the member carrying the Coherent decoration.
       const spirv::Value base = comp_it != physical_ptr_components_.end() ? comp_it->second.base_ptr : ptr_val;
       const spirv::Value index =
           comp_it != physical_ptr_components_.end() ? comp_it->second.element_index : ir_->const_i32_zero_;
