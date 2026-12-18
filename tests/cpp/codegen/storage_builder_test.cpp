@@ -29,10 +29,10 @@ std::vector<uint32_t> build_accesses(bool convenience, bool physical) {
   Value root;
   if (convenience) {
     auto layout = storage.create_struct({create_member("elements", storage.create_runtime_array(ir.u32_type()))
-                                            .set_decorations({spv::DecorationCoherent})});
-    auto buffer = physical
-                      ? storage.create_pointer_from_address(base, layout, PhysicalAccess::naturally_aligned_volatile_loads)
-                      : storage.bind_storage_buffer(layout, 0, 2, "payload");
+                                             .set_decorations({spv::DecorationCoherent})});
+    auto buffer =
+        physical ? storage.create_pointer_from_address(base, layout, PhysicalAccess::naturally_aligned_volatile_loads)
+                 : storage.bind_storage_buffer(layout, 0, 2, "payload");
     root = buffer.get_address();
     auto value = buffer.get_member("elements")[index].load();
     buffer.get_member("elements")[index].store(value);
@@ -97,16 +97,16 @@ TEST(StorageBuilder, SharesNamedMemberAndIndexOperations) {
     IRBuilder ir(Arch::metal, &caps);
     ir.init_header();
     auto &storage = ir.get_storage_builder();
-    auto layout = storage.create_struct({
-        create_member("count", ir.u32_type()),
-        create_member("values", storage.create_runtime_array(ir.f32_type())).set_offset(4)
-            .set_decorations({spv::DecorationCoherent})});
+    auto layout = storage.create_struct(
+        {create_member("count", ir.u32_type()), create_member("values", storage.create_runtime_array(ir.f32_type()))
+                                                    .set_offset(4)
+                                                    .set_decorations({spv::DecorationCoherent})});
     auto main = ir.new_function();
     ir.start_function(main);
     auto base = ir.uint_immediate_number(ir.u64_type(), 4096);
-    auto buffer = physical
-                      ? storage.create_pointer_from_address(base, layout, PhysicalAccess::naturally_aligned_volatile_loads)
-                      : storage.bind_storage_buffer(layout, 0, 0, "data");
+    auto buffer =
+        physical ? storage.create_pointer_from_address(base, layout, PhysicalAccess::naturally_aligned_volatile_loads)
+                 : storage.bind_storage_buffer(layout, 0, 0, "data");
     auto count = buffer.get_member("count").load();
     auto value = buffer.get_member("values")[count].load();
     buffer.get_member("values")[count].store(value);
@@ -131,7 +131,8 @@ TEST(StorageBuilder, InternsCompleteLayouts) {
   EXPECT_EQ(plain, storage.create_struct({member}));
   auto coherent = storage.create_struct({member.set_decorations({spv::DecorationCoherent})});
   EXPECT_NE(plain, coherent);
-  EXPECT_EQ(coherent, storage.create_struct({member.set_decorations({spv::DecorationCoherent, spv::DecorationCoherent})}));
+  EXPECT_EQ(coherent,
+            storage.create_struct({member.set_decorations({spv::DecorationCoherent, spv::DecorationCoherent})}));
   EXPECT_EQ(plain, storage.create_struct({member}));
   EXPECT_NE(plain, storage.create_struct({member.set_offset(4)}));
   EXPECT_NE(plain, storage.create_struct({create_member("elements", storage.create_runtime_array(ir.f32_type()))}));
@@ -159,8 +160,9 @@ TEST(StorageBuilder, RejectsUnsupportedLayoutsAndAccesses) {
   Value invalid_index;
   invalid_index.stype = ir.f32_type();
   EXPECT_THROW(buffer.get_member("values")[invalid_index], std::string);
-  EXPECT_THROW(storage.create_pointer_from_address(ir.const_i32_zero_, layout,
-                                                   PhysicalAccess::naturally_aligned_volatile_loads), std::string);
+  EXPECT_THROW(
+      storage.create_pointer_from_address(ir.const_i32_zero_, layout, PhysicalAccess::naturally_aligned_volatile_loads),
+      std::string);
   IRBuilder other(Arch::metal, &caps);
   other.init_header();
   EXPECT_THROW(other.get_storage_builder().bind_storage_buffer(layout, 0, 0, "foreign"), std::string);
