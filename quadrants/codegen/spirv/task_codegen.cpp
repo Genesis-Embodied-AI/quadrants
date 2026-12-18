@@ -2490,8 +2490,18 @@ spirv::Value TaskCodegen::load_buffer(const Stmt *ptr, DataType dt) {
 
   DataType qd_buffer_type = pick_buffer_access_type(dt, ptr_val, *ir_);
 
-  auto buf_ptr = at_buffer(ptr, qd_buffer_type);
-  auto val_bits = ir_->load_variable(buf_ptr, ir_->get_primitive_type(qd_buffer_type));
+  spirv::Value val_bits;
+  if (ptr_val.stype.dt == PrimitiveType::u64 && !buffer_member_decorations_.empty() &&
+      IRBuilder::supports_coherent_buffer_helper(qd_buffer_type)) {
+    const auto components = physical_ptr_components_.find(ptr);
+    const bool has_components = components != physical_ptr_components_.end();
+    const auto base = has_components ? components->second.base_ptr : ptr_val;
+    const auto index = has_components ? components->second.element_index : ir_->const_i32_zero_;
+    val_bits = ir_->load_coherent_buffer(base, index, ir_->get_primitive_type(qd_buffer_type));
+  } else {
+    auto buf_ptr = at_buffer(ptr, qd_buffer_type);
+    val_bits = ir_->load_variable(buf_ptr, ir_->get_primitive_type(qd_buffer_type));
+  }
   if (dt->is_primitive(PrimitiveTypeID::u1))
     return ops_->cast(ir_->bool_type(), val_bits);
   return qd_buffer_type == dt ? val_bits : ir_->make_value(spv::OpBitcast, ir_->get_primitive_type(dt), val_bits);
@@ -2506,7 +2516,6 @@ void TaskCodegen::store_buffer(const Stmt *ptr, spirv::Value val) {
     qd_buffer_type = PrimitiveType::i8;
   }
 
-  auto buf_ptr = at_buffer(ptr, qd_buffer_type);
   spirv::Value val_bits;
   if (val.stype.dt == qd_buffer_type) {
     val_bits = val;
@@ -2523,7 +2532,17 @@ void TaskCodegen::store_buffer(const Stmt *ptr, spirv::Value val) {
   } else {
     val_bits = ir_->make_value(spv::OpBitcast, ir_->get_primitive_type(qd_buffer_type), val);
   }
-  ir_->store_variable(buf_ptr, val_bits);
+  if (ptr_val.stype.dt == PrimitiveType::u64 && !buffer_member_decorations_.empty() &&
+      IRBuilder::supports_coherent_buffer_helper(qd_buffer_type)) {
+    const auto components = physical_ptr_components_.find(ptr);
+    const bool has_components = components != physical_ptr_components_.end();
+    const auto base = has_components ? components->second.base_ptr : ptr_val;
+    const auto index = has_components ? components->second.element_index : ir_->const_i32_zero_;
+    ir_->store_coherent_buffer(base, index, val_bits);
+  } else {
+    auto buf_ptr = at_buffer(ptr, qd_buffer_type);
+    ir_->store_variable(buf_ptr, val_bits);
+  }
 }
 
 spirv::Value TaskCodegen::get_buffer_value(BufferInfo buffer, DataType dt) {

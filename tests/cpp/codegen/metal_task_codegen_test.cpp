@@ -91,5 +91,49 @@ TEST(MetalTaskCodegen, CoherenceForGridFencesOnly) {
   }
 }
 
+// Check that coherent physical loads and stores link typed GLSL helpers into valid Vulkan shader modules.
+TEST(MetalTaskCodegen, CompiledCoherentBufferHelpers) {
+  for (DataType dtype : {PrimitiveType::u32, PrimitiveType::i32, PrimitiveType::f32}) {
+    SCOPED_TRACE(dtype->to_string());
+    OffloadedStmt task(OffloadedTaskType::serial, Arch::metal, nullptr);
+    task.body->push_back<InternalFuncStmt>("gridMemoryBarrier", std::vector<Stmt *>{});
+    auto *address = task.body->push_back<ConstStmt>(TypedConstant(uint64_t(4096)));
+    auto *sink = task.body->push_back<GlobalTemporaryStmt>(0, dtype);
+    auto *loaded = task.body->push_back<GlobalLoadStmt>(address);
+    loaded->ret_type = dtype;
+    task.body->push_back<GlobalStoreStmt>(address, loaded);
+    task.body->push_back<GlobalStoreStmt>(sink, loaded);
+    CompileConfig config;
+    KernelContextAttributes context;
+    DeviceCapabilityConfig caps;
+    caps.set(DeviceCapability::spirv_version, 0x10500);
+    caps.set(DeviceCapability::spirv_has_int64, 1);
+    caps.set(DeviceCapability::spirv_has_physical_storage_buffer, 1);
+    TaskCodegen::Params params{};
+    params.task_ir = &task;
+    params.arch = Arch::metal;
+    params.caps = &caps;
+    params.compile_config = &config;
+    params.ctx_attribs = &context;
+    params.qd_kernel_name = "compiled_buffer_helpers";
+    MetalTaskCodegen codegen(params);
+    const auto module = codegen.run().spirv_code;
+    spvtools::SpirvTools tools(SPV_ENV_VULKAN_1_2);
+    std::string diagnostics;
+    tools.SetMessageConsumer([&](spv_message_level_t, const char *, const spv_position_t &, const char *message) {
+      diagnostics += message;
+      diagnostics += '\n';
+    });
+    EXPECT_TRUE(tools.Validate(module)) << diagnostics;
+    std::string assembly;
+    ASSERT_TRUE(tools.Disassemble(module, &assembly));
+    EXPECT_NE(assembly.find("load_coherent_" + dtype->to_string()), std::string::npos);
+    EXPECT_NE(assembly.find("store_coherent_" + dtype->to_string()), std::string::npos);
+    EXPECT_NE(assembly.find("Coherent"), std::string::npos);
+    EXPECT_NE(assembly.find("Volatile"), std::string::npos);
+    EXPECT_EQ(assembly.find(" Import"), std::string::npos);
+  }
+}
+
 }  // namespace
 }  // namespace quadrants::lang::spirv::detail

@@ -309,8 +309,11 @@ std::vector<uint32_t> IRBuilder::finalize() {
 
   // Link the completed module.
   if (!imported_glsl_function_declarations_.empty()) {
-    std::vector<uint32_t> workgroup_library(std::begin(workgroup_helper_spv), std::end(workgroup_helper_spv));
-    return link_shader_helpers(spirv_module, {std::move(workgroup_library)});
+    auto libraries = get_coherent_buffer_libraries();
+    if (uses_workgroup_helper_) {
+      libraries.emplace_back(std::begin(workgroup_helper_spv), std::end(workgroup_helper_spv));
+    }
+    return link_shader_helpers(spirv_module, std::move(libraries));
   }
   return spirv_module;
 }
@@ -793,6 +796,7 @@ Value IRBuilder::struct_array_access(const SType &res_type, Value buffer, Value 
 Value IRBuilder::call_glsl_u32_to_u32(Value &ref_to_imported_function_declaration,
                                       const char *name,
                                       uint32_t argument_value) {
+  uses_workgroup_helper_ = true;
   // On first use, declare the imported helper and cache its reference in ref_to_imported_function_declaration.
   if (ref_to_imported_function_declaration.id == 0) {
     SType p_uint32_type = get_pointer_type(t_uint32_, spv::StorageClassFunction);
