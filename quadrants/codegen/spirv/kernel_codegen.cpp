@@ -23,8 +23,8 @@ using detail::TaskCodegen;
 // (see QD_ERROR_IF in KernelCodegen::run).
 static thread_local bool spirv_opt_id_overflow_seen = false;
 
-// Deduplication state for the SPIRV-Tools message consumer. Exposed so that KernelCodegen::run()
-// can flush and reset after each optimizer invocation.
+// Deduplication state for the SPIRV-Tools message consumer. Exposed so that KernelCodegen::run() can flush and reset
+// after each optimizer invocation.
 static thread_local std::string spirv_msg_last;
 static thread_local uint32_t spirv_msg_suppressed = 0;
 
@@ -44,10 +44,10 @@ static void spriv_message_consumer(spv_message_level_t level,
     return;
   if (source == nullptr)
     source = "";
-  // The raised max_id_bound and intermediate DCE passes are the primary defense. This substring match is fragile
-  // (tied to SPIRV-Tools message text). If it stops matching and Run() still returns success with corrupt output
-  // (id-0 references), the corrupted SPIR-V will reach the GPU driver. The Run()-failure path is checked
-  // independently, but does NOT cover the Run()-succeeds-but-output-is-corrupt case.
+  // The raised max_id_bound and intermediate DCE passes are the primary defense. This substring match is fragile (tied
+  // to SPIRV-Tools message text). If it stops matching and Run() still returns success with corrupt output (id-0
+  // references), the corrupted SPIR-V will reach the GPU driver. The Run()-failure path is checked independently, but
+  // does NOT cover the Run()-succeeds-but-output-is-corrupt case.
   if (std::string_view(message).find("ID overflow") != std::string_view::npos) {
     spirv_opt_id_overflow_seen = true;
   }
@@ -63,9 +63,8 @@ static void spriv_message_consumer(spv_message_level_t level,
   spirv_msg_last = message;
   // TODO: Maybe we can add a macro, e.g. QD_LOG_AT_LEVEL(lv, ...)
   if (level <= SPV_MSG_ERROR) {
-    // Log at WARN, not ERROR: QD_ERROR throws, which would propagate through SPIRV-Tools (not
-    // exception-safe) and bypass spirv_msg_flush_dedup(). The hard error is raised by QD_ERROR_IF
-    // after Run() returns.
+    // Log at WARN, not ERROR: QD_ERROR throws, which would propagate through SPIRV-Tools (not exception-safe) and
+    // bypass spirv_msg_flush_dedup(). The hard error is raised by QD_ERROR_IF after Run() returns.
     QD_WARN("{}\n[{}:{}:{}] {}", source, position.index, position.line, position.column, message);
   } else if (level <= SPV_MSG_WARNING) {
     QD_WARN("{}\n[{}:{}:{}] {}", source, position.index, position.line, position.column, message);
@@ -94,9 +93,9 @@ KernelCodegen::KernelCodegen(const Params &params) : params_(params), ctx_attrib
   spirv_opt_->SetMessageConsumer(spriv_message_consumer);
   if (params.enable_spv_opt) {
     // From: SPIRV-Tools/source/opt/optimizer.cpp
-    // Intermediate AggressiveDCE passes (matching upstream RegisterPerformancePasses) are critical:
-    // without them, dead instructions accumulate between expensive transformations and a single pass
-    // (e.g. LocalMultiStoreElim doing SSA construction) can exhaust the SPIR-V ID space.
+    // Intermediate AggressiveDCE passes (matching upstream RegisterPerformancePasses) are critical: without them, dead
+    // instructions accumulate between expensive transformations and a single pass (e.g. LocalMultiStoreElim doing SSA
+    // construction) can exhaust the SPIR-V ID space.
     spirv_opt_->RegisterPass(spvtools::CreateWrapOpKillPass())
         .RegisterPass(spvtools::CreateDeadBranchElimPass())
         .RegisterPass(spvtools::CreateMergeReturnPass())
@@ -133,11 +132,10 @@ KernelCodegen::KernelCodegen(const Params &params) : params_(params), ctx_attrib
         .RegisterPass(spvtools::CreateCompactIdsPass());
   }
   spirv_opt_options_.set_run_validator(false);
-  // The SPIRV-Tools default ID bound (0x3FFFFF = 4194303) is too low for large autodiff kernels
-  // where SSA construction (LocalMultiStoreElim / SSARewrite) creates millions of phi nodes.
-  // Raise the optimizer-internal limit; CompactIdsPass at the end of the pipeline renumbers the
-  // output back to a dense range (the SPIR-V spec allows IDs up to 2^32-1; 4194303 is only the
-  // SPIRV-Tools default, not a spec limit).
+  // The SPIRV-Tools default ID bound (0x3FFFFF = 4194303) is too low for large autodiff kernels where SSA construction
+  // (LocalMultiStoreElim / SSARewrite) creates millions of phi nodes. Raise the optimizer-internal limit;
+  // CompactIdsPass at the end of the pipeline renumbers the output back to a dense range (the SPIR-V spec allows IDs up
+  // to 2^32-1; 4194303 is only the SPIRV-Tools default, not a spec limit).
   spirv_opt_options_.set_max_id_bound(0x3FFFFFF);
 
   spirv_tools_ = std::make_unique<spvtools::SpirvTools>(target_env);

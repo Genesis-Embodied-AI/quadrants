@@ -246,15 +246,15 @@ class IRBuilder {
     return ib_.begin(op).add_seq(std::forward<Args>(args)...).commit(&function_);
   }
 
-  // Place an instruction at the start of the generated function, before its main body.
-  // Used to initialize random-number state before the body uses it.
+  // Place an instruction at the start of the generated function, before its main body. Used to initialize random-number
+  // state before the body uses it.
   template <typename... Args>
   Instr make_function_header_inst(spv::Op op, Args &&...args) {
     return ib_.begin(op).add_seq(std::forward<Args>(args)...).commit(&func_header_);
   }
 
-  // Record an input, such as the global thread ID, for the kernel's SPIR-V entry-point declaration.
-  // SPIR-V requires that declaration to list the input variables the kernel uses.
+  // Record an input, such as the global thread ID, for the kernel's SPIR-V entry-point declaration. SPIR-V requires
+  // that declaration to list the input variables the kernel uses.
   void register_entry_point_input(Value input) {
     entry_point_inputs_.push_back(input);
   }
@@ -263,8 +263,7 @@ class IRBuilder {
   void init_header();
   // Initialize the predefined contents
   void init_pre_defs();
-  // Get the final binary built from the builder, return The finalized binary
-  // instruction
+  // Get the final binary built from the builder, return The finalized binary instruction
   std::vector<uint32_t> finalize();
 
   Value ext_inst_import(const std::string &name) {
@@ -307,8 +306,7 @@ class IRBuilder {
   PhiValue make_phi(const SType &out_type, uint32_t num_incoming);
 
   // Create Constant Primitive Value
-  // cache: if a variable is named, it should not be cached, or the name may
-  // have conflict.
+  // cache: if a variable is named, it should not be cached, or the name may have conflict.
   Value int_immediate_number(const SType &dtype, int64_t value, bool cache = true);
   Value uint_immediate_number(const SType &dtype, uint64_t value, bool cache = true);
   Value float_immediate_number(const SType &dtype, double value, bool cache = true);
@@ -340,18 +338,17 @@ class IRBuilder {
   size_t get_primitive_type_size(const DataType &dt) const;
   // Get the spirv uint type with the same size of a given Quadrants data type
   SType get_primitive_uint_type(const DataType &dt) const;
-  // Get the Quadrants uint type with the same size of a given Quadrants data
-  // type
+  // Get the Quadrants uint type with the same size of a given Quadrants data type
   DataType get_quadrants_uint_type(const DataType &dt) const;
   // Get the pointer type that points to value_type
   SType get_storage_pointer_type(const SType &value_type);
   // Get the pointer type that points to value_type
   SType get_pointer_type(const SType &value_type, spv::StorageClass storage_class);
   SType get_array_type(const SType &value_type, uint32_t num_elems);
-  // Same as `get_array_type` but emits no `ArrayStride` decoration on the resulting `OpTypeArray`. Use this
-  // whenever the resulting type is fed straight to `alloca_variable`: Vulkan rejects layout decorations on
-  // `Function` / `Private` variable types under `VUID-StandaloneSpirv-None-10684`, and Blackwell-class NVIDIA
-  // drivers fail pipeline creation when the validator catches it.
+  // Same as `get_array_type` but emits no `ArrayStride` decoration on the resulting `OpTypeArray`. Use this whenever
+  // the resulting type is fed straight to `alloca_variable`: Vulkan rejects layout decorations on `Function` /
+  // `Private` variable types under `VUID-StandaloneSpirv-None-10684`, and Blackwell-class NVIDIA drivers fail pipeline
+  // creation when the validator catches it.
   SType get_function_array_type(const SType &value_type, uint32_t num_elems);
   // Get a struct{ value_type[num_elems] } type
   SType get_struct_array_type(const SType &value_type, uint32_t num_elems);

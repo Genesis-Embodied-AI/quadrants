@@ -104,10 +104,9 @@ TaskCodegen::TaskCodegen(const Params &params)
   fill_snode_to_root();
   ir_ = std::make_shared<spirv::IRBuilder>(arch_, caps_);
   ops_ = std::make_unique<spirv::SpirvOperations>(*ir_);
-  // Workaround for Metal/MoltenVK shader compiler bug: the compiler
-  // incorrectly hoists storage buffer loads out of loops (LICM), causing
-  // stale reads when a buffer is written and re-read within the same loop.
-  // Marking buffer accesses as Volatile prevents this optimization.
+  // Workaround for Metal/MoltenVK shader compiler bug: the compiler incorrectly hoists storage buffer loads out of
+  // loops (LICM), causing stale reads when a buffer is written and re-read within the same loop. Marking buffer
+  // accesses as Volatile prevents this optimization.
   use_volatile_buffer_access_ = (arch_ == Arch::metal);
 }
 
@@ -201,8 +200,7 @@ TaskCodegen::Result TaskCodegen::run() {
   } else {
     QD_ERROR("Unsupported offload type={} on SPIR-V codegen", task_ir_->task_name());
   }
-  // Headers need global information, so it has to be delayed after visiting
-  // the task IR.
+  // Headers need global information, so it has to be delayed after visiting the task IR.
   emit_headers();
 
   task_attribs_.ad_stack.per_thread_stride_float_compile_time = ad_stack_heap_per_thread_stride_float_;
@@ -219,12 +217,11 @@ TaskCodegen::Result TaskCodegen::run() {
     task_attribs_.ad_stack.max_reducer_specs = recognize_adstack_max_reducer_specs(per_stack_size_exprs);
   }
 
-  // Snodes the task body mutates (any `GlobalStore` or `AtomicOp` whose dest resolves to a
-  // `GlobalPtrStmt`). Persisted on `task_attribs_.snode_writes` so the SPIR-V launcher can bump
-  // `Program::snode_write_gen_` for each id on every `launch_kernel` call - that is the precise signal
-  // the per-task adstack metadata cache uses to invalidate when a prior kernel may have changed a
-  // value an enclosing `size_expr::FieldLoad` reads. Stored as raw int ids (not `SNode *`) so the
-  // field round-trips through the IR-keyed cache without resolving the pointer at serialise time.
+  // Snodes the task body mutates (any `GlobalStore` or `AtomicOp` whose dest resolves to a `GlobalPtrStmt`). Persisted
+  // on `task_attribs_.snode_writes` so the SPIR-V launcher can bump `Program::snode_write_gen_` for each id on every
+  // `launch_kernel` call - that is the precise signal the per-task adstack metadata cache uses to invalidate when a
+  // prior kernel may have changed a value an enclosing `size_expr::FieldLoad` reads. Stored as raw int ids (not `SNode
+  // *`) so the field round-trips through the IR-keyed cache without resolving the pointer at serialise time.
   auto snode_rw = irpass::analysis::gather_snode_read_writes(task_ir_);
   task_attribs_.snode_writes.reserve(snode_rw.second.size());
   for (auto *s : snode_rw.second) {
@@ -302,16 +299,16 @@ void TaskCodegen::visit(Block *stmt) {
 
     // Defense-in-depth bounds check. The host writes the per-task row capacity into
     // `BufferType::AdStackBoundRowCapacity[task_id]` before this dispatch starts: for tasks with a captured
-    // `bound_expr`, the value is the exact reducer count; for every other task the value is
-    // UINT32_MAX so this check is inert. When `claimed_row >= capacity` we OpAtomicUMax UINT32_MAX into the existing
-    // AdStackOverflow buffer; the synchronize() readback recognises that sentinel and raises a clear actionable error
-    // rather than letting the kernel silently OOB-write the heap. UINT32_MAX cannot collide with the existing per-stack
-    // `stack_id+1` overflow signal because `stack_id+1 <= num_ad_stacks << UINT32_MAX` in every realistic kernel.
-    // Expected behaviour on legitimate workloads: this branch is taken zero times. If it fires, the reducer's count
-    // diverged from the main pass's actual LCA-block-reaching thread count, which means an internal-consistency bug
-    // (non-determinism between reducer and main), not a user-recoverable condition. The clamp via OpSelect keeps the
-    // stored row id in-bounds at `capacity-1` when the over-claim happens, so downstream push / load-top sites in this
-    // overshooting thread do not write past the heap end.
+    // `bound_expr`, the value is the exact reducer count; for every other task the value is UINT32_MAX so this check is
+    // inert. When `claimed_row >= capacity` we OpAtomicUMax UINT32_MAX into the existing AdStackOverflow buffer; the
+    // synchronize() readback recognises that sentinel and raises a clear actionable error rather than letting the
+    // kernel silently OOB-write the heap. UINT32_MAX cannot collide with the existing per-stack `stack_id+1` overflow
+    // signal because `stack_id+1 <= num_ad_stacks << UINT32_MAX` in every realistic kernel. Expected behaviour on
+    // legitimate workloads: this branch is taken zero times. If it fires, the reducer's count diverged from the main
+    // pass's actual LCA-block-reaching thread count, which means an internal-consistency bug (non-determinism between
+    // reducer and main), not a user-recoverable condition. The clamp via OpSelect keeps the stored row id in-bounds at
+    // `capacity-1` when the over-claim happens, so downstream push / load-top sites in this overshooting thread do not
+    // write past the heap end.
     if (ad_stack_bound_row_capacity_buffer_.id == 0) {
       ad_stack_bound_row_capacity_buffer_ = get_buffer_value({BufferType::AdStackBoundRowCapacity}, PrimitiveType::u32);
     }
@@ -366,8 +363,7 @@ void TaskCodegen::visit(PrintStmt *stmt) {
       vals.push_back(value);
 
       auto &&merged_format = merge_printf_specifier(format, data_type_format(arg_stmt->ret_type));
-      // Vulkan doesn't support length, flags, or width specifier, except for
-      // unsigned long.
+      // Vulkan doesn't support length, flags, or width specifier, except for unsigned long.
       // https://vulkan.lunarg.com/doc/view/1.3.204.1/windows/debug_printf.html
       auto &&[format_flags, format_width, format_precision, format_length, format_conversion] =
           parse_printf_specifier(merged_format);
@@ -410,8 +406,7 @@ void TaskCodegen::visit(ConstStmt *const_stmt) {
       return ir_->float_immediate_number(stype, static_cast<double>(const_val.val_f32), false);
     } else if (dt->is_primitive(PrimitiveTypeID::f16)) {
       // Ref: See quadrants::lang::TypedConstant::TypedConstant()
-      // FP16 is stored as FP32 on host side,
-      // as some CPUs does not have native FP16 (and no libc support)
+      // FP16 is stored as FP32 on host side, as some CPUs does not have native FP16 (and no libc support)
       return ir_->float_immediate_number(stype, static_cast<double>(const_val.val_f32), false);
     } else if (dt->is_primitive(PrimitiveTypeID::i32)) {
       return ir_->int_immediate_number(stype, static_cast<int64_t>(const_val.val_i32), false);
@@ -446,24 +441,23 @@ void TaskCodegen::visit(ConstStmt *const_stmt) {
 
 void TaskCodegen::visit(AllocaStmt *alloca) {
   spirv::Value ptr_val;
-  // alloca->ret_type is a pointer to the stored type; ptr_removed() gives the
-  // stored type itself (e.g. TensorType<32 x f32> for a 32-element array).
+  // alloca->ret_type is a pointer to the stored type; ptr_removed() gives the stored type itself (e.g. TensorType<32 x
+  // f32> for a 32-element array).
   auto alloca_type = alloca->ret_type.ptr_removed();
   // Shared array is always modeled as a tensor type, i.e. an array of scalars.
   if (auto tensor_type = alloca_type->cast<TensorType>()) {
-    // Do NOT initialize elem_num/elem_type here - the helper flattens nested
-    // tensor types (e.g. vec3 -> 3xf32) before computing them. Pre-initializing
-    // with get_primitive_type(tensor_type->get_element_type()) would crash on
-    // nested tensor types like Tensor(3) f32.
+    // Do NOT initialize elem_num/elem_type here - the helper flattens nested tensor types (e.g. vec3 -> 3xf32) before
+    // computing them. Pre-initializing with get_primitive_type(tensor_type->get_element_type()) would crash on nested
+    // tensor types like Tensor(3) f32.
     int elem_num;
     spirv::SType elem_type;
     maybe_retype_alloca(*ir_, *caps_, alloca, tensor_type, shared_float_allocas_with_atomic_rmw_,
                         uint_backed_shared_float_ptr_stmts_, elem_num, elem_type);
-    // Use `get_function_array_type` rather than `get_array_type`: the resulting array type backs an
-    // `OpVariable` in either `Workgroup` (shared) or `Function` storage class, neither of which is a
-    // storage-buffer / PSB / Uniform interface, so the `ArrayStride` decoration `get_array_type` adds
-    // would be illegal per `VUID-StandaloneSpirv-None-10684` and Blackwell-class NVIDIA Vulkan drivers
-    // refuse the resulting compute pipeline. Older drivers tolerated the over-decoration.
+    // Use `get_function_array_type` rather than `get_array_type`: the resulting array type backs an `OpVariable` in
+    // either `Workgroup` (shared) or `Function` storage class, neither of which is a storage-buffer / PSB / Uniform
+    // interface, so the `ArrayStride` decoration `get_array_type` adds would be illegal per
+    // `VUID-StandaloneSpirv-None-10684` and Blackwell-class NVIDIA Vulkan drivers refuse the resulting compute
+    // pipeline. Older drivers tolerated the over-decoration.
     spirv::SType arr_type = ir_->get_function_array_type(elem_type, elem_num);
     if (alloca->is_shared) {  // for shared memory / workgroup memory
       ptr_val = ir_->alloca_workgroup_array(arr_type);
@@ -750,8 +744,8 @@ void TaskCodegen::visit(ArgLoadStmt *stmt) {
   } else {
     spirv::Value buffer_val, buffer_value;
     bool is_bool = arg_type->is_primitive(PrimitiveTypeID::u1);
-    // `val_type` must be assigned after `get_buffer_value` because
-    // `args_struct_types_` needs to be initialized by `get_buffer_value`.
+    // `val_type` must be assigned after `get_buffer_value` because `args_struct_types_` needs to be initialized by
+    // `get_buffer_value`.
     SType val_type;
 
     buffer_value = get_buffer_value(BufferType::Args, PrimitiveType::i32);
@@ -784,8 +778,7 @@ void TaskCodegen::visit(ReturnStmt *stmt) {
   QD_ASSERT(ctx_attribs_->has_rets());
   // The `PrimitiveType::i32` in this function call is a placeholder.
   auto buffer_value = get_buffer_value(BufferType::Rets, PrimitiveType::i32);
-  // Function to store variable using indices provided by
-  // `calc_indices_and_store`.
+  // Function to store variable using indices provided by `calc_indices_and_store`.
   auto store_variable = [&](int index, const std::vector<int> &indices) {
     auto dt = stmt->element_types()[index];
     auto val_type = ir_->get_primitive_type(dt);
@@ -802,8 +795,7 @@ void TaskCodegen::visit(ReturnStmt *stmt) {
       val = ops_->select(val, ir_->const_i32_one_, ir_->const_i32_zero_);
     ir_->store_variable(buffer_val, val);
   };
-  // Function to traverse struct tree in depth-first order recursively to
-  // calculate AccessChain indices.
+  // Function to traverse struct tree in depth-first order recursively to calculate AccessChain indices.
   std::function<void(const quadrants::lang::Type *, int &, std::vector<int> &)> calc_indices_and_store =
       [&](const quadrants::lang::Type *type, int &index, std::vector<int> &indices) {
         if (auto struct_type = type->cast<quadrants::lang::StructType>()) {
@@ -823,8 +815,7 @@ void TaskCodegen::visit(ReturnStmt *stmt) {
           store_variable(index++, indices);
         }
       };
-  // Launch depth-first traversal using `calc_indices_and_store` on return
-  // struct.
+  // Launch depth-first traversal using `calc_indices_and_store` on return struct.
   std::vector<int> indices;
   int index = 0;
   for (int i = 0; i < ctx_attribs_->rets_type()->elements().size(); ++i) {
@@ -859,8 +850,7 @@ void TaskCodegen::visit(ExternalTensorShapeAlongAxisStmt *stmt) {
 }
 
 void TaskCodegen::visit(ExternalPtrStmt *stmt) {
-  // Used mostly for transferring data between host (e.g. numpy array) and
-  // device.
+  // Used mostly for transferring data between host (e.g. numpy array) and device.
   spirv::Value linear_offset = ir_->int_immediate_number(ir_->i32_type(), 0);
   const auto *argload = stmt->base_ptr->as<ArgLoadStmt>();
   const auto arg_id = argload->arg_id;
@@ -911,11 +901,9 @@ void TaskCodegen::visit(ExternalPtrStmt *stmt) {
     spirv::Value addr = ops_->add(base_addr, ir_->make_value(spv::OpSConvert, ir_->u64_type(), linear_offset));
     ir_->register_value(stmt->raw_name(), addr);
 
-    // Save decomposed base pointer and element index so at_buffer() can
-    // emit OpConvertUToPtr on the base address once and use OpPtrAccessChain
-    // for element access.  This avoids a Metal shader compiler bug where
-    // per-element reinterpret_cast from ulong arithmetic is miscompiled
-    // when the stored value is loop-invariant.
+    // Save decomposed base pointer and element index so at_buffer() can emit OpConvertUToPtr on the base address once
+    // and use OpPtrAccessChain for element access.  This avoids a Metal shader compiler bug where per-element
+    // reinterpret_cast from ulong arithmetic is miscompiled when the stored value is loop-invariant.
     size_t type_size = ir_->get_primitive_type_size(stmt->ret_type.ptr_removed());
     spirv::Value elem_index = ir_->make_value(spv::OpShiftRightLogical, ir_->i32_type(), linear_offset,
                                               ir_->int_immediate_number(ir_->i32_type(), log2int(type_size)));
@@ -1051,25 +1039,25 @@ void TaskCodegen::visit(UnaryOpStmt *stmt) {
     auto v = ir_->call_glsl450(dst_type, 52, operand_val);
     ir_->store_variable(val, v);
   } else if (stmt->op_type == UnaryOpType::popcnt) {
-    // OpBitCount returns the operand's type, so for a u64 input it produces a u64 result. type_check normalises
-    // the stmt's ret_type to i32 across every backend (CUDA / AMDGPU already do this in hardware), so we cast
-    // the OpBitCount result down to dst_type (== i32) here. For an i32 / u32 input the cast is a free OpBitcast.
+    // OpBitCount returns the operand's type, so for a u64 input it produces a u64 result. type_check normalises the
+    // stmt's ret_type to i32 across every backend (CUDA / AMDGPU already do this in hardware), so we cast the
+    // OpBitCount result down to dst_type (== i32) here. For an i32 / u32 input the cast is a free OpBitcast.
     val = ops_->cast(dst_type, ops_->popcnt(operand_val));
   } else if (stmt->op_type == UnaryOpType::clz) {
-    // Use FindUMsb (75) rather than FindSMsb (74): clz() must count leading zeros over the unsigned bit pattern,
-    // i.e. clz(0xFFFFFFFF) == 0. FindSMsb returns -1 for negative inputs (it finds the MSB of the absolute value's
-    // bit pattern, ignoring the sign bit), which would yield clz(-1) == 32. CUDA's __nv_clz and the LLVM ctlz
-    // intrinsic both operate on the unsigned bit pattern; FindUMsb gives matching semantics.
+    // Use FindUMsb (75) rather than FindSMsb (74): clz() must count leading zeros over the unsigned bit pattern, i.e.
+    // clz(0xFFFFFFFF) == 0. FindSMsb returns -1 for negative inputs (it finds the MSB of the absolute value's bit
+    // pattern, ignoring the sign bit), which would yield clz(-1) == 32. CUDA's __nv_clz and the LLVM ctlz intrinsic
+    // both operate on the unsigned bit pattern; FindUMsb gives matching semantics.
     //
-    // All arithmetic happens in i32 regardless of the operand's signedness or width, then the result is cast
-    // to dst_type at the very end. This keeps i32 / u32 / i64 / u64 inputs on the same code path: dispatch on
-    // bit width only.
+    // All arithmetic happens in i32 regardless of the operand's signedness or width, then the result is cast to
+    // dst_type at the very end. This keeps i32 / u32 / i64 / u64 inputs on the same code path: dispatch on bit width
+    // only.
     uint32_t FindUMsb_id = 75;
     auto i32_t = ir_->i32_type();
     spirv::Value clz_i32;
     if (data_type_bits(src_dt) == 64) {
-      // GLSL.std.450 FindUMsb is defined for 32-bit integers only. Synthesise the 64-bit case
-      // by splitting the operand into hi/lo i32 halves, calling FindUMsb on each, and selecting:
+      // GLSL.std.450 FindUMsb is defined for 32-bit integers only. Synthesise the 64-bit case by splitting the operand
+      // into hi/lo i32 halves, calling FindUMsb on each, and selecting:
       //   if hi != 0:  clz = 31 - FindUMsb(hi)        in [0, 31]
       //   else:        clz = 32 + (31 - FindUMsb(lo)) in [32, 64]
       // FindUMsb returns -1 on a zero input, so the "all-zero" cases fall out naturally:
@@ -1092,8 +1080,8 @@ void TaskCodegen::visit(UnaryOpStmt *stmt) {
       auto hi_zero = ops_->eq(hi, zero_i32);
       clz_i32 = ops_->select(hi_zero, lo_clz_full, hi_clz);
     } else if (data_type_bits(src_dt) == 32) {
-      // Cast operand to i32 so FindUMsb's result type matches our i32 arithmetic. For i32 input this is a
-      // no-op; for u32 input cast() emits an OpBitcast.
+      // Cast operand to i32 so FindUMsb's result type matches our i32 arithmetic. For i32 input this is a no-op; for
+      // u32 input cast() emits an OpBitcast.
       auto val_i32 = ops_->cast(i32_t, operand_val);
       auto msb = ir_->call_glsl450(i32_t, FindUMsb_id, val_i32);
       auto bit31 = ir_->int_immediate_number(i32_t, 31);
@@ -1101,17 +1089,17 @@ void TaskCodegen::visit(UnaryOpStmt *stmt) {
     } else {
       QD_NOT_IMPLEMENTED
     }
-    // dst_type is i32 across every backend (set by type_check for popcnt / clz / ffs), so this cast is a
-    // no-op for the i32 result we just computed; ops_->cast() returns the value unchanged when types match.
+    // dst_type is i32 across every backend (set by type_check for popcnt / clz / ffs), so this cast is a no-op for the
+    // i32 result we just computed; ops_->cast() returns the value unchanged when types match.
     val = ops_->cast(dst_type, clz_i32);
   } else if (stmt->op_type == UnaryOpType::ffs) {
-    // ffs(x): 1-indexed position of the lowest set bit in x; 0 when x == 0 (CUDA __ffs convention).
-    // GLSL.std.450 FindILsb (id 73) returns the 0-indexed lowest set bit, or -1 on a zero input. We map:
+    // ffs(x): 1-indexed position of the lowest set bit in x; 0 when x == 0 (CUDA __ffs convention). GLSL.std.450
+    // FindILsb (id 73) returns the 0-indexed lowest set bit, or -1 on a zero input. We map:
     //   ffs(x) = (x == 0) ? 0 : FindILsb(x) + 1
-    // All arithmetic in i32, then cast back to dst_type. 64-bit inputs are synthesised by inspecting the
-    // low half first (since "first" = lowest-indexed bit); if the low half is zero we use the high half
-    // offset by 32. The bias has to be 32 (not 33) when applied to FindILsb(hi) directly, since +1 is
-    // built into the lo-half arm via `lo_lsb + 1`; for the hi-half arm we use `hi_lsb + 33`.
+    // All arithmetic in i32, then cast back to dst_type. 64-bit inputs are synthesised by inspecting the low half first
+    // (since "first" = lowest-indexed bit); if the low half is zero we use the high half offset by 32. The bias has to
+    // be 32 (not 33) when applied to FindILsb(hi) directly, since +1 is built into the lo-half arm via `lo_lsb + 1`;
+    // for the hi-half arm we use `hi_lsb + 33`.
     uint32_t FindILsb_id = 73;
     auto i32_t = ir_->i32_type();
     auto zero_i32 = ir_->int_immediate_number(i32_t, 0);
@@ -1135,8 +1123,8 @@ void TaskCodegen::visit(UnaryOpStmt *stmt) {
       auto half_pos = ops_->select(lo_zero, hi_plus_thirty_three, lo_plus_one);
       ffs_i32 = ops_->select(both_zero, zero_i32, half_pos);
     } else if (data_type_bits(src_dt) == 32) {
-      // Cast operand to i32 so FindILsb's result type matches our i32 arithmetic. For i32 input this is a
-      // no-op; for u32 input cast() emits an OpBitcast.
+      // Cast operand to i32 so FindILsb's result type matches our i32 arithmetic. For i32 input this is a no-op; for
+      // u32 input cast() emits an OpBitcast.
       auto val_i32 = ops_->cast(i32_t, operand_val);
       auto lsb = ir_->call_glsl450(i32_t, FindILsb_id, val_i32);
       auto lsb_plus_one = ops_->add(lsb, one_i32);
@@ -1145,8 +1133,8 @@ void TaskCodegen::visit(UnaryOpStmt *stmt) {
     } else {
       QD_NOT_IMPLEMENTED
     }
-    // dst_type is i32 across every backend (set by type_check for popcnt / clz / ffs), so this cast is a
-    // no-op for the i32 result we just computed.
+    // dst_type is i32 across every backend (set by type_check for popcnt / clz / ffs), so this cast is a no-op for the
+    // i32 result we just computed.
     val = ops_->cast(dst_type, ffs_i32);
   }
 #define UNARY_OP_TO_SPIRV(op, instruction, instruction_id, max_bits)                           \
@@ -1186,15 +1174,14 @@ void TaskCodegen::generate_overflow_branch(const spirv::Value &cond_v, const std
   ir_->make_inst(spv::OpBranchConditional, cond, then_label, merge_label);
   // then block
   ir_->start_label(then_label);
-  // `bin->get_tb()` carries the Python traceback that surfaced the binary op - file path, line number,
-  // and a copy of the source line - and we want it in the runtime diagnostic. But the SPIR-V debug-printf
-  // format string flows verbatim into MoltenVK's SPIRV-Cross -> MSL translator, which embeds it as an MSL
-  // string literal; a `"`, `\n`, or `\r` terminates the literal mid-parse and the downstream MSL compile
-  // fails with `use of undeclared identifier '<path fragment>'`. A raw `%` is equally hazardous: the
-  // concatenated string is the printf-style format with an empty args vector, so an unescaped `%` in the
-  // source line (e.g. `a % b`, `"%d" % x`, a `%20` URL-escape) surfaces as a format specifier with no
-  // matching argument - undefined behaviour on the validation-layer debug-printf path and on MoltenVK's
-  // MSL translation. Escape all four so the printed traceback is preserved byte-for-byte on native Vulkan
+  // `bin->get_tb()` carries the Python traceback that surfaced the binary op - file path, line number, and a copy of
+  // the source line - and we want it in the runtime diagnostic. But the SPIR-V debug-printf format string flows
+  // verbatim into MoltenVK's SPIRV-Cross -> MSL translator, which embeds it as an MSL string literal; a `"`, `\n`, or
+  // `\r` terminates the literal mid-parse and the downstream MSL compile fails with `use of undeclared identifier
+  // '<path fragment>'`. A raw `%` is equally hazardous: the concatenated string is the printf-style format with an
+  // empty args vector, so an unescaped `%` in the source line (e.g. `a % b`, `"%d" % x`, a `%20` URL-escape) surfaces
+  // as a format specifier with no matching argument - undefined behaviour on the validation-layer debug-printf path and
+  // on MoltenVK's MSL translation. Escape all four so the printed traceback is preserved byte-for-byte on native Vulkan
   // drivers and still round-trips cleanly through MSL on Apple Silicon. The `%` handling mirrors
   // `sanitize_format_string` above.
   std::string safe_tb;
@@ -1282,8 +1269,8 @@ spirv::Value TaskCodegen::generate_umul_overflow(const spirv::Value &a, const sp
 }
 
 spirv::Value TaskCodegen::generate_smul_overflow(const spirv::Value &a, const spirv::Value &b, const std::string &tb) {
-  // overflow if high bits are not all sign bit (0 if positive, -1 if
-  // negative) or the sign bit of the low bits is not the expected sign bit.
+  // overflow if high bits are not all sign bit (0 if positive, -1 if negative) or the sign bit of the low bits is not
+  // the expected sign bit.
   std::vector<std::tuple<spirv::SType, std::string, size_t>> struct_components_;
   struct_components_.emplace_back(a.stype, "low", 0);
   struct_components_.emplace_back(a.stype, "high", ir_->get_primitive_type_size(a.stype.dt));
@@ -1394,8 +1381,7 @@ void TaskCodegen::visit(BinaryOpStmt *bin) {
   BINARY_OP_TO_SPIRV_BITWISE(bit_or, OpBitwiseOr)
   BINARY_OP_TO_SPIRV_BITWISE(bit_xor, OpBitwiseXor)
   BINARY_OP_TO_SPIRV_BITWISE(bit_shl, OpShiftLeftLogical)
-  // NOTE: `OpShiftRightArithmetic` will treat the first bit as sign bit even
-  // it's the unsigned type
+  // NOTE: `OpShiftRightArithmetic` will treat the first bit as sign bit even it's the unsigned type
   else if (op_type == BinaryOpType::bit_sar) {
     bin_value = ir_->make_value(is_unsigned(dst_type.dt) ? spv::OpShiftRightLogical : spv::OpShiftRightArithmetic,
                                 dst_type, lhs_value, rhs_value);
@@ -1485,13 +1471,12 @@ inline bool TaskCodegen::ends_with(std::string const &value, std::string const &
 void TaskCodegen::visit(InternalFuncStmt *stmt) {
   spirv::Value val;
 
-  // Note: the SPIR-V-only `subgroupAdd` / `subgroupMul` / `subgroupMin` / `subgroupMax` / `subgroupAnd` /
-  // `subgroupOr` / `subgroupXor` reductions have been removed.  Likewise the
-  // `subgroupInclusive{Add,Mul,Min,Max,And,Or,Xor}` ops are gone: all seven are implemented as portable `@qd.func`
-  // Hillis-Steele scans over `subgroupShuffleUp` in Python, so the SPIR-V codegen branch and the matching internal-op
-  // registrations have been removed.  An `InternalFuncStmt` carrying one of those removed names would fall through
-  // the dispatcher below and hit the final `QD_ERROR`, surfacing the mismatch instead of registering a
-  // default-constructed `spirv::Value` and producing invalid SPIR-V at run time.
+  // Note: the SPIR-V-only `subgroupAdd` / `subgroupMul` / `subgroupMin` / `subgroupMax` / `subgroupAnd` / `subgroupOr`
+  // / `subgroupXor` reductions have been removed.  Likewise the `subgroupInclusive{Add,Mul,Min,Max,And,Or,Xor}` ops are
+  // gone: all seven are implemented as portable `@qd.func` Hillis-Steele scans over `subgroupShuffleUp` in Python, so
+  // the SPIR-V codegen branch and the matching internal-op registrations have been removed.  An `InternalFuncStmt`
+  // carrying one of those removed names would fall through the dispatcher below and hit the final `QD_ERROR`, surfacing
+  // the mismatch instead of registering a default-constructed `spirv::Value` and producing invalid SPIR-V at run time.
 
   const std::unordered_set<std::string> shuffle_ops{"subgroupShuffleDown", "subgroupShuffleUp", "subgroupShuffle"};
 
@@ -1524,8 +1509,8 @@ void TaskCodegen::visit(InternalFuncStmt *stmt) {
     // Device-scope memory fence (orders memory ops across the entire grid). On Vulkan this lowers to an
     // `OpMemoryBarrier(ScopeDevice, ...)` with acquire-release semantics on workgroup + uniform (= storage-buffer in
     // Vulkan's mapping) memory; that is sufficient for the canonical use cases (decoupled look-back scan, inter-block
-    // flag publishing). Native Metal targets MSL 3.2, so SPIRV-Cross emits `atomic_thread_fence` with device scope
-    // and sequentially consistent ordering, including non-atomic accesses. MoltenVK selects its MSL target separately.
+    // flag publishing). Native Metal targets MSL 3.2, so SPIRV-Cross emits `atomic_thread_fence` with device scope and
+    // sequentially consistent ordering, including non-atomic accesses. MoltenVK selects its MSL target separately.
     ir_->make_inst(spv::OpMemoryBarrier, ir_->int_immediate_number(ir_->i32_type(), spv::ScopeDevice),
                    ir_->int_immediate_number(ir_->i32_type(), spv::MemorySemanticsUniformMemoryMask |
                                                                   spv::MemorySemanticsWorkgroupMemoryMask |
@@ -1558,9 +1543,9 @@ void TaskCodegen::visit(InternalFuncStmt *stmt) {
     val = ir_->make_value(spv::OpGroupNonUniformBroadcast, value.stype,
                           ir_->int_immediate_number(ir_->i32_type(), spv::ScopeSubgroup), value, index);
   } else if (stmt->func_name == "subgroupBallotU32") {
-    // `OpGroupNonUniformBallot` produces a uvec4 of 128 ballot bits.  Component 0 covers lanes 0..31, which is
-    // exactly what the `u32` ballot form ( `ballot_first_n`) advertises; lanes 32..63 (on wave64 backends) are not
-    // represented in the u32 result, matching the AMDGPU / CUDA u32 forms.
+    // `OpGroupNonUniformBallot` produces a uvec4 of 128 ballot bits.  Component 0 covers lanes 0..31, which is exactly
+    // what the `u32` ballot form ( `ballot_first_n`) advertises; lanes 32..63 (on wave64 backends) are not represented
+    // in the u32 result, matching the AMDGPU / CUDA u32 forms.
     auto predicate = ir_->query_value(stmt->args[0]->raw_name());
     auto pred_bool =
         ir_->make_value(spv::OpINotEqual, ir_->bool_type(), predicate, ir_->int_immediate_number(ir_->i32_type(), 0));
@@ -1568,9 +1553,9 @@ void TaskCodegen::visit(InternalFuncStmt *stmt) {
                                       ir_->int_immediate_number(ir_->i32_type(), spv::ScopeSubgroup), pred_bool);
     val = ir_->make_value(spv::OpCompositeExtract, ir_->u32_type(), ballot_vec, 0);
   } else if (stmt->func_name == "subgroupBallotU64") {
-    // For the full-subgroup u64 form we extract components 0 and 1 (lanes 0..31 and 32..63 respectively) and pack
-    // them into a single u64: `u64(hi) << 32 | u64(lo)`.  On wave32 component 1 is naturally zero (no lanes 32+
-    // exist), so the high half of the result is zero and the API is uniform across wavefront modes.
+    // For the full-subgroup u64 form we extract components 0 and 1 (lanes 0..31 and 32..63 respectively) and pack them
+    // into a single u64: `u64(hi) << 32 | u64(lo)`.  On wave32 component 1 is naturally zero (no lanes 32+ exist), so
+    // the high half of the result is zero and the API is uniform across wavefront modes.
     auto predicate = ir_->query_value(stmt->args[0]->raw_name());
     auto pred_bool =
         ir_->make_value(spv::OpINotEqual, ir_->bool_type(), predicate, ir_->int_immediate_number(ir_->i32_type(), 0));
@@ -1684,13 +1669,12 @@ void TaskCodegen::visit(AtomicOpStmt *stmt) {
 
   spirv::Value addr_ptr;
   spirv::Value dest_val = ir_->query_value(stmt->dest->raw_name());
-  // Shared arrays already have a pointer from OpAccessChain (dest_is_ptr=true).
-  // at_buffer() looks up ptr_to_buffers_ to find the StorageBuffer and compute
-  // a byte offset - shared/workgroup arrays aren't in ptr_to_buffers_, so
+  // Shared arrays already have a pointer from OpAccessChain (dest_is_ptr=true). at_buffer() looks up ptr_to_buffers_ to
+  // find the StorageBuffer and compute a byte offset - shared/workgroup arrays aren't in ptr_to_buffers_, so
   // at_buffer() would fail on them.
   const bool dest_is_ptr = dest_val.stype.flag == TypeKind::kPtr;
-  // The native-add branches originally called at_buffer() directly, but shared
-  // arrays can now reach this path, so all branches need the dest_is_ptr guard.
+  // The native-add branches originally called at_buffer() directly, but shared arrays can now reach this path, so all
+  // branches need the dest_is_ptr guard.
   if (dt->is_primitive(PrimitiveTypeID::f64)) {
     if (caps_->get(DeviceCapability::spirv_has_atomic_float64_add) && stmt->op_type == AtomicOpType::add) {
       addr_ptr = dest_is_ptr ? dest_val : at_buffer(stmt->dest, dt);
@@ -1704,9 +1688,8 @@ void TaskCodegen::visit(AtomicOpStmt *stmt) {
       addr_ptr = dest_is_ptr ? dest_val : at_buffer(stmt->dest, ir_->get_quadrants_uint_type(dt));
     }
   } else if (dt->is_primitive(PrimitiveTypeID::f16)) {
-    // f16 needs the same uint-typed pointer as f32/f64 for the CAS path.
-    // Without this, at_buffer returns pointer-to-f16 but the CAS loop uses
-    // OpAtomicLoad(u16, ...) causing a SPIR-V type mismatch.
+    // f16 needs the same uint-typed pointer as f32/f64 for the CAS path. Without this, at_buffer returns pointer-to-f16
+    // but the CAS loop uses OpAtomicLoad(u16, ...) causing a SPIR-V type mismatch.
     if (caps_->get(DeviceCapability::spirv_has_atomic_float16_add) && stmt->op_type == AtomicOpType::add) {
       addr_ptr = dest_is_ptr ? dest_val : at_buffer(stmt->dest, dt);
     } else {
@@ -1719,8 +1702,8 @@ void TaskCodegen::visit(AtomicOpStmt *stmt) {
   auto ret_type = ir_->get_primitive_type(dt);
 
   if (is_real(dt)) {
-    // Only initialized for add (the only op with native float atomic support).
-    // Safe: use_native_atomics is only true when op_type == add.
+    // Only initialized for add (the only op with native float atomic support). Safe: use_native_atomics is only true
+    // when op_type == add.
     spv::Op atomic_fp_op = spv::OpNop;
     if (stmt->op_type == AtomicOpType::add) {
       atomic_fp_op = spv::OpAtomicFAddEXT;
@@ -1741,24 +1724,23 @@ void TaskCodegen::visit(AtomicOpStmt *stmt) {
         use_native_atomics = true;
       }
     }
-    // The checks above use buffer capabilities. For shared pointers, override
-    // with shared capabilities (buffer and shared support are independent).
+    // The checks above use buffer capabilities. For shared pointers, override with shared capabilities (buffer and
+    // shared support are independent).
     if (dest_is_ptr && stmt->op_type == AtomicOpType::add) {
       use_native_atomics = has_native_float_atomic_add(*caps_, dt, true);
     }
-    // Uint-retyped shared arrays have a uint pointer - native float atomics
-    // would produce invalid SPIR-V on them.
+    // Uint-retyped shared arrays have a uint pointer - native float atomics would produce invalid SPIR-V on them.
     if (uint_backed_shared_float_ptr_stmts_.count(stmt->dest)) {
       use_native_atomics = false;
     }
 
     if (stmt->op_type == AtomicOpType::xchg && !dest_is_ptr && !dt->is_primitive(PrimitiveTypeID::f16)) {
-      // Float xchg: route through OpAtomicExchange on the uint-backed buffer pointer (already established by
-      // the addr_ptr block above when no native float-atomic-add cap is in play). OpAtomicExchange supports
-      // float operands per the SPIR-V spec, but going through uint avoids any spirv_has_atomic_float_* cap
-      // dependency and works on every backend (including MoltenVK / spirv-cross-msl on Apple Silicon).
-      // Shared (workgroup) float xchg and f16 xchg are not yet covered -- they would need uint-backing
-      // analogous to the add CAS path; out of scope for the initial xchg landing.
+      // Float xchg: route through OpAtomicExchange on the uint-backed buffer pointer (already established by the
+      // addr_ptr block above when no native float-atomic-add cap is in play). OpAtomicExchange supports float operands
+      // per the SPIR-V spec, but going through uint avoids any spirv_has_atomic_float_* cap dependency and works on
+      // every backend (including MoltenVK / spirv-cross-msl on Apple Silicon). Shared (workgroup) float xchg and f16
+      // xchg are not yet covered -- they would need uint-backing analogous to the add CAS path; out of scope for the
+      // initial xchg landing.
       auto uint_dt = ir_->get_quadrants_uint_type(dt);
       auto uint_ret_type = ir_->get_primitive_type(uint_dt);
       auto uint_data = ir_->make_value(spv::OpBitcast, uint_ret_type, data);
@@ -1771,17 +1753,16 @@ void TaskCodegen::visit(AtomicOpStmt *stmt) {
                             /*scope=*/ir_->const_i32_one_,
                             /*semantics=*/ir_->const_i32_zero_, data);
     } else if (dest_is_ptr) {
-      // Shared float arrays use uint-backed CAS (width-aware for f16->u32).
-      // Integer shared atomics don't need this - they use native OpAtomicIAdd
-      // etc. directly on the shared pointer.
+      // Shared float arrays use uint-backed CAS (width-aware for f16->u32). Integer shared atomics don't need this -
+      // they use native OpAtomicIAdd etc. directly on the shared pointer.
       QD_ASSERT_INFO(stmt->op_type != AtomicOpType::xchg,
                      "atomic_exchange on shared (workgroup) float arrays is not yet implemented for SPIR-V; would "
                      "need uint-backing analogous to the shared float-add CAS path");
       val = shared_float_atomic(*ir_, *ops_, stmt->op_type, addr_ptr, data, dt);
     } else {
-      // Global f16 xchg falls through here because the uint-bitcast xchg branch above explicitly excludes f16
-      // (it would need a width-mismatched bitcast, same as the f16 atomic-add CAS path). float_atomic itself has
-      // no xchg case and would otherwise abort with a generic QD_NOT_IMPLEMENTED -- promote to a clearer message.
+      // Global f16 xchg falls through here because the uint-bitcast xchg branch above explicitly excludes f16 (it would
+      // need a width-mismatched bitcast, same as the f16 atomic-add CAS path). float_atomic itself has no xchg case and
+      // would otherwise abort with a generic QD_NOT_IMPLEMENTED -- promote to a clearer message.
       QD_ASSERT_INFO(stmt->op_type != AtomicOpType::xchg,
                      "atomic_exchange on f16 (global memory) is not yet implemented for SPIR-V; would need a "
                      "width-mismatched uint-backed bitcast analogous to the f16 atomic-add CAS path");
@@ -1789,11 +1770,11 @@ void TaskCodegen::visit(AtomicOpStmt *stmt) {
     }
   } else if (is_integral(dt)) {
     if (stmt->op_type == AtomicOpType::cas) {
-      // OpAtomicCompareExchange takes (scope, sem_eq, sem_neq, value, comparator) and returns the value
-      // originally at `addr_ptr`. We surface that prior value to the user; success is recovered with
-      // `(returned == expected)`. Matches CUDA atomicCAS semantics. Uses Relaxed semantics like every other
-      // atomic op in this file - if surrounding-memory ordering is needed, the user pairs the CAS with
-      // qd.simt.block.mem_fence() / qd.simt.grid.mem_fence() the same way they would for atomic_add.
+      // OpAtomicCompareExchange takes (scope, sem_eq, sem_neq, value, comparator) and returns the value originally at
+      // `addr_ptr`. We surface that prior value to the user; success is recovered with `(returned == expected)`.
+      // Matches CUDA atomicCAS semantics. Uses Relaxed semantics like every other atomic op in this file - if
+      // surrounding-memory ordering is needed, the user pairs the CAS with qd.simt.block.mem_fence() /
+      // qd.simt.grid.mem_fence() the same way they would for atomic_add.
       QD_ASSERT(stmt->expected != nullptr);
       spirv::Value expected_val = ir_->query_value(stmt->expected->raw_name());
       val = ir_->make_value(spv::OpAtomicCompareExchange, ret_type, addr_ptr,
@@ -1812,8 +1793,8 @@ void TaskCodegen::visit(AtomicOpStmt *stmt) {
       op = spv::OpAtomicISub;
       use_native_atomics = true;
     } else if (stmt->op_type == AtomicOpType::mul) {
-      // dest_is_ptr guard needed here too - at_buffer would crash on shared
-      // integer arrays (same reason as the float branches above).
+      // dest_is_ptr guard needed here too - at_buffer would crash on shared integer arrays (same reason as the float
+      // branches above).
       addr_ptr = dest_is_ptr ? dest_val : at_buffer(stmt->dest, ir_->get_quadrants_uint_type(dt));
       val = ops_->integer_atomic(stmt->op_type, addr_ptr, data, dt);
       use_native_atomics = false;
@@ -1849,11 +1830,11 @@ void TaskCodegen::visit(AtomicOpStmt *stmt) {
       // Pick the SPIR-V `Scope` and `MemorySemantics` memory-class flag based on the storage class of the atomic's
       // target pointer. Workgroup (shared) memory atomics need `Workgroup` scope and `WorkgroupMemory` semantics;
       // device-buffer atomics need `Device` + `UniformMemory`. Without this distinction MoltenVK / SPIRV-Cross
-      // translates a workgroup-storage `OpAtomicOr` with `Device` scope to MSL
-      // `atomic_fetch_or_explicit(..., memory_scope_device)` on a `threadgroup atomic_int`, which is mismatched and
-      // silently does not update the threadgroup-shared slot. This surfaced as
-      // `block.sync_{any,all,count}_nonzero` returning the initialiser value on Metal even though the same emulation
-      // works on Vulkan (whose drivers happen to tolerate the over-strong scope).
+      // translates a workgroup-storage `OpAtomicOr` with `Device` scope to MSL `atomic_fetch_or_explicit(...,
+      // memory_scope_device)` on a `threadgroup atomic_int`, which is mismatched and silently does not update the
+      // threadgroup-shared slot. This surfaced as `block.sync_{any,all,count}_nonzero` returning the initialiser value
+      // on Metal even though the same emulation works on Vulkan (whose drivers happen to tolerate the over-strong
+      // scope).
       const bool is_workgroup = addr_ptr.stype.storage_class == spv::StorageClassWorkgroup;
       const auto scope_const =
           ir_->int_immediate_number(ir_->i32_type(), is_workgroup ? spv::ScopeWorkgroup : spv::ScopeDevice);
@@ -2043,8 +2024,8 @@ void TaskCodegen::emit_headers() {
   std::array<int, 3> group_size = {task_attribs_.advisory_num_threads_per_group, 1, 1};
   ops_->set_work_group_size(group_size);
   std::vector<spirv::Value> buffers = shared_array_binds_;
-  // One buffer can be bound to different bind points, but every variable must occur only once in the
-  // OpEntryPoint interface.
+  // One buffer can be bound to different bind points, but every variable must occur only once in the OpEntryPoint
+  // interface.
   std::unordered_set<spirv::Value, spirv::ValueHasher> entry_point_values;
   for (const auto &bb : task_attribs_.buffer_binds) {
     for (auto &it : buffer_value_map_) {
@@ -2069,11 +2050,10 @@ void TaskCodegen::generate_serial_kernel(OffloadedStmt *stmt) {
   // task would carry the field's `-1` default and every checkpoint body would run unconditionally on those backends.
   task_attribs_.checkpoint_id = stmt->checkpoint_id;
 
-  // The computation for a single work is wrapped inside a function, so that
-  // we can do grid-strided loop.
+  // The computation for a single work is wrapped inside a function, so that we can do grid-strided loop.
   ir_->start_function(kernel_function_);
-  // Initialise the adstack overflow-signal accumulator before any user code so the zero-init dominates
-  // every push site and the task-end read. See `ensure_any_overflow_signal_var` doc for details.
+  // Initialise the adstack overflow-signal accumulator before any user code so the zero-init dominates every push site
+  // and the task-end read. See `ensure_any_overflow_signal_var` doc for details.
   ensure_any_overflow_signal_var();
   preload_ad_stack_metadata_strides();
   spirv::Value cond = ops_->eq(ops_->get_global_invocation_id(0),
@@ -2101,8 +2081,7 @@ void TaskCodegen::generate_serial_kernel(OffloadedStmt *stmt) {
 void TaskCodegen::gen_array_range(Stmt *stmt) {
   /* Fix issue 7493
    *
-   * Prevent repeated range generation for the same array
-   * when loop range has multiple dimensions.
+   * Prevent repeated range generation for the same array when loop range has multiple dimensions.
    */
   if (ir_->check_value_existence(stmt->raw_name())) {
     return;
@@ -2176,11 +2155,11 @@ void TaskCodegen::generate_range_for_kernel(OffloadedStmt *stmt) {
     total_elems = ops_->sub(end_expr_value, begin_expr_value);
     task_attribs_.advisory_total_num_threads = kMaxNumThreadsGridStrideLoop;
 
-    // Try to extract `end_stmt` as a product of ExternalTensorShapeAlongAxisStmt so the runtime can compute the
-    // actual iteration bound from the launch-time ndarray shapes and avoid dispatching `kMaxNumThreadsGridStrideLoop`
-    // threads. Handles `end_stmt` itself being one shape-lookup, a BinaryOpStmt(Mul, ...) tree of shape-lookups, or
-    // the same with ConstStmt(value=1) identity factors (Unit factors are common when `ndrange` has a batch dimension
-    // of 1). Anything else -> leave the list empty and the advisory fallback keeps current behavior.
+    // Try to extract `end_stmt` as a product of ExternalTensorShapeAlongAxisStmt so the runtime can compute the actual
+    // iteration bound from the launch-time ndarray shapes and avoid dispatching `kMaxNumThreadsGridStrideLoop` threads.
+    // Handles `end_stmt` itself being one shape-lookup, a BinaryOpStmt(Mul, ...) tree of shape-lookups, or the same
+    // with ConstStmt(value=1) identity factors (Unit factors are common when `ndrange` has a batch dimension of 1).
+    // Anything else -> leave the list empty and the advisory fallback keeps current behavior.
     if (stmt->end_stmt) {
       std::vector<TaskAttributes::RangeForAttributes::ArgShapeRef> refs;
       std::function<bool(Stmt *)> walk = [&](Stmt *s) -> bool {
@@ -2201,16 +2180,15 @@ void TaskCodegen::generate_range_for_kernel(OffloadedStmt *stmt) {
           if (binop->op_type == BinaryOpType::mul) {
             return walk(binop->lhs) && walk(binop->rhs);
           }
-          // `qd.ndrange` wraps each axis in `max(X, 1)` to guarantee a positive iteration count even when
-          // the shape is zero. For capping purposes `max(X, 1)` is safe to approximate as just X: when X >= 1
-          // the max is X (exact), and when X == 0 the max is 1 (we overcap by one thread, which still
-          // dispatches a single-iteration kernel rather than 131072 idle threads). So if one operand is a
-          // ConstStmt(value=1), walk the other and accept.
+          // `qd.ndrange` wraps each axis in `max(X, 1)` to guarantee a positive iteration count even when the shape is
+          // zero. For capping purposes `max(X, 1)` is safe to approximate as just X: when X >= 1 the max is X (exact),
+          // and when X == 0 the max is 1 (we overcap by one thread, which still dispatches a single-iteration kernel
+          // rather than 131072 idle threads). So if one operand is a ConstStmt(value=1), walk the other and accept.
           if (binop->op_type == BinaryOpType::max) {
-            // `qd.ndrange` lowers each axis to `max(0, shape)` (and sometimes `max(1, shape)` on other code
-            // paths) to guarantee a non-negative iteration count - ndarray shapes are always >= 0, so
-            // max(0|1, X) == X on any input that actually reaches codegen. Treat either identity as
-            // pass-through so we can keep capping through the guard.
+            // `qd.ndrange` lowers each axis to `max(0, shape)` (and sometimes `max(1, shape)` on other code paths) to
+            // guarantee a non-negative iteration count - ndarray shapes are always >= 0, so max(0|1, X) == X on any
+            // input that actually reaches codegen. Treat either identity as pass-through so we can keep capping through
+            // the guard.
             auto *lhs_const = binop->lhs->cast<ConstStmt>();
             auto *rhs_const = binop->rhs->cast<ConstStmt>();
             auto is_max_identity = [](ConstStmt *c) {
@@ -2242,8 +2220,7 @@ void TaskCodegen::generate_range_for_kernel(OffloadedStmt *stmt) {
   spirv::Value end_ = ops_->add(total_elems, begin_expr_value);
   ir_->debug_name(spv::OpName, end_, "end_");
   const std::string total_invocs_name = "total_invocs";
-  // For now, |total_invocs_name| is equal to |total_elems|. Once we support
-  // dynamic range, they will be different.
+  // For now, |total_invocs_name| is equal to |total_elems|. Once we support dynamic range, they will be different.
   // https://www.khronos.org/opengl/wiki/Compute_Shader#Inputs
 
   // HLSL & WGSL cross compilers do not support this builtin
@@ -2312,8 +2289,7 @@ void TaskCodegen::generate_struct_for_kernel(OffloadedStmt *stmt) {
   task_attribs_.advisory_total_num_threads = 65536;
   task_attribs_.advisory_num_threads_per_group = 128;
 
-  // The computation for a single work is wrapped inside a function, so that
-  // we can do grid-strided loop.
+  // The computation for a single work is wrapped inside a function, so that we can do grid-strided loop.
   ir_->start_function(kernel_function_);
   ensure_any_overflow_signal_var();
   preload_ad_stack_metadata_strides();
@@ -2367,6 +2343,7 @@ void TaskCodegen::generate_struct_for_kernel(OffloadedStmt *stmt) {
   task_attribs_.buffer_binds = get_buffer_binds();
 }
 
+<<<<<<< HEAD
 // Return a cached SPIR-V struct type containing a runtime-sized array of elem_type, with the requested memory
 // decorations (such as Coherent) on its array member. Cache by element type; this declares a type, not GPU storage.
 spirv::SType TaskCodegen::get_decorated_buffer_type(spirv::SType elem_type) {
@@ -2397,6 +2374,10 @@ spirv::SType TaskCodegen::get_decorated_buffer_type(spirv::SType elem_type) {
 // Return the address in device memory for a global/storage-buffer access.
 // Only works for device-buffer-backed pointers (via ptr_to_buffers_), not
 // workgroup arrays - those already have a pointer from OpAccessChain.
+=======
+// Return the address in device memory for a global/storage-buffer access. Only works for device-buffer-backed pointers
+// (via ptr_to_buffers_), not workgroup arrays - those already have a pointer from OpAccessChain.
+>>>>>>> origin/hp/misc_dataclass_runtime_types3/spirv-comment-wrap
 spirv::Value TaskCodegen::at_buffer(const Stmt *ptr, DataType dt) {
   spirv::Value ptr_val = ir_->query_value(ptr->raw_name());
 
@@ -2418,11 +2399,18 @@ spirv::Value TaskCodegen::at_buffer(const Stmt *ptr, DataType dt) {
       return elem_ptr;
     }
 
+<<<<<<< HEAD
     // Prefer base-pointer + OpPtrAccessChain when we have decomposed
     // components.  This makes SPIRV-Cross emit  base[index]  instead of
     // per-element  reinterpret_cast<device T*>(ulong_expr)  which
     // triggers a Metal shader compiler miscompilation bug when the stored
     // value is loop-invariant.
+=======
+    // Prefer base-pointer + OpPtrAccessChain when we have decomposed components.  This makes SPIRV-Cross emit
+    // base[index]  instead of per-element  reinterpret_cast<device T*>(ulong_expr)  which triggers a Metal shader
+    // compiler miscompilation bug when the stored value is loop-invariant.
+    auto comp_it = physical_ptr_components_.find(ptr);
+>>>>>>> origin/hp/misc_dataclass_runtime_types3/spirv-comment-wrap
     if (comp_it != physical_ptr_components_.end()) {
       auto &comp = comp_it->second;
       spirv::Value base_ptr = ir_->make_value(spv::OpConvertUToPtr, ptr_elem_type, comp.base_ptr);
@@ -2431,10 +2419,8 @@ spirv::Value TaskCodegen::at_buffer(const Stmt *ptr, DataType dt) {
       return elem_ptr;
     }
 
-    // Fallback: wrap in a single-member struct so that OpAccessChain
-    // produces an lvalue.  SPIRV-Cross emits &expr for atomic operations;
-    // without this wrapper the bare OpConvertUToPtr rvalue produces
-    // invalid MSL on Metal.
+    // Fallback: wrap in a single-member struct so that OpAccessChain produces an lvalue.  SPIRV-Cross emits &expr for
+    // atomic operations; without this wrapper the bare OpConvertUToPtr rvalue produces invalid MSL on Metal.
     std::vector<std::tuple<spirv::SType, std::string, size_t>> members = {{elem_type, "_m0", 0}};
     auto wrapper_struct = ir_->create_struct_type(members);
     auto ptr_struct_type = ir_->get_pointer_type(wrapper_struct, spv::StorageClassPhysicalStorageBuffer);
@@ -2456,20 +2442,17 @@ spirv::Value TaskCodegen::at_buffer(const Stmt *ptr, DataType dt) {
   return ret;
 }
 
-// For primitive float types, access the storage buffer through the native type view instead of
-// the uint-punned view. SPIR-V / Vulkan treats each (descriptor_set, binding) as a distinct
-// variable; `at_buffer` creates a new binding per (buffer, element_type) pair, so the u32 view
-// of a buffer and its f32 view are different variables pointing to the same memory. Without an
-// `Aliased` decoration the driver / SPIRV-Tools is free to assume they do not alias, meaning a
-// plain `OpLoad` through the u32 view is not ordered against a preceding `OpAtomicFAddEXT` on
-// the f32 view at the same address. The reverse-mode pattern `m.grad[i][j,k] += loss.grad;
-// tmp = m.grad[i][j,k]; m.grad[i][j,k] = 0; n.grad += tmp * factor` hits this: the load reads
-// the stale zero initial value, `tmp = 0`, and the adjoint never propagates (`test_ad_dynamic_index.py::
-// test_matrix_non_constant_index[arch=vulkan]` asserts `0.0 == 1.0`). Using the native f32 view
-// for plain load/store keeps them on the same binding as the atomic and removes the aliasing
-// question entirely. Integer types (i32/u32/i16/u16/i8/u8) already route through their own uint
-// view which matches the atomic path, so those stay as-is. `u1` stays on u8 because u1 has no
-// native SPIR-V storage representation.
+// For primitive float types, access the storage buffer through the native type view instead of the uint-punned view.
+// SPIR-V / Vulkan treats each (descriptor_set, binding) as a distinct variable; `at_buffer` creates a new binding per
+// (buffer, element_type) pair, so the u32 view of a buffer and its f32 view are different variables pointing to the
+// same memory. Without an `Aliased` decoration the driver / SPIRV-Tools is free to assume they do not alias, meaning a
+// plain `OpLoad` through the u32 view is not ordered against a preceding `OpAtomicFAddEXT` on the f32 view at the same
+// address. The reverse-mode pattern `m.grad[i][j,k] += loss.grad; tmp = m.grad[i][j,k]; m.grad[i][j,k] = 0; n.grad +=
+// tmp * factor` hits this: the load reads the stale zero initial value, `tmp = 0`, and the adjoint never propagates
+// (`test_ad_dynamic_index.py:: test_matrix_non_constant_index[arch=vulkan]` asserts `0.0 == 1.0`). Using the native f32
+// view for plain load/store keeps them on the same binding as the atomic and removes the aliasing question entirely.
+// Integer types (i32/u32/i16/u16/i8/u8) already route through their own uint view which matches the atomic path, so
+// those stay as-is. `u1` stays on u8 because u1 has no native SPIR-V storage representation.
 static DataType pick_buffer_access_type(DataType dt, const spirv::Value &ptr_val, spirv::IRBuilder &ir) {
   if (dt->is_primitive(PrimitiveTypeID::u1)) {
     return PrimitiveType::u8;
@@ -2566,27 +2549,23 @@ spirv::Value TaskCodegen::get_buffer_value(BufferInfo buffer, DataType dt) {
   }
   buffer_value_map_[key] = buffer_value;
 
-  // Type-punned views of the same underlying `VkBuffer` need an explicit `Aliased` decoration. Every
-  // `(BufferInfo, element_type)` pair here gets its own `OpVariable` with a fresh `DescriptorSet` /
-  // `Binding`, so a field read through the `u32` view and a preceding `OpAtomicFAddEXT` through the
-  // `f32` view are separate SPIR-V variables pointing to the same memory. Without `Aliased` the
-  // driver is spec-free to assume they don't alias, and the plain load is not ordered against the
-  // atomic write -- the load reads the stale zero initial value and the reverse-mode adjoint silently
-  // drops to zero (`test_ad_dynamic_index.py::test_matrix_non_constant_index[arch=vulkan]` reproduces
+  // Type-punned views of the same underlying `VkBuffer` need an explicit `Aliased` decoration. Every `(BufferInfo,
+  // element_type)` pair here gets its own `OpVariable` with a fresh `DescriptorSet` / `Binding`, so a field read
+  // through the `u32` view and a preceding `OpAtomicFAddEXT` through the `f32` view are separate SPIR-V variables
+  // pointing to the same memory. Without `Aliased` the driver is spec-free to assume they don't alias, and the plain
+  // load is not ordered against the atomic write -- the load reads the stale zero initial value and the reverse-mode
+  // adjoint silently drops to zero (`test_ad_dynamic_index.py::test_matrix_non_constant_index[arch=vulkan]` reproduces
   // this on every device that exposes `shaderBufferFloat32AtomicAdd`).
   //
-  // The aliasing hazard applies across every pairing of views on the same buffer, not just
-  // (native-float atomic, plain load): the CAS-emulation atomic path on devices without
-  // `shaderBufferFloat32AtomicAdd` routes float atomics through the `u32` view while other sites may
-  // emit atomics min / max / mul directly against the `u32` view -- each such pairing against a
-  // plain-load-through-any-view needs the same decoration. Decorating here rather than at first
-  // `at_buffer` call keeps the fix independent of which call site happens to introduce the second
-  // view.
+  // The aliasing hazard applies across every pairing of views on the same buffer, not just (native-float atomic, plain
+  // load): the CAS-emulation atomic path on devices without `shaderBufferFloat32AtomicAdd` routes float atomics through
+  // the `u32` view while other sites may emit atomics min / max / mul directly against the `u32` view -- each such
+  // pairing against a plain-load-through-any-view needs the same decoration. Decorating here rather than at first
+  // `at_buffer` call keeps the fix independent of which call site happens to introduce the second view.
   //
-  // Decorate lazily: a single-view buffer stays un-decorated (no perf cost from disabled
-  // cross-variable scheduling optimizations), and only when a buffer gets its second distinct view do
-  // we retroactively decorate every view -- existing ones through the id-set guard below, and the new
-  // one unconditionally in the same sweep.
+  // Decorate lazily: a single-view buffer stays un-decorated (no perf cost from disabled cross-variable scheduling
+  // optimizations), and only when a buffer gets its second distinct view do we retroactively decorate every view --
+  // existing ones through the id-set guard below, and the new one unconditionally in the same sweep.
   auto &views = buffer_views_by_buffer_[buffer];
   views.push_back(buffer_value);
   if (views.size() >= 2) {
@@ -2665,8 +2644,7 @@ void TaskCodegen::compile_args_struct() {
   auto ir2spirv_map = ir_translate_to_spirv(reduced_blk.get(), layout_ctx, ir_.get());
   args_struct_type_.id = ir2spirv_map[struct_type];
 
-  // Must use the same type in ArgLoadStmt as in the args struct,
-  // otherwise the validation will fail.
+  // Must use the same type in ArgLoadStmt as in the args struct, otherwise the validation will fail.
   for (auto &element : element_types) {
     spirv::SType spirv_type;
     spirv_type.id = ir2spirv_map.at(element.second);
@@ -2727,22 +2705,22 @@ std::vector<BufferBind> TaskCodegen::get_buffer_binds() {
 
 // --- AdStack (autodiff local-variable history stack) for SPIR-V ---
 // Primal and adjoint history lives in two per-dispatch StorageBuffers: one of Array<f32> bound as
-// BufferType::AdStackHeapFloat (for f32-valued adstacks) and one of Array<i32> bound as BufferType::AdStackHeapInt
-// (for i32 and u1 adstacks; u1 is stored as i32 because OpTypeBool has no defined storage layout and
-// `get_array_type` already applies the same bool->int remap on the Function-scope path). Each SPIR-V invocation
-// owns a contiguous slice sized at `ad_stack_heap_per_thread_stride_*` elements of the respective type; within
-// that slice, each adstack holds `max_size` primals followed by `max_size` adjoints. The runtime reads
-// `task_attribs.ad_stack_heap_per_thread_stride_(float|int)` and multiplies by the dispatched invocation count
-// to size each buffer at launch. `count_var` stays in Function-scope because it is just one u32 per adstack and
-// is hot on every push/pop, so keeping it on-chip avoids a device-memory round-trip per push.
+// BufferType::AdStackHeapFloat (for f32-valued adstacks) and one of Array<i32> bound as BufferType::AdStackHeapInt (for
+// i32 and u1 adstacks; u1 is stored as i32 because OpTypeBool has no defined storage layout and `get_array_type`
+// already applies the same bool->int remap on the Function-scope path). Each SPIR-V invocation owns a contiguous slice
+// sized at `ad_stack_heap_per_thread_stride_*` elements of the respective type; within that slice, each adstack holds
+// `max_size` primals followed by `max_size` adjoints. The runtime reads
+// `task_attribs.ad_stack_heap_per_thread_stride_(float|int)` and multiplies by the dispatched invocation count to size
+// each buffer at launch. `count_var` stays in Function-scope because it is just one u32 per adstack and is hot on every
+// push/pop, so keeping it on-chip avoids a device-memory round-trip per push.
 //
-// Heap storage is required on Metal/MoltenVK because the per-thread shader private-memory budget (a few dozen
-// KB per invocation) is too small for deeply nested reverse-mode kernels. A kernel that declares on the order
-// of 100+ u1/i32 adstack slots at default capacity 256 easily exceeds that budget (e.g. ~130 KB per thread),
-// so all such adstacks must live in device memory, not on-chip.
+// Heap storage is required on Metal/MoltenVK because the per-thread shader private-memory budget (a few dozen KB per
+// invocation) is too small for deeply nested reverse-mode kernels. A kernel that declares on the order of 100+ u1/i32
+// adstack slots at default capacity 256 easily exceeds that budget (e.g. ~130 KB per thread), so all such adstacks must
+// live in device memory, not on-chip.
 //
-// Other primitive types (f64, i64, ...) are rejected outright by `visit(AdStackAllocaStmt)`. Add dedicated
-// f64/i64 heap buffers if support for those element types becomes necessary.
+// Other primitive types (f64, i64, ...) are rejected outright by `visit(AdStackAllocaStmt)`. Add dedicated f64/i64 heap
+// buffers if support for those element types becomes necessary.
 
 spirv::Value TaskCodegen::get_ad_stack_heap_buffer_float() {
   if (ad_stack_heap_buffer_float_.id == 0) {
@@ -2776,16 +2754,16 @@ spirv::Value TaskCodegen::get_ad_stack_metadata_stride_int() {
   return ad_stack_metadata_stride_int_;
 }
 
-// Seed the two memoized stride loads at the task entry block so the cached SSA ids dominate every adstack heap
-// access in the body. The getters above memoize the OpLoad emitted at their first call site; without this preload
-// the first f32 (or i32) heap access of the task can sit inside a conditional block - e.g. one arm of an `if`
-// whose sibling arm also hits the heap - and every access in a sibling block would then reuse an SSA id that does
-// not dominate it. `spirv-val` rejects such a module (SPIR-V section 2.16), and SPIRV-Cross silently emits the
-// reused id as a plain uninitialized MSL variable: the per-thread heap base `row_id * stride` collapses to
-// whatever the garbage register holds (typically 0), racing every thread of the dispatch onto the same heap row
-// and corrupting reverse-mode gradients on Metal. Gated on the pre-pass adstack count so tasks without adstacks
-// do not bind the AdStackMetadata buffer at all; tasks with adstacks always read it anyway, so the preload adds
-// no binding and at most one dead u32 load when only one of the two heaps is used.
+// Seed the two memoized stride loads at the task entry block so the cached SSA ids dominate every adstack heap access
+// in the body. The getters above memoize the OpLoad emitted at their first call site; without this preload the first
+// f32 (or i32) heap access of the task can sit inside a conditional block - e.g. one arm of an `if` whose sibling arm
+// also hits the heap - and every access in a sibling block would then reuse an SSA id that does not dominate it.
+// `spirv-val` rejects such a module (SPIR-V section 2.16), and SPIRV-Cross silently emits the reused id as a plain
+// uninitialized MSL variable: the per-thread heap base `row_id * stride` collapses to whatever the garbage register
+// holds (typically 0), racing every thread of the dispatch onto the same heap row and corrupting reverse-mode gradients
+// on Metal. Gated on the pre-pass adstack count so tasks without adstacks do not bind the AdStackMetadata buffer at
+// all; tasks with adstacks always read it anyway, so the preload adds no binding and at most one dead u32 load when
+// only one of the two heaps is used.
 void TaskCodegen::preload_ad_stack_metadata_strides() {
   if (num_ad_stacks_ == 0) {
     return;
@@ -2871,19 +2849,18 @@ spirv::Value TaskCodegen::ad_stack_heap_int_ptr(spirv::Value slot_offset, spirv:
   return ir_->struct_array_access(ir_->i32_type(), get_ad_stack_heap_buffer_int(), heap_index);
 }
 
-// Lazily load the per-alloca `(offset, max_size)` pair for `info` from the AdStackMetadata buffer and cache the
-// SSA ids on `info`. The metadata buffer layout is `[stride_float, stride_int, offset_0, max_size_0, offset_1,
-// max_size_1, ...]` so slot i lives at buffer indices `2 + 2*i` and `2 + 2*i + 1`. The AllocaStmt visitor calls
-// this eagerly at the alloca site so the OpLoads dominate every sibling push / load-top / load-top-adj body; the
-// two shared stride words are seeded even earlier, at the task entry block, by `preload_ad_stack_metadata_strides`.
-// The adjoint offset for f32 adstacks is a derived `OpIAdd` rather than an extra buffer load - mirrors the host
-// launcher's `offset + max_size` prefix-sum layout for the primal/adjoint pair.
-// Allocate the per-task overflow-signal accumulator at the function entry block and zero-initialize it.
-// Holds the maximum `stack_id + 1` value seen across all overflowing push sites in this thread; 0 means no
-// overflow. Read + conditionally atomic-max'd to the host-visible AdStackOverflow buffer at task-end.
-// Called eagerly from each `generate_*_kernel` at task start so the init-store dominates every push site
-// and every task-end read; lazy alloc + init at the first push site would put the store inside whatever
-// conditional block the first push happened to live in, leaving the var undefined on paths that bypass it.
+// Lazily load the per-alloca `(offset, max_size)` pair for `info` from the AdStackMetadata buffer and cache the SSA ids
+// on `info`. The metadata buffer layout is `[stride_float, stride_int, offset_0, max_size_0, offset_1, max_size_1,
+// ...]` so slot i lives at buffer indices `2 + 2*i` and `2 + 2*i + 1`. The AllocaStmt visitor calls this eagerly at the
+// alloca site so the OpLoads dominate every sibling push / load-top / load-top-adj body; the two shared stride words
+// are seeded even earlier, at the task entry block, by `preload_ad_stack_metadata_strides`. The adjoint offset for f32
+// adstacks is a derived `OpIAdd` rather than an extra buffer load - mirrors the host launcher's `offset + max_size`
+// prefix-sum layout for the primal/adjoint pair. Allocate the per-task overflow-signal accumulator at the function
+// entry block and zero-initialize it. Holds the maximum `stack_id + 1` value seen across all overflowing push sites in
+// this thread; 0 means no overflow. Read + conditionally atomic-max'd to the host-visible AdStackOverflow buffer at
+// task-end. Called eagerly from each `generate_*_kernel` at task start so the init-store dominates every push site and
+// every task-end read; lazy alloc + init at the first push site would put the store inside whatever conditional block
+// the first push happened to live in, leaving the var undefined on paths that bypass it.
 spirv::Value TaskCodegen::ensure_any_overflow_signal_var() {
   if (any_overflow_signal_var_.id != 0) {
     return any_overflow_signal_var_;
@@ -2893,17 +2870,15 @@ spirv::Value TaskCodegen::ensure_any_overflow_signal_var() {
   return any_overflow_signal_var_;
 }
 
-// Emit the task-end overflow check at the current insertion point, just before the kernel's `OpReturn`.
-// Reads `any_overflow_signal_var_`; if non-zero, atomic-max'es it into slot 0 of the host-visible
-// AdStackOverflow buffer. The buffer is host-readable (Apple Silicon shared memory; Vulkan
-// HOST_VISIBLE | HOST_COHERENT), so the host polls slot 0 directly without any DtoH or sync drain. No-op
-// when the task has no adstack push sites (the var is unallocated).
+// Emit the task-end overflow check at the current insertion point, just before the kernel's `OpReturn`. Reads
+// `any_overflow_signal_var_`; if non-zero, atomic-max'es it into slot 0 of the host-visible AdStackOverflow buffer. The
+// buffer is host-readable (Apple Silicon shared memory; Vulkan HOST_VISIBLE | HOST_COHERENT), so the host polls slot 0
+// directly without any DtoH or sync drain. No-op when the task has no adstack push sites (the var is unallocated).
 void TaskCodegen::emit_adstack_task_end_overflow_check() {
-  // Skip the entire emit (including the AdStackOverflow / AdStackTaskRegistryId buffer accesses) when
-  // the task body never visited an `AdStackPushStmt`. Forward-only tasks would otherwise force the
-  // launcher's bind path to wire AdStackTaskRegistryId for kernels where
-  // `publish_adstack_metadata_spirv` never allocated the buffer (no task in the kernel has adstacks),
-  // crashing Metal's `rw_buffer` device-equality assertion on the kDeviceNullAllocation fallback.
+  // Skip the entire emit (including the AdStackOverflow / AdStackTaskRegistryId buffer accesses) when the task body
+  // never visited an `AdStackPushStmt`. Forward-only tasks would otherwise force the launcher's bind path to wire
+  // AdStackTaskRegistryId for kernels where `publish_adstack_metadata_spirv` never allocated the buffer (no task in the
+  // kernel has adstacks), crashing Metal's `rw_buffer` device-equality assertion on the kDeviceNullAllocation fallback.
   if (!task_has_adstack_push_ || any_overflow_signal_var_.id == 0) {
     return;
   }
@@ -2922,13 +2897,12 @@ void TaskCodegen::emit_adstack_task_end_overflow_check() {
     ir_->make_value(spv::OpAtomicUMax, ir_->u32_type(), overflow_signal_ptr,
                     /*scope=*/ir_->const_i32_one_,
                     /*semantics=*/ir_->const_i32_zero_, cur);
-    // Record the offending task's `Program::adstack_sizing_info_registry_` id into slot 1 via
-    // `cmpxchg(0, registry_id)`. The launcher pre-writes the registry id into
-    // `AdStackTaskRegistryId[task_id_in_kernel]` per task; the codegen reads that slot at the
-    // task-end emit and atomically swaps it into AdStackOverflow[1] when the latter is still 0
-    // (i.e. this is the FIRST overflowing thread across all tasks in the dispatch). The host
-    // raise site reads slot 1 and routes through `Program::diagnose_adstack_overflow_message` to
-    // produce a kernel-name + offload-task-index identity block.
+    // Record the offending task's `Program::adstack_sizing_info_registry_` id into slot 1 via `cmpxchg(0,
+    // registry_id)`. The launcher pre-writes the registry id into `AdStackTaskRegistryId[task_id_in_kernel]` per task;
+    // the codegen reads that slot at the task-end emit and atomically swaps it into AdStackOverflow[1] when the latter
+    // is still 0 (i.e. this is the FIRST overflowing thread across all tasks in the dispatch). The host raise site
+    // reads slot 1 and routes through `Program::diagnose_adstack_overflow_message` to produce a kernel-name +
+    // offload-task-index identity block.
     spirv::Value task_registry_buffer = get_buffer_value(BufferType::AdStackTaskRegistryId, PrimitiveType::u32);
     spirv::Value task_registry_ptr = ir_->struct_array_access(
         ir_->u32_type(), task_registry_buffer, ir_->uint_immediate_number(ir_->i32_type(), task_id_in_kernel_));
@@ -2961,11 +2935,11 @@ void TaskCodegen::ensure_ad_stack_metadata_loaded(AdStackSpirv &info) {
 }
 
 void TaskCodegen::visit(AdStackAllocaStmt *stmt) {
-  // `stmt->max_size == 0` is the sentinel `determine_ad_stack_size` leaves on allocas whose bound did not fold
-  // to a compile-time constant but has a captured symbolic `size_expr`; the host launcher evaluates the expr at
-  // each dispatch and publishes the runtime bound into the `AdStackMetadata` buffer. If both `max_size == 0`
-  // and `size_expr` is null, the pre-pass should already have raised `QD_ERROR` - so reaching codegen with that
-  // combination is a pass-ordering bug.
+  // `stmt->max_size == 0` is the sentinel `determine_ad_stack_size` leaves on allocas whose bound did not fold to a
+  // compile-time constant but has a captured symbolic `size_expr`; the host launcher evaluates the expr at each
+  // dispatch and publishes the runtime bound into the `AdStackMetadata` buffer. If both `max_size == 0` and `size_expr`
+  // is null, the pre-pass should already have raised `QD_ERROR` - so reaching codegen with that combination is a
+  // pass-ordering bug.
   QD_ASSERT_INFO(stmt->max_size > 0 || stmt->size_expr,
                  "Adaptive autodiff stack's size should have been determined or at least have a captured "
                  "SizeExpr by codegen time.");
@@ -2976,19 +2950,18 @@ void TaskCodegen::visit(AdStackAllocaStmt *stmt) {
   info.stack_id = uint32_t(task_attribs_.ad_stack.allocas.size());
   TaskAttributes::AdStackAllocaAttribs attribs;
   attribs.max_size_compile_time = uint32_t(stmt->max_size);
-  // Serialise the per-alloca `SizeExpr` captured by the `determine_ad_stack_size` pre-pass so the host launcher
-  // can evaluate it against the live field state before each dispatch. An empty `size_expr` (null `size_expr`
-  // on the stmt, typical for Bellman-Ford-resolved const bounds and for the IR-keyed cache-hit path before
-  // serialisation lands symbolic trees) means "use `max_size_compile_time`"; the runtime checks
-  // `size_expr.nodes.empty()` to decide.
+  // Serialise the per-alloca `SizeExpr` captured by the `determine_ad_stack_size` pre-pass so the host launcher can
+  // evaluate it against the live field state before each dispatch. An empty `size_expr` (null `size_expr` on the stmt,
+  // typical for Bellman-Ford-resolved const bounds and for the IR-keyed cache-hit path before serialisation lands
+  // symbolic trees) means "use `max_size_compile_time`"; the runtime checks `size_expr.nodes.empty()` to decide.
   if (stmt->size_expr) {
     attribs.size_expr = stmt->size_expr->serialize();
   }
-  // f32 adstacks go on the f32 heap; i32 and u1 adstacks share the int heap. 64-bit primitives (f64, i64, u64)
-  // are deliberately rejected here rather than falling back to Function-scope: the Function-scope path has been
-  // shown unusable for real reverse-mode kernels (private-memory blowup on Metal/MoltenVK) so silently taking it
-  // would paper over a correctness/perf cliff. If support is ever needed, add dedicated f64/i64 heap buffers
-  // alongside the float/int ones - not a Function-scope fallback.
+  // f32 adstacks go on the f32 heap; i32 and u1 adstacks share the int heap. 64-bit primitives (f64, i64, u64) are
+  // deliberately rejected here rather than falling back to Function-scope: the Function-scope path has been shown
+  // unusable for real reverse-mode kernels (private-memory blowup on Metal/MoltenVK) so silently taking it would paper
+  // over a correctness/perf cliff. If support is ever needed, add dedicated f64/i64 heap buffers alongside the
+  // float/int ones - not a Function-scope fallback.
   if (stmt->ret_type == PrimitiveType::f32) {
     info.heap_kind = AdStackHeapKind::heap_float;
     info.offset_in_elems_compile_time = ad_stack_heap_next_offset_float_;
@@ -3007,31 +2980,31 @@ void TaskCodegen::visit(AdStackAllocaStmt *stmt) {
         "cast to qd.f32 or qd.i32 in the differentiable section.",
         stmt->ret_type.to_string());
   }
-  // The count slot OpAccessChain and its zero-init are emitted only after the type check above has accepted the
-  // alloca. Calling `ad_stack_count_ptr` for an unsupported type would trip its `num_ad_stacks_ > 0` assert because
-  // the pre-pass scan only counts the f32 / i32 / u1 cases (matching this same dispatch).
+  // The count slot OpAccessChain and its zero-init are emitted only after the type check above has accepted the alloca.
+  // Calling `ad_stack_count_ptr` for an unsupported type would trip its `num_ad_stacks_ > 0` assert because the
+  // pre-pass scan only counts the f32 / i32 / u1 cases (matching this same dispatch).
   info.count_var = ad_stack_count_ptr(info.stack_id);
   ir_->store_variable(info.count_var, ir_->uint_immediate_number(ir_->u32_type(), 0));
-  // Load `(offset_val, max_size_val)` from the AdStackMetadata buffer eagerly at the alloca site so the OpLoads land
-  // in the alloca enclosing block. SPIR-V section 2.16 requires every SSA definition to dominate all its uses, and
-  // push/load-top/acc-adjoint sites can live in sibling blocks (forward loop body vs. backward loop body) that
-  // neither dominates the other. Loading lazily at the first push site would cache SSA ids defined in the forward
-  // body and reuse them from the backward body, which `spirv-val` rejects and strict drivers (MoltenVK, Adreno)
-  // refuse at pipeline creation. Eager emission mirrors the existing discipline for
-  // `get_ad_stack_heap_thread_base_{float,int}()` at the same site.
+  // Load `(offset_val, max_size_val)` from the AdStackMetadata buffer eagerly at the alloca site so the OpLoads land in
+  // the alloca enclosing block. SPIR-V section 2.16 requires every SSA definition to dominate all its uses, and
+  // push/load-top/acc-adjoint sites can live in sibling blocks (forward loop body vs. backward loop body) that neither
+  // dominates the other. Loading lazily at the first push site would cache SSA ids defined in the forward body and
+  // reuse them from the backward body, which `spirv-val` rejects and strict drivers (MoltenVK, Adreno) refuse at
+  // pipeline creation. Eager emission mirrors the existing discipline for `get_ad_stack_heap_thread_base_{float,int}()`
+  // at the same site.
   ensure_ad_stack_metadata_loaded(info);
   task_attribs_.ad_stack.allocas.push_back(std::move(attribs));
   ad_stacks_[stmt] = info;
 }
 
 spirv::Value TaskCodegen::ad_stack_count_ptr(uint32_t stack_id) {
-  // First call lazily allocates a single Function-scope `uint[num_ad_stacks_]` array shared across every adstack.
-  // Each push / pop / load-top accesses its slot via OpAccessChain on this array - critically, an OpAccessChain
-  // into a Function-scope array element is NOT promoted by spirv-opt's `LocalMultiStoreElim` / `SSARewrite` to
-  // per-element phi nodes the way a per-stack scalar OpVariable is. Without this sharing, hundreds of per-stack
-  // `count_var` OpVariables flowing through any enclosing loop become hundreds of `OpPhi` entries at the loop
-  // header, which spirv-cross emits as one `uint _N;` forward-decl plus one `_N = _N;` alias copy per predecessor
-  // branch in MSL - the dominant size amplifier on reverse-grad kernels with many adstacks.
+  // First call lazily allocates a single Function-scope `uint[num_ad_stacks_]` array shared across every adstack. Each
+  // push / pop / load-top accesses its slot via OpAccessChain on this array - critically, an OpAccessChain into a
+  // Function-scope array element is NOT promoted by spirv-opt's `LocalMultiStoreElim` / `SSARewrite` to per-element phi
+  // nodes the way a per-stack scalar OpVariable is. Without this sharing, hundreds of per-stack `count_var` OpVariables
+  // flowing through any enclosing loop become hundreds of `OpPhi` entries at the loop header, which spirv-cross emits
+  // as one `uint _N;` forward-decl plus one `_N = _N;` alias copy per predecessor branch in MSL - the dominant size
+  // amplifier on reverse-grad kernels with many adstacks.
   if (ad_stack_count_array_var_.id == 0) {
     QD_ASSERT(num_ad_stacks_ > 0);
     spirv::SType arr_type = ir_->get_function_array_type(ir_->u32_type(), num_ad_stacks_);
@@ -3043,12 +3016,12 @@ spirv::Value TaskCodegen::ad_stack_count_ptr(uint32_t stack_id) {
 }
 
 // Resolve the primal- or adjoint-slot pointer for `info` at index `idx`. The returned pointer is typed after the
-// adstack's backing storage (f32 for heap_float, i32 for heap_int) - which is the same as `info.elem_type` except
-// for u1 adstacks on the int heap, where backing is i32. Callers must explicitly convert between u1 and i32 via
+// adstack's backing storage (f32 for heap_float, i32 for heap_int) - which is the same as `info.elem_type` except for
+// u1 adstacks on the int heap, where backing is i32. Callers must explicitly convert between u1 and i32 via
 // `ops_->cast(...)` at store/load sites in that single special case. `primal=true` selects the primal half of the
 // slice, `false` selects the adjoint half. The per-alloca `offset` and (for f32 only) `adjoint_offset = offset +
-// max_size` come from the `AdStackMetadata` buffer via `ensure_ad_stack_metadata_loaded`; int-heap adstacks have
-// no adjoint slice and hit `QD_ASSERT(primal)` in that path.
+// max_size` come from the `AdStackMetadata` buffer via `ensure_ad_stack_metadata_loaded`; int-heap adstacks have no
+// adjoint slice and hit `QD_ASSERT(primal)` in that path.
 spirv::Value TaskCodegen::ad_stack_slot_ptr(AdStackSpirv &info, spirv::Value idx, bool primal) {
   ensure_ad_stack_metadata_loaded(info);
   spirv::Value slot_offset = primal ? info.offset_val : info.adjoint_offset_val;
@@ -3060,8 +3033,8 @@ spirv::Value TaskCodegen::ad_stack_slot_ptr(AdStackSpirv &info, spirv::Value idx
   return ad_stack_heap_int_ptr(slot_offset, idx);
 }
 
-// Returns the SType used for the underlying store/load on `info`'s backing storage. Matches `info.elem_type`
-// except for u1 on the int heap, which is stored as i32 (and converted at the push/load sites).
+// Returns the SType used for the underlying store/load on `info`'s backing storage. Matches `info.elem_type` except for
+// u1 on the int heap, which is stored as i32 (and converted at the push/load sites).
 spirv::SType TaskCodegen::ad_stack_backing_type(const AdStackSpirv &info) const {
   if (info.heap_kind == AdStackHeapKind::heap_int && info.elem_type.dt->is_primitive(PrimitiveTypeID::u1)) {
     return ir_->i32_type();
@@ -3094,11 +3067,10 @@ void TaskCodegen::visit(AdStackPushStmt *stmt) {
     return;
   }
 
-  // Plain store + count increment. Always-on overflow detection runs alongside the store via a
-  // thread-local OpUMax accumulator (`any_overflow_signal_var_`); the per-push cost is two register
-  // operations (compare + max-update). One conditional `OpAtomicUMax` to the host-visible AdStackOverflow
-  // buffer is emitted ONCE per task at task-end (see `emit_adstack_task_end_overflow_check`), so push
-  // sites do not touch global memory for overflow signaling.
+  // Plain store + count increment. Always-on overflow detection runs alongside the store via a thread-local OpUMax
+  // accumulator (`any_overflow_signal_var_`); the per-push cost is two register operations (compare + max-update). One
+  // conditional `OpAtomicUMax` to the host-visible AdStackOverflow buffer is emitted ONCE per task at task-end (see
+  // `emit_adstack_task_end_overflow_check`), so push sites do not touch global memory for overflow signaling.
   spirv::Value max_val = info.max_size_val;
   spirv::Value primal_ptr = ad_stack_slot_ptr(info, count, /*primal=*/true);
   ir_->store_variable(primal_ptr, val);
@@ -3107,8 +3079,8 @@ void TaskCodegen::visit(AdStackPushStmt *stmt) {
     ir_->store_variable(adjoint_ptr, ir_->get_zero(backing_type));
   }
   ir_->store_variable(info.count_var, ops_->add(count, one));
-  // Update the per-task overflow-signal accumulator. `signal = (count >= max) ? stack_id + 1 : 0`; running max
-  // across all push sites in this thread. No global memory access.
+  // Update the per-task overflow-signal accumulator. `signal = (count >= max) ? stack_id + 1 : 0`; running max across
+  // all push sites in this thread. No global memory access.
   spirv::Value any_overflow_var = ensure_any_overflow_signal_var();
   spirv::Value overflow_signal =
       ops_->select(ops_->ge(count, max_val), ir_->uint_immediate_number(ir_->u32_type(), info.stack_id + 1),
@@ -3119,26 +3091,26 @@ void TaskCodegen::visit(AdStackPushStmt *stmt) {
 }
 
 void TaskCodegen::visit(AdStackPopStmt *stmt) {
-  // Intentionally unclamped, unlike the LLVM runtime's stack_pop. The forward AdStackPushStmt now increments
-  // count unconditionally (the in-bounds check folded into a clamp + OpSelect there), so push and pop are
-  // balanced and count returns to zero at the end of a balanced reverse pass even when intervening pushes
-  // overflowed. The LoadTop*/AccAdjoint visitors still clamp idx to max_size-1 so the OpAccessChain stays
-  // in-bounds when count is currently above max_size on the overflow path, and the host raises a RuntimeError
-  // at the next synchronize() before any garbage adjoint reaches user code.
+  // Intentionally unclamped, unlike the LLVM runtime's stack_pop. The forward AdStackPushStmt now increments count
+  // unconditionally (the in-bounds check folded into a clamp + OpSelect there), so push and pop are balanced and count
+  // returns to zero at the end of a balanced reverse pass even when intervening pushes overflowed. The
+  // LoadTop*/AccAdjoint visitors still clamp idx to max_size-1 so the OpAccessChain stays in-bounds when count is
+  // currently above max_size on the overflow path, and the host raises a RuntimeError at the next synchronize() before
+  // any garbage adjoint reaches user code.
   auto &info = ad_stacks_.at(stmt->stack);
   spirv::Value count = ir_->load_variable(info.count_var, ir_->u32_type());
   spirv::Value one = ir_->uint_immediate_number(ir_->u32_type(), 1);
   ir_->store_variable(info.count_var, ops_->sub(count, one));
 }
 
-// `idx = min(count - 1, max_size - 1)` as a u32 when `clamp_to_max_size` is set. On the overflow path count can
-// be above max_size (because the forward push increments count unconditionally and only signals via
-// OpAtomicUMax in the bounds-checked build), so the clamp keeps the OpAccessChain in-bounds; without it, hostile
-// Vulkan drivers (e.g. Adreno, Mali) TDR on OOB private-memory access before the host-side qd.sync() can raise
-// the deferred adstack-overflow exception. The release build (`debug=false`, no overflow signal emitted) trusts
-// the published `max_size` and skips both the cap subtract and the UMin call, mirroring LLVM's release-build
-// LoadTop emit. `max_size` is a runtime value loaded from AdStackMetadata, so `max_size - 1` becomes an OpISub
-// rather than a compile-time immediate when clamping is requested.
+// `idx = min(count - 1, max_size - 1)` as a u32 when `clamp_to_max_size` is set. On the overflow path count can be
+// above max_size (because the forward push increments count unconditionally and only signals via OpAtomicUMax in the
+// bounds-checked build), so the clamp keeps the OpAccessChain in-bounds; without it, hostile Vulkan drivers (e.g.
+// Adreno, Mali) TDR on OOB private-memory access before the host-side qd.sync() can raise the deferred adstack-overflow
+// exception. The release build (`debug=false`, no overflow signal emitted) trusts the published `max_size` and skips
+// both the cap subtract and the UMin call, mirroring LLVM's release-build LoadTop emit. `max_size` is a runtime value
+// loaded from AdStackMetadata, so `max_size - 1` becomes an OpISub rather than a compile-time immediate when clamping
+// is requested.
 static spirv::Value ad_stack_top_index(spirv::IRBuilder *ir,
                                        spirv::SpirvOperations &ops_,
                                        spirv::Value count,
@@ -3154,14 +3126,14 @@ static spirv::Value ad_stack_top_index(spirv::IRBuilder *ir,
 }
 
 void TaskCodegen::visit(AdStackLoadTopStmt *stmt) {
-  // `return_ptr == true` is emitted by ReplaceLocalVarWithStacks::visit(MatrixPtrStmt) when a TensorType
-  // loop-carried variable takes a per-element address; the downstream MatrixPtrStmt codegen treats the returned
-  // value as a base pointer for OpAccessChain. This path is not implemented here: scalarize with
-  // `real_matrix_scalarize=True` (the default) is expected to lower every TensorType adstack to N scalar
-  // adstacks + MatrixInit before SPIR-V codegen runs, so no such node reaches this visitor in practice.
-  // Raising a targeted error guarantees we surface a clear message if that invariant ever breaks (e.g.
-  // `real_matrix_scalarize=False`, or a future scalarize change misses the node type), rather than letting the
-  // scalar-load fallthrough register an integer where downstream MatrixPtrStmt expects a pointer.
+  // `return_ptr == true` is emitted by ReplaceLocalVarWithStacks::visit(MatrixPtrStmt) when a TensorType loop-carried
+  // variable takes a per-element address; the downstream MatrixPtrStmt codegen treats the returned value as a base
+  // pointer for OpAccessChain. This path is not implemented here: scalarize with `real_matrix_scalarize=True` (the
+  // default) is expected to lower every TensorType adstack to N scalar adstacks + MatrixInit before SPIR-V codegen
+  // runs, so no such node reaches this visitor in practice. Raising a targeted error guarantees we surface a clear
+  // message if that invariant ever breaks (e.g. `real_matrix_scalarize=False`, or a future scalarize change misses the
+  // node type), rather than letting the scalar-load fallthrough register an integer where downstream MatrixPtrStmt
+  // expects a pointer.
   QD_ERROR_IF(stmt->return_ptr,
               "SPIR-V codegen does not yet support AdStackLoadTopStmt with return_ptr=true (tensor-typed "
               "loop-carried variable). Ensure scalarize is enabled (real_matrix_scalarize=True) so matrix/vector "
@@ -3182,9 +3154,9 @@ void TaskCodegen::visit(AdStackLoadTopStmt *stmt) {
 
 void TaskCodegen::visit(AdStackLoadTopAdjStmt *stmt) {
   auto &info = ad_stacks_.at(stmt->stack);
-  // The auto_diff pass gates AdStackLoadTopAdjStmt/AdStackAccAdjointStmt emission on `is_real` (auto_diff.cpp),
-  // so these visitors should never fire on an int-heap-backed stack. If they do, the int heap lacks an adjoint
-  // slice and any load would alias the next stack's primal slice - fail loudly instead.
+  // The auto_diff pass gates AdStackLoadTopAdjStmt/AdStackAccAdjointStmt emission on `is_real` (auto_diff.cpp), so
+  // these visitors should never fire on an int-heap-backed stack. If they do, the int heap lacks an adjoint slice and
+  // any load would alias the next stack's primal slice - fail loudly instead.
   QD_ASSERT_INFO(info.heap_kind != AdStackHeapKind::heap_int,
                  "AdStackLoadTopAdj on a non-real adstack; autodiff should have suppressed this.");
   ensure_ad_stack_metadata_loaded(info);
