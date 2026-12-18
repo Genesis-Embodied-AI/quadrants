@@ -11,7 +11,7 @@
 namespace quadrants::lang::spirv {
 
 // Check that physical accesses preserve the original base before indexing, including a recorded zero index, and
-// decline pointer construction when no calculation was recorded, and produce valid atomic operands otherwise.
+// delegate to the builder conversion without a recorded index, and produce valid atomic operands in both cases.
 // No GPU execution is required.
 TEST(PhysicalAddress, PreservesBaseBeforeIndexing) {
   for (Arch arch : {Arch::vulkan, Arch::metal}) {
@@ -36,13 +36,7 @@ TEST(PhysicalAddress, PreservesBaseBeforeIndexing) {
       const auto address = addresses.get_address(stmt.get(), final_address);
       const auto main = ir.new_function();
       ir.start_function(main);
-      const auto indexed_pointer = address.get_indexed_element_pointer(ir.u32_type());
-      if (!element_index) {
-        EXPECT_FALSE(indexed_pointer.has_value());
-        continue;
-      }
-      ASSERT_TRUE(indexed_pointer.has_value());
-      const auto pointer = *indexed_pointer;
+      const auto pointer = address.get_element_pointer(ir.u32_type());
       EXPECT_EQ(pointer.flag, ValueKind::kPhysicalPtr);
       ir.store_variable(pointer, ir.uint_immediate_number(ir.u32_type(), 99));
       ir.make_value(spv::OpAtomicIAdd, ir.u32_type(), pointer,

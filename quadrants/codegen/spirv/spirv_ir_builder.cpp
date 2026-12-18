@@ -757,6 +757,20 @@ Value IRBuilder::struct_array_access(const SType &res_type, Value buffer, Value 
   return ret;
 }
 
+// SPIRV-Cross needs an addressable expression for atomic operations; a bare pointer cast produces invalid MSL.
+// A scalar member at offset zero provides that expression without changing the address or allocating memory.
+// This conversion is independent of the Metal base/index workaround in PhysicalAddress.
+Value IRBuilder::convert_address_to_pointer(SType element_type, Value address_value) {
+  std::vector<std::tuple<SType, std::string, size_t>> members = {{element_type, "_m0", 0}};
+  const auto wrapper_type = create_struct_type(members);
+  const auto wrapper_pointer_type = get_pointer_type(wrapper_type, spv::StorageClassPhysicalStorageBuffer);
+  const auto wrapper_pointer = make_value(spv::OpConvertUToPtr, wrapper_pointer_type, address_value);
+  const auto element_pointer_type = get_pointer_type(element_type, spv::StorageClassPhysicalStorageBuffer);
+  auto element_pointer = make_value(spv::OpAccessChain, element_pointer_type, wrapper_pointer, const_i32_zero_);
+  element_pointer.flag = ValueKind::kPhysicalPtr;
+  return element_pointer;
+}
+
 // Emit a call to a named GLSL function taking and returning a uint32, and return the value representing its result.
 //
 // glslang represents this GLSL value parameter as a pointer in SPIR-V. SPIR-V also supports value parameters; the
