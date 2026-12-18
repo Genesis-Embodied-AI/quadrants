@@ -2408,6 +2408,8 @@ spirv::Value TaskCodegen::at_buffer(const Stmt *ptr, DataType dt) {
       const spirv::Value base = comp_it != physical_ptr_components_.end() ? comp_it->second.base_ptr : ptr_val;
       const spirv::Value index =
           comp_it != physical_ptr_components_.end() ? comp_it->second.element_index : ir_->const_i32_zero_;
+      // array_wrapper_ptr represents the type Buffer*
+      // Buffer *buffer_ptr = reinterpret_cast<Buffer *>(base);
       const spirv::Value buffer_ptr = ir_->make_value(spv::OpConvertUToPtr, array_wrapper_ptr, base);
       spirv::Value elem_ptr =
           ir_->make_value(spv::OpAccessChain, ptr_elem_type, buffer_ptr, ir_->const_i32_zero_, index);
