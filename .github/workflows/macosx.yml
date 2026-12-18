@@ -21,7 +21,10 @@ jobs:
             git rev-parse HEAD
             clang++ -std=c++17 -framework Metal -framework Foundation \
               -o pointer-probe/repro .github/workflows/scripts_new/macosx/metal_physical_ptr_miscompile.mm
-            pointer-probe/repro
+            for version in 3.0 3.2; do
+              echo "=== Explicit MSL version: $version ==="
+              PROBE_MSL_VERSION="$version" pointer-probe/repro
+            done
           } 2>&1 | tee pointer-probe/result.log
       - uses: actions/upload-artifact@v4
         if: always()

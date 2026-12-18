@@ -5,6 +5,7 @@
 #import <Metal/Metal.h>
 #import <Foundation/Foundation.h>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <string>
 
@@ -155,7 +156,11 @@ static int run_test(id<MTLDevice> device, id<MTLCommandQueue> queue,
     NSError *err = nil;
     NSString *src = [NSString stringWithUTF8String:mslSource];
 
-    id<MTLLibrary> lib = [device newLibraryWithSource:src options:nil error:&err];
+    MTLCompileOptions *options = [[MTLCompileOptions alloc] init];
+    const char *version = std::getenv("PROBE_MSL_VERSION");
+    options.languageVersion = version && std::string(version) == "3.0" ? MTLLanguageVersion3_0 : MTLLanguageVersion3_2;
+    id<MTLLibrary> lib = [device newLibraryWithSource:src options:options error:&err];
+    [options release];
     if (!lib) {
         printf("  %-40s COMPILE ERROR: %s\n", name,
                [[err localizedDescription] UTF8String]);
