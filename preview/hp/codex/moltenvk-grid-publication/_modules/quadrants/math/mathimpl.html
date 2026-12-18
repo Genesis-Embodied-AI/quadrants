@@ -6,7 +6,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>quadrants.math.mathimpl &#8212; Quadrants 1.5.1 documentation</title>
+    <title>quadrants.math.mathimpl &#8212; Quadrants 1.6.1 documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../../_static/documentation_options.js?v=44dfd65d"></script>
+    <script src="../../../_static/documentation_options.js?v=d6a008b6"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -59,7 +59,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.5.1" />
+  <meta name="docsearch:version" content="1.6.1" />
   
     
     <script src="../../../_static/searchtools.js"></script>
@@ -127,7 +127,7 @@
   
   
   
-    <p class="title logo__title">Quadrants 1.5.1 documentation</p>
+    <p class="title logo__title">Quadrants 1.6.1 documentation</p>
   
 </a></div>
     
@@ -370,7 +370,7 @@
 <a class="viewcode-back" href="../../../autoapi/quadrants/math/mathimpl/index.html#quadrants.math.mathimpl.e">[docs]</a>
 <span class="n">e</span> <span class="o">=</span> <span class="n">math</span><span class="o">.</span><span class="n">e</span></div>
 
-<span class="sd">"""The mathematical constant e = 2.718281….</span>
+<span class="sd">"""The mathematical constant e = 2.718281....</span>
 <span class="sd">Directly imported from the Python standard library `math`.</span>
 <span class="sd">"""</span>
 
@@ -378,7 +378,7 @@
 <a class="viewcode-back" href="../../../autoapi/quadrants/math/mathimpl/index.html#quadrants.math.mathimpl.pi">[docs]</a>
 <span class="n">pi</span> <span class="o">=</span> <span class="n">math</span><span class="o">.</span><span class="n">pi</span></div>
 
-<span class="sd">"""The mathematical constant π = 3.141592….</span>
+<span class="sd">"""The mathematical constant pi = 3.141592....</span>
 <span class="sd">Directly imported from the Python standard library `math`.</span>
 <span class="sd">"""</span>
 
@@ -1341,16 +1341,16 @@
 <span class="k">def</span><span class="w"> </span><span class="nf">fns</span><span class="p">(</span><span class="n">mask</span><span class="p">,</span> <span class="n">base</span><span class="p">,</span> <span class="n">offset</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""Find the n-th set bit in a 32-bit mask, with CUDA fast-path dispatch.</span>
 
-<span class="sd">    Mirrors CUDA's ``__nv_fns(mask, base, offset)``: scans ``mask`` starting from bit ``base`` and returns the bit</span>
-<span class="sd">    position of the ``|offset|``-th set bit found. The sign of ``offset`` selects the search direction:</span>
+<span class="sd">    Mirrors CUDA's `__nv_fns(mask, base, offset)`: scans `mask` starting from bit `base` and returns the bit</span>
+<span class="sd">    position of the `|offset|`-th set bit found. The sign of `offset` selects the search direction:</span>
 
-<span class="sd">    * ``offset &gt; 0``: scan upward (towards higher bit indices) starting at ``base`` (inclusive).</span>
-<span class="sd">    * ``offset &lt; 0``: scan downward (towards lower bit indices) starting at ``base`` (inclusive).</span>
-<span class="sd">    * ``offset == 0``: returns ``base`` if ``mask &amp; (1 &lt;&lt; base)`` is non-zero, else ``0xFFFFFFFF``.</span>
+<span class="sd">    * `offset &gt; 0`: scan upward (towards higher bit indices) starting at `base` (inclusive).</span>
+<span class="sd">    * `offset &lt; 0`: scan downward (towards lower bit indices) starting at `base` (inclusive).</span>
+<span class="sd">    * `offset == 0`: returns `base` if `mask &amp; (1 &lt;&lt; base)` is non-zero, else `0xFFFFFFFF`.</span>
 
-<span class="sd">    Returns ``0xFFFFFFFF`` if the requested set bit does not exist.</span>
+<span class="sd">    Returns `0xFFFFFFFF` if the requested set bit does not exist.</span>
 
-<span class="sd">    On CUDA the call lowers to a single PTX ``fns.b32`` instruction via inline asm (``__nv_fns`` is not in the slim</span>
+<span class="sd">    On CUDA the call lowers to a single PTX `fns.b32` instruction via inline asm (`__nv_fns` is not in the slim</span>
 <span class="sd">    libdevice we ship). On every other backend (x64 / AMDGPU / SPIR-V) a portable Python @qd.func fallback is emitted;</span>
 <span class="sd">    the body is a 32-iteration loop over bit positions and is fully unrolled by the lowering pipeline on each backend.</span>
 <span class="sd">    """</span>

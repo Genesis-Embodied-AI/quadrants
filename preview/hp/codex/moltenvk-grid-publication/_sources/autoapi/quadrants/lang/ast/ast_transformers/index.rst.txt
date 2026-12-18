@@ -10,9 +10,10 @@ Submodules
 .. toctree::
    :maxdepth: 1
 
+   /autoapi/quadrants/lang/ast/ast_transformers/argument_binder/index
    /autoapi/quadrants/lang/ast/ast_transformers/call_transformer/index
    /autoapi/quadrants/lang/ast/ast_transformers/checkpoint_transformer/index
-   /autoapi/quadrants/lang/ast/ast_transformers/data_oriented_runtime_scalar_binder/index
+   /autoapi/quadrants/lang/ast/ast_transformers/data_oriented_dataclass_collector/index
    /autoapi/quadrants/lang/ast/ast_transformers/function_def_transformer/index
    /autoapi/quadrants/lang/ast/ast_transformers/graph_api/index
    /autoapi/quadrants/lang/ast/ast_transformers/graph_parallel_transformer/index

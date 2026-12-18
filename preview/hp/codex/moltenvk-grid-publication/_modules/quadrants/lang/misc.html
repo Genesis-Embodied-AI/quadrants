@@ -6,7 +6,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>quadrants.lang.misc &#8212; Quadrants 1.5.1 documentation</title>
+    <title>quadrants.lang.misc &#8212; Quadrants 1.6.1 documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../../_static/documentation_options.js?v=44dfd65d"></script>
+    <script src="../../../_static/documentation_options.js?v=d6a008b6"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -59,7 +59,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.5.1" />
+  <meta name="docsearch:version" content="1.6.1" />
   
     
     <script src="../../../_static/searchtools.js"></script>
@@ -127,7 +127,7 @@
   
   
   
-    <p class="title logo__title">Quadrants 1.5.1 documentation</p>
+    <p class="title logo__title">Quadrants 1.6.1 documentation</p>
   
 </a></div>
     
@@ -717,8 +717,8 @@
 <span class="k">def</span><span class="w"> </span><span class="nf">_check_ir_load_envs_against_caching</span><span class="p">(</span><span class="n">cfg</span><span class="p">,</span> <span class="n">src_keyed_cache</span><span class="p">:</span> <span class="nb">bool</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Reject QD_LOAD_IR / QUADRANTS_LOAD_PTX when caching could stop codegen from ever reading the files.</span>
 
-<span class="sd">    A cached kernel skips codegen, so edited IR / PTX in ``debug_dump_path`` is silently ignored. Call after arch</span>
-<span class="sd">    selection: each variable is read by only some backends, and ``adaptive_arch_select`` may not have picked the</span>
+<span class="sd">    A cached kernel skips codegen, so edited IR / PTX in `debug_dump_path` is silently ignored. Call after arch</span>
+<span class="sd">    selection: each variable is read by only some backends, and `adaptive_arch_select` may not have picked the</span>
 <span class="sd">    requested arch.</span>
 <span class="sd">    """</span>
     <span class="n">active</span> <span class="o">=</span> <span class="p">[]</span>
@@ -767,16 +767,16 @@
 <span class="sd">        src_keyed_cache: Enable the source-keyed cache for @qd.kernel(fastcache=True). Defaults to True, or</span>
 <span class="sd">                         QD_SRC_KEYED_CACHE when set. src_ll_cache and QD_SRC_LL_CACHE are aliases.</span>
 <span class="sd">        **kwargs: Quadrants provides highly customizable compilation through</span>
-<span class="sd">            ``kwargs``, which allows for fine grained control of Quadrants compiler</span>
+<span class="sd">            `kwargs`, which allows for fine grained control of Quadrants compiler</span>
 <span class="sd">            behavior. Below we list some of the most frequently used ones. For the full configuration reference, see</span>
 <span class="sd">            `qd.init options &lt;https://genesis-embodied-ai.github.io/quadrants/user_guide/init_options.html#all-options&gt;`_.</span>
 
-<span class="sd">            * ``cpu_max_num_threads`` (int): Sets the number of threads used by the CPU thread pool.</span>
-<span class="sd">            * ``debug`` (bool): Enables the debug mode, under which Quadrants does a few more things like boundary checks.</span>
-<span class="sd">            * ``print_ir`` (bool): Prints the CHI IR of the Quadrants kernels.</span>
-<span class="sd">            *``offline_cache`` (bool): Enables offline cache of the compiled kernels. Default to True. When this is enabled Quadrants will cache compiled kernel on your local disk to accelerate future calls.</span>
-<span class="sd">            *``random_seed`` (int): Sets the seed of the random generator. The default is 0.</span>
-<span class="sd">            *``debug_dump_path`` (str): base path for QD_DUMP_IR and similar. QD_LOAD_IR and QUADRANTS_LOAD_PTX read</span>
+<span class="sd">            * `cpu_max_num_threads` (int): Sets the number of threads used by the CPU thread pool.</span>
+<span class="sd">            * `debug` (bool): Enables the debug mode, under which Quadrants does a few more things like boundary checks.</span>
+<span class="sd">            * `print_ir` (bool): Prints the CHI IR of the Quadrants kernels.</span>
+<span class="sd">            *`offline_cache` (bool): Enables offline cache of the compiled kernels. Default to True. When this is enabled Quadrants will cache compiled kernel on your local disk to accelerate future calls.</span>
+<span class="sd">            *`random_seed` (int): Sets the seed of the random generator. The default is 0.</span>
+<span class="sd">            *`debug_dump_path` (str): base path for QD_DUMP_IR and similar. QD_LOAD_IR and QUADRANTS_LOAD_PTX read</span>
 <span class="sd">              replacement IR / PTX from this directory, and require `offline_cache=False` and `src_keyed_cache=False`.</span>
 <span class="sd">    """</span>
     <span class="c1"># FIXME(https://github.com/taichi-dev/taichi/issues/4811): save the current working directory since it may be</span>
@@ -1164,29 +1164,29 @@
 <span class="k">def</span><span class="w"> </span><span class="nf">graph_do_while</span><span class="p">(</span><span class="n">condition</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Marks a while loop as a CUDA graph do-while conditional node.</span>
 
-<span class="sd">    Used as ``while qd.graph.do_while(flag):`` inside a ``@qd.kernel(graph=True)`` kernel. The loop body repeats while</span>
-<span class="sd">    ``flag`` (a scalar ``qd.i32`` ndarray) is non-zero.</span>
+<span class="sd">    Used as `while qd.graph.do_while(flag):` inside a `@qd.kernel(graph=True)` kernel. The loop body repeats while</span>
+<span class="sd">    `flag` (a scalar `qd.i32` ndarray) is non-zero.</span>
 
 <span class="sd">    On SM 9.0+ (Hopper) GPUs this compiles to a native CUDA graph conditional while node. On older CUDA GPUs and</span>
 <span class="sd">    non-CUDA backends it falls back to a host-side do-while loop.</span>
 
-<span class="sd">    Only statements **inside** the ``while qd.graph.do_while(...):`` block repeat. Work placed before or after the block</span>
-<span class="sd">    at the kernel top level -- a ``for``-loop or a bare statement -- runs exactly once, so one-time init / writeback can</span>
+<span class="sd">    Only statements **inside** the `while qd.graph.do_while(...):` block repeat. Work placed before or after the block</span>
+<span class="sd">    at the kernel top level -- a `for`-loop or a bare statement -- runs exactly once, so one-time init / writeback can</span>
 <span class="sd">    live in the same kernel (or in separate non-graph kernels). Loop-carried state held in global memory carries</span>
 <span class="sd">    normally between iterations because nothing outside the loop body resets it.</span>
 
 <span class="sd">    .. warning::</span>
-<span class="sd">        Reset the condition flag **outside** the loop body, never inside it. A reset such as ``counter[()] = N`` placed</span>
-<span class="sd">        within the ``while`` block is re-applied every iteration and the loop never terminates. Reset it before the loop</span>
-<span class="sd">        (a bare top-level statement runs once) or on the host between launches (``counter.fill(N)``).</span>
+<span class="sd">        Reset the condition flag **outside** the loop body, never inside it. A reset such as `counter[()] = N` placed</span>
+<span class="sd">        within the `while` block is re-applied every iteration and the loop never terminates. Reset it before the loop</span>
+<span class="sd">        (a bare top-level statement runs once) or on the host between launches (`counter.fill(N)`).</span>
 
-<span class="sd">    Bare statements (assignments, ``if``, ``@qd.func`` calls) are allowed at the kernel top level and inside a</span>
-<span class="sd">    ``qd.graph.do_while`` body; each runs at the loop level it is written at (top level = once, inside a loop = every</span>
-<span class="sd">    iteration). The one structural rule is that a ``qd.graph.do_while`` ``while``-loop may appear only at the kernel top</span>
-<span class="sd">    level or directly inside another ``qd.graph.do_while`` body, not inside a ``for``-loop.</span>
+<span class="sd">    Bare statements (assignments, `if`, `@qd.func` calls) are allowed at the kernel top level and inside a</span>
+<span class="sd">    `qd.graph.do_while` body; each runs at the loop level it is written at (top level = once, inside a loop = every</span>
+<span class="sd">    iteration). The one structural rule is that a `qd.graph.do_while` `while`-loop may appear only at the kernel top</span>
+<span class="sd">    level or directly inside another `qd.graph.do_while` body, not inside a `for`-loop.</span>
 
 <span class="sd">    This function should not be called directly at runtime; it is recognized and transformed during AST compilation.</span>
-<span class="sd">    Requires ``@qd.kernel(graph=True)``.</span>
+<span class="sd">    Requires `@qd.kernel(graph=True)`.</span>
 <span class="sd">    """</span>
     <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="n">condition</span><span class="p">)</span></div>
 

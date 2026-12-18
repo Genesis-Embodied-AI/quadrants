@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>quadrants.lang.ast.checkers &#8212; Quadrants 1.5.1 documentation</title>
+    <title>quadrants.lang.ast.checkers &#8212; Quadrants 1.6.1 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../../../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../../../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../../../../_static/documentation_options.js?v=44dfd65d"></script>
+    <script src="../../../../../_static/documentation_options.js?v=d6a008b6"></script>
     <script src="../../../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -62,7 +62,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.5.1" />
+  <meta name="docsearch:version" content="1.6.1" />
   
     
     <script src="../../../../../_static/searchtools.js"></script>
@@ -130,7 +130,7 @@
   
   
   
-    <p class="title logo__title">Quadrants 1.5.1 documentation</p>
+    <p class="title logo__title">Quadrants 1.6.1 documentation</p>
   
 </a></div>
     
@@ -384,16 +384,16 @@
 <dd><p>Bases: <code class="xref py py-obj docutils literal notranslate"><span class="pre">ast.NodeVisitor</span></code></p>
 <p>A node visitor base class that walks the abstract syntax tree and calls a
 visitor function for every node found.  This function may return a value
-which is forwarded by the <cite>visit</cite> method.</p>
+which is forwarded by the <code class="code docutils literal notranslate"><span class="pre">visit</span></code> method.</p>
 <p>This class is meant to be subclassed, with the subclass adding visitor
 methods.</p>
 <p>Per default the visitor functions for the nodes are <code class="docutils literal notranslate"><span class="pre">'visit_'</span></code> +
-class name of the node.  So a <cite>TryFinally</cite> node visit function would
-be <cite>visit_TryFinally</cite>.  This behavior can be changed by overriding
-the <cite>visit</cite> method.  If no visitor function exists for a node
-(return value <cite>None</cite>) the <cite>generic_visit</cite> visitor is used instead.</p>
-<p>Don’t use the <cite>NodeVisitor</cite> if you want to apply changes to nodes during
-traversing.  For this a special visitor exists (<cite>NodeTransformer</cite>) that
+class name of the node.  So a <code class="code docutils literal notranslate"><span class="pre">TryFinally</span></code> node visit function would
+be <code class="code docutils literal notranslate"><span class="pre">visit_TryFinally</span></code>.  This behavior can be changed by overriding
+the <code class="code docutils literal notranslate"><span class="pre">visit</span></code> method.  If no visitor function exists for a node
+(return value <code class="code docutils literal notranslate"><span class="pre">None</span></code>) the <code class="code docutils literal notranslate"><span class="pre">generic_visit</span></code> visitor is used instead.</p>
+<p>Don’t use the <code class="code docutils literal notranslate"><span class="pre">NodeVisitor</span></code> if you want to apply changes to nodes during
+traversing.  For this a special visitor exists (<code class="code docutils literal notranslate"><span class="pre">NodeTransformer</span></code>) that
 allows modifications.</p>
 <dl class="py class">
 <dt class="sig sig-object py" id="quadrants.lang.ast.checkers.KernelSimplicityASTChecker.ScopeGuard">
