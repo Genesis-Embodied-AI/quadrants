@@ -2390,7 +2390,14 @@ spirv::Value TaskCodegen::at_buffer(const Stmt *ptr, DataType dt) {
     const auto elem_type = ir_->get_primitive_type(dt);
     const auto address = get_physical_address(ptr);
     if (!buffer_member_decorations_.empty()) {
-      return address.get_array_element_pointer(elem_type, get_decorated_array_wrapper_type(elem_type));
+      const auto array_wrapper = get_decorated_array_wrapper_type(elem_type);
+      const auto buffer_ptr = address.get_pointer_to_base(array_wrapper);
+      const auto ptr_elem_type = ir_->get_pointer_type(elem_type, spv::StorageClassPhysicalStorageBuffer);
+      // Member zero is the wrapper's elements array.
+      auto elem_ptr = ir_->make_value(spv::OpAccessChain, ptr_elem_type, buffer_ptr, ir_->const_i32_zero_,
+                                      address.get_element_index());
+      elem_ptr.flag = ValueKind::kPhysicalPtr;
+      return elem_ptr;
     }
 
     return address.get_element_pointer(elem_type);
