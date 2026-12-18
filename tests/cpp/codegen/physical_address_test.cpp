@@ -11,8 +11,8 @@
 namespace quadrants::lang::spirv {
 
 // Check that physical accesses preserve the original base before indexing, including a recorded zero index, and
-// directly convert the final address without a recorded index, including through a caller-supplied array wrapper.
-// No GPU execution is required.
+// directly convert the final address without a recorded index, including through a caller-supplied array wrapper. No
+// GPU execution is required.
 TEST(PhysicalAddress, PreservesBaseBeforeIndexing) {
   for (Arch arch : {Arch::vulkan, Arch::metal}) {
     for (bool use_array_wrapper : {false, true}) {
