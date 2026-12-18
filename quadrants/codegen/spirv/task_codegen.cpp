@@ -1,5 +1,6 @@
 #include "quadrants/codegen/spirv/task_codegen.h"
 
+#include <cstdlib>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -907,7 +908,10 @@ void TaskCodegen::visit(ExternalPtrStmt *stmt) {
     size_t type_size = ir_->get_primitive_type_size(stmt->ret_type.ptr_removed());
     spirv::Value elem_index = ir_->make_value(spv::OpShiftRightLogical, ir_->i32_type(), linear_offset,
                                               ir_->int_immediate_number(ir_->i32_type(), log2int(type_size)));
-    physical_ptr_components_[stmt] = {base_addr, elem_index};
+    // Experiment only: compare the same build with and without base/index preservation.
+    if (std::getenv("QD_PROBE_DISABLE_PHYSICAL_PTR_COMPONENTS") == nullptr) {
+      physical_ptr_components_[stmt] = {base_addr, elem_index};
+    }
   } else {
     ir_->register_value(stmt->raw_name(), linear_offset);
   }

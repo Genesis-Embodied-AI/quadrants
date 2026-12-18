@@ -17,7 +17,7 @@ jobs:
       fail-fast: false
       matrix:
         MAC_OS_VERSION: [26]
-        PYTHON_VERSION: ['3.12', '3.13', '3.14']
+        PYTHON_VERSION: ['3.12']
     name: Mac OS Build
     runs-on: macos-${{ matrix.MAC_OS_VERSION }}
     steps:
@@ -63,8 +63,8 @@ jobs:
       fail-fast: false
       matrix:
         MAC_OS_VERSION: [26]
-        PYTHON_VERSION: ['3.12', '3.13', '3.14']
-        ARCH: [metal, vulkan, cpu]
+        PYTHON_VERSION: ['3.12']
+        ARCH: [metal, vulkan]
         include:
           - MAC_OS_VERSION: 15
             PYTHON_VERSION: '3.12'
@@ -72,9 +72,6 @@ jobs:
           - MAC_OS_VERSION: 15
             PYTHON_VERSION: '3.12'
             ARCH: vulkan
-          - MAC_OS_VERSION: 15
-            PYTHON_VERSION: '3.12'
-            ARCH: cpu
     runs-on: macos-${{ matrix.MAC_OS_VERSION }}
     steps:
       - uses: actions/checkout@v4
@@ -104,7 +101,12 @@ jobs:
         env:
           MAC_TEST_ARCH: ${{ matrix.ARCH }}
         run: |
-          bash .github/workflows/scripts_new/macosx/4_test.sh
+          bash .github/workflows/scripts_new/macosx/probe_physical_ptr.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pointer_probe_${{ matrix.MAC_OS_VERSION }}_${{ matrix.ARCH }}
+          path: pointer-probe/*
   publish_pypi:
     uses: ./.github/workflows/publish_pypi.yml
     if: github.event_name == 'release'
