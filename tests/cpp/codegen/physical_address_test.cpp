@@ -1,6 +1,8 @@
 #include "gtest/gtest.h"
 #include "spirv-tools/libspirv.hpp"
 #include "quadrants/codegen/spirv/physical_address.h"
+#include "quadrants/codegen/spirv/task_codegen.h"
+#include "quadrants/program/compile_config.h"
 
 #ifdef QD_WITH_METAL
 #include "spirv_msl.hpp"
@@ -9,8 +11,8 @@
 namespace quadrants::lang::spirv {
 
 // Check that physical accesses preserve the original base before indexing, including a recorded zero index, and
-// use the supplied final address when no calculation was recorded, and produce valid atomic operands with and
-// without a caller-supplied array wrapper. No GPU execution is required.
+// decline ordinary construction without a recorded index, and use the final address for wrapped access in that case.
+// Both paths produce valid atomic operands. No GPU execution is required.
 TEST(PhysicalAddress, PreservesBaseBeforeIndexing) {
   for (Arch arch : {Arch::vulkan, Arch::metal}) {
     for (bool use_array_wrapper : {false, true}) {
@@ -42,7 +44,13 @@ TEST(PhysicalAddress, PreservesBaseBeforeIndexing) {
           pointer = address.get_wrapped_element_pointer(ir.u32_type(), wrapper_type);
           pointer.flag = ValueKind::kPhysicalPtr;
         } else {
-          pointer = address.get_element_pointer(ir.u32_type());
+          const auto indexed_pointer = address.get_indexed_element_pointer(ir.u32_type());
+          if (!element_index) {
+            EXPECT_FALSE(indexed_pointer.has_value());
+            continue;
+          }
+          ASSERT_TRUE(indexed_pointer.has_value());
+          pointer = *indexed_pointer;
         }
         EXPECT_EQ(pointer.flag, ValueKind::kPhysicalPtr);
         ir.store_variable(pointer, ir.uint_immediate_number(ir.u32_type(), 99));
@@ -89,6 +97,55 @@ TEST(PhysicalAddress, PreservesBaseBeforeIndexing) {
 #endif
       }
     }
+  }
+}
+
+// Check that TaskCodegen constructs a valid scalar-member pointer for atomic accesses without a recorded base/index.
+TEST(PhysicalAddress, TaskCodegenHandlesScalarAtomicPointer) {
+  for (Arch arch : {Arch::vulkan, Arch::metal}) {
+    SCOPED_TRACE(arch_name(arch));
+    OffloadedStmt task(OffloadedTaskType::serial, arch, nullptr);
+    Stmt *address = task.body->push_back<ConstStmt>(TypedConstant(uint64_t(8192)));
+    Stmt *value = task.body->push_back<ConstStmt>(TypedConstant(uint32_t(7)));
+    task.body->push_back<GlobalStoreStmt>(address, value);
+    auto *atomic = task.body->push_back<AtomicOpStmt>(AtomicOpType::add, address, value);
+    atomic->ret_type = PrimitiveType::u32;
+    CompileConfig config;
+    KernelContextAttributes context;
+    DeviceCapabilityConfig caps;
+    caps.set(DeviceCapability::spirv_version, 0x10500);
+    caps.set(DeviceCapability::spirv_has_int64, 1);
+    caps.set(DeviceCapability::spirv_has_physical_storage_buffer, 1);
+    detail::TaskCodegen::Params params{};
+    params.task_ir = &task;
+    params.arch = arch;
+    params.caps = &caps;
+    params.compile_config = &config;
+    params.ctx_attribs = &context;
+    params.qd_kernel_name = "scalar_atomic_pointer";
+    detail::TaskCodegen codegen(params);
+    const auto module = codegen.run().spirv_code;
+    spvtools::SpirvTools tools(SPV_ENV_VULKAN_1_2);
+    std::string diagnostics;
+    tools.SetMessageConsumer([&](spv_message_level_t, const char *, const spv_position_t &, const char *message) {
+      diagnostics += message;
+      diagnostics += '\n';
+    });
+    ASSERT_TRUE(tools.Validate(module)) << diagnostics;
+    bool found_atomic = false;
+    for (size_t i = 5; i < module.size(); i += module[i] >> 16) {
+      if ((module[i] & 0xffff) == spv::OpAtomicIAdd) {
+        found_atomic = true;
+      }
+    }
+    EXPECT_TRUE(found_atomic);
+#ifdef QD_WITH_METAL
+    spirv_cross::CompilerMSL compiler(module);
+    spirv_cross::CompilerMSL::Options options;
+    options.set_msl_version(3, 2, 0);
+    compiler.set_msl_options(options);
+    EXPECT_NE(compiler.compile().find("atomic_fetch_add_explicit"), std::string::npos);
+#endif
   }
 }
 

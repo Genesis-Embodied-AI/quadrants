@@ -31,33 +31,16 @@ PhysicalAddress::PhysicalAddress(IRBuilder &ir, Value base, std::optional<Value>
 // identically under MSL 3.0 and 3.2 in three runs each. Apple Paravirtual devices in macOS 15/26 CI do not
 // reproduce the dropped-row failure, so passing there is insufficient evidence to remove this workaround.
 // The exact faulty stage in Apple's Metal compiler has not been isolated.
-Value PhysicalAddress::get_element_pointer(SType element_type) const {
-  const auto element_pointer_type = ir_->get_pointer_type(element_type, spv::StorageClassPhysicalStorageBuffer);
-  if (element_index_) {
-    return get_indexed_element_pointer(element_pointer_type);
+std::optional<Value> PhysicalAddress::get_indexed_element_pointer(SType element_type) const {
+  if (!element_index_) {
+    return std::nullopt;
   }
 
-  return get_scalar_member_pointer(element_type, element_pointer_type);
-}
-
-Value PhysicalAddress::get_indexed_element_pointer(SType element_pointer_type) const {
+  const auto element_pointer_type = ir_->get_pointer_type(element_type, spv::StorageClassPhysicalStorageBuffer);
   // ElementType *base_pointer = reinterpret_cast<ElementType *>(base_address_);
   const auto base_pointer = ir_->make_value(spv::OpConvertUToPtr, element_pointer_type, base_address_);
   // ElementType *element_pointer = &base_pointer[element_index];
   auto element_pointer = ir_->make_value(spv::OpPtrAccessChain, element_pointer_type, base_pointer, *element_index_);
-  element_pointer.flag = ValueKind::kPhysicalPtr;
-  return element_pointer;
-}
-
-// With no recorded index, wrap the final address in a scalar struct member to produce an lvalue for SPIRV-Cross's
-// atomic expressions. This preserves the existing fallback, but cannot recover the base/index workaround above.
-Value PhysicalAddress::get_scalar_member_pointer(SType element_type, SType element_pointer_type) const {
-  std::vector<std::tuple<SType, std::string, size_t>> members = {{element_type, "_m0", 0}};
-  const auto wrapper_type = ir_->create_struct_type(members);
-  const auto wrapper_pointer_type = ir_->get_pointer_type(wrapper_type, spv::StorageClassPhysicalStorageBuffer);
-  const auto wrapper_pointer = ir_->make_value(spv::OpConvertUToPtr, wrapper_pointer_type, base_address_);
-  auto element_pointer =
-      ir_->make_value(spv::OpAccessChain, element_pointer_type, wrapper_pointer, ir_->const_i32_zero_);
   element_pointer.flag = ValueKind::kPhysicalPtr;
   return element_pointer;
 }
