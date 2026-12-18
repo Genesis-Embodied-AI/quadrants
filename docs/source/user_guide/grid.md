@@ -10,8 +10,6 @@ Grid ops live under `qd.simt.grid`. The namespace currently contains a single op
 |---------------------------|------|--------|--------|-------|
 | `qd.simt.grid.mem_fence()`| yes  | yes    | yes    | yes   |
 
-Vulkan on macOS uses MoltenVK, a Vulkan-to-Metal translation layer. Both that path and native Metal support the publication protocol below. Native Metal targets Metal Shading Language (MSL) 3.2 on macOS 15+.
-
 ### Naming and deprecated alias
 
 The op was previously named `qd.simt.grid.memfence()` (no underscore). It is still callable under that name as a deprecated alias that emits `DeprecationWarning` on first use; new code should use `qd.simt.grid.mem_fence()`. The alias will be removed in a future release.
