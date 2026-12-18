@@ -12,6 +12,7 @@
 #include <spirv-tools/libspirv.hpp>
 #include <spirv-tools/optimizer.hpp>
 
+#include <optional>
 #include <unordered_set>
 
 namespace quadrants::lang {
@@ -203,11 +204,15 @@ class TaskCodegen : public IRVisitor {
   std::unordered_set<const Stmt *> uint_backed_shared_float_ptr_stmts_;
   std::unordered_map<std::vector<int>, Value, hashing::Hasher<std::vector<int>>> argid_to_tex_value_;
 
-  struct PhysicalPtrComponents {
-    spirv::Value base_ptr;
-    spirv::Value element_index;
+  struct PhysicalAddress {
+    // Original base when recorded; otherwise the final element address.
+    spirv::Value base;
+    // Absent when the original base/index decomposition is unavailable.
+    std::optional<spirv::Value> element_index;
   };
-  std::unordered_map<const Stmt *, PhysicalPtrComponents> physical_ptr_components_;
+  std::unordered_map<const Stmt *, PhysicalAddress> physical_addresses_by_stmt_;
+
+  PhysicalAddress get_physical_address(const Stmt *ptr);
 
   bool use_volatile_buffer_access_{false};
 

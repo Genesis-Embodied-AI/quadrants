@@ -905,7 +905,7 @@ void TaskCodegen::visit(ExternalPtrStmt *stmt) {
     size_t type_size = ir_->get_primitive_type_size(stmt->ret_type.ptr_removed());
     spirv::Value elem_index = ir_->make_value(spv::OpShiftRightLogical, ir_->i32_type(), linear_offset,
                                               ir_->int_immediate_number(ir_->i32_type(), log2int(type_size)));
-    physical_ptr_components_[stmt] = {base_addr, elem_index};
+    physical_addresses_by_stmt_[stmt] = {base_addr, elem_index};
   } else {
     ir_->register_value(stmt->raw_name(), linear_offset);
   }
@@ -2341,6 +2341,15 @@ void TaskCodegen::generate_struct_for_kernel(OffloadedStmt *stmt) {
   task_attribs_.buffer_binds = get_buffer_binds();
 }
 
+TaskCodegen::PhysicalAddress TaskCodegen::get_physical_address(const Stmt *ptr) {
+  const auto it = physical_addresses_by_stmt_.find(ptr);
+  if (it != physical_addresses_by_stmt_.end()) {
+    return it->second;
+  }
+
+  return {ir_->query_value(ptr->raw_name()), std::nullopt};
+}
+
 // Return the address in device memory for a global/storage-buffer access. Only works for device-buffer-backed pointers
 // (via ptr_to_buffers_), not workgroup arrays - those already have a pointer from OpAccessChain.
 spirv::Value TaskCodegen::at_buffer(const Stmt *ptr, DataType dt) {
@@ -2376,13 +2385,12 @@ spirv::Value TaskCodegen::at_buffer(const Stmt *ptr, DataType dt) {
     // reproduce the dropped-row failure, so passing there is insufficient evidence to remove this workaround.
     // The exact faulty stage in Apple's Metal compiler has not been isolated.
     //
-    // ExternalPtrStmt records these components; derived pointers such as MatrixPtrStmt do not propagate them.
-    // If no entry exists, the fallback below uses the final address and cannot apply this base/index workaround.
-    auto comp_it = physical_ptr_components_.find(ptr);
-    if (comp_it != physical_ptr_components_.end()) {
-      auto &comp = comp_it->second;
-      spirv::Value base_ptr = ir_->make_value(spv::OpConvertUToPtr, ptr_elem_type, comp.base_ptr);
-      spirv::Value elem_ptr = ir_->make_value(spv::OpPtrAccessChain, ptr_elem_type, base_ptr, comp.element_index);
+    // ExternalPtrStmt records the index; derived pointers such as MatrixPtrStmt do not propagate it.
+    // If no index was recorded, the fallback uses the final address and cannot apply this base/index workaround.
+    const auto address = get_physical_address(ptr);
+    if (address.element_index) {
+      spirv::Value base_ptr = ir_->make_value(spv::OpConvertUToPtr, ptr_elem_type, address.base);
+      spirv::Value elem_ptr = ir_->make_value(spv::OpPtrAccessChain, ptr_elem_type, base_ptr, *address.element_index);
       elem_ptr.flag = ValueKind::kPhysicalPtr;
       return elem_ptr;
     }
@@ -2392,7 +2400,7 @@ spirv::Value TaskCodegen::at_buffer(const Stmt *ptr, DataType dt) {
     std::vector<std::tuple<spirv::SType, std::string, size_t>> members = {{elem_type, "_m0", 0}};
     auto wrapper_struct = ir_->create_struct_type(members);
     auto ptr_struct_type = ir_->get_pointer_type(wrapper_struct, spv::StorageClassPhysicalStorageBuffer);
-    spirv::Value struct_ptr = ir_->make_value(spv::OpConvertUToPtr, ptr_struct_type, ptr_val);
+    spirv::Value struct_ptr = ir_->make_value(spv::OpConvertUToPtr, ptr_struct_type, address.base);
 
     spirv::Value elem_ptr = ir_->make_value(spv::OpAccessChain, ptr_elem_type, struct_ptr, ir_->const_i32_zero_);
     elem_ptr.flag = ValueKind::kPhysicalPtr;
