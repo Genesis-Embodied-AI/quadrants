@@ -175,53 +175,23 @@ def test_static_is():
 
 
 @test_utils.test()
-def test_static_is_rejects_runtime_operands():
-    """Reject static None comparisons on scalar and non-optional ndarray kernel parameters."""
+def test_static_is_checks_runtime_argument_presence() -> None:
+    """Check scalar and ndarray arguments accept present values and None without optional annotations."""
 
     @qd.kernel
     def scalar(value: qd.i32) -> qd.i32:
         return 1 if qd.static(value is None) else 0
 
-    with pytest.raises(
-        qd.QuadrantsSyntaxError,
-        match=r'Operator "is" inside `qd.static` requires a dataclass member or a direct kernel argument',
-    ):
-        scalar(0)
+    assert scalar(0) == 0
+    assert scalar(None) == 1
 
-    # A non-optional ndarray still rejects; presence checks need the opt-in qd.types.NDArray[...] | None form.
     @qd.kernel
     def array(value: qd.types.ndarray()) -> qd.i32:
         return 1 if qd.static(value is not None) else 0
 
     value = qd.ndarray(qd.i32, shape=(1,))
-    with pytest.raises(
-        qd.QuadrantsSyntaxError,
-        match=r'Operator "is not" inside `qd.static` requires a dataclass member or a direct kernel argument',
-    ):
-        array(value)
-
-    @qd.kernel
-    def reserved_name(__qd_value: qd.Template) -> qd.i32:
-        return 1 if qd.static(__qd_value is None) else 0
-
-    with pytest.raises(
-        qd.QuadrantsSyntaxError,
-        match=r'Operator "is" inside `qd.static` requires a dataclass member or a direct kernel argument',
-    ):
-        reserved_name(None)
-
-    @qd.kernel
-    def shadowed_template(value: qd.Template) -> qd.i32:
-        result = 0
-        for value in qd.static([None]):
-            result = 1 if qd.static(value is None) else 0
-        return result
-
-    with pytest.raises(
-        qd.QuadrantsSyntaxError,
-        match=r'Operator "is" inside `qd.static` requires a dataclass member or a direct kernel argument',
-    ):
-        shadowed_template(7)
+    assert array(value) == 1
+    assert array(None) == 0
 
 
 @test_utils.test()
@@ -235,18 +205,6 @@ def test_static_is_accepts_tensor_presence():
 
     assert present(None) == 0
     assert present(field) == 1
-    assert present(array) == 1
-
-
-@test_utils.test()
-def test_static_is_accepts_optional_ndarray_presence():
-    @qd.kernel
-    def present(value: qd.types.NDArray[qd.i32, 1] | None) -> qd.i32:
-        return 1 if qd.static(value is not None) else 0
-
-    array = qd.ndarray(qd.i32, shape=(1,))
-
-    assert present(None) == 0
     assert present(array) == 1
 
 

@@ -6,12 +6,17 @@ import dataclasses
 import traceback
 from enum import Enum
 from textwrap import TextWrapper
-from typing import TYPE_CHECKING, Any, List, Literal, NamedTuple
+from typing import TYPE_CHECKING, Any, List, NamedTuple
 
 from quadrants._lib import core as _qd_core
 from quadrants._lib.core.quadrants_python import ASTBuilder
 from quadrants.lang import impl
+from quadrants.lang._name_utils import ArgumentPath
 from quadrants.lang._ndrange import ndrange
+from quadrants.lang._runtime_typing.types import (
+    DataclassSchema,
+    is_runtime_dataclass_schema,
+)
 from quadrants.lang.ast.symbol_resolver import ASTResolver
 from quadrants.lang.exception import (
     QuadrantsCompilationError,
@@ -193,15 +198,13 @@ class KernelCompileContext:
 
 
 class MemberBinding(NamedTuple):
-    """A member's pruning name, declared type, and result of compiling an access."""
+    """A member's pruning path, declared type, and result of compiling an access."""
 
-    name: str
+    argument_path: ArgumentPath
     annotation: Any
     # Result of compiling a member access: an Expr for a runtime scalar, an array representation, a Python constant, or
     # a nested dataclass instance.
     member_access_result: Any
-    # Reject every static-scope read of this member.
-    reject_in_static_scope: bool = False
 
 
 class KernelCompilePassContext:
@@ -210,23 +213,23 @@ class KernelCompilePassContext:
     def __init__(self, pass_idx: int) -> None:
         self.pass_idx: int = pass_idx
         self.ndarray_to_any_array: dict[int, Any] = {}
-        self.struct_ndarray_launch_info: list[tuple[int, int, tuple[str, ...]]] = []
+        self.argument_slots_and_paths_for_ndarrays_in_containers: list[tuple[int, int, tuple[str, ...]]] = []
         # (parent ID, attribute name) pairs for outermost dataclasses stored on data-oriented instances.
         # Used to reject dataclass accesses through undiscovered attributes, such as properties.
         self.discovered_outer_dataclass_parent_id_attribute_name_pair_set: set[tuple[int, str]] = set()
         # Map all argument dataclass IDs to schemas and diagnostic paths, including unused nested members.
         # Used for member errors, None comparisons, binding, and rejecting captured dataclasses.
-        self.runtime_schema_by_id: dict[int, tuple[type, str]] = {}
+        self.runtime_schema_by_id: dict[int, tuple[DataclassSchema, str]] = {}
         self.binding_by_member: dict[tuple[int, str], MemberBinding] = {}
         # IDs of dataclass instances registered in this pass.
         # Instance                          Discovery              Enforcement
         # Dataclass-annotated kernel arg    Always                 Always, even if unused
         # Nested dataclass-typed field      Every declared path    Only paths kept by pruning
         self.bound_dataclass_ids: set[int] = set()
-        # (arg_id, template_arg_idx, attr_chain, kind) entries locate live values at launch; kind is 'f', 'i', or 'u'.
-        self.runtime_scalar_launch_infos: list[tuple[int, int, tuple[str, ...], Literal["f", "i", "u"]]] = []
-        # Dataclass roots: (argument index, attribute path, flat name, declared type).
-        self.launch_infos_for_root_dataclasses_in_data_oriented: list[tuple[int, tuple[str, ...], str, type]] = []
+        # Dataclass roots: (argument index, attribute path, argument path, declared type).
+        self.launch_infos_for_root_dataclasses_in_data_oriented: list[
+            tuple[int, tuple[str, ...], ArgumentPath, type]
+        ] = []
         # Carry caller loop depth into fresh qd.func contexts so backward-mode dynamic-range checks see outer loops.
         # Saved and restored around each call.
         self.caller_loop_depth: int = 0
@@ -254,15 +257,15 @@ class KernelCompilePassContext:
             )
 
     def register_runtime_dataclass_schema_tree(
-        self, dataclass_instance: "DataclassInstance", schema: type, name: str
+        self, dataclass_instance: "DataclassInstance", schema: DataclassSchema, name: str
     ) -> None:
         """Register this dataclass's schema and all nested dataclass schemas for this pass."""
         if id(dataclass_instance) in self.runtime_schema_by_id:
             return
 
         self.runtime_schema_by_id[id(dataclass_instance)] = (schema, name)
-        for field in dataclasses.fields(schema):
-            if dataclasses.is_dataclass(field.type):
+        for field in schema.fields.values():
+            if is_runtime_dataclass_schema(field.type):
                 self.register_runtime_dataclass_schema_tree(
                     getattr(dataclass_instance, field.name), field.type, f"{name}.{field.name}"
                 )
@@ -302,7 +305,6 @@ class FuncCompilePassContext:
         ast_builder: ASTBuilder | None,
         is_real_function: bool,
         autodiff_mode: AutodiffMode,
-        raise_on_templated_floats: bool,
     ):
         from quadrants import extension  # pylint: disable=import-outside-toplevel
 
@@ -317,7 +319,6 @@ class FuncCompilePassContext:
         self.returns = None
         self.global_vars: dict[str, Any] = global_vars
         self.template_vars: dict[str, Any] = template_vars
-        self.struct_locals: set[str] = set()
         self.is_pure: bool = is_pure
         self.py_args: tuple[Any, ...] = py_args
         self.return_data: tuple[Any, ...] | Any | None = None
@@ -340,10 +341,20 @@ class FuncCompilePassContext:
         self.visited_funcdef = False
         self.is_real_function = is_real_function
         self.kernel_args: list = []
-        # Bare (non-flattened) parameter names of the ``@qd.func`` being processed, so ``build_Name`` can seed
-        # ``_qd_arg_chain`` for chains rooted at them. Kept apart from ``kernel_args`` rather than appended to it, which
-        # would make the "kernel arg is immutable" diagnostic fire for func params.
+        # Parameter names of the `@qd.func` being processed, so `build_Name` can seed `_qd_arg_path` for chains rooted
+        # at them. Kept apart from `kernel_args` rather than appended to it, which would make the "kernel arg is
+        # immutable" diagnostic fire for func params.
         self.fn_param_names: set[str] = set()
+        # In order to freeze used data-oriented members after loading a kernel from disk, record their paths from kernel
+        # arguments. data_oriented_arg_path_by_id maps object identities to paths, so a local alias such as
+        # `local = sim.config` lets us record `local.count` as `sim.config.count`.
+        # This tracking is only needed for fastcache-enabled kernels; None disables it for other kernels.
+        kernel = kernel_compile_context.current_kernel
+        self.data_oriented_arg_path_by_id: dict[int, tuple[Any, ArgumentPath]] | None = (
+            {}
+            if kernel.runtime.src_keyed_cache and kernel.quadrants_callable and kernel.quadrants_callable.is_pure
+            else None
+        )
         self.only_parse_function_def: bool = False
         self.autodiff_mode = autodiff_mode
         self.loop_depth: int = 0
@@ -352,7 +363,6 @@ class FuncCompilePassContext:
         # start at the top of the call stack so they always begin False. Consulted (together with the local
         # `non_static_control_flow_status`) by the `requires_top_level` guard in `CallTransformer.build_Call`.
         self.inherited_non_static_control_flow: bool = False
-        self.raise_on_templated_floats = raise_on_templated_floats
         self.expanding_dataclass_call_parameters: bool = False
 
         self.adstack_enabled: bool = (
@@ -446,8 +456,6 @@ class FuncCompilePassContext:
         violates_pure, found_name = False, False
         if name in self.template_vars:
             var = self.template_vars[name]
-            if self.raise_on_templated_floats and isinstance(var, float):
-                raise ValueError("Not permitted to access floats as templated values")
             found_name = True
         elif name in self.global_vars:
             var = self.global_vars[name]
@@ -455,8 +463,6 @@ class FuncCompilePassContext:
                 reason = f"{name} is in global vars, therefore violates pure"
                 violates_pure = True
             found_name = True
-            if self.raise_on_templated_floats and isinstance(var, float):
-                raise ValueError("Not permitted to access floats as global values")
 
         if found_name:
             from quadrants.lang.matrix import (  # pylint: disable-msg=C0415
@@ -487,7 +493,7 @@ class FuncCompilePassContext:
     def _get_formatted_location_with_source_context(self, node: ast.AST) -> str:
         """
         Returns a formatted string: a source-location snippet for node, consisting of a location header, the relevant
-        source line(s), and a caret (^) underline marking the exact columns the node spans — the same shape as a
+        source line(s), and a caret (^) underline marking the exact columns the node spans - the same shape as a
         Python traceback frame.
         """
         msg = f'File "{self.file}", line {node.lineno + self.lineno_offset}, in {self.func.func.__name__}:\n'
@@ -559,13 +565,8 @@ def resolve_bound_member(func_ctx: FuncCompilePassContext, parent: Any, node: as
             raise QuadrantsSyntaxError(f"Member {ast.unparse(node)!r} is absent from the declared dataclass fields")
         return None
 
-    if binding.reject_in_static_scope and func_ctx.is_in_static_scope():
-        raise QuadrantsSyntaxError(
-            f"{ast.unparse(node)!r} is a runtime kernel argument and cannot be used inside qd.static(). "
-            "Use Final for dataclass constants, or template_primitives=True for data-oriented scalars."
-        )
     pruning = func_ctx.kernel_compile_context.pruning
     if not pruning.enforcing:
         # The kernel declares this input even when a @qd.func reads it.
-        pruning.mark_used(pruning.KERNEL_FUNC_ID, binding.name)
+        pruning.mark_used(pruning.KERNEL_FUNC_ID, binding.argument_path)
     return binding.member_access_result

@@ -151,11 +151,11 @@ class SNode:
     def lazy_grad(self):
         """Automatically place the adjoint fields following the layout of their primal fields.
 
-        Users don't need to specify ``needs_grad`` when they define scalar/vector/matrix fields (primal fields) using autodiff.
-        When all the primal fields are defined, using ``quadrants.root.lazy_grad()`` could automatically generate
+        Users don't need to specify `needs_grad` when they define scalar/vector/matrix fields (primal fields) using autodiff.
+        When all the primal fields are defined, using `quadrants.root.lazy_grad()` could automatically generate
         their corresponding adjoint fields (gradient field).
 
-        To know more details about primal, adjoint fields and ``lazy_grad()``,
+        To know more details about primal, adjoint fields and `lazy_grad()`,
         please see Page 4 and Page 13-14 of DiffQuadrants Paper: https://arxiv.org/pdf/1910.00935.pdf
         """
         self.ptr.lazy_grad()
@@ -471,8 +471,8 @@ def get_addr(f, indices):
     """
     # Layout-tagged fields: permute canonical user-supplied indices into physical storage order before passing to
     # the SNode layer, matching the canonical->physical rewrite applied to regular subscripts in
-    # ``build_Subscript``. Without this, ``get_addr(f, [i, j, k])`` would be the only access path that treats
-    # its arguments as already-physical and would return addresses inconsistent with ``f[i, j, k]``.
+    # `build_Subscript`. Without this, `get_addr(f, [i, j, k])` would be the only access path that treats
+    # its arguments as already-physical and would return addresses inconsistent with `f[i, j, k]`.
     layout = getattr(f, "_qd_layout", None)
     if layout is not None:
         layout_t = tuple(layout)

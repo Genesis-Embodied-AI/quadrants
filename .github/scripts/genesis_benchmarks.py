@@ -94,8 +94,18 @@ def validate_wheel(run, directory):
     if len(manifests) != 1:
         raise ValueError("Build a wheel with source provenance before running Genesis benchmarks.")
     metadata = json.loads(manifests[0].read_text())
-    if metadata["run_id"] != run["id"] or metadata["attempt"] != run["run_attempt"]:
+    if metadata["run_id"] != run["id"] or not 1 <= metadata["attempt"] <= run["run_attempt"]:
         raise ValueError("Wheel metadata belongs to another run or attempt.")
+
+    if metadata["attempt"] < run["run_attempt"]:
+        # Rerunning only failed jobs retains wheels from successful build jobs in earlier attempts.
+        _, python_tag, platform = WHEEL_ARTIFACT.rsplit("_", 2)
+        build_name = f"Manylinux wheel Build ({python_tag}, {platform})"
+        jobs = pages(f"repos/{REPOSITORY}/actions/runs/{run['id']}/attempts/{metadata['attempt']}/jobs", "jobs")
+        builds = [job for job in jobs if job["name"] == build_name]
+        if len(builds) != 1 or builds[0]["conclusion"] != "success":
+            raise ValueError("Wheel build did not succeed in its recorded attempt.")
+
     if Path(metadata["wheel"]).name != metadata["wheel"]:
         raise ValueError("Invalid wheel filename.")
     digest = hashlib.sha256((directory / metadata["wheel"]).read_bytes()).hexdigest()
@@ -170,6 +180,7 @@ def prepare(directory, event, run_id, attempt):
             )
         manifest["wheel"] = validate_wheel(wheel_run, directory / "wheel")
         manifest["head_sha"] = wheel_run["head_sha"]
+        manifest["head_branch"] = wheel_run["head_branch"]
         if not manifest["bootstrap"]:
             # A synthetic merge wheel includes its first parent; a head-only wheel includes only the shared history.
             manifest["main_cutoff"] = (
@@ -184,6 +195,26 @@ def prepare(directory, event, run_id, attempt):
     manifest["attempt"] = attempt
     manifest["record_id"] = f"{run_id}-{attempt}"
     (directory / "manifest.json").write_text(json.dumps(manifest, sort_keys=True) + "\n")
+    # Older retry snapshots lack the branch; the triggering wheel run still identifies it.
+    branch = manifest.get("head_branch") or event.get("workflow_run", {}).get(
+        "head_branch", "main" if manifest["bootstrap"] else "unknown"
+    )
+    target = (
+        f"PR: [#{manifest['pr']}](https://github.com/{REPOSITORY}/pull/{manifest['pr']})"
+        if manifest["pr"] is not None
+        else "Target: main baseline (no PR)"
+    )
+    summary = (
+        "## Genesis benchmark target\n\n"
+        f"{target}\n\n"
+        f"Branch: `{branch}`\n\n"
+        f"Head commit: `{manifest['head_sha']}`\n\n"
+        f"Tested wheel commit: `{manifest['wheel']['commit']}`\n\n"
+    )
+    print(summary, flush=True)
+    if summary_path := os.environ.get("GITHUB_STEP_SUMMARY"):
+        with open(summary_path, "a") as stream:
+            stream.write(summary)
     outputs = dict(
         genesis_sha=manifest["genesis_sha"],
         wheel_run=manifest["wheel"]["run_id"],

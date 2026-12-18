@@ -101,17 +101,17 @@ class QuadrantsCallable:
         return self.wrapper.__call__(*args, **kwargs)
 
     def resume(self, *args, from_checkpoint, **kwargs):
-        """Continues a paused graph kernel from the checkpoint labelled ``from_checkpoint``.
+        """Continues a paused graph kernel from the checkpoint labelled `from_checkpoint`.
 
         .. warning::
 
-            **Experimental.** ``kernel.resume`` is part of the experimental ``qd.checkpoint`` surface; the signature
-            (in particular the ``from_checkpoint=`` kwarg) and behaviour may change in any future release without a
+            **Experimental.** `kernel.resume` is part of the experimental `qd.checkpoint` surface; the signature
+            (in particular the `from_checkpoint=` kwarg) and behaviour may change in any future release without a
             deprecation cycle.
 
-        Use only on ``@qd.kernel(graph=True, checkpoints=True)`` kernels with at least one ``qd.checkpoint(cp_id,
-        yield_on=flag)`` block. ``from_checkpoint`` is a ``cp_id`` label (typically an ``IntEnum`` value, often
-        ``status.checkpoint`` from the previous launch): everything before that label in source order is skipped on this
+        Use only on `@qd.kernel(graph=True, checkpoints=True)` kernels with at least one `qd.checkpoint(cp_id,
+        yield_on=flag)` block. `from_checkpoint` is a `cp_id` label (typically an `IntEnum` value, often
+        `status.checkpoint` from the previous launch): everything before that label in source order is skipped on this
         launch, and execution continues from there. The host loop pattern is::
 
             from enum import IntEnum
@@ -127,10 +127,10 @@ class QuadrantsCallable:
                 status = step.resume(arr, overflow_flag, newton_cond,
                                      from_checkpoint=status.checkpoint)
 
-        Returns the same ``GraphStatus`` shape as the plain call.
+        Returns the same `GraphStatus` shape as the plain call.
 
-        Raises ``RuntimeError`` if invoked on a kernel without any ``yield_on=`` checkpoint, or if ``from_checkpoint``
-        does not match any declared ``cp_id`` in the kernel.
+        Raises `RuntimeError` if invoked on a kernel without any `yield_on=` checkpoint, or if `from_checkpoint`
+        does not match any declared `cp_id` in the kernel.
         """
         if not isinstance(from_checkpoint, int):
             raise RuntimeError(
@@ -146,8 +146,8 @@ class QuadrantsCallable:
         if instance is None:
             return self
         bound = BoundQuadrantsCallable(instance, self)
-        # This is a non-data descriptor, so an instance ``__dict__`` entry shadows it: stashing the bound callable there
-        # saves the ``__get__`` allocation (~0.6-1.2 us) on every later ``instance.method``.
+        # This is a non-data descriptor, so an instance `__dict__` entry shadows it: stashing the bound callable there
+        # saves the `__get__` allocation (~0.6-1.2 us) on every later `instance.method`.
         name = self._attr_name
         if name is not None:
             inst_dict = getattr(instance, "__dict__", None)

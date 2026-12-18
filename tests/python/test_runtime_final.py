@@ -5,6 +5,7 @@ import sys
 import types
 import typing
 from dataclasses import dataclass
+from unittest.mock import Mock
 
 import numpy as np
 import pytest
@@ -80,7 +81,7 @@ def test_final_unsupported_arriving_value_is_deferred(unused: object, in_data_or
     a data-oriented argument.
     """
 
-    @dataclasses.dataclass(frozen=not in_data_oriented)
+    @dataclasses.dataclass(frozen=True)
     class State:
         unused: typing.Final[int]
         good: int if in_data_oriented else typing.Final[int]
@@ -127,56 +128,6 @@ def test_used_unsupported_final_value_is_rejected() -> None:
     state = State([7], 3)
     with pytest.raises(Exception, match="state.value.*not a supported compile-time constant"):
         used(state)
-
-
-@pytest.mark.parametrize("in_data_oriented", [False, True])
-@test_utils.test()
-def test_bare_final_requires_frozen_container_path(in_data_oriented: bool) -> None:
-    """Reject a used bare Final member in a frozen dataclass beneath a mutable dataclass ancestor."""
-
-    @dataclasses.dataclass(frozen=True)
-    class Inner:
-        value: typing.Final
-
-    @dataclasses.dataclass
-    class Outer:
-        inner: object
-
-    @qd.data_oriented
-    class DataOriented:
-        def __init__(self, state: Outer) -> None:
-            self.state = state
-
-    annotation = qd.Template if in_data_oriented else qd.RuntimeTyped
-
-    @qd.kernel
-    def run(state: annotation) -> qd.i32:
-        if qd.static(in_data_oriented):
-            return qd.static(state.state.inner.value)
-
-        return qd.static(state.inner.value)
-
-    state = Outer(Inner(3))
-    path = r"state\.state\.inner\.value" if in_data_oriented else r"state\.inner\.value"
-    with pytest.raises(Exception, match=path + ".*not frozen but reaches"):
-        run(DataOriented(state) if in_data_oriented else state)
-
-
-@test_utils.test(raise_on_templated_floats=True)
-def test_final_float_policy_uses_arriving_value() -> None:
-    """Reject a floating-point Final value under the float restriction even when annotated Final[int]."""
-
-    @dataclasses.dataclass(frozen=True)
-    class State:
-        value: typing.Final[int]
-
-    @qd.kernel
-    def run(state: qd.RuntimeTyped) -> qd.i32:
-        return qd.static(int(state.value))
-
-    assert run(State(3)) == 3
-    with pytest.raises(ValueError, match="Floats not allowed"):
-        run(State(1.5))
 
 
 @test_utils.test()
@@ -330,9 +281,9 @@ def test_final_field_on_non_frozen_dataclass_is_rejected():
     with pytest.raises(TypeError, match="but is not frozen"):
         final_field_names(Mutable)
 
-    # ``eq=False`` inherits ``object.__hash__``, so the codebase-wide ``__hash__ is not None`` frozen proxy reads this
-    # plain mutable class as frozen. It must still be rejected: ``config.x = 9`` on such a class raises nothing, and
-    # the ``id(arg)``-keyed lookup cache would then keep using the kernel baked with the old value.
+    # `eq=False` inherits `object.__hash__`, so the codebase-wide `__hash__ is not None` frozen proxy reads this
+    # plain mutable class as frozen. It must still be rejected: `config.x = 9` on such a class raises nothing, and
+    # the `id(arg)`-keyed lookup cache would then keep using the kernel baked with the old value.
     @dataclass(eq=False)
     class EqFalse:
         x: Final[int]
@@ -352,37 +303,6 @@ def test_final_field_on_non_frozen_dataclass_is_rejected():
         x: Final[int]
 
     assert final_field_names(UnsafeHash) == {"x"}
-
-
-@pytest.mark.parametrize("nested", [False, True], ids=["mutable-root", "mutable-middle"])
-@test_utils.test()
-def test_kernel_rejects_final_beneath_mutable_ancestor(nested: bool) -> None:
-    """Check that accessing Final beneath a mutable root or middle dataclass raises and names the mutable ancestor."""
-
-    @dataclass(frozen=True)
-    class Inner:
-        n: typing.Final[int]
-
-    @dataclass
-    class Mutable:
-        child: Inner
-
-    @dataclass(frozen=True)
-    class FrozenTop:
-        mid: Mutable
-
-    annotation = FrozenTop if nested else Mutable
-
-    @qd.kernel
-    def read(state: annotation) -> qd.i32:
-        if qd.static(nested):
-            return qd.static(state.mid.child.n)
-
-        return qd.static(state.child.n)
-
-    mutable = Mutable(Inner(1))
-    with pytest.raises(Exception, match=r"Mutable is not frozen but reaches .*Mutable\.child\.n"):
-        read(FrozenTop(mutable) if nested else mutable)
 
 
 @pytest.mark.parametrize(
@@ -439,58 +359,16 @@ def test_nested_final_field_recompiles_per_frozen_carrier_instance():
     # Held in a list rather than passed as temporaries: the launch-context cache is keyed on the argument ids, and a
     # temporary carrier is freed straight after its launch, so the next one can be allocated at the same address and
     # collide with the previous entry. That is orthogonal to Final (it applies to any dataclass carrying a runtime
-    # scalar), but it would make the ``scale`` assertion below flaky.
+    # scalar), but it would make the `scale` assertion below flaky.
     configs = [Outer(child=Inner(n=3), scale=2), Outer(child=Inner(n=5), scale=2), Outer(child=Inner(n=5), scale=4)]
 
     k(configs[0], out)
     assert out[0] == 6
     k(configs[1], out)
     assert out[0] == 10, f"nested Final value change did not recompile: got {out[0]}, expected 10"
-    # ``scale`` is an ordinary runtime field, so it must not add a specialisation.
+    # `scale` is an ordinary runtime field, so it must not add a specialisation.
     k(configs[2], out)
     assert out[0] == 20
-
-
-@test_utils.test()
-def test_reinit_with_float_restriction_rejects_previously_accepted_dataclass_argument() -> None:
-    """Check that enabling raise_on_templated_floats rejects a previously accepted dataclass argument containing a Final
-    float, and disabling it accepts the same argument again.
-    """
-    from typing import Final
-
-    arch_name = qd.lang.impl.current_cfg().arch.name
-
-    @dataclass(frozen=True)
-    class Cfg:
-        dt: Final[float]
-        n: Final[int]
-
-    def run(cfg):
-        @qd.kernel
-        def k(config: Cfg, out: qd.types.NDArray[qd.i32, 1]):
-            v = qd.static(config.n)
-            for i in out:
-                out[i] = v
-
-        k(cfg, qd.ndarray(qd.i32, shape=(2,)))
-
-    cfg = Cfg(dt=0.5, n=3)
-
-    # First launch with the option OFF: compiles fine. A Final-bearing config is deliberately never cached, so the
-    # instance carries no ``_qd_mem_spec_sig`` to short-circuit (and thus bypass a guard) on later launches.
-    qd.init(arch=getattr(qd, arch_name))
-    run(cfg)
-    # Final-bearing config is never cached; every launch recomputes+revalidates
-    assert not hasattr(cfg, "_qd_mem_spec_sig")
-
-    # Re-initialise with the option ON and reuse the SAME instance: the recompute must re-run the guard.
-    qd.init(arch=getattr(qd, arch_name), raise_on_templated_floats=True)
-    with pytest.raises(ValueError, match="Floats not allowed as templated types"):
-        run(cfg)
-
-    # Turning the option back off serves the still-valid cached key again (the key value was never setting-dependent).
-    qd.init(arch=getattr(qd, arch_name))
-    run(cfg)
 
 
 @pytest.mark.parametrize("spec_sig_target", [SpecSigTarget.MEMORY, SpecSigTarget.DISK], ids=["memory", "disk"])
@@ -702,7 +580,7 @@ def test_get_final_value_spec_sig_live_preserves_class_identity_across_module_re
     mod = types.ModuleType(mod_name)
     sys.modules[mod_name] = mod
     try:
-        # Bind a class so it is uniquely resolvable via ``module``/``qualname`` (offline id component is None).
+        # Bind a class so it is uniquely resolvable via `module`/`qualname` (offline id component is None).
         old = enum.IntEnum("Foo", {"VALUE": 1}, module=mod_name, qualname="Foo")
         mod.Foo = old
         old_offline = get_final_value_spec_sig(old(1), spec_sig_target=SpecSigTarget.DISK)
@@ -718,7 +596,7 @@ def test_get_final_value_spec_sig_live_preserves_class_identity_across_module_re
         # Offline: both resolvable while bound, so both carry a None id component and collide. That is the safe,
         # process-stable strategy - it only fails to distinguish a (rare) reload, and never causes a wrong reuse.
         assert old_offline == new_offline
-        # In-process: ``id(cls)`` keeps the two distinct classes apart.
+        # In-process: `id(cls)` keeps the two distinct classes apart.
         assert old_live != new_live
         # Same class -> stable in-process key across launches, so legitimate kernel reuse is preserved.
         assert get_final_value_spec_sig(old(1), spec_sig_target=SpecSigTarget.MEMORY) == old_live
@@ -778,7 +656,7 @@ def test_final_first_final_path_tracks_visited_by_identity():
     class Inner(metaclass=DcMeta):
         x: Final[int]
 
-    @dcs.dataclass  # NOT frozen: a mutable ancestor of the Final leaf ``Inner.x``
+    @dcs.dataclass  # NOT frozen: a mutable ancestor of the Final leaf `Inner.x`
     class Outer(metaclass=DcMeta):
         inner: Inner
 
@@ -795,7 +673,7 @@ def test_final_enum_rejects_observable_metaclass_state():
     from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
 
     class LabeledMeta(en.EnumMeta):
-        label = "x"  # observable via ``Mode.label`` / ``cfg.mode.__class__.label``, absent from the key
+        label = "x"  # observable via `Mode.label` / `cfg.mode.__class__.label`, absent from the key
 
     class Mode(en.Enum, metaclass=LabeledMeta):
         A = 1
@@ -804,7 +682,7 @@ def test_final_enum_rejects_observable_metaclass_state():
     with pytest.raises(TypeError, match="observable class-level behavior"):
         get_final_value_spec_sig(Mode.A, spec_sig_target=SpecSigTarget.MEMORY)
 
-    class Plain(en.Enum):  # metaclass is the framework ``EnumMeta`` -> not inspected -> accepted
+    class Plain(en.Enum):  # metaclass is the framework `EnumMeta` -> not inspected -> accepted
         A = 1
         B = 2
 
@@ -840,7 +718,7 @@ def test_final_subtree_has_final_fields_predicate():
         n: Final[int]
 
     @dataclass(frozen=True)
-    class OuterViaInner:  # no own Final field; reaches one only through the nested ``Inner``
+    class OuterViaInner:  # no own Final field; reaches one only through the nested `Inner`
         child: Inner
 
     @dataclass(frozen=True)
@@ -850,7 +728,7 @@ def test_final_subtree_has_final_fields_predicate():
     assert not shf(PlainLeaf)
     assert shf(DirectFinal)
     assert shf(Inner)
-    assert shf(OuterViaInner), "a Final leaf nested under a Final-free ancestor must still disable the ancestor's cache"
+    assert shf(OuterViaInner)
     assert not shf(OuterPlain)
 
 
@@ -867,39 +745,26 @@ def test_final_enum_accepts_declared_alias() -> None:
     )
 
 
-@test_utils.test()
-def test_final_arguments_bypass_cache_keyed_by_argument_id_tuple() -> None:
-    """Check that arguments containing Final fields bypass the cache keyed by the tuple of argument IDs, while
-    arguments without Final fields populate it. This test does not check the schema caches.
-    """
-    import enum
-    from typing import Final
-
-    from quadrants.lang._kernel_specialization_mapper import KernelSpecializationMapper
-    from quadrants.lang.kernel_arguments import ArgMetadata
+@test_utils.test(arch=qd.cpu)
+def test_final_arguments_reuse_cache_keyed_by_argument_id_tuple(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Check that repeated calls with the same frozen dataclass containing a Final field reuse the argument-ID cache."""
 
     @dataclass(frozen=True)
-    class Plain:
-        a: int
+    class Config:
+        bias: typing.Final[int]
 
-    plain_mapper = KernelSpecializationMapper([ArgMetadata(Plain, "p")], [])
-    p = Plain(a=1)
-    plain_mapper.build_kernel_mem_spec_sig(False, (p,))
-    plain_mapper.build_kernel_mem_spec_sig(False, (p,))
-    assert plain_mapper._mapping_cache, "a Final-free mapper must keep its instance-keyed (count, key) cache"
+    @qd.kernel
+    def read(arg: qd.RuntimeTyped) -> qd.i32:
+        return arg.bias
 
-    class Mode(enum.Enum):
-        A = 0
-        B = 1
-
-    @dataclass(frozen=True)
-    class Cfg:
-        mode: Final[Mode]
-
-    final_mapper = KernelSpecializationMapper([ArgMetadata(Cfg, "cfg")], [])
-    cfg = Cfg(mode=Mode.A)
-    final_mapper.build_kernel_mem_spec_sig(False, (cfg,))  # clean enum accepted on the first launch
-    assert not final_mapper._mapping_cache, "a Final-bearing mapper must not populate the instance-keyed cache"
+    config = Config(3)
+    assert read(config) == 3
+    monkeypatch.setattr(
+        read._primal._mapper,
+        "_build_arg_mem_spec_sigs",
+        Mock(side_effect=AssertionError("Repeated frozen arguments must reuse the mapper entry")),
+    )
+    assert read(config) == 3
 
 
 @pytest.mark.parametrize(
@@ -989,7 +854,7 @@ def test_final_string_values_produce_distinct_disk_cache_keys():
         scale: int
 
     r_a, r_a2, r_b = [
-        build_dataclass_disk_spec_sig(False, (), config, cached_infer_dataclass_schema(config, "config"))
+        build_dataclass_disk_spec_sig((), config, cached_infer_dataclass_schema(config, "config"))
         for config in (Cfg(name="a", scale=1), Cfg(name="a", scale=1), Cfg(name="b", scale=1))
     ]
     assert isinstance(r_a, str), "a Final[str] field must not disable the offline fastcache"

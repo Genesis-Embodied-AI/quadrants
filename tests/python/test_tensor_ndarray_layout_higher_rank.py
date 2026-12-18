@@ -7,7 +7,7 @@ an earlier change widens that to:
 - Rank 5 and 6: spot checks (24 / 720 perms is too many to enumerate).
 - AugAssign + grad on a rank-4 layout-tagged ndarray.
 
-The Quadrants ``quadrants_max_num_indices`` is 12, so up to 12-D should work in principle; in practice ndrange of
+The Quadrants `quadrants_max_num_indices` is 12, so up to 12-D should work in principle; in practice ndrange of
 higher dimensions becomes expensive, and 6-D is enough to demonstrate the rewrite scales linearly with rank.
 """
 
@@ -193,9 +193,9 @@ def test_layout_rank4_tagged_matches_direct_permuted():
 
     fill_tagged(tagged)
     fill_direct(direct)
-    # ``tagged.to_numpy()`` is canonical-shaped (M, N, ...); ``direct`` holds the same canonical data but laid out at
-    # the *physical* shape. Transposing ``direct`` by the inverse permutation recovers the canonical view, which must
-    # then equal ``tagged.to_numpy()``.
+    # `tagged.to_numpy()` is canonical-shaped (M, N, ...); `direct` holds the same canonical data but laid out at
+    # the *physical* shape. Transposing `direct` by the inverse permutation recovers the canonical view, which must
+    # then equal `tagged.to_numpy()`.
     invperm = [0] * len(layout)
     for src, dst in enumerate(layout):
         invperm[dst] = src
