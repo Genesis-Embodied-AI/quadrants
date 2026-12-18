@@ -180,7 +180,7 @@ void IRBuilder::init_header() {
   // Subgroup / GroupNonUniform capabilities. Required by every SPIR-V module that lowers any `qd.simt.subgroup.*` or
   // `qd.simt.block.*` op (the new QIPC subgroup/block work in #676/#684 has significantly broadened how often these are
   // emitted). Strict Vulkan validation rejects `OpGroupNonUniform*` and the `SubgroupLocalInvocationId` BuiltIn unless
-  // these caps are declared — and drivers that tolerated their absence at i32 width still silently produce wrong
+  // these caps are declared - and drivers that tolerated their absence at i32 width still silently produce wrong
   // results for i64 ops without them. Emit unconditionally whenever the device exposes the corresponding subgroup
   // feature; the underlying caps are gated by Vulkan's `VkPhysicalDeviceSubgroupProperties::supportedOperations` query
   // in `vulkan_device_creator.cpp`.
@@ -195,8 +195,8 @@ void IRBuilder::init_header() {
     // FIXME: Vulkan's `VkPhysicalDeviceSubgroupProperties::supportedOperations` exposes
     // `VK_SUBGROUP_FEATURE_SHUFFLE_BIT` / `VK_SUBGROUP_FEATURE_SHUFFLE_RELATIVE_BIT` as bits separate from
     // `VK_SUBGROUP_FEATURE_BASIC_BIT`, and the spec permits a conformant device to advertise BASIC without SHUFFLE. A
-    // strict validator on such a device would reject every Quadrants SPIR-V module here — even kernels that do not
-    // actually use shuffle — because the declared capability is unsupported. Fix: introduce
+    // strict validator on such a device would reject every Quadrants SPIR-V module here - even kernels that do not
+    // actually use shuffle - because the declared capability is unsupported. Fix: introduce
     // `spirv_has_subgroup_shuffle{,_relative}` device caps in `rhi/rhi_constants.inc.h`, populate them from the two
     // Vulkan bits in `vulkan_device_creator.cpp::populate_subgroup_caps`, and gate the two
     // `CapabilityGroupNonUniformShuffle{,Relative}` emissions on those caps individually.
