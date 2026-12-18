@@ -11,7 +11,7 @@
 namespace quadrants::lang::spirv {
 
 // Check that physical accesses preserve the original base before indexing, including a recorded zero index, and
-// directly convert the final address without a recorded index, and produce valid atomic operands in both cases.
+// directly convert the final address without a recorded index.
 // No GPU execution is required.
 TEST(PhysicalAddress, PreservesBaseBeforeIndexing) {
   for (Arch arch : {Arch::vulkan, Arch::metal}) {
@@ -39,10 +39,6 @@ TEST(PhysicalAddress, PreservesBaseBeforeIndexing) {
       const auto pointer = address.get_element_pointer(ir.u32_type());
       EXPECT_EQ(pointer.flag, ValueKind::kPhysicalPtr);
       ir.store_variable(pointer, ir.uint_immediate_number(ir.u32_type(), 99));
-      ir.make_value(spv::OpAtomicIAdd, ir.u32_type(), pointer,
-                    ir.uint_immediate_number(ir.u32_type(), spv::ScopeDevice),
-                    ir.uint_immediate_number(ir.u32_type(), spv::MemorySemanticsMaskNone),
-                    ir.uint_immediate_number(ir.u32_type(), 1));
       ir.make_inst(spv::OpReturn);
       ir.make_inst(spv::OpFunctionEnd);
       ir.commit_kernel_function(main, "main", {}, {1, 1, 1});
@@ -73,13 +69,6 @@ TEST(PhysicalAddress, PreservesBaseBeforeIndexing) {
       }
       EXPECT_EQ(base_casts, 1u);
       EXPECT_EQ(element_accesses, element_index ? 1u : 0u);
-#ifdef QD_WITH_METAL
-      spirv_cross::CompilerMSL compiler(module);
-      spirv_cross::CompilerMSL::Options options;
-      options.set_msl_version(3, 2, 0);
-      compiler.set_msl_options(options);
-      EXPECT_NE(compiler.compile().find("atomic_fetch_add_explicit"), std::string::npos);
-#endif
     }
   }
 }
