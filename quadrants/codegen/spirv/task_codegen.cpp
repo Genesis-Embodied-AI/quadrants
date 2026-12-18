@@ -2347,7 +2347,7 @@ void TaskCodegen::generate_struct_for_kernel(OffloadedStmt *stmt) {
 // decorations (such as Coherent) on its array member. Cache by element type; this declares a type, not GPU storage.
 // We wrap the array because this code attaches Coherent using OpMemberDecorate, which requires a struct member as its
 // target. An array type alone has no struct members to decorate.
-spirv::SType TaskCodegen::get_decorated_buffer_type(spirv::SType elem_type) {
+spirv::SType TaskCodegen::get_decorated_array_wrapper_type(spirv::SType elem_type) {
   spirv::SType &wrapper = cached_decorated_buffer_type_by_elem_type_id_[elem_type.id];
   if (!wrapper.id) {
     // Create a SPIR-V type conceptually equivalent to:
@@ -2383,7 +2383,7 @@ spirv::Value TaskCodegen::at_buffer(const Stmt *ptr, DataType dt) {
     std::unordered_map<const Stmt *, PhysicalPtrComponents>::iterator comp_it = physical_ptr_components_.find(ptr);
     if (!buffer_member_decorations_.empty()) {
       // A structure member carries the requested decorations while preserving the separate base address and index.
-      const spirv::SType wrapper = get_decorated_buffer_type(elem_type);
+      const spirv::SType wrapper = get_decorated_array_wrapper_type(elem_type);
       const spirv::SType wrapper_ptr = ir_->get_pointer_type(wrapper, spv::StorageClassPhysicalStorageBuffer);
       const spirv::Value base = comp_it != physical_ptr_components_.end() ? comp_it->second.base_ptr : ptr_val;
       const spirv::Value index =

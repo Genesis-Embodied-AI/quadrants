@@ -104,7 +104,7 @@ class TaskCodegen : public IRVisitor {
   std::vector<spv::Decoration> buffer_member_decorations_;
 
  private:
-  spirv::SType get_decorated_buffer_type(spirv::SType elem_type);
+  spirv::SType get_decorated_array_wrapper_type(spirv::SType elem_type);
   void emit_headers();
   void generate_serial_kernel(OffloadedStmt *stmt);
   void gen_array_range(Stmt *stmt);
