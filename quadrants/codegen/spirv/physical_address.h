@@ -1,6 +1,7 @@
 #pragma once
 
 #include <optional>
+#include <unordered_map>
 
 #include "quadrants/codegen/spirv/spirv_ir_builder.h"
 
@@ -26,6 +27,20 @@ class PhysicalAddress {
   Value base_;
   // Absent when the original base/index decomposition is unavailable.
   std::optional<Value> element_index_;
+};
+
+// Own the recorded address calculations and missing-entry policy for the Metal workaround.
+// Callers supply address calculations without managing the workaround's map or fallback.
+class PhysicalAddresses {
+ public:
+  explicit PhysicalAddresses(IRBuilder &ir);
+
+  void record_address(const Stmt *stmt, Value base, Value element_index);
+  PhysicalAddress get_address(const Stmt *stmt, Value final_address) const;
+
+ private:
+  IRBuilder *ir_;
+  std::unordered_map<const Stmt *, PhysicalAddress> addresses_by_stmt_;
 };
 
 }  // namespace quadrants::lang::spirv

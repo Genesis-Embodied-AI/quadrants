@@ -209,9 +209,7 @@ class TaskCodegen : public IRVisitor {
   std::unordered_set<const Stmt *> uint_backed_shared_float_ptr_stmts_;
   std::unordered_map<std::vector<int>, Value, hashing::Hasher<std::vector<int>>> argid_to_tex_value_;
 
-  std::unordered_map<const Stmt *, PhysicalAddress> physical_addresses_by_stmt_;
-
-  PhysicalAddress get_physical_address(const Stmt *ptr);
+  std::unique_ptr<PhysicalAddresses> physical_addresses_;
 
   // Member decorations are fixed per task, so decorated wrapper types can be reused by element type.
   std::unordered_map<uint32_t, spirv::SType> cached_decorated_buffer_type_by_elem_type_id_;
