@@ -54,9 +54,13 @@ Value PhysicalAddress::get_indexed_element_pointer(SType element_type) const {
 }
 
 Value PhysicalAddress::get_wrapped_element_pointer(SType element_type, SType wrapper_type) const {
+  // using wrapper_pointer_type = Buffer *;
   const auto wrapper_pointer_type = ir_->get_pointer_type(wrapper_type, spv::StorageClassPhysicalStorageBuffer);
+  // Buffer *buffer = reinterpret_cast<wrapper_pointer_type>(base_address_);
   const auto buffer = ir_->make_value(spv::OpConvertUToPtr, wrapper_pointer_type, base_address_);
+  // using pointer_type = ElementType *;
   const auto pointer_type = ir_->get_pointer_type(element_type, spv::StorageClassPhysicalStorageBuffer);
+  // return &buffer->elements[element_index_.value_or(0)];
   return ir_->make_value(spv::OpAccessChain, pointer_type, buffer, /*member_index=*/ir_->const_i32_zero_,
                          element_index_.value_or(/*default_value=*/ir_->const_i32_zero_));
 }
