@@ -41,7 +41,9 @@ Value PhysicalAddress::get_element_pointer(SType element_type) const {
 }
 
 Value PhysicalAddress::get_indexed_element_pointer(SType element_pointer_type) const {
+  // ElementType *base_pointer = reinterpret_cast<ElementType *>(base_address);
   const auto base_pointer = ir_->make_value(spv::OpConvertUToPtr, element_pointer_type, base_);
+  // ElementType *element_pointer = &base_pointer[element_index];
   auto element_pointer = ir_->make_value(spv::OpPtrAccessChain, element_pointer_type, base_pointer, *element_index_);
   element_pointer.flag = ValueKind::kPhysicalPtr;
   return element_pointer;
