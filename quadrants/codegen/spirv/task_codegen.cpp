@@ -2387,7 +2387,9 @@ spirv::Value TaskCodegen::at_buffer(const Stmt *ptr, DataType dt) {
       return elem_ptr;
     }
 
-    return ir_->convert_address_to_pointer(elem_type, ptr_val);
+    spirv::Value elem_ptr = ir_->make_value(spv::OpConvertUToPtr, ptr_elem_type, ptr_val);
+    elem_ptr.flag = ValueKind::kPhysicalPtr;
+    return elem_ptr;
   }
 
   QD_ERROR_IF(!is_integral(ptr_val.stype.dt), "at_buffer failed, `ptr_val.stype.dt` is not integral. Stmt = {} : {}",

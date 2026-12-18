@@ -8,8 +8,8 @@
 
 namespace quadrants::lang::spirv {
 
-// Check that converting a numeric address provides an addressable scalar member for Metal atomic expressions.
-TEST(PhysicalPointerConversion, AtomicUsesScalarMember) {
+// Check that a bare physical-pointer conversion supports atomic add without a scalar wrapper.
+TEST(PhysicalPointerConversion, BarePointerSupportsAtomicAdd) {
   DeviceCapabilityConfig caps;
   caps.set(DeviceCapability::spirv_version, 0x10500);
   caps.set(DeviceCapability::spirv_has_int64, 1);
@@ -19,7 +19,9 @@ TEST(PhysicalPointerConversion, AtomicUsesScalarMember) {
   const auto address = ir.uint_immediate_number(ir.u64_type(), 8192);
   const auto main = ir.new_function();
   ir.start_function(main);
-  const auto pointer = ir.convert_address_to_pointer(ir.u32_type(), address);
+  auto pointer = ir.make_value(spv::OpConvertUToPtr,
+                               ir.get_pointer_type(ir.u32_type(), spv::StorageClassPhysicalStorageBuffer), address);
+  pointer.flag = ValueKind::kPhysicalPtr;
   EXPECT_EQ(pointer.flag, ValueKind::kPhysicalPtr);
   ir.make_value(spv::OpAtomicIAdd, ir.u32_type(), pointer, ir.uint_immediate_number(ir.u32_type(), spv::ScopeDevice),
                 ir.uint_immediate_number(ir.u32_type(), spv::MemorySemanticsMaskNone),
@@ -42,7 +44,8 @@ TEST(PhysicalPointerConversion, AtomicUsesScalarMember) {
   compiler.set_msl_options(options);
   const auto msl = compiler.compile();
   EXPECT_NE(msl.find("atomic_fetch_add_explicit"), std::string::npos);
-  EXPECT_NE(msl.find("->_m0"), std::string::npos);
+  EXPECT_EQ(msl.find("&(reinterpret_cast"), std::string::npos);
+  EXPECT_EQ(msl.find("struct "), std::string::npos);
 #endif
 }
 
