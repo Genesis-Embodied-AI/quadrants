@@ -140,7 +140,7 @@ Currently restricted to integer dtypes (`i32` / `u32` / `i64` / `u64`); float CA
 ## Performance and portability notes
 
 - **Atomic contention is the silent killer of throughput.** The cost of `qd.atomic_add(counter, 1)` from every thread is dominated by serialization at the location, not by the per-thread arithmetic. If many threads hit the same slot, prefer a two-stage scheme: per-warp / per-block reduction first ([`qd.simt.block.reduce`](block.md) or [`qd.simt.subgroup.reduce_add`](subgroup.md#reductions-and-scans)), then a single atomic per warp / block.
-- **Pair GPU atomics with the right fence scope.** A GPU atomic alone does not guarantee visibility of other data. Fence before the producer publishes through the atomic and after the consumer observes it, before reading the data. Use `qd.simt.block.mem_fence()` within a block or `qd.simt.grid.mem_fence()` across blocks. See [publishing other data](#publishing-other-data) for the complete protocol and platform restrictions.
+- **Pair GPU atomics with the right fence scope.** A GPU atomic alone does not guarantee visibility of other data. Fence before the producer publishes through the atomic and after the consumer observes it, before reading the data. Use [`qd.simt.block.mem_fence()`](block.md#blockmem_fence) within a block or [`qd.simt.grid.mem_fence()`](grid.md) across blocks. See [publishing other data](#publishing-other-data) for the complete protocol and platform restrictions.
 - **`f64` atomics fall off the fast path** on most backends; if you only need monotonic accumulation, consider Kahan summation (tracking a correction for floating-point rounding error) in registers and a single atomic-add at the end of the block.
 - **`atomic_mul` is generally a CAS loop** under the hood; don't put it on the hot path.
 
@@ -171,7 +171,7 @@ Use [`qd.simt.block.mem_fence()`](block.md#blockmem_fence) when both sides are i
 
 Memory ordering does not guarantee that the producer will get a chance to run. Waiting blocks can occupy the GPU resources needed by producers that have not started. See [progress restrictions](grid.md#progress-and-deadlock) before using an in-kernel polling loop; separate producer and consumer kernel launches avoid that scheduling dependency.
 
-On macOS, Metal and Vulkan through [MoltenVK](supported_systems.md#backend--os-matrix) support this cross-block protocol. Quadrants supplies coherent buffer accesses for tasks containing a grid fence; both producer and consumer fences are still required. CPU atomics guarantee SC ordering; the SIMT fence functions above are GPU-only.
+On macOS, Metal and Vulkan through [MoltenVK](supported_systems.md#backend--os-matrix) support this cross-block protocol. CPU atomics guarantee SC ordering; the SIMT fence functions above are GPU-only.
 
 ## Under the hood (advanced)
 
