@@ -2,26 +2,29 @@
 
 #include <iterator>
 
-#include "coherent_buffer_spv.h"
+#include "coherent_buffer_base_spv.h"
+#include "coherent_buffer_int8_spv.h"
+#include "coherent_buffer_int16_spv.h"
+#include "coherent_buffer_float16_spv.h"
+#include "coherent_buffer_int64_spv.h"
+#include "coherent_buffer_float64_spv.h"
 #include "workgroup_spv.h"
 
 namespace quadrants::lang::spirv {
 
 bool IRBuilder::supports_coherent_buffer_helper(DataType dtype) {
-  return dtype == PrimitiveType::u32 || dtype == PrimitiveType::i32 || dtype == PrimitiveType::f32;
+  return dtype->is<PrimitiveType>() && dtype != PrimitiveType::u1 && (is_integral(dtype) || is_real(dtype));
 }
 
 Value IRBuilder::load_coherent_buffer(Value base, Value index, const SType &element_type) {
   QD_ERROR_IF(!supports_coherent_buffer_helper(element_type.dt),
-              "Coherent GLSL buffer loads support only u32, i32 and f32; got {}", element_type.dt->to_string());
-  uses_coherent_buffer_helper_ = true;
+              "Unsupported coherent GLSL buffer load type: {}", element_type.dt->to_string());
   return call_glsl_function("load_coherent_" + element_type.dt->to_string(), element_type, {base, index});
 }
 
 void IRBuilder::store_coherent_buffer(Value base, Value index, Value value) {
   QD_ERROR_IF(!supports_coherent_buffer_helper(value.stype.dt),
-              "Coherent GLSL buffer stores support only u32, i32 and f32; got {}", value.stype.dt->to_string());
-  uses_coherent_buffer_helper_ = true;
+              "Unsupported coherent GLSL buffer store type: {}", value.stype.dt->to_string());
   call_glsl_function("store_coherent_" + value.stype.dt->to_string(), t_void_, {base, index, value});
 }
 
@@ -101,9 +104,21 @@ Value IRBuilder::call_glsl_function(const std::string &name,
 
 std::vector<std::vector<uint32_t>> IRBuilder::get_glsl_libraries() const {
   std::vector<std::vector<uint32_t>> libraries;
-  if (uses_coherent_buffer_helper_) {
-    libraries.emplace_back(std::begin(coherent_buffer_spv), std::end(coherent_buffer_spv));
-  }
+  const auto append_if_used = [&](std::initializer_list<const char *> types, const auto &code) {
+    for (const char *type : types) {
+      if (glsl_functions_.count(std::string("load_coherent_") + type) ||
+          glsl_functions_.count(std::string("store_coherent_") + type)) {
+        libraries.emplace_back(std::begin(code), std::end(code));
+        return;
+      }
+    }
+  };
+  append_if_used({"u32", "i32", "f32"}, coherent_buffer_base_spv);
+  append_if_used({"u8", "i8"}, coherent_buffer_int8_spv);
+  append_if_used({"u16", "i16"}, coherent_buffer_int16_spv);
+  append_if_used({"f16"}, coherent_buffer_float16_spv);
+  append_if_used({"u64", "i64"}, coherent_buffer_int64_spv);
+  append_if_used({"f64"}, coherent_buffer_float64_spv);
   if (glsl_functions_.count("get_work_group_id")) {
     libraries.emplace_back(std::begin(workgroup_helper_spv), std::end(workgroup_helper_spv));
   }

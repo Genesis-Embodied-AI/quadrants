@@ -2,10 +2,22 @@
 #extension GL_EXT_buffer_reference : require
 #extension GL_EXT_shader_explicit_arithmetic_types_int64 : require
 
+// Compile capability groups separately so a kernel only acquires the capabilities of the types it uses.
+#if defined(BUFFER_INT8)
+#extension GL_EXT_shader_explicit_arithmetic_types_int8 : require
+#extension GL_EXT_shader_8bit_storage : require
+#elif defined(BUFFER_INT16)
+#extension GL_EXT_shader_explicit_arithmetic_types_int16 : require
+#extension GL_EXT_shader_16bit_storage : require
+#elif defined(BUFFER_FLOAT16)
+#extension GL_EXT_shader_explicit_arithmetic_types_float16 : require
+#extension GL_EXT_shader_16bit_storage : require
+#endif
+
 // Generate each typed buffer and its load/store helpers from one definition.
 // Coherent preserves cross-block payload visibility; Volatile preserves each read.
-#define DEFINE_COHERENT_BUFFER(TYPE, SUFFIX) \
-    layout(buffer_reference, std430, buffer_reference_align = 4) buffer Buffer_##SUFFIX { \
+#define DEFINE_COHERENT_BUFFER(TYPE, SUFFIX, ALIGNMENT) \
+    layout(buffer_reference, std430, buffer_reference_align = ALIGNMENT) buffer Buffer_##SUFFIX { \
         coherent volatile TYPE elements[]; \
     }; \
     TYPE load_coherent_##SUFFIX(uint64_t base, int index) { \
@@ -15,6 +27,23 @@
         Buffer_##SUFFIX(base).elements[index] = value; \
     }
 
-DEFINE_COHERENT_BUFFER(uint, u32)
-DEFINE_COHERENT_BUFFER(int, i32)
-DEFINE_COHERENT_BUFFER(float, f32)
+#if defined(BUFFER_INT8)
+DEFINE_COHERENT_BUFFER(uint8_t, u8, 1)
+DEFINE_COHERENT_BUFFER(int8_t, i8, 1)
+#elif defined(BUFFER_INT16)
+DEFINE_COHERENT_BUFFER(uint16_t, u16, 2)
+DEFINE_COHERENT_BUFFER(int16_t, i16, 2)
+#elif defined(BUFFER_FLOAT16)
+DEFINE_COHERENT_BUFFER(float16_t, f16, 2)
+#elif defined(BUFFER_INT64)
+DEFINE_COHERENT_BUFFER(uint64_t, u64, 8)
+DEFINE_COHERENT_BUFFER(int64_t, i64, 8)
+#elif defined(BUFFER_FLOAT64)
+DEFINE_COHERENT_BUFFER(double, f64, 8)
+#elif defined(BUFFER_BASE)
+DEFINE_COHERENT_BUFFER(uint, u32, 4)
+DEFINE_COHERENT_BUFFER(int, i32, 4)
+DEFINE_COHERENT_BUFFER(float, f32, 4)
+#else
+#error Select a buffer capability group
+#endif

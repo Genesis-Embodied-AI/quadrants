@@ -94,7 +94,9 @@ TEST(MetalTaskCodegen, CoherenceForGridFencesOnly) {
 
 // Check that coherent physical loads and stores link typed GLSL helpers into valid Vulkan shader modules.
 TEST(MetalTaskCodegen, CompiledCoherentBufferHelpers) {
-  for (DataType dtype : {PrimitiveType::u32, PrimitiveType::i32, PrimitiveType::f32}) {
+  for (DataType dtype : {PrimitiveType::u1, PrimitiveType::u8, PrimitiveType::i8, PrimitiveType::u16,
+                         PrimitiveType::i16, PrimitiveType::u32, PrimitiveType::i32, PrimitiveType::u64,
+                         PrimitiveType::i64, PrimitiveType::f16, PrimitiveType::f32, PrimitiveType::f64}) {
     SCOPED_TRACE(dtype->to_string());
     OffloadedStmt task(OffloadedTaskType::serial, Arch::metal, nullptr);
     task.body->push_back<InternalFuncStmt>("gridMemoryBarrier", std::vector<Stmt *>{});
@@ -110,6 +112,14 @@ TEST(MetalTaskCodegen, CompiledCoherentBufferHelpers) {
     caps.set(DeviceCapability::spirv_version, 0x10500);
     caps.set(DeviceCapability::spirv_has_int64, 1);
     caps.set(DeviceCapability::spirv_has_physical_storage_buffer, 1);
+    const bool narrow8 = dtype == PrimitiveType::u1 || dtype == PrimitiveType::u8 || dtype == PrimitiveType::i8;
+    const bool narrow16 = dtype == PrimitiveType::u16 || dtype == PrimitiveType::i16;
+    caps.set(DeviceCapability::spirv_has_int8, narrow8);
+    caps.set(DeviceCapability::spirv_has_int16, narrow16);
+    caps.set(DeviceCapability::spirv_has_float16, dtype == PrimitiveType::f16);
+    caps.set(DeviceCapability::spirv_has_float64, dtype == PrimitiveType::f64);
+    caps.set(DeviceCapability::spirv_has_storage_buffer_8bit_access, narrow8);
+    caps.set(DeviceCapability::spirv_has_storage_buffer_16bit_access, narrow16 || dtype == PrimitiveType::f16);
     TaskCodegen::Params params{};
     params.task_ir = &task;
     params.arch = Arch::metal;
@@ -128,32 +138,29 @@ TEST(MetalTaskCodegen, CompiledCoherentBufferHelpers) {
     EXPECT_TRUE(tools.Validate(module)) << diagnostics;
     std::string assembly;
     ASSERT_TRUE(tools.Disassemble(module, &assembly));
-    EXPECT_NE(assembly.find("load_coherent_" + dtype->to_string()), std::string::npos);
-    EXPECT_NE(assembly.find("store_coherent_" + dtype->to_string()), std::string::npos);
+    // Booleans retain the existing u8-load/i8-store representation.
+    const std::string load_type = dtype == PrimitiveType::u1 ? "u8" : dtype->to_string();
+    const std::string store_type = dtype == PrimitiveType::u1 ? "i8" : dtype->to_string();
+    EXPECT_NE(assembly.find("load_coherent_" + load_type), std::string::npos);
+    EXPECT_NE(assembly.find("store_coherent_" + store_type), std::string::npos);
+    EXPECT_EQ(assembly.find("OpCapability Float64") != std::string::npos, dtype == PrimitiveType::f64);
+    EXPECT_EQ(assembly.find("OpCapability Float16") != std::string::npos, dtype == PrimitiveType::f16);
+    EXPECT_EQ(assembly.find("OpCapability Int8") != std::string::npos, narrow8);
+    EXPECT_EQ(assembly.find("OpCapability Int16") != std::string::npos, narrow16);
     EXPECT_NE(assembly.find("Coherent"), std::string::npos);
     EXPECT_NE(assembly.find("Volatile"), std::string::npos);
     EXPECT_EQ(assembly.find(" Import"), std::string::npos);
   }
 }
 
-// Check that unsupported coherent physical accesses fail explicitly instead of using handwritten SPIR-V fallbacks.
-TEST(MetalTaskCodegen, RejectsUnsupportedCoherentPhysicalAccesses) {
-  for (const std::string operation : {"load", "store", "atomic"}) {
-    SCOPED_TRACE(operation);
+// Check that coherent physical atomics fail explicitly instead of using a handwritten SPIR-V fallback.
+TEST(MetalTaskCodegen, RejectsCoherentPhysicalAtomics) {
     OffloadedStmt task(OffloadedTaskType::serial, Arch::metal, nullptr);
     task.body->push_back<InternalFuncStmt>("gridMemoryBarrier", std::vector<Stmt *>{});
     auto *address = task.body->push_back<ConstStmt>(TypedConstant(uint64_t(4096)));
-    if (operation == "load") {
-      auto *loaded = task.body->push_back<GlobalLoadStmt>(address);
-      loaded->ret_type = PrimitiveType::u64;
-    } else if (operation == "store") {
-      auto *value = task.body->push_back<ConstStmt>(TypedConstant(uint64_t(7)));
-      task.body->push_back<GlobalStoreStmt>(address, value);
-    } else {
-      auto *value = task.body->push_back<ConstStmt>(TypedConstant(uint32_t(7)));
-      auto *atomic = task.body->push_back<AtomicOpStmt>(AtomicOpType::add, address, value);
-      atomic->ret_type = PrimitiveType::u32;
-    }
+    auto *value = task.body->push_back<ConstStmt>(TypedConstant(uint32_t(7)));
+    auto *atomic = task.body->push_back<AtomicOpStmt>(AtomicOpType::add, address, value);
+    atomic->ret_type = PrimitiveType::u32;
     CompileConfig config;
     KernelContextAttributes context;
     DeviceCapabilityConfig caps;
@@ -170,12 +177,11 @@ TEST(MetalTaskCodegen, RejectsUnsupportedCoherentPhysicalAccesses) {
     MetalTaskCodegen codegen(params);
     try {
       codegen.run();
-      FAIL() << "Expected unsupported coherent access to be rejected";
+      ADD_FAILURE() << "Expected coherent physical atomics to be rejected";
     } catch (const std::string &message) {
-      const std::string expected = operation == "atomic" ? "require GLSL helpers" : "support only u32, i32 and f32";
+      const std::string expected = "require GLSL helpers";
       EXPECT_NE(message.find(expected), std::string::npos) << message;
     }
-  }
 }
 
 }  // namespace

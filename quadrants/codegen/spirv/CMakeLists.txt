@@ -28,7 +28,7 @@ function(qd_add_shader_helper build_target input_filepath output_filepath array_
     # -Od: Disable optimization during shader compilation.
     # --vn: Write a C header containing an array with the specified name.
     # -o: Write the generated header to the specified output path.
-    COMMAND "${QD_GLSLANG_EXECUTABLE}" -V --target-env "${target_env}" --no-link -Od
+    COMMAND "${QD_GLSLANG_EXECUTABLE}" -V --target-env "${target_env}" --no-link -Od ${ARGN}
       --vn "${array_name}" "${source_path}" -o "${output_path}"
     DEPENDS "${source_path}" "${QD_GLSLANG_EXECUTABLE}"
     COMMENT "Compiling GLSL helper ${input_filepath}"
@@ -40,8 +40,12 @@ endfunction()
 
 add_library(spirv_codegen)
 qd_add_shader_helper(spirv_codegen shaders/workgroup.comp workgroup_spv.h workgroup_helper_spv vulkan1.0)
-qd_add_shader_helper(spirv_codegen shaders/coherent_buffer.comp coherent_buffer_spv.h
-  coherent_buffer_spv vulkan1.2)
+# Keep optional scalar capabilities out of kernels that do not use them.
+foreach(group IN ITEMS base int8 int16 float16 int64 float64)
+  string(TOUPPER "${group}" group_define)
+  qd_add_shader_helper(spirv_codegen shaders/coherent_buffer.comp coherent_buffer_${group}_spv.h
+    coherent_buffer_${group}_spv vulkan1.2 -DBUFFER_${group_define}=1)
+endforeach()
 target_sources(spirv_codegen
   PRIVATE
     adstack_bound_reducer_shader.cpp

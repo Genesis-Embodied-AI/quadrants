@@ -531,7 +531,6 @@ class IRBuilder {
 
   std::vector<std::vector<uint32_t>> get_glsl_libraries() const;
   std::unordered_map<std::string, Value> glsl_functions_;
-  bool uses_coherent_buffer_helper_{false};
 
   Value get_const(const SType &dtype, const uint64_t *pvalue, bool cache);
   SType declare_primitive_type(DataType dt);

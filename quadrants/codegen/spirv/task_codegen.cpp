@@ -2354,7 +2354,7 @@ spirv::Value TaskCodegen::at_buffer(const Stmt *ptr, DataType dt) {
     std::unordered_map<const Stmt *, PhysicalPtrComponents>::iterator comp_it = physical_ptr_components_.find(ptr);
     QD_ERROR_IF(!buffer_member_decorations_.empty(),
                 "Coherent physical-buffer pointer operations (including atomics) require GLSL helpers; "
-                "this prototype only supports u32, i32 and f32 loads and stores.");
+                "this prototype currently provides load/store helpers only.");
 
     // Prefer base-pointer + OpPtrAccessChain when we have decomposed components.  This makes SPIRV-Cross emit
     // base[index]  instead of per-element  reinterpret_cast<device T*>(ulong_expr)  which triggers a Metal shader
