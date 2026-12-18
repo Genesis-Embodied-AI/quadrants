@@ -21,8 +21,7 @@ TEST(PhysicalPointerConversion, AtomicUsesScalarMember) {
   ir.start_function(main);
   const auto pointer = ir.convert_address_to_pointer(ir.u32_type(), address);
   EXPECT_EQ(pointer.flag, ValueKind::kPhysicalPtr);
-  ir.make_value(spv::OpAtomicIAdd, ir.u32_type(), pointer,
-                ir.uint_immediate_number(ir.u32_type(), spv::ScopeDevice),
+  ir.make_value(spv::OpAtomicIAdd, ir.u32_type(), pointer, ir.uint_immediate_number(ir.u32_type(), spv::ScopeDevice),
                 ir.uint_immediate_number(ir.u32_type(), spv::MemorySemanticsMaskNone),
                 ir.uint_immediate_number(ir.u32_type(), 1));
   ir.make_inst(spv::OpReturn);
