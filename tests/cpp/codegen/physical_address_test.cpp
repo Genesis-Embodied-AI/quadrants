@@ -11,7 +11,7 @@
 namespace quadrants::lang::spirv {
 
 // Check that physical accesses preserve the original base before indexing, including a recorded zero index, and
-// delegate to the builder conversion without a recorded index, and produce valid atomic operands in both cases.
+// directly convert the final address without a recorded index, and produce valid atomic operands in both cases.
 // No GPU execution is required.
 TEST(PhysicalAddress, PreservesBaseBeforeIndexing) {
   for (Arch arch : {Arch::vulkan, Arch::metal}) {
@@ -72,7 +72,7 @@ TEST(PhysicalAddress, PreservesBaseBeforeIndexing) {
         }
       }
       EXPECT_EQ(base_casts, 1u);
-      EXPECT_EQ(element_accesses, 1u);
+      EXPECT_EQ(element_accesses, element_index ? 1u : 0u);
 #ifdef QD_WITH_METAL
       spirv_cross::CompilerMSL compiler(module);
       spirv_cross::CompilerMSL::Options options;
@@ -84,8 +84,8 @@ TEST(PhysicalAddress, PreservesBaseBeforeIndexing) {
   }
 }
 
-// Check that TaskCodegen constructs a valid scalar-member pointer for atomic accesses without a recorded base/index.
-TEST(PhysicalAddress, TaskCodegenHandlesScalarAtomicPointer) {
+// Check that TaskCodegen constructs a valid bare pointer for atomic accesses without a recorded base/index.
+TEST(PhysicalAddress, TaskCodegenHandlesBareAtomicPointer) {
   for (Arch arch : {Arch::vulkan, Arch::metal}) {
     SCOPED_TRACE(arch_name(arch));
     OffloadedStmt task(OffloadedTaskType::serial, arch, nullptr);
