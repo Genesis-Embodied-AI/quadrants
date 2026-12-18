@@ -87,7 +87,7 @@ StorageLayoutPtr StorageBuilder::create_struct(std::vector<StorageMember> member
   if (found != layouts_.end()) {
     return found->second;
   }
-  auto layout = std::make_shared<StorageLayout>();
+  auto layout = std::shared_ptr<StorageLayout>(new StorageLayout);
   layout->owner_ = this;
   layout->type_ = emit_struct(members);
   layout->members_ = std::move(members);

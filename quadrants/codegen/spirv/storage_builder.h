@@ -37,7 +37,8 @@ class StorageLayout {
  private:
   friend class StorageBuilder;
   friend class StorageReference;
-  StorageBuilder *owner_;
+  StorageLayout() = default;
+  StorageBuilder *owner_{nullptr};
   SType type_;
   std::vector<StorageMember> members_;
 };
