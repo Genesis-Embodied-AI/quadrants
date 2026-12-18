@@ -155,33 +155,33 @@ TEST(MetalTaskCodegen, CompiledCoherentBufferHelpers) {
 
 // Check that coherent physical atomics fail explicitly instead of using a handwritten SPIR-V fallback.
 TEST(MetalTaskCodegen, RejectsCoherentPhysicalAtomics) {
-    OffloadedStmt task(OffloadedTaskType::serial, Arch::metal, nullptr);
-    task.body->push_back<InternalFuncStmt>("gridMemoryBarrier", std::vector<Stmt *>{});
-    auto *address = task.body->push_back<ConstStmt>(TypedConstant(uint64_t(4096)));
-    auto *value = task.body->push_back<ConstStmt>(TypedConstant(uint32_t(7)));
-    auto *atomic = task.body->push_back<AtomicOpStmt>(AtomicOpType::add, address, value);
-    atomic->ret_type = PrimitiveType::u32;
-    CompileConfig config;
-    KernelContextAttributes context;
-    DeviceCapabilityConfig caps;
-    caps.set(DeviceCapability::spirv_version, 0x10500);
-    caps.set(DeviceCapability::spirv_has_int64, 1);
-    caps.set(DeviceCapability::spirv_has_physical_storage_buffer, 1);
-    TaskCodegen::Params params{};
-    params.task_ir = &task;
-    params.arch = Arch::metal;
-    params.caps = &caps;
-    params.compile_config = &config;
-    params.ctx_attribs = &context;
-    params.qd_kernel_name = "unsupported_coherent_access";
-    MetalTaskCodegen codegen(params);
-    try {
-      codegen.run();
-      ADD_FAILURE() << "Expected coherent physical atomics to be rejected";
-    } catch (const std::string &message) {
-      const std::string expected = "require GLSL helpers";
-      EXPECT_NE(message.find(expected), std::string::npos) << message;
-    }
+  OffloadedStmt task(OffloadedTaskType::serial, Arch::metal, nullptr);
+  task.body->push_back<InternalFuncStmt>("gridMemoryBarrier", std::vector<Stmt *>{});
+  auto *address = task.body->push_back<ConstStmt>(TypedConstant(uint64_t(4096)));
+  auto *value = task.body->push_back<ConstStmt>(TypedConstant(uint32_t(7)));
+  auto *atomic = task.body->push_back<AtomicOpStmt>(AtomicOpType::add, address, value);
+  atomic->ret_type = PrimitiveType::u32;
+  CompileConfig config;
+  KernelContextAttributes context;
+  DeviceCapabilityConfig caps;
+  caps.set(DeviceCapability::spirv_version, 0x10500);
+  caps.set(DeviceCapability::spirv_has_int64, 1);
+  caps.set(DeviceCapability::spirv_has_physical_storage_buffer, 1);
+  TaskCodegen::Params params{};
+  params.task_ir = &task;
+  params.arch = Arch::metal;
+  params.caps = &caps;
+  params.compile_config = &config;
+  params.ctx_attribs = &context;
+  params.qd_kernel_name = "unsupported_coherent_access";
+  MetalTaskCodegen codegen(params);
+  try {
+    codegen.run();
+    ADD_FAILURE() << "Expected coherent physical atomics to be rejected";
+  } catch (const std::string &message) {
+    const std::string expected = "require GLSL helpers";
+    EXPECT_NE(message.find(expected), std::string::npos) << message;
+  }
 }
 
 }  // namespace
