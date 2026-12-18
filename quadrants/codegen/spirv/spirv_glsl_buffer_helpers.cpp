@@ -25,8 +25,8 @@ void IRBuilder::store_coherent_buffer(Value base, Value index, Value value) {
 // GLSL scalar parameters are Function-storage pointers. Each call copies arguments into local variables, matching
 // glslang's ABI, while the compiled helper supplies the buffer layout, decorations, address conversion and access.
 Value IRBuilder::call_coherent_buffer_helper(const std::string &name,
-                                           const SType &return_type,
-                                           const std::vector<Value> &arguments) {
+                                             const SType &return_type,
+                                             const std::vector<Value> &arguments) {
   auto &function = coherent_buffer_helpers_[name];
   if (!function.id) {
     std::vector<SType> parameter_types;
@@ -42,11 +42,13 @@ Value IRBuilder::call_coherent_buffer_helper(const std::string &name,
     type_declaration.commit(&global_);
     function = new_value(function_type, ValueKind::kFunction);
     decorate(spv::OpDecorate, function, spv::DecorationLinkageAttributes, name, spv::LinkageTypeImport);
-    ib_.begin(spv::OpFunction).add_seq(return_type, function, 0, function_type)
+    ib_.begin(spv::OpFunction)
+        .add_seq(return_type, function, 0, function_type)
         .commit(&imported_glsl_function_declarations_);
     for (const auto &parameter_type : parameter_types) {
       Value parameter = new_value(parameter_type, ValueKind::kVariablePtr);
-      ib_.begin(spv::OpFunctionParameter).add_seq(parameter_type, parameter)
+      ib_.begin(spv::OpFunctionParameter)
+          .add_seq(parameter_type, parameter)
           .commit(&imported_glsl_function_declarations_);
     }
     ib_.begin(spv::OpFunctionEnd).commit(&imported_glsl_function_declarations_);

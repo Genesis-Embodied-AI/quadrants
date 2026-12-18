@@ -2384,7 +2384,8 @@ spirv::Value TaskCodegen::at_buffer(const Stmt *ptr, DataType dt) {
     if (!buffer_member_decorations_.empty()) {
       // A structure member carries the requested decorations while preserving the separate base address and index.
       const spirv::SType array_wrapper = get_decorated_array_wrapper_type(elem_type);
-      const spirv::SType array_wrapper_ptr = ir_->get_pointer_type(array_wrapper, spv::StorageClassPhysicalStorageBuffer);
+      const spirv::SType array_wrapper_ptr =
+          ir_->get_pointer_type(array_wrapper, spv::StorageClassPhysicalStorageBuffer);
       // Think of an array laid out consecutively in GPU memory, with each element occupying four bytes:
       //
       //   Address:      1000    1004    1008    1012

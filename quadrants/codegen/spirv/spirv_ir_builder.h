@@ -529,8 +529,9 @@ class IRBuilder {
   // Return the first matching instruction's word index, or spirv_module.size() if absent.
   static size_t find_instruction(const std::vector<uint32_t> &spirv_module, spv::Op opcode);
 
-  Value call_coherent_buffer_helper(const std::string &name, const SType &return_type,
-                                   const std::vector<Value> &arguments);
+  Value call_coherent_buffer_helper(const std::string &name,
+                                    const SType &return_type,
+                                    const std::vector<Value> &arguments);
   std::vector<std::vector<uint32_t>> get_coherent_buffer_libraries() const;
   std::unordered_map<std::string, Value> coherent_buffer_helpers_;
   bool uses_workgroup_helper_{false};
