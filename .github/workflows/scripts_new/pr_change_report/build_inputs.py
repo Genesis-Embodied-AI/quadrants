@@ -3,20 +3,20 @@
 
 For each supported file changed in the PR (Python, C/C++, Markdown, shell, YAML) this writes:
 
-  ``<output_dir>/summary.json``        list of ``{path, language, total, added, removed, is_deleted}``
-  ``<output_dir>/files_needing_function_attribution.txt``
+  `<output_dir>/summary.json`        list of `{path, language, total, added, removed, is_deleted}`
+  `<output_dir>/files_needing_function_attribution.txt`
                                      Python/C++ paths sent to the function-attribution agent (one per line)
-  ``<output_dir>/diffs/<path>.diff``   per-file unified diff vs. merge-base
-  ``<output_dir>/head/<path>``         HEAD content of the file (always present)
-  ``<output_dir>/base/<path>``         file content at merge-base (absent for newly added files)
+  `<output_dir>/diffs/<path>.diff`   per-file unified diff vs. merge-base
+  `<output_dir>/head/<path>`         HEAD content of the file (always present)
+  `<output_dir>/base/<path>`         file content at merge-base (absent for newly added files)
 
-``files_needing_function_attribution.txt`` selects files for per-function analysis, not files for the report. It
-contains only non-deleted Python/C++ files, preserving their relative order in ``summary.json``. Deleted files have no
+`files_needing_function_attribution.txt` selects files for per-function analysis, not files for the report. It
+contains only non-deleted Python/C++ files, preserving their relative order in `summary.json`. Deleted files have no
 HEAD content for the agent to inspect; Markdown, shell, and YAML files receive file-level counts only. All supported
-files, including deletions, remain in ``summary.json`` and the report totals.
+files, including deletions, remain in `summary.json` and the report totals.
 
-``total`` is the number of code lines in the BASE (pre-PR, merge-base) version of the file, i.e. the size of the file
-before this PR's changes. For newly-added files this is 0. ``added`` and ``removed`` are the number of code lines added
+`total` is the number of code lines in the BASE (pre-PR, merge-base) version of the file, i.e. the size of the file
+before this PR's changes. For newly-added files this is 0. `added` and `removed` are the number of code lines added
 or removed by this PR (vs. merge-base).
 
 Counting rules:
@@ -38,7 +38,7 @@ Counting rules:
 |              | inside them is also excluded.                                                                    |
 +--------------+--------------------------------------------------------------------------------------------------+
 
-The agent identifies function ranges from these inputs. ``render_report.py`` uses the inputs and agent output to render
+The agent identifies function ranges from these inputs. `render_report.py` uses the inputs and agent output to render
 all report artifacts.
 """
 
@@ -60,7 +60,7 @@ TEXT_LANGUAGE_BY_EXTENSION = {".md": "md", ".sh": "sh", ".yaml": "yaml", ".yml":
 
 
 def run_git(args: list[str], *, check: bool = True) -> str:
-    """Run a git command and return stdout. Empty string on failure when ``check=False``."""
+    """Run a git command and return stdout. Empty string on failure when `check=False`."""
     result = subprocess.run(["git", *args], capture_output=True, text=True, check=False)
     if result.returncode != 0:
         if check:
@@ -82,7 +82,7 @@ def language_for(path: str) -> str | None:
 def strip_cpp_comments(src: str) -> str:
     """Replace C/C++ comments with whitespace, preserving line numbering.
 
-    Handles ``// ...`` line comments, ``/* ... */`` block comments (including multi-line), and
+    Handles `// ...` line comments, `/* ... */` block comments (including multi-line), and
     leaves contents of string and char literals intact.
     """
     out: list[str] = []
@@ -166,18 +166,18 @@ for _name in ("FSTRING_START", "FSTRING_MIDDLE", "FSTRING_END"):
 
 
 def _python_code_line_set(src: str) -> set[int]:
-    """Lines of ``src`` (1-indexed) that contain at least one non-string, non-comment token.
+    """Lines of `src` (1-indexed) that contain at least one non-string, non-comment token.
 
     Multi-line strings, docstrings, and continuation lines of multi-line strings are excluded.
-    A line that contains a string literal alongside real code (e.g. ``x = "foo"``) is still code,
-    because the ``=`` and ``x`` are non-excluded tokens on that line.
+    A line that contains a string literal alongside real code (e.g. `x = "foo"`) is still code,
+    because the `=` and `x` are non-excluded tokens on that line.
     """
     code_lines: set[int] = set()
     try:
         tokens = list(tokenize.generate_tokens(io.StringIO(src).readline))
     except (tokenize.TokenizeError, IndentationError, SyntaxError):
         # Malformed or partial source: fall back to a coarse heuristic that treats any non-blank
-        # non-``#`` line as code. Multi-line string lines may be over-counted in this fallback.
+        # non-`#` line as code. Multi-line string lines may be over-counted in this fallback.
         for idx, line in enumerate(src.splitlines(), start=1):
             stripped = line.strip()
             if stripped and not stripped.startswith("#"):
@@ -193,10 +193,10 @@ def _python_code_line_set(src: str) -> set[int]:
 
 
 def _cpp_code_line_set(src: str) -> set[int]:
-    """Lines of ``src`` (1-indexed) that contain at least one non-comment, non-blank character.
+    """Lines of `src` (1-indexed) that contain at least one non-comment, non-blank character.
 
-    String literal contents are kept (a string literal is a code expression). ``// ...`` line
-    comments and ``/* ... */`` block comments are stripped first, so a line that holds only a
+    String literal contents are kept (a string literal is a code expression). `// ...` line
+    comments and `/* ... */` block comments are stripped first, so a line that holds only a
     block comment becomes blank and is excluded.
     """
     src = strip_cpp_comments(src)
@@ -205,7 +205,7 @@ def _cpp_code_line_set(src: str) -> set[int]:
         stripped = line.strip()
         if not stripped:
             continue
-        # Defensive: if ``strip_cpp_comments`` left a ``//`` (malformed source edge case), skip it.
+        # Defensive: if `strip_cpp_comments` left a `//` (malformed source edge case), skip it.
         if stripped.startswith("//"):
             continue
         code_lines.add(idx)
@@ -238,11 +238,11 @@ HUNK_RE = re.compile(r"@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
 
 
 def diff_changed_line_numbers(diff_text: str) -> tuple[list[int], list[int]]:
-    """Walk a unified diff and return ``(added_new_line_nos, removed_old_line_nos)``.
+    """Walk a unified diff and return `(added_new_line_nos, removed_old_line_nos)`.
 
-    Each list contains the 1-indexed line number that each ``+`` (or ``-``) line maps to in the
+    Each list contains the 1-indexed line number that each `+` (or `-`) line maps to in the
     new (or old) file -- one entry per diff line. Hunk headers, file headers and the
-    ``\\ No newline at end of file`` marker are skipped.
+    `\\ No newline at end of file` marker are skipped.
     """
     added: list[int] = []
     removed: list[int] = []
@@ -280,8 +280,8 @@ def diff_changed_line_numbers(diff_text: str) -> tuple[list[int], list[int]]:
 def diff_added_removed(diff_text: str, head_codes: set[int], base_codes: set[int]) -> tuple[int, int]:
     """Count code-line additions and removals in a unified diff.
 
-    A ``+`` line is counted if its new-file line number is in ``head_codes``; a ``-`` line is
-    counted if its old-file line number is in ``base_codes``. This excludes block-comment
+    A `+` line is counted if its new-file line number is in `head_codes`; a `-` line is
+    counted if its old-file line number is in `base_codes`. This excludes block-comment
     content correctly because the code-line sets were computed with full comment stripping.
     """
     added_lines, removed_lines = diff_changed_line_numbers(diff_text)
@@ -291,11 +291,11 @@ def diff_added_removed(diff_text: str, head_codes: set[int], base_codes: set[int
 
 
 def diff_touched_ranges(diff_text: str) -> tuple[list[tuple[int, int]], list[tuple[int, int]]]:
-    """Return the (head_ranges, base_ranges) covered by hunks of ``diff_text``.
+    """Return the (head_ranges, base_ranges) covered by hunks of `diff_text`.
 
-    Each range is ``(start_line, end_line)`` 1-indexed inclusive. The head ranges cover the
-    new-file line numbers spanned by each hunk's ``+``/context lines; base ranges cover the
-    old-file line numbers spanned by ``-``/context lines. Useful as a hint to the agent about
+    Each range is `(start_line, end_line)` 1-indexed inclusive. The head ranges cover the
+    new-file line numbers spanned by each hunk's `+`/context lines; base ranges cover the
+    old-file line numbers spanned by `-`/context lines. Useful as a hint to the agent about
     where to look for changed functions without scanning the whole file.
     """
     head_ranges: list[tuple[int, int]] = []

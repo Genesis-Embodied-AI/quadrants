@@ -127,7 +127,7 @@ def test_dot():
 
 
 def _test_frobenius_inner(n, dt):
-    """Frobenius inner product ⟨A, B⟩ = sum_ij A_ij B_ij at size n×n."""
+    """Frobenius inner product <A, B> = sum_ij A_ij B_ij at size nxn."""
     A = qd.Matrix.field(n, n, dtype=dt, shape=())
     B = qd.Matrix.field(n, n, dtype=dt, shape=())
     out_method = qd.field(dtype=dt, shape=())
@@ -167,7 +167,7 @@ def test_frobenius_inner_f64(n):
 
 
 def _test_frobenius_inner_rectangular(rows, cols, dt):
-    """Frobenius inner product on non-square matrices (qipc uses 9×12, 12×3, etc.)."""
+    """Frobenius inner product on non-square matrices (qipc uses 9x12, 12x3, etc.)."""
     A = qd.Matrix.field(rows, cols, dtype=dt, shape=())
     B = qd.Matrix.field(rows, cols, dtype=dt, shape=())
     out = qd.field(dtype=dt, shape=())
@@ -216,11 +216,11 @@ def test_frobenius_inner_rectangular_f64(rows, cols):
 
 
 def _test_matmul_chain(rows_a, cols_a, cols_b, cols_c, dt):
-    """3-way matmul chain: ``(rows_a × cols_a) · (cols_a × cols_b) · (cols_b × cols_c) → (rows_a × cols_c)``.
+    """3-way matmul chain: `(rows_a x cols_a) * (cols_a x cols_b) * (cols_b x cols_c) -> (rows_a x cols_c)`.
 
-    Verifies that ``Matrix.__matmul__`` compiles and is numerically correct at the requested size. Quadrants
+    Verifies that `Matrix.__matmul__` compiles and is numerically correct at the requested size. Quadrants
     imposes no enforced size cap on matmul, but the unrolled `static(range)` triple loop produces
-    ``rows_a * cols_a * cols_b + rows_a * cols_b * cols_c`` FMAs per kernel call, so this test catches compile-time
+    `rows_a * cols_a * cols_b + rows_a * cols_b * cols_c` FMAs per kernel call, so this test catches compile-time
     blow-up or back-end miscompiles at large sizes. The largest parametrize value is the chain qipc actually uses;
     smaller values are cheap sanity checks that the same code path still works.
     """
@@ -398,13 +398,13 @@ def test_mat_inverse_size(n):
 # ---------------------------------------------------------------------------
 # Matrix.inverse for N up to 12 (LU with partial pivoting).
 #
-# qipc's ABD diagonal preconditioner needs Matrix.inverse at sizes up to 12×12. The existing closed-form path
-# (≤ 4×4) is preserved; sizes 5–12 dispatch to a generic LU-with-partial-pivoting impl.
+# qipc's ABD diagonal preconditioner needs Matrix.inverse at sizes up to 12x12. The existing closed-form path
+# (<= 4x4) is preserved; sizes 5-12 dispatch to a generic LU-with-partial-pivoting impl.
 # ---------------------------------------------------------------------------
 
 
 def _inverse_diagonally_dominant(n_, dt_):
-    """Random N×N with a strong diagonal — well-conditioned, non-symmetric."""
+    """Random NxN with a strong diagonal - well-conditioned, non-symmetric."""
     np_dt = np.float32 if dt_ == qd.f32 else np.float64
     rng = np.random.default_rng(0xD0B7 + n_)
     M = rng.standard_normal((n_, n_)).astype(np_dt)
@@ -457,7 +457,7 @@ def _test_inverse_at_size(n_, dt_, factory):
         atol=tol,
         err_msg=f"size {n_}, factory {factory.__name__}, cond={cond:.2e}",
     )
-    # Round-trip M @ M⁻¹ ≈ I.
+    # Round-trip M @ M^(-1) ~= I.
     np.testing.assert_allclose(M @ inv_np, np.eye(n_), rtol=tol, atol=tol)
 
 

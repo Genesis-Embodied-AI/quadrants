@@ -1,6 +1,20 @@
-from typing import Union
+from typing import Any, Optional, Union, cast
 
 from quadrants._lib import core as qd_python_core
+from quadrants._lib.core.quadrants_python import DataTypeCxx
+
+
+def _datatype_cxx_or_operator(self: DataTypeCxx, other: object) -> object:
+    """Handle dtype unions such as `qd.f32 | None`, returning `typing.Optional[qd.f32]`."""
+    if other is None or other is type(None):
+        return cast(Any, Optional)[self]
+
+    return NotImplemented
+
+
+# Primitive dtypes are C++ instances, so Python's default type union operator does not apply.
+setattr(qd_python_core.DataTypeCxx, "__or__", _datatype_cxx_or_operator)
+
 
 # ========================================
 # real types

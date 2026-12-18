@@ -1,23 +1,23 @@
 """Wrapper-in-struct unwrap behaviour.
 
-Pins the contract that a ``qd.Tensor`` wrapper stored as a *field* of a struct passed to a kernel is unwrapped to its
+Pins the contract that a `qd.Tensor` wrapper stored as a *field* of a struct passed to a kernel is unwrapped to its
 bare impl before the kernel-side type resolution / template-mapper / fastcache validator / AST-build-time attribute
 access run.
 
-Without this contract the Genesis Tier-1 migration crashes with ``QuadrantsRuntimeTypeError: Argument of type Tensor
-cannot be converted into required type NdarrayType(...)`` and (when no crash) silently falls off the fastcache
-fast-path with ``[FASTCACHE][PARAM_INVALID] Parameter with path (...) and type Tensor not allowed by fast cache``.
+Without this contract the Genesis Tier-1 migration crashes with `QuadrantsRuntimeTypeError: Argument of type Tensor
+cannot be converted into required type NdarrayType(...)` and (when no crash) silently falls off the fastcache
+fast-path with `[FASTCACHE][PARAM_INVALID] Parameter with path (...) and type Tensor not allowed by fast cache`.
 
-Genesis uses two different struct shapes depending on the global ``gs.use_ndarray`` flag (see
-``genesis/utils/array_class.py``):
+Genesis uses two different struct shapes depending on the global `gs.use_ndarray` flag (see
+`genesis/utils/array_class.py`):
 
-- ``gs.use_ndarray=True``:  ``@dataclass(frozen=True)`` struct, kernel takes the struct as a single arg and the
-  per-field annotation ``qd.types.NDArray[...]`` makes Quadrants recurse and bind each field as a separate kernel arg.
+- `gs.use_ndarray=True`:  `@dataclass(frozen=True)` struct, kernel takes the struct as a single arg and the
+  per-field annotation `qd.types.NDArray[...]` makes Quadrants recurse and bind each field as a separate kernel arg.
   Tests that mirror this shape are parametrised over the **ndarray** backend only.
-- ``gs.use_ndarray=False``: ``@qd.data_oriented`` struct, kernel takes the struct as ``qd.Template`` and accesses
+- `gs.use_ndarray=False`: `@qd.data_oriented` struct, kernel takes the struct as `qd.Template` and accesses
   fields via attribute lookup at AST-build time. Tests that mirror this shape are parametrised over the **field**
   backend only. (The other direction is forbidden by the check: "Ndarray shouldn't be passed in
-  via ``qd.Template``".)
+  via `qd.Template`".)
 
 """
 
@@ -48,9 +48,9 @@ def _expected_canonical():
 # ----------------------------------------------------------------------------
 # Repro 1: plain frozen dataclass struct holding a qd.Tensor wrapper field.
 #
-# Mirrors the Genesis ndarray-backend struct shape (``DATA_ORIENTED = partial(dataclasses.dataclass, frozen=True)``
-# with ``qd.types.NDArray`` field annotations). Without the in-struct unwrap fix in
-# ``_func_base._recursive_set_args`` the kernel call raises ``QuadrantsRuntimeTypeError`` from the dataclass-field
+# Mirrors the Genesis ndarray-backend struct shape (`DATA_ORIENTED = partial(dataclasses.dataclass, frozen=True)`
+# with `qd.types.NDArray` field annotations). Without the in-struct unwrap fix in
+# `_func_base._recursive_set_args` the kernel call raises `QuadrantsRuntimeTypeError` from the dataclass-field
 # recursion. Ndarray-backend only because the dataclass-of-NDArray pattern only makes sense for ndarray-backed values.
 # ----------------------------------------------------------------------------
 
@@ -79,10 +79,10 @@ def test_dataclass_struct_with_wrapper_field_kernel_runs(layout):
 # ----------------------------------------------------------------------------
 # Repro 2: @qd.data_oriented struct holding a qd.Tensor wrapper field.
 #
-# Mirrors the Genesis field-backend struct shape (``DATA_ORIENTED = qd.data_oriented`` with kernel arg
-# ``state: qd.Template``). The kernel body resolves ``state.a`` at AST-build time via ``build_Attribute``; without
-# the wrapper-unwrap there ``state.a[i, j]`` would land in ``impl.subscript`` with a Python wrapper that the IR layer
-# doesn't understand (``__getitem__ cannot be called in Quadrants-scope``). Field-backend only — see module docstring.
+# Mirrors the Genesis field-backend struct shape (`DATA_ORIENTED = qd.data_oriented` with kernel arg
+# `state: qd.Template`). The kernel body resolves `state.a` at AST-build time via `build_Attribute`; without
+# the wrapper-unwrap there `state.a[i, j]` would land in `impl.subscript` with a Python wrapper that the IR layer
+# doesn't understand (`__getitem__ cannot be called in Quadrants-scope`). Field-backend only - see module docstring.
 # ----------------------------------------------------------------------------
 
 
@@ -107,9 +107,9 @@ def test_data_oriented_struct_with_wrapper_field_kernel_runs(layout):
 
 
 # ----------------------------------------------------------------------------
-# Mixed bare-impl + wrapper struct fields. Confirms the in-struct unwrap is applied selectively per field — bare impls
+# Mixed bare-impl + wrapper struct fields. Confirms the in-struct unwrap is applied selectively per field - bare impls
 # pass straight through (no double-unwrap), wrappers are see-through. Genesis Phase 1 only migrates a subset (Tier-1)
-# of struct fields; the rest stay on bare ``V``, so the mixed-shape case is the live one. Ndarray-only: same
+# of struct fields; the rest stay on bare `V`, so the mixed-shape case is the live one. Ndarray-only: same
 # constraint as repro 1.
 # ----------------------------------------------------------------------------
 
@@ -142,13 +142,13 @@ def test_mixed_bare_and_wrapper_struct_fields():
 #
 # Pins the soft-failure side of wrapper unwrapping: even when the kernel eventually runs (via the slow path), the
 # wrapper-as-struct-field would have tripped the fastcache's per-parameter validator
-# (`args_hasher.build_argument_disk_spec_sig`) and emitted `[FASTCACHE][PARAM_INVALID]`, killing the recompile-avoidance
+# (`args_hasher.build_arg_disk_spec_sig`) and emitted `[FASTCACHE][PARAM_INVALID]`, killing the recompile-avoidance
 # for the whole call. Following the harness used by `test_src_keyed_cache_arg_warnings`: capfd + `@qd.pure` makes the
 # warning observable end-to-end.
 #
-# Ndarray-only - fastcache exercises the dataclass walker (``build_dataclass_disk_spec_sig``) for this struct shape; the
+# Ndarray-only - fastcache exercises the dataclass walker (`build_dataclass_disk_spec_sig`) for this struct shape; the
 # data_oriented walker has its own per-field code path which is exercised transitively by the dataclass test via the
-# same ``build_argument_disk_spec_sig`` recursion.
+# same `build_arg_disk_spec_sig` recursion.
 # ----------------------------------------------------------------------------
 
 
@@ -175,7 +175,7 @@ def test_struct_wrapper_field_does_not_invalidate_fastcache(capfd):
 
     assert "[FASTCACHE][PARAM_INVALID]" not in err, (
         "Wrapper-in-struct must not be rejected by the fastcache validator. "
-        "If you see this, check args_hasher.build_argument_disk_spec_sig unwraps "
+        "If you see this, check args_hasher.build_arg_disk_spec_sig unwraps "
         "qd.Tensor wrappers before its type whitelist."
     )
     assert "[FASTCACHE][INVALID_FUNC]" not in err
@@ -184,9 +184,9 @@ def test_struct_wrapper_field_does_not_invalidate_fastcache(capfd):
 # ----------------------------------------------------------------------------
 # JIT cache: wrapper-in-struct shares a cache entry with bare-in-struct.
 #
-# A wrapper passed as a struct field must dispatch the same compiled kernel as the bare impl in the same struct slot —
+# A wrapper passed as a struct field must dispatch the same compiled kernel as the bare impl in the same struct slot -
 # otherwise we'd fragment the JIT cache per call. Struct-field analog of
-# ``test_kernel_cache_no_fragmentation_under_wrapping`` from ``test_tensor_wrapper_kernel.py``. Ndarray-only: same
+# `test_kernel_cache_no_fragmentation_under_wrapping` from `test_tensor_wrapper_kernel.py`. Ndarray-only: same
 # reason as repro 1.
 # ----------------------------------------------------------------------------
 
@@ -215,6 +215,6 @@ def test_struct_wrapper_field_shares_cache_with_bare():
     assert n_after_wrapped == n_after_bare, (
         f"struct-field cache fragmented: {n_after_bare} entries with bare "
         f"impl, {n_after_wrapped} with wrapper. The in-struct unwrap in "
-        f"_kernel_specialization_mapper_hotpath._build_argument_mem_spec_sig must run before id-based "
+        f"_kernel_specialization_mapper_hotpath._build_arg_mem_spec_sig must run before id-based "
         f"keying."
     )

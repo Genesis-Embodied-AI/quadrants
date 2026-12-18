@@ -100,9 +100,9 @@ class NdarrayType:
         return cls(*args)
 
     def __or__(self, other):
-        # ``NDArray[...]`` is an instance, not a class, so ``|`` cannot build a ``types.UnionType`` the way it does
+        # `NDArray[...]` is an instance, not a class, so `|` cannot build a `types.UnionType` the way it does
         # for class-style annotations; hand back a marker the annotation validator understands instead.
-        # TODO(quadrants#831): drop this once ``NDArray[...]`` evaluates to a type.
+        # TODO(quadrants#831): drop this once `NDArray[...]` evaluates to a type.
         if other is None or other is type(None):
             return _OptionalNdarray(self)
         return NotImplemented
@@ -164,7 +164,7 @@ class NdarrayType:
 
 
 class _OptionalNdarray:
-    """Marks ``NDArray[...] | None``; the validator unwraps ``.inner`` and records the slot as optional."""
+    """Marks `NDArray[...] | None`; the validator unwraps `.inner` and records the slot as optional."""
 
     def __init__(self, inner: "NdarrayType"):
         self.inner = inner

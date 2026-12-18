@@ -10,13 +10,10 @@ import textwrap
 import types
 import typing
 import warnings
-from dataclasses import (
-    _FIELD,  # type: ignore[reportAttributeAccessIssue]
-)
 
 # Must import 'partial' directly instead of the entire module to avoid attribute lookup overhead.
 from functools import partial
-from typing import TYPE_CHECKING, Any, Callable, DefaultDict, Type, cast
+from typing import TYPE_CHECKING, Any, Callable, DefaultDict, Mapping, Type, cast
 
 import numpy as np
 
@@ -32,24 +29,22 @@ from quadrants._lib.core.quadrants_python import KernelLaunchContext
 from quadrants._tensor_wrapper import _TENSOR_WRAPPER_TYPES
 from quadrants._tensor_wrapper import Tensor as _TensorClass
 from quadrants.lang import impl
-from quadrants.lang._final.final_dataclass_fields import (
-    final_field_names,
-    subtree_has_final_fields,
-)
 from quadrants.lang._name_utils import (
-    create_flat_name,
-    dotted_argument_path_from_flat_name,
+    ArgumentPath,
+    create_argument_path,
+    format_argument_path,
 )
 from quadrants.lang._ndarray import Ndarray
 from quadrants.lang._runtime_typing.dataclass_schemas import is_dataclass_annotation
 from quadrants.lang._runtime_typing.types import (
+    DataclassMember,
+    DataclassSchema,
     DeferredMemberType,
     is_runtime_dataclass_schema,
 )
 from quadrants.lang._signature import get_func_signature
 from quadrants.lang._wrap_inspect import get_source_info_and_src
 from quadrants.lang.ast import FuncCompilePassContext
-from quadrants.lang.buffer_view import BufferView as BufferViewInstance
 from quadrants.lang.exception import (
     QuadrantsRuntimeError,
     QuadrantsRuntimeTypeError,
@@ -60,7 +55,6 @@ from quadrants.lang.matrix import MatrixType
 from quadrants.lang.struct import StructType
 from quadrants.lang.util import cook_dtype, has_pytorch
 from quadrants.types import (
-    buffer_view_type,
     ndarray_type,
     primitive_types,
     sparse_matrix_builder,
@@ -96,9 +90,9 @@ _is_cpython = sys.implementation.name == "cpython"
 # PERF: Frozen-dataclass dispatch caching.
 #
 # When a frozen dataclass (e.g. Genesis's StructConstraintState with ~43 fields) is passed to a kernel, the per-launch
-# field iteration in ``_recursive_set_args`` is expensive: it loops over all fields, filters by
-# ``used_py_dataclass_parameters``, calls ``getattr`` + ``_unwrap`` for each, and makes two recursive calls per field.
-# On the old ``@qd.data_oriented`` + ``qd.template()`` path this cost was zero (template args skip the launch loop).
+# field iteration in `_recursive_set_args` is expensive: it loops over all fields, filters by
+# `used_py_dataclass_parameters`, calls `getattr` + `_unwrap` for each, and makes two recursive calls per field.
+# On the old `@qd.data_oriented` + `qd.template()` path this cost was zero (template args skip the launch loop).
 #
 # Two caches eliminate this overhead:
 #
@@ -106,11 +100,13 @@ _is_cpython = sys.implementation.name == "cpython"
 #    which fields are active and their (name, full_name, type) tuples. Reduces the 43-iteration filter loop to ~10-15
 #    direct entries.
 #
-# 2. **Unwrapped-value cache** (per-instance ``_qd_dc_unwrapped``): for a frozen dataclass, field values never change,
-#    so cache each field's unwrapped (post-``_unwrap()``) value, eliminating ``getattr`` + ``_unwrap()`` per launch.
-#    Keyed by ``id(annotated_type)`` so one instance reused under several ancestor annotations keeps a per-view entry.
+# 2. **Unwrapped-value cache** (per-instance `_qd_dc_unwrapped`): for a frozen dataclass, field values never change,
+#    so cache each field's unwrapped (post-`_unwrap()`) value, eliminating `getattr` + `_unwrap()` per launch.
+#    Keyed by `id(annotated_type)` so one instance reused under several ancestor annotations keeps a per-view entry.
 
-_frozen_dc_plans: dict[tuple[int, type, str], tuple[set[str], tuple[tuple[str, str, Any], ...]]] = {}
+_frozen_dc_plans: dict[
+    tuple[int, DataclassSchema, ArgumentPath], tuple[set[ArgumentPath], tuple[tuple[str, ArgumentPath, Any], ...]]
+] = {}
 
 _frozen_dc_plans_hook_registered = False
 
@@ -123,8 +119,11 @@ def _ensure_frozen_dc_plans_reset_hook():
 
 
 def _get_frozen_dc_plan(
-    used_params: set[str], struct_cls: type, basename: str, fields_dict: dict
-) -> tuple[tuple[str, str, Any], ...]:
+    used_params: set[ArgumentPath],
+    struct_cls: DataclassSchema,
+    basename: ArgumentPath,
+    fields_dict: Mapping[str, DataclassMember],
+) -> tuple[tuple[str, ArgumentPath, Any], ...]:
     _ensure_frozen_dc_plans_reset_hook()
     key = (id(used_params), struct_cls, basename)
     entry = _frozen_dc_plans.get(key)
@@ -133,16 +132,14 @@ def _get_frozen_dc_plan(
     # so a stale plan from a different kernel specialization is never returned.
     if entry is not None and entry[0] is used_params:
         return entry[1]
-    # ``Final[T]`` fields are baked constants with no runtime arg slot, so exclude them from the plan to keep the arg
+    # `Final[T]` fields are baked constants with no runtime arg slot, so exclude them from the plan to keep the arg
     # count consistent.
-    final_names = final_field_names(struct_cls)
-    entries: list[tuple[str, str, Any]] = []
+    final_names = struct_cls.final_names
+    entries: list[tuple[str, ArgumentPath, Any]] = []
     for field in fields_dict.values():
-        if field._field_type is not _FIELD:
-            continue
         if field.name in final_names:
             continue
-        full_name = create_flat_name(basename, field.name)
+        full_name = create_argument_path(basename, field.name)
         if full_name not in used_params:
             continue
         entries.append((field.name, full_name, field.type))
@@ -151,12 +148,10 @@ def _get_frozen_dc_plan(
     return plan
 
 
-def _compute_frozen_dc_unwrapped(v: Any, fields_dict: dict) -> dict[str, Any]:
+def _compute_frozen_dc_unwrapped(v: Any, fields_dict: Mapping[str, DataclassMember]) -> dict[str, Any]:
     """field_name -> unwrapped value for a frozen dataclass (no caching)."""
     unwrapped: dict[str, Any] = {}
     for field in fields_dict.values():
-        if field._field_type is not _FIELD:
-            continue
         val = getattr(v, field.name)
         if _tensor_wrapper._any_tensor_constructed and type(val) in _TENSOR_WRAPPER_TYPES:
             val = val._unwrap()
@@ -164,25 +159,16 @@ def _compute_frozen_dc_unwrapped(v: Any, fields_dict: dict) -> dict[str, Any]:
     return unwrapped
 
 
-def _get_frozen_dc_unwrapped(v: Any, struct_cls: type, fields_dict: dict) -> dict[str, Any]:
+def _get_frozen_dc_unwrapped(
+    v: Any, struct_cls: DataclassSchema, fields_dict: Mapping[str, DataclassMember]
+) -> dict[str, Any]:
     """field_name -> unwrapped value for a frozen dataclass, cached on the instance.
 
-    Keyed by ``id(struct_cls)`` so a subclass instance reused under several ancestor annotations keeps a distinct entry
-    per view. The stored ``(struct_cls, ...)`` tuple is identity-checked on read, so a recycled ``id`` or a metaclass
+    Keyed by `id(struct_cls)` so a subclass instance reused under several ancestor annotations keeps a distinct entry
+    per view. The stored `(struct_cls, ...)` tuple is identity-checked on read, so a recycled `id` or a metaclass
     that makes two ancestors compare/hash equal cannot serve the wrong view.
 
-    A ``Final``-bearing subtree is exempt from the cache (and from the ``_qd_all_field`` shortcut): like the
-    specialization signature/offline-repr/mapper caches it must re-read every launch so ``Final``-value validation
-    re-runs, and an ``unsafe_hash=True`` instance may also mutate an *ordinary* field between launches - a stale cache
-    would keep sending the first-launch value. (Such a config always has a non-``Field`` scalar leaf, so
-    ``_qd_all_field`` would be ``False`` anyway; leaving it unset defaults to ``False``, i.e. the full
-    ``_recursive_set_args`` path.)
-
-    The Final gate uses the annotated ``struct_cls``, not ``type(v)``: only the base's fields reach the kernel, so a
-    subclass's application-only ``Final`` field (e.g. an unbakeable ``Final[list]``) must be ignored, not validated.
     """
-    if subtree_has_final_fields(struct_cls):
-        return _compute_frozen_dc_unwrapped(v, fields_dict)
     cache = getattr(v, "_qd_dc_unwrapped", None)
     if cache is not None:
         hit = cache.get(id(struct_cls))
@@ -249,7 +235,7 @@ class FuncBase:
 
         Note: NOT in the hot path. Just run once, on function registration
         """
-        sig = get_func_signature(self.func)
+        sig = get_func_signature(self.func, defer_parameter_errors=self.is_kernel)
         if hasattr(self.func, "__wrapped__"):
             raise_exception(
                 QuadrantsSyntaxError,
@@ -288,50 +274,59 @@ class FuncBase:
                 raise QuadrantsSyntaxError('Quadrants kernels only support "positional or keyword" parameters')
             annotation = param.annotation
             optional = False
+            annotation_error = None
             if param.annotation is inspect.Parameter.empty:
                 if i == 0 and (self.is_classkernel or self.is_classfunc):  # The |self| parameter
                     annotation = template()
-                elif self.is_kernel or self.is_real_function:
+                elif self.is_kernel:
+                    annotation_error = QuadrantsSyntaxError("Quadrants kernels parameters must be type annotated")
+                elif self.is_real_function:
                     raise QuadrantsSyntaxError("Quadrants kernels parameters must be type annotated")
             else:
-                annotation, optional = split_optional(annotation)
-                annotation_type = type(annotation)
-                if annotation_type is ndarray_type.NdarrayType:
-                    pass
-                elif annotation is ndarray_type.NdarrayType:
-                    # convert from qd.types.NDArray into qd.types.NDArray()
-                    annotation = annotation()
-                elif id(annotation) in primitive_types.type_ids:
-                    pass
-                elif issubclass(annotation_type, MatrixType):
-                    pass
-                elif not self.is_kernel and annotation_type is primitive_types.RefType:
-                    pass
-                elif annotation_type is StructType:
-                    pass
-                elif annotation_type is template or annotation is template:
-                    pass
-                elif isinstance(annotation, template):
-                    # Catch Template subclasses.
-                    pass
-                elif annotation is _TensorClass:
-                    # ``qd.Tensor`` (the wrapper class) used as the polymorphic kernel-arg annotation. Behaves like a
-                    # template slot upfront; the actual dispatch happens at extract-time / AST-build-time.
-                    pass
-                elif is_dataclass_annotation(annotation):
-                    pass
-                elif self.is_kernel and isinstance(annotation, sparse_matrix_builder):
-                    pass
-                elif annotation_type is buffer_view_type.BufferViewType:
-                    pass
-                elif annotation is BufferViewInstance:
-                    # v: BufferView (no dtype) — infer dtype from the passed argument
-                    annotation = buffer_view_type.BufferViewType()
-                else:
-                    raise QuadrantsSyntaxError(
-                        f"Invalid type annotation (argument {i}) of Quadrants kernel: {annotation}"
-                    )
-            self._declared_arg_metas.append(ArgMetadata(annotation, param.name, param.default, optional=optional))
+                try:
+                    annotation, optional = split_optional(annotation)
+                    annotation_type = type(annotation)
+                    if annotation_type is ndarray_type.NdarrayType:
+                        pass
+                    elif annotation is ndarray_type.NdarrayType:
+                        # convert from qd.types.NDArray into qd.types.NDArray()
+                        annotation = annotation()
+                    elif id(annotation) in primitive_types.type_ids:
+                        pass
+                    elif issubclass(annotation_type, MatrixType):
+                        pass
+                    elif not self.is_kernel and annotation_type is primitive_types.RefType:
+                        pass
+                    elif annotation_type is StructType:
+                        pass
+                    elif annotation_type is template or annotation is template:
+                        pass
+                    elif isinstance(annotation, template):
+                        # Catch Template subclasses.
+                        pass
+                    elif annotation is _TensorClass:
+                        # `qd.Tensor` (the wrapper class) used as the polymorphic kernel-arg annotation. Behaves like
+                        # a template slot upfront; the actual dispatch happens at extract-time / AST-build-time.
+                        pass
+                    elif is_dataclass_annotation(annotation):
+                        pass
+                    elif self.is_kernel and isinstance(annotation, sparse_matrix_builder):
+                        pass
+                    else:
+                        raise QuadrantsSyntaxError(
+                            f"Invalid type annotation (argument {i}) of Quadrants kernel: {annotation}"
+                        )
+                except QuadrantsSyntaxError as error:
+                    if not self.is_kernel:
+                        raise
+
+                    # None and dataclasses replace the declared annotation before validation.
+                    annotation = param.annotation
+                    optional = False
+                    annotation_error = error
+            self._declared_arg_metas.append(
+                ArgMetadata(annotation, param.name, param.default, optional=optional, annotation_error=annotation_error)
+            )
 
         self._declared_template_slot_locations: list[int] = []
         for i, arg in enumerate(self._declared_arg_metas):
@@ -419,8 +414,6 @@ class FuncBase:
                 py_args=py_args,
             )
 
-        raise_on_templated_floats = impl.current_cfg().raise_on_templated_floats
-
         ctx = FuncCompilePassContext(
             kernel_compile_context=kernel_compile_context,  # type: ignore[arg-type]
             runtime_template_slot_locations=runtime_template_slot_locations,
@@ -439,7 +432,6 @@ class FuncBase:
             ast_builder=ast_builder,
             is_real_function=is_real_function,
             autodiff_mode=autodiff_mode,
-            raise_on_templated_floats=raise_on_templated_floats,
         )
         if not is_kernel:
             # Seed the func context with the caller's `loop_depth` so a non-static `range(...)` inside the func body
@@ -550,8 +542,8 @@ class FuncBase:
 
     @staticmethod
     def _recursive_set_args(
-        used_py_dataclass_parameters: set[str],
-        py_dataclass_basename: str,
+        used_py_dataclass_parameters: set[ArgumentPath],
+        py_dataclass_basename: ArgumentPath,
         launch_ctx: KernelLaunchContext,
         launch_ctx_buffer: DefaultDict[KernelBatchedArgType, list[tuple]],
         needed_arg_type: Type,
@@ -580,17 +572,17 @@ class FuncBase:
             )
         actual_argument_slot += 1
 
-        # ``qd.Tensor`` wrappers passed as struct fields. The top-level kernel-arg unwrap hook in ``Kernel.__call__``
+        # `qd.Tensor` wrappers passed as struct fields. The top-level kernel-arg unwrap hook in `Kernel.__call__`
         # strips wrappers off positional / keyword args before they reach the template-mapper or this dispatch path, but
-        # it does **not** walk into struct args. When the recursion below descends into a ``@qd.data_oriented`` (or
-        # plain dataclass) struct field whose value is a wrapper, we land here with ``needed_arg_type`` set to whatever
-        # annotation the struct declared on the field (e.g. ``NdarrayType``) and ``v`` set to a ``Tensor`` instance.
+        # it does **not** walk into struct args. When the recursion below descends into a `@qd.data_oriented` (or
+        # plain dataclass) struct field whose value is a wrapper, we land here with `needed_arg_type` set to whatever
+        # annotation the struct declared on the field (e.g. `NdarrayType`) and `v` set to a `Tensor` instance.
         # Unwrap defensively so the rest of the function sees the bare impl, matching what callers expect.
         # Idempotent for top-level args (already unwrapped).
         #
         # PERF-CRITICAL: The _any_tensor_constructed guard makes this check zero-cost when no qd.Tensor has been
-        # created. ``type(v) in _TENSOR_WRAPPER_TYPES`` is used instead of ``isinstance`` because it is a pointer
-        # comparison (~10 ns) vs an MRO walk (~100–200 ns). Do not replace with isinstance or remove the guard.
+        # created. `type(v) in _TENSOR_WRAPPER_TYPES` is used instead of `isinstance` because it is a pointer
+        # comparison (~10 ns) vs an MRO walk (~100-200 ns). Do not replace with isinstance or remove the guard.
         if (
             _tensor_wrapper._any_tensor_constructed and type(v) in _TENSOR_WRAPPER_TYPES
         ):  # pyright: ignore[reportOptionalMemberAccess]
@@ -599,13 +591,11 @@ class FuncBase:
         needed_arg_type_id = id(needed_arg_type)
         needed_arg_basetype = type(needed_arg_type)
         if needed_arg_basetype is DeferredMemberType:
-            needed_arg_type.bind(
-                dotted_argument_path_from_flat_name(py_dataclass_basename)
-            ).raise_invalid_member_exception()
+            needed_arg_type.bind(format_argument_path(py_dataclass_basename)).raise_invalid_member_exception()
 
         # qd.Tensor value-dispatch at launch time. Re-target the annotation to the concrete branch resolved from the
         # runtime value, then fall through to the existing dispatch logic. Wrapper instances are unwrapped earlier (in
-        # ``Kernel.__call__``, plus the defensive in-struct unwrap immediately above); by the time we get here ``v``
+        # `Kernel.__call__`, plus the defensive in-struct unwrap immediately above); by the time we get here `v`
         # is always the bare impl.
         if needed_arg_type is _TensorClass:
             if type(v) in _TENSOR_WRAPPER_TYPES:
@@ -638,57 +628,19 @@ class FuncBase:
             # See for reference: https://docs.python.org/3/c-api/long.html#c.PyLong_FromLong
             return 1, _is_cpython and -5 <= v <= 256
         if is_runtime_dataclass_schema(needed_arg_type):
-            needed_arg_fields = needed_arg_type.__dataclass_fields__
-            expected_type = needed_arg_type._qd_underlying_dataclass
+            needed_arg_fields = needed_arg_type.fields
+            expected_type = needed_arg_type.dataclass_type
             assert provided_arg_type is expected_type
             idx = 0
-            if not needed_arg_type._qd_needs_member_check:
-                # PERF: Frozen-dataclass fast path. Uses the pre-computed field plan (which fields are active for this
-                # kernel) and the per-instance unwrapped-value cache (which eliminates getattr + _unwrap per field).
-                # Together these reduce per-launch cost from O(all_fields) with getattr/unwrap to O(active_fields) with
-                # direct dict lookups. See module-level comment on ``_frozen_dc_plans``.
-                plan = _get_frozen_dc_plan(
-                    used_py_dataclass_parameters, needed_arg_type, py_dataclass_basename, needed_arg_fields
-                )
-                unwrapped = _get_frozen_dc_unwrapped(v, needed_arg_type, needed_arg_fields)
-                for field_name, field_full_name, field_type in plan:
-                    field_value = unwrapped[field_name]
-                    num_args_, _ = FuncBase._recursive_set_args(
-                        used_py_dataclass_parameters,
-                        field_full_name,
-                        launch_ctx,
-                        launch_ctx_buffer,
-                        field_type,
-                        type(field_value),
-                        field_value,
-                        index + idx,
-                        actual_argument_slot,
-                        callbacks,
-                    )
-                    idx += num_args_
-                # A Final-bearing subtree must not cache its launch context (``args_hash`` keys on ``id(arg)``, so a
-                # cached buffer would resend the first-launch values): re-read every launch so a mutated ordinary field
-                # supplies its new value and ``get_final_value_spec_sig`` re-validates. Matches
-                # ``args_hasher``'s repr gate.
-                return idx, not subtree_has_final_fields(needed_arg_type)
-            # Non-frozen dataclass: original path. No ``Final`` handling - ``final_field_names`` rejects ``Final`` on a
-            # non-frozen class, so such a class already failed during template mapping.
-            is_launch_ctx_cacheable = False
-            for field in needed_arg_fields.values():
-                if field._field_type is not _FIELD:
-                    continue
-                # Final values are compiled into the kernel, so they need no runtime argument slot.
-                if field.name in final_field_names(needed_arg_type):
-                    continue
-                field_name = field.name
-                field_full_name = create_flat_name(py_dataclass_basename, field_name)
-                if field_full_name not in used_py_dataclass_parameters:
-                    continue
-                # Storing attribute in a temporary to avoid repeated attribute lookup (~20ns penalty)
-                field_type = field.type
-                assert not isinstance(field_type, str)
-                field_value = getattr(v, field_name)
-                num_args_, is_launch_ctx_cacheable_ = FuncBase._recursive_set_args(
+            is_launch_ctx_cacheable = True
+            # PERF: Cache active field paths and unwrapped values to avoid scanning unused fields on each launch.
+            plan = _get_frozen_dc_plan(
+                used_py_dataclass_parameters, needed_arg_type, py_dataclass_basename, needed_arg_fields
+            )
+            unwrapped = _get_frozen_dc_unwrapped(v, needed_arg_type, needed_arg_fields)
+            for field_name, field_full_name, field_type in plan:
+                field_value = unwrapped[field_name]
+                num_args_, is_member_cacheable = FuncBase._recursive_set_args(
                     used_py_dataclass_parameters,
                     field_full_name,
                     launch_ctx,
@@ -701,15 +653,10 @@ class FuncBase:
                     callbacks,
                 )
                 idx += num_args_
-                is_launch_ctx_cacheable &= is_launch_ctx_cacheable_
+                # Frozen scalar members cannot change; other members may still have mutable contents.
+                is_launch_ctx_cacheable &= is_member_cacheable or id(field_type) in primitive_types.type_ids
             return idx, is_launch_ctx_cacheable
-        if needed_arg_basetype is buffer_view_type.BufferViewType and isinstance(v, BufferViewInstance):
-            inner = v.get_ndarray()
-            assert isinstance(inner, Ndarray)
-            launch_ctx_buffer[_QD_ARRAY].append((index, inner.arr))
-            launch_ctx_buffer[_INT].append((index + 1, int(v.offset)))
-            launch_ctx_buffer[_INT].append((index + 2, int(v.size)))
-            return 3, False
+
         if needed_arg_basetype is ndarray_type.NdarrayType and isinstance(v, Ndarray):
             v_primal = v.arr
             v_grad = v.grad.arr if v.grad else None

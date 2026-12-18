@@ -2,6 +2,7 @@ from dataclasses import dataclass, field
 from enum import Enum, IntEnum, auto
 from typing import TYPE_CHECKING, Callable, NamedTuple, TypeAlias
 
+from quadrants.lang._name_utils import ArgumentPath
 from quadrants.types.enums import AutodiffMode
 
 if TYPE_CHECKING:
@@ -59,7 +60,6 @@ class KernelSpecializationLaunchContext(NamedTuple):
 
     runtime_arg_metas: list["ArgMetadata"]
     runtime_template_slot_locations: list[int]
-    mapping_cache_disabled: bool
     has_deferred_errors: bool
     outer_dataclass_schemas_in_data_oriented_args: "OuterDataclassSchemasInDataOrientedArgs"
 
@@ -73,12 +73,11 @@ class KernelLaunchContext:
 
     runtime_arg_metas: list["ArgMetadata"] = field(default_factory=list)
     runtime_template_slot_locations: list[int] = field(default_factory=list)
-    raise_on_templated_floats: bool = False
     outer_dataclass_schemas_in_data_oriented_args: "OuterDataclassSchemasInDataOrientedArgs" = ()
     has_deferred_errors: bool = False
     l1_key: str | None = None
-    pruning_paths_from_l1: set[str] | None = None
-    fast_checksum: str | None = None
+    pruning_paths_from_l1: set[ArgumentPath] | None = None
+    disk_spec_sig: str | None = None
     compiled_kernel_key: CompiledKernelKeyType | None = None
     compiled_kernel_data: "CompiledKernelData | None" = None
     launch_observations: LaunchObservations = field(default_factory=LaunchObservations)

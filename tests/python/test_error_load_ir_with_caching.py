@@ -1,6 +1,6 @@
-"""QD_LOAD_IR / QUADRANTS_LOAD_PTX read replacement IR / PTX from ``debug_dump_path``, which codegen only does for a
+"""QD_LOAD_IR / QUADRANTS_LOAD_PTX read replacement IR / PTX from `debug_dump_path`, which codegen only does for a
 kernel it actually compiles. A cached kernel skips codegen, so the edited files would be ignored with no diagnostic.
-``qd.init`` rejects the combination instead, for the backends that actually read each variable."""
+`qd.init` rejects the combination instead, for the backends that actually read each variable."""
 
 import os
 from contextlib import contextmanager

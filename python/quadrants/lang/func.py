@@ -85,9 +85,7 @@ class Func(FuncBase):
         if self.is_real_function:
             if current_kernel.autodiff_mode != _NONE:
                 raise QuadrantsSyntaxError("Real function in gradient kernels unsupported.")
-            instance_id, arg_mem_spec_sigs = self._mapper.build_kernel_mem_spec_sig(
-                impl.current_cfg().raise_on_templated_floats, py_args
-            )
+            instance_id, arg_mem_spec_sigs = self._mapper.build_mem_spec_sig(py_args)
             key = FunctionKey(self.func.__name__, self.func_id, instance_id)
             if key.instance_id not in self.compiled:
                 self.do_compile(key, py_args, arg_mem_spec_sigs, runtime_arg_metas)

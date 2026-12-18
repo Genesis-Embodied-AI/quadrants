@@ -12,11 +12,11 @@ class ASTResolver:
 
     @staticmethod
     def resolve_to(node, wanted, scope):
-        """Check if symbol ``node`` resolves to ``wanted`` object.
+        """Check if symbol `node` resolves to `wanted` object.
 
         This is only intended to check if a given AST node resolves to a symbol
-        under some namespaces, e.g. the ``a.b.c.foo`` pattern, but not meant for
-        more complicated expressions like ``(a + b).foo``.
+        under some namespaces, e.g. the `a.b.c.foo` pattern, but not meant for
+        more complicated expressions like `(a + b).foo`.
 
         Args:
             node (Union[ast.Attribute, ast.Name]): an AST node to be resolved.
@@ -42,7 +42,7 @@ class ASTResolver:
                     scope = getattr(scope, attr)
             except (KeyError, AttributeError):
                 return False
-        # The name ``scope`` here could be a bit confusing
+        # The name `scope` here could be a bit confusing
         return scope is wanted
 
     @staticmethod

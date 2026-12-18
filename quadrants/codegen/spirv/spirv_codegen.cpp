@@ -732,7 +732,7 @@ void TaskCodegen::visit(GlobalStoreStmt *stmt) {
 void TaskCodegen::visit(GlobalLoadStmt *stmt) {
   auto dt = stmt->element_type();
 
-  auto val = load_buffer(stmt->src, dt, stmt->is_volatile);
+  auto val = load_buffer(stmt->src, dt);
 
   ir_->register_value(stmt->raw_name(), val);
 }
@@ -1489,11 +1489,11 @@ void TaskCodegen::visit(InternalFuncStmt *stmt) {
 
   // Note: the SPIR-V-only `subgroupAdd` / `subgroupMul` / `subgroupMin` / `subgroupMax` / `subgroupAnd` /
   // `subgroupOr` / `subgroupXor` reductions have been removed.  Likewise the
-  // `subgroupInclusive{Add,Mul,Min,Max,And,Or,Xor}` ops are gone: all seven are implemented as portable ``@qd.func``
+  // `subgroupInclusive{Add,Mul,Min,Max,And,Or,Xor}` ops are gone: all seven are implemented as portable `@qd.func`
   // Hillis-Steele scans over `subgroupShuffleUp` in Python, so the SPIR-V codegen branch and the matching internal-op
-  // registrations have been removed.  An ``InternalFuncStmt`` carrying one of those removed names would fall through
-  // the dispatcher below and hit the final ``QD_ERROR``, surfacing the mismatch instead of registering a
-  // default-constructed ``spirv::Value`` and producing invalid SPIR-V at run time.
+  // registrations have been removed.  An `InternalFuncStmt` carrying one of those removed names would fall through
+  // the dispatcher below and hit the final `QD_ERROR`, surfacing the mismatch instead of registering a
+  // default-constructed `spirv::Value` and producing invalid SPIR-V at run time.
 
   const std::unordered_set<std::string> shuffle_ops{"subgroupShuffleDown", "subgroupShuffleUp", "subgroupShuffle"};
 
@@ -1560,8 +1560,8 @@ void TaskCodegen::visit(InternalFuncStmt *stmt) {
     val = ir_->make_value(spv::OpGroupNonUniformBroadcast, value.stype,
                           ir_->int_immediate_number(ir_->i32_type(), spv::ScopeSubgroup), value, index);
   } else if (stmt->func_name == "subgroupBallotU32") {
-    // ``OpGroupNonUniformBallot`` produces a uvec4 of 128 ballot bits.  Component 0 covers lanes 0..31, which is
-    // exactly what the ``u32`` ballot form ( ``ballot_first_n``) advertises; lanes 32..63 (on wave64 backends) are not
+    // `OpGroupNonUniformBallot` produces a uvec4 of 128 ballot bits.  Component 0 covers lanes 0..31, which is
+    // exactly what the `u32` ballot form ( `ballot_first_n`) advertises; lanes 32..63 (on wave64 backends) are not
     // represented in the u32 result, matching the AMDGPU / CUDA u32 forms.
     auto predicate = ir_->query_value(stmt->args[0]->raw_name());
     auto pred_bool =
@@ -1571,7 +1571,7 @@ void TaskCodegen::visit(InternalFuncStmt *stmt) {
     val = ir_->make_value(spv::OpCompositeExtract, ir_->u32_type(), ballot_vec, 0);
   } else if (stmt->func_name == "subgroupBallotU64") {
     // For the full-subgroup u64 form we extract components 0 and 1 (lanes 0..31 and 32..63 respectively) and pack
-    // them into a single u64: ``u64(hi) << 32 | u64(lo)``.  On wave32 component 1 is naturally zero (no lanes 32+
+    // them into a single u64: `u64(hi) << 32 | u64(lo)`.  On wave32 component 1 is naturally zero (no lanes 32+
     // exist), so the high half of the result is zero and the API is uniform across wavefront modes.
     auto predicate = ir_->query_value(stmt->args[0]->raw_name());
     auto pred_bool =
@@ -2476,19 +2476,13 @@ static DataType pick_buffer_access_type(DataType dt, const spirv::Value &ptr_val
   return ir.get_quadrants_uint_type(dt);
 }
 
-spirv::Value TaskCodegen::load_buffer(const Stmt *ptr, DataType dt, bool is_volatile) {
+spirv::Value TaskCodegen::load_buffer(const Stmt *ptr, DataType dt) {
   spirv::Value ptr_val = ir_->query_value(ptr->raw_name());
 
   DataType qd_buffer_type = pick_buffer_access_type(dt, ptr_val, *ir_);
 
   auto buf_ptr = at_buffer(ptr, qd_buffer_type);
-  // The Metal-global `use_volatile_buffer_access_` flag (set on every buffer in the constructor) marks the storage
-  // *buffer* as volatile, which protects against MoltenVK's coarse-grained LICM bug.  `is_volatile` here is a
-  // per-load opt-in for `qd.volatile_load`: the OpLoad itself carries the `Volatile` `MemoryAccess` mask so the
-  // SPIR-V optimiser cannot forward / merge this specific read with prior reads of the same address, even when
-  // the surrounding buffer is not blanket-decorated.
-  auto val_bits = is_volatile ? ir_->load_variable_volatile(buf_ptr, ir_->get_primitive_type(qd_buffer_type))
-                              : ir_->load_variable(buf_ptr, ir_->get_primitive_type(qd_buffer_type));
+  auto val_bits = ir_->load_variable(buf_ptr, ir_->get_primitive_type(qd_buffer_type));
   if (dt->is_primitive(PrimitiveTypeID::u1))
     return ops_->cast(ir_->bool_type(), val_bits);
   return qd_buffer_type == dt ? val_bits : ir_->make_value(spv::OpBitcast, ir_->get_primitive_type(dt), val_bits);

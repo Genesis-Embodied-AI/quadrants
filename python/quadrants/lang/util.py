@@ -354,18 +354,6 @@ def is_data_oriented(obj: object) -> TypeGuard[DataOriented]:
     return False
 
 
-def uses_template_primitives(obj: Any) -> bool:
-    """Return whether primitive members are treated as compile-time constants.
-
-    Check the nearest template_primitives flag, defaulting to True, using the metaclass-safe lookup of is_data_oriented.
-    """
-    for klass in type(obj).__mro__:
-        flag = klass.__dict__.get("_qd_template_primitives")
-        if flag is not None:
-            return flag is not False
-    return True
-
-
 def is_dataclass_instance(obj: Any) -> TypeGuard["DataclassInstance"]:
     """Recognize a dataclass instance, excluding class objects.
 
@@ -377,6 +365,10 @@ def is_dataclass_instance(obj: Any) -> TypeGuard["DataclassInstance"]:
         if "__dataclass_fields__" in klass.__dict__:
             return True
     return False
+
+
+def is_container(obj: object) -> bool:
+    return is_dataclass_instance(obj) or is_data_oriented(obj)
 
 
 def is_qd_template(annotation: Any) -> bool:

@@ -91,15 +91,15 @@ def test_transpose_no_loop():
 
 
 # ---------------------------------------------------------------------------
-# 3×3 SVD sign convention
+# 3x3 SVD sign convention
 #
 # qipc's ARAP rotation `R = U @ V.T` requires that R is a proper rotation (det R = +1) for any input deformation
 # gradient F (which can have det of either sign). The libuipc convention used by qipc enforces this via:
 #
-#   det(U) = det(V) = +1  always; the sign of det(F) is absorbed into σ (so σ may have one negative diagonal entry
+#   det(U) = det(V) = +1  always; the sign of det(F) is absorbed into sigma (sigma may have one negative diagonal entry
 #   when det(F) < 0).
 #
-# The tests below verify this convention on `qd.svd` for 3×3 inputs covering:
+# The tests below verify this convention on `qd.svd` for 3x3 inputs covering:
 #   - generic positive-det matrix, negative-det matrix, symmetric SPD, identity, near-singular (rank-2), and a
 #     near-degenerate-singular-values case.
 # ---------------------------------------------------------------------------
@@ -122,7 +122,7 @@ def _svd3_sign_convention_test_inputs():
     # SPD (symmetric, all-positive eigenvalues)
     M = rng.standard_normal((3, 3))
     A_spd = M @ M.T + 3 * np.eye(3)
-    # Near rank-deficient (column 2 ≈ column 0)
+    # Near rank-deficient (column 2 ~= column 0)
     A_rd = rng.standard_normal((3, 3))
     A_rd[:, 1] = A_rd[:, 0] + 1e-3 * rng.standard_normal(3)
     # Near-degenerate singular values (two close)
@@ -173,8 +173,8 @@ def _test_svd3_sign_convention(dt):
         det_R = float(detR[()])
         sigma_diag = np.array([sigma[()][i, i] for i in range(3)])
 
-        # The libuipc / qipc convention: det(U) = det(V) = +1 for every input. The sign of det(A) is absorbed into σ
-        # (so σ may have a negative entry when det(A) < 0).
+        # The libuipc / qipc convention: det(U) = det(V) = +1 for every input. The sign of det(A) is absorbed into sigma
+        # (so sigma may have a negative entry when det(A) < 0).
         assert det_U == test_utils.approx(1.0, abs=tol), (
             f"[{label}] det(U) = {det_U}, expected +1 (det(A) = {det_A:+.3f}); " f"σ = {sigma_diag.tolist()}"
         )
@@ -185,7 +185,7 @@ def _test_svd3_sign_convention(dt):
         assert det_R == test_utils.approx(1.0, abs=tol), (
             f"[{label}] det(U @ V.T) = {det_R}, expected +1; " f"det(U)={det_U:+.3e} det(V)={det_V:+.3e}"
         )
-        # Reconstruction must still hold (sanity — duplicates _test_svd).
+        # Reconstruction must still hold (sanity - duplicates _test_svd).
         A_reconstructed = U.to_numpy() @ sigma.to_numpy() @ V.to_numpy().T
         np.testing.assert_allclose(A_reconstructed, A_np, rtol=tol, atol=tol)
 
@@ -202,7 +202,7 @@ def test_svd3_sign_convention_f64():
 
 # ---------------------------------------------------------------------------
 # Sort-order contract: every shape of qd.svd must return singular values in descending order (matches NumPy / LAPACK's
-# `svd`). For 3×3 the convention allows the smallest entry to be negative (Sifakis absorbs det(A)'s sign); the
+# `svd`). For 3x3 the convention allows the smallest entry to be negative (Sifakis absorbs det(A)'s sign); the
 # descending check is on direct numeric value (S[0] >= S[1] >= S[2]).
 # ---------------------------------------------------------------------------
 
@@ -217,7 +217,7 @@ def _svd_sort_order_test_inputs(n, np_dt):
     if n == 3:
         U_q, _ = np.linalg.qr(rng.standard_normal((3, 3)))
         V_q, _ = np.linalg.qr(rng.standard_normal((3, 3)))
-        # Hand-pick a σ that arrives unsorted so the sort actually does work.
+        # Hand-pick a sigma that arrives unsorted so the sort actually does work.
         inputs.append(("unsorted_sigma", (U_q @ np.diag([1.0, 5.0, 2.0]) @ V_q.T).astype(np_dt)))
     return inputs
 
