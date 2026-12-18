@@ -11,7 +11,7 @@
 namespace quadrants::lang::spirv {
 
 // Check that physical accesses preserve the original base before indexing, including a recorded zero index, and
-// decline ordinary construction without a recorded index, and use the final address for wrapped access in that case.
+// delegate ordinary conversion to the builder without a recorded index, and use the final address for wrapped access.
 // Both paths produce valid atomic operands. No GPU execution is required.
 TEST(PhysicalAddress, PreservesBaseBeforeIndexing) {
   for (Arch arch : {Arch::vulkan, Arch::metal}) {
@@ -44,13 +44,7 @@ TEST(PhysicalAddress, PreservesBaseBeforeIndexing) {
           pointer = address.get_wrapped_element_pointer(ir.u32_type(), wrapper_type);
           pointer.flag = ValueKind::kPhysicalPtr;
         } else {
-          const auto indexed_pointer = address.get_indexed_element_pointer(ir.u32_type());
-          if (!element_index) {
-            EXPECT_FALSE(indexed_pointer.has_value());
-            continue;
-          }
-          ASSERT_TRUE(indexed_pointer.has_value());
-          pointer = *indexed_pointer;
+          pointer = address.get_element_pointer(ir.u32_type());
         }
         EXPECT_EQ(pointer.flag, ValueKind::kPhysicalPtr);
         ir.store_variable(pointer, ir.uint_immediate_number(ir.u32_type(), 99));

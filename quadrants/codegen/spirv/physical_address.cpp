@@ -6,6 +6,14 @@ PhysicalAddress::PhysicalAddress(IRBuilder &ir, Value base, std::optional<Value>
     : ir_(&ir), base_address_(base), element_index_(element_index) {
 }
 
+Value PhysicalAddress::get_element_pointer(SType element_type) const {
+  if (element_index_) {
+    return get_indexed_element_pointer(element_type);
+  }
+
+  return ir_->convert_address_to_pointer(element_type, base_address_);
+}
+
 // Metal physical-pointer store workaround (Apple Feedback FB26036749).
 //
 // A standalone Metal reproducer silently drops stores when the element's integer GPU address is calculated
@@ -31,11 +39,7 @@ PhysicalAddress::PhysicalAddress(IRBuilder &ir, Value base, std::optional<Value>
 // identically under MSL 3.0 and 3.2 in three runs each. Apple Paravirtual devices in macOS 15/26 CI do not
 // reproduce the dropped-row failure, so passing there is insufficient evidence to remove this workaround.
 // The exact faulty stage in Apple's Metal compiler has not been isolated.
-std::optional<Value> PhysicalAddress::get_indexed_element_pointer(SType element_type) const {
-  if (!element_index_) {
-    return std::nullopt;
-  }
-
+Value PhysicalAddress::get_indexed_element_pointer(SType element_type) const {
   const auto element_pointer_type = ir_->get_pointer_type(element_type, spv::StorageClassPhysicalStorageBuffer);
   // ElementType *base_pointer = reinterpret_cast<ElementType *>(base_address_);
   const auto base_pointer = ir_->make_value(spv::OpConvertUToPtr, element_pointer_type, base_address_);

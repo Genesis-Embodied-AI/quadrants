@@ -13,13 +13,14 @@ class PhysicalAddress {
  public:
   PhysicalAddress(IRBuilder &ir, Value base, std::optional<Value> element_index = std::nullopt);
 
-  // Return no pointer when the original index is unavailable; the caller handles ordinary pointer construction.
-  std::optional<Value> get_indexed_element_pointer(SType element_type) const;
+  Value get_element_pointer(SType element_type) const;
 
   // Access the element through member zero of a caller-supplied struct containing a runtime array.
   Value get_wrapped_element_pointer(SType element_type, SType wrapper_type) const;
 
  private:
+  Value get_indexed_element_pointer(SType element_type) const;
+
   IRBuilder *ir_;
   // Original base when recorded; otherwise the final element address.
   Value base_address_;

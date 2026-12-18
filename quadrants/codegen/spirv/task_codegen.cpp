@@ -2386,21 +2386,7 @@ spirv::Value TaskCodegen::at_buffer(const Stmt *address_returning_stmt, DataType
       return element_pointer;
     }
 
-    if (const auto element_pointer = address.get_indexed_element_pointer(element_type)) {
-      return *element_pointer;
-    }
-
-    // Form an addressable scalar member for SPIRV-Cross's atomic expressions. A bare pointer cast produces invalid MSL.
-    // This preserves the final address; it is independent of the Metal base/index workaround.
-    std::vector<std::tuple<spirv::SType, std::string, size_t>> members = {{element_type, "_m0", 0}};
-    const auto wrapper_type = ir_->create_struct_type(members);
-    const auto wrapper_pointer_type = ir_->get_pointer_type(wrapper_type, spv::StorageClassPhysicalStorageBuffer);
-    const auto wrapper_pointer = ir_->make_value(spv::OpConvertUToPtr, wrapper_pointer_type, address_value);
-    const auto element_pointer_type = ir_->get_pointer_type(element_type, spv::StorageClassPhysicalStorageBuffer);
-    auto element_pointer =
-        ir_->make_value(spv::OpAccessChain, element_pointer_type, wrapper_pointer, ir_->const_i32_zero_);
-    element_pointer.flag = ValueKind::kPhysicalPtr;
-    return element_pointer;
+    return address.get_element_pointer(element_type);
   }
 
   QD_ERROR_IF(!is_integral(address_value.stype.dt),
