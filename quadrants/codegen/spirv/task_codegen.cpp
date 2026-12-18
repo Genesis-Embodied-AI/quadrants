@@ -104,6 +104,7 @@ TaskCodegen::TaskCodegen(const Params &params)
   fill_snode_to_root();
   ir_ = std::make_shared<spirv::IRBuilder>(arch_, caps_);
   ops_ = std::make_unique<spirv::SpirvOperations>(*ir_);
+  physical_addresses_ = std::make_unique<PhysicalAddresses>(*ir_);
   // Workaround for Metal/MoltenVK shader compiler bug: the compiler incorrectly hoists storage buffer loads out of
   // loops (LICM), causing stale reads when a buffer is written and re-read within the same loop. Marking buffer
   // accesses as Volatile prevents this optimization.
@@ -901,11 +902,11 @@ void TaskCodegen::visit(ExternalPtrStmt *stmt) {
     spirv::Value addr = ops_->add(base_addr, ir_->make_value(spv::OpSConvert, ir_->u64_type(), linear_offset));
     ir_->register_value(stmt->raw_name(), addr);
 
-    // Preserve base and index for the workaround documented under FB26036749 in PhysicalAddress::get_element_pointer().
+    // Record the original address calculation.
     size_t type_size = ir_->get_primitive_type_size(stmt->ret_type.ptr_removed());
     spirv::Value elem_index = ir_->make_value(spv::OpShiftRightLogical, ir_->i32_type(), linear_offset,
                                               ir_->int_immediate_number(ir_->i32_type(), log2int(type_size)));
-    physical_addresses_by_stmt_.insert_or_assign(stmt, PhysicalAddress(*ir_, base_addr, elem_index));
+    physical_addresses_->record_address(stmt, base_addr, elem_index);
   } else {
     ir_->register_value(stmt->raw_name(), linear_offset);
   }
@@ -2341,24 +2342,13 @@ void TaskCodegen::generate_struct_for_kernel(OffloadedStmt *stmt) {
   task_attribs_.buffer_binds = get_buffer_binds();
 }
 
-// ExternalPtrStmt records the base and index; derived pointers such as MatrixPtrStmt do not propagate them.
-// Without recorded components, return the final address with no index: the base/index workaround is unavailable.
-PhysicalAddress TaskCodegen::get_physical_address(const Stmt *ptr) {
-  const auto it = physical_addresses_by_stmt_.find(ptr);
-  if (it != physical_addresses_by_stmt_.end()) {
-    return it->second;
-  }
-
-  return PhysicalAddress(*ir_, ir_->query_value(ptr->raw_name()));
-}
-
 // Return the address in device memory for a global/storage-buffer access. Only works for device-buffer-backed pointers
 // (via ptr_to_buffers_), not workgroup arrays - those already have a pointer from OpAccessChain.
 spirv::Value TaskCodegen::at_buffer(const Stmt *ptr, DataType dt) {
   spirv::Value ptr_val = ir_->query_value(ptr->raw_name());
 
   if (ptr_val.stype.dt == PrimitiveType::u64) {
-    return get_physical_address(ptr).get_element_pointer(ir_->get_primitive_type(dt));
+    return physical_addresses_->get_address(ptr, ptr_val).get_element_pointer(ir_->get_primitive_type(dt));
   }
 
   QD_ERROR_IF(!is_integral(ptr_val.stype.dt), "at_buffer failed, `ptr_val.stype.dt` is not integral. Stmt = {} : {}",

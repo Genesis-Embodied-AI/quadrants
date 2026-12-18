@@ -60,4 +60,22 @@ Value PhysicalAddress::get_scalar_member_pointer(SType element_type, SType eleme
   return element_pointer;
 }
 
+PhysicalAddresses::PhysicalAddresses(IRBuilder &ir) : ir_(&ir) {
+}
+
+void PhysicalAddresses::record_address(const Stmt *stmt, Value base, Value element_index) {
+  addresses_by_stmt_.insert_or_assign(stmt, PhysicalAddress(*ir_, base, element_index));
+}
+
+// ExternalPtrStmt records the base and index; derived pointers such as MatrixPtrStmt do not propagate them.
+// Without recorded components, return the final address with no index: the base/index workaround is unavailable.
+PhysicalAddress PhysicalAddresses::get_address(const Stmt *stmt, Value final_address) const {
+  const auto it = addresses_by_stmt_.find(stmt);
+  if (it != addresses_by_stmt_.end()) {
+    return it->second;
+  }
+
+  return PhysicalAddress(*ir_, final_address);
+}
+
 }  // namespace quadrants::lang::spirv
