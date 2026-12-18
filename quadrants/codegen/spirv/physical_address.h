@@ -7,18 +7,16 @@
 
 namespace quadrants::lang::spirv {
 
-// Own physical-pointer construction so callers do not need to handle the Metal workaround or its fallbacks.
+// Preserve the original address calculation for the Metal base/index workaround.
 // Keep the base and optional index separate: a recorded zero index is different from an unavailable decomposition.
 class PhysicalAddress {
  public:
   PhysicalAddress(IRBuilder &ir, Value base, std::optional<Value> element_index = std::nullopt);
 
-  Value get_element_pointer(SType element_type) const;
+  // Return no pointer when the original index is unavailable; the caller handles ordinary pointer construction.
+  std::optional<Value> get_indexed_element_pointer(SType element_type) const;
 
  private:
-  Value get_indexed_element_pointer(SType element_pointer_type) const;
-  Value get_scalar_member_pointer(SType element_type, SType element_pointer_type) const;
-
   IRBuilder *ir_;
   // Original base when recorded; otherwise the final element address.
   Value base_address_;
