@@ -2,15 +2,39 @@
 #extension GL_EXT_buffer_reference : require
 #extension GL_EXT_shader_explicit_arithmetic_types_int64 : require
 
-// Compile once per element type. Coherent preserves cross-block payload visibility; Volatile preserves each read.
-layout(buffer_reference, std430, buffer_reference_align = 4) buffer Buffer {
-    coherent volatile ELEMENT_TYPE elements[];
+// Coherent preserves cross-block payload visibility; Volatile preserves each read.
+layout(buffer_reference, std430, buffer_reference_align = 4) buffer Buffer_u32 {
+    coherent volatile uint elements[];
 };
 
-ELEMENT_TYPE LOAD_FUNCTION(uint64_t base, int index) {
-    return Buffer(base).elements[index];
+uint load_coherent_u32(uint64_t base, int index) {
+    return Buffer_u32(base).elements[index];
 }
 
-void STORE_FUNCTION(uint64_t base, int index, ELEMENT_TYPE value) {
-    Buffer(base).elements[index] = value;
+void store_coherent_u32(uint64_t base, int index, uint value) {
+    Buffer_u32(base).elements[index] = value;
+}
+
+layout(buffer_reference, std430, buffer_reference_align = 4) buffer Buffer_i32 {
+    coherent volatile int elements[];
+};
+
+int load_coherent_i32(uint64_t base, int index) {
+    return Buffer_i32(base).elements[index];
+}
+
+void store_coherent_i32(uint64_t base, int index, int value) {
+    Buffer_i32(base).elements[index] = value;
+}
+
+layout(buffer_reference, std430, buffer_reference_align = 4) buffer Buffer_f32 {
+    coherent volatile float elements[];
+};
+
+float load_coherent_f32(uint64_t base, int index) {
+    return Buffer_f32(base).elements[index];
+}
+
+void store_coherent_f32(uint64_t base, int index, float value) {
+    Buffer_f32(base).elements[index] = value;
 }

@@ -1,10 +1,8 @@
 #include "quadrants/codegen/spirv/spirv_ir_builder.h"
 #include "fp16.h"
 #include <cstdint>
-#include <iterator>
 
 #include "spirv-tools/linker.hpp"
-#include "workgroup_spv.h"
 
 namespace quadrants::lang {
 
@@ -309,11 +307,7 @@ std::vector<uint32_t> IRBuilder::finalize() {
 
   // Link the completed module.
   if (!imported_glsl_function_declarations_.empty()) {
-    auto libraries = get_coherent_buffer_libraries();
-    if (uses_workgroup_helper_) {
-      libraries.emplace_back(std::begin(workgroup_helper_spv), std::end(workgroup_helper_spv));
-    }
-    return link_shader_helpers(spirv_module, std::move(libraries));
+    return link_shader_helpers(spirv_module, get_glsl_libraries());
   }
   return spirv_module;
 }
@@ -762,66 +756,6 @@ Value IRBuilder::struct_array_access(const SType &res_type, Value buffer, Value 
   ib_.begin(spv::OpAccessChain).add_seq(ptr_type, ret, buffer, const_i32_zero_, index).commit(&function_);
 
   return ret;
-}
-
-// Emit a call to a named GLSL function taking and returning a uint32, and return the value representing its result.
-//
-// glslang represents this GLSL value parameter as a pointer in SPIR-V. SPIR-V also supports value parameters; the
-// pointer representation is glslang's choice. The caller must match the compiled helper. Equivalent C++-style
-// pseudocode:
-//
-// GLSL source, with an illustrative caller:
-//   uint get_work_group_id(uint dim_index) {
-//     return gl_WorkGroupID[dim_index];
-//   }
-//
-//   void caller() {
-//     uint result = get_work_group_id(0);
-//   }
-//
-// Equivalent pointer passing, not literal generated source:
-//   uint get_work_group_id(uint* dim_index_ptr) {
-//     return gl_WorkGroupID[*dim_index_ptr];
-//   }
-//
-//   void caller() {
-//     uint argument = 0;  // Function storage: private to this thread's call.
-//     uint result = get_work_group_id(&argument);
-//   }
-//
-// This method emits the two statements inside caller() into the kernel being compiled; it does not create a separate
-// caller function. On first use, it also declares the imported helper and caches its reference in
-// ref_to_imported_function_declaration. glslang supplies the helper body. The GLSL parameter retains value semantics: a
-// write through the pointer changes only the temporary argument, not the caller's original input.
-Value IRBuilder::call_glsl_u32_to_u32(Value &ref_to_imported_function_declaration,
-                                      const char *name,
-                                      uint32_t argument_value) {
-  uses_workgroup_helper_ = true;
-  // On first use, declare the imported helper and cache its reference in ref_to_imported_function_declaration.
-  if (ref_to_imported_function_declaration.id == 0) {
-    SType p_uint32_type = get_pointer_type(t_uint32_, spv::StorageClassFunction);
-    SType ref_to_function_type_declaration;
-    ref_to_function_type_declaration.id = id_counter_++;
-    // The function type declaration is stored in global_, and ref_to_function_type_declaration holds a reference to it.
-    // A function type declaration is like a function declaration, but is not named.
-    ib_.begin(spv::OpTypeFunction).add_seq(ref_to_function_type_declaration, t_uint32_, p_uint32_type).commit(&global_);
-    ref_to_imported_function_declaration = new_value(ref_to_function_type_declaration, ValueKind::kFunction);
-    decorate(spv::OpDecorate, ref_to_imported_function_declaration, spv::DecorationLinkageAttributes, name,
-             spv::LinkageTypeImport);
-    ib_.begin(spv::OpFunction)
-        .add_seq(/* return_type= */ t_uint32_,
-                 /* result_id= */ ref_to_imported_function_declaration,
-                 /* function_control= */ 0,
-                 /* function_type= */ ref_to_function_type_declaration)
-        .commit(&imported_glsl_function_declarations_);
-    Value parameter = new_value(p_uint32_type, ValueKind::kVariablePtr);
-    ib_.begin(spv::OpFunctionParameter).add_seq(p_uint32_type, parameter).commit(&imported_glsl_function_declarations_);
-    ib_.begin(spv::OpFunctionEnd).commit(&imported_glsl_function_declarations_);
-  }
-  // GLSL passes scalar function arguments through Function-storage pointers.
-  Value argument = alloca_variable(t_uint32_);
-  store_variable(argument, uint_immediate_number(t_uint32_, argument_value));
-  return make_value(spv::OpFunctionCall, t_uint32_, ref_to_imported_function_declaration, argument);
 }
 
 Value IRBuilder::alloca_variable(const SType &type) {

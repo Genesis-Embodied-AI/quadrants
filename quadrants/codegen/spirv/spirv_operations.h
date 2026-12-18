@@ -59,9 +59,6 @@ class SpirvOperations {
   Value subgroup_local_invocation_id_;
   Value debug_printf_;
 
-  // Cached ID and type information for the imported GLSL function.
-  Value get_work_group_id_fn_id_;
-
   bool init_rand_{false};
   Value rand_x_;
   Value rand_y_;

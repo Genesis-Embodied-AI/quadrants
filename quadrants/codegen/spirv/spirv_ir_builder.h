@@ -410,8 +410,8 @@ class IRBuilder {
     curr_label_ = start_label;
   }
 
-  // Import and call a GLSL uint(uint) helper, caching its declaration in ref_to_imported_function_declaration.
-  Value call_glsl_u32_to_u32(Value &ref_to_imported_function_declaration, const char *name, uint32_t argument_value);
+  // Import and call a GLSL helper with scalar input arguments, caching its declaration by name.
+  Value call_glsl_function(const std::string &name, const SType &return_type, const std::vector<Value> &arguments);
 
   // Use compiled GLSL for coherent 32-bit physical-buffer loads and stores.
   static bool supports_coherent_buffer_helper(DataType dtype);
@@ -529,12 +529,9 @@ class IRBuilder {
   // Return the first matching instruction's word index, or spirv_module.size() if absent.
   static size_t find_instruction(const std::vector<uint32_t> &spirv_module, spv::Op opcode);
 
-  Value call_coherent_buffer_helper(const std::string &name,
-                                    const SType &return_type,
-                                    const std::vector<Value> &arguments);
-  std::vector<std::vector<uint32_t>> get_coherent_buffer_libraries() const;
-  std::unordered_map<std::string, Value> coherent_buffer_helpers_;
-  bool uses_workgroup_helper_{false};
+  std::vector<std::vector<uint32_t>> get_glsl_libraries() const;
+  std::unordered_map<std::string, Value> glsl_functions_;
+  bool uses_coherent_buffer_helper_{false};
 
   Value get_const(const SType &dtype, const uint64_t *pvalue, bool cache);
   SType declare_primitive_type(DataType dt);
