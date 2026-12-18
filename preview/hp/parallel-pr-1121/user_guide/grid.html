@@ -520,7 +520,7 @@
 <section id="performance-and-portability-notes">
 <h2>Performance and portability notes<a class="headerlink" href="#performance-and-portability-notes" title="Link to this heading">#</a></h2>
 <ul class="simple">
-<li><p><strong>GPU portability.</strong> This protocol applies to CUDA, AMDGPU, Vulkan (including macOS through MoltenVK), and Metal. The scheduling restrictions above still apply on every backend.</p></li>
+<li><p><strong>GPU portability.</strong> This protocol applies to CUDA, AMDGPU, Vulkan (including macOS through <a class="reference internal" href="supported_systems.html#backend-os-matrix"><span class="std std-ref">MoltenVK</span></a>), and Metal. The scheduling restrictions above still apply on every backend.</p></li>
 <li><p><strong>Fence cost varies by device and workload.</strong> In tight loops, batch multiple payload writes before the publication fence where the synchronization protocol allows it.</p></li>
 <li><p><strong>Pair fences with atomic flag accesses.</strong> The producer fences before publishing the flag atomically; the consumer fences after observing it atomically and before reading the payload. An atomic flag read alone does not order the payload read.</p></li>
 <li><p><strong>Not a substitute for atomics on contended locations.</strong> A fence orders writes but does not serialize them. If multiple blocks write to the same location, you need an atomic regardless of how the fence is placed.</p></li>

@@ -84,7 +84,7 @@ Use an in-kernel polling scheme only when its scheduling and thread-participatio
 
 ## Performance and portability notes
 
-- **GPU portability.** This protocol applies to CUDA, AMDGPU, Vulkan (including macOS through MoltenVK), and Metal. The scheduling restrictions above still apply on every backend.
+- **GPU portability.** This protocol applies to CUDA, AMDGPU, Vulkan (including macOS through [MoltenVK](supported_systems.md#backend--os-matrix)), and Metal. The scheduling restrictions above still apply on every backend.
 - **Fence cost varies by device and workload.** In tight loops, batch multiple payload writes before the publication fence where the synchronization protocol allows it.
 - **Pair fences with atomic flag accesses.** The producer fences before publishing the flag atomically; the consumer fences after observing it atomically and before reading the payload. An atomic flag read alone does not order the payload read.
 - **Not a substitute for atomics on contended locations.** A fence orders writes but does not serialize them. If multiple blocks write to the same location, you need an atomic regardless of how the fence is placed.
