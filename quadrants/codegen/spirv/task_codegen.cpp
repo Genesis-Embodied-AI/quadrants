@@ -2341,6 +2341,8 @@ void TaskCodegen::generate_struct_for_kernel(OffloadedStmt *stmt) {
   task_attribs_.buffer_binds = get_buffer_binds();
 }
 
+// ExternalPtrStmt records the base and index; derived pointers such as MatrixPtrStmt do not propagate them.
+// Without recorded components, return the final address with no index: the base/index workaround is unavailable.
 TaskCodegen::PhysicalAddress TaskCodegen::get_physical_address(const Stmt *ptr) {
   const auto it = physical_addresses_by_stmt_.find(ptr);
   if (it != physical_addresses_by_stmt_.end()) {
@@ -2452,9 +2454,6 @@ spirv::Value TaskCodegen::at_buffer(const Stmt *ptr, DataType dt) {
     // identically under MSL 3.0 and 3.2 in three runs each. Apple Paravirtual devices in macOS 15/26 CI do not
     // reproduce the dropped-row failure, so passing there is insufficient evidence to remove this workaround.
     // The exact faulty stage in Apple's Metal compiler has not been isolated.
-    //
-    // ExternalPtrStmt records the index; derived pointers such as MatrixPtrStmt do not propagate it.
-    // If no index was recorded, the fallback uses the final address and cannot apply this base/index workaround.
     if (address.element_index) {
       spirv::Value base_ptr = ir_->make_value(spv::OpConvertUToPtr, ptr_elem_type, address.base);
       spirv::Value elem_ptr = ir_->make_value(spv::OpPtrAccessChain, ptr_elem_type, base_ptr, *address.element_index);
