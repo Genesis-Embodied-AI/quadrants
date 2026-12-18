@@ -34,7 +34,7 @@ TEST(PhysicalAddress, PreservesBaseBeforeIndexing) {
         ir.start_function(main);
         Value pointer;
         if (use_array_wrapper) {
-          const auto wrapper_type = ir.get_struct_array_type(ir.u32_type(), 0);
+          const auto wrapper_type = ir.get_struct_array_type(ir.u32_type(), /*num_elems=*/0);
           pointer = address.get_wrapped_element_pointer(ir.u32_type(), wrapper_type);
           pointer.flag = ValueKind::kPhysicalPtr;
         } else {
