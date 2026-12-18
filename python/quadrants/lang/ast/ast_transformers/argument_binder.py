@@ -364,6 +364,11 @@ def bind_func_arg(
     # (`static_rigid_sim_config.para_level`) reaches the kernel's pruning set - without it the args- hasher never sees
     # the value and configurations that differ only there collide in the fastcache key.
     ctx.fn_param_names.add(argument_name)
+    if data is None:
+        # Preserve absence when an inline function forwards this parameter to another function.
+        ctx.create_variable(argument_name, None)
+        return None
+
     if isinstance(argument_type, DeferredMemberType):
         # Preserve an existing deferred error's member path; otherwise attach the function parameter's name. Store the
         # error under the function parameter's name; raise only if compilation accesses that parameter.

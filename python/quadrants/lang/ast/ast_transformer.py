@@ -1064,20 +1064,20 @@ class ASTTransformer(Builder):
                 if is_dataclass_member:
                     assert id(value_node.value.ptr) in ctx.kernel_compile_context.current_pass.runtime_schema_by_id
 
-                is_kernel_argument = (
-                    ctx.is_kernel
+                is_argument = (
+                    not ctx.is_real_function
                     and isinstance(value_node, ast.Name)
                     and not value_node.id.startswith("__qd_")
                     and value_node.id in {meta.name for meta in ctx.runtime_arg_metas}
                     and not any(value_node.id in scope for scope in ctx.local_scopes[1:])
                 )
-                if not is_dataclass_member and not is_kernel_argument:
+                if not is_dataclass_member and not is_argument:
                     raise QuadrantsSyntaxError(
-                        f'Operator "{name}" inside `qd.static` requires a dataclass member or a direct kernel argument '
+                        f'Operator "{name}" inside `qd.static` requires a dataclass member or a direct kernel or inline function argument '
                         "compared against `None`."
                     )
 
-                if is_kernel_argument:
+                if is_argument:
                     # The syntax-tree node contains the parameter's name, not its index.
                     # Find the parameter's position so we can compare the original Python argument with None.
                     # runtime_arg_metas and py_args use the same parameter order.
