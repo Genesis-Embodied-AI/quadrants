@@ -35,8 +35,8 @@ class PhysicalAddresses {
  public:
   explicit PhysicalAddresses(IRBuilder &ir);
 
-  void record_address(const Stmt *stmt, Value base, Value element_index);
-  PhysicalAddress get_address(const Stmt *stmt, Value final_address) const;
+  void record_address(const Stmt *address_returning_stmt, Value base, Value element_index);
+  PhysicalAddress get_address(const Stmt *address_returning_stmt, Value final_address) const;
 
  private:
   IRBuilder *ir_;
