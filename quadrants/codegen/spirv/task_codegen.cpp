@@ -2386,7 +2386,7 @@ spirv::SType TaskCodegen::get_decorated_buffer_type(spirv::SType elem_type) {
     // attach the requested decorations, including Coherent for Metal tasks with grid fences, to the array member.
     wrapper = ir_->get_struct_array_type(elem_type, /*num_elems=*/0);
     for (spv::Decoration decoration : buffer_member_decorations_) {
-      ir_->decorate(spv::OpMemberDecorate, wrapper, 0, decoration);
+      ir_->decorate(spv::OpMemberDecorate, wrapper, /*member_index=*/0, decoration);
     }
   }
 
