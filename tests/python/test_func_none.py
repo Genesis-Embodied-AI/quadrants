@@ -1,7 +1,6 @@
 from inspect import Parameter
 from pathlib import Path
 
-import numpy as np
 import pytest
 from pydantic import BaseModel
 
@@ -15,6 +14,8 @@ from tests.helpers.fastcache import run_in_fresh_process
 @test_utils.test(arch=qd.cpu)
 def test_func_optional_tensor(annotation: object) -> None:
     """Check nested functions select all or indexed elements as an optional array becomes absent and present."""
+
+    torch = pytest.importorskip("torch")
 
     @qd.func
     def fill(indices: annotation, value: float, out: qd.Tensor) -> None:
@@ -35,13 +36,13 @@ def test_func_optional_tensor(annotation: object) -> None:
     def apply(indices: qd.Tensor, value: float, out: qd.Tensor) -> None:
         forward(out=out, value=value, indices=indices)
 
-    indices = np.array([1, 3], dtype=np.int32)
-    out = np.zeros(4, dtype=np.float32)
+    indices = torch.tensor([1, 3], dtype=torch.int32)
+    out = torch.zeros(4)
     for value in (1.0, 3.0):
         apply(None, value, out)
-        np.testing.assert_array_equal(out, [value] * 4)
+        assert out.tolist() == [value] * 4
         apply(indices, value + 1, out)
-        np.testing.assert_array_equal(out, [value, value + 1, value, value + 1])
+        assert out.tolist() == [value, value + 1, value, value + 1]
 
 
 @test_utils.test(arch=qd.cpu)
