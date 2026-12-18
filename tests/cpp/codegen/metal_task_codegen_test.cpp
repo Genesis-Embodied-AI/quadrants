@@ -149,6 +149,9 @@ TEST(MetalTaskCodegen, TypedCoherentPhysicalAtomics) {
   OffloadedStmt task(OffloadedTaskType::serial, Arch::metal, nullptr);
   task.body->push_back<InternalFuncStmt>("gridMemoryBarrier", std::vector<Stmt *>{});
   auto *address = task.body->push_back<ConstStmt>(TypedConstant(uint64_t(4096)));
+  // The numeric device address points to a u32, as a lowered external-array pointer would.
+  address->ret_type = PrimitiveType::u32;
+  address->ret_type.set_is_pointer(true);
   auto *value = task.body->push_back<ConstStmt>(TypedConstant(uint32_t(7)));
   auto *atomic = task.body->push_back<AtomicOpStmt>(AtomicOpType::add, address, value);
   atomic->ret_type = PrimitiveType::u32;
@@ -164,11 +167,16 @@ TEST(MetalTaskCodegen, TypedCoherentPhysicalAtomics) {
   params.caps = &caps;
   params.compile_config = &config;
   params.ctx_attribs = &context;
-  params.qd_kernel_name = "unsupported_coherent_access";
+  params.qd_kernel_name = "typed_coherent_atomic";
   MetalTaskCodegen codegen(params);
   const auto module = codegen.run().spirv_code;
   spvtools::SpirvTools tools(SPV_ENV_VULKAN_1_2);
-  EXPECT_TRUE(tools.Validate(module));
+  std::string diagnostics;
+  tools.SetMessageConsumer([&](spv_message_level_t, const char *, const spv_position_t &, const char *message) {
+    diagnostics += message;
+    diagnostics += '\n';
+  });
+  EXPECT_TRUE(tools.Validate(module)) << diagnostics;
   std::string assembly;
   ASSERT_TRUE(tools.Disassemble(module, &assembly));
   EXPECT_NE(assembly.find("OpAtomicIAdd"), std::string::npos);
