@@ -42,18 +42,18 @@ def func(fn=None, *, is_real_function=False, requires_top_level=False):
     This decorator transforms a Python function into a Quadrants one. Quadrants
     will JIT compile it into native instructions.
 
-    Can be applied bare (``@qd.func``) or with parameters (``@qd.func(requires_top_level=True)``).
+    Can be applied bare (`@qd.func`) or with parameters (`@qd.func(requires_top_level=True)`).
 
     Args:
         fn (Callable): The Python function to be decorated
         is_real_function (bool): Whether the function is a real function
         requires_top_level (bool): **Experimental** (behaviour/API may change). If True, the func may only
-            be called at the **top level** of a kernel (or directly inside a ``while qd.graph.do_while(...)``
-            body). Calling it nested inside ordinary runtime ``for`` / ``if`` / ``while`` control flow raises a
+            be called at the **top level** of a kernel (or directly inside a `while qd.graph.do_while(...)`
+            body). Calling it nested inside ordinary runtime `for` / `if` / `while` control flow raises a
             :class:`QuadrantsSyntaxError` at compile time. Intended for multi-phase device ops whose per-phase
-            top-level ``for`` loops must each lower to their own offloaded launch (e.g. the ``qd.algorithms``
+            top-level `for` loops must each lower to their own offloaded launch (e.g. the `qd.algorithms`
             reductions / scans / sort); nesting the call demotes those loops out of top-level position,
-            collapsing the inter-phase grid-wide barriers and silently corrupting the result. ``qd.static``
+            collapsing the inter-phase grid-wide barriers and silently corrupting the result. `qd.static`
             (compile-time) loops do not trip the check.
 
     Returns:
@@ -71,10 +71,10 @@ def func(fn=None, *, is_real_function=False, requires_top_level=False):
     """
 
     def decorator(fn: F, _bare: bool = False) -> F:
-        # Bare ``@qd.func`` reaches ``decorator`` from inside ``func`` (one extra stack frame); the
-        # factory form ``@qd.func(...)`` is invoked directly by Python. Add the extra level in the
-        # bare case so ``_inside_class`` inspects the user's class/def frame in both forms (mirrors
-        # the offset handling in ``kernel``).
+        # Bare `@qd.func` reaches `decorator` from inside `func` (one extra stack frame); the
+        # factory form `@qd.func(...)` is invoked directly by Python. Add the extra level in the
+        # bare case so `_inside_class` inspects the user's class/def frame in both forms (mirrors
+        # the offset handling in `kernel`).
         level = (4 if _bare else 3) + is_real_function
         is_classfunc = _inside_class(level_of_class_stackframe=level)
 
@@ -242,7 +242,7 @@ def kernel(
 
     A Quadrants kernel is a function written in Python, and gets JIT compiled by
     Quadrants into native CPU/GPU instructions (e.g. a series of CUDA kernels).
-    The top-level ``for`` loops are automatically parallelized, and distributed
+    The top-level `for` loops are automatically parallelized, and distributed
     to either a CPU thread pool or massively parallel GPUs.
 
     Kernel's gradient kernel would be generated automatically by the AutoDiff system.
@@ -252,10 +252,10 @@ def kernel(
             into a CUDA graph on first launch and replayed on subsequent
             launches, reducing per-kernel launch overhead. Non-CUDA backends
             are not supported currently.
-        checkpoints: If True, opt into the (experimental) ``qd.checkpoint`` pause / resume model.
-            ``with qd.checkpoint(cp_id, yield_on=flag):`` blocks in the kernel body become pause points the host can
-            resume from via ``kernel.resume(from_checkpoint=cp_id)``. Requires ``graph=True``.
-            ``qd.checkpoint(...)`` in the body is rejected unless this flag is set.
+        checkpoints: If True, opt into the (experimental) `qd.checkpoint` pause / resume model.
+            `with qd.checkpoint(cp_id, yield_on=flag):` blocks in the kernel body become pause points the host can
+            resume from via `kernel.resume(from_checkpoint=cp_id)`. Requires `graph=True`.
+            `qd.checkpoint(...)` in the body is rejected unless this flag is set.
 
     Example::
 
@@ -322,11 +322,11 @@ class _BoundedDifferentiableMethod:
         return self._adjoint(self._kernel_owner, *args, **kwargs)
 
 
-def data_oriented(cls=None, *, stable_members: bool = False, template_primitives: bool = True):
+def data_oriented(cls: Any = None) -> Any:
     """Marks a class as Quadrants compatible.
 
-    To allow for modularized code, Quadrants provides this decorator so that
-    Quadrants kernels can be defined inside a class.
+    Quadrants kernels can be defined inside a decorated class. Scalar attributes are compile-time constants; use array
+    members or separate scalar kernel parameters for values that change between launches.
 
     See also https://docs.taichi-lang.org/docs/odop
 
@@ -347,35 +347,17 @@ def data_oriented(cls=None, *, stable_members: bool = False, template_primitives
 
     Args:
         cls (Class): the class to be decorated.
-        stable_members (bool): launch-context perf hint - if ``True``, declares that the class's ndarray-typed members
-            are allocated once and never reassigned between kernel calls. Quadrants will skip the per-call ndarray-
-            reference walk that ``Kernel.launch_kernel`` uses to detect ndarray reassignment on mutable containers
-            (~1-2 us/call savings on Genesis-style containers with dozens of ndarray attrs). Reassigning a member on
-            a ``stable_members`` class is undefined behaviour - the previously-compiled kernel will be reused even if
-            the new ndarray has different dtype/ndim/layout. May also be set as a class-level attribute
-            ``_qd_stable_members = True`` (equivalent). Has no effect on fastcache keys. See
-            ``docs/source/user_guide/compound_types.md``.
-        template_primitives (bool): controls how the primitive (``int`` / ``float`` / ``bool``)
-            members of instances of this class are treated when an instance is passed into a kernel
-            as a ``qd.template()`` argument (including as the implicit ``self`` of a member kernel).
-            When ``True`` (the default, and the historical behaviour) each primitive member is baked
-            into the compiled kernel as a compile-time constant: mutating it afterwards does not take
-            effect until the kernel is re-specialised. When ``False`` every primitive member accessed
-            by the kernel is instead lifted into a runtime scalar kernel argument, so its value is
-            read fresh on every launch and may be mutated without recompiling. A primitive lifted
-            this way may not be used inside ``qd.static(...)`` (doing so raises
-            ``QuadrantsSyntaxError``), since that context requires a compile-time constant.
 
     Returns:
         The decorated class (or, when called with arguments, a decorator).
     """
     if cls is None:
-        return lambda c: data_oriented(c, stable_members=stable_members, template_primitives=template_primitives)
+        return data_oriented
 
     def make_kernel_indirect(fun, is_property, attr_name):
-        # Capture the primal at decoration time so a call skips ``fun``'s ``wrapped_classkernel`` -> ``wrapped_func``
+        # Capture the primal at decoration time so a call skips `fun`'s `wrapped_classkernel` -> `wrapped_func`
         # pair. That pair is also where the owner check lives, hence the copy of it below - an unbound
-        # ``Klass.step(not_an_instance)`` reaches this closure directly.
+        # `Klass.step(not_an_instance)` reaches this closure directly.
         primal = fun._primal
 
         @wraps(fun)
@@ -390,7 +372,7 @@ def data_oriented(cls=None, *, stable_members: bool = False, template_primitives
                 raise type(e)("\n" + str(e)) from None
 
         ret = QuadrantsCallable(fun, _kernel_indirect)
-        # ``QuadrantsCallable.__init__`` ends with ``update_wrapper(self, fun)``, which copies ``fun``'s own ``wrapper``
+        # `QuadrantsCallable.__init__` ends with `update_wrapper(self, fun)`, which copies `fun`'s own `wrapper`
         # over the one just passed to the constructor.
         ret.wrapper = _kernel_indirect
         # setattr-after-class doesn't trigger __set_name__; set the name explicitly so QuadrantsCallable.__get__ can
@@ -415,9 +397,6 @@ def data_oriented(cls=None, *, stable_members: bool = False, template_primitives
                 if fun._is_classkernel and attr_type is not staticmethod:
                     setattr(cls, name, make_kernel_indirect(fun, is_property, name))
     cls._data_oriented = True
-    if stable_members:
-        cls._qd_stable_members = True
-    cls._qd_template_primitives = template_primitives
 
     return cls
 

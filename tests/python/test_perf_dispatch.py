@@ -376,7 +376,7 @@ def test_perf_dispatch_first_warmup_vs_warmup() -> None:
     speed_checker = cast(PerformanceDispatcher, my_func)
 
     # --- First evaluation cycle: first_warmup=2, active=1 ---
-    # 2 impls × (2 warmup + 1 active) = 6 calls to complete first eval
+    # 2 impls x (2 warmup + 1 active) = 6 calls to complete first eval
     for _ in range(6):
         my_func(a)
 
@@ -395,7 +395,7 @@ def test_perf_dispatch_first_warmup_vs_warmup() -> None:
     assert len(set(called)) == 1  # all fastest
 
     # --- 5th call triggers re-eval; warmup=0, active=1 ---
-    # Re-eval needs 2 impls × (0 warmup + 1 active) = 2 calls.
+    # Re-eval needs 2 impls x (0 warmup + 1 active) = 2 calls.
     # The 5th call from above starts re-eval, so we need 2 more calls total.
     called.clear()
     for _ in range(2):
@@ -427,7 +427,7 @@ def test_perf_dispatch_default_warmup_values() -> None:
     a = qd.ndarray(qd.i32, (4,))
     speed_checker = cast(PerformanceDispatcher, my_func)
 
-    # First eval: 2 impls × (1 first_warmup + 1 active) = 4 calls
+    # First eval: 2 impls x (1 first_warmup + 1 active) = 4 calls
     for _ in range(4):
         my_func(a)
     assert speed_checker._fastest_dispatch_impl_by_geometry_hash

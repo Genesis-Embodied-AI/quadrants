@@ -1,8 +1,8 @@
 """Tests for the flat-SNode field layout implementation.
 
-Validates that ``qd.field(..., order=...)`` produces a single rank-N dense SNode (not N nested rank-1 SNodes), uses
+Validates that `qd.field(..., order=...)` produces a single rank-N dense SNode (not N nested rank-1 SNodes), uses
 AST subscript rewrites instead of nested SNode lookup, and preserves identical semantics for host and kernel access,
-``get_addr``, ``to_dlpack``, and autograd.
+`get_addr`, `to_dlpack`, and autograd.
 """
 
 import itertools
@@ -37,7 +37,7 @@ def _all_non_identity_perms(dim):
 @pytest.mark.parametrize("layout", [(1, 0), (0, 1)])
 @test_utils.test(arch=qd.cpu)
 def test_flat_snode_rank2(layout):
-    """A field with order= must produce exactly ONE dense SNode above its place node — not ``dim`` nested rank-1
+    """A field with order= must produce exactly ONE dense SNode above its place node - not `dim` nested rank-1
     SNodes."""
     X, Y = 5, 7
     order = _order_string(layout)

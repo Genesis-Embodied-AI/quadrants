@@ -1137,11 +1137,11 @@ def ifte(cond, x1, x2):
 
 
 def clz(a):
-    """Count the number of leading zero bits in ``a``.
+    """Count the number of leading zero bits in `a`.
 
-    Accepts ``i32``, ``u32``, ``i64`` and ``u64`` on every supported backend; the result is always returned as an
-    ``i32`` in ``[0, bitwidth(a)]`` (``clz(0) == bitwidth(a)``). The count is over the unsigned bit pattern, so
-    ``clz(-1) == 0`` regardless of input signedness.
+    Accepts `i32`, `u32`, `i64` and `u64` on every supported backend; the result is always returned as an
+    `i32` in `[0, bitwidth(a)]` (`clz(0) == bitwidth(a)`). The count is over the unsigned bit pattern, so
+    `clz(-1) == 0` regardless of input signedness.
     """
 
     def _clz(_):
@@ -1160,11 +1160,11 @@ def clz(a):
 
 
 def ffs(a):
-    """Find first (lowest) set bit in ``a``.
+    """Find first (lowest) set bit in `a`.
 
-    Returns the 1-indexed position of the lowest set bit in ``a`` as an ``i32``, with ``ffs(0) == 0`` (the CUDA
-    ``__ffs`` convention). Accepts ``i32``, ``u32``, ``i64`` and ``u64`` on every supported backend; the count is over
-    the unsigned bit pattern, so ``ffs(-1) == 1`` regardless of input signedness.
+    Returns the 1-indexed position of the lowest set bit in `a` as an `i32`, with `ffs(0) == 0` (the CUDA
+    `__ffs` convention). Accepts `i32`, `u32`, `i64` and `u64` on every supported backend; the count is over
+    the unsigned bit pattern, so `ffs(-1) == 1` regardless of input signedness.
     """
 
     def _ffs(_):
@@ -1512,51 +1512,6 @@ def atomic_cas(x, expected, desired):
     )
 
 
-def volatile_load(target):
-    """Read `target` with volatile semantics, preserving the read instead of reusing an earlier value or moving
-    it out of a loop. This is not an atomic load and does not synchronize threads or order accesses to other data.
-    It does not guarantee that hardware caches are bypassed or that another thread's latest write is observed.
-
-    For GPU producer-consumer communication, use atomic flag accesses and matching fences: write the payload,
-    fence, then publish the ready flag atomically. The consumer polls the flag atomically, fences after observing
-    readiness, and then reads the payload. Neither a relaxed atomic flag update nor a volatile load replaces either
-    fence. A fence after a volatile read does not make that read a portable substitute for atomic flag polling.
-    On Vulkan on macOS, use separate kernel launches because its device-scope fence behavior is not verified.
-    See the user guide's "Publishing other data" section in `atomics` and "Progress and deadlock" in `grid`.
-
-    Implementation details:
-
-    * CUDA / AMDGPU: LLVM `load volatile` preserves the read against compiler elimination and reuse.
-    * Vulkan / Metal: SPIR-V `OpLoad` with the `Volatile` memory-access flag; SPIRV-Cross preserves the loaded value
-      rather than forwarding the load expression into multiple reads at its use sites.
-
-    Args:
-        target: a writable global memory location (field or ndarray element). Function-scope local arrays and
-            bit-packed / quantized fields are rejected.
-
-    Returns:
-        The value read from `target`, with the same dtype an ordinary read would produce.
-
-    Example::
-
-        >>> @qd.kernel
-        >>> def read_value() -> qd.i32:
-        >>>     return qd.volatile_load(values[0])
-
-    See also:
-        `qd.atomic_or` for integer atomic flag polling, `qd.atomic_exchange` for publishing a ready flag, and
-        `qd.simt.grid.mem_fence` for device-scope memory ordering. In-kernel waiting also requires that the producer
-        can run while the consumer waits; otherwise use separate producer and consumer kernel launches.
-    """
-    if isinstance(target, Field):
-        raise QuadrantsSyntaxError(
-            "cannot pass a Field directly to 'qd.volatile_load'; index it first (e.g. `field[()]`)"
-        )
-    if not (is_quadrants_expr(target) and target.ptr.is_lvalue()):
-        raise QuadrantsSyntaxError("qd.volatile_load requires an lvalue (field / ndarray subscript) as its argument")
-    return impl.expr_init(expr.Expr(_qd_core.expr_volatile_load(target.ptr), dbg_info=_qd_core.DebugInfo(stack_info())))
-
-
 @writeback_binary
 def assign(a, b):
     impl.get_runtime().compiling_callable.ast_builder().expr_assign(a.ptr, b.ptr, _qd_core.DebugInfo(stack_info()))
@@ -1641,7 +1596,6 @@ __all__ = [
     "atomic_mul",
     "atomic_exchange",
     "atomic_cas",
-    "volatile_load",
     "bit_cast",
     "bit_shr",
     "cast",

@@ -1,4 +1,4 @@
-"""Tests for ``layout=`` on the ``qd.tensor()`` factory."""
+"""Tests for `layout=` on the `qd.tensor()` factory."""
 
 import itertools
 
@@ -30,7 +30,7 @@ def test_layout_identity_field_works():
 
 @test_utils.test(arch=qd.cpu)
 def test_layout_identity_ndarray_works():
-    """Identity layout on ndarray must work — only non-identity is gated."""
+    """Identity layout on ndarray must work - only non-identity is gated."""
     a = qd.tensor(qd.f32, shape=(4, 5), backend=qd.Backend.NDARRAY, layout=(0, 1))
     assert a.shape == (4, 5)
 
@@ -71,7 +71,7 @@ BACKEND_IDS = ["field", "ndarray"]
 @pytest.mark.parametrize("backend", BACKENDS, ids=BACKEND_IDS)
 @pytest.mark.parametrize("layout", list(itertools.permutations(range(3))))
 def test_layout_rank3_all_permutations(layout, backend):
-    """Every rank-3 permutation must allocate without error on both backends, and ``shape`` is canonical regardless of
+    """Every rank-3 permutation must allocate without error on both backends, and `shape` is canonical regardless of
     layout."""
     qd.init(arch=qd.x64)
     canonical = (2, 3, 4)
@@ -82,7 +82,7 @@ def test_layout_rank3_all_permutations(layout, backend):
 @pytest.mark.parametrize("backend", BACKENDS, ids=BACKEND_IDS)
 @pytest.mark.parametrize("layout", list(itertools.permutations(range(4))))
 def test_layout_rank4_all_permutations(layout, backend):
-    """Every rank-4 permutation must allocate without error on both backends, and ``shape`` is canonical regardless of
+    """Every rank-4 permutation must allocate without error on both backends, and `shape` is canonical regardless of
     layout."""
     qd.init(arch=qd.x64)
     canonical = (2, 3, 4, 5)
@@ -90,7 +90,7 @@ def test_layout_rank4_all_permutations(layout, backend):
     assert tuple(a.shape) == canonical
 
 
-# Higher-rank sampled layouts: full enumeration is infeasible (rank 12 alone is 12! ≈ 479M permutations). The
+# Higher-rank sampled layouts: full enumeration is infeasible (rank 12 alone is 12! ~= 479M permutations). The
 # rank-3/rank-4 sweeps above already enumerate exhaustively; the cases below random-sample the higher-rank space to
 # back the user-guide claim that "any permutation up to quadrants_max_num_indices (12) is supported". A fixed seed per
 # (rank, trial) keeps the suite deterministic so a regression on a particular permutation always reproduces.
@@ -146,7 +146,7 @@ def test_layout_not_permutation_raises():
 
 
 def test_order_kwarg_rejected():
-    """order= is forbidden — users must say layout=."""
+    """order= is forbidden - users must say layout=."""
     qd.init(arch=qd.x64)
     with pytest.raises(TypeError, match="layout="):
         qd.tensor(qd.f32, shape=(4, 5), order="ji")
@@ -272,7 +272,7 @@ def test_layout_sequence_index(
 @test_utils.test(arch=qd.cpu)
 def test_anyarray_shape_canonical_in_kernel_rank2():
     """x.shape[i] inside a kernel on a layout-tagged NDARRAY must return canonical sizes, not physical ones. Otherwise
-    for non-square shapes the idiomatic ``for i in range(x.shape[0])`` loop produces OOB writes.
+    for non-square shapes the idiomatic `for i in range(x.shape[0])` loop produces OOB writes.
     """
     N, B = 3, 5
 

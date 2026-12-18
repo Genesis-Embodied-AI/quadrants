@@ -1,6 +1,5 @@
-# type: ignore
-
 import inspect
+from typing import Any
 
 import quadrants.lang
 from quadrants._lib import core as _qd_core
@@ -10,6 +9,7 @@ from quadrants._lib.core.quadrants_python import (
 )
 from quadrants.lang import impl, ops
 from quadrants.lang.any_array import AnyArray
+from quadrants.lang.exception import QuadrantsSyntaxError
 from quadrants.lang.expr import Expr
 from quadrants.lang.matrix import MatrixType
 from quadrants.lang.struct import StructType
@@ -23,12 +23,20 @@ class ArgMetadata:
     Metadata about an argument to a function
     """
 
-    def __init__(self, annotation, name, default=inspect.Parameter.empty, optional=False):
+    def __init__(
+        self,
+        annotation: Any,
+        name: str,
+        default: Any = inspect.Parameter.empty,
+        optional: bool = False,
+        annotation_error: QuadrantsSyntaxError | None = None,
+    ) -> None:
         self.annotation = annotation
         self.name = name
         self.default = default
-        # ``None`` is an accepted value for this slot (spelled ``T | None``); ``annotation`` is the unwrapped ``T``.
+        # `None` is an accepted value for this slot (spelled `T | None`); `annotation` is the unwrapped `T`.
         self.optional = optional
+        self.annotation_error = annotation_error
 
     def __repr__(self) -> str:
         return (
@@ -80,6 +88,7 @@ def decl_scalar_arg(dtype, name):
 
 def get_type_for_kernel_args(dtype, name):
     if isinstance(dtype, MatrixType):
+        assert dtype.dtype is not None, "Matrix kernel arguments require an element dtype."
         # Compiling the matrix type to a struct type because the support for the matrix type is not ready yet on SPIR-V based backends.
         if dtype.ndim == 1:
             elements = [(dtype.dtype, f"{name}_{i}") for i in range(dtype.n)]
@@ -145,6 +154,7 @@ def decl_ret(dtype):
     if isinstance(dtype, StructType):
         dtype = dtype.dtype
     if isinstance(dtype, MatrixType):
+        assert dtype.dtype is not None, "Matrix kernel returns require an element dtype."
         dtype = _qd_core.get_type_factory_instance().get_tensor_type([dtype.n, dtype.m], dtype.dtype)
     else:
         dtype = cook_dtype(dtype)
