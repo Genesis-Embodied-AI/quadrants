@@ -2,7 +2,7 @@
 
 #include "gtest/gtest.h"
 #include "spirv-tools/libspirv.hpp"
-#include "quadrants/codegen/spirv/detail/metal_task_codegen.h"
+#include "quadrants/codegen/spirv/metal_task_codegen.h"
 #include "quadrants/ir/statements.h"
 #include "quadrants/program/compile_config.h"
 

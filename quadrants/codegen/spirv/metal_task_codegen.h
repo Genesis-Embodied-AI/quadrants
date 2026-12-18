@@ -1,6 +1,6 @@
 #pragma once
 
-#include "quadrants/codegen/spirv/detail/spirv_codegen.h"
+#include "quadrants/codegen/spirv/task_codegen.h"
 
 namespace quadrants::lang::spirv::detail {
 

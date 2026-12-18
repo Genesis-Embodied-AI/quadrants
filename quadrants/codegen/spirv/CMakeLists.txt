@@ -52,7 +52,8 @@ target_sources(spirv_codegen
     kernel_utils.cpp
     metal_task_codegen.cpp
     snode_struct_compiler.cpp
-    spirv_codegen.cpp
+    kernel_codegen.cpp
+    task_codegen.cpp
     spirv_shared_array_retyping.cpp
     spirv_ir_builder.cpp
     spirv_operations.cpp
