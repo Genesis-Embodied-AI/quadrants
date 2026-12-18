@@ -2415,6 +2415,8 @@ spirv::Value TaskCodegen::at_buffer(const Stmt *ptr, DataType dt) {
       // ElementType *elem_ptr = &buffer_ptr->elements[index];
       spirv::Value elem_ptr =
           ir_->make_value(spv::OpAccessChain, ptr_elem_type, buffer_ptr, ir_->const_i32_zero_, index);
+      // Mark this as a physical pointer so later loads emit explicit alignment and Volatile, and stores emit
+      // explicit alignment. This is compiler bookkeeping; it emits no GPU instruction or synchronization.
       elem_ptr.flag = ValueKind::kPhysicalPtr;
       return elem_ptr;
     }
