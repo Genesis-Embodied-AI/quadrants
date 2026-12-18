@@ -2372,6 +2372,18 @@ void TaskCodegen::generate_struct_for_kernel(OffloadedStmt *stmt) {
 spirv::SType TaskCodegen::get_decorated_buffer_type(spirv::SType elem_type) {
   spirv::SType &wrapper = cached_decorated_buffer_type_by_elem_type_id_[elem_type.id];
   if (!wrapper.id) {
+    // Create a SPIR-V type conceptually equivalent to:
+    //
+    //   struct Buffer {
+    //     ElementType elements[];
+    //   };
+    //
+    // - elem_type specifies the array's element type.
+    // - 0 means runtime-sized, rather than an array of zero elements. A positive number specifies a fixed length.
+    // - The array starts at byte offset zero, and the struct is marked as a buffer block.
+    //
+    // This returns a description of the type; it does not allocate GPU memory. The subsequent decorate() calls
+    // attach the requested decorations, including Coherent for Metal tasks with grid fences, to the array member.
     wrapper = ir_->get_struct_array_type(elem_type, 0);
     for (spv::Decoration decoration : buffer_member_decorations_) {
       ir_->decorate(spv::OpMemberDecorate, wrapper, 0, decoration);
