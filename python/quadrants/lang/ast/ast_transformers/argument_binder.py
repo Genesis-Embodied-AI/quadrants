@@ -3,6 +3,7 @@
 # type: ignore
 
 import dataclasses
+from inspect import Parameter
 from typing import Any, cast
 
 from quadrants._lib.core.quadrants_python import (
@@ -391,10 +392,10 @@ def bind_func_arg(
         ctx.create_variable(argument_name, data)
         return None
 
-    # qd.Tensor in @qd.func context: polymorphic pass-by-reference. Specialization signatures are only available for
+    # qd.Tensor and unannotated arrays in @qd.func use pass-by-reference. Specialization signatures are only available for
     # top-level @qd.kernel args. Unwrap any Tensor wrapper, then create the variable directly - ndarray and field impls
     # are both valid pass-by-reference arguments.
-    if argument_type is _TensorClass:
+    if argument_type is _TensorClass or (argument_type is Parameter.empty and isinstance(data, any_array.AnyArray)):
         data = _unwrap_tensor(data)
         promoted = ctx.kernel_compile_context.current_pass.ndarray_to_any_array.get(id(data))
         ctx.create_variable(argument_name, promoted if promoted is not None else data)
