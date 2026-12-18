@@ -2387,16 +2387,7 @@ spirv::Value TaskCodegen::at_buffer(const Stmt *ptr, DataType dt) {
       return elem_ptr;
     }
 
-    // Fallback: wrap in a single-member struct so that OpAccessChain produces an lvalue.  SPIRV-Cross emits &expr for
-    // atomic operations; without this wrapper the bare OpConvertUToPtr rvalue produces invalid MSL on Metal.
-    std::vector<std::tuple<spirv::SType, std::string, size_t>> members = {{elem_type, "_m0", 0}};
-    auto wrapper_struct = ir_->create_struct_type(members);
-    auto ptr_struct_type = ir_->get_pointer_type(wrapper_struct, spv::StorageClassPhysicalStorageBuffer);
-    spirv::Value struct_ptr = ir_->make_value(spv::OpConvertUToPtr, ptr_struct_type, ptr_val);
-
-    spirv::Value elem_ptr = ir_->make_value(spv::OpAccessChain, ptr_elem_type, struct_ptr, ir_->const_i32_zero_);
-    elem_ptr.flag = ValueKind::kPhysicalPtr;
-    return elem_ptr;
+    return ir_->convert_address_to_pointer(elem_type, ptr_val);
   }
 
   QD_ERROR_IF(!is_integral(ptr_val.stype.dt), "at_buffer failed, `ptr_val.stype.dt` is not integral. Stmt = {} : {}",

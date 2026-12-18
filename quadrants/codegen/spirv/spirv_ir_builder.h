@@ -367,6 +367,9 @@ class IRBuilder {
   Value buffer_argument(const SType &value_type, uint32_t descriptor_set, uint32_t binding, const std::string &name);
   Value struct_array_access(const SType &res_type, Value buffer, Value index);
 
+  // Convert an address to a pointer with the SPIRV-Cross Metal atomic-expression workaround; see the implementation.
+  Value convert_address_to_pointer(SType element_type, Value address_value);
+
   // Declare a new function
   // NOTE: only support void kernel function, i.e. main
   Value new_function() {

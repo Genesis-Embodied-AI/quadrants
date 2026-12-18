@@ -757,6 +757,28 @@ Value IRBuilder::struct_array_access(const SType &res_type, Value buffer, Value 
   return ret;
 }
 
+// Workaround for SPIRV-Cross's Metal atomic expressions when the input is a bare OpConvertUToPtr result.
+// Atomic lowering takes the address of its operand expression. For a bare pointer cast, that attempts to take the
+// address of a temporary pointer value rather than an addressable element, producing invalid MSL.
+// Accessing a scalar struct member instead gives that lowering an addressable expression: &wrapper_pointer->_m0.
+// Member zero starts at byte offset zero, so this preserves the numeric GPU address and allocates no memory.
+// This is separate from the Metal dropped-store workaround (FB26036749): it does not preserve a base/index calculation.
+Value IRBuilder::convert_address_to_pointer(SType element_type, Value address_value) {
+  std::vector<std::tuple<SType, std::string, size_t>> members = {{element_type, "_m0", 0}};
+  // struct Wrapper { ElementType _m0; };
+  const auto wrapper_type = create_struct_type(members);
+  // using WrapperPointer = Wrapper *;
+  const auto wrapper_pointer_type = get_pointer_type(wrapper_type, spv::StorageClassPhysicalStorageBuffer);
+  // WrapperPointer wrapper_pointer = reinterpret_cast<WrapperPointer>(address_value);
+  const auto wrapper_pointer = make_value(spv::OpConvertUToPtr, wrapper_pointer_type, address_value);
+  // using ElementPointer = ElementType *;
+  const auto element_pointer_type = get_pointer_type(element_type, spv::StorageClassPhysicalStorageBuffer);
+  // ElementPointer element_pointer = &wrapper_pointer->_m0;
+  auto element_pointer = make_value(spv::OpAccessChain, element_pointer_type, wrapper_pointer, const_i32_zero_);
+  element_pointer.flag = ValueKind::kPhysicalPtr;
+  return element_pointer;
+}
+
 // Emit a call to a named GLSL function taking and returning a uint32, and return the value representing its result.
 //
 // glslang represents this GLSL value parameter as a pointer in SPIR-V. SPIR-V also supports value parameters; the
