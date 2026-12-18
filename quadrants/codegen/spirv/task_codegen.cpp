@@ -2435,9 +2435,10 @@ spirv::Value TaskCodegen::load_buffer(const Stmt *ptr, DataType dt) {
 
   DataType qd_buffer_type = pick_buffer_access_type(dt, ptr_val, *ir_);
 
-  const auto val_bits = ptr_val.stype.dt == PrimitiveType::u64 && !buffer_member_decorations_.empty()
-                            ? get_coherent_buffer_element(ptr, qd_buffer_type).load()
-                            : ir_->load_variable(at_buffer(ptr, qd_buffer_type), ir_->get_primitive_type(qd_buffer_type));
+  const auto val_bits =
+      ptr_val.stype.dt == PrimitiveType::u64 && !buffer_member_decorations_.empty()
+          ? get_coherent_buffer_element(ptr, qd_buffer_type).load()
+          : ir_->load_variable(at_buffer(ptr, qd_buffer_type), ir_->get_primitive_type(qd_buffer_type));
   if (dt->is_primitive(PrimitiveTypeID::u1))
     return ops_->cast(ir_->bool_type(), val_bits);
   return qd_buffer_type == dt ? val_bits : ir_->make_value(spv::OpBitcast, ir_->get_primitive_type(dt), val_bits);
