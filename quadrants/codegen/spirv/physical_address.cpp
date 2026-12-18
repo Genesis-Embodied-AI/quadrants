@@ -60,16 +60,13 @@ Value PhysicalAddress::get_scalar_member_pointer(SType element_type, SType eleme
   return element_pointer;
 }
 
-Value PhysicalAddress::get_array_element_pointer(SType element_type, SType array_wrapper_type) const {
-  const auto element_pointer_type = ir_->get_pointer_type(element_type, spv::StorageClassPhysicalStorageBuffer);
-  const auto wrapper_pointer_type = ir_->get_pointer_type(array_wrapper_type, spv::StorageClassPhysicalStorageBuffer);
-  const auto wrapper_pointer = ir_->make_value(spv::OpConvertUToPtr, wrapper_pointer_type, base_);
-  const auto index = element_index_.value_or(ir_->const_i32_zero_);
-  // Cast before indexing, as above. Member zero is the wrapper's elements array.
-  auto element_pointer =
-      ir_->make_value(spv::OpAccessChain, element_pointer_type, wrapper_pointer, ir_->const_i32_zero_, index);
-  element_pointer.flag = ValueKind::kPhysicalPtr;
-  return element_pointer;
+Value PhysicalAddress::get_pointer_to_base(SType pointee_type) const {
+  const auto pointer_type = ir_->get_pointer_type(pointee_type, spv::StorageClassPhysicalStorageBuffer);
+  return ir_->make_value(spv::OpConvertUToPtr, pointer_type, base_);
+}
+
+Value PhysicalAddress::get_element_index() const {
+  return element_index_.value_or(ir_->const_i32_zero_);
 }
 
 }  // namespace quadrants::lang::spirv

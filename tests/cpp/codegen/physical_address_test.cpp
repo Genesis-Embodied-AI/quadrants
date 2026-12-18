@@ -29,9 +29,17 @@ TEST(PhysicalAddress, PreservesBaseBeforeIndexing) {
         const PhysicalAddress address(ir, base, element_index);
         const auto main = ir.new_function();
         ir.start_function(main);
-        const auto pointer = use_array_wrapper
-                                 ? address.get_array_element_pointer(ir.u32_type(), ir.get_struct_array_type(ir.u32_type(), 0))
-                                 : address.get_element_pointer(ir.u32_type());
+        Value pointer;
+        if (use_array_wrapper) {
+          const auto wrapper_type = ir.get_struct_array_type(ir.u32_type(), 0);
+          const auto wrapper_pointer = address.get_pointer_to_base(wrapper_type);
+          const auto element_pointer_type = ir.get_pointer_type(ir.u32_type(), spv::StorageClassPhysicalStorageBuffer);
+          pointer = ir.make_value(spv::OpAccessChain, element_pointer_type, wrapper_pointer, ir.const_i32_zero_,
+                                  address.get_element_index());
+          pointer.flag = ValueKind::kPhysicalPtr;
+        } else {
+          pointer = address.get_element_pointer(ir.u32_type());
+        }
         EXPECT_EQ(pointer.flag, ValueKind::kPhysicalPtr);
         ir.store_variable(pointer, ir.uint_immediate_number(ir.u32_type(), 99));
         ir.make_value(spv::OpAtomicIAdd, ir.u32_type(), pointer,
