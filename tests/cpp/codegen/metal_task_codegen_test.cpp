@@ -63,9 +63,10 @@ TEST(MetalTaskCodegen, CoherenceForGridFencesOnly) {
               ++coherent_members;
             }
           }
-          // One ordinary buffer and one reused physical-pointer wrapper need the decoration.
+          // One ordinary buffer plus the library's three typed physical-buffer wrappers carry the decoration.
+          // Repeated accesses reuse the same library instead of adding wrappers.
           const bool coherent = metal_codegen && barrier == "gridMemoryBarrier";
-          EXPECT_EQ(coherent_members, coherent ? 2u : 0u);
+          EXPECT_EQ(coherent_members, coherent ? 4u : 0u);
 #ifdef QD_WITH_METAL
           spirv_cross::CompilerMSL compiler(module);
           spirv_cross::CompilerMSL::Options options;
