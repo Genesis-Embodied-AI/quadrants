@@ -104,7 +104,7 @@ Module Contents
                       field to store the gradients.
    :type needs_dual: bool, optional
    :param fill: Initial value, applied once when the field is materialized. Defaults to None (no explicit
-                initialization). Unlike calling ``field.fill()``, this does not materialize fields immediately.
+                initialization). Unlike calling `field.fill()`, this does not materialize fields immediately.
    :type fill: optional
 
    Example::
@@ -203,7 +203,7 @@ Module Contents
    Evaluates a Quadrants-scope expression at compile time.
 
    `static()` is what enables the so-called metaprogramming in Quadrants. It is
-   in many ways similar to ``constexpr`` in C++.
+   in many ways similar to `constexpr` in C++.
 
    See also https://docs.taichi-lang.org/docs/meta.
 
@@ -225,7 +225,7 @@ Module Contents
        >>>     else:
        >>>         do_b()
 
-   Depending on the value of ``cond``, ``run()`` will be directly compiled into either ``do_a()`` or ``do_b()``.
+   Depending on the value of `cond`, `run()` will be directly compiled into either `do_a()` or `do_b()`.
    Thus there won't be a runtime condition check.
 
    Another common usage is for compile-time loop unrolling::

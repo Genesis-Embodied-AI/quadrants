@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>quadrants.profiler.kernel_profiler &#8212; Quadrants 1.5.1 documentation</title>
+    <title>quadrants.profiler.kernel_profiler &#8212; Quadrants 1.6.1 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../../../_static/documentation_options.js?v=44dfd65d"></script>
+    <script src="../../../../_static/documentation_options.js?v=d6a008b6"></script>
     <script src="../../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -62,7 +62,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.5.1" />
+  <meta name="docsearch:version" content="1.6.1" />
   
     
     <script src="../../../../_static/searchtools.js"></script>
@@ -130,7 +130,7 @@
   
   
   
-    <p class="title logo__title">Quadrants 1.5.1 documentation</p>
+    <p class="title logo__title">Quadrants 1.6.1 documentation</p>
   
 </a></div>
     
@@ -397,10 +397,10 @@
 <dt class="sig sig-object py" id="quadrants.profiler.kernel_profiler.print_kernel_profiler_info">
 <span class="sig-prename descclassname"><span class="pre">quadrants.profiler.kernel_profiler.</span></span><span class="sig-name descname"><span class="pre">print_kernel_profiler_info</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">mode</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'count'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/quadrants/profiler/kernel_profiler.html#print_kernel_profiler_info"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.profiler.kernel_profiler.print_kernel_profiler_info" title="Link to this definition">#</a></dt>
 <dd><p>Print the profiling results of Quadrants kernels.</p>
-<p>To enable this profiler, set <code class="docutils literal notranslate"><span class="pre">kernel_profiler=True</span></code> in <code class="docutils literal notranslate"><span class="pre">qd.init()</span></code>.
-<code class="docutils literal notranslate"><span class="pre">'count'</span></code> mode: print the statistics (min,max,avg time) of launched kernels,
-<code class="docutils literal notranslate"><span class="pre">'trace'</span></code> mode: print the records of launched kernels with specific profiling metrics (time, memory load/store and core utilization etc.),
-and defaults to <code class="docutils literal notranslate"><span class="pre">'count'</span></code>.</p>
+<p>To enable this profiler, set <code class="code docutils literal notranslate"><span class="pre">kernel_profiler=True</span></code> in <code class="code docutils literal notranslate"><span class="pre">qd.init()</span></code>.
+<code class="code docutils literal notranslate"><span class="pre">'count'</span></code> mode: print the statistics (min,max,avg time) of launched kernels,
+<code class="code docutils literal notranslate"><span class="pre">'trace'</span></code> mode: print the records of launched kernels with specific profiling metrics (time, memory load/store and core utilization etc.),
+and defaults to <code class="code docutils literal notranslate"><span class="pre">'count'</span></code>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>mode</strong> (<em>str</em>) – the way to print profiling results.</p>
@@ -426,7 +426,7 @@ and defaults to <code class="docutils literal notranslate"><span class="pre">'co
 </div>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
-<p>For advanced mode of <cite>KernelProfiler</cite>, please visit <a class="reference external" href="https://docs.taichi-lang.org/docs/profiler#advanced-mode">https://docs.taichi-lang.org/docs/profiler#advanced-mode</a>.</p>
+<p>For advanced mode of <code class="code docutils literal notranslate"><span class="pre">KernelProfiler</span></code>, please visit <a class="reference external" href="https://docs.taichi-lang.org/docs/profiler#advanced-mode">https://docs.taichi-lang.org/docs/profiler#advanced-mode</a>.</p>
 </div>
 </dd></dl>
 
@@ -434,7 +434,7 @@ and defaults to <code class="docutils literal notranslate"><span class="pre">'co
 <dt class="sig sig-object py" id="quadrants.profiler.kernel_profiler.query_kernel_profiler_info">
 <span class="sig-prename descclassname"><span class="pre">quadrants.profiler.kernel_profiler.</span></span><span class="sig-name descname"><span class="pre">query_kernel_profiler_info</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/quadrants/profiler/kernel_profiler.html#query_kernel_profiler_info"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.profiler.kernel_profiler.query_kernel_profiler_info" title="Link to this definition">#</a></dt>
 <dd><p>Query kernel elapsed time(min,avg,max) on devices using the kernel name.</p>
-<p>To enable this profiler, set <cite>kernel_profiler=True</cite> in <cite>qd.init</cite>.</p>
+<p>To enable this profiler, set <code class="code docutils literal notranslate"><span class="pre">kernel_profiler=True</span></code> in <code class="code docutils literal notranslate"><span class="pre">qd.init</span></code>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>name</strong> (<em>str</em>) – kernel name.</p>
@@ -500,7 +500,7 @@ clear_kernel_profiler_info().</p>
 <dt class="sig sig-object py" id="quadrants.profiler.kernel_profiler.set_kernel_profiler_toolkit">
 <span class="sig-prename descclassname"><span class="pre">quadrants.profiler.kernel_profiler.</span></span><span class="sig-name descname"><span class="pre">set_kernel_profiler_toolkit</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">toolkit_name</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'default'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/quadrants/profiler/kernel_profiler.html#set_kernel_profiler_toolkit"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.profiler.kernel_profiler.set_kernel_profiler_toolkit" title="Link to this definition">#</a></dt>
 <dd><p>Set the toolkit used by KernelProfiler.</p>
-<p>Currently, we only support toolkits: <code class="docutils literal notranslate"><span class="pre">'default'</span></code> and <code class="docutils literal notranslate"><span class="pre">'cupti'</span></code>.</p>
+<p>Currently, we only support toolkits: <code class="code docutils literal notranslate"><span class="pre">'default'</span></code> and <code class="code docutils literal notranslate"><span class="pre">'cupti'</span></code>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>toolkit_name</strong> (<em>str</em>) – string of toolkit name.</p>
@@ -632,7 +632,7 @@ clear_kernel_profiler_info().</p>
 </div>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
-<p>The configuration of the <code class="docutils literal notranslate"><span class="pre">metric_list</span></code> will be clear when exit from this context.</p>
+<p>The configuration of the <code class="code docutils literal notranslate"><span class="pre">metric_list</span></code> will be clear when exit from this context.</p>
 </div>
 </dd></dl>
 

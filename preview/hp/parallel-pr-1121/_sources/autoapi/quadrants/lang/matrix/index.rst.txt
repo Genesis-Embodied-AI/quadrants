@@ -257,9 +257,9 @@ Module Contents
       Returns the Frobenius inner product :math:`\langle A, B \rangle = \sum_{ij} A_{ij} B_{ij}`.
 
       Both operands must have the same shape. Defined for any tensor shape (vector or matrix); for matrices this
-      is the standard Frobenius inner product, and :meth:`norm_sqr` is the special case ``A.frobenius_inner(A)``.
+      is the standard Frobenius inner product, and :meth:`norm_sqr` is the special case `A.frobenius_inner(A)`.
 
-      :param other: The other operand. Must have the same shape as ``self``.
+      :param other: The other operand. Must have the same shape as `self`.
       :type other: :class:`~quadrants.Matrix`
 
       :returns: The scalar Frobenius inner product.
@@ -475,7 +475,7 @@ Module Contents
       :param shape: Shape of the ndarray.
       :type shape: Union[int, tuple[int]]
       :param needs_grad: If True, allocate a companion grad ndarray of the same shape and dtype,
-                         accessible via ``arr.grad``. Requires ``dtype`` to be a real (floating-point) type. Defaults to False.
+                         accessible via `arr.grad`. Requires `dtype` to be a real (floating-point) type. Defaults to False.
       :type needs_grad: bool, optional
       :param fill: Initial scalar or per-component values, submitted during allocation. Defaults to None.
       :type fill: optional
@@ -492,24 +492,24 @@ Module Contents
       :classmethod:
 
 
-      Allocate a tensor whose elements are ``n``-by-``m`` matrices.
+      Allocate a tensor whose elements are `n`-by-`m` matrices.
 
-      Equivalent to ``qd.tensor(qd.types.matrix(n, m, dtype), shape, **kwargs)``.
+      Equivalent to `qd.tensor(qd.types.matrix(n, m, dtype), shape, **kwargs)`.
 
       :param n: Number of rows of each matrix element.
       :type n: int
       :param m: Number of columns of each matrix element.
       :type m: int
-      :param dtype: Element data type (e.g. ``qd.f32``).
-      :param shape: Shape of the tensor (excluding the matrix dimensions) as an ``int`` or tuple of ``int``.
-      :param backend: Storage backend. Defaults to ``qd.Backend.NDARRAY``.
+      :param dtype: Element data type (e.g. `qd.f32`).
+      :param shape: Shape of the tensor (excluding the matrix dimensions) as an `int` or tuple of `int`.
+      :param backend: Storage backend. Defaults to `qd.Backend.NDARRAY`.
       :type backend: qd.Backend, optional
       :param layout: Permutation of shape axes, outermost first. Matrix component axes stay
                      innermost. Defaults to the natural axis order.
       :type layout: tuple of int, optional
-      :param fill: Initial scalar or per-component values, as in ``qd.tensor(..., fill=...)``.
+      :param fill: Initial scalar or per-component values, as in `qd.tensor(..., fill=...)`.
       :type fill: optional
-      :param \*\*kwargs: Additional options such as ``needs_grad``, forwarded to ``qd.tensor``.
+      :param \*\*kwargs: Additional options such as `needs_grad`, forwarded to `qd.tensor`.
 
       Example::
 
@@ -659,7 +659,7 @@ Module Contents
       :param shape: Shape of the ndarray.
       :type shape: Union[int, tuple[int]]
       :param needs_grad: If True, allocate a companion grad ndarray of the same shape and dtype,
-                         accessible via ``arr.grad``. Requires ``dtype`` to be a real (floating-point) type. Defaults to False.
+                         accessible via `arr.grad`. Requires `dtype` to be a real (floating-point) type. Defaults to False.
       :type needs_grad: bool, optional
       :param fill: Initial scalar or per-component values, submitted during allocation. Defaults to None.
       :type fill: optional
@@ -676,22 +676,22 @@ Module Contents
       :classmethod:
 
 
-      Allocate a tensor whose elements are length-``n`` vectors.
+      Allocate a tensor whose elements are length-`n` vectors.
 
-      Equivalent to ``qd.tensor(qd.types.vector(n, dtype), shape, **kwargs)``.
+      Equivalent to `qd.tensor(qd.types.vector(n, dtype), shape, **kwargs)`.
 
       :param n: Length of each vector element.
       :type n: int
-      :param dtype: Element data type (e.g. ``qd.f32``).
-      :param shape: Shape of the tensor (excluding the vector dimension) as an ``int`` or tuple of ``int``.
-      :param backend: Storage backend. Defaults to ``qd.Backend.NDARRAY``.
+      :param dtype: Element data type (e.g. `qd.f32`).
+      :param shape: Shape of the tensor (excluding the vector dimension) as an `int` or tuple of `int`.
+      :param backend: Storage backend. Defaults to `qd.Backend.NDARRAY`.
       :type backend: qd.Backend, optional
       :param layout: Permutation of shape axes, outermost first. Vector components stay
                      innermost. Defaults to the natural axis order.
       :type layout: tuple of int, optional
-      :param fill: Initial scalar or per-component values, as in ``qd.tensor(..., fill=...)``.
+      :param fill: Initial scalar or per-component values, as in `qd.tensor(..., fill=...)`.
       :type fill: optional
-      :param \*\*kwargs: Additional options such as ``needs_grad``, forwarded to ``qd.tensor``.
+      :param \*\*kwargs: Additional options such as `needs_grad`, forwarded to `qd.tensor`.
 
       Example::
 
@@ -736,7 +736,7 @@ Module Contents
       Export this matrix field as a DLPack capsule.
 
       :param versioned: If True, emit a DLPack v1 capsule (writable numpy arrays). If False (default), emit v0
-                        (required by ``torch.utils.dlpack.from_dlpack``). See :meth:`ScalarField.to_dlpack`.
+                        (required by `torch.utils.dlpack.from_dlpack`). See :meth:`ScalarField.to_dlpack`.
 
       Note: caller is responsible for calling qd.sync() between modifying the field and reading it.
 
@@ -775,8 +775,8 @@ Module Contents
       :type keep_dims: bool, optional
       :param dtype: The desired data type of returned numpy array.
       :type dtype: DataType, optional
-      :param copy: ``True`` (default) returns an independent copy, ``False`` requires zero-copy or raises,
-                   ``None`` uses zero-copy when available and falls back to a copy otherwise.
+      :param copy: `True` (default) returns an independent copy, `False` requires zero-copy or raises,
+                   `None` uses zero-copy when available and falls back to a copy otherwise.
 
       :returns: The result NumPy array.
       :rtype: numpy.ndarray
@@ -792,8 +792,8 @@ Module Contents
       :param keep_dims: Whether to keep the dimension after conversion.
                         See :meth:`~quadrants.lang.field.MatrixField.to_numpy` for more detailed explanation.
       :type keep_dims: bool, optional
-      :param copy: ``True`` (default) returns an independent copy, ``False`` requires zero-copy or raises,
-                   ``None`` uses zero-copy when available and falls back to a copy otherwise.
+      :param copy: `True` (default) returns an independent copy, `False` requires zero-copy or raises,
+                   `None` uses zero-copy when available and falls back to a copy otherwise.
 
       :returns: The result torch tensor.
       :rtype: torch.tensor
@@ -861,10 +861,10 @@ Module Contents
 
    .. py:method:: to_numpy(dtype=None, *, copy=True)
 
-      Converts this ndarray to a ``numpy.ndarray``.
+      Converts this ndarray to a `numpy.ndarray`.
 
-      :param copy: ``True`` (default) returns an independent copy, ``False`` requires zero-copy or raises,
-                   ``None`` uses zero-copy when available and falls back to a copy otherwise.
+      :param copy: `True` (default) returns an independent copy, `False` requires zero-copy or raises,
+                   `None` uses zero-copy when available and falls back to a copy otherwise.
 
       Example::
 
@@ -892,18 +892,18 @@ Module Contents
 
    .. py:method:: to_torch(device=None, *, copy=True)
 
-      Convert this matrix ndarray to a ``torch.Tensor`` of shape ``self.shape + (n, m)``.
+      Convert this matrix ndarray to a `torch.Tensor` of shape `self.shape + (n, m)`.
 
       Mirrors :meth:`MatrixField.to_torch`.
 
-      :param copy: ``True`` (default) returns an independent copy, ``False`` requires zero-copy or raises,
-                   ``None`` uses zero-copy when available and falls back to a copy otherwise.
+      :param copy: `True` (default) returns an independent copy, `False` requires zero-copy or raises,
+                   `None` uses zero-copy when available and falls back to a copy otherwise.
 
 
 
    .. py:method:: from_torch(arr)
 
-      Load all entries from a ``torch.Tensor`` of shape ``self.shape + (n, m)``. Mirrors
+      Load all entries from a `torch.Tensor` of shape `self.shape + (n, m)`. Mirrors
       :meth:`MatrixField.from_torch`.
 
 
@@ -952,10 +952,10 @@ Module Contents
 
    .. py:method:: to_numpy(dtype=None, *, copy=True)
 
-      Converts this vector ndarray to a ``numpy.ndarray``.
+      Converts this vector ndarray to a `numpy.ndarray`.
 
-      :param copy: ``True`` (default) returns an independent copy, ``False`` requires zero-copy or raises,
-                   ``None`` uses zero-copy when available and falls back to a copy otherwise.
+      :param copy: `True` (default) returns an independent copy, `False` requires zero-copy or raises,
+                   `None` uses zero-copy when available and falls back to a copy otherwise.
 
       Example::
 
@@ -986,18 +986,18 @@ Module Contents
 
    .. py:method:: to_torch(device=None, *, copy=True)
 
-      Convert this vector ndarray to a ``torch.Tensor`` of shape ``self.shape + (n,)``.
+      Convert this vector ndarray to a `torch.Tensor` of shape `self.shape + (n,)`.
 
       Mirrors :meth:`MatrixField.to_torch` on the vector code path.
 
-      :param copy: ``True`` (default) returns an independent copy, ``False`` requires zero-copy or raises,
-                   ``None`` uses zero-copy when available and falls back to a copy otherwise.
+      :param copy: `True` (default) returns an independent copy, `False` requires zero-copy or raises,
+                   `None` uses zero-copy when available and falls back to a copy otherwise.
 
 
 
    .. py:method:: from_torch(arr)
 
-      Load all entries from a ``torch.Tensor`` of shape ``self.shape + (n,)``.
+      Load all entries from a `torch.Tensor` of shape `self.shape + (n,)`.
 
 
 

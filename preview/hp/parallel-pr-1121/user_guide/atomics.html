@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Atomics &#8212; Quadrants 1.5.1 documentation</title>
+    <title>Atomics &#8212; Quadrants 1.6.1 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=44dfd65d"></script>
+    <script src="../_static/documentation_options.js?v=d6a008b6"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -62,7 +62,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.5.1" />
+  <meta name="docsearch:version" content="1.6.1" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -130,7 +130,7 @@
   
   
   
-    <p class="title logo__title">Quadrants 1.5.1 documentation</p>
+    <p class="title logo__title">Quadrants 1.6.1 documentation</p>
   
 </a></div>
     
@@ -307,7 +307,6 @@
 <li class="toctree-l1"><a class="reference internal" href="linalg_per_thread.html">Per-thread linear algebra</a></li>
 <li class="toctree-l1"><a class="reference internal" href="tensor.html">Tensors</a></li>
 <li class="toctree-l1"><a class="reference internal" href="compound_types.html">Compound types</a></li>
-<li class="toctree-l1"><a class="reference internal" href="buffer_view.html">BufferView</a></li>
 <li class="toctree-l1"><a class="reference internal" href="static.html">qd.static</a></li>
 <li class="toctree-l1"><a class="reference internal" href="sub_functions.html">Sub-functions</a></li>
 <li class="toctree-l1"><a class="reference internal" href="parallelization.html">Parallelization</a></li>
@@ -607,15 +606,6 @@
 </div>
 <p>Currently restricted to integer dtypes (<code class="docutils literal notranslate"><span class="pre">i32</span></code> / <code class="docutils literal notranslate"><span class="pre">u32</span></code> / <code class="docutils literal notranslate"><span class="pre">i64</span></code> / <code class="docutils literal notranslate"><span class="pre">u64</span></code>); float CAS is rejected at compile time. The Metal <code class="docutils literal notranslate"><span class="pre">i64</span></code> / <code class="docutils literal notranslate"><span class="pre">u64</span></code> caveat in the support table footnote applies here too. There is no shared-memory CAS path yet.</p>
 </section>
-<section id="qd-volatile-load-target">
-<span id="qdvolatile_loadtarget"></span><h3><code class="docutils literal notranslate"><span class="pre">qd.volatile_load(target)</span></code><a class="headerlink" href="#qd-volatile-load-target" title="Link to this heading">#</a></h3>
-<p>Read <code class="docutils literal notranslate"><span class="pre">target</span></code> with <strong>volatile</strong> semantics: the compiler preserves the read instead of reusing an earlier value or moving the read out of a loop. This is not an atomic load and provides no cross-thread synchronization or ordering for other data. It does not guarantee that hardware caches are bypassed or that another thread’s latest write is observed.</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">val</span> <span class="o">=</span> <span class="n">qd</span><span class="o">.</span><span class="n">volatile_load</span><span class="p">(</span><span class="n">values</span><span class="p">[</span><span class="n">i</span><span class="p">])</span>
-</pre></div>
-</div>
-<p><code class="docutils literal notranslate"><span class="pre">target</span></code> must be a writable global memory location, such as a field or ndarray element. Function-scope local arrays and bit-packed / quantized fields (where several logical values share one physical memory word) are rejected.</p>
-<p>For a producer-consumer protocol, use atomic flag accesses and matching fences as described in <a class="reference internal" href="#publishing-other-data">publishing other data</a>. Adding a fence after a volatile read does not make that read a portable substitute for an atomic flag access. Backend implementation details are in <a class="reference internal" href="#qd-volatile-load-lowering">the advanced section</a>.</p>
-</section>
 </section>
 <section id="performance-and-portability-notes">
 <h2>Performance and portability notes<a class="headerlink" href="#performance-and-portability-notes" title="Link to this heading">#</a></h2>
@@ -639,15 +629,15 @@
 </section>
 <section id="publishing-other-data">
 <h3>Publishing other data<a class="headerlink" href="#publishing-other-data" title="Link to this heading">#</a></h3>
-<p>On CUDA, AMDGPU, Vulkan on Linux/Windows, and Metal:</p>
+<p>On CUDA, AMDGPU, Vulkan (including macOS), and Metal:</p>
 <ul class="simple">
 <li><p><strong>Producer:</strong> write the payload, fence, then publish the ready flag with an atomic operation such as <code class="docutils literal notranslate"><span class="pre">qd.atomic_exchange(flag,</span> <span class="pre">READY)</span></code>.</p></li>
 <li><p><strong>Consumer:</strong> poll the flag atomically, for example with <code class="docutils literal notranslate"><span class="pre">qd.atomic_or(flag,</span> <span class="pre">0)</span></code> on an integer flag. After observing <code class="docutils literal notranslate"><span class="pre">READY</span></code>, fence, then read the payload.</p></li>
 </ul>
 <p>GPU atomics use relaxed ordering: the atomic flag update does not replace the producer fence, and the atomic flag read does not replace the consumer fence. <code class="docutils literal notranslate"><span class="pre">qd.atomic_or(flag,</span> <span class="pre">0)</span></code> is a read-modify-write operation that leaves the flag’s numeric value unchanged; it is not a dedicated atomic-load primitive.</p>
-<p>Use <a class="reference internal" href="block.html#block-mem-fence"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">qd.simt.block.mem_fence()</span></code></span></a> when both sides are in one block or <a class="reference internal" href="grid.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">qd.simt.grid.mem_fence()</span></code></span></a> across blocks. Initialize the flag to a non-ready value before launching the communicating threads. Use atomic accesses for all concurrent reads and writes of that flag. Publish only after the payload is complete, and do not overwrite or reuse it until all consumers have finished; reuse needs an additional coordination protocol. The payload itself can use ordinary reads and writes under these conditions, including on Metal.</p>
+<p>Use <a class="reference internal" href="block.html#block-mem-fence"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">qd.simt.block.mem_fence()</span></code></span></a> when both sides are in one block or <a class="reference internal" href="grid.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">qd.simt.grid.mem_fence()</span></code></span></a> across blocks. Initialize the flag to a non-ready value before launching the communicating threads. Use atomic accesses for all concurrent reads and writes of that flag. Publish only after the payload is complete, and do not overwrite or reuse it until all consumers have finished; reuse needs an additional coordination protocol. The payload itself can use ordinary reads and writes under these conditions.</p>
 <p>Memory ordering does not guarantee that the producer will get a chance to run. Waiting blocks can occupy the GPU resources needed by producers that have not started. See <a class="reference internal" href="grid.html#progress-and-deadlock"><span class="std std-ref">progress restrictions</span></a> before using an in-kernel polling loop; separate producer and consumer kernel launches avoid that scheduling dependency.</p>
-<p>Vulkan on macOS uses <a class="reference internal" href="supported_systems.html#backend-os-matrix"><span class="std std-ref">MoltenVK, a Vulkan-to-Metal translation layer</span></a>; use separate kernel launches on that path until its device-scope fence behavior is verified. CPU atomics guarantee SC ordering; the SIMT fence functions above are GPU-only.</p>
+<p>On macOS, Metal and Vulkan through <a class="reference internal" href="supported_systems.html#backend-os-matrix"><span class="std std-ref">MoltenVK</span></a> support this cross-block protocol. Quadrants supplies coherent buffer accesses for tasks containing a grid fence; both producer and consumer fences are still required. CPU atomics guarantee SC ordering; the SIMT fence functions above are GPU-only.</p>
 </section>
 </section>
 <section id="under-the-hood-advanced">
@@ -747,31 +737,6 @@
 </ul>
 <p>³ SPIR-V float <code class="docutils literal notranslate"><span class="pre">atomic_add</span></code> lowers to <code class="docutils literal notranslate"><span class="pre">OpAtomicFAddEXT</span></code> when the matching <code class="docutils literal notranslate"><span class="pre">spirv_has_atomic_float{32,64}_add</span></code> capability is present on the device, and to a CAS loop with a GLSL.std.450 payload otherwise. Quadrants does not currently emit <code class="docutils literal notranslate"><span class="pre">OpAtomicFMinEXT</span></code> / <code class="docutils literal notranslate"><span class="pre">OpAtomicFMaxEXT</span></code>, so float min/max is always CAS on SPIR-V backends.</p>
 </section>
-<section id="qd-volatile-load-lowering">
-<span id="qdvolatile_load-lowering"></span><h3><code class="docutils literal notranslate"><span class="pre">qd.volatile_load</span></code> lowering<a class="headerlink" href="#qd-volatile-load-lowering" title="Link to this heading">#</a></h3>
-<div class="pst-scrollable-table-container"><table class="table">
-<thead>
-<tr class="row-odd"><th class="head"><p>Backend</p></th>
-<th class="head"><p>Lowering</p></th>
-</tr>
-</thead>
-<tbody>
-<tr class="row-even"><td><p>CUDA</p></td>
-<td><p>LLVM <code class="docutils literal notranslate"><span class="pre">load</span> <span class="pre">volatile</span></code> -&gt; PTX <code class="docutils literal notranslate"><span class="pre">ld.volatile.global</span></code>.</p></td>
-</tr>
-<tr class="row-odd"><td><p>AMDGPU</p></td>
-<td><p>LLVM <code class="docutils literal notranslate"><span class="pre">load</span> <span class="pre">volatile</span></code> -&gt; unhoistable <code class="docutils literal notranslate"><span class="pre">global_load_*</span></code> (the optimizer is inhibited from forwarding / merging).</p></td>
-</tr>
-<tr class="row-even"><td><p>Vulkan / Metal</p></td>
-<td><p>SPIR-V <code class="docutils literal notranslate"><span class="pre">OpLoad</span></code> with the <code class="docutils literal notranslate"><span class="pre">Volatile</span></code> <code class="docutils literal notranslate"><span class="pre">MemoryAccess</span></code> mask.</p></td>
-</tr>
-<tr class="row-odd"><td><p>CPU (x86_64)</p></td>
-<td><p>LLVM <code class="docutils literal notranslate"><span class="pre">load</span> <span class="pre">volatile</span></code> (the optimizer cannot hoist or merge it; the runtime cost is identical to an ordinary load on x86).</p></td>
-</tr>
-</tbody>
-</table>
-</div>
-</section>
 </section>
 <section id="related">
 <h2>Related<a class="headerlink" href="#related" title="Link to this heading">#</a></h2>
@@ -840,7 +805,6 @@
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#qd-atomic-sub-x-y-qd-atomic-mul-x-y"><code class="docutils literal notranslate"><span class="pre">qd.atomic_sub(x,</span> <span class="pre">y)</span></code> / <code class="docutils literal notranslate"><span class="pre">qd.atomic_mul(x,</span> <span class="pre">y)</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#qd-atomic-exchange-x-y"><code class="docutils literal notranslate"><span class="pre">qd.atomic_exchange(x,</span> <span class="pre">y)</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#qd-atomic-cas-x-expected-desired"><code class="docutils literal notranslate"><span class="pre">qd.atomic_cas(x,</span> <span class="pre">expected,</span> <span class="pre">desired)</span></code></a></li>
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#qd-volatile-load-target"><code class="docutils literal notranslate"><span class="pre">qd.volatile_load(target)</span></code></a></li>
 </ul>
 </li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#performance-and-portability-notes">Performance and portability notes</a></li>
@@ -852,7 +816,6 @@
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#under-the-hood-advanced">Under the hood (advanced)</a><ul class="nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#exchange-and-compare-and-swap-lowering">Exchange and compare-and-swap lowering</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#native-instruction-vs-cas-fallback">Native instruction vs CAS fallback</a></li>
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#qd-volatile-load-lowering"><code class="docutils literal notranslate"><span class="pre">qd.volatile_load</span></code> lowering</a></li>
 </ul>
 </li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#related">Related</a></li>

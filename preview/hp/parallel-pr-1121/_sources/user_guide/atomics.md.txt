@@ -137,18 +137,6 @@ def cas_loop_max():
 
 Currently restricted to integer dtypes (`i32` / `u32` / `i64` / `u64`); float CAS is rejected at compile time. The Metal `i64` / `u64` caveat in the support table footnote applies here too. There is no shared-memory CAS path yet.
 
-### `qd.volatile_load(target)`
-
-Read `target` with **volatile** semantics: the compiler preserves the read instead of reusing an earlier value or moving the read out of a loop. This is not an atomic load and provides no cross-thread synchronization or ordering for other data. It does not guarantee that hardware caches are bypassed or that another thread's latest write is observed.
-
-```python
-val = qd.volatile_load(values[i])
-```
-
-`target` must be a writable global memory location, such as a field or ndarray element. Function-scope local arrays and bit-packed / quantized fields (where several logical values share one physical memory word) are rejected.
-
-For a producer-consumer protocol, use atomic flag accesses and matching fences as described in [publishing other data](#publishing-other-data). Adding a fence after a volatile read does not make that read a portable substitute for an atomic flag access. Backend implementation details are in [the advanced section](#qdvolatile_load-lowering).
-
 ## Performance and portability notes
 
 - **Atomic contention is the silent killer of throughput.** The cost of `qd.atomic_add(counter, 1)` from every thread is dominated by serialization at the location, not by the per-thread arithmetic. If many threads hit the same slot, prefer a two-stage scheme: per-warp / per-block reduction first ([`qd.simt.block.reduce`](block.md) or [`qd.simt.subgroup.reduce_add`](subgroup.md#reductions-and-scans)), then a single atomic per warp / block.
@@ -172,18 +160,18 @@ Explicit atomic calls guarantee **SC on CPU and relaxed ordering on all GPUs**. 
 
 ### Publishing other data
 
-On CUDA, AMDGPU, Vulkan on Linux/Windows, and Metal:
+On CUDA, AMDGPU, Vulkan (including macOS), and Metal:
 
 - **Producer:** write the payload, fence, then publish the ready flag with an atomic operation such as `qd.atomic_exchange(flag, READY)`.
 - **Consumer:** poll the flag atomically, for example with `qd.atomic_or(flag, 0)` on an integer flag. After observing `READY`, fence, then read the payload.
 
 GPU atomics use relaxed ordering: the atomic flag update does not replace the producer fence, and the atomic flag read does not replace the consumer fence. `qd.atomic_or(flag, 0)` is a read-modify-write operation that leaves the flag's numeric value unchanged; it is not a dedicated atomic-load primitive.
 
-Use [`qd.simt.block.mem_fence()`](block.md#blockmem_fence) when both sides are in one block or [`qd.simt.grid.mem_fence()`](grid.md) across blocks. Initialize the flag to a non-ready value before launching the communicating threads. Use atomic accesses for all concurrent reads and writes of that flag. Publish only after the payload is complete, and do not overwrite or reuse it until all consumers have finished; reuse needs an additional coordination protocol. The payload itself can use ordinary reads and writes under these conditions, including on Metal.
+Use [`qd.simt.block.mem_fence()`](block.md#blockmem_fence) when both sides are in one block or [`qd.simt.grid.mem_fence()`](grid.md) across blocks. Initialize the flag to a non-ready value before launching the communicating threads. Use atomic accesses for all concurrent reads and writes of that flag. Publish only after the payload is complete, and do not overwrite or reuse it until all consumers have finished; reuse needs an additional coordination protocol. The payload itself can use ordinary reads and writes under these conditions.
 
 Memory ordering does not guarantee that the producer will get a chance to run. Waiting blocks can occupy the GPU resources needed by producers that have not started. See [progress restrictions](grid.md#progress-and-deadlock) before using an in-kernel polling loop; separate producer and consumer kernel launches avoid that scheduling dependency.
 
-Vulkan on macOS uses [MoltenVK, a Vulkan-to-Metal translation layer](supported_systems.md#backend--os-matrix); use separate kernel launches on that path until its device-scope fence behavior is verified. CPU atomics guarantee SC ordering; the SIMT fence functions above are GPU-only.
+On macOS, Metal and Vulkan through [MoltenVK](supported_systems.md#backend--os-matrix) support this cross-block protocol. Quadrants supplies coherent buffer accesses for tasks containing a grid fence; both producer and consumer fences are still required. CPU atomics guarantee SC ordering; the SIMT fence functions above are GPU-only.
 
 ## Under the hood (advanced)
 
@@ -229,15 +217,6 @@ Key:
 - `gfx906`, `gfx90a`, `gfx1030`, `gfx1100`: all f32 / f64 float atomics expand to CAS.
 
 ³ SPIR-V float `atomic_add` lowers to `OpAtomicFAddEXT` when the matching `spirv_has_atomic_float{32,64}_add` capability is present on the device, and to a CAS loop with a GLSL.std.450 payload otherwise. Quadrants does not currently emit `OpAtomicFMinEXT` / `OpAtomicFMaxEXT`, so float min/max is always CAS on SPIR-V backends.
-
-### `qd.volatile_load` lowering
-
-| Backend          | Lowering                                                                                  |
-|------------------|-------------------------------------------------------------------------------------------|
-| CUDA             | LLVM `load volatile` -> PTX `ld.volatile.global`.                                          |
-| AMDGPU           | LLVM `load volatile` -> unhoistable `global_load_*` (the optimizer is inhibited from forwarding / merging). |
-| Vulkan / Metal   | SPIR-V `OpLoad` with the `Volatile` `MemoryAccess` mask. |
-| CPU (x86_64)     | LLVM `load volatile` (the optimizer cannot hoist or merge it; the runtime cost is identical to an ordinary load on x86). |
 
 ## Related
 

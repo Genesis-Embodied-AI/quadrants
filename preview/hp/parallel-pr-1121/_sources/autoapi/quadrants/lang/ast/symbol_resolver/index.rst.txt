@@ -29,11 +29,11 @@ Module Contents
       :staticmethod:
 
 
-      Check if symbol ``node`` resolves to ``wanted`` object.
+      Check if symbol `node` resolves to `wanted` object.
 
       This is only intended to check if a given AST node resolves to a symbol
-      under some namespaces, e.g. the ``a.b.c.foo`` pattern, but not meant for
-      more complicated expressions like ``(a + b).foo``.
+      under some namespaces, e.g. the `a.b.c.foo` pattern, but not meant for
+      more complicated expressions like `(a + b).foo`.
 
       :param node: an AST node to be resolved.
       :type node: Union[ast.Attribute, ast.Name]

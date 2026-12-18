@@ -6,7 +6,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>quadrants.lang.ast.ast_transformers.graph_parallel_transformer &#8212; Quadrants 1.5.1 documentation</title>
+    <title>quadrants.lang.ast.ast_transformers.graph_parallel_transformer &#8212; Quadrants 1.6.1 documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../../../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../../../../_static/documentation_options.js?v=44dfd65d"></script>
+    <script src="../../../../../_static/documentation_options.js?v=d6a008b6"></script>
     <script src="../../../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -59,7 +59,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.5.1" />
+  <meta name="docsearch:version" content="1.6.1" />
   
     
     <script src="../../../../../_static/searchtools.js"></script>
@@ -127,7 +127,7 @@
   
   
   
-    <p class="title logo__title">Quadrants 1.5.1 documentation</p>
+    <p class="title logo__title">Quadrants 1.6.1 documentation</p>
   
 </a></div>
     
@@ -331,17 +331,17 @@
                   
   <h1>Source code for quadrants.lang.ast.ast_transformers.graph_parallel_transformer</h1><div class="highlight"><pre>
 <span></span><span class="c1"># type: ignore</span>
-<span class="sd">"""AST recognition, validation, and lowering for ``qd.graph_parallel_context()`` / ``qd.graph_parallel()`` blocks.</span>
+<span class="sd">"""AST recognition, validation, and lowering for `qd.graph_parallel_context()` / `qd.graph_parallel()` blocks.</span>
 
-<span class="sd">Lives alongside ``checkpoint_transformer.py`` / ``function_def_transformer.py`` so that ``ast_transformer.py`` doesn't</span>
-<span class="sd">have to grow per-feature. ``ASTTransformer.build_With`` forwards ``qd.graph_parallel_context()`` regions and their</span>
-<span class="sd">``qd.graph_parallel()`` sections into the static methods here.</span>
+<span class="sd">Lives alongside `checkpoint_transformer.py` / `function_def_transformer.py` so that `ast_transformer.py` doesn't</span>
+<span class="sd">have to grow per-feature. `ASTTransformer.build_With` forwards `qd.graph_parallel_context()` regions and their</span>
+<span class="sd">`qd.graph_parallel()` sections into the static methods here.</span>
 
-<span class="sd">A ``qd.graph_parallel_context()`` region tags its body with a per-kernel region id (via</span>
-<span class="sd">``begin/end_graph_parallel_context``) and each ``qd.graph_parallel()`` section inside lowers to a stream-parallel group</span>
-<span class="sd">(via ``begin/end_stream_parallel``). The graph builder forks the distinct groups of one region in a contiguous run and</span>
+<span class="sd">A `qd.graph_parallel_context()` region tags its body with a per-kernel region id (via</span>
+<span class="sd">`begin/end_graph_parallel_context`) and each `qd.graph_parallel()` section inside lowers to a stream-parallel group</span>
+<span class="sd">(via `begin/end_stream_parallel`). The graph builder forks the distinct groups of one region in a contiguous run and</span>
 <span class="sd">joins them; the region id keeps two back-to-back regions apart (each gets its own join). See</span>
-<span class="sd">``docs/source/user_guide/graph.md`` for the user-facing surface.</span>
+<span class="sd">`docs/source/user_guide/graph.md` for the user-facing surface.</span>
 <span class="sd">"""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
@@ -369,7 +369,7 @@
 <div class="viewcode-block" id="GraphParallelTransformer.is_graph_parallel_context_call">
 <a class="viewcode-back" href="../../../../../autoapi/quadrants/lang/ast/ast_transformers/graph_parallel_transformer/index.html#quadrants.lang.ast.ast_transformers.graph_parallel_transformer.GraphParallelTransformer.is_graph_parallel_context_call">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">is_graph_parallel_context_call</span><span class="p">(</span><span class="n">node</span><span class="p">:</span> <span class="n">ast</span><span class="o">.</span><span class="n">expr</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">"""If *node* is a ``qd.graph.parallel_context()`` (or deprecated ``qd.graph_parallel_context()``) call return</span>
+<span class="w">        </span><span class="sd">"""If *node* is a `qd.graph.parallel_context()` (or deprecated `qd.graph_parallel_context()`) call return</span>
 <span class="sd">        True, else False."""</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">node</span><span class="p">,</span> <span class="n">ast</span><span class="o">.</span><span class="n">Call</span><span class="p">):</span>
             <span class="k">return</span> <span class="kc">False</span>
@@ -384,8 +384,8 @@
 <div class="viewcode-block" id="GraphParallelTransformer.is_parallel_section_call">
 <a class="viewcode-back" href="../../../../../autoapi/quadrants/lang/ast/ast_transformers/graph_parallel_transformer/index.html#quadrants.lang.ast.ast_transformers.graph_parallel_transformer.GraphParallelTransformer.is_parallel_section_call">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">is_parallel_section_call</span><span class="p">(</span><span class="n">node</span><span class="p">:</span> <span class="n">ast</span><span class="o">.</span><span class="n">expr</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">"""If *node* is a ``qd.graph.parallel()`` (or deprecated ``qd.graph_parallel()``) section call return True, else</span>
-<span class="sd">        False. The call shape is validated here so misuse raises at the ``with`` site rather than later."""</span>
+<span class="w">        </span><span class="sd">"""If *node* is a `qd.graph.parallel()` (or deprecated `qd.graph_parallel()`) section call return True, else</span>
+<span class="sd">        False. The call shape is validated here so misuse raises at the `with` site rather than later."""</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">node</span><span class="p">,</span> <span class="n">ast</span><span class="o">.</span><span class="n">Call</span><span class="p">):</span>
             <span class="k">return</span> <span class="kc">False</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">graph_api</span><span class="o">.</span><span class="n">matches</span><span class="p">(</span><span class="n">node</span><span class="o">.</span><span class="n">func</span><span class="p">,</span> <span class="s2">"parallel"</span><span class="p">):</span>
@@ -399,12 +399,12 @@
 <div class="viewcode-block" id="GraphParallelTransformer.build_graph_parallel_context_with">
 <a class="viewcode-back" href="../../../../../autoapi/quadrants/lang/ast/ast_transformers/graph_parallel_transformer/index.html#quadrants.lang.ast.ast_transformers.graph_parallel_transformer.GraphParallelTransformer.build_graph_parallel_context_with">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">build_graph_parallel_context_with</span><span class="p">(</span><span class="n">ctx</span><span class="p">:</span> <span class="n">FuncCompilePassContext</span><span class="p">,</span> <span class="n">node</span><span class="p">:</span> <span class="n">ast</span><span class="o">.</span><span class="n">With</span><span class="p">,</span> <span class="n">build_stmts</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">"""Handles ``with qd.graph_parallel_context():`` fork/join regions.</span>
+<span class="w">        </span><span class="sd">"""Handles `with qd.graph_parallel_context():` fork/join regions.</span>
 
 <span class="sd">        Validates the use-site (kernel must be graph=True, no nesting), then validates the whole region grammar up-front</span>
-<span class="sd">        via ``validate_region`` (the single source of truth for what a region / section may contain), then walks the</span>
+<span class="sd">        via `validate_region` (the single source of truth for what a region / section may contain), then walks the</span>
 <span class="sd">        body. The region is bracketed with begin/end_graph_parallel_context() so its body carries a per-kernel region id,</span>
-<span class="sd">        and each ``qd.graph_parallel`` section inside lowers to a stream-parallel group (via begin/end_stream_parallel).</span>
+<span class="sd">        and each `qd.graph_parallel` section inside lowers to a stream-parallel group (via begin/end_stream_parallel).</span>
 <span class="sd">        The graph builder forks the distinct groups of one region in a contiguous run and joins them; the region id keeps</span>
 <span class="sd">        two back-to-back regions apart (each gets its own join)."""</span>
         <span class="n">graph_api</span><span class="o">.</span><span class="n">warn_if_deprecated</span><span class="p">(</span><span class="n">node</span><span class="o">.</span><span class="n">items</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">context_expr</span><span class="o">.</span><span class="n">func</span><span class="p">,</span> <span class="s2">"parallel_context"</span><span class="p">)</span>
@@ -460,7 +460,7 @@
 <div class="viewcode-block" id="GraphParallelTransformer.validate_region">
 <a class="viewcode-back" href="../../../../../autoapi/quadrants/lang/ast/ast_transformers/graph_parallel_transformer/index.html#quadrants.lang.ast.ast_transformers.graph_parallel_transformer.GraphParallelTransformer.validate_region">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">validate_region</span><span class="p">(</span><span class="n">ctx</span><span class="p">:</span> <span class="n">FuncCompilePassContext</span><span class="p">,</span> <span class="n">node</span><span class="p">:</span> <span class="n">ast</span><span class="o">.</span><span class="n">With</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">"""Validate an entire ``qd.graph_parallel_context()`` region (body + every section's body) up-front. The single</span>
+<span class="w">        </span><span class="sd">"""Validate an entire `qd.graph_parallel_context()` region (body + every section's body) up-front. The single</span>
 <span class="sd">        entry point for the region/section grammar; see the block comment above."""</span>
         <span class="n">GraphParallelTransformer</span><span class="o">.</span><span class="n">_validate_region_body</span><span class="p">(</span><span class="n">ctx</span><span class="p">,</span> <span class="n">node</span><span class="o">.</span><span class="n">body</span><span class="p">)</span></div>
 
@@ -468,10 +468,10 @@
     <span class="nd">@staticmethod</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">_validate_region_body</span><span class="p">(</span><span class="n">ctx</span><span class="p">:</span> <span class="n">FuncCompilePassContext</span><span class="p">,</span> <span class="n">stmts</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">ast</span><span class="o">.</span><span class="n">stmt</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""A region body may contain only `with qd.graph_parallel():` sections, optionally wrapped in compile-time</span>
-<span class="sd">        `if qd.static(...)` (the optional ``qd.graph_parallel`` section pattern, e.g. qipc's ENABLE_EE) or</span>
+<span class="sd">        `if qd.static(...)` (the optional `qd.graph_parallel` section pattern, e.g. qipc's ENABLE_EE) or</span>
 <span class="sd">        `for ... in qd.static(...)` loops (one section per element of a compile-time sequence). Docstrings / coverage</span>
 <span class="sd">        probes / `pass` are allowed. Anything else (a runtime for-loop, a bare assignment, etc.) is a serial task that</span>
-<span class="sd">        would silently fall outside any ``qd.graph_parallel`` section, so reject it. Each section found here has its body</span>
+<span class="sd">        would silently fall outside any `qd.graph_parallel` section, so reject it. Each section found here has its body</span>
 <span class="sd">        validated by `_validate_section_body`.</span>
 
 <span class="sd">        Both the `if` and `for` cases are restricted to `qd.static(...)` on purpose: a static branch/loop is resolved</span>
@@ -504,18 +504,18 @@
 
     <span class="nd">@staticmethod</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">_validate_section_body</span><span class="p">(</span><span class="n">ctx</span><span class="p">:</span> <span class="n">FuncCompilePassContext</span><span class="p">,</span> <span class="n">stmts</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">ast</span><span class="o">.</span><span class="n">stmt</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">"""A ``qd.graph_parallel()`` section body must be straight-line task work: no nested graph-structuring construct</span>
-<span class="sd">        (``qd.graph_do_while``, ``qd.checkpoint``, ``qd.graph_parallel_context``, or a nested ``qd.graph_parallel``</span>
-<span class="sd">        section) anywhere inside it. See ``docs/source/user_guide/graph.md``.</span>
+<span class="w">        </span><span class="sd">"""A `qd.graph_parallel()` section body must be straight-line task work: no nested graph-structuring construct</span>
+<span class="sd">        (`qd.graph_do_while`, `qd.checkpoint`, `qd.graph_parallel_context`, or a nested `qd.graph_parallel`</span>
+<span class="sd">        section) anywhere inside it. See `docs/source/user_guide/graph.md`.</span>
 
 <span class="sd">        These are rejected because the CUDA graph builder's fork/join path only groups a section's *direct*,</span>
-<span class="sd">        same-loop-level, non-checkpoint tasks: a nested ``qd.checkpoint`` stamps ``checkpoint_id &gt;= 0`` and a nested</span>
-<span class="sd">        ``qd.graph_do_while`` stamps a child ``graph_do_while_level_id``, so those tasks fall outside the contiguous run</span>
+<span class="sd">        same-loop-level, non-checkpoint tasks: a nested `qd.checkpoint` stamps `checkpoint_id &gt;= 0` and a nested</span>
+<span class="sd">        `qd.graph_do_while` stamps a child `graph_do_while_level_id`, so those tasks fall outside the contiguous run</span>
 <span class="sd">        the builder forks -- the supposedly parallel section would be silently serialized / split instead of failing</span>
-<span class="sd">        here. (A ``qd.graph_parallel_context`` nested in a section is also caught by the use-site check downstream, and a</span>
-<span class="sd">        nested section by ``begin_stream_parallel``'s C++ guard, but naming all four here keeps the section grammar in</span>
-<span class="sd">        one place and fails early with a clear message.) The walk uses ``ast.walk`` so a construct buried inside an</span>
-<span class="sd">        inner ``for`` / ``if`` is still caught."""</span>
+<span class="sd">        here. (A `qd.graph_parallel_context` nested in a section is also caught by the use-site check downstream, and a</span>
+<span class="sd">        nested section by `begin_stream_parallel`'s C++ guard, but naming all four here keeps the section grammar in</span>
+<span class="sd">        one place and fails early with a clear message.) The walk uses `ast.walk` so a construct buried inside an</span>
+<span class="sd">        inner `for` / `if` is still caught."""</span>
         <span class="k">for</span> <span class="n">stmt</span> <span class="ow">in</span> <span class="n">stmts</span><span class="p">:</span>
             <span class="k">for</span> <span class="n">node</span> <span class="ow">in</span> <span class="n">ast</span><span class="o">.</span><span class="n">walk</span><span class="p">(</span><span class="n">stmt</span><span class="p">):</span>
                 <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">node</span><span class="p">,</span> <span class="n">ast</span><span class="o">.</span><span class="n">While</span><span class="p">)</span> <span class="ow">and</span> <span class="n">GraphParallelTransformer</span><span class="o">.</span><span class="n">_is_graph_do_while_test</span><span class="p">(</span><span class="n">node</span><span class="o">.</span><span class="n">test</span><span class="p">):</span>
@@ -543,9 +543,9 @@
 
     <span class="nd">@staticmethod</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">_is_graph_do_while_test</span><span class="p">(</span><span class="n">node</span><span class="p">:</span> <span class="n">ast</span><span class="o">.</span><span class="n">expr</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">"""True if *node* is a ``qd.graph.do_while(...)`` (or deprecated ``qd.graph_do_while(...)``) call (the test of a</span>
-<span class="sd">        ``while`` loop). Mirrors ``ASTTransformer._is_graph_do_while_call`` but returns a bool and lives here to avoid</span>
-<span class="sd">        importing ``ASTTransformer`` (which would be a circular import)."""</span>
+<span class="w">        </span><span class="sd">"""True if *node* is a `qd.graph.do_while(...)` (or deprecated `qd.graph_do_while(...)`) call (the test of a</span>
+<span class="sd">        `while` loop). Mirrors `ASTTransformer._is_graph_do_while_call` but returns a bool and lives here to avoid</span>
+<span class="sd">        importing `ASTTransformer` (which would be a circular import)."""</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">node</span><span class="p">,</span> <span class="n">ast</span><span class="o">.</span><span class="n">Call</span><span class="p">):</span>
             <span class="k">return</span> <span class="kc">False</span>
         <span class="k">return</span> <span class="n">graph_api</span><span class="o">.</span><span class="n">matches</span><span class="p">(</span><span class="n">node</span><span class="o">.</span><span class="n">func</span><span class="p">,</span> <span class="s2">"do_while"</span><span class="p">)</span>
@@ -554,13 +554,13 @@
 <div class="viewcode-block" id="GraphParallelTransformer.build_parallel_section_with">
 <a class="viewcode-back" href="../../../../../autoapi/quadrants/lang/ast/ast_transformers/graph_parallel_transformer/index.html#quadrants.lang.ast.ast_transformers.graph_parallel_transformer.GraphParallelTransformer.build_parallel_section_with">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">build_parallel_section_with</span><span class="p">(</span><span class="n">ctx</span><span class="p">:</span> <span class="n">FuncCompilePassContext</span><span class="p">,</span> <span class="n">node</span><span class="p">:</span> <span class="n">ast</span><span class="o">.</span><span class="n">With</span><span class="p">,</span> <span class="n">build_stmts</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">"""Handles a ``with qd.graph_parallel():`` section of a ``qd.graph_parallel_context()`` region.</span>
+<span class="w">        </span><span class="sd">"""Handles a `with qd.graph_parallel():` section of a `qd.graph_parallel_context()` region.</span>
 
-<span class="sd">        The section body grammar is validated up-front by ``validate_region`` (called from</span>
-<span class="sd">        ``build_graph_parallel_context_with``); here we only re-check the use-site (a section must be inside a region --</span>
-<span class="sd">        a case ``validate_region`` never sees) and then reuse the stream-parallel tagging: begin_stream_parallel()</span>
-<span class="sd">        assigns this ``qd.graph_parallel`` section a fresh ``stream_parallel_group_id`` that every for-loop in the body</span>
-<span class="sd">        inherits, so the offloaded tasks carry the ``qd.graph_parallel`` section id all the way to the graph builder."""</span>
+<span class="sd">        The section body grammar is validated up-front by `validate_region` (called from</span>
+<span class="sd">        `build_graph_parallel_context_with`); here we only re-check the use-site (a section must be inside a region --</span>
+<span class="sd">        a case `validate_region` never sees) and then reuse the stream-parallel tagging: begin_stream_parallel()</span>
+<span class="sd">        assigns this `qd.graph_parallel` section a fresh `stream_parallel_group_id` that every for-loop in the body</span>
+<span class="sd">        inherits, so the offloaded tasks carry the `qd.graph_parallel` section id all the way to the graph builder."""</span>
         <span class="n">graph_api</span><span class="o">.</span><span class="n">warn_if_deprecated</span><span class="p">(</span><span class="n">node</span><span class="o">.</span><span class="n">items</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">context_expr</span><span class="o">.</span><span class="n">func</span><span class="p">,</span> <span class="s2">"parallel"</span><span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">ctx</span><span class="p">,</span> <span class="s2">"_in_graph_parallel_context"</span><span class="p">,</span> <span class="kc">False</span><span class="p">):</span>
             <span class="k">raise</span> <span class="n">QuadrantsSyntaxError</span><span class="p">(</span>

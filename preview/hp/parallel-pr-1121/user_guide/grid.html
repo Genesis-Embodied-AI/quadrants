@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Grid primitives &#8212; Quadrants 1.5.1 documentation</title>
+    <title>Grid primitives &#8212; Quadrants 1.6.1 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=44dfd65d"></script>
+    <script src="../_static/documentation_options.js?v=d6a008b6"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -62,7 +62,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.5.1" />
+  <meta name="docsearch:version" content="1.6.1" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -130,7 +130,7 @@
   
   
   
-    <p class="title logo__title">Quadrants 1.5.1 documentation</p>
+    <p class="title logo__title">Quadrants 1.6.1 documentation</p>
   
 </a></div>
     
@@ -307,7 +307,6 @@
 <li class="toctree-l1"><a class="reference internal" href="linalg_per_thread.html">Per-thread linear algebra</a></li>
 <li class="toctree-l1"><a class="reference internal" href="tensor.html">Tensors</a></li>
 <li class="toctree-l1"><a class="reference internal" href="compound_types.html">Compound types</a></li>
-<li class="toctree-l1"><a class="reference internal" href="buffer_view.html">BufferView</a></li>
 <li class="toctree-l1"><a class="reference internal" href="static.html">qd.static</a></li>
 <li class="toctree-l1"><a class="reference internal" href="sub_functions.html">Sub-functions</a></li>
 <li class="toctree-l1"><a class="reference internal" href="parallelization.html">Parallelization</a></li>
@@ -446,13 +445,12 @@
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">qd.simt.grid.mem_fence()</span></code></p></td>
 <td><p>yes</p></td>
 <td><p>yes</p></td>
-<td><p>yes*</p></td>
+<td><p>yes</p></td>
 <td><p>yes</p></td>
 </tr>
 </tbody>
 </table>
 </div>
-<p>* Vulkan on Linux/Windows supports device-scope memory fences. Vulkan on macOS uses MoltenVK, a Vulkan-to-Metal translation layer. Use separate kernel launches for publication on that path because its cross-block fence behavior has not been verified. Metal uses Metal Shading Language (MSL) 3.2 on macOS 15+ and supports device-scope fences that order both non-atomic and atomic memory accesses.</p>
 <section id="naming-and-deprecated-alias">
 <h3>Naming and deprecated alias<a class="headerlink" href="#naming-and-deprecated-alias" title="Link to this heading">#</a></h3>
 <p>The op was previously named <code class="docutils literal notranslate"><span class="pre">qd.simt.grid.memfence()</span></code> (no underscore). It is still callable under that name as a deprecated alias that emits <code class="docutils literal notranslate"><span class="pre">DeprecationWarning</span></code> on first use; new code should use <code class="docutils literal notranslate"><span class="pre">qd.simt.grid.mem_fence()</span></code>. The alias will be removed in a future release.</p>
@@ -471,7 +469,7 @@
 <h2>Semantics<a class="headerlink" href="#semantics" title="Link to this heading">#</a></h2>
 <section id="qd-simt-grid-mem-fence">
 <span id="qdsimtgridmem_fence"></span><h3><code class="docutils literal notranslate"><span class="pre">qd.simt.grid.mem_fence()</span></code><a class="headerlink" href="#qd-simt-grid-mem-fence" title="Link to this heading">#</a></h3>
-<p>A device-scope memory fence. Threads do not need to reach this call together, so it is safe to call from a conditional such as <code class="docutils literal notranslate"><span class="pre">if</span> <span class="pre">tid</span> <span class="pre">==</span> <span class="pre">0</span></code>. Backend implementation details are in <a class="reference internal" href="#under-the-hood-advanced">the advanced section</a>.</p>
+<p>A device-scope memory fence. On the supported backends above, threads do not need to reach this call together, so it is safe to call from a conditional such as <code class="docutils literal notranslate"><span class="pre">if</span> <span class="pre">tid</span> <span class="pre">==</span> <span class="pre">0</span></code>. Backend implementation details are in <a class="reference internal" href="#under-the-hood-advanced">the advanced section</a>.</p>
 <p>Use this when one block (or one thread per block) needs to publish data to global memory and have the publication be visible to other blocks <strong>without</strong> waiting at a kernel boundary. For example, each block can publish a partial sum and read the partial sums produced by preceding blocks. In the sketch below, <a class="reference internal" href="block.html#block-global-thread-idx"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">qd.simt.block.global_thread_idx()</span></code></span></a> returns the thread’s index across the entire kernel launch. This illustrates the memory-ordering protocol, not a complete scan or a guarantee of scheduling progress; read <a class="reference internal" href="#progress-and-deadlock">progress restrictions</a> before using it:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="nd">@qd</span><span class="o">.</span><span class="n">kernel</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">lookback_scan</span><span class="p">(</span><span class="o">...</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
@@ -511,19 +509,18 @@
 </pre></div>
 </div>
 <p>The compiler may read the flag once and reuse that value on every iteration, causing an infinite loop. Use atomic polling as in the example above. A fence inside this plain-load loop does not replace the atomic flag accesses required by the publication protocol.</p>
-<p><a class="reference internal" href="atomics.html#qd-volatile-load-target"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">qd.volatile_load</span></code></span></a> prevents the compiler from reusing an earlier read, but does not provide atomic synchronization. Neither volatile polling alone nor adding a fence after it establishes this portable publication protocol.</p>
 </section>
 </section>
 <section id="progress-and-deadlock">
 <h3>Progress and deadlock<a class="headerlink" href="#progress-and-deadlock" title="Link to this heading">#</a></h3>
 <p>Correct memory ordering does not guarantee scheduling progress: the producer must be able to run while the consumer waits. GPUs can run only a limited number of blocks at once. If waiting blocks occupy the resources needed by producers that have not started, the kernel can deadlock. Do not assume that blocks start in index order, or that a producer thread can always advance while another thread spins.</p>
-<p>Use an in-kernel polling scheme only when its scheduling and thread-participation requirements are established for the target backend and launch configuration. Otherwise, launch the producer kernel first and the consumer kernel afterward, with the normal ordering between kernel launches. This is also the recommended path for Vulkan on macOS, whose device-scope fence behavior has not been verified.</p>
+<p>Use an in-kernel polling scheme only when its scheduling and thread-participation requirements are established for the target backend and launch configuration. Otherwise, launch the producer kernel first and the consumer kernel afterward, with the normal ordering between kernel launches.</p>
 </section>
 </section>
 <section id="performance-and-portability-notes">
 <h2>Performance and portability notes<a class="headerlink" href="#performance-and-portability-notes" title="Link to this heading">#</a></h2>
 <ul class="simple">
-<li><p><strong>GPU portability.</strong> CUDA, AMDGPU, Vulkan on Linux/Windows, and Metal with MSL 3.2 provide device-scope memory fences. Vulkan on macOS depends on MoltenVK’s separate translation; use separate kernel launches until its device-fence lowering is verified.</p></li>
+<li><p><strong>GPU portability.</strong> This protocol applies to CUDA, AMDGPU, Vulkan (including macOS through MoltenVK), and Metal. The scheduling restrictions above still apply on every backend.</p></li>
 <li><p><strong>Fence cost varies by device and workload.</strong> In tight loops, batch multiple payload writes before the publication fence where the synchronization protocol allows it.</p></li>
 <li><p><strong>Pair fences with atomic flag accesses.</strong> The producer fences before publishing the flag atomically; the consumer fences after observing it atomically and before reading the payload. An atomic flag read alone does not order the payload read.</p></li>
 <li><p><strong>Not a substitute for atomics on contended locations.</strong> A fence orders writes but does not serialize them. If multiple blocks write to the same location, you need an atomic regardless of how the fence is placed.</p></li>
@@ -536,8 +533,8 @@
 <ul class="simple">
 <li><p><strong>CUDA</strong>: <code class="docutils literal notranslate"><span class="pre">__threadfence()</span></code> (NVVM intrinsic <code class="docutils literal notranslate"><span class="pre">nvvm_membar_gl</span></code>).</p></li>
 <li><p><strong>AMDGPU</strong>: an LLVM IR <code class="docutils literal notranslate"><span class="pre">fence</span> <span class="pre">syncscope(&quot;agent&quot;)</span> <span class="pre">acq_rel</span></code> synthesized in <code class="docutils literal notranslate"><span class="pre">llvm_context.cpp::patch_fence</span></code> after the bitcode is retargeted to AMDGCN. (We can’t use <code class="docutils literal notranslate"><span class="pre">__builtin_amdgcn_fence</span></code> directly because the runtime stubs are compiled host-side.)</p></li>
-<li><p><strong>Vulkan</strong>: SPIR-V <code class="docutils literal notranslate"><span class="pre">OpMemoryBarrier(ScopeDevice,</span> <span class="pre">AcquireRelease</span> <span class="pre">|</span> <span class="pre">UniformMemory)</span></code> emitted by <code class="docutils literal notranslate"><span class="pre">spirv_codegen.cpp</span></code> for the <code class="docutils literal notranslate"><span class="pre">gridMemoryBarrier</span></code> internal op.</p></li>
-<li><p><strong>Metal</strong>: same SPIR-V op as Vulkan; SPIRV-Cross targets MSL 3.2 and emits <code class="docutils literal notranslate"><span class="pre">atomic_thread_fence(mem_flags::mem_device</span> <span class="pre">|</span> <span class="pre">mem_flags::mem_threadgroup,</span> <span class="pre">memory_order_seq_cst,</span> <span class="pre">thread_scope_device)</span></code>. This orders both non-atomic and atomic memory accesses on Apple Silicon with macOS 15+.</p></li>
+<li><p><strong>Vulkan</strong>: SPIR-V <code class="docutils literal notranslate"><span class="pre">OpMemoryBarrier(ScopeDevice,</span> <span class="pre">AcquireRelease</span> <span class="pre">|</span> <span class="pre">UniformMemory)</span></code> emitted by <code class="docutils literal notranslate"><span class="pre">task_codegen.cpp</span></code> for the <code class="docutils literal notranslate"><span class="pre">gridMemoryBarrier</span></code> internal op. On macOS, Quadrants also marks buffer members Coherent in tasks containing this fence, and the bundled MoltenVK translates these accesses for Metal.</p></li>
+<li><p><strong>Metal</strong>: same SPIR-V op as Vulkan; SPIRV-Cross targets MSL 3.2 and emits <code class="docutils literal notranslate"><span class="pre">atomic_thread_fence(mem_flags::mem_device</span> <span class="pre">|</span> <span class="pre">mem_flags::mem_threadgroup,</span> <span class="pre">memory_order_seq_cst,</span> <span class="pre">thread_scope_device)</span></code>. Quadrants also marks buffer members Coherent in tasks containing a grid fence, which SPIRV-Cross translates to <code class="docutils literal notranslate"><span class="pre">coherent(device)</span></code>. Coherent accesses provide cross-threadgroup visibility, while the producer and consumer fences order payload accesses around the atomic flag. Neither replaces the other.</p></li>
 </ul>
 </section>
 </section>

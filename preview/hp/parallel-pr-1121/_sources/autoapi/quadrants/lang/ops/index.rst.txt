@@ -43,7 +43,6 @@ Functions
    quadrants.lang.ops.atomic_xor
    quadrants.lang.ops.atomic_exchange
    quadrants.lang.ops.atomic_cas
-   quadrants.lang.ops.volatile_load
    quadrants.lang.ops.max
    quadrants.lang.ops.min
 
@@ -851,43 +850,6 @@ Module Contents
        >>>     if old == 0:
        >>>         # we won the race; the slot is ours
        >>>         ...
-
-
-.. py:function:: volatile_load(target)
-
-   Read `target` with volatile semantics, preserving the read instead of reusing an earlier value or moving
-   it out of a loop. This is not an atomic load and does not synchronize threads or order accesses to other data.
-   It does not guarantee that hardware caches are bypassed or that another thread's latest write is observed.
-
-   For GPU producer-consumer communication, use atomic flag accesses and matching fences: write the payload,
-   fence, then publish the ready flag atomically. The consumer polls the flag atomically, fences after observing
-   readiness, and then reads the payload. Neither a relaxed atomic flag update nor a volatile load replaces either
-   fence. A fence after a volatile read does not make that read a portable substitute for atomic flag polling.
-   On Vulkan on macOS, use separate kernel launches because its device-scope fence behavior is not verified.
-   See the user guide's "Publishing other data" section in `atomics` and "Progress and deadlock" in `grid`.
-
-   Implementation details:
-
-   * CUDA / AMDGPU: LLVM `load volatile` preserves the read against compiler elimination and reuse.
-   * Vulkan / Metal: SPIR-V `OpLoad` with the `Volatile` memory-access flag; SPIRV-Cross preserves the loaded value
-     rather than forwarding the load expression into multiple reads at its use sites.
-
-   :param target: a writable global memory location (field or ndarray element). Function-scope local arrays and
-                  bit-packed / quantized fields are rejected.
-
-   :returns: The value read from `target`, with the same dtype an ordinary read would produce.
-
-   Example::
-
-       >>> @qd.kernel
-       >>> def read_value() -> qd.i32:
-       >>>     return qd.volatile_load(values[0])
-
-   .. seealso::
-
-      `qd.atomic_or` for integer atomic flag polling, `qd.atomic_exchange` for publishing a ready flag, and
-      `qd.simt.grid.mem_fence` for device-scope memory ordering. In-kernel waiting also requires that the producer
-      can run while the consumer waits; otherwise use separate producer and consumer kernel launches.
 
 
 .. py:function:: max(*args)

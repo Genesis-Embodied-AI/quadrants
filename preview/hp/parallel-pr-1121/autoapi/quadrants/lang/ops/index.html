@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>quadrants.lang.ops &#8212; Quadrants 1.5.1 documentation</title>
+    <title>quadrants.lang.ops &#8212; Quadrants 1.6.1 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../../../_static/documentation_options.js?v=44dfd65d"></script>
+    <script src="../../../../_static/documentation_options.js?v=d6a008b6"></script>
     <script src="../../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -64,7 +64,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.5.1" />
+  <meta name="docsearch:version" content="1.6.1" />
   
     
     <script src="../../../../_static/searchtools.js"></script>
@@ -132,7 +132,7 @@
   
   
   
-    <p class="title logo__title">Quadrants 1.5.1 documentation</p>
+    <p class="title logo__title">Quadrants 1.6.1 documentation</p>
   
 </a></div>
     
@@ -408,16 +408,16 @@
 <td><p>Trigonometric tangent function, element-wise.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#quadrants.lang.ops.tanh" title="quadrants.lang.ops.tanh"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tanh</span></code></a>(x)</p></td>
-<td><p>Compute the hyperbolic tangent of <cite>x</cite>, element-wise.</p></td>
+<td><p>Compute the hyperbolic tangent of <code class="code docutils literal notranslate"><span class="pre">x</span></code>, element-wise.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#quadrants.lang.ops.exp" title="quadrants.lang.ops.exp"><code class="xref py py-obj docutils literal notranslate"><span class="pre">exp</span></code></a>(x)</p></td>
-<td><p>Compute the exponential of all elements in <cite>x</cite>, element-wise.</p></td>
+<td><p>Compute the exponential of all elements in <code class="code docutils literal notranslate"><span class="pre">x</span></code>, element-wise.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#quadrants.lang.ops.log" title="quadrants.lang.ops.log"><code class="xref py py-obj docutils literal notranslate"><span class="pre">log</span></code></a>(x)</p></td>
 <td><p>Compute the natural logarithm, element-wise.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#quadrants.lang.ops.abs" title="quadrants.lang.ops.abs"><code class="xref py py-obj docutils literal notranslate"><span class="pre">abs</span></code></a>(x)</p></td>
-<td><p>Compute the absolute value <span class="math notranslate nohighlight">\(|x|\)</span> of <cite>x</cite>, element-wise.</p></td>
+<td><p>Compute the absolute value <span class="math notranslate nohighlight">\(|x|\)</span> of <code class="code docutils literal notranslate"><span class="pre">x</span></code>, element-wise.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#quadrants.lang.ops.random" title="quadrants.lang.ops.random"><code class="xref py py-obj docutils literal notranslate"><span class="pre">random</span></code></a>([dtype]) → Union[float, int]</p></td>
 <td><p>Return a single random float/integer according to the specified data type.</p></td>
@@ -426,57 +426,54 @@
 <td><p>First array elements raised to second array elements <span class="math notranslate nohighlight">\({base}^{exponent}\)</span>, element-wise.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#quadrants.lang.ops.atan2" title="quadrants.lang.ops.atan2"><code class="xref py py-obj docutils literal notranslate"><span class="pre">atan2</span></code></a>(x1, x2)</p></td>
-<td><p>Element-wise arc tangent of <cite>x1/x2</cite>.</p></td>
+<td><p>Element-wise arc tangent of <code class="code docutils literal notranslate"><span class="pre">x1/x2</span></code>.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#quadrants.lang.ops.raw_div" title="quadrants.lang.ops.raw_div"><code class="xref py py-obj docutils literal notranslate"><span class="pre">raw_div</span></code></a>(x1, x2)</p></td>
-<td><p>Return <cite>x1 // x2</cite> if both <cite>x1</cite>, <cite>x2</cite> are integers, otherwise return <cite>x1/x2</cite>.</p></td>
+<td><p>Return <code class="code docutils literal notranslate"><span class="pre">x1</span> <span class="pre">//</span> <span class="pre">x2</span></code> if both <code class="code docutils literal notranslate"><span class="pre">x1</span></code>, <code class="code docutils literal notranslate"><span class="pre">x2</span></code> are integers, otherwise return <code class="code docutils literal notranslate"><span class="pre">x1/x2</span></code>.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#quadrants.lang.ops.raw_mod" title="quadrants.lang.ops.raw_mod"><code class="xref py py-obj docutils literal notranslate"><span class="pre">raw_mod</span></code></a>(x1, x2)</p></td>
-<td><p>Return the remainder of <cite>x1/x2</cite>, element-wise.</p></td>
+<td><p>Return the remainder of <code class="code docutils literal notranslate"><span class="pre">x1/x2</span></code>, element-wise.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#quadrants.lang.ops.bit_shr" title="quadrants.lang.ops.bit_shr"><code class="xref py py-obj docutils literal notranslate"><span class="pre">bit_shr</span></code></a>(x1, x2)</p></td>
-<td><p>Elements in <cite>x1</cite> shifted to the right by number of bits in <cite>x2</cite>.</p></td>
+<td><p>Elements in <code class="code docutils literal notranslate"><span class="pre">x1</span></code> shifted to the right by number of bits in <code class="code docutils literal notranslate"><span class="pre">x2</span></code>.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#quadrants.lang.ops.select" title="quadrants.lang.ops.select"><code class="xref py py-obj docutils literal notranslate"><span class="pre">select</span></code></a>(cond, x1, x2)</p></td>
-<td><p>Return an array drawn from elements in <cite>x1</cite> or <cite>x2</cite>,</p></td>
+<td><p>Return an array drawn from elements in <code class="code docutils literal notranslate"><span class="pre">x1</span></code> or <code class="code docutils literal notranslate"><span class="pre">x2</span></code>,</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#quadrants.lang.ops.atomic_add" title="quadrants.lang.ops.atomic_add"><code class="xref py py-obj docutils literal notranslate"><span class="pre">atomic_add</span></code></a>(x, y)</p></td>
-<td><p>Atomically compute <cite>x + y</cite>, store the result in <cite>x</cite>,</p></td>
+<td><p>Atomically compute <code class="code docutils literal notranslate"><span class="pre">x</span> <span class="pre">+</span> <span class="pre">y</span></code>, store the result in <code class="code docutils literal notranslate"><span class="pre">x</span></code>,</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#quadrants.lang.ops.atomic_mul" title="quadrants.lang.ops.atomic_mul"><code class="xref py py-obj docutils literal notranslate"><span class="pre">atomic_mul</span></code></a>(x, y)</p></td>
-<td><p>Atomically compute <cite>x * y</cite>, store the result in <cite>x</cite>,</p></td>
+<td><p>Atomically compute <code class="code docutils literal notranslate"><span class="pre">x</span> <span class="pre">*</span> <span class="pre">y</span></code>, store the result in <code class="code docutils literal notranslate"><span class="pre">x</span></code>,</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#quadrants.lang.ops.atomic_sub" title="quadrants.lang.ops.atomic_sub"><code class="xref py py-obj docutils literal notranslate"><span class="pre">atomic_sub</span></code></a>(x, y)</p></td>
-<td><p>Atomically subtract <cite>x</cite> by <cite>y</cite>, store the result in <cite>x</cite>,</p></td>
+<td><p>Atomically subtract <code class="code docutils literal notranslate"><span class="pre">x</span></code> by <code class="code docutils literal notranslate"><span class="pre">y</span></code>, store the result in <code class="code docutils literal notranslate"><span class="pre">x</span></code>,</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#quadrants.lang.ops.atomic_min" title="quadrants.lang.ops.atomic_min"><code class="xref py py-obj docutils literal notranslate"><span class="pre">atomic_min</span></code></a>(x, y)</p></td>
-<td><p>Atomically compute the minimum of <cite>x</cite> and <cite>y</cite>, element-wise.</p></td>
+<td><p>Atomically compute the minimum of <code class="code docutils literal notranslate"><span class="pre">x</span></code> and <code class="code docutils literal notranslate"><span class="pre">y</span></code>, element-wise.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#quadrants.lang.ops.atomic_max" title="quadrants.lang.ops.atomic_max"><code class="xref py py-obj docutils literal notranslate"><span class="pre">atomic_max</span></code></a>(x, y)</p></td>
-<td><p>Atomically compute the maximum of <cite>x</cite> and <cite>y</cite>, element-wise.</p></td>
+<td><p>Atomically compute the maximum of <code class="code docutils literal notranslate"><span class="pre">x</span></code> and <code class="code docutils literal notranslate"><span class="pre">y</span></code>, element-wise.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#quadrants.lang.ops.atomic_and" title="quadrants.lang.ops.atomic_and"><code class="xref py py-obj docutils literal notranslate"><span class="pre">atomic_and</span></code></a>(x, y)</p></td>
-<td><p>Atomically compute the bit-wise AND of <cite>x</cite> and <cite>y</cite>, element-wise.</p></td>
+<td><p>Atomically compute the bit-wise AND of <code class="code docutils literal notranslate"><span class="pre">x</span></code> and <code class="code docutils literal notranslate"><span class="pre">y</span></code>, element-wise.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#quadrants.lang.ops.atomic_or" title="quadrants.lang.ops.atomic_or"><code class="xref py py-obj docutils literal notranslate"><span class="pre">atomic_or</span></code></a>(x, y)</p></td>
-<td><p>Atomically compute the bit-wise OR of <cite>x</cite> and <cite>y</cite>, element-wise.</p></td>
+<td><p>Atomically compute the bit-wise OR of <code class="code docutils literal notranslate"><span class="pre">x</span></code> and <code class="code docutils literal notranslate"><span class="pre">y</span></code>, element-wise.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#quadrants.lang.ops.atomic_xor" title="quadrants.lang.ops.atomic_xor"><code class="xref py py-obj docutils literal notranslate"><span class="pre">atomic_xor</span></code></a>(x, y)</p></td>
-<td><p>Atomically compute the bit-wise XOR of <cite>x</cite> and <cite>y</cite>, element-wise.</p></td>
+<td><p>Atomically compute the bit-wise XOR of <code class="code docutils literal notranslate"><span class="pre">x</span></code> and <code class="code docutils literal notranslate"><span class="pre">y</span></code>, element-wise.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#quadrants.lang.ops.atomic_exchange" title="quadrants.lang.ops.atomic_exchange"><code class="xref py py-obj docutils literal notranslate"><span class="pre">atomic_exchange</span></code></a>(x, y)</p></td>
-<td><p>Atomically swap the value of <cite>x</cite> with <cite>y</cite>, and return the old value of <cite>x</cite>.</p></td>
+<td><p>Atomically swap the value of <code class="code docutils literal notranslate"><span class="pre">x</span></code> with <code class="code docutils literal notranslate"><span class="pre">y</span></code>, and return the old value of <code class="code docutils literal notranslate"><span class="pre">x</span></code>.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#quadrants.lang.ops.atomic_cas" title="quadrants.lang.ops.atomic_cas"><code class="xref py py-obj docutils literal notranslate"><span class="pre">atomic_cas</span></code></a>(x, expected, desired)</p></td>
-<td><p>Atomically compare-and-swap: if the current value of <cite>x</cite> equals <cite>expected</cite>, write <cite>desired</cite> into <cite>x</cite>.</p></td>
+<td><p>Atomically compare-and-swap: if the current value of <code class="code docutils literal notranslate"><span class="pre">x</span></code> equals <code class="code docutils literal notranslate"><span class="pre">expected</span></code>, write <code class="code docutils literal notranslate"><span class="pre">desired</span></code> into <code class="code docutils literal notranslate"><span class="pre">x</span></code>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#quadrants.lang.ops.volatile_load" title="quadrants.lang.ops.volatile_load"><code class="xref py py-obj docutils literal notranslate"><span class="pre">volatile_load</span></code></a>(target)</p></td>
-<td><p>Read <cite>target</cite> with volatile semantics, preserving the read instead of reusing an earlier value or moving</p></td>
-</tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#quadrants.lang.ops.max" title="quadrants.lang.ops.max"><code class="xref py py-obj docutils literal notranslate"><span class="pre">max</span></code></a>(*args)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#quadrants.lang.ops.max" title="quadrants.lang.ops.max"><code class="xref py py-obj docutils literal notranslate"><span class="pre">max</span></code></a>(*args)</p></td>
 <td><p>Compute the maximum of the arguments, element-wise.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#quadrants.lang.ops.min" title="quadrants.lang.ops.min"><code class="xref py py-obj docutils literal notranslate"><span class="pre">min</span></code></a>(*args)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#quadrants.lang.ops.min" title="quadrants.lang.ops.min"><code class="xref py py-obj docutils literal notranslate"><span class="pre">min</span></code></a>(*args)</p></td>
 <td><p>Compute the minimum of the arguments, element-wise.</p></td>
 </tr>
 </tbody>
@@ -498,7 +495,7 @@ Must be called in Quadrants scope.</p>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p>A copy of <cite>obj</cite>, casted to the specified data type <cite>dtype</cite>.</p>
+<dd class="field-even"><p>A copy of <code class="code docutils literal notranslate"><span class="pre">obj</span></code>, casted to the specified data type <code class="code docutils literal notranslate"><span class="pre">dtype</span></code>.</p>
 </dd>
 </dl>
 <p>Example:</p>
@@ -519,16 +516,16 @@ Must be called in Quadrants scope.</p>
 <span class="sig-prename descclassname"><span class="pre">quadrants.lang.ops.</span></span><span class="sig-name descname"><span class="pre">bit_cast</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">obj</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dtype</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/quadrants/lang/ops.html#bit_cast"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.ops.bit_cast" title="Link to this definition">#</a></dt>
 <dd><p>Copy and cast a scalar to a specified data type with its underlying
 bits preserved. Must be called in quadrants scope.</p>
-<p>This function is equivalent to <cite>reinterpret_cast</cite> in C++.</p>
+<p>This function is equivalent to <code class="code docutils literal notranslate"><span class="pre">reinterpret_cast</span></code> in C++.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>obj</strong> (<a class="reference internal" href="../../types/primitive_types/index.html#module-quadrants.types.primitive_types" title="quadrants.types.primitive_types"><code class="xref py py-mod docutils literal notranslate"><span class="pre">primitive_types</span></code></a>) – Input scalar.</p></li>
-<li><p><strong>dtype</strong> (<a class="reference internal" href="../../types/primitive_types/index.html#module-quadrants.types.primitive_types" title="quadrants.types.primitive_types"><code class="xref py py-mod docutils literal notranslate"><span class="pre">primitive_types</span></code></a>) – Target data type, must have             the same precision bits as the input (hence <cite>f32</cite> -&gt; <cite>f64</cite> is not allowed).</p></li>
+<li><p><strong>dtype</strong> (<a class="reference internal" href="../../types/primitive_types/index.html#module-quadrants.types.primitive_types" title="quadrants.types.primitive_types"><code class="xref py py-mod docutils literal notranslate"><span class="pre">primitive_types</span></code></a>) – Target data type, must have             the same precision bits as the input (hence <code class="code docutils literal notranslate"><span class="pre">f32</span></code> -&gt; <code class="code docutils literal notranslate"><span class="pre">f64</span></code> is not allowed).</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p>A copy of <cite>obj</cite>, casted to the specified data type <cite>dtype</cite>.</p>
+<dd class="field-even"><p>A copy of <code class="code docutils literal notranslate"><span class="pre">obj</span></code>, casted to the specified data type <code class="code docutils literal notranslate"><span class="pre">dtype</span></code>.</p>
 </dd>
 </dl>
 <p>Example:</p>
@@ -553,7 +550,7 @@ bits preserved. Must be called in quadrants scope.</p>
 <dd class="field-odd"><p><strong>x</strong> (Union[<a class="reference internal" href="../../types/primitive_types/index.html#module-quadrants.types.primitive_types" title="quadrants.types.primitive_types"><code class="xref py py-mod docutils literal notranslate"><span class="pre">primitive_types</span></code></a>, <code class="xref py py-class docutils literal notranslate"><span class="pre">Matrix</span></code>]) – Angle, in radians.</p>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p>The sine of each element of <cite>x</cite>.</p>
+<dd class="field-even"><p>The sine of each element of <code class="code docutils literal notranslate"><span class="pre">x</span></code>.</p>
 </dd>
 </dl>
 <p>Example:</p>
@@ -574,7 +571,7 @@ bits preserved. Must be called in quadrants scope.</p>
 <dd class="field-odd"><p><strong>x</strong> (Union[<code class="xref py py-mod docutils literal notranslate"><span class="pre">primitive_types</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">Matrix</span></code>]) – Angle, in radians.</p>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p>The cosine of each element of <cite>x</cite>.</p>
+<dd class="field-even"><p>The cosine of each element of <code class="code docutils literal notranslate"><span class="pre">x</span></code>.</p>
 </dd>
 </dl>
 <p>Example:</p>
@@ -590,14 +587,14 @@ bits preserved. Must be called in quadrants scope.</p>
 <dt class="sig sig-object py" id="quadrants.lang.ops.asin">
 <span class="sig-prename descclassname"><span class="pre">quadrants.lang.ops.</span></span><span class="sig-name descname"><span class="pre">asin</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">x</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/quadrants/lang/ops.html#asin"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.ops.asin" title="Link to this definition">#</a></dt>
 <dd><p>Trigonometric inverse sine, element-wise.</p>
-<p>The inverse of <cite>sin</cite> so that, if <cite>y = sin(x)</cite>, then <cite>x = asin(y)</cite>.</p>
-<p>For input <cite>x</cite> not in the domain <cite>[-1, 1]</cite>, this function returns <cite>nan</cite> if         it’s called in quadrants scope, or raises exception if it’s called in python scope.</p>
+<p>The inverse of <code class="code docutils literal notranslate"><span class="pre">sin</span></code> so that, if <code class="code docutils literal notranslate"><span class="pre">y</span> <span class="pre">=</span> <span class="pre">sin(x)</span></code>, then <code class="code docutils literal notranslate"><span class="pre">x</span> <span class="pre">=</span> <span class="pre">asin(y)</span></code>.</p>
+<p>For input <code class="code docutils literal notranslate"><span class="pre">x</span></code> not in the domain <code class="code docutils literal notranslate"><span class="pre">[-1,</span> <span class="pre">1]</span></code>, this function returns <code class="code docutils literal notranslate"><span class="pre">nan</span></code> if         it’s called in quadrants scope, or raises exception if it’s called in python scope.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>x</strong> (Union[<a class="reference internal" href="../../types/primitive_types/index.html#module-quadrants.types.primitive_types" title="quadrants.types.primitive_types"><code class="xref py py-mod docutils literal notranslate"><span class="pre">primitive_types</span></code></a>, <code class="xref py py-class docutils literal notranslate"><span class="pre">Matrix</span></code>]) – A scalar or a matrix with elements in [-1, 1].</p>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p>The inverse sine of each element in <cite>x</cite>, in radians and in the closed             interval <cite>[-pi/2, pi/2]</cite>.</p>
+<dd class="field-even"><p>The inverse sine of each element in <code class="code docutils literal notranslate"><span class="pre">x</span></code>, in radians and in the closed             interval <code class="code docutils literal notranslate"><span class="pre">[-pi/2,</span> <span class="pre">pi/2]</span></code>.</p>
 </dd>
 </dl>
 <p>Example:</p>
@@ -612,14 +609,14 @@ bits preserved. Must be called in quadrants scope.</p>
 <dt class="sig sig-object py" id="quadrants.lang.ops.acos">
 <span class="sig-prename descclassname"><span class="pre">quadrants.lang.ops.</span></span><span class="sig-name descname"><span class="pre">acos</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">x</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/quadrants/lang/ops.html#acos"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.ops.acos" title="Link to this definition">#</a></dt>
 <dd><p>Trigonometric inverse cosine, element-wise.</p>
-<p>The inverse of <cite>cos</cite> so that, if <cite>y = cos(x)</cite>, then <cite>x = acos(y)</cite>.</p>
-<p>For input <cite>x</cite> not in the domain <cite>[-1, 1]</cite>, this function returns <cite>nan</cite> if         it’s called in quadrants scope, or raises exception if it’s called in python scope.</p>
+<p>The inverse of <code class="code docutils literal notranslate"><span class="pre">cos</span></code> so that, if <code class="code docutils literal notranslate"><span class="pre">y</span> <span class="pre">=</span> <span class="pre">cos(x)</span></code>, then <code class="code docutils literal notranslate"><span class="pre">x</span> <span class="pre">=</span> <span class="pre">acos(y)</span></code>.</p>
+<p>For input <code class="code docutils literal notranslate"><span class="pre">x</span></code> not in the domain <code class="code docutils literal notranslate"><span class="pre">[-1,</span> <span class="pre">1]</span></code>, this function returns <code class="code docutils literal notranslate"><span class="pre">nan</span></code> if         it’s called in quadrants scope, or raises exception if it’s called in python scope.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>x</strong> (Union[<a class="reference internal" href="../../types/primitive_types/index.html#module-quadrants.types.primitive_types" title="quadrants.types.primitive_types"><code class="xref py py-mod docutils literal notranslate"><span class="pre">primitive_types</span></code></a>, <code class="xref py py-class docutils literal notranslate"><span class="pre">Matrix</span></code>]) – A scalar or a matrix with elements in [-1, 1].</p>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p>The inverse cosine of each element in <cite>x</cite>, in radians and in the closed             interval <cite>[0, pi]</cite>. This is a scalar if <cite>x</cite> is a scalar.</p>
+<dd class="field-even"><p>The inverse cosine of each element in <code class="code docutils literal notranslate"><span class="pre">x</span></code>, in radians and in the closed             interval <code class="code docutils literal notranslate"><span class="pre">[0,</span> <span class="pre">pi]</span></code>. This is a scalar if <code class="code docutils literal notranslate"><span class="pre">x</span></code> is a scalar.</p>
 </dd>
 </dl>
 <p>Example:</p>
@@ -634,13 +631,13 @@ bits preserved. Must be called in quadrants scope.</p>
 <dt class="sig sig-object py" id="quadrants.lang.ops.sqrt">
 <span class="sig-prename descclassname"><span class="pre">quadrants.lang.ops.</span></span><span class="sig-name descname"><span class="pre">sqrt</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">x</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/quadrants/lang/ops.html#sqrt"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.ops.sqrt" title="Link to this definition">#</a></dt>
 <dd><p>Return the non-negative square-root of a scalar or a matrix,
-element wise. If <cite>x &lt; 0</cite> an exception is raised.</p>
+element wise. If <code class="code docutils literal notranslate"><span class="pre">x</span> <span class="pre">&lt;</span> <span class="pre">0</span></code> an exception is raised.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>x</strong> (Union[<a class="reference internal" href="../../types/primitive_types/index.html#module-quadrants.types.primitive_types" title="quadrants.types.primitive_types"><code class="xref py py-mod docutils literal notranslate"><span class="pre">primitive_types</span></code></a>, <code class="xref py py-class docutils literal notranslate"><span class="pre">Matrix</span></code>]) – The scalar or matrix whose square-roots are required.</p>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p>The square-root <cite>y</cite> so that <cite>y &gt;= 0</cite> and <cite>y^2 = x</cite>. <cite>y</cite> has the same type as <cite>x</cite>.</p>
+<dd class="field-even"><p>The square-root <code class="code docutils literal notranslate"><span class="pre">y</span></code> so that <code class="code docutils literal notranslate"><span class="pre">y</span> <span class="pre">&gt;=</span> <span class="pre">0</span></code> and <code class="code docutils literal notranslate"><span class="pre">y^2</span> <span class="pre">=</span> <span class="pre">x</span></code>. <code class="code docutils literal notranslate"><span class="pre">y</span></code> has the same type as <code class="code docutils literal notranslate"><span class="pre">x</span></code>.</p>
 </dd>
 </dl>
 <p>Example:</p>
@@ -661,7 +658,7 @@ element wise. If <cite>x &lt; 0</cite> an exception is raised.</p>
 <dd class="field-odd"><p><strong>x</strong> (Union[<a class="reference internal" href="../../types/primitive_types/index.html#module-quadrants.types.primitive_types" title="quadrants.types.primitive_types"><code class="xref py py-mod docutils literal notranslate"><span class="pre">primitive_types</span></code></a>, <code class="xref py py-class docutils literal notranslate"><span class="pre">Matrix</span></code>]) – A scalar or a matrix.</p>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p>The reciprocal of <cite>sqrt(x)</cite>.</p>
+<dd class="field-even"><p>The reciprocal of <code class="code docutils literal notranslate"><span class="pre">sqrt(x)</span></code>.</p>
 </dd>
 </dl>
 </dd></dl>
@@ -674,11 +671,11 @@ element wise. If <cite>x &lt; 0</cite> an exception is raised.</p>
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>x</strong> (Union[<a class="reference internal" href="../../types/primitive_types/index.html#module-quadrants.types.primitive_types" title="quadrants.types.primitive_types"><code class="xref py py-mod docutils literal notranslate"><span class="pre">primitive_types</span></code></a>, <code class="xref py py-class docutils literal notranslate"><span class="pre">Matrix</span></code>]) – A scalar or a matrix.</p></li>
-<li><p><strong>dtype</strong> – (<a class="reference internal" href="../../types/primitive_types/index.html#module-quadrants.types.primitive_types" title="quadrants.types.primitive_types"><code class="xref py py-mod docutils literal notranslate"><span class="pre">primitive_types</span></code></a>): the returned type, default to <cite>None</cite>. If             set to <cite>None</cite> the retuned value will have the same type with <cite>x</cite>.</p></li>
+<li><p><strong>dtype</strong> – (<a class="reference internal" href="../../types/primitive_types/index.html#module-quadrants.types.primitive_types" title="quadrants.types.primitive_types"><code class="xref py py-mod docutils literal notranslate"><span class="pre">primitive_types</span></code></a>): the returned type, default to <code class="code docutils literal notranslate"><span class="pre">None</span></code>. If             set to <code class="code docutils literal notranslate"><span class="pre">None</span></code> the retuned value will have the same type with <code class="code docutils literal notranslate"><span class="pre">x</span></code>.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p>The nearest integer of <cite>x</cite>, with return value type <cite>dtype</cite>.</p>
+<dd class="field-even"><p>The nearest integer of <code class="code docutils literal notranslate"><span class="pre">x</span></code>, with return value type <code class="code docutils literal notranslate"><span class="pre">dtype</span></code>.</p>
 </dd>
 </dl>
 <p>Example:</p>
@@ -695,16 +692,16 @@ element wise. If <cite>x &lt; 0</cite> an exception is raised.</p>
 <dt class="sig sig-object py" id="quadrants.lang.ops.floor">
 <span class="sig-prename descclassname"><span class="pre">quadrants.lang.ops.</span></span><span class="sig-name descname"><span class="pre">floor</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">x</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dtype</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/quadrants/lang/ops.html#floor"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.ops.floor" title="Link to this definition">#</a></dt>
 <dd><p>Return the floor of the input, element-wise.
-The floor of the scalar <cite>x</cite> is the largest integer <cite>k</cite>, such that <cite>k &lt;= x</cite>.</p>
+The floor of the scalar <code class="code docutils literal notranslate"><span class="pre">x</span></code> is the largest integer <code class="code docutils literal notranslate"><span class="pre">k</span></code>, such that <code class="code docutils literal notranslate"><span class="pre">k</span> <span class="pre">&lt;=</span> <span class="pre">x</span></code>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>x</strong> (Union[<a class="reference internal" href="../../types/primitive_types/index.html#module-quadrants.types.primitive_types" title="quadrants.types.primitive_types"><code class="xref py py-mod docutils literal notranslate"><span class="pre">primitive_types</span></code></a>, <code class="xref py py-class docutils literal notranslate"><span class="pre">Matrix</span></code>]) – Input scalar or matrix.</p></li>
-<li><p><strong>dtype</strong> – (<a class="reference internal" href="../../types/primitive_types/index.html#module-quadrants.types.primitive_types" title="quadrants.types.primitive_types"><code class="xref py py-mod docutils literal notranslate"><span class="pre">primitive_types</span></code></a>): the returned type, default to <cite>None</cite>. If             set to <cite>None</cite> the retuned value will have the same type with <cite>x</cite>.</p></li>
+<li><p><strong>dtype</strong> – (<a class="reference internal" href="../../types/primitive_types/index.html#module-quadrants.types.primitive_types" title="quadrants.types.primitive_types"><code class="xref py py-mod docutils literal notranslate"><span class="pre">primitive_types</span></code></a>): the returned type, default to <code class="code docutils literal notranslate"><span class="pre">None</span></code>. If             set to <code class="code docutils literal notranslate"><span class="pre">None</span></code> the retuned value will have the same type with <code class="code docutils literal notranslate"><span class="pre">x</span></code>.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p>The floor of each element in <cite>x</cite>, with return value type <cite>dtype</cite>.</p>
+<dd class="field-even"><p>The floor of each element in <code class="code docutils literal notranslate"><span class="pre">x</span></code>, with return value type <code class="code docutils literal notranslate"><span class="pre">dtype</span></code>.</p>
 </dd>
 </dl>
 <dl>
@@ -723,16 +720,16 @@ The floor of the scalar <cite>x</cite> is the largest integer <cite>k</cite>, su
 <dt class="sig sig-object py" id="quadrants.lang.ops.ceil">
 <span class="sig-prename descclassname"><span class="pre">quadrants.lang.ops.</span></span><span class="sig-name descname"><span class="pre">ceil</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">x</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dtype</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/quadrants/lang/ops.html#ceil"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.ops.ceil" title="Link to this definition">#</a></dt>
 <dd><p>Return the ceiling of the input, element-wise.</p>
-<p>The ceil of the scalar <cite>x</cite> is the smallest integer <cite>k</cite>, such that <cite>k &gt;= x</cite>.</p>
+<p>The ceil of the scalar <code class="code docutils literal notranslate"><span class="pre">x</span></code> is the smallest integer <code class="code docutils literal notranslate"><span class="pre">k</span></code>, such that <code class="code docutils literal notranslate"><span class="pre">k</span> <span class="pre">&gt;=</span> <span class="pre">x</span></code>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>x</strong> (Union[<a class="reference internal" href="../../types/primitive_types/index.html#module-quadrants.types.primitive_types" title="quadrants.types.primitive_types"><code class="xref py py-mod docutils literal notranslate"><span class="pre">primitive_types</span></code></a>, <code class="xref py py-class docutils literal notranslate"><span class="pre">Matrix</span></code>]) – Input scalar or matrix.</p></li>
-<li><p><strong>dtype</strong> – (<a class="reference internal" href="../../types/primitive_types/index.html#module-quadrants.types.primitive_types" title="quadrants.types.primitive_types"><code class="xref py py-mod docutils literal notranslate"><span class="pre">primitive_types</span></code></a>): the returned type, default to <cite>None</cite>. If             set to <cite>None</cite> the retuned value will have the same type with <cite>x</cite>.</p></li>
+<li><p><strong>dtype</strong> – (<a class="reference internal" href="../../types/primitive_types/index.html#module-quadrants.types.primitive_types" title="quadrants.types.primitive_types"><code class="xref py py-mod docutils literal notranslate"><span class="pre">primitive_types</span></code></a>): the returned type, default to <code class="code docutils literal notranslate"><span class="pre">None</span></code>. If             set to <code class="code docutils literal notranslate"><span class="pre">None</span></code> the retuned value will have the same type with <code class="code docutils literal notranslate"><span class="pre">x</span></code>.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p>The ceiling of each element in <cite>x</cite>, with return value type <cite>dtype</cite>.</p>
+<dd class="field-even"><p>The ceiling of each element in <code class="code docutils literal notranslate"><span class="pre">x</span></code>, with return value type <code class="code docutils literal notranslate"><span class="pre">dtype</span></code>.</p>
 </dd>
 </dl>
 <p>Example:</p>
@@ -754,13 +751,13 @@ The floor of the scalar <cite>x</cite> is the largest integer <cite>k</cite>, su
 <dt class="sig sig-object py" id="quadrants.lang.ops.tan">
 <span class="sig-prename descclassname"><span class="pre">quadrants.lang.ops.</span></span><span class="sig-name descname"><span class="pre">tan</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">x</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/quadrants/lang/ops.html#tan"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.ops.tan" title="Link to this definition">#</a></dt>
 <dd><p>Trigonometric tangent function, element-wise.</p>
-<p>Equivalent to <cite>qd.sin(x)/qd.cos(x)</cite> element-wise.</p>
+<p>Equivalent to <code class="code docutils literal notranslate"><span class="pre">qd.sin(x)/qd.cos(x)</span></code> element-wise.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>x</strong> (Union[<a class="reference internal" href="../../types/primitive_types/index.html#module-quadrants.types.primitive_types" title="quadrants.types.primitive_types"><code class="xref py py-mod docutils literal notranslate"><span class="pre">primitive_types</span></code></a>, <code class="xref py py-class docutils literal notranslate"><span class="pre">Matrix</span></code>]) – Input scalar or matrix.</p>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p>The tangent values of <cite>x</cite>.</p>
+<dd class="field-even"><p>The tangent values of <code class="code docutils literal notranslate"><span class="pre">x</span></code>.</p>
 </dd>
 </dl>
 <p>Example:</p>
@@ -780,7 +777,7 @@ The floor of the scalar <cite>x</cite> is the largest integer <cite>k</cite>, su
 <dl class="py function">
 <dt class="sig sig-object py" id="quadrants.lang.ops.tanh">
 <span class="sig-prename descclassname"><span class="pre">quadrants.lang.ops.</span></span><span class="sig-name descname"><span class="pre">tanh</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">x</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/quadrants/lang/ops.html#tanh"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.ops.tanh" title="Link to this definition">#</a></dt>
-<dd><p>Compute the hyperbolic tangent of <cite>x</cite>, element-wise.</p>
+<dd><p>Compute the hyperbolic tangent of <code class="code docutils literal notranslate"><span class="pre">x</span></code>, element-wise.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>x</strong> (Union[<a class="reference internal" href="../../types/primitive_types/index.html#module-quadrants.types.primitive_types" title="quadrants.types.primitive_types"><code class="xref py py-mod docutils literal notranslate"><span class="pre">primitive_types</span></code></a>, <code class="xref py py-class docutils literal notranslate"><span class="pre">Matrix</span></code>]) – Input scalar or matrix.</p>
@@ -805,13 +802,13 @@ The floor of the scalar <cite>x</cite> is the largest integer <cite>k</cite>, su
 <dl class="py function">
 <dt class="sig sig-object py" id="quadrants.lang.ops.exp">
 <span class="sig-prename descclassname"><span class="pre">quadrants.lang.ops.</span></span><span class="sig-name descname"><span class="pre">exp</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">x</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/quadrants/lang/ops.html#exp"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.ops.exp" title="Link to this definition">#</a></dt>
-<dd><p>Compute the exponential of all elements in <cite>x</cite>, element-wise.</p>
+<dd><p>Compute the exponential of all elements in <code class="code docutils literal notranslate"><span class="pre">x</span></code>, element-wise.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>x</strong> (Union[<a class="reference internal" href="../../types/primitive_types/index.html#module-quadrants.types.primitive_types" title="quadrants.types.primitive_types"><code class="xref py py-mod docutils literal notranslate"><span class="pre">primitive_types</span></code></a>, <code class="xref py py-class docutils literal notranslate"><span class="pre">Matrix</span></code>]) – Input scalar or matrix.</p>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p>Element-wise exponential of <cite>x</cite>.</p>
+<dd class="field-even"><p>Element-wise exponential of <code class="code docutils literal notranslate"><span class="pre">x</span></code>.</p>
 </dd>
 </dl>
 <p>Example:</p>
@@ -831,14 +828,14 @@ The floor of the scalar <cite>x</cite> is the largest integer <cite>k</cite>, su
 <dt class="sig sig-object py" id="quadrants.lang.ops.log">
 <span class="sig-prename descclassname"><span class="pre">quadrants.lang.ops.</span></span><span class="sig-name descname"><span class="pre">log</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">x</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/quadrants/lang/ops.html#log"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.ops.log" title="Link to this definition">#</a></dt>
 <dd><p>Compute the natural logarithm, element-wise.</p>
-<p>The natural logarithm <cite>log</cite> is the inverse of the exponential function,
-so that <cite>log(exp(x)) = x</cite>. The natural logarithm is logarithm in base <cite>e</cite>.</p>
+<p>The natural logarithm <code class="code docutils literal notranslate"><span class="pre">log</span></code> is the inverse of the exponential function,
+so that <code class="code docutils literal notranslate"><span class="pre">log(exp(x))</span> <span class="pre">=</span> <span class="pre">x</span></code>. The natural logarithm is logarithm in base <code class="code docutils literal notranslate"><span class="pre">e</span></code>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>x</strong> (Union[<a class="reference internal" href="../../types/primitive_types/index.html#module-quadrants.types.primitive_types" title="quadrants.types.primitive_types"><code class="xref py py-mod docutils literal notranslate"><span class="pre">primitive_types</span></code></a>, <code class="xref py py-class docutils literal notranslate"><span class="pre">Matrix</span></code>]) – Input scalar or matrix.</p>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p>The natural logarithm of <cite>x</cite>, element-wise.</p>
+<dd class="field-even"><p>The natural logarithm of <code class="code docutils literal notranslate"><span class="pre">x</span></code>, element-wise.</p>
 </dd>
 </dl>
 <p>Example:</p>
@@ -857,13 +854,13 @@ so that <cite>log(exp(x)) = x</cite>. The natural logarithm is logarithm in base
 <dl class="py function">
 <dt class="sig sig-object py" id="quadrants.lang.ops.abs">
 <span class="sig-prename descclassname"><span class="pre">quadrants.lang.ops.</span></span><span class="sig-name descname"><span class="pre">abs</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">x</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/quadrants/lang/ops.html#abs"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.ops.abs" title="Link to this definition">#</a></dt>
-<dd><p>Compute the absolute value <span class="math notranslate nohighlight">\(|x|\)</span> of <cite>x</cite>, element-wise.</p>
+<dd><p>Compute the absolute value <span class="math notranslate nohighlight">\(|x|\)</span> of <code class="code docutils literal notranslate"><span class="pre">x</span></code>, element-wise.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>x</strong> (Union[<a class="reference internal" href="../../types/primitive_types/index.html#module-quadrants.types.primitive_types" title="quadrants.types.primitive_types"><code class="xref py py-mod docutils literal notranslate"><span class="pre">primitive_types</span></code></a>, <code class="xref py py-class docutils literal notranslate"><span class="pre">Matrix</span></code>]) – Input scalar or matrix.</p>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p>The absolute value of each element in <cite>x</cite>.</p>
+<dd class="field-even"><p>The absolute value of each element in <code class="code docutils literal notranslate"><span class="pre">x</span></code>.</p>
 </dd>
 </dl>
 <p>Example:</p>
@@ -884,7 +881,7 @@ so that <cite>log(exp(x)) = x</cite>. The natural logarithm is logarithm in base
 <span class="sig-prename descclassname"><span class="pre">quadrants.lang.ops.</span></span><span class="sig-name descname"><span class="pre">random</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">dtype</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">float</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">float</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">int</span></span></span><a class="reference internal" href="../../../../_modules/quadrants/lang/ops.html#random"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.ops.random" title="Link to this definition">#</a></dt>
 <dd><p>Return a single random float/integer according to the specified data type.
 Must be called in quadrants scope.</p>
-<p>If the required <cite>dtype</cite> is float type, this function returns a random number
+<p>If the required <code class="code docutils literal notranslate"><span class="pre">dtype</span></code> is float type, this function returns a random number
 sampled from the uniform distribution in the half-open interval [0, 1).</p>
 <p>For integer types this function returns a random integer in the
 half-open interval [0, 2^32) if a 32-bit integer is required,
@@ -895,7 +892,7 @@ or a random integer in the half-open interval [0, 2^64) if a
 <dd class="field-odd"><p><strong>dtype</strong> (<a class="reference internal" href="../../types/primitive_types/index.html#module-quadrants.types.primitive_types" title="quadrants.types.primitive_types"><code class="xref py py-mod docutils literal notranslate"><span class="pre">primitive_types</span></code></a>) – Type of the required random value.</p>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p>A random value with type <cite>dtype</cite>.</p>
+<dd class="field-even"><p>A random value with type <code class="code docutils literal notranslate"><span class="pre">dtype</span></code>.</p>
 </dd>
 </dl>
 <p>Example:</p>
@@ -940,7 +937,7 @@ are on; otherwise 1 will be returned.</p>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p><cite>base</cite> raised to <cite>exponent</cite>. This is a scalar if both <cite>base</cite> and <cite>exponent</cite> are scalars.</p>
+<dd class="field-even"><p><code class="code docutils literal notranslate"><span class="pre">base</span></code> raised to <code class="code docutils literal notranslate"><span class="pre">exponent</span></code>. This is a scalar if both <code class="code docutils literal notranslate"><span class="pre">base</span></code> and <code class="code docutils literal notranslate"><span class="pre">exponent</span></code> are scalars.</p>
 </dd>
 </dl>
 <p>Example:</p>
@@ -960,7 +957,7 @@ are on; otherwise 1 will be returned.</p>
 <dl class="py function">
 <dt class="sig sig-object py" id="quadrants.lang.ops.atan2">
 <span class="sig-prename descclassname"><span class="pre">quadrants.lang.ops.</span></span><span class="sig-name descname"><span class="pre">atan2</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">x1</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">x2</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/quadrants/lang/ops.html#atan2"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.ops.atan2" title="Link to this definition">#</a></dt>
-<dd><p>Element-wise arc tangent of <cite>x1/x2</cite>.</p>
+<dd><p>Element-wise arc tangent of <code class="code docutils literal notranslate"><span class="pre">x1/x2</span></code>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -969,8 +966,8 @@ are on; otherwise 1 will be returned.</p>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p>Angles in radians, in the range <cite>[-pi, pi]</cite>.
-This is a scalar if both <cite>x1</cite> and <cite>x2</cite> are scalars.</p>
+<dd class="field-even"><p>Angles in radians, in the range <code class="code docutils literal notranslate"><span class="pre">[-pi,</span> <span class="pre">pi]</span></code>.
+This is a scalar if both <code class="code docutils literal notranslate"><span class="pre">x1</span></code> and <code class="code docutils literal notranslate"><span class="pre">x2</span></code> are scalars.</p>
 </dd>
 </dl>
 <p>Example:</p>
@@ -991,7 +988,7 @@ This is a scalar if both <cite>x1</cite> and <cite>x2</cite> are scalars.</p>
 <dl class="py function">
 <dt class="sig sig-object py" id="quadrants.lang.ops.raw_div">
 <span class="sig-prename descclassname"><span class="pre">quadrants.lang.ops.</span></span><span class="sig-name descname"><span class="pre">raw_div</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">x1</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">x2</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/quadrants/lang/ops.html#raw_div"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.ops.raw_div" title="Link to this definition">#</a></dt>
-<dd><p>Return <cite>x1 // x2</cite> if both <cite>x1</cite>, <cite>x2</cite> are integers, otherwise return <cite>x1/x2</cite>.</p>
+<dd><p>Return <code class="code docutils literal notranslate"><span class="pre">x1</span> <span class="pre">//</span> <span class="pre">x2</span></code> if both <code class="code docutils literal notranslate"><span class="pre">x1</span></code>, <code class="code docutils literal notranslate"><span class="pre">x2</span></code> are integers, otherwise return <code class="code docutils literal notranslate"><span class="pre">x1/x2</span></code>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -1000,7 +997,7 @@ This is a scalar if both <cite>x1</cite> and <cite>x2</cite> are scalars.</p>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p>Return <cite>x1 // x2</cite> if both <cite>x1</cite>, <cite>x2</cite> are integers, otherwise return <cite>x1/x2</cite>.</p>
+<dd class="field-even"><p>Return <code class="code docutils literal notranslate"><span class="pre">x1</span> <span class="pre">//</span> <span class="pre">x2</span></code> if both <code class="code docutils literal notranslate"><span class="pre">x1</span></code>, <code class="code docutils literal notranslate"><span class="pre">x2</span></code> are integers, otherwise return <code class="code docutils literal notranslate"><span class="pre">x1/x2</span></code>.</p>
 </dd>
 </dl>
 <p>Example:</p>
@@ -1018,8 +1015,8 @@ This is a scalar if both <cite>x1</cite> and <cite>x2</cite> are scalars.</p>
 <dl class="py function">
 <dt class="sig sig-object py" id="quadrants.lang.ops.raw_mod">
 <span class="sig-prename descclassname"><span class="pre">quadrants.lang.ops.</span></span><span class="sig-name descname"><span class="pre">raw_mod</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">x1</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">x2</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/quadrants/lang/ops.html#raw_mod"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.ops.raw_mod" title="Link to this definition">#</a></dt>
-<dd><p>Return the remainder of <cite>x1/x2</cite>, element-wise.
-This is the C-style <cite>mod</cite> function.</p>
+<dd><p>Return the remainder of <code class="code docutils literal notranslate"><span class="pre">x1/x2</span></code>, element-wise.
+This is the C-style <code class="code docutils literal notranslate"><span class="pre">mod</span></code> function.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -1028,7 +1025,7 @@ This is the C-style <cite>mod</cite> function.</p>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p>The remainder of <cite>x1</cite> divided by <cite>x2</cite>.</p>
+<dd class="field-even"><p>The remainder of <code class="code docutils literal notranslate"><span class="pre">x1</span></code> divided by <code class="code docutils literal notranslate"><span class="pre">x2</span></code>.</p>
 </dd>
 </dl>
 <p>Example:</p>
@@ -1043,18 +1040,18 @@ This is the C-style <cite>mod</cite> function.</p>
 <dl class="py function">
 <dt class="sig sig-object py" id="quadrants.lang.ops.bit_shr">
 <span class="sig-prename descclassname"><span class="pre">quadrants.lang.ops.</span></span><span class="sig-name descname"><span class="pre">bit_shr</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">x1</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">x2</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/quadrants/lang/ops.html#bit_shr"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.ops.bit_shr" title="Link to this definition">#</a></dt>
-<dd><p>Elements in <cite>x1</cite> shifted to the right by number of bits in <cite>x2</cite>.
-Both <cite>x1</cite>, <cite>x2</cite> must have integer type.</p>
+<dd><p>Elements in <code class="code docutils literal notranslate"><span class="pre">x1</span></code> shifted to the right by number of bits in <code class="code docutils literal notranslate"><span class="pre">x2</span></code>.
+Both <code class="code docutils literal notranslate"><span class="pre">x1</span></code>, <code class="code docutils literal notranslate"><span class="pre">x2</span></code> must have integer type.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>x1</strong> (Union[<a class="reference internal" href="../../types/primitive_types/index.html#module-quadrants.types.primitive_types" title="quadrants.types.primitive_types"><code class="xref py py-mod docutils literal notranslate"><span class="pre">primitive_types</span></code></a>, <code class="xref py py-class docutils literal notranslate"><span class="pre">Matrix</span></code>]) – Input data.</p></li>
-<li><p><strong>x2</strong> (Union[<a class="reference internal" href="../../types/primitive_types/index.html#module-quadrants.types.primitive_types" title="quadrants.types.primitive_types"><code class="xref py py-mod docutils literal notranslate"><span class="pre">primitive_types</span></code></a>, <code class="xref py py-class docutils literal notranslate"><span class="pre">Matrix</span></code>]) – Number of bits to remove at the right of <cite>x1</cite>.</p></li>
+<li><p><strong>x2</strong> (Union[<a class="reference internal" href="../../types/primitive_types/index.html#module-quadrants.types.primitive_types" title="quadrants.types.primitive_types"><code class="xref py py-mod docutils literal notranslate"><span class="pre">primitive_types</span></code></a>, <code class="xref py py-class docutils literal notranslate"><span class="pre">Matrix</span></code>]) – Number of bits to remove at the right of <code class="code docutils literal notranslate"><span class="pre">x1</span></code>.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p>Return <cite>x1</cite> with bits shifted <cite>x2</cite> times to the right.
-This is a scalar if both <cite>x1</cite> and <cite>x2</cite> are scalars.</p>
+<dd class="field-even"><p>Return <code class="code docutils literal notranslate"><span class="pre">x1</span></code> with bits shifted <code class="code docutils literal notranslate"><span class="pre">x2</span></code> times to the right.
+This is a scalar if both <code class="code docutils literal notranslate"><span class="pre">x1</span></code> and <code class="code docutils literal notranslate"><span class="pre">x2</span></code> are scalars.</p>
 </dd>
 </dl>
 <dl>
@@ -1075,8 +1072,8 @@ This is a scalar if both <cite>x1</cite> and <cite>x2</cite> are scalars.</p>
 <dl class="py function">
 <dt class="sig sig-object py" id="quadrants.lang.ops.select">
 <span class="sig-prename descclassname"><span class="pre">quadrants.lang.ops.</span></span><span class="sig-name descname"><span class="pre">select</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">cond</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">x1</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">x2</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/quadrants/lang/ops.html#select"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.ops.select" title="Link to this definition">#</a></dt>
-<dd><p>Return an array drawn from elements in <cite>x1</cite> or <cite>x2</cite>,
-depending on the conditions in <cite>cond</cite>.</p>
+<dd><p>Return an array drawn from elements in <code class="code docutils literal notranslate"><span class="pre">x1</span></code> or <code class="code docutils literal notranslate"><span class="pre">x2</span></code>,
+depending on the conditions in <code class="code docutils literal notranslate"><span class="pre">cond</span></code>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -1086,8 +1083,8 @@ depending on the conditions in <cite>cond</cite>.</p>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p>The output at position <cite>k</cite> is the k-th element of <cite>x1</cite> if the k-th element
-in <cite>cond</cite> is <cite>True</cite>, otherwise it’s the k-th element of <cite>x2</cite>.</p>
+<dd class="field-even"><p>The output at position <code class="code docutils literal notranslate"><span class="pre">k</span></code> is the k-th element of <code class="code docutils literal notranslate"><span class="pre">x1</span></code> if the k-th element
+in <code class="code docutils literal notranslate"><span class="pre">cond</span></code> is <code class="code docutils literal notranslate"><span class="pre">True</span></code>, otherwise it’s the k-th element of <code class="code docutils literal notranslate"><span class="pre">x2</span></code>.</p>
 </dd>
 </dl>
 <p>Example:</p>
@@ -1107,9 +1104,9 @@ in <cite>cond</cite> is <cite>True</cite>, otherwise it’s the k-th element of 
 <dl class="py function">
 <dt class="sig sig-object py" id="quadrants.lang.ops.atomic_add">
 <span class="sig-prename descclassname"><span class="pre">quadrants.lang.ops.</span></span><span class="sig-name descname"><span class="pre">atomic_add</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">x</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">y</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/quadrants/lang/ops.html#atomic_add"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.ops.atomic_add" title="Link to this definition">#</a></dt>
-<dd><p>Atomically compute <cite>x + y</cite>, store the result in <cite>x</cite>,
-and return the old value of <cite>x</cite>.</p>
-<p><cite>x</cite> must be a writable target, constant expressions or scalars
+<dd><p>Atomically compute <code class="code docutils literal notranslate"><span class="pre">x</span> <span class="pre">+</span> <span class="pre">y</span></code>, store the result in <code class="code docutils literal notranslate"><span class="pre">x</span></code>,
+and return the old value of <code class="code docutils literal notranslate"><span class="pre">x</span></code>.</p>
+<p><code class="code docutils literal notranslate"><span class="pre">x</span></code> must be a writable target, constant expressions or scalars
 are not allowed.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -1119,7 +1116,7 @@ are not allowed.</p>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p>The old value of <cite>x</cite>.</p>
+<dd class="field-even"><p>The old value of <code class="code docutils literal notranslate"><span class="pre">x</span></code>.</p>
 </dd>
 </dl>
 <p>Example:</p>
@@ -1139,9 +1136,9 @@ are not allowed.</p>
 <dl class="py function">
 <dt class="sig sig-object py" id="quadrants.lang.ops.atomic_mul">
 <span class="sig-prename descclassname"><span class="pre">quadrants.lang.ops.</span></span><span class="sig-name descname"><span class="pre">atomic_mul</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">x</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">y</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/quadrants/lang/ops.html#atomic_mul"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.ops.atomic_mul" title="Link to this definition">#</a></dt>
-<dd><p>Atomically compute <cite>x * y</cite>, store the result in <cite>x</cite>,
-and return the old value of <cite>x</cite>.</p>
-<p><cite>x</cite> must be a writable target, constant expressions or scalars
+<dd><p>Atomically compute <code class="code docutils literal notranslate"><span class="pre">x</span> <span class="pre">*</span> <span class="pre">y</span></code>, store the result in <code class="code docutils literal notranslate"><span class="pre">x</span></code>,
+and return the old value of <code class="code docutils literal notranslate"><span class="pre">x</span></code>.</p>
+<p><code class="code docutils literal notranslate"><span class="pre">x</span></code> must be a writable target, constant expressions or scalars
 are not allowed.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -1151,7 +1148,7 @@ are not allowed.</p>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p>The old value of <cite>x</cite>.</p>
+<dd class="field-even"><p>The old value of <code class="code docutils literal notranslate"><span class="pre">x</span></code>.</p>
 </dd>
 </dl>
 <p>Example:</p>
@@ -1171,9 +1168,9 @@ are not allowed.</p>
 <dl class="py function">
 <dt class="sig sig-object py" id="quadrants.lang.ops.atomic_sub">
 <span class="sig-prename descclassname"><span class="pre">quadrants.lang.ops.</span></span><span class="sig-name descname"><span class="pre">atomic_sub</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">x</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">y</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/quadrants/lang/ops.html#atomic_sub"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.ops.atomic_sub" title="Link to this definition">#</a></dt>
-<dd><p>Atomically subtract <cite>x</cite> by <cite>y</cite>, store the result in <cite>x</cite>,
-and return the old value of <cite>x</cite>.</p>
-<p><cite>x</cite> must be a writable target, constant expressions or scalars
+<dd><p>Atomically subtract <code class="code docutils literal notranslate"><span class="pre">x</span></code> by <code class="code docutils literal notranslate"><span class="pre">y</span></code>, store the result in <code class="code docutils literal notranslate"><span class="pre">x</span></code>,
+and return the old value of <code class="code docutils literal notranslate"><span class="pre">x</span></code>.</p>
+<p><code class="code docutils literal notranslate"><span class="pre">x</span></code> must be a writable target, constant expressions or scalars
 are not allowed.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -1183,7 +1180,7 @@ are not allowed.</p>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p>The old value of <cite>x</cite>.</p>
+<dd class="field-even"><p>The old value of <code class="code docutils literal notranslate"><span class="pre">x</span></code>.</p>
 </dd>
 </dl>
 <p>Example:</p>
@@ -1203,9 +1200,9 @@ are not allowed.</p>
 <dl class="py function">
 <dt class="sig sig-object py" id="quadrants.lang.ops.atomic_min">
 <span class="sig-prename descclassname"><span class="pre">quadrants.lang.ops.</span></span><span class="sig-name descname"><span class="pre">atomic_min</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">x</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">y</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/quadrants/lang/ops.html#atomic_min"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.ops.atomic_min" title="Link to this definition">#</a></dt>
-<dd><p>Atomically compute the minimum of <cite>x</cite> and <cite>y</cite>, element-wise.
-Store the result in <cite>x</cite>, and return the old value of <cite>x</cite>.</p>
-<p><cite>x</cite> must be a writable target, constant expressions or scalars
+<dd><p>Atomically compute the minimum of <code class="code docutils literal notranslate"><span class="pre">x</span></code> and <code class="code docutils literal notranslate"><span class="pre">y</span></code>, element-wise.
+Store the result in <code class="code docutils literal notranslate"><span class="pre">x</span></code>, and return the old value of <code class="code docutils literal notranslate"><span class="pre">x</span></code>.</p>
+<p><code class="code docutils literal notranslate"><span class="pre">x</span></code> must be a writable target, constant expressions or scalars
 are not allowed.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -1215,7 +1212,7 @@ are not allowed.</p>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p>The old value of <cite>x</cite>.</p>
+<dd class="field-even"><p>The old value of <code class="code docutils literal notranslate"><span class="pre">x</span></code>.</p>
 </dd>
 </dl>
 <p>Example:</p>
@@ -1235,9 +1232,9 @@ are not allowed.</p>
 <dl class="py function">
 <dt class="sig sig-object py" id="quadrants.lang.ops.atomic_max">
 <span class="sig-prename descclassname"><span class="pre">quadrants.lang.ops.</span></span><span class="sig-name descname"><span class="pre">atomic_max</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">x</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">y</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/quadrants/lang/ops.html#atomic_max"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.ops.atomic_max" title="Link to this definition">#</a></dt>
-<dd><p>Atomically compute the maximum of <cite>x</cite> and <cite>y</cite>, element-wise.
-Store the result in <cite>x</cite>, and return the old value of <cite>x</cite>.</p>
-<p><cite>x</cite> must be a writable target, constant expressions or scalars
+<dd><p>Atomically compute the maximum of <code class="code docutils literal notranslate"><span class="pre">x</span></code> and <code class="code docutils literal notranslate"><span class="pre">y</span></code>, element-wise.
+Store the result in <code class="code docutils literal notranslate"><span class="pre">x</span></code>, and return the old value of <code class="code docutils literal notranslate"><span class="pre">x</span></code>.</p>
+<p><code class="code docutils literal notranslate"><span class="pre">x</span></code> must be a writable target, constant expressions or scalars
 are not allowed.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -1247,7 +1244,7 @@ are not allowed.</p>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p>The old value of <cite>x</cite>.</p>
+<dd class="field-even"><p>The old value of <code class="code docutils literal notranslate"><span class="pre">x</span></code>.</p>
 </dd>
 </dl>
 <p>Example:</p>
@@ -1267,9 +1264,9 @@ are not allowed.</p>
 <dl class="py function">
 <dt class="sig sig-object py" id="quadrants.lang.ops.atomic_and">
 <span class="sig-prename descclassname"><span class="pre">quadrants.lang.ops.</span></span><span class="sig-name descname"><span class="pre">atomic_and</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">x</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">y</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/quadrants/lang/ops.html#atomic_and"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.ops.atomic_and" title="Link to this definition">#</a></dt>
-<dd><p>Atomically compute the bit-wise AND of <cite>x</cite> and <cite>y</cite>, element-wise.
-Store the result in <cite>x</cite>, and return the old value of <cite>x</cite>.</p>
-<p><cite>x</cite> must be a writable target, constant expressions or scalars
+<dd><p>Atomically compute the bit-wise AND of <code class="code docutils literal notranslate"><span class="pre">x</span></code> and <code class="code docutils literal notranslate"><span class="pre">y</span></code>, element-wise.
+Store the result in <code class="code docutils literal notranslate"><span class="pre">x</span></code>, and return the old value of <code class="code docutils literal notranslate"><span class="pre">x</span></code>.</p>
+<p><code class="code docutils literal notranslate"><span class="pre">x</span></code> must be a writable target, constant expressions or scalars
 are not allowed.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -1279,7 +1276,7 @@ are not allowed.</p>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p>The old value of <cite>x</cite>.</p>
+<dd class="field-even"><p>The old value of <code class="code docutils literal notranslate"><span class="pre">x</span></code>.</p>
 </dd>
 </dl>
 <p>Example:</p>
@@ -1299,9 +1296,9 @@ are not allowed.</p>
 <dl class="py function">
 <dt class="sig sig-object py" id="quadrants.lang.ops.atomic_or">
 <span class="sig-prename descclassname"><span class="pre">quadrants.lang.ops.</span></span><span class="sig-name descname"><span class="pre">atomic_or</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">x</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">y</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/quadrants/lang/ops.html#atomic_or"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.ops.atomic_or" title="Link to this definition">#</a></dt>
-<dd><p>Atomically compute the bit-wise OR of <cite>x</cite> and <cite>y</cite>, element-wise.
-Store the result in <cite>x</cite>, and return the old value of <cite>x</cite>.</p>
-<p><cite>x</cite> must be a writable target, constant expressions or scalars
+<dd><p>Atomically compute the bit-wise OR of <code class="code docutils literal notranslate"><span class="pre">x</span></code> and <code class="code docutils literal notranslate"><span class="pre">y</span></code>, element-wise.
+Store the result in <code class="code docutils literal notranslate"><span class="pre">x</span></code>, and return the old value of <code class="code docutils literal notranslate"><span class="pre">x</span></code>.</p>
+<p><code class="code docutils literal notranslate"><span class="pre">x</span></code> must be a writable target, constant expressions or scalars
 are not allowed.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -1311,7 +1308,7 @@ are not allowed.</p>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p>The old value of <cite>x</cite>.</p>
+<dd class="field-even"><p>The old value of <code class="code docutils literal notranslate"><span class="pre">x</span></code>.</p>
 </dd>
 </dl>
 <p>Example:</p>
@@ -1331,9 +1328,9 @@ are not allowed.</p>
 <dl class="py function">
 <dt class="sig sig-object py" id="quadrants.lang.ops.atomic_xor">
 <span class="sig-prename descclassname"><span class="pre">quadrants.lang.ops.</span></span><span class="sig-name descname"><span class="pre">atomic_xor</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">x</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">y</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/quadrants/lang/ops.html#atomic_xor"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.ops.atomic_xor" title="Link to this definition">#</a></dt>
-<dd><p>Atomically compute the bit-wise XOR of <cite>x</cite> and <cite>y</cite>, element-wise.
-Store the result in <cite>x</cite>, and return the old value of <cite>x</cite>.</p>
-<p><cite>x</cite> must be a writable target, constant expressions or scalars
+<dd><p>Atomically compute the bit-wise XOR of <code class="code docutils literal notranslate"><span class="pre">x</span></code> and <code class="code docutils literal notranslate"><span class="pre">y</span></code>, element-wise.
+Store the result in <code class="code docutils literal notranslate"><span class="pre">x</span></code>, and return the old value of <code class="code docutils literal notranslate"><span class="pre">x</span></code>.</p>
+<p><code class="code docutils literal notranslate"><span class="pre">x</span></code> must be a writable target, constant expressions or scalars
 are not allowed.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -1343,7 +1340,7 @@ are not allowed.</p>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p>The old value of <cite>x</cite>.</p>
+<dd class="field-even"><p>The old value of <code class="code docutils literal notranslate"><span class="pre">x</span></code>.</p>
 </dd>
 </dl>
 <p>Example:</p>
@@ -1363,11 +1360,11 @@ are not allowed.</p>
 <dl class="py function">
 <dt class="sig sig-object py" id="quadrants.lang.ops.atomic_exchange">
 <span class="sig-prename descclassname"><span class="pre">quadrants.lang.ops.</span></span><span class="sig-name descname"><span class="pre">atomic_exchange</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">x</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">y</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/quadrants/lang/ops.html#atomic_exchange"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.ops.atomic_exchange" title="Link to this definition">#</a></dt>
-<dd><p>Atomically swap the value of <cite>x</cite> with <cite>y</cite>, and return the old value of <cite>x</cite>.</p>
-<p>Unlike the other <cite>qd.atomic_*</cite> ops, the new value of <cite>x</cite> does not depend on its old value: <cite>x</cite> is unconditionally
-overwritten with <cite>y</cite>. Useful for lock-free hand-off / claim-a-slot patterns where you want to atomically grab
+<dd><p>Atomically swap the value of <code class="code docutils literal notranslate"><span class="pre">x</span></code> with <code class="code docutils literal notranslate"><span class="pre">y</span></code>, and return the old value of <code class="code docutils literal notranslate"><span class="pre">x</span></code>.</p>
+<p>Unlike the other <code class="code docutils literal notranslate"><span class="pre">qd.atomic_*</span></code> ops, the new value of <code class="code docutils literal notranslate"><span class="pre">x</span></code> does not depend on its old value: <code class="code docutils literal notranslate"><span class="pre">x</span></code> is unconditionally
+overwritten with <code class="code docutils literal notranslate"><span class="pre">y</span></code>. Useful for lock-free hand-off / claim-a-slot patterns where you want to atomically grab
 whatever was at a location while leaving a fresh value behind.</p>
-<p><cite>x</cite> must be a writable target, constant expressions or scalars are not allowed.</p>
+<p><code class="code docutils literal notranslate"><span class="pre">x</span></code> must be a writable target, constant expressions or scalars are not allowed.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -1376,7 +1373,7 @@ whatever was at a location while leaving a fresh value behind.</p>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p>The old value of <cite>x</cite>.</p>
+<dd class="field-even"><p>The old value of <code class="code docutils literal notranslate"><span class="pre">x</span></code>.</p>
 </dd>
 </dl>
 <p>Example:</p>
@@ -1395,27 +1392,27 @@ whatever was at a location while leaving a fresh value behind.</p>
 <dl class="py function">
 <dt class="sig sig-object py" id="quadrants.lang.ops.atomic_cas">
 <span class="sig-prename descclassname"><span class="pre">quadrants.lang.ops.</span></span><span class="sig-name descname"><span class="pre">atomic_cas</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">x</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">expected</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">desired</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/quadrants/lang/ops.html#atomic_cas"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.ops.atomic_cas" title="Link to this definition">#</a></dt>
-<dd><p>Atomically compare-and-swap: if the current value of <cite>x</cite> equals <cite>expected</cite>, write <cite>desired</cite> into <cite>x</cite>.
-Returns the value originally at <cite>x</cite> (regardless of whether the swap happened).</p>
-<p>The user determines whether the swap actually fired by comparing the returned value against <cite>expected</cite>:</p>
+<dd><p>Atomically compare-and-swap: if the current value of <code class="code docutils literal notranslate"><span class="pre">x</span></code> equals <code class="code docutils literal notranslate"><span class="pre">expected</span></code>, write <code class="code docutils literal notranslate"><span class="pre">desired</span></code> into <code class="code docutils literal notranslate"><span class="pre">x</span></code>.
+Returns the value originally at <code class="code docutils literal notranslate"><span class="pre">x</span></code> (regardless of whether the swap happened).</p>
+<p>The user determines whether the swap actually fired by comparing the returned value against <code class="code docutils literal notranslate"><span class="pre">expected</span></code>:</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">old</span> <span class="o">=</span> <span class="n">qd</span><span class="o">.</span><span class="n">atomic_cas</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">expected</span><span class="p">,</span> <span class="n">desired</span><span class="p">)</span>
 <span class="n">success</span> <span class="o">=</span> <span class="p">(</span><span class="n">old</span> <span class="o">==</span> <span class="n">expected</span><span class="p">)</span>
 </pre></div>
 </div>
-<p>This matches the shape of CUDA’s <cite>atomicCAS</cite> and SPIR-V’s <cite>OpAtomicCompareExchange</cite>. CAS is the basic
+<p>This matches the shape of CUDA’s <code class="code docutils literal notranslate"><span class="pre">atomicCAS</span></code> and SPIR-V’s <code class="code docutils literal notranslate"><span class="pre">OpAtomicCompareExchange</span></code>. CAS is the basic
 primitive on top of which arbitrary atomic read-modify-write operations can be built with a retry loop.</p>
-<p>Currently integer dtypes only – f32 / f64 will raise a trace-time type error. <cite>x</cite> must be a writable
+<p>Currently integer dtypes only – f32 / f64 will raise a trace-time type error. <code class="code docutils literal notranslate"><span class="pre">x</span></code> must be a writable
 target; constant expressions or scalars are not allowed.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>x</strong> – the destination memory location (lvalue: field element, ndarray element, matrix slot).</p></li>
-<li><p><strong>expected</strong> – the value <cite>x</cite> is required to currently hold for the swap to fire.</p></li>
-<li><p><strong>desired</strong> – the value to write into <cite>x</cite> if <cite>*x == expected</cite>.</p></li>
+<li><p><strong>expected</strong> – the value <code class="code docutils literal notranslate"><span class="pre">x</span></code> is required to currently hold for the swap to fire.</p></li>
+<li><p><strong>desired</strong> – the value to write into <code class="code docutils literal notranslate"><span class="pre">x</span></code> if <code class="code docutils literal notranslate"><span class="pre">*x</span> <span class="pre">==</span> <span class="pre">expected</span></code>.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p>The value originally at <cite>x</cite>.</p>
+<dd class="field-even"><p>The value originally at <code class="code docutils literal notranslate"><span class="pre">x</span></code>.</p>
 </dd>
 </dl>
 <p>Example:</p>
@@ -1431,52 +1428,11 @@ target; constant expressions or scalars are not allowed.</p>
 </dd></dl>
 
 <dl class="py function">
-<dt class="sig sig-object py" id="quadrants.lang.ops.volatile_load">
-<span class="sig-prename descclassname"><span class="pre">quadrants.lang.ops.</span></span><span class="sig-name descname"><span class="pre">volatile_load</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">target</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/quadrants/lang/ops.html#volatile_load"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.ops.volatile_load" title="Link to this definition">#</a></dt>
-<dd><p>Read <cite>target</cite> with volatile semantics, preserving the read instead of reusing an earlier value or moving
-it out of a loop. This is not an atomic load and does not synchronize threads or order accesses to other data.
-It does not guarantee that hardware caches are bypassed or that another thread’s latest write is observed.</p>
-<p>For GPU producer-consumer communication, use atomic flag accesses and matching fences: write the payload,
-fence, then publish the ready flag atomically. The consumer polls the flag atomically, fences after observing
-readiness, and then reads the payload. Neither a relaxed atomic flag update nor a volatile load replaces either
-fence. A fence after a volatile read does not make that read a portable substitute for atomic flag polling.
-On Vulkan on macOS, use separate kernel launches because its device-scope fence behavior is not verified.
-See the user guide’s “Publishing other data” section in <cite>atomics</cite> and “Progress and deadlock” in <cite>grid</cite>.</p>
-<p>Implementation details:</p>
-<ul class="simple">
-<li><p>CUDA / AMDGPU: LLVM <cite>load volatile</cite> preserves the read against compiler elimination and reuse.</p></li>
-<li><p>Vulkan / Metal: SPIR-V <cite>OpLoad</cite> with the <cite>Volatile</cite> memory-access flag; SPIRV-Cross preserves the loaded value
-rather than forwarding the load expression into multiple reads at its use sites.</p></li>
-</ul>
-<dl class="field-list simple">
-<dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>target</strong> – a writable global memory location (field or ndarray element). Function-scope local arrays and
-bit-packed / quantized fields are rejected.</p>
-</dd>
-<dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p>The value read from <cite>target</cite>, with the same dtype an ordinary read would produce.</p>
-</dd>
-</dl>
-<p>Example:</p>
-<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="nd">@qd</span><span class="o">.</span><span class="n">kernel</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="k">def</span><span class="w"> </span><span class="nf">read_value</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="n">qd</span><span class="o">.</span><span class="n">i32</span><span class="p">:</span>
-<span class="gp">&gt;&gt;&gt; </span>    <span class="k">return</span> <span class="n">qd</span><span class="o">.</span><span class="n">volatile_load</span><span class="p">(</span><span class="n">values</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
-</pre></div>
-</div>
-<div class="admonition seealso">
-<p class="admonition-title">See also</p>
-<p><cite>qd.atomic_or</cite> for integer atomic flag polling, <cite>qd.atomic_exchange</cite> for publishing a ready flag, and
-<cite>qd.simt.grid.mem_fence</cite> for device-scope memory ordering. In-kernel waiting also requires that the producer
-can run while the consumer waits; otherwise use separate producer and consumer kernel launches.</p>
-</div>
-</dd></dl>
-
-<dl class="py function">
 <dt class="sig sig-object py" id="quadrants.lang.ops.max">
 <span class="sig-prename descclassname"><span class="pre">quadrants.lang.ops.</span></span><span class="sig-name descname"><span class="pre">max</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="o"><span class="pre">*</span></span><span class="n"><span class="pre">args</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/quadrants/lang/ops.html#max"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.ops.max" title="Link to this definition">#</a></dt>
 <dd><p>Compute the maximum of the arguments, element-wise.</p>
 <p>This function takes no effect on a single argument, even it’s array-like.
-When there are both scalar and matrix arguments in <cite>args</cite>, the matrices
+When there are both scalar and matrix arguments in <code class="code docutils literal notranslate"><span class="pre">args</span></code>, the matrices
 must have the same shape, and scalars will be broadcasted to the same shape as the matrix.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -1502,7 +1458,7 @@ must have the same shape, and scalars will be broadcasted to the same shape as t
 <span class="sig-prename descclassname"><span class="pre">quadrants.lang.ops.</span></span><span class="sig-name descname"><span class="pre">min</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="o"><span class="pre">*</span></span><span class="n"><span class="pre">args</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/quadrants/lang/ops.html#min"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.ops.min" title="Link to this definition">#</a></dt>
 <dd><p>Compute the minimum of the arguments, element-wise.</p>
 <p>This function takes no effect on a single argument, even it’s array-like.
-When there are both scalar and matrix arguments in <cite>args</cite>, the matrices
+When there are both scalar and matrix arguments in <code class="code docutils literal notranslate"><span class="pre">args</span></code>, the matrices
 must have the same shape, and scalars will be broadcasted to the same shape as the matrix.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -1609,7 +1565,6 @@ must have the same shape, and scalars will be broadcasted to the same shape as t
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#quadrants.lang.ops.atomic_xor"><code class="docutils literal notranslate"><span class="pre">atomic_xor()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#quadrants.lang.ops.atomic_exchange"><code class="docutils literal notranslate"><span class="pre">atomic_exchange()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#quadrants.lang.ops.atomic_cas"><code class="docutils literal notranslate"><span class="pre">atomic_cas()</span></code></a></li>
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#quadrants.lang.ops.volatile_load"><code class="docutils literal notranslate"><span class="pre">volatile_load()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#quadrants.lang.ops.max"><code class="docutils literal notranslate"><span class="pre">max()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#quadrants.lang.ops.min"><code class="docutils literal notranslate"><span class="pre">min()</span></code></a></li>
 </ul>

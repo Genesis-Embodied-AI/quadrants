@@ -27,19 +27,19 @@ Module Contents
    This decorator transforms a Python function into a Quadrants one. Quadrants
    will JIT compile it into native instructions.
 
-   Can be applied bare (``@qd.func``) or with parameters (``@qd.func(requires_top_level=True)``).
+   Can be applied bare (`@qd.func`) or with parameters (`@qd.func(requires_top_level=True)`).
 
    :param fn: The Python function to be decorated
    :type fn: Callable
    :param is_real_function: Whether the function is a real function
    :type is_real_function: bool
    :param requires_top_level: **Experimental** (behaviour/API may change). If True, the func may only
-                              be called at the **top level** of a kernel (or directly inside a ``while qd.graph.do_while(...)``
-                              body). Calling it nested inside ordinary runtime ``for`` / ``if`` / ``while`` control flow raises a
+                              be called at the **top level** of a kernel (or directly inside a `while qd.graph.do_while(...)`
+                              body). Calling it nested inside ordinary runtime `for` / `if` / `while` control flow raises a
                               :class:`QuadrantsSyntaxError` at compile time. Intended for multi-phase device ops whose per-phase
-                              top-level ``for`` loops must each lower to their own offloaded launch (e.g. the ``qd.algorithms``
+                              top-level `for` loops must each lower to their own offloaded launch (e.g. the `qd.algorithms`
                               reductions / scans / sort); nesting the call demotes those loops out of top-level position,
-                              collapsing the inter-phase grid-wide barriers and silently corrupting the result. ``qd.static``
+                              collapsing the inter-phase grid-wide barriers and silently corrupting the result. `qd.static`
                               (compile-time) loops do not trip the check.
    :type requires_top_level: bool
 
@@ -83,7 +83,7 @@ Module Contents
 
    A Quadrants kernel is a function written in Python, and gets JIT compiled by
    Quadrants into native CPU/GPU instructions (e.g. a series of CUDA kernels).
-   The top-level ``for`` loops are automatically parallelized, and distributed
+   The top-level `for` loops are automatically parallelized, and distributed
    to either a CPU thread pool or massively parallel GPUs.
 
    Kernel's gradient kernel would be generated automatically by the AutoDiff system.
@@ -92,10 +92,10 @@ Module Contents
                  into a CUDA graph on first launch and replayed on subsequent
                  launches, reducing per-kernel launch overhead. Non-CUDA backends
                  are not supported currently.
-   :param checkpoints: If True, opt into the (experimental) ``qd.checkpoint`` pause / resume model.
-                       ``with qd.checkpoint(cp_id, yield_on=flag):`` blocks in the kernel body become pause points the host can
-                       resume from via ``kernel.resume(from_checkpoint=cp_id)``. Requires ``graph=True``.
-                       ``qd.checkpoint(...)`` in the body is rejected unless this flag is set.
+   :param checkpoints: If True, opt into the (experimental) `qd.checkpoint` pause / resume model.
+                       `with qd.checkpoint(cp_id, yield_on=flag):` blocks in the kernel body become pause points the host can
+                       resume from via `kernel.resume(from_checkpoint=cp_id)`. Requires `graph=True`.
+                       `qd.checkpoint(...)` in the body is rejected unless this flag is set.
 
    Example::
 
@@ -108,12 +108,12 @@ Module Contents
        >>>         x[i] = i
 
 
-.. py:function:: data_oriented(cls=None, *, stable_members: bool = False, template_primitives: bool = True)
+.. py:function:: data_oriented(cls: Any = None) -> Any
 
    Marks a class as Quadrants compatible.
 
-   To allow for modularized code, Quadrants provides this decorator so that
-   Quadrants kernels can be defined inside a class.
+   Quadrants kernels can be defined inside a decorated class. Scalar attributes are compile-time constants; use array
+   members or separate scalar kernel parameters for values that change between launches.
 
    See also https://docs.taichi-lang.org/docs/odop
 
@@ -134,26 +134,6 @@ Module Contents
 
    :param cls: the class to be decorated.
    :type cls: Class
-   :param stable_members: launch-context perf hint - if ``True``, declares that the class's ndarray-typed members
-                          are allocated once and never reassigned between kernel calls. Quadrants will skip the per-call ndarray-
-                          reference walk that ``Kernel.launch_kernel`` uses to detect ndarray reassignment on mutable containers
-                          (~1-2 us/call savings on Genesis-style containers with dozens of ndarray attrs). Reassigning a member on
-                          a ``stable_members`` class is undefined behaviour - the previously-compiled kernel will be reused even if
-                          the new ndarray has different dtype/ndim/layout. May also be set as a class-level attribute
-                          ``_qd_stable_members = True`` (equivalent). Has no effect on fastcache keys. See
-                          ``docs/source/user_guide/compound_types.md``.
-   :type stable_members: bool
-   :param template_primitives: controls how the primitive (``int`` / ``float`` / ``bool``)
-                               members of instances of this class are treated when an instance is passed into a kernel
-                               as a ``qd.template()`` argument (including as the implicit ``self`` of a member kernel).
-                               When ``True`` (the default, and the historical behaviour) each primitive member is baked
-                               into the compiled kernel as a compile-time constant: mutating it afterwards does not take
-                               effect until the kernel is re-specialised. When ``False`` every primitive member accessed
-                               by the kernel is instead lifted into a runtime scalar kernel argument, so its value is
-                               read fresh on every launch and may be mutated without recompiling. A primitive lifted
-                               this way may not be used inside ``qd.static(...)`` (doing so raises
-                               ``QuadrantsSyntaxError``), since that context requires a compile-time constant.
-   :type template_primitives: bool
 
    :returns: The decorated class (or, when called with arguments, a decorator).
 
