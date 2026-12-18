@@ -2384,11 +2384,11 @@ spirv::Value TaskCodegen::at_buffer(const Stmt *ptr, DataType dt) {
     if (!buffer_member_decorations_.empty()) {
       // A structure member carries the requested decorations while preserving the separate base address and index.
       const spirv::SType array_wrapper = get_decorated_array_wrapper_type(elem_type);
-      const spirv::SType wrapper_ptr = ir_->get_pointer_type(array_wrapper, spv::StorageClassPhysicalStorageBuffer);
+      const spirv::SType array_wrapper_ptr = ir_->get_pointer_type(array_wrapper, spv::StorageClassPhysicalStorageBuffer);
       const spirv::Value base = comp_it != physical_ptr_components_.end() ? comp_it->second.base_ptr : ptr_val;
       const spirv::Value index =
           comp_it != physical_ptr_components_.end() ? comp_it->second.element_index : ir_->const_i32_zero_;
-      const spirv::Value buffer_ptr = ir_->make_value(spv::OpConvertUToPtr, wrapper_ptr, base);
+      const spirv::Value buffer_ptr = ir_->make_value(spv::OpConvertUToPtr, array_wrapper_ptr, base);
       spirv::Value elem_ptr =
           ir_->make_value(spv::OpAccessChain, ptr_elem_type, buffer_ptr, ir_->const_i32_zero_, index);
       elem_ptr.flag = ValueKind::kPhysicalPtr;
