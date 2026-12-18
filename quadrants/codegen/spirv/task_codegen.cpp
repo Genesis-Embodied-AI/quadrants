@@ -2343,7 +2343,6 @@ void TaskCodegen::generate_struct_for_kernel(OffloadedStmt *stmt) {
   task_attribs_.buffer_binds = get_buffer_binds();
 }
 
-<<<<<<< HEAD
 // Return a cached SPIR-V struct type containing a runtime-sized array of elem_type, with the requested memory
 // decorations (such as Coherent) on its array member. Cache by element type; this declares a type, not GPU storage.
 spirv::SType TaskCodegen::get_decorated_buffer_type(spirv::SType elem_type) {
@@ -2371,13 +2370,8 @@ spirv::SType TaskCodegen::get_decorated_buffer_type(spirv::SType elem_type) {
   return wrapper;
 }
 
-// Return the address in device memory for a global/storage-buffer access.
-// Only works for device-buffer-backed pointers (via ptr_to_buffers_), not
-// workgroup arrays - those already have a pointer from OpAccessChain.
-=======
 // Return the address in device memory for a global/storage-buffer access. Only works for device-buffer-backed pointers
 // (via ptr_to_buffers_), not workgroup arrays - those already have a pointer from OpAccessChain.
->>>>>>> origin/hp/misc_dataclass_runtime_types3/spirv-comment-wrap
 spirv::Value TaskCodegen::at_buffer(const Stmt *ptr, DataType dt) {
   spirv::Value ptr_val = ir_->query_value(ptr->raw_name());
 
@@ -2399,18 +2393,9 @@ spirv::Value TaskCodegen::at_buffer(const Stmt *ptr, DataType dt) {
       return elem_ptr;
     }
 
-<<<<<<< HEAD
-    // Prefer base-pointer + OpPtrAccessChain when we have decomposed
-    // components.  This makes SPIRV-Cross emit  base[index]  instead of
-    // per-element  reinterpret_cast<device T*>(ulong_expr)  which
-    // triggers a Metal shader compiler miscompilation bug when the stored
-    // value is loop-invariant.
-=======
     // Prefer base-pointer + OpPtrAccessChain when we have decomposed components.  This makes SPIRV-Cross emit
     // base[index]  instead of per-element  reinterpret_cast<device T*>(ulong_expr)  which triggers a Metal shader
     // compiler miscompilation bug when the stored value is loop-invariant.
-    auto comp_it = physical_ptr_components_.find(ptr);
->>>>>>> origin/hp/misc_dataclass_runtime_types3/spirv-comment-wrap
     if (comp_it != physical_ptr_components_.end()) {
       auto &comp = comp_it->second;
       spirv::Value base_ptr = ir_->make_value(spv::OpConvertUToPtr, ptr_elem_type, comp.base_ptr);
