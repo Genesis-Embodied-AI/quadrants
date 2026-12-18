@@ -60,13 +60,4 @@ Value PhysicalAddress::get_scalar_member_pointer(SType element_type, SType eleme
   return element_pointer;
 }
 
-Value PhysicalAddress::get_pointer_to_base(SType pointee_type) const {
-  const auto pointer_type = ir_->get_pointer_type(pointee_type, spv::StorageClassPhysicalStorageBuffer);
-  return ir_->make_value(spv::OpConvertUToPtr, pointer_type, base_);
-}
-
-Value PhysicalAddress::get_element_index() const {
-  return element_index_.value_or(ir_->const_i32_zero_);
-}
-
 }  // namespace quadrants::lang::spirv
