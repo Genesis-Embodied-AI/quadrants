@@ -7,12 +7,12 @@
 #include "quadrants/codegen/spirv/kernel_utils.h"
 #include "quadrants/codegen/spirv/spirv_ir_builder.h"
 #include "quadrants/codegen/spirv/spirv_operations.h"
+#include "quadrants/codegen/spirv/physical_address.h"
 #include "quadrants/codegen/spirv/kernel_utils.h"
 
 #include <spirv-tools/libspirv.hpp>
 #include <spirv-tools/optimizer.hpp>
 
-#include <optional>
 #include <unordered_set>
 
 namespace quadrants::lang {
@@ -204,15 +204,6 @@ class TaskCodegen : public IRVisitor {
   std::unordered_set<const Stmt *> uint_backed_shared_float_ptr_stmts_;
   std::unordered_map<std::vector<int>, Value, hashing::Hasher<std::vector<int>>> argid_to_tex_value_;
 
-  // Keep address lookup and fallback bookkeeping out of access generation, while preserving separate base/index
-  // expressions for the Metal workaround (FB26036749). An optional index distinguishes a recorded zero index from
-  // an unavailable decomposition, so callers can preserve the existing pointer-generation paths.
-  struct PhysicalAddress {
-    // Original base when recorded; otherwise the final element address.
-    spirv::Value base;
-    // Absent when the original base/index decomposition is unavailable.
-    std::optional<spirv::Value> element_index;
-  };
   std::unordered_map<const Stmt *, PhysicalAddress> physical_addresses_by_stmt_;
 
   PhysicalAddress get_physical_address(const Stmt *ptr);

@@ -53,6 +53,7 @@ target_sources(spirv_codegen
     snode_struct_compiler.cpp
     kernel_codegen.cpp
     task_codegen.cpp
+    physical_address.cpp
     spirv_shared_array_retyping.cpp
     spirv_ir_builder.cpp
     spirv_operations.cpp
