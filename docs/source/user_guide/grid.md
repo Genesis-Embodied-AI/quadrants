@@ -12,6 +12,8 @@ Grid ops live under `qd.simt.grid`. The namespace currently contains a single op
 
 \* Vulkan on Linux/Windows supports device-scope memory fences. Vulkan on macOS uses MoltenVK, a Vulkan-to-Metal translation layer. Use separate kernel launches for publication on that path because its cross-block fence behavior has not been verified. Metal targets Metal Shading Language (MSL) 3.2 on macOS 15+, but its fences are not working correctly yet. Use separate producer and consumer kernel launches on Metal too.
 
+> FIXME: Fix Metal's device-scope memory fences ([quadrants#925](https://github.com/Genesis-Embodied-AI/quadrants/issues/925)) and validate producer-consumer publication before marking Metal as supported above.
+
 ### Naming and deprecated alias
 
 The op was previously named `qd.simt.grid.memfence()` (no underscore). It is still callable under that name as a deprecated alias that emits `DeprecationWarning` on first use; new code should use `qd.simt.grid.mem_fence()`. The alias will be removed in a future release.
