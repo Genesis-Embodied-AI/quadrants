@@ -11,7 +11,11 @@ Value PhysicalAddress::get_element_pointer(SType element_type) const {
     return get_indexed_element_pointer(element_type);
   }
 
-  return ir_->convert_address_to_pointer(element_type, base_address_);
+  const auto element_pointer_type = ir_->get_pointer_type(element_type, spv::StorageClassPhysicalStorageBuffer);
+  // ElementType *element_pointer = reinterpret_cast<ElementType *>(base_address_);
+  auto element_pointer = ir_->make_value(spv::OpConvertUToPtr, element_pointer_type, base_address_);
+  element_pointer.flag = ValueKind::kPhysicalPtr;
+  return element_pointer;
 }
 
 // Metal physical-pointer store workaround (Apple Feedback FB26036749).

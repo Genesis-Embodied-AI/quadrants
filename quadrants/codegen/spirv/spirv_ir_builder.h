@@ -371,9 +371,6 @@ class IRBuilder {
                         const std::vector<spv::Decoration> &member_decorations = {});
   Value struct_array_access(const SType &res_type, Value buffer, Value index);
 
-  // Convert a numeric GPU address to a pointer usable by loads, stores, and atomic operations.
-  Value convert_address_to_pointer(SType element_type, Value address_value);
-
   // Declare a new function
   // NOTE: only support void kernel function, i.e. main
   Value new_function() {
