@@ -2501,8 +2501,8 @@ spirv::Value TaskCodegen::get_buffer_value(BufferInfo buffer, DataType dt) {
   int binding = binding_head_++;
   buffer_binding_map_[key] = binding;
 
-  spirv::Value buffer_value =
-      ir_->buffer_argument(type, /*descriptor_set=*/0, binding, buffer_instance_name(buffer), buffer_member_decorations_);
+  spirv::Value buffer_value = ir_->buffer_argument(type, /*descriptor_set=*/0, binding, buffer_instance_name(buffer),
+                                                   buffer_member_decorations_);
   if (use_volatile_buffer_access_) {
     ir_->decorate(spv::OpDecorate, buffer_value, spv::DecorationVolatile);
   }
