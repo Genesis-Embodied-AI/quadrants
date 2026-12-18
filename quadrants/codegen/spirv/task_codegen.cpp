@@ -2360,7 +2360,8 @@ spirv::Value TaskCodegen::at_buffer(const Stmt *ptr, DataType dt) {
                                                .set_decorations(buffer_member_decorations_)});
       // Preserve the separate base/index for Metal. A final element address is equivalent to that base plus index zero.
       const auto base = comp_it != physical_ptr_components_.end() ? comp_it->second.base_ptr : ptr_val;
-      const auto index = comp_it != physical_ptr_components_.end() ? comp_it->second.element_index : ir_->const_i32_zero_;
+      const auto index =
+          comp_it != physical_ptr_components_.end() ? comp_it->second.element_index : ir_->const_i32_zero_;
       auto buffer = storage.create_pointer_from_address(base, layout, PhysicalAccess::naturally_aligned_volatile_loads);
       return buffer.get_member("elements")[index].get_address();
     }

@@ -60,8 +60,8 @@ void StorageBuilder::validate_members(const std::vector<StorageMember> &members)
 SType StorageBuilder::emit_struct(const std::vector<StorageMember> &members) {
   std::vector<std::tuple<SType, std::string, size_t>> fields;
   for (const auto &member : members) {
-    auto type = member.type.runtime_array ? ir_.get_array_type(member.type.element, /*num_elems=*/0)
-                                         : member.type.element;
+    auto type =
+        member.type.runtime_array ? ir_.get_array_type(member.type.element, /*num_elems=*/0) : member.type.element;
     fields.emplace_back(type, member.name, member.offset);
   }
   auto type = ir_.create_struct_type(fields);
@@ -99,7 +99,9 @@ void StorageBuilder::validate_layout(const StorageLayoutPtr &layout) const {
   QD_ERROR_IF(!layout || layout->owner_ != this, "Storage layouts belong to the builder that created them");
 }
 
-StorageReference StorageBuilder::create_pointer_from_address(Value base, StorageLayoutPtr layout, PhysicalAccess access) {
+StorageReference StorageBuilder::create_pointer_from_address(Value base,
+                                                             StorageLayoutPtr layout,
+                                                             PhysicalAccess access) {
   validate_layout(layout);
   QD_ERROR_IF(base.stype.flag != TypeKind::kPrimitive || base.stype.dt != PrimitiveType::u64,
               "A physical buffer base must be a u64 device address");
@@ -152,10 +154,11 @@ const StorageMember &StorageReference::get_selected_member() const {
 }
 
 StorageReference StorageReference::operator[](Value index) const {
-  QD_ERROR_IF(!get_selected_member().type.runtime_array || index_.has_value(), "Only runtime array members can be indexed");
-  QD_ERROR_IF(index.stype.flag != TypeKind::kPrimitive || !is_integral(index.stype.dt) ||
-                  index.stype.dt == PrimitiveType::u1,
-              "A storage array index must be an integer scalar");
+  QD_ERROR_IF(!get_selected_member().type.runtime_array || index_.has_value(),
+              "Only runtime array members can be indexed");
+  QD_ERROR_IF(
+      index.stype.flag != TypeKind::kPrimitive || !is_integral(index.stype.dt) || index.stype.dt == PrimitiveType::u1,
+      "A storage array index must be an integer scalar");
   auto reference = *this;
   reference.index_ = index;
   return reference;
@@ -180,7 +183,8 @@ Value StorageReference::get_address() const {
 Value StorageReference::load() const {
   const auto &member = get_selected_member();
   QD_ERROR_IF(std::find(member.decorations.begin(), member.decorations.end(), spv::DecorationNonReadable) !=
-                  member.decorations.end(), "Cannot load a NonReadable storage member");
+                  member.decorations.end(),
+              "Cannot load a NonReadable storage member");
   return builder_->ir_.load_variable(get_address(), member.type.element);
 }
 
@@ -188,7 +192,8 @@ void StorageReference::store(Value value) const {
   const auto &member = get_selected_member();
   QD_ERROR_IF(value.stype.id != member.type.element.id, "Stored value does not match the storage member's type");
   QD_ERROR_IF(std::find(member.decorations.begin(), member.decorations.end(), spv::DecorationNonWritable) !=
-                  member.decorations.end(), "Cannot store a NonWritable storage member");
+                  member.decorations.end(),
+              "Cannot store a NonWritable storage member");
   builder_->ir_.store_variable(get_address(), value);
 }
 

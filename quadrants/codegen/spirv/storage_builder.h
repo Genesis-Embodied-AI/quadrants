@@ -30,7 +30,9 @@ class StorageReference;
 
 class StorageLayout {
  public:
-  const SType &get_type() const { return type_; }
+  const SType &get_type() const {
+    return type_;
+  }
 
  private:
   friend class StorageBuilder;
@@ -74,7 +76,10 @@ class StorageBuilder {
   StorageType create_runtime_array(SType element) const;
   StorageLayoutPtr create_struct(std::vector<StorageMember> members);
   StorageReference create_pointer_from_address(Value base, StorageLayoutPtr layout, PhysicalAccess access);
-  StorageReference bind_storage_buffer(StorageLayoutPtr layout, uint32_t set, uint32_t binding, const std::string &name);
+  StorageReference bind_storage_buffer(StorageLayoutPtr layout,
+                                       uint32_t set,
+                                       uint32_t binding,
+                                       const std::string &name);
   StorageReference get_bound_buffer(Value variable);
 
  private:

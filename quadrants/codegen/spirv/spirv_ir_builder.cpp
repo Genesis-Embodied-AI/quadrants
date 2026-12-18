@@ -739,14 +739,17 @@ Value IRBuilder::buffer_argument(const SType &value_type,
   auto &storage = get_storage_builder();
   // Preserve the existing bool-array storage representation; task-level bool loads/stores use byte views instead.
   auto element = value_type.dt == PrimitiveType::u1 ? i32_type() : value_type;
-  auto layout = storage.create_struct({
-      create_member("elements", storage.create_runtime_array(element)).set_offset(0).set_decorations(member_decorations)});
-  return storage.bind_storage_buffer(layout, descriptor_set, binding, name + "_" + value_type.dt.to_string()).get_address();
+  auto layout = storage.create_struct({create_member("elements", storage.create_runtime_array(element))
+                                           .set_offset(0)
+                                           .set_decorations(member_decorations)});
+  return storage.bind_storage_buffer(layout, descriptor_set, binding, name + "_" + value_type.dt.to_string())
+      .get_address();
 }
 
 Value IRBuilder::struct_array_access(const SType &res_type, Value buffer, Value index) {
   auto element = get_storage_builder().get_bound_buffer(buffer).get_member("elements")[index].get_address();
-  QD_ERROR_IF(element.stype.element_type_id != res_type.id, "Buffer access type does not match its declared element type");
+  QD_ERROR_IF(element.stype.element_type_id != res_type.id,
+              "Buffer access type does not match its declared element type");
   return element;
 }
 
