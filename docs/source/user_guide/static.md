@@ -26,7 +26,7 @@ Because `use_fast_path` is a templated parameter, it is known at compile time. T
 
 Without `qd.static`, the condition would be evaluated at runtime for every thread, which is slower. In addition, the kernel will contain the code for both branches, which will increase register pressure, and likely reduce occupancy.
 
-`is None` and `is not None` are supported inside `qd.static()` for direct kernel arguments and dataclass members. Presence is determined from the arriving value, not its annotation. Passing `None` skips compilation of a branch guarded by `if qd.static(value is not None):`. Other identity comparisons remain unsupported.
+`is None` and `is not None` are supported inside `qd.static()` for direct kernel arguments, inline `@qd.func` parameters, and dataclass members. Presence is determined from the arriving value, not its annotation. Passing `None` skips compilation of a branch guarded by `if qd.static(value is not None):`. Other identity comparisons remain unsupported.
 
 ## Loop unrolling
 
@@ -101,3 +101,5 @@ assert read(State(3.0)) == 3.0
 ```
 
 Missing or unsupported kernel-parameter annotations are checked when a value needing that annotation arrives. Return annotations are still checked when the kernel is defined. Pass every argument explicitly; kernel parameters do not support defaults.
+
+Optional values can be forwarded through inline `@qd.func` calls. A presence check inside the function is resolved while compiling its caller, so the absent branch can avoid accessing the missing tensor. This also works for unannotated function parameters. Presence checks on direct `@qd.real_func` parameters are not supported.

@@ -3,6 +3,7 @@
 # type: ignore
 
 import dataclasses
+from inspect import Parameter
 from typing import Any, cast
 
 from quadrants._lib.core.quadrants_python import (
@@ -364,6 +365,11 @@ def bind_func_arg(
     # (`static_rigid_sim_config.para_level`) reaches the kernel's pruning set - without it the args- hasher never sees
     # the value and configurations that differ only there collide in the fastcache key.
     ctx.fn_param_names.add(argument_name)
+    if data is None:
+        # Preserve absence when an inline function forwards this parameter to another function.
+        ctx.create_variable(argument_name, None)
+        return None
+
     if isinstance(argument_type, DeferredMemberType):
         # Preserve an existing deferred error's member path; otherwise attach the function parameter's name. Store the
         # error under the function parameter's name; raise only if compilation accesses that parameter.
@@ -386,10 +392,10 @@ def bind_func_arg(
         ctx.create_variable(argument_name, data)
         return None
 
-    # qd.Tensor in @qd.func context: polymorphic pass-by-reference. Specialization signatures are only available for
+    # qd.Tensor and unannotated arrays in @qd.func use pass-by-reference. Specialization signatures exist only for
     # top-level @qd.kernel args. Unwrap any Tensor wrapper, then create the variable directly - ndarray and field impls
     # are both valid pass-by-reference arguments.
-    if argument_type is _TensorClass:
+    if argument_type is _TensorClass or (argument_type is Parameter.empty and isinstance(data, any_array.AnyArray)):
         data = _unwrap_tensor(data)
         promoted = ctx.kernel_compile_context.current_pass.ndarray_to_any_array.get(id(data))
         ctx.create_variable(argument_name, promoted if promoted is not None else data)
