@@ -2367,6 +2367,8 @@ void TaskCodegen::generate_struct_for_kernel(OffloadedStmt *stmt) {
   task_attribs_.buffer_binds = get_buffer_binds();
 }
 
+// Return a cached SPIR-V struct type containing a runtime-sized array of elem_type, with the requested memory
+// decorations (such as Coherent) on its array member. Cache by element type; this declares a type, not GPU storage.
 spirv::SType TaskCodegen::get_decorated_buffer_type(spirv::SType elem_type) {
   spirv::SType &wrapper = cached_decorated_buffer_type_by_elem_type_id_[elem_type.id];
   if (!wrapper.id) {
