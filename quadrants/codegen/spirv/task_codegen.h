@@ -1,10 +1,4 @@
-// In order to declare spirv::SType, spirv::Value, spirv::Label,
-// we need to import #include <spirv/unified1/spirv.hpp>, which
-// adds additional dependencies of spirv_codegen.h clients, so
-// putting the class declaration in this separate file instead
-// (we could also simply put the declaration in the .cpp file, but
-// maybe using a separate header file is more standard?)
-
+// Keep task-level SPIR-V implementation types separate from the kernel codegen interface.
 #pragma once
 
 #include "quadrants/util/lang_util.h"

@@ -1,7 +1,7 @@
 #include "quadrants/codegen/spirv/kernel_compiler.h"
 
 #include "quadrants/ir/analysis.h"
-#include "quadrants/codegen/spirv/spirv_codegen.h"
+#include "quadrants/codegen/spirv/kernel_codegen.h"
 #include "quadrants/codegen/spirv/compiled_kernel_data.h"
 
 namespace quadrants::lang {
