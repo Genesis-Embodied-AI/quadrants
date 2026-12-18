@@ -2348,8 +2348,8 @@ void TaskCodegen::generate_struct_for_kernel(OffloadedStmt *stmt) {
 // We wrap the array because this code attaches Coherent using OpMemberDecorate, which requires a struct member as its
 // target. An array type alone has no struct members to decorate.
 spirv::SType TaskCodegen::get_decorated_array_wrapper_type(spirv::SType elem_type) {
-  spirv::SType &wrapper = cached_decorated_buffer_type_by_elem_type_id_[elem_type.id];
-  if (!wrapper.id) {
+  spirv::SType &array_wrapper = cached_decorated_buffer_type_by_elem_type_id_[elem_type.id];
+  if (!array_wrapper.id) {
     // Create a SPIR-V type conceptually equivalent to:
     //
     //   struct Buffer {
@@ -2362,14 +2362,14 @@ spirv::SType TaskCodegen::get_decorated_array_wrapper_type(spirv::SType elem_typ
     //
     // This returns a description of the type; it does not allocate GPU memory. The subsequent decorate() calls
     // attach the requested decorations, including Coherent for Metal tasks with grid fences, to the array member.
-    wrapper = ir_->get_struct_array_type(elem_type, /*num_elems=*/0);
+    array_wrapper = ir_->get_struct_array_type(elem_type, /*num_elems=*/0);
     for (spv::Decoration decoration : buffer_member_decorations_) {
       // Member 0 is the entire elements array in the wrapper struct, not elements[0].
-      ir_->decorate(spv::OpMemberDecorate, wrapper, /*member_index=*/0, decoration);
+      ir_->decorate(spv::OpMemberDecorate, array_wrapper, /*member_index=*/0, decoration);
     }
   }
 
-  return wrapper;
+  return array_wrapper;
 }
 
 // Return the address in device memory for a global/storage-buffer access. Only works for device-buffer-backed pointers
@@ -2383,8 +2383,8 @@ spirv::Value TaskCodegen::at_buffer(const Stmt *ptr, DataType dt) {
     std::unordered_map<const Stmt *, PhysicalPtrComponents>::iterator comp_it = physical_ptr_components_.find(ptr);
     if (!buffer_member_decorations_.empty()) {
       // A structure member carries the requested decorations while preserving the separate base address and index.
-      const spirv::SType wrapper = get_decorated_array_wrapper_type(elem_type);
-      const spirv::SType wrapper_ptr = ir_->get_pointer_type(wrapper, spv::StorageClassPhysicalStorageBuffer);
+      const spirv::SType array_wrapper = get_decorated_array_wrapper_type(elem_type);
+      const spirv::SType wrapper_ptr = ir_->get_pointer_type(array_wrapper, spv::StorageClassPhysicalStorageBuffer);
       const spirv::Value base = comp_it != physical_ptr_components_.end() ? comp_it->second.base_ptr : ptr_val;
       const spirv::Value index =
           comp_it != physical_ptr_components_.end() ? comp_it->second.element_index : ir_->const_i32_zero_;
