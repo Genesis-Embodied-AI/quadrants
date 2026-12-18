@@ -14,9 +14,8 @@ class PhysicalAddress {
 
   Value get_element_pointer(SType element_type) const;
 
-  // The supplied struct type must have a runtime array of element_type as member zero.
-  // Decorations belong to that type; this method only constructs the pointer through its array member.
-  Value get_array_element_pointer(SType element_type, SType array_wrapper_type) const;
+  Value get_pointer_to_base(SType pointee_type) const;
+  Value get_element_index() const;
 
  private:
   Value get_indexed_element_pointer(SType element_pointer_type) const;
