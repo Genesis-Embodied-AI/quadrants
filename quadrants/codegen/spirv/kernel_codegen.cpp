@@ -6,6 +6,7 @@
 
 #include "quadrants/codegen/ir_dump.h"
 #include "quadrants/codegen/spirv/task_codegen.h"
+#include "quadrants/codegen/spirv/metal_task_codegen.h"
 #include "quadrants/ir/statements.h"
 #include "quadrants/ir/transforms.h"
 #include "quadrants/program/kernel.h"
@@ -14,6 +15,7 @@
 namespace quadrants::lang {
 namespace spirv {
 
+using detail::MetalTaskCodegen;
 using detail::TaskCodegen;
 
 // Per-thread flag set when SPIRV-Tools reports an ID-space overflow during optimization. The optimizer does not always
@@ -170,8 +172,16 @@ void KernelCodegen::run(QuadrantsKernelAttributes &kernel_attribs,
     tp.caps = &params_.caps;
     tp.compile_config = params_.compile_config;
 
-    TaskCodegen cgen(tp);
-    auto task_res = cgen.run();
+    std::unique_ptr<TaskCodegen> cgen;
+#ifdef __APPLE__
+    if (tp.arch == Arch::metal || tp.arch == Arch::vulkan) {
+      cgen = std::make_unique<MetalTaskCodegen>(tp);
+    } else
+#endif
+    {
+      cgen = std::make_unique<TaskCodegen>(tp);
+    }
+    TaskCodegen::Result task_res = cgen->run();
     const std::string &spirv_dump_basename = task_res.task_attribs.name;
 
     std::filesystem::path ir_dump_dir = params_.compile_config->debug_dump_path;
