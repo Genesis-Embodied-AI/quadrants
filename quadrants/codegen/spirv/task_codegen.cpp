@@ -2344,20 +2344,21 @@ void TaskCodegen::generate_struct_for_kernel(OffloadedStmt *stmt) {
 
 // Return the address in device memory for a global/storage-buffer access. Only works for device-buffer-backed pointers
 // (via ptr_to_buffers_), not workgroup arrays - those already have a pointer from OpAccessChain.
-spirv::Value TaskCodegen::at_buffer(const Stmt *ptr, DataType dt) {
-  spirv::Value ptr_val = ir_->query_value(ptr->raw_name());
+spirv::Value TaskCodegen::at_buffer(const Stmt *address_returning_stmt, DataType dt) {
+  spirv::Value address_value = ir_->query_value(address_returning_stmt->raw_name());
 
-  if (ptr_val.stype.dt == PrimitiveType::u64) {
-    return physical_addresses_->get_address(ptr, ptr_val).get_element_pointer(ir_->get_primitive_type(dt));
+  if (address_value.stype.dt == PrimitiveType::u64) {
+    return physical_addresses_->get_address(address_returning_stmt, address_value)
+        .get_element_pointer(ir_->get_primitive_type(dt));
   }
 
-  QD_ERROR_IF(!is_integral(ptr_val.stype.dt), "at_buffer failed, `ptr_val.stype.dt` is not integral. Stmt = {} : {}",
-              ptr->name(), ptr->type_hint());
+  QD_ERROR_IF(!is_integral(address_value.stype.dt), "at_buffer failed, `address_value.stype.dt` is not integral. Stmt = {} : {}",
+              address_returning_stmt->name(), address_returning_stmt->type_hint());
 
-  spirv::Value buffer = get_buffer_value(ptr_to_buffers_.at(ptr), dt);
+  spirv::Value buffer = get_buffer_value(ptr_to_buffers_.at(address_returning_stmt), dt);
   size_t width = ir_->get_primitive_type_size(dt);
-  spirv::Value idx_val = ir_->make_value(spv::OpShiftRightLogical, ptr_val.stype, ptr_val,
-                                         ir_->uint_immediate_number(ptr_val.stype, size_t(std::log2(width))));
+  spirv::Value idx_val = ir_->make_value(spv::OpShiftRightLogical, address_value.stype, address_value,
+                                         ir_->uint_immediate_number(address_value.stype, size_t(std::log2(width))));
   spirv::Value ret = ir_->struct_array_access(ir_->get_primitive_type(dt), buffer, idx_val);
   return ret;
 }
