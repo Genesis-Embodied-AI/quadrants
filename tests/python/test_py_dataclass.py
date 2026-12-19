@@ -3365,10 +3365,8 @@ def test_subclass_extra_field_offline_fastcache_uses_runtime_schema() -> None:
 
 
 @test_utils.test(arch=qd.cpu)
-def test_template_rejects_dataclass_after_data_oriented_launch() -> None:
-    """Check that a qd.Template parameter keeps rejecting dataclasses after successful cached calls with data-oriented
-    arguments.
-    """
+def test_template_accepts_dataclass_after_data_oriented_launch() -> None:
+    """Check that a qd.Template parameter accepts alternating dataclass and data-oriented arguments."""
 
     @dataclass(frozen=True)
     class State:
@@ -3393,11 +3391,7 @@ def test_template_rejects_dataclass_after_data_oriented_launch() -> None:
         (data_oriented_obj, 3),
         (dataclass_instance, 7),
     ):
-        if isinstance(py_obj, State):
-            with pytest.raises(qd.QuadrantsRuntimeTypeError, match="qd.Template-annotated parameter is unsupported"):
-                read(py_obj)
-        else:
-            assert read(py_obj) == expected
+        assert read(py_obj) == expected
 
 
 @test_utils.test(arch=qd.cpu)

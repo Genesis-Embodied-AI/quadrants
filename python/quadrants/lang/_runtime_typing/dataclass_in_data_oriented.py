@@ -3,6 +3,7 @@
 from typing import Any
 
 from quadrants import _warnings
+from quadrants.lang._container_members import iter_container_members
 from quadrants.lang._runtime_typing.dataclass_schemas import (
     cached_infer_dataclass_schema,
 )
@@ -36,12 +37,7 @@ def _collect_dataclass_paths_in_data_oriented(
 
     active_ids.add(id(data_oriented_obj))
     try:
-        asdict = getattr(data_oriented_obj, "_asdict", None) if isinstance(data_oriented_obj, tuple) else None
-        members = asdict() if asdict is not None else vars(data_oriented_obj)
-        for name, child in members.items():
-            if name.startswith("_qd_"):
-                continue
-
+        for name, child in iter_container_members(data_oriented_obj):
             if is_dataclass_instance(child):
                 dataclass_paths.append((*path, name))
             elif is_data_oriented(child):

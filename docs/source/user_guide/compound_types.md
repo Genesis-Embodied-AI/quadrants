@@ -5,6 +5,8 @@
 It can be useful to combine multiple ndarrays or fields together into a single struct-like object that can be passed into kernels, and into @qd.func's.
 
 The following compound types are available:
+
+- [`qd.Tuple`](#qdtuple) - a fixed sequence of data-oriented objects, scalars, or Quadrants arrays
 - `@dataclasses.dataclass` — lightweight container of tensors and primitives; can contain ndarrays
 - `@qd.data_oriented` — enables object-oriented programming with Quadrants: `@qd.kernel` can decorate instance methods, with tensors stored on `self` instead of being passed in as kernel arguments or held as global fields
 - `@qd.dataclass` — for structures that are embedded into the kernel, and don't contain ndarrays
@@ -17,10 +19,10 @@ The following compound types are available:
 | `@qd.kernel` instance methods       | no                                    | yes                                   | no                                  |
 | `@qd.func` instance methods         | no                                    | yes                                   | yes                                 |
 | Member declaration                  | type-annotated class fields           | live attributes (no annotations)      | type-annotated class fields         |
-| Kernel-arg annotation               | [`qd.RuntimeTyped`](#runtime-member-types) or `MyStruct`       | `qd.Template`                       | `MyStruct` (the struct type)        |
+| Kernel-arg annotation               | optional; inferred from arriving values       | `qd.Template`                       | `MyStruct` (the struct type)        |
 | Primitive members are               | runtime args, or compile-time constants when annotated [`Final[T]`](#compile-time-constant-fields-typingfinal) | compile-time constants | fields of the in-kernel struct |
 
-See [Nesting compatibility](#nesting-compatibility) below for a per-container × per-member-type breakdown, including the constraints on the outer kernel-arg annotation and ndarray reassignment.
+See [Supported member types](#supported-member-types) below for a per-container x per-member-type breakdown, including the constraints on the outer kernel-arg annotation and ndarray reassignment.
 
 ## How to choose a compound type?
 
@@ -35,7 +37,7 @@ It's of course very subjective, but some guidelines you could consider:
 
 ### Runtime member types
 
-Use `qd.RuntimeTyped` on a kernel or `qd.func` parameter to accept a Python dataclass instance without naming its concrete class:
+Kernel and `qd.func` parameters accept Python dataclass instances without annotations:
 
 ```python
 @dataclass(frozen=True)
@@ -44,13 +46,13 @@ class State:
     increment: object
 
 @qd.kernel
-def advance(state: qd.RuntimeTyped):
+def advance(state):
     state.positions[0] += state.increment
 ```
 
-Quadrants infers ordinary member types from the arriving values, including nested dataclasses. Member annotations do not constrain array dtypes or dimensionality and do not cast scalar values. Except for `qd.Template`, an arriving dataclass instance takes precedence over its parameter annotation, including a concrete dataclass class or a scalar/array annotation. Quadrants uses the actual instance's class and fields, including subclass fields, without checking compatibility with the annotated class. `qd.RuntimeTyped` makes that intent explicit.
+Quadrants infers ordinary member types from the arriving values, including nested dataclasses. Member annotations do not constrain array dtypes or dimensionality and do not cast scalar values. Except for `qd.Template`, an arriving dataclass instance takes precedence over its parameter annotation, including a concrete dataclass class or a scalar/array annotation. Quadrants uses the actual instance's class and fields, including subclass fields, without checking compatibility with the annotated class. Annotations may be omitted or chosen for Python type checking; they do not select the runtime member types.
 
-Passing a dataclass to a `qd.Template`-annotated kernel parameter raises an error. Use `qd.RuntimeTyped` or the dataclass type instead; member types are still inferred from the arriving values.
+The arriving dataclass determines its member types regardless of the kernel parameter annotation, including `qd.Template`.
 
 `typing.Final` and `typing.Final[T]` mark compile-time constants; any inner annotation is ignored. The actual value determines the constant type, as described below.
 
@@ -443,15 +445,78 @@ particles = Particle.field(shape=(N,))
 
 Unlike the other two compound types, `@qd.dataclass` is a real kernel-side type with a fixed memory layout. Each instance is laid out contiguously in memory, members are stored by value, and a tensor of the struct can be allocated (`Particle.field(...)`). Storing by value is also why ndarrays can't be members — ndarrays are heap-allocated buffers with dynamic shape and don't fit into a fixed-size cell.
 
-## Nesting compatibility
+## qd.Tuple
 
-This table summarizes which member types are allowed inside which container type. "yes" means the member is handled correctly when the container is passed to a kernel; "no" means the member is ignored or the combination raises an error.
+Pass `qd.Tuple(a, b, ...)` as a kernel argument to group values. Each positional argument is one element. Quadrants infers the element types from the supplied values, regardless of the parameter annotation.
 
-| Container ↓ &nbsp;&nbsp;&nbsp; / &nbsp;&nbsp;&nbsp; Member → | `qd.ndarray` | `qd.field` | primitive | `dataclasses.dataclass` | `@qd.data_oriented` | `@qd.dataclass` |
-|---|:---:|:---:|:---:|:---:|:---:|:---:|
-| `dataclasses.dataclass`         | yes | yes | yes | yes | no | yes |
-| `@qd.data_oriented`             | yes | yes | yes | yes | yes      | yes |
-| `@qd.dataclass`                 | no  | yes | yes | no  | no       | yes |
+A `qd.Tuple` enters a kernel through a kernel parameter, either directly or nested inside another `qd.Tuple` argument. Inside the kernel, it can be passed onward to `qd.func`. Kernel and inline `qd.func` parameters may use any annotation or omit it.
+
+See [Supported member types](#supported-member-types) for allowed tuple elements. Scalar, `str`, and `bytes` elements have fixed values in compiled kernels. `None` can be used in `qd.static` checks.
+
+### Example
+
+A data-oriented handler can store a function and its data, then forward calls through a `@qd.func`-decorated `__call__` method. The tuple stores handler instances. Calling `handler(value)` invokes the method on that instance.
+
+```python
+import quadrants as qd
+
+@qd.func
+def add(value: qd.f32, amounts: qd.types.NDArray) -> qd.f32:
+    return value + amounts[0]
+
+@qd.func
+def multiply(value: qd.f32, amounts: qd.types.NDArray) -> qd.f32:
+    return value * amounts[0]
+
+@qd.data_oriented
+class Handler:
+    def __init__(self, function, amounts):
+        self.function = function
+        self.amounts = amounts
+
+    @qd.func
+    def __call__(self, value: qd.f32) -> qd.f32:
+        return self.function(value, self.amounts)
+
+@qd.kernel
+def apply_handlers(handlers) -> qd.f32:
+    value = 1.0
+    for handler in handlers:
+        value = handler(value)
+    return value
+
+amounts = qd.ndarray(qd.f32, shape=1)
+amounts[0] = 2.0
+handlers = qd.Tuple(Handler(add, amounts), Handler(multiply, amounts))
+assert apply_handlers(handlers) == 6.0
+```
+
+### Using tuples
+
+Indexing must select an element at compile time. Loops over a tuple are expanded during compilation. Indexing, slicing, length, iteration, and unpacking are supported; slices return `qd.Tuple`. Empty tuples are supported. A tuple's elements cannot be replaced, but arrays held by its elements can have their contents changed.
+
+Reuse an existing `qd.Tuple` when possible to reduce work on each call. Creating an equivalent tuple can reuse compiled kernel code.
+
+## Supported member types
+
+The parent container is at the top; the member type is on the left. "Yes" means the kernel can access that member through the container. "-" means that access is unsupported; Python can still store the object and pass it separately as a kernel argument.
+
+| Member / Parent | Python dataclass | `@qd.dataclass` | Data-oriented object | `qd.Tuple` |
+|---|:---:|:---:|:---:|:---:|
+| Python dataclass | Yes | - | Yes | - |
+| `@qd.dataclass` | - | Yes | Yes | - |
+| Data-oriented object | - | - | Yes | Yes |
+| `qd.Tuple` | - | - | - | Yes |
+| `ndarray` | Yes | - | Yes | Yes |
+| `field` | Yes | - | Yes | Yes |
+| Scalar | Yes | Yes | Yes | Yes |
+| `str` / `bytes` | With `Final` | - | Yes | Yes |
+| `None` | Yes | - | Yes | Yes |
+| `qd.func` | - | - | Yes | - |
+
+"Scalar" means a `bool`, `int`, or `float` value. A data-oriented tuple element can be a callable handler, as shown above.
+
+Python dataclasses must use `frozen=True` or `unsafe_hash=True`. A data-oriented tuple element can have dataclass attributes, following the data-oriented column above. A dataclass cannot itself be a tuple element.
 
 ### Outer kernel-arg annotation
 

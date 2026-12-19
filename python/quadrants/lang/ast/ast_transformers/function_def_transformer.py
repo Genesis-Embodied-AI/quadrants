@@ -7,24 +7,19 @@ from quadrants.lang import (
     impl,
     kernel_arguments,
 )
-from quadrants.lang._name_utils import (
-    create_argument_path_from_parts,
-)
 from quadrants.lang.ast.ast_transformer_utils import (
     FuncCompilePassContext,
 )
 from quadrants.lang.ast.ast_transformers import graph_api
 from quadrants.lang.ast.ast_transformers.argument_binder import (
-    bind_dataclass,
     bind_func_arg,
     bind_kernel_arg,
+    bind_nested_dataclasses,
     declare_args_for_ndarrays_in_containers,
+    register_data_oriented_arg_paths,
 )
 from quadrants.lang.ast.ast_transformers.checkpoint_transformer import (
     CheckpointTransformer,
-)
-from quadrants.lang.ast.ast_transformers.data_oriented_dataclass_collector import (
-    collect_dataclasses_in_data_oriented_args,
 )
 from quadrants.lang.ast.symbol_resolver import ASTResolver
 from quadrants.lang.exception import (
@@ -58,27 +53,8 @@ class FunctionDefTransformer:
                 ctx.py_args[i] if ctx.py_args is not None else None,
             )
 
-        ctx.kernel_compile_context.current_pass.register_outer_dataclass_schemas_in_data_oriented_args(
-            ctx.py_args,
-            runtime_arg_metas,
-            ctx.kernel_compile_context.current_kernel._current_launch.outer_dataclass_schemas_in_data_oriented_args,
-        )
-        dataclass_members = collect_dataclasses_in_data_oriented_args(ctx.py_args, runtime_arg_metas)
-        for arg_idx, path, dataclass_instance in dataclass_members:
-            argument_path = create_argument_path_from_parts([runtime_arg_metas[arg_idx].name, *path])
-            if ctx.kernel_compile_context.pruning.enforcing and not ctx.kernel_compile_context.pruning.is_used(
-                ctx.func.func_id, argument_path
-            ):
-                continue
-            schema_entry = ctx.kernel_compile_context.current_pass.runtime_schema_by_id.get(id(dataclass_instance))
-            if schema_entry is None:
-                # Discovery also visits unused dataclasses, so skip binding here and reject only if accessed.
-                continue
-            schema, _ = schema_entry
-            bind_dataclass(ctx, argument_path, schema, None, dataclass_instance)
-            ctx.kernel_compile_context.current_pass.launch_infos_for_root_dataclasses_in_data_oriented.append(
-                (arg_idx, path, argument_path, schema)
-            )
+        register_data_oriented_arg_paths(ctx)
+        bind_nested_dataclasses(ctx)
         declare_args_for_ndarrays_in_containers(ctx)
         compiling_callable.finalize_params()
         # remove original args

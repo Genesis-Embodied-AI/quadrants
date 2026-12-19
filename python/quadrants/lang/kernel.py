@@ -17,6 +17,8 @@ from weakref import ReferenceType
 
 from quadrants import _logging
 from quadrants.lang._name_utils import ArgumentPath
+from quadrants.lang._runtime_typing.qd_tuple_schemas import QdTupleSchema
+from quadrants.lang._runtime_typing.types import DataclassSchema
 
 _GRAPH_ENABLED = os.environ.get("QD_GRAPH", "1") == "1"
 
@@ -67,7 +69,7 @@ from quadrants.lang.exception import (
 from quadrants.lang.impl import Program
 from quadrants.lang.kernel_arguments import ArgMetadata
 from quadrants.lang.shell import _shell_pop_print
-from quadrants.lang.util import cook_dtype, is_container, is_dataclass_instance
+from quadrants.lang.util import cook_dtype, is_container
 from quadrants.types import (
     ndarray_type,
     primitive_types,
@@ -400,10 +402,10 @@ class Kernel(FuncBase):
 
         self._launch_context_buffer_cache = LaunchContextBufferCache()
         self._argument_slots_and_paths_for_ndarrays_in_containers_by_key: dict[
-            CompiledKernelKeyType, list[tuple[int, int, tuple[str, ...]]]
+            CompiledKernelKeyType, list[tuple[int, int, ArgumentPath]]
         ] = {}
         self._launch_infos_for_root_dataclasses_in_data_oriented_by_key: dict[
-            CompiledKernelKeyType, list[tuple[int, tuple[str, ...], ArgumentPath, type]]
+            CompiledKernelKeyType, list[tuple[int, ArgumentPath, ArgumentPath, DataclassSchema]]
         ] = {}
         self._tensor_unwrap_indices: tuple[int, ...] | None = None
         impl.on_reset(self._on_reset)
@@ -653,17 +655,6 @@ class Kernel(FuncBase):
         if key in self._materialized_kernels:
             return
 
-        for arg_meta, py_arg in zip(self._declared_arg_metas, py_args):
-            annotation = arg_meta.annotation
-            if annotation is not template and type(annotation) is not template:
-                continue
-            if is_dataclass_instance(py_arg):
-                raise QuadrantsRuntimeTypeError(
-                    f"Kernel {self.func.__qualname__!r} parameter {arg_meta.name!r}: passing a dataclass to a "
-                    "qd.Template-annotated parameter is unsupported. Use qd.RuntimeTyped or the dataclass type "
-                    "as the annotation instead. Dataclass member types are inferred from the arriving values."
-                )
-
         if _kernel_coverage_enabled():
             from . import _kernel_coverage  # pylint: disable=import-outside-toplevel
 
@@ -804,7 +795,7 @@ class Kernel(FuncBase):
             # below forwards the table to the launch context with a single `forward_yield_on_table_to_ctx` call.
             for i_in, val in enumerate(args):
                 needed_ = self._current_launch.runtime_arg_metas[i_in].annotation
-                if needed_ is template or type(needed_) is template:
+                if needed_ is template or type(needed_) in (template, QdTupleSchema):
                     template_num += 1
                     i_out += 1
                     continue
@@ -983,11 +974,11 @@ class Kernel(FuncBase):
         raise QuadrantsRuntimeTypeError(f"Invalid return type on index={indices}")
 
     @staticmethod
-    def _get_live_container_member(args: tuple[Any, ...], template_arg_idx: int, attr_chain: tuple[str, ...]) -> Any:
+    def _get_live_container_member(args: tuple[Any, ...], template_arg_idx: int, attr_chain: ArgumentPath) -> Any:
         """Read a live member through stored attributes and unwrap a Tensor result."""
         obj = args[template_arg_idx]
         for attr_name in attr_chain:
-            obj = getattr(obj, attr_name)
+            obj = obj[attr_name] if isinstance(attr_name, int) else getattr(obj, attr_name)
         if type(obj) in _TENSOR_WRAPPER_TYPES:
             obj = obj._unwrap()
         return obj
@@ -1005,7 +996,7 @@ class Kernel(FuncBase):
         for arg_id, template_arg_idx, attr_chain in launch_info:
             obj = args[template_arg_idx]
             for attr_name in attr_chain:
-                obj = getattr(obj, attr_name)
+                obj = obj[attr_name] if isinstance(attr_name, int) else getattr(obj, attr_name)
             if type(obj) in _TENSOR_WRAPPER_TYPES:
                 obj = obj._unwrap()
             assert isinstance(obj, Ndarray), f"Expected Ndarray at {attr_chain}, got {type(obj)}"

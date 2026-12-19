@@ -148,11 +148,18 @@ def test_func_def_in_func():
 
 @test_utils.test(arch=qd.cpu)
 def test_func_bad_argument_annotation():
-    with pytest.raises(qd.QuadrantsSyntaxError, match="annotation"):
+    """Check that calling a function with a scalar rejects an invalid parameter annotation."""
 
-        @qd.func
-        def func(x: "foo"):
-            print(x)
+    @qd.func
+    def func(x: "foo"):
+        print(x)
+
+    @qd.kernel
+    def run():
+        func(1)
+
+    with pytest.raises(qd.QuadrantsSyntaxError, match="annotation"):
+        run()
 
 
 @test_utils.test()

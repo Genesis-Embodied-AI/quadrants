@@ -47,6 +47,7 @@ from quadrants.lang._final.final_dataclass_fields import (
     final_field_names,
 )
 from quadrants.lang._ndarray import Ndarray
+from quadrants.lang._runtime_typing.qd_tuple_schemas import QdTupleSchema
 from quadrants.lang._runtime_typing.types import (
     DataclassSchema,
     DeferredMemberType,
@@ -74,6 +75,7 @@ from quadrants.types import (
 _TENSOR_T_NDARRAY_ANNOTATION = ndarray_type.NdarrayType()
 
 AnnotationType = Union[
+    QdTupleSchema,
     template,
     ndarray_type.NdarrayType,
     sparse_matrix_builder,
@@ -147,6 +149,9 @@ def _build_arg_mem_spec_sig(
         annotation_type = type(template)
         return (_TENSOR_T_FIELD_MARKER,) + (_build_arg_mem_spec_sig(arg, template, diagnostic_argument_path),)
     arg_type = type(arg)
+    if annotation_type is QdTupleSchema:
+        return annotation.spec_sig
+
     if annotation is template or annotation_type is template:
         if arg_type is SNode:
             return arg.ptr

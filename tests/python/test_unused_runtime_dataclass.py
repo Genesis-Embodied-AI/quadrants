@@ -15,6 +15,7 @@ from tests.helpers import test_utils
         ({1, 2}, False),
         (object(), False),
         ([1, 2], False),
+        pytest.param(qd.Tuple(1, 2), False, id="qd-tuple"),
         pytest.param(np.complex64(1 + 2j), False, id="numpy-complex"),
         pytest.param(np.datetime64("2026-01-01"), False, id="numpy-datetime"),
         pytest.param(np.timedelta64(1, "D"), False, id="numpy-timedelta"),

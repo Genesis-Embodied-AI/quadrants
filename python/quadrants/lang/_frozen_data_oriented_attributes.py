@@ -80,15 +80,25 @@ def freeze_data_oriented_attributes_from_used_paths(
     py_args: tuple[Any, ...], arg_metas: Sequence[ArgMetadata], used_paths: set[ArgumentPath]
 ) -> None:
     """Restore attribute guards on a disk-cache hit, which skips kernel body compilation."""
+    missing = object()
     py_args_by_name = {arg_meta.name: py_arg for arg_meta, py_arg in zip(arg_metas, py_args)}
     for argument_path in used_paths:
         parts = argument_path
         if len(parts) < 2 or parts[0] not in py_args_by_name:
             continue
-        parent = py_args_by_name[parts[0]]
+        assert isinstance(parts[0], str)
+        parent: Any = py_args_by_name[parts[0]]
         for name in parts[1:]:
+            if isinstance(name, int):
+                parent = parent[name]
+                continue
+
             if not (is_data_oriented(parent) or is_dataclass_instance(parent)):
+                break
+            # Shared functions union paths across argument types; some paths exist only on another type.
+            child = getattr(parent, name, missing)
+            if child is missing:
                 break
             if is_data_oriented(parent):
                 freeze_data_oriented_attribute(parent, name)
-            parent = getattr(parent, name)
+            parent = child

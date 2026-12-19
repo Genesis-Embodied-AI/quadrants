@@ -1,7 +1,6 @@
 """Describe shared containers so cached kernels retain compatible member bindings."""
 
 import atexit
-import dataclasses
 from collections.abc import Sequence
 from functools import partial
 from typing import Any, TypeAlias
@@ -9,12 +8,14 @@ from weakref import ReferenceType, ref
 
 from quadrants import _logging, _warnings
 from quadrants.lang import impl
+from quadrants.lang._container_members import walk_containers
 from quadrants.lang._weak_identity_cache import WeakIdentityCache
-from quadrants.lang.util import is_data_oriented, is_dataclass_instance
+from quadrants.lang.util import is_container
 
 AliasKey: TypeAlias = tuple[tuple[int, ...], ...]
 
-# Each key has one entry per kernel argument. None marks an argument that is neither a dataclass nor data-oriented.
+# Each key has one entry per kernel argument. None marks arguments other than dataclasses, data-oriented objects,
+# or qd.Tuple instances.
 _alias_key_by_container_ids: dict[tuple[int | None, ...], tuple[AliasKey, tuple[ReferenceType, ...]]] = {}
 _cache_capacity: int | None = None
 _num_cache_evictions = 0
@@ -25,29 +26,8 @@ _graph_ids_by_instance: WeakIdentityCache[tuple[int, ...]] = WeakIdentityCache()
 
 
 def _collect_container_ids_for_alias_detection(py_obj: Any) -> tuple[int, ...]:
-    """Walk stored dataclass and data-oriented attributes, recording shared references and stopping at cycles."""
-    identities: list[int] = []
-    seen_ids: set[int] = set()
-    pending = [py_obj]
-    while pending:
-        child = pending.pop()
-        is_dataclass = is_dataclass_instance(child)
-        if not is_dataclass and not is_data_oriented(child):
-            continue
-
-        identity = id(child)
-        identities.append(identity)
-        if identity in seen_ids:
-            continue
-
-        seen_ids.add(identity)
-        if is_dataclass:
-            pending.extend(getattr(child, field.name) for field in dataclasses.fields(child))
-        else:
-            asdict = getattr(child, "_asdict", None)
-            members = asdict() if asdict is not None else vars(child)
-            pending.extend(value for name, value in members.items() if not name.startswith("_qd_"))
-    return tuple(identities)
+    """Record container identities, including repeated references, in traversal order."""
+    return tuple(id(container) for _, container in walk_containers(py_obj, None))
 
 
 def get_container_alias_key(py_args: Sequence[Any]) -> AliasKey:
@@ -66,7 +46,7 @@ def get_container_alias_key(py_args: Sequence[Any]) -> AliasKey:
     serials: dict[int, int] = {}
     result: list[tuple[int, ...]] = []
     for py_arg in py_args:
-        if not (is_dataclass_instance(py_arg) or is_data_oriented(py_arg)):
+        if not is_container(py_arg):
             result.append(())
             continue
 
@@ -115,9 +95,7 @@ def cached_get_container_alias_key(py_args: tuple[Any, ...]) -> AliasKey:
     Reuse the cached key when the same container objects occupy the same argument positions.
     """
     global _cache_capacity, _num_cache_evictions
-    container_ids = tuple(
-        id(py_arg) if is_dataclass_instance(py_arg) or is_data_oriented(py_arg) else None for py_arg in py_args
-    )
+    container_ids = tuple(id(py_arg) if is_container(py_arg) else None for py_arg in py_args)
     cached_alias_key_entry = _alias_key_by_container_ids.get(container_ids)
     if cached_alias_key_entry is not None:
         alias_key, _ = cached_alias_key_entry
