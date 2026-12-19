@@ -2342,14 +2342,51 @@ void TaskCodegen::generate_struct_for_kernel(OffloadedStmt *stmt) {
   task_attribs_.buffer_binds = get_buffer_binds();
 }
 
+// Return a cached SPIR-V struct type containing a runtime-sized array of elem_type, with the requested memory
+// decorations (such as Coherent) on its array member. Cache by element type; this declares a type, not GPU storage.
+// We wrap the array because this code attaches Coherent using OpMemberDecorate, which requires a struct member as its
+// target. An array type alone has no struct members to decorate.
+spirv::SType TaskCodegen::get_decorated_array_wrapper_type(spirv::SType elem_type) {
+  spirv::SType &array_wrapper = cached_decorated_buffer_type_by_elem_type_id_[elem_type.id];
+  if (!array_wrapper.id) {
+    // Create a SPIR-V type conceptually equivalent to:
+    //
+    //   struct Buffer {
+    //     ElementType elements[];
+    //   };
+    //
+    // - elem_type specifies the array's element type.
+    // - 0 means runtime-sized, rather than an array of zero elements. A positive number specifies a fixed length.
+    // - The array starts at byte offset zero, and the struct is marked as a buffer block.
+    //
+    // This returns a description of the type; it does not allocate GPU memory. The subsequent decorate() calls
+    // attach the requested decorations, including Coherent for Metal tasks with grid fences, to the array member.
+    array_wrapper = ir_->get_struct_array_type(elem_type, /*num_elems=*/0);
+    for (spv::Decoration decoration : buffer_member_decorations_) {
+      // Member 0 is the entire elements array in the wrapper struct, not elements[0].
+      ir_->decorate(spv::OpMemberDecorate, array_wrapper, /*member_index=*/0, decoration);
+    }
+  }
+
+  return array_wrapper;
+}
+
 // Return the address in device memory for a global/storage-buffer access. Only works for device-buffer-backed pointers
 // (via ptr_to_buffers_), not workgroup arrays - those already have a pointer from OpAccessChain.
 spirv::Value TaskCodegen::at_buffer(const Stmt *address_returning_stmt, DataType dt) {
   spirv::Value address_value = ir_->query_value(address_returning_stmt->raw_name());
 
   if (address_value.stype.dt == PrimitiveType::u64) {
-    return physical_addresses_->get_address(address_returning_stmt, address_value)
-        .get_element_pointer(ir_->get_primitive_type(dt));
+    const auto element_type = ir_->get_primitive_type(dt);
+    const auto address = physical_addresses_->get_address(address_returning_stmt, address_value);
+    if (!buffer_member_decorations_.empty()) {
+      const auto array_wrapper = get_decorated_array_wrapper_type(element_type);
+      auto element_pointer = address.get_wrapped_element_pointer(element_type, array_wrapper);
+      element_pointer.flag = ValueKind::kPhysicalPtr;
+      return element_pointer;
+    }
+
+    return address.get_element_pointer(element_type);
   }
 
   QD_ERROR_IF(!is_integral(address_value.stype.dt),
@@ -2464,7 +2501,8 @@ spirv::Value TaskCodegen::get_buffer_value(BufferInfo buffer, DataType dt) {
   int binding = binding_head_++;
   buffer_binding_map_[key] = binding;
 
-  spirv::Value buffer_value = ir_->buffer_argument(type, 0, binding, buffer_instance_name(buffer));
+  spirv::Value buffer_value = ir_->buffer_argument(type, /*descriptor_set=*/0, binding, buffer_instance_name(buffer),
+                                                   buffer_member_decorations_);
   if (use_volatile_buffer_access_) {
     ir_->decorate(spv::OpDecorate, buffer_value, spv::DecorationVolatile);
   }
