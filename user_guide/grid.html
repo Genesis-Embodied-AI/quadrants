@@ -445,13 +445,12 @@
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">qd.simt.grid.mem_fence()</span></code></p></td>
 <td><p>yes</p></td>
 <td><p>yes</p></td>
-<td><p>yes*</p></td>
+<td><p>yes</p></td>
 <td><p>yes</p></td>
 </tr>
 </tbody>
 </table>
 </div>
-<p>* Vulkan on Linux/Windows supports device-scope memory fences. Vulkan on macOS uses MoltenVK, a Vulkan-to-Metal translation layer. Use separate kernel launches for publication on that path because its cross-block fence behavior has not been verified. Metal uses Metal Shading Language (MSL) 3.2 on macOS 15+ and supports device-scope fences that order both non-atomic and atomic memory accesses.</p>
 <section id="naming-and-deprecated-alias">
 <h3>Naming and deprecated alias<a class="headerlink" href="#naming-and-deprecated-alias" title="Link to this heading">#</a></h3>
 <p>The op was previously named <code class="docutils literal notranslate"><span class="pre">qd.simt.grid.memfence()</span></code> (no underscore). It is still callable under that name as a deprecated alias that emits <code class="docutils literal notranslate"><span class="pre">DeprecationWarning</span></code> on first use; new code should use <code class="docutils literal notranslate"><span class="pre">qd.simt.grid.mem_fence()</span></code>. The alias will be removed in a future release.</p>
@@ -501,9 +500,6 @@
 <li><p>The third is the symmetric reader-side fence: after observing the predecessor’s flag, the reader needs to refresh its view of <code class="docutils literal notranslate"><span class="pre">partials[prev]</span></code> (the scope of which is already global, but the fence pins down the ordering).</p></li>
 </ol>
 <p>The fence does not require thread convergence, which is why it appears inside <code class="docutils literal notranslate"><span class="pre">if</span> <span class="pre">tid</span> <span class="pre">==</span> <span class="pre">0</span></code> without deadlocking — <code class="docutils literal notranslate"><span class="pre">qd.simt.block.sync()</span></code> would deadlock there; <code class="docutils literal notranslate"><span class="pre">grid.mem_fence()</span></code> is safe.</p>
-<blockquote>
-<div><p><strong>Metal publication:</strong> MSL 3.2 device fences order non-atomic payload accesses; the payload does not need to be atomic solely because the backend is Metal. Use the <a class="reference internal" href="atomics.html#publishing-other-data"><span class="std std-ref">atomic-flag publication protocol</span></a>: write the payload, fence, update the flag atomically; observe the flag atomically, fence, read the payload. Vulkan on macOS follows MoltenVK’s separate translation path; use separate kernel launches there until its device-fence lowering is verified.</p>
-</div></blockquote>
 <section id="spin-wait-gotcha">
 <h4>Spin-wait gotcha<a class="headerlink" href="#spin-wait-gotcha" title="Link to this heading">#</a></h4>
 <p>An ordinary array read does not tell the compiler that another thread may change the value. A naive spin-wait</p>
@@ -534,7 +530,6 @@
 <section id="performance-and-portability-notes">
 <h2>Performance and portability notes<a class="headerlink" href="#performance-and-portability-notes" title="Link to this heading">#</a></h2>
 <ul class="simple">
-<li><p><strong>GPU portability.</strong> CUDA, AMDGPU, Vulkan on Linux/Windows, and Metal with MSL 3.2 provide device-scope memory fences. Vulkan on macOS depends on MoltenVK’s separate translation; use separate kernel launches until its device-fence lowering is verified.</p></li>
 <li><p><strong>Fence cost varies by device and workload.</strong> In tight loops, batch multiple payload writes before the publication fence where the synchronization protocol allows it.</p></li>
 <li><p><strong>Pair with the right ordering of memory ops.</strong> The fence orders the <em>calling thread</em>’s memory ops; readers in other blocks need their own fence (or an atomic load) to refresh their view. The producer-fence + consumer-fence pattern is the canonical idiom.</p></li>
 <li><p><strong>Not a substitute for atomics on contended locations.</strong> A fence orders writes but does not serialize them. If multiple blocks write to the same location, you need an atomic regardless of how the fence is placed.</p></li>
