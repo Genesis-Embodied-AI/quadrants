@@ -100,6 +100,6 @@ Use an in-kernel polling scheme only when its scheduling and thread-participatio
 
 ## Related
 
-- [`qd.simt.block.*`](block.md) — the block-scope counterpart, including `qd.simt.block.mem_fence()` (block-scope fence) and `qd.simt.block.sync()` (block-scope barrier).
-- [`qd.simt.subgroup.*`](subgroup.md) — subgroup-scope barriers, fences, shuffles, and reductions.
+- [`qd.simt.block.*`](block.md) - the block-scope counterpart, including `qd.simt.block.mem_fence()` (block-scope fence) and `qd.simt.block.sync()` (block-scope barrier).
+- [`qd.simt.subgroup.*`](subgroup.md) - subgroup-scope barriers, fences, shuffles, and reductions.
 - [parallelization](parallelization.md) — the broader synchronization story; explains how grid-scope fences fit relative to atomics, block barriers, and the kernel boundary.
