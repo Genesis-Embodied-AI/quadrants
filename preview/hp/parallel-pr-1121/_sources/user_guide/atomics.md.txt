@@ -1,6 +1,6 @@
 # Atomics
 
-Atomic read-modify-write operations on a single memory location. Atomics guarantee **sequentially consistent (SC) ordering on CPU** and **relaxed ordering on GPU**; see [memory ordering](#memory-ordering). For cooperative operations across threads see the `qd.simt.block.*`, `qd.simt.subgroup.*`, and `qd.simt.grid.*` namespaces. Bit-counting helpers on integer registers (`qd.math.popcnt`, `qd.math.clz`) are documented in [math](math.md).
+Atomic read-modify-write operations on a single memory location. Atomics guarantee **sequentially consistent (SC) ordering on CPU** and **relaxed ordering on GPU**; see [memory ordering](#memory-ordering). For cooperative operations across threads see the [`qd.simt.block.*`](block.md), [`qd.simt.subgroup.*`](subgroup.md), and [`qd.simt.grid.*`](grid.md) namespaces. Bit-counting helpers on integer registers (`qd.math.popcnt`, `qd.math.clz`) are documented in [math](math.md).
 
 Augmented assignments (`+=`, `-=`, `&=`, `|=`, `^=`) are non-atomic. Use the explicit functions below for concurrent updates, including reductions across parallel loop iterations. See the [migration guide](migrating_From_quadrants.md#augmented-assignments-are-non-atomic).
 
@@ -221,7 +221,7 @@ Key:
 ## Related
 
 - [math](math.md) - `qd.math.*`, including the bit-counting helpers (`popcnt`, `clz`) commonly paired with atomics in select / compact patterns.
-- `qd.simt.block.*` - block-scope barriers and memory fences (`qd.simt.block.mem_fence()`).
-- `qd.simt.subgroup.*` - warp-scope reductions and shuffles, the recommended pre-aggregation step before an atomic.
-- `qd.simt.grid.*` - device-scope memory fence (`qd.simt.grid.mem_fence()`); see [grid](grid.md).
+- [`qd.simt.block.*`](block.md) - block-scope barriers and memory fences (`qd.simt.block.mem_fence()`).
+- [`qd.simt.subgroup.*`](subgroup.md) - warp-scope reductions and shuffles, the recommended pre-aggregation step before an atomic.
+- [`qd.simt.grid.*`](grid.md) - device-scope memory fence (`qd.simt.grid.mem_fence()`); see [grid](grid.md).
 - [parallelization](parallelization.md) - thread-synchronization patterns and how atomics fit into the broader synchronization story.
