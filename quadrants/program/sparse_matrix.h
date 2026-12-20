@@ -308,6 +308,7 @@ class CuSparseMatrix : public SparseMatrix {
   int get_nnz() const {
     return nnz_;
   }
+  Ndarray *create_kernel_array(Program *program, int component) const;
 
   void mmwrite(const std::string &filename) override;
 

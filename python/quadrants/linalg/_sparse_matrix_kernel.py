@@ -21,9 +21,9 @@ from quadrants.types.ndarray_type import NDArray
 class _KernelSparseMatrix:
     row_offsets: NDArray[i32, 1]
     column_indices: NDArray[i32, 1]
-    values: NDArray()
-    rows: i32
-    columns: i32
+    values: NDArray()  # pyright: ignore[reportInvalidTypeForm]
+    rows: i32  # pyright: ignore[reportInvalidTypeForm]
+    columns: i32  # pyright: ignore[reportInvalidTypeForm]
 
 
 class _NativeSparseArray(ScalarNdarray):
@@ -54,7 +54,13 @@ def make_kernel_matrix(native):
                 _NativeSparseArray(native, component, element_type)
                 for component, element_type in enumerate((i32, i32, dtype))
             ]
-        return _KernelSparseMatrix(*buffers, native.num_rows(), native.num_cols())
+        return _KernelSparseMatrix(
+            buffers[0],  # pyright: ignore[reportArgumentType]
+            buffers[1],  # pyright: ignore[reportArgumentType]
+            buffers[2],
+            native.num_rows(),
+            native.num_cols(),
+        )
     # Eigen storage is on the active CPU. Normalize row/column-major storage to a CPU CSR execution copy.
     get_runtime().sync()
     offsets, indices, values = native.to_csr()
@@ -71,7 +77,13 @@ def make_kernel_matrix(native):
         buffer = ScalarNdarray(element_type, array.shape)
         buffer.from_numpy(array)
         buffers.append(buffer)
-    return _KernelSparseMatrix(*buffers, native.num_rows(), native.num_cols())
+    return _KernelSparseMatrix(
+        buffers[0],  # pyright: ignore[reportArgumentType]
+        buffers[1],  # pyright: ignore[reportArgumentType]
+        buffers[2],
+        native.num_rows(),
+        native.num_cols(),
+    )
 
 
 def _dtype(array):
@@ -89,6 +101,7 @@ def _validate(values, x, out):
     if len(x.shape) not in (1, 2) or len(out.shape) != len(x.shape):
         raise QuadrantsTypeError("qd.matmul: input and output must both have rank 1 or both have rank 2")
     context = get_runtime()._current_kernel_compile_context
+    assert context is not None and context.current_kernel is not None
     if context.current_kernel.autodiff_mode != _qd_core.AutodiffMode.NONE:
         raise QuadrantsSyntaxError("qd.matmul supports forward execution only")
 

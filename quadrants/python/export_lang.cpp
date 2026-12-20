@@ -1207,27 +1207,7 @@ void export_lang(nb::module_ &m) {
       .def(nb::init<int, int, DataType>())
       .def(nb::init<const CuSparseMatrix &>())
       .def("get_nnz", &CuSparseMatrix::get_nnz)
-      .def(
-          "kernel_array",
-          [](CuSparseMatrix &matrix, Program *program, int component) {
-            QD_ASSERT(program->compile_config().arch == Arch::cuda);
-            void *ptr = nullptr;
-            int count = matrix.get_nnz();
-            DataType dtype = PrimitiveType::i32;
-            if (component == 0) {
-              ptr = matrix.get_row_ptr();
-              count = matrix.num_rows() + 1;
-            } else if (component == 1) {
-              ptr = matrix.get_col_ind();
-            } else {
-              QD_ASSERT(component == 2);
-              ptr = matrix.get_val_ptr();
-              dtype = matrix.get_data_type();
-            }
-            QD_ASSERT(ptr != nullptr && count > 0);
-            return program->create_ndarray_view(ptr, dtype, {count});
-          },
-          nb::rv_policy::reference)
+      .def("kernel_array", &CuSparseMatrix::create_kernel_array, nb::rv_policy::reference)
       .def("spmv", &CuSparseMatrix::nd_spmv)
       .def(nb::self + nb::self)
       .def(nb::self - nb::self)
