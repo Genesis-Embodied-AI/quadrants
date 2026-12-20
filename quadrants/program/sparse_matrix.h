@@ -8,6 +8,7 @@
 #include "quadrants/rhi/cuda/cuda_driver.h"
 
 #include "Eigen/Sparse"
+#include <tuple>
 
 namespace quadrants::lang {
 
@@ -69,6 +70,11 @@ class SparseMatrix {
   virtual void build_csr_from_coo(void *coo_row_ptr, void *coo_col_ptr, void *coo_values_ptr, int nnz) {
     QD_NOT_IMPLEMENTED;
   }
+  using HostCSR = std::tuple<std::vector<int>, std::vector<int>, std::vector<double>>;
+  virtual HostCSR to_csr() const {
+    QD_NOT_IMPLEMENTED;
+  }
+
   inline const int num_rows() const {
     return rows_;
   }
@@ -120,10 +126,25 @@ class EigenSparseMatrix : public SparseMatrix {
   EigenSparseMatrix(EigenSparseMatrix &&sm)
       : SparseMatrix(sm.num_rows(), sm.num_cols(), sm.dtype_), matrix_(sm.matrix_) {
   }
-  explicit EigenSparseMatrix(const EigenMatrix &em) : SparseMatrix(em.rows(), em.cols()), matrix_(em) {
+  explicit EigenSparseMatrix(const EigenMatrix &em)
+      : SparseMatrix(em.rows(), em.cols(), quadrants::lang::get_data_type<typename EigenMatrix::Scalar>()),
+        matrix_(em) {
   }
 
   ~EigenSparseMatrix() override = default;
+
+  HostCSR to_csr() const override {
+    Eigen::SparseMatrix<typename EigenMatrix::Scalar, Eigen::RowMajor> csr = matrix_;
+    csr.makeCompressed();
+    std::vector<int> offsets(csr.outerIndexPtr(), csr.outerIndexPtr() + rows_ + 1);
+    std::vector<int> indices;
+    std::vector<double> values;
+    if (csr.nonZeros()) {
+      indices.assign(csr.innerIndexPtr(), csr.innerIndexPtr() + csr.nonZeros());
+      values.assign(csr.valuePtr(), csr.valuePtr() + csr.nonZeros());
+    }
+    return {std::move(offsets), std::move(indices), std::move(values)};
+  }
 
   void build_triplets(void *triplets_adr) override;
   const std::string to_string() const override;
