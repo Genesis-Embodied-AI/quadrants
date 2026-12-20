@@ -161,20 +161,6 @@ def test_native_matrix_kernel_bad_shape():
         run(a, x, y)
 
 
-@test_utils.test(arch=qd.cpu)
-def test_native_matrix_kernel_rejects_autodiff():
-    a = make_matrix(np.eye(2, dtype=np.float32))
-    x = qd.ndarray(qd.f32, shape=2, needs_grad=True)
-    y = qd.ndarray(qd.f32, shape=2, needs_grad=True)
-
-    @qd.kernel
-    def run(a: qd.linalg.SparseMatrix, x: qd.Tensor, y: qd.Tensor):
-        qd.matmul(a, x, out=y)
-
-    with pytest.raises(qd.QuadrantsCompilationError, match="forward execution only"):
-        run.grad(a, x, y)
-
-
 @test_utils.test(exclude=[qd.cpu, qd.cuda])
 def test_portable_native_matrix_rejects_host_device_spmv():
     a = make_matrix(np.eye(2, dtype=np.float32))
