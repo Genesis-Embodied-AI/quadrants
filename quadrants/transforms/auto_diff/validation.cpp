@@ -5,6 +5,14 @@ namespace quadrants::lang {
 
 namespace {
 
+GlobalPtrStmt *extract_global_ptr(Stmt *s) {
+  Stmt *origin = s;
+  while (auto *mp = origin->cast<MatrixPtrStmt>()) {
+    origin = mp->origin;
+  }
+  return origin->cast<GlobalPtrStmt>();
+}
+
 // Detect cross-iteration read-after-write through a `needs_grad` global field at the body of an offload-level
 // range-for. `MakeAdjoint` treats each iteration of an offload-level loop as independent and only chases loop-carried
 // dependencies through `AdStackAllocaJudger`, which inspects local `AllocaStmt`s - cross-iteration dependencies through
@@ -98,16 +106,6 @@ class OffloadLevelGlobalCrossIterRAWChecker : public BasicStmtVisitor {
     inside_nested_ = prev;
   }
 
-  static GlobalPtrStmt *extract_global_ptr(Stmt *s) {
-    if (auto *gp = s->cast<GlobalPtrStmt>())
-      return gp;
-    if (auto *mp = s->cast<MatrixPtrStmt>()) {
-      if (auto *gp = mp->origin->cast<GlobalPtrStmt>())
-        return gp;
-    }
-    return nullptr;
-  }
-
   // Decide whether two `GlobalPtrStmt`s on the same SNode index iter-independent slices of that SNode (no
   // cross-iter dependency). The rules are per-axis:
   //   - axis where neither index references `LoopIndexStmt`: constants or outer-scope captures, may differ
@@ -170,12 +168,10 @@ class GloablDataAccessRuleChecker : public BasicStmtVisitor {
   using BasicStmtVisitor::visit;
 
   void visit(GlobalLoadStmt *stmt) override {
-    GlobalPtrStmt *src = nullptr;
-    if (stmt->src->is<GlobalPtrStmt>()) {
-      src = stmt->src->as<GlobalPtrStmt>();
-    } else {
-      QD_ASSERT(stmt->src->is<MatrixPtrStmt>());
-      src = stmt->src->as<MatrixPtrStmt>()->origin->as<GlobalPtrStmt>();
+    // Non-SNode targets (such as ndarray ExternalPtrStmt) have no adjoint checkbits; validate fields only.
+    GlobalPtrStmt *src = extract_global_ptr(stmt->src);
+    if (src == nullptr) {
+      return;
     }
     auto snode = src->snode;
     if (!snode->has_adjoint_checkbit()) {
@@ -212,23 +208,17 @@ class GloablDataAccessRuleChecker : public BasicStmtVisitor {
   }
 
   void visit(GlobalStoreStmt *stmt) override {
-    GlobalPtrStmt *dest = nullptr;
-    if (stmt->dest->is<GlobalPtrStmt>()) {
-      dest = stmt->dest->as<GlobalPtrStmt>();
-    } else {
-      QD_ASSERT(stmt->dest->is<MatrixPtrStmt>());
-      dest = stmt->dest->as<MatrixPtrStmt>()->origin->as<GlobalPtrStmt>();
+    GlobalPtrStmt *dest = extract_global_ptr(stmt->dest);
+    if (dest == nullptr) {
+      return;
     }
     visit_gloabl_store_stmt_and_atomic_add(stmt, dest);
   }
 
   void visit(AtomicOpStmt *stmt) override {
-    GlobalPtrStmt *dest = nullptr;
-    if (stmt->dest->is<GlobalPtrStmt>()) {
-      dest = stmt->dest->as<GlobalPtrStmt>();
-    } else {
-      QD_ASSERT(stmt->dest->is<MatrixPtrStmt>());
-      dest = stmt->dest->as<MatrixPtrStmt>()->origin->as<GlobalPtrStmt>();
+    GlobalPtrStmt *dest = extract_global_ptr(stmt->dest);
+    if (dest == nullptr) {
+      return;
     }
     visit_gloabl_store_stmt_and_atomic_add(stmt, dest);
   }

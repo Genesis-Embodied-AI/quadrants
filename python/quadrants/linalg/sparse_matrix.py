@@ -50,6 +50,45 @@ class SparseMatrix:
             self.m = sm.num_cols()
             self.matrix = sm
 
+    @staticmethod
+    def from_csr(row_ptr, col_idx, values, *, shape) -> "SparseMatrix":
+        """Create a device-backed ``SparseMatrix`` borrowing three rank-1 CSR Quadrants ndarrays.
+
+        ``shape`` is ``(rows, columns)``. Multiply into caller-owned storage with ``qd.matmul(A, x, out=y)`` from
+        Python or at the top level of a kernel.
+        """
+        return SparseMatrix(sm=_DeviceSparseMatrix.from_csr(row_ptr, col_idx, values, shape=shape))
+
+    def _require_native(self, other=None):
+        if isinstance(self.matrix, _DeviceSparseMatrix) or (
+            isinstance(other, SparseMatrix) and isinstance(other.matrix, _DeviceSparseMatrix)
+        ):
+            raise QuadrantsRuntimeError(
+                "This operation requires a native CPU/CUDA SparseMatrix, not a device-backed CSR SparseMatrix."
+            )
+
+    def _validate_and_get_device_csr(self):
+        if not isinstance(self.matrix, _DeviceSparseMatrix):
+            raise QuadrantsRuntimeError(
+                "Direct CSR buffer access requires a device-backed SparseMatrix (such as SparseMatrix.from_csr(...))."
+            )
+        return self.matrix.kernel_data
+
+    @property
+    def row_ptr(self):
+        """Rank-1 i32 CSR row offset ndarray for device-backed sparse matrices."""
+        return self._validate_and_get_device_csr().row_offsets
+
+    @property
+    def col_idx(self):
+        """Rank-1 i32 CSR column index ndarray for device-backed sparse matrices."""
+        return self._validate_and_get_device_csr().column_indices
+
+    @property
+    def values(self):
+        """Rank-1 f32 or f64 CSR value ndarray for device-backed sparse matrices."""
+        return self._validate_and_get_device_csr().values
+
     @property
     def _kernel_data(self):
         if self._kernel_cache is None:
@@ -62,6 +101,7 @@ class SparseMatrix:
         Returns:
             The result sparse matrix of the addition.
         """
+        self._require_native(other)
         assert (
             self.n == other.n and self.m == other.m
         ), f"Dimension mismatch between sparse matrices ({self.n}, {self.m}) and ({other.n}, {other.m})"
@@ -75,6 +115,7 @@ class SparseMatrix:
         Returns:
             The result sparse matrix of the addition.
         """
+        self._require_native(other)
         assert (
             self.n == other.n and self.m == other.m
         ), f"Dimension mismatch between sparse matrices ({self.n}, {self.m}) and ({other.n}, {other.m})"
@@ -87,6 +128,7 @@ class SparseMatrix:
         Returns:
              The result sparse matrix of the subtraction.
         """
+        self._require_native(other)
         assert (
             self.n == other.n and self.m == other.m
         ), f"Dimension mismatch between sparse matrices ({self.n}, {self.m}) and ({other.n}, {other.m})"
@@ -100,6 +142,7 @@ class SparseMatrix:
         Returns:
              The result sparse matrix of the subtraction.
         """
+        self._require_native(other)
         assert (
             self.n == other.n and self.m == other.m
         ), f"Dimension mismatch between sparse matrices ({self.n}, {self.m}) and ({other.n}, {other.m})"
@@ -114,6 +157,7 @@ class SparseMatrix:
         Returns:
             The result of multiplication.
         """
+        self._require_native(other)
         if isinstance(other, float):
             sm = other * self.matrix
             return SparseMatrix(sm=sm)
@@ -134,6 +178,7 @@ class SparseMatrix:
         Returns:
             The result of multiplication.
         """
+        self._require_native()
         if isinstance(other, float):
             sm = self.matrix * other
             return SparseMatrix(sm=sm)
@@ -146,6 +191,7 @@ class SparseMatrix:
         Returns:
             The transposed sparse mastrix.
         """
+        self._require_native()
         sm = self.matrix.transpose()
         return SparseMatrix(sm=sm)
 
@@ -157,6 +203,11 @@ class SparseMatrix:
         Returns:
             The result of matrix multiplication.
         """
+        if isinstance(other, (Ndarray, Field, np.ndarray)) and isinstance(self.matrix, _DeviceSparseMatrix):
+            raise QuadrantsRuntimeError(
+                "Use qd.matmul(A, x, out=y) (on host or inside a kernel) for device-backed SparseMatrix."
+            )
+        self._require_native(other)
         if isinstance(other, SparseMatrix):
             assert (
                 self.m == other.n
@@ -174,8 +225,6 @@ class SparseMatrix:
             ), f"Dimension mismatch between sparse matrix ({self.n}, {self.m}) and vector ({other.shape})"
             return self.matrix.mat_vec_mul(other)
         if isinstance(other, Ndarray):
-            if get_runtime().prog.config().arch not in (_qd_core.Arch.x64, _qd_core.Arch.arm64, _qd_core.Arch.cuda):
-                raise QuadrantsRuntimeError("Use qd.matmul inside a kernel on this backend")
             if self.m != other.shape[0]:
                 raise QuadrantsRuntimeError(
                     f"Dimension mismatch between sparse matrix ({self.n}, {self.m}) and vector ({other.shape})"
@@ -252,6 +301,7 @@ class SparseMatrix:
         Args:
             filename (str): the file name to write the sparse matrix to.
         """
+        self._require_native()
         self.matrix.mmwrite(filename)
 
 

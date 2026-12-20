@@ -69,7 +69,7 @@ compute.grad()
 Notes:
 
 - `place(x, x.grad)` allocates the adjoint alongside the primal. Without it, `kernel.grad()` raises at first use. Ndarrays take `needs_grad=True` instead.
-- Adjoints must be cleared before each reverse pass; leftover values accumulate. `qd.ad.Tape` (below) does this automatically.
+- Adjoints must be cleared before each reverse pass; leftover values accumulate. `qd.ad.Tape` (below) clears field adjoints automatically when the loss is a field. Clear ndarray adjoints explicitly with `array.grad.fill(0)` before each independent iteration.
 - `kernel.grad(...)` takes the same arguments as the forward kernel.
 - Reverse-mode AD through a *dynamic* loop (one whose trip count is not known at compile time) needs an opt-in compiler pipeline called the *adstack*, gated behind `ad_stack_experimental_enabled=True` in `qd.init()`. This path will be enabled by default in a future release, once thoroughly tested in production; see [Autodiff with dynamic loops](#autodiff-with-dynamic-loops) and [Under the hood (advanced)](#under-the-hood-advanced) for the current status.
 
@@ -83,7 +83,7 @@ Notes:
 
 Training loops typically chain several kernels - physics step, feature extraction, loss. Differentiating such a pipeline by hand means calling each `.grad()` in the correct reverse order, seeding the loss, and clearing adjoints on every iteration.
 
-`qd.ad.Tape` automates this. Kernel calls inside a `with qd.ad.Tape(loss=...)` block are recorded; on exit the tape replays them in reverse, seeds `loss.grad[()] = 1.0`, and writes the input gradients back into the `.grad` fields. Adjoints are cleared on entry, which is the desired behavior for almost every training iteration.
+`qd.ad.Tape` automates this. Kernel calls inside a `with qd.ad.Tape(loss=...)` block are recorded; on exit the tape replays them in reverse, seeds `loss.grad[()] = 1.0`, and writes the input gradients back into the `.grad` fields. With a field loss, field adjoints are cleared on entry by default. With an ndarray loss, clear all participating input and intermediate adjoints explicitly. Ndarray adjoints require explicit clearing in either case, using `array.grad.fill(0)` before entering the tape.
 
 ```python
 with qd.ad.Tape(loss=y):
@@ -216,7 +216,7 @@ update_b()
 
 The pattern often hides inside in-place time-stepping updates like `x[i] = x[i] + dt * v[i]` when the same loop body reads `x[i]` earlier. The same fix applies (split into two kernels), or equivalently, double-buffer: have the update write into an `x_new` field and swap the references after the kernel returns.
 
-**Runtime check.** To catch violations at runtime instead of letting the gradients come out silently wrong, drive the reverse pass through [`qd.ad.Tape`](#recording-a-backward-pass-with-qdadtape) and pass `validation=True`, with `qd.init(debug=True)` set. A violation raises `QuadrantsAssertionError` with the offending field name. Kernels wrapped in `qd.ad.grad_replaced` are exempt - their gradient is the user's responsibility.
+**Runtime check.** To catch violations at runtime instead of letting the gradients come out silently wrong, drive the reverse pass through [`qd.ad.Tape`](#recording-a-backward-pass-with-qdadtape) and pass `validation=True`, with `qd.init(debug=True)` set. The checker tracks fields and raises `QuadrantsAssertionError` with the offending field name. Ndarray accesses can participate in the same tape, but have no runtime mutation checks. Kernels wrapped in `qd.ad.grad_replaced` are exempt - their gradient is the user's responsibility.
 
 ```python
 with qd.ad.Tape(loss=loss, validation=True):
