@@ -106,22 +106,44 @@ def _validate(values, x, out):
         raise QuadrantsSyntaxError("qd.matmul supports forward execution only")
 
 
+def get_max_elements_for_dtype(dtype):
+    return (2**31 - 1) // (8 if dtype == f64 else 4)
+
+
 @func(requires_top_level=True)
 def sparse_matmul(matrix: _KernelSparseMatrix, x: Tensor, out: Tensor):
     _validate(matrix.values, x, out)
+    dtype = _dtype(matrix.values)
+    max_elements = get_max_elements_for_dtype(dtype)
+    max_i32_elements = get_max_elements_for_dtype(i32)
     width = 1
-    valid = x.shape[0] == matrix.columns and out.shape[0] == matrix.rows
     if static(len(x.shape) == 2):
         width = x.shape[1]
+    valid = (
+        matrix.rows > 0
+        and matrix.columns > 0
+        and width > 0
+        and width <= max_elements
+        and matrix.rows <= max_elements // max(width, 1)
+        and matrix.columns <= max_elements // max(width, 1)
+        and matrix.row_offsets.shape[0] - 1 == matrix.rows  # pyright: ignore[reportAttributeAccessIssue]
+        and matrix.row_offsets.shape[0] <= max_i32_elements  # pyright: ignore[reportAttributeAccessIssue]
+        and matrix.column_indices.shape[0] > 0  # pyright: ignore[reportAttributeAccessIssue]
+        and matrix.column_indices.shape[0] <= max_i32_elements  # pyright: ignore[reportAttributeAccessIssue]
+        and matrix.column_indices.shape[0] == matrix.values.shape[0]  # pyright: ignore[reportAttributeAccessIssue]
+        and x.shape[0] == matrix.columns
+        and out.shape[0] == matrix.rows
+    )
+    if static(len(x.shape) == 2):
         valid = valid and out.shape[1] == width
     # A release build must not access an incompatible array even when runtime assertions are disabled.
     extent = 0
-    if valid and width > 0 and matrix.rows <= 2147483647 // max(width, 1):
+    if valid:
         extent = matrix.rows * width
     for element in range(extent):
         row = element // width
         column = element % width
-        total = cast(0.0, _dtype(matrix.values))
+        total = cast(0.0, dtype)
         for entry in range(matrix.row_offsets[row], matrix.row_offsets[row + 1]):
             if static(len(x.shape) == 1):
                 total += matrix.values[entry] * x[matrix.column_indices[entry]]

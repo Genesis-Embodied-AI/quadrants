@@ -56,6 +56,7 @@ class SparseSolver:
             sparse_matrix (SparseMatrix): The sparse matrix to be computed.
         """
         if isinstance(sparse_matrix, SparseMatrix):
+            sparse_matrix._require_native()
             self.matrix = sparse_matrix
             quadrants_arch = quadrants.lang.impl.get_runtime().prog.config().arch
             if quadrants_arch == _qd_core.Arch.x64 or quadrants_arch == _qd_core.Arch.arm64:
@@ -73,6 +74,7 @@ class SparseSolver:
             sparse_matrix (SparseMatrix): The sparse matrix to be analyzed.
         """
         if isinstance(sparse_matrix, SparseMatrix):
+            sparse_matrix._require_native()
             self.matrix = sparse_matrix
             if self.matrix.dtype != self.dtype:
                 raise QuadrantsRuntimeError(
@@ -89,6 +91,7 @@ class SparseSolver:
             sparse_matrix (SparseMatrix): The sparse matrix to be factorized.
         """
         if isinstance(sparse_matrix, SparseMatrix):
+            sparse_matrix._require_native()
             self.matrix = sparse_matrix
             self.solver.factorize(sparse_matrix.matrix)
         else:

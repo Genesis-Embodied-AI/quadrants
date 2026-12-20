@@ -23,6 +23,8 @@ class SparseCG:
     """
 
     def __init__(self, A, b, x0=None, max_iter=50, atol=1e-6):
+        if hasattr(A, "_require_native"):
+            A._require_native()
         self.dtype = A.dtype
         self.qd_arch = get_runtime().prog.config().arch
         self.matrix = A

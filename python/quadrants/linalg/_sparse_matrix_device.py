@@ -1,4 +1,6 @@
-"""Matrix-owned device storage for backends without a native sparse library."""
+"""Matrix-owned and borrowed CSR device storage for sparse matrices."""
+
+import numbers
 
 from quadrants.lang._ndarray import ScalarNdarray
 from quadrants.lang.exception import QuadrantsRuntimeError
@@ -6,9 +8,24 @@ from quadrants.lang.impl import current_cfg, static
 from quadrants.lang.kernel_impl import func, kernel
 from quadrants.lang.misc import loop_config
 from quadrants.lang.ops import atomic_add, cast
-from quadrants.linalg._sparse_matrix_kernel import _KernelSparseMatrix
+from quadrants.linalg._sparse_matrix_kernel import (
+    _KernelSparseMatrix,
+    get_max_elements_for_dtype,
+)
 from quadrants.types import f32, f64, i32
 from quadrants.types.ndarray_type import NDArray
+
+
+def _check_csr_array(array, dtypes, name):
+    if not isinstance(array, ScalarNdarray) or array.dtype not in dtypes:
+        expected = " or ".join(str(dt) for dt in dtypes)
+        raise TypeError(f"SparseMatrix.from_csr: {name} must be a scalar {expected} Quadrants ndarray of rank 1")
+    shape = array.shape
+    if shape is None or len(shape) != 1:
+        expected = " or ".join(str(dt) for dt in dtypes)
+        raise TypeError(f"SparseMatrix.from_csr: {name} must be a scalar {expected} Quadrants ndarray of rank 1")
+    if shape[0] <= 0 or shape[0] > get_max_elements_for_dtype(array.dtype):
+        raise ValueError(f"SparseMatrix.from_csr: {name} must have positive length and fit within 2**31 - 1 bytes")
 
 
 @func
@@ -69,13 +86,50 @@ def _assemble(
 
 
 class _DeviceSparseMatrix:
-    """Owns CSR buffers on the active device; there is no host copy of matrix contents."""
+    """Stores CSR buffers as Quadrants ndarrays on the active device; there is no host copy of matrix contents."""
 
     def __init__(self, rows, columns, dtype):
         if dtype not in (f32, f64):
             raise ValueError("SparseMatrix supports f32 and f64 values")
         self.rows, self.columns, self.dtype = rows, columns, dtype
+        self._borrowed = False
         self.kernel_data = self._allocate(1)
+
+    @classmethod
+    def from_csr(cls, row_ptr, col_idx, values, *, shape):
+        if not isinstance(shape, tuple) or len(shape) != 2:
+            raise ValueError("SparseMatrix.from_csr: shape must be a tuple of two positive integers")
+        _check_csr_array(values, (f32, f64), "values")
+        max_elements = get_max_elements_for_dtype(values.dtype)
+        row_limit = min(max_elements, get_max_elements_for_dtype(i32) - 1)
+        for name, dimension, limit in (("rows", shape[0], row_limit), ("columns", shape[1], max_elements)):
+            if isinstance(dimension, bool) or not isinstance(dimension, numbers.Integral):
+                raise TypeError(f"SparseMatrix.from_csr: {name} must be an integer")
+            if not 0 < int(dimension) <= limit:
+                raise ValueError(
+                    f"SparseMatrix.from_csr: {name} must be positive and fit within signed i32 byte addressing"
+                )
+        rows, columns = int(shape[0]), int(shape[1])
+        _check_csr_array(row_ptr, (i32,), "row_ptr")
+        _check_csr_array(col_idx, (i32,), "col_idx")
+        if row_ptr.shape[0] != rows + 1:
+            raise ValueError("SparseMatrix.from_csr: row_ptr must contain rows + 1 entries")
+        if col_idx.shape != values.shape:
+            raise ValueError("SparseMatrix.from_csr: col_idx and values must have equal capacity")
+
+        instance = cls.__new__(cls)
+        instance.rows = rows
+        instance.columns = columns
+        instance.dtype = values.dtype
+        instance._borrowed = True
+        instance.kernel_data = _KernelSparseMatrix(
+            row_ptr,  # pyright: ignore[reportArgumentType]
+            col_idx,  # pyright: ignore[reportArgumentType]
+            values,
+            rows,
+            columns,
+        )
+        return instance
 
     def _allocate(self, capacity):
         return _KernelSparseMatrix(
@@ -96,6 +150,10 @@ class _DeviceSparseMatrix:
         return self.dtype
 
     def build_from_ndarray(self, triplets):
+        if self._borrowed:
+            raise QuadrantsRuntimeError(
+                "SparseMatrix.build_from_ndarray is not supported on borrowed CSR matrices; update the CSR buffers directly."
+            )
         if triplets.dtype != self.dtype:
             raise TypeError("SparseMatrix.build_from_ndarray: triplets must match the matrix dtype")
         if triplets.element_shape == (3,) and len(triplets.shape) == 1:
@@ -112,10 +170,11 @@ class _DeviceSparseMatrix:
         self.kernel_data = data
 
     def set_element(self, row, column, value):
-        raise QuadrantsRuntimeError("Use build_from_ndarray to assemble a device SparseMatrix on this backend")
+        raise QuadrantsRuntimeError("Use build_from_ndarray or mutate values directly on a device SparseMatrix")
 
     def get_element(self, row, column):
-        raise QuadrantsRuntimeError("Read a device SparseMatrix through a kernel on this backend")
+        raise QuadrantsRuntimeError("Read a device SparseMatrix through a kernel or its CSR buffers")
 
     def to_string(self):
-        return f"SparseMatrix({self.rows}, {self.columns}, dtype={self.dtype}, device-owned)"
+        storage = "borrowed-csr" if self._borrowed else "device-owned"
+        return f"SparseMatrix({self.rows}, {self.columns}, dtype={self.dtype}, {storage})"

@@ -1,6 +1,6 @@
-# Sparse matrix multiplication inside kernels
+# Sparse matrix multiplication
 
-`qd.linalg.SparseMatrix` can multiply a dense tensor at the top level of a Quadrants kernel:
+`qd.linalg.SparseMatrix` can multiply a dense tensor from Python or at the top level of a Quadrants kernel:
 
 ```python
 @qd.kernel
@@ -10,21 +10,37 @@ def apply(A: qd.linalg.SparseMatrix, x: qd.Tensor, y: qd.Tensor):
         y[i, j] += 1.0
 ```
 
-`qd.matmul(A, x, out=y)` writes directly into `y` on the selected device. It does not allocate an output or return a temporary. Call it at kernel top level, not inside a parallel loop. Existing Python-side `A @ x` retains its native CPU/CUDA behavior. The kernel implementation is written in Quadrants; it does not call cuSPARSE (NVIDIA's CUDA sparse linear algebra library) or execute the multiplication on the host.
+`qd.matmul(A, x, out=y)` writes directly into `y` on the selected device. From Python, it returns `y` after launching the multiplication (`out=` is keyword-only on the host). Inside a kernel, call it at kernel top level, not inside a parallel loop. Existing Python-side `A @ x` retains its native CPU/CUDA behavior for native matrices. The kernel implementation is written in Quadrants; it does not call cuSPARSE (NVIDIA's CUDA sparse linear algebra library) or execute the multiplication on the host.
 
-Input and output may be scalar ndarrays or scalar fields, passed through [`qd.Tensor`](tensor.md). Both must have the matrix's value type (`f32`, or `f64` where native construction and the device support it). CUDA's existing native matrix currently supports `f32`. Vector shapes are `(A.shape[1],)` and `(A.shape[0],)`. Dense matrix shapes are `(A.shape[1], K)` and `(A.shape[0], K)`. Input and output storage must not overlap. Automatic differentiation is not supported. In debug mode, incompatible dimensions raise an assertion; in release mode, the output is left untouched.
+Input and output may be scalar ndarrays or scalar fields, passed through [`qd.Tensor`](tensor.md). Both must have the matrix's value type (`f32`, or `f64` where the construction path and device support it; CUDA's existing native matrix currently supports `f32`, while matrices constructed from caller-provided buffers support `f32` and `f64` on any `f64`-capable device). Vector shapes are `(A.shape[1],)` and `(A.shape[0],)`. Dense matrix shapes are `(A.shape[1], K)` and `(A.shape[0], K)`. Input and output storage must not overlap. Automatic differentiation is not supported. Host calls raise on incompatible shapes, dtypes, or aliased storage; inside a kernel, incompatible dimensions raise an assertion in debug mode and leave the output untouched in release mode.
 
 ## Storage and ownership
 
-The matrix owns its storage in Compressed Sparse Row (CSR) format (row offsets, column indices, and nonzero values), so users do not need to provide or maintain separate CSR arrays.
+Kernel multiplication reads Compressed Sparse Row (CSR) arrays (row offsets, column indices, and nonzero values). You can either let `SparseMatrix` manage its own storage or borrow your own CSR ndarrays directly via `SparseMatrix.from_csr`:
 
-- On CUDA, kernels use ndarray views of the existing cuSPARSE-owned device buffers. Creating these views copies no matrix data, either to the host or to another device allocation. The matrix continues to own the underlying device buffers. Empty native matrices have no CSR buffers, so zero-filled device storage represents that special case.
-- On Metal, Vulkan, and other backends without native sparse support, the matrix owns its CSR buffers directly on the selected device. Assembly and multiplication operate on those buffers. There is no host-resident copy of the matrix contents.
-- On CPU, the existing Eigen (C++ linear algebra library) sparse matrix remains authoritative. Its row-major or column-major storage is converted into a cached CPU CSR execution copy. CPU memory is the active device's memory in this case.
+- With `SparseMatrix.from_csr(row_ptr, col_idx, values, shape=(M, N))` (for `M` rows and `N` columns), the matrix borrows three rank-1 Quadrants ndarrays directly on the active device across all backends (CPU, CUDA, Metal, Vulkan, and AMDGPU) with no copy.
+- On CUDA, native matrices created via `SparseMatrixBuilder` (Quadrants's `(row, column, value)` triplet-based sparse matrix builder on CPU and CUDA) use ndarray views of the existing cuSPARSE-owned device buffers. Creating these views copies no matrix data, either to the host or to another device allocation. The matrix continues to own the underlying device buffers. Empty native matrices have no CSR buffers, so zero-filled device storage represents that special case.
+- On Metal, Vulkan, and other backends without native sparse support, `SparseMatrix(n, m)` owns its CSR buffers directly on the selected device. Assembly and multiplication operate on those buffers. There is no host-resident copy of the matrix contents.
+- On CPU, the existing Eigen (C++ linear algebra library) sparse matrix remains authoritative for native matrices. Its row-major or column-major storage is converted into a cached CPU CSR execution copy. CPU memory is the active device's memory in this case.
 
 Changing the dense input requires no sparse-data preparation. Edits made through `SparseMatrix` methods invalidate the CPU copy or CUDA views, so a new kernel invocation sees the new matrix state; mutating the underlying backend matrix directly bypasses this tracking. Do not mutate a matrix concurrently with a kernel using it. `SparseMatrix` is mutable and unhashable, so it cannot be used as a dictionary key or set member.
 
-This does not change the construction algorithms used by `qd.linalg.SparseMatrixBuilder` (Quadrants's `(row, column, value)` triplet-based sparse matrix builder on CPU and CUDA). In particular, this feature does not promise that the existing CUDA builder performs all of its setup on the device.
+This does not change the construction algorithms used by `qd.linalg.SparseMatrixBuilder`. In particular, this feature does not promise that the existing CUDA builder performs all of its setup on the device.
+
+## Borrowing CSR buffers with `SparseMatrix.from_csr`
+
+If your sparse data already lives in CSR ndarrays, construct a device-backed `SparseMatrix` without copying or converting through triplets:
+
+```python
+A = qd.linalg.SparseMatrix.from_csr(row_ptr, col_idx, values, shape=(M, N))
+qd.matmul(A, X, out=Y)
+```
+
+`row_ptr` and `col_idx` must be rank-1 `i32` ndarrays, and `values` must be a rank-1 `f32` or `f64` ndarray with the same capacity as `col_idx`. `row_ptr` must have length `M + 1`, start at zero, be nondecreasing, and end within `values.shape[0]`; only the first `row_ptr[M]` entries are read, so larger preallocated capacities are supported. Active column indices must lie in `[0, N)`. Empty rows and unsorted columns are supported, and duplicate entries accumulate in stored order. Dimensions and buffer sizes must be positive and fit within `2**31 - 1` bytes.
+
+On device-backed matrices (created with `from_csr` or on backends without a native sparse library), read-only Python properties `A.row_ptr`, `A.col_idx`, and `A.values` expose the underlying CSR ndarrays directly. Updating the borrowed `values` ndarray (or `row_ptr` and `col_idx` within the allocated capacity) from a kernel takes effect immediately on the next `qd.matmul` call without rebuilding or synchronizing with the host.
+
+Native CPU/CUDA sparse arithmetic (`+`, `-`, `*`, `transpose`), `mmwrite` (Matrix Market file export), `A @ x`, `SparseSolver` (direct sparse linear solver), and `SparseCG` (conjugate-gradient sparse linear solver) are not supported on device-backed CSR matrices and raise `QuadrantsRuntimeError`.
 
 ## Device assembly without a native sparse library
 
@@ -47,4 +63,4 @@ Each triplet contains a row index, column index, and value. Scalar `(N, 3)` ndar
 
 The triplet value type must match the matrix. Indices must be integral and within bounds. In debug mode, invalid indices raise an assertion; in release mode, they are skipped. Rebuilding replaces the matrix's device storage. Changes to the source triplets after construction do not change the matrix; call `build_from_ndarray` again.
 
-Host element assignment/readback, native sparse arithmetic, sparse linear solvers, and `SparseMatrixBuilder` assembly are not added to these backends. Use device triplet assembly and kernel multiplication. This operation does not promise automatic fusion with adjacent loops.
+Host element assignment/readback, native sparse arithmetic, sparse linear solvers, and `SparseMatrixBuilder` assembly are not added to these backends. Use device triplet assembly, `SparseMatrix.from_csr`, and `qd.matmul`. This operation does not promise automatic fusion with adjacent loops.
