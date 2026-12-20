@@ -21,9 +21,9 @@ from quadrants.types.ndarray_type import NDArray
 class _KernelSparseMatrix:
     row_offsets: NDArray[i32, 1]
     column_indices: NDArray[i32, 1]
-    values: NDArray()
-    rows: i32
-    columns: i32
+    values: NDArray()  # pyright: ignore[reportInvalidTypeForm]
+    rows: i32  # pyright: ignore[reportInvalidTypeForm]
+    columns: i32  # pyright: ignore[reportInvalidTypeForm]
 
 
 class _NativeSparseArray(ScalarNdarray):
@@ -54,7 +54,13 @@ def make_kernel_matrix(native):
                 _NativeSparseArray(native, component, element_type)
                 for component, element_type in enumerate((i32, i32, dtype))
             ]
-        return _KernelSparseMatrix(*buffers, native.num_rows(), native.num_cols())
+        return _KernelSparseMatrix(
+            buffers[0],  # pyright: ignore[reportArgumentType]
+            buffers[1],  # pyright: ignore[reportArgumentType]
+            buffers[2],
+            native.num_rows(),
+            native.num_cols(),
+        )
     # Eigen storage is on the active CPU. Normalize row/column-major storage to a CPU CSR execution copy.
     get_runtime().sync()
     offsets, indices, values = native.to_csr()
@@ -71,7 +77,13 @@ def make_kernel_matrix(native):
         buffer = ScalarNdarray(element_type, array.shape)
         buffer.from_numpy(array)
         buffers.append(buffer)
-    return _KernelSparseMatrix(*buffers, native.num_rows(), native.num_cols())
+    return _KernelSparseMatrix(
+        buffers[0],  # pyright: ignore[reportArgumentType]
+        buffers[1],  # pyright: ignore[reportArgumentType]
+        buffers[2],
+        native.num_rows(),
+        native.num_cols(),
+    )
 
 
 def _dtype(array):
@@ -89,26 +101,49 @@ def _validate(values, x, out):
     if len(x.shape) not in (1, 2) or len(out.shape) != len(x.shape):
         raise QuadrantsTypeError("qd.matmul: input and output must both have rank 1 or both have rank 2")
     context = get_runtime()._current_kernel_compile_context
+    assert context is not None and context.current_kernel is not None
     if context.current_kernel.autodiff_mode != _qd_core.AutodiffMode.NONE:
         raise QuadrantsSyntaxError("qd.matmul supports forward execution only")
+
+
+def get_max_elements_for_dtype(dtype):
+    return (2**31 - 1) // (8 if dtype == f64 else 4)
 
 
 @func(requires_top_level=True)
 def sparse_matmul(matrix: _KernelSparseMatrix, x: Tensor, out: Tensor):
     _validate(matrix.values, x, out)
+    dtype = _dtype(matrix.values)
+    max_elements = get_max_elements_for_dtype(dtype)
+    max_i32_elements = get_max_elements_for_dtype(i32)
     width = 1
-    valid = x.shape[0] == matrix.columns and out.shape[0] == matrix.rows
     if static(len(x.shape) == 2):
         width = x.shape[1]
+    valid = (
+        matrix.rows > 0
+        and matrix.columns > 0
+        and width > 0
+        and width <= max_elements
+        and matrix.rows <= max_elements // max(width, 1)
+        and matrix.columns <= max_elements // max(width, 1)
+        and matrix.row_offsets.shape[0] - 1 == matrix.rows  # pyright: ignore[reportAttributeAccessIssue]
+        and matrix.row_offsets.shape[0] <= max_i32_elements  # pyright: ignore[reportAttributeAccessIssue]
+        and matrix.column_indices.shape[0] > 0  # pyright: ignore[reportAttributeAccessIssue]
+        and matrix.column_indices.shape[0] <= max_i32_elements  # pyright: ignore[reportAttributeAccessIssue]
+        and matrix.column_indices.shape[0] == matrix.values.shape[0]  # pyright: ignore[reportAttributeAccessIssue]
+        and x.shape[0] == matrix.columns
+        and out.shape[0] == matrix.rows
+    )
+    if static(len(x.shape) == 2):
         valid = valid and out.shape[1] == width
     # A release build must not access an incompatible array even when runtime assertions are disabled.
     extent = 0
-    if valid and width > 0 and matrix.rows <= 2147483647 // max(width, 1):
+    if valid:
         extent = matrix.rows * width
     for element in range(extent):
         row = element // width
         column = element % width
-        total = cast(0.0, _dtype(matrix.values))
+        total = cast(0.0, dtype)
         for entry in range(matrix.row_offsets[row], matrix.row_offsets[row + 1]):
             if static(len(x.shape) == 1):
                 total += matrix.values[entry] * x[matrix.column_indices[entry]]

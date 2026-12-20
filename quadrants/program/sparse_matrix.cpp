@@ -779,4 +779,23 @@ void CuSparseMatrix::mmwrite(const std::string &filename) {
 #endif
 }
 
+Ndarray *CuSparseMatrix::create_kernel_array(Program *program, int component) const {
+  QD_ASSERT(program != nullptr && program->compile_config().arch == Arch::cuda);
+  void *ptr = nullptr;
+  int count = nnz_;
+  DataType dtype = PrimitiveType::i32;
+  if (component == 0) {
+    ptr = csr_row_ptr_;
+    count = num_rows() + 1;
+  } else if (component == 1) {
+    ptr = csr_col_ind_;
+  } else {
+    QD_ASSERT(component == 2);
+    ptr = csr_val_;
+    dtype = get_data_type();
+  }
+  QD_ASSERT(ptr != nullptr && count > 0);
+  return program->create_ndarray_view(ptr, dtype, {count});
+}
+
 }  // namespace quadrants::lang
