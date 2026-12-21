@@ -7,6 +7,7 @@ from quadrants.lang import (
     impl,
     kernel_arguments,
 )
+from quadrants.lang._kernel_launch_plan import ContainerLaunchPlan
 from quadrants.lang._name_utils import (
     create_argument_path_from_parts,
 )
@@ -79,7 +80,7 @@ class FunctionDefTransformer:
                 continue
             schema, _ = schema_entry
             argument_launch_plan = pass_ctx.argument_launch_plans[arg_idx]
-            assert argument_launch_plan is not None and argument_launch_plan.is_container is True
+            assert isinstance(argument_launch_plan, ContainerLaunchPlan)
             for member_name in path:
                 argument_launch_plan = argument_launch_plan.get_container_member(member_name)
             declare_dataclass_arguments(ctx, argument_path, schema, None, argument_launch_plan, dataclass_instance)

@@ -1,7 +1,7 @@
 """Record native argument destinations independently of compilation and launch traversal order."""
 
 from dataclasses import dataclass, field
-from typing import Any, ClassVar, Literal
+from typing import Any
 
 
 @dataclass(frozen=True, slots=True)
@@ -10,7 +10,6 @@ class ArgumentSlot:
 
     annotation: Any
     slot: int
-    is_container: ClassVar[Literal[False]] = False
 
 
 @dataclass(slots=True)
@@ -22,13 +21,12 @@ class ContainerLaunchPlan:
 
     annotation: Any = None
     members: list[tuple[str, "ArgumentLaunchPlan"]] = field(default_factory=list)
-    is_container: ClassVar[Literal[True]] = True
 
     def get_container_member(self, name: str) -> "ContainerLaunchPlan":
         """Get or create a child container plan during compilation."""
         for member_name, member_plan in self.members:
             if member_name == name:
-                assert member_plan.is_container is True
+                assert isinstance(member_plan, ContainerLaunchPlan)
                 return member_plan
 
         member_plan = ContainerLaunchPlan()
@@ -40,7 +38,7 @@ class ContainerLaunchPlan:
         self.members[:] = [
             (name, member_plan)
             for name, member_plan in self.members
-            if member_plan.is_container is False or member_plan.remove_empty_containers()
+            if isinstance(member_plan, ArgumentSlot) or member_plan.remove_empty_containers()
         ]
         return bool(self.members)
 
@@ -55,5 +53,5 @@ def create_kernel_launch_plan(argument_launch_plans: list[ArgumentLaunchPlan | N
         (index, argument_launch_plan)
         for index, argument_launch_plan in enumerate(argument_launch_plans)
         if argument_launch_plan is not None
-        and (argument_launch_plan.is_container is False or argument_launch_plan.remove_empty_containers())
+        and (isinstance(argument_launch_plan, ArgumentSlot) or argument_launch_plan.remove_empty_containers())
     )

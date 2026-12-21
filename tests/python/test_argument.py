@@ -339,7 +339,11 @@ def test_argument_values_follow_recorded_slots(reorder: str, monkeypatch: pytest
     from typing import Any
 
     kernel_module = importlib.import_module("quadrants.lang.kernel")
-    from quadrants.lang._kernel_launch_plan import ArgumentLaunchPlan, KernelLaunchPlan
+    from quadrants.lang._kernel_launch_plan import (
+        ArgumentLaunchPlan,
+        ArgumentSlot,
+        KernelLaunchPlan,
+    )
     from quadrants.lang.ast.ast_transformer_utils import FuncCompilePassContext
     from quadrants.lang.ast.ast_transformers import function_def_transformer
 
@@ -375,7 +379,7 @@ def test_argument_values_follow_recorded_slots(reorder: str, monkeypatch: pytest
         create_plan = kernel_module.create_kernel_launch_plan
 
         def reverse_members(argument_launch_plan: ArgumentLaunchPlan) -> None:
-            if argument_launch_plan.is_container is False:
+            if isinstance(argument_launch_plan, ArgumentSlot):
                 return
 
             argument_launch_plan.members.reverse()

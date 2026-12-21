@@ -68,7 +68,7 @@ from quadrants.types.utils import is_signed
 # scope to avoid per-call alloc.
 _TENSOR_T_NDARRAY_LAUNCH_ANNOTATION = ndarray_type.NdarrayType()
 
-from ._kernel_launch_plan import ArgumentLaunchPlan
+from ._kernel_launch_plan import ArgumentLaunchPlan, ContainerLaunchPlan
 from ._kernel_specialization_mapper import KernelSpecializationMapper
 from ._kernel_specialization_mapper_hotpath import _is_external_array
 from ._kernel_types import KernelBatchedArgType
@@ -487,7 +487,7 @@ class FuncBase:
     ) -> bool:
         """Supply current values to recorded native slots and return whether the launch buffer is reusable."""
         needed_arg_type = argument_launch_plan.annotation
-        if argument_launch_plan.is_container is True:
+        if isinstance(argument_launch_plan, ContainerLaunchPlan):
             cacheable = True
             if is_runtime_dataclass_schema(needed_arg_type):
                 values = _get_frozen_dc_unwrapped(v, needed_arg_type, needed_arg_type.fields)
