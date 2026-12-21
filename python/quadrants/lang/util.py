@@ -11,6 +11,7 @@ from colorama import Fore, Style
 from quadrants._lib import core as _qd_core
 from quadrants._logging import is_logging_effective
 from quadrants.lang import impl
+from quadrants.lang._weak_identity_cache import WeakIdentityCache
 from quadrants.lang.exception import QuadrantsRuntimeTypeError
 from quadrants.types import Template
 from quadrants.types.primitive_types import (
@@ -343,15 +344,23 @@ class DataOriented(Protocol):
     _data_oriented: ClassVar[bool]
 
 
-def reject_slotted_data_oriented_class(data_oriented_class: type) -> None:
-    """Reject data-oriented kernel containers whose stored members use slots."""
-    # Named tuples have separate member discovery and already prevent member reassignment.
-    if issubclass(data_oriented_class, tuple):
-        return
+# Class layouts do not depend on qd.init settings; weak keys release entries when classes are collected.
+_has_slots_by_data_oriented_class: WeakIdentityCache[bool] = WeakIdentityCache()
 
-    if any("__slots__" in base.__dict__ for base in data_oriented_class.__mro__):
+
+def reject_slotted_data_oriented_class(data_oriented_class: type) -> None:
+    """Reject slotted data-oriented kernel containers, caching the check by class identity."""
+    has_slots = _has_slots_by_data_oriented_class.get(data_oriented_class)
+    if has_slots is None:
+        # Named tuples have separate member discovery and already prevent member reassignment.
+        has_slots = not issubclass(data_oriented_class, tuple) and any(
+            "__slots__" in base.__dict__ for base in data_oriented_class.__mro__
+        )
+        _has_slots_by_data_oriented_class[data_oriented_class] = has_slots
+    if has_slots:
         raise QuadrantsRuntimeTypeError(
-            f"Data-oriented class {data_oriented_class.__name__!r} cannot be passed to a kernel because it defines or inherits __slots__. "
+            f"Data-oriented class {data_oriented_class.__name__!r} cannot be passed to a kernel "
+            "because it defines or inherits __slots__. "
             "Remove __slots__ so its members are stored in __dict__."
         )
 
