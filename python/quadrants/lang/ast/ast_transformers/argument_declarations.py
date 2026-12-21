@@ -326,6 +326,8 @@ def declare_args_for_ndarrays_in_containers(ctx: FuncCompilePassContext) -> None
             (member_name, LeafLaunchPlan(ndarray_type.NdarrayType(), slot=arg_id_vec[0]))
         )
         argument_path = (runtime_arg_metas[arg_idx].name, *attr_chain)
+        # Record the ndarray path and each containing member path for pruning, excluding the bare argument name.
+        # For example, ("sim", "state", "positions") adds ("sim", "state") and ("sim", "state", "positions").
         pass_ctx.ndarray_argument_paths.update(argument_path[:length] for length in range(2, len(argument_path) + 1))
 
     assert ctx.py_args is not None
