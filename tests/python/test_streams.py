@@ -422,70 +422,83 @@ def test_stream_parallel_multiple_loops_per_stream():
 
 
 @test_utils.test()
-def test_stream_parallel_timing():
-    """stream_parallel achieves speedup on GPU, serial fallback elsewhere."""
+def test_stream_parallel_overlap() -> None:
+    """Check stream_parallel overlap on CUDA/AMDGPU, serial fallback elsewhere, and both producer results."""
     SPIN_ITERS = 5_000_000
+    supports_overlap = qd.lang.impl.current_cfg().arch in (qd.cuda, qd.amdgpu)
+    lcg = qd.field(qd.i32, shape=(2,))
+    results = qd.field(qd.i32, shape=(2,))
+    sequence = qd.field(qd.i32, shape=())
+    tickets = qd.field(qd.i32, shape=(2, 2))
 
-    a = qd.field(qd.i32, shape=(2,))
-    b = qd.field(qd.i32, shape=(2,))
+    @qd.func
+    def spin(index: qd.i32) -> None:
+        # A shared counter gives comparable start/end markers across GPU execution units.
+        start = qd.atomic_add(sequence[()], 1)
+        tickets[index, 0] = start
+        # Tie the workload to the start marker, and finish its stores before the end marker.
+        x = lcg[index] + start
+        for _j in range(SPIN_ITERS):
+            x = (1664525 * x + 1013904223) % 2147483647
+        lcg[index] = x
+        results[index] = 5 + 2 * index
+        if qd.static(supports_overlap):
+            qd.simt.grid.mem_fence()
+        tickets[index, 1] = qd.atomic_add(sequence[()], 1)
 
     @qd.kernel
-    def serial_spin():
+    def serial_spin() -> None:
         for _ in range(1):
-            x = a[0]
-            for _j in range(SPIN_ITERS):
-                x = (1664525 * x + 1013904223) % 2147483647
-            a[0] = x
+            spin(0)
         for _ in range(1):
-            x = a[1]
-            for _j in range(SPIN_ITERS):
-                x = (1664525 * x + 1013904223) % 2147483647
-            a[1] = x
+            spin(1)
 
     @qd.kernel
-    def parallel_spin():
+    def parallel_spin() -> None:
         with qd.stream_parallel():
             for _ in range(1):
-                x = b[0]
-                for _j in range(SPIN_ITERS):
-                    x = (1664525 * x + 1013904223) % 2147483647
-                b[0] = x
+                spin(0)
         with qd.stream_parallel():
             for _ in range(1):
-                x = b[1]
-                for _j in range(SPIN_ITERS):
-                    x = (1664525 * x + 1013904223) % 2147483647
-                b[1] = x
+                spin(1)
 
-    import time
-
-    # Warm up
+    # Warm up both paths before checking overlap.
+    lcg.fill(1)
+    sequence[()] = 0
     serial_spin()
     parallel_spin()
     qd.sync()
 
-    qd.sync()
-    t0 = time.perf_counter()
+    # The same instrumented workload on the default stream must not report overlap.
+    sequence[()] = 0
+    results.fill(0)
     serial_spin()
     qd.sync()
-    serial_time = time.perf_counter() - t0
+    np.testing.assert_array_equal(tickets.to_numpy(), [[0, 1], [2, 3]])
+    np.testing.assert_array_equal(results.to_numpy(), [5, 7])
 
-    qd.sync()
-    t0 = time.perf_counter()
-    parallel_spin()
-    qd.sync()
-    stream_time = time.perf_counter() - t0
-
-    speedup = serial_time / stream_time
-    if qd.lang.impl.current_cfg().arch in (qd.cuda, qd.amdgpu):
-        assert speedup > 1.5, (
-            f"Expected >1.5x speedup, got {speedup:.2f}x " f"(serial={serial_time:.3f}s, stream={stream_time:.3f}s)"
-        )
+    attempts: list[list[list[int]]] = []
+    # Allow transient scheduling contention without imposing a wall-clock speedup threshold.
+    for _ in range(3 if supports_overlap else 1):
+        sequence[()] = 0
+        lcg.fill(1)
+        results.fill(0)
+        tickets.fill(-1)
+        qd.sync()
+        parallel_spin()
+        qd.sync()
+        np.testing.assert_array_equal(results.to_numpy(), [5, 7])
+        observed = tickets.to_numpy()
+        attempts.append(observed.tolist())
+        np.testing.assert_array_equal(np.sort(observed.ravel()), [0, 1, 2, 3])
+        assert np.all(observed[:, 0] < observed[:, 1]), attempts
+        if not supports_overlap:
+            np.testing.assert_array_equal(observed, [[0, 1], [2, 3]])
+            break
+        if max(observed[:, 0]) < min(observed[:, 1]):
+            break
     else:
-        assert speedup > 0.75, (
-            f"Expected >=0.75x (serial fallback), got {speedup:.2f}x "
-            f"(serial={serial_time:.3f}s, stream={stream_time:.3f}s)"
-        )
+        pytest.fail(f"No stream_parallel overlap observed in {len(attempts)} attempts; [start, end] tickets: {attempts}")
 
 
 @test_utils.test()
