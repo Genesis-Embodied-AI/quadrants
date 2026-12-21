@@ -2,6 +2,7 @@ import importlib
 import textwrap
 import zipfile
 from abc import ABC
+from typing import NamedTuple
 
 import pytest
 
@@ -196,3 +197,31 @@ def test_data_oriented_accepts_empty_slot_base() -> None:
         return arg.value
 
     assert read(Container()) == 3
+
+
+@pytest.mark.parametrize("location", ["direct", "nested", "python_tuple"])
+@test_utils.test(arch=qd.cpu)
+def test_data_oriented_named_tuple_is_rejected(location: str) -> None:
+    """Check that kernels reject data-oriented named tuples passed directly or inside another container."""
+
+    @qd.data_oriented
+    class Values(NamedTuple):
+        value: int
+
+    @qd.data_oriented
+    class Parent:
+        def __init__(self, child: object) -> None:
+            self.child = child
+
+    @qd.kernel(fastcache=True)
+    def read(arg: qd.Template) -> qd.i32:
+        if qd.static(location == "nested"):
+            return arg.child.value
+        elif qd.static(location == "python_tuple"):
+            return arg[0].value
+        return arg.value
+
+    values = Values(3)
+    arg = Parent(values) if location == "nested" else (values,) if location == "python_tuple" else values
+    with pytest.raises(qd.QuadrantsRuntimeTypeError, match="not a slotted class or named tuple"):
+        read(arg)
