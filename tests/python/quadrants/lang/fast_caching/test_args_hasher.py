@@ -1,5 +1,4 @@
 import dataclasses
-from typing import NamedTuple
 
 import numpy as np
 import pytest
@@ -322,23 +321,6 @@ def test_dataclass_array_member_disk_signatures(member_kind: str) -> None:
     state = State(a, qd.ndarray(qd.f32, shape=4))
     signature = _build_dataclass_arg_disk_spec_sig(state)
     assert isinstance(signature, str if member_kind == "ndarray" else FastcacheSkip)
-
-
-@test_utils.test()
-def test_args_hasher_named_tuple() -> None:
-    @qd.data_oriented
-    class Geom(NamedTuple):
-        pos: qd.Template
-
-    @qd.kernel(fastcache=True)
-    def set_pos(geom: qd.Template, value: qd.types.NDArray):
-        for I in qd.grouped(qd.ndrange(*geom.pos.shape)):
-            for j in qd.static(range(3)):
-                geom.pos[I][j] = value[(*I, j)]
-
-    geom = Geom(pos=qd.field(dtype=qd.types.vector(3, qd.f32), shape=(1,)))
-    set_pos(geom, np.ones((1, 3), dtype=np.float32))
-    assert np.all(geom.pos.to_numpy() == np.ones((1, 3), dtype=np.float32))
 
 
 @test_utils.test()

@@ -142,20 +142,17 @@ def test_src_keyed_cache_with_corruption(tmp_path: pathlib.Path) -> None:
 def test_src_keyed_cache_arg_warnings(tmp_path: pathlib.Path, capfd) -> None:
     qd_init_same_arch(offline_cache_file_path=str(tmp_path), offline_cache=True)
 
-    class RandomClass:
-        pass
-
     @qd.pure
     @qd.kernel
     def k1(foo: qd.Template) -> None:
         pass
 
-    k1(foo=RandomClass())
+    k1(foo=range(4))
     _out, err = capfd.readouterr()
     # An unrecognised type at a kernel-read path fails fastcache loudly: `[UNKNOWN_TYPE]` names the type and
     # `[INVALID_FUNC]` reports the disabled cache. See `args_hasher.py::_fail_unknown_type`.
     assert "[FASTCACHE][UNKNOWN_TYPE]" in err
-    assert RandomClass.__name__ in err
+    assert "builtins.range" in err
     assert "[FASTCACHE][INVALID_FUNC]" in err
     assert "[FASTCACHE][PARAM_INVALID]" not in err
 
@@ -163,7 +160,7 @@ def test_src_keyed_cache_arg_warnings(tmp_path: pathlib.Path, capfd) -> None:
     def not_pure_k1(foo: qd.Template) -> None:
         pass
 
-    not_pure_k1(foo=RandomClass())
+    not_pure_k1(foo=range(4))
     _out, err = capfd.readouterr()
     # Without `@qd.pure`, fastcache is not active at all, so none of its diagnostics should fire.
     assert "[FASTCACHE][UNKNOWN_TYPE]" not in err

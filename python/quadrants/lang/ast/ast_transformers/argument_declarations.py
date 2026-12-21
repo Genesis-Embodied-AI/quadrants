@@ -350,7 +350,7 @@ def declare_args_for_ndarrays_in_containers(ctx: FuncCompilePassContext) -> None
         assert isinstance(argument_launch_plan, ContainerLaunchPlan)
         if is_dataclass_instance(val):
             _walk_obj(val, i, (), {id(val)}, argument_launch_plan)
-        elif hasattr(val, "__dict__"):
+        elif is_data_oriented(val):
             _walk_obj(val, i, (), {id(val)}, argument_launch_plan)
 
 
