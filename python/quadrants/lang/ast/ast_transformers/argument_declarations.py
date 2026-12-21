@@ -114,9 +114,11 @@ def bind_kernel_arg(
 ) -> None:
     """Declare a direct kernel argument and store its plan at the original Python argument position."""
     if is_runtime_dataclass_schema(argument_type):
-        container_plan = ContainerLaunchPlan(argument_type)
-        decl_dataclass_args(ctx, (argument_name,), argument_type, this_arg_mem_spec_sig, container_plan, arg_value)
-        ctx.kernel_compile_context.current_pass.argument_launch_plans[argument_index] = container_plan
+        container_launch_plan = ContainerLaunchPlan(argument_type)
+        decl_dataclass_args(
+            ctx, (argument_name,), argument_type, this_arg_mem_spec_sig, container_launch_plan, arg_value
+        )
+        ctx.kernel_compile_context.current_pass.argument_launch_plans[argument_index] = container_launch_plan
         return
 
     obj, argument_slot = prepare_argument_declaration(
@@ -139,14 +141,14 @@ def decl_dataclass_args(
     parent_argument_path: ArgumentPath,
     argument_type: Any,
     this_arg_mem_spec_sig: tuple[Any, ...] | None,
-    argument_launch_plan: ContainerLaunchPlan,
+    container_launch_plan: ContainerLaunchPlan,
     arg_value: Any = None,
 ) -> None:
     """Declare native arguments for a dataclass tree and record their launch slots during compilation.
 
     Return None. Populate the supplied container launch plan and register compiler variables in the compilation context.
     """
-    argument_launch_plan.annotation = argument_type
+    container_launch_plan.annotation = argument_type
     pruning = ctx.kernel_compile_context.pruning
     func_id = ctx.func.func_id
     ctx.create_variable(format_argument_path(parent_argument_path), arg_value)
@@ -184,7 +186,7 @@ def decl_dataclass_args(
                 argument_path,
                 field.type,
                 this_arg_mem_spec_sig[field_idx] if this_arg_mem_spec_sig is not None else None,
-                argument_launch_plan.get_container_member(field.name),
+                container_launch_plan.get_container_member(field.name),
                 child,
             )
             value = child
@@ -201,7 +203,7 @@ def decl_dataclass_args(
                 ctx, field.type, format_argument_path(argument_path), field_mem_spec_sig, "", child
             )
             if argument_slot is not None:
-                argument_launch_plan.members.append((field.name, argument_slot))
+                container_launch_plan.members.append((field.name, argument_slot))
         bindings[member_key] = MemberBinding(argument_path, field.type, value)
 
 
@@ -237,7 +239,7 @@ def declare_args_for_ndarrays_in_containers(ctx: FuncCompilePassContext) -> None
     # Sharing it across the whole arg is safe because the ndarray set rooted at a node does not depend on the path taken
     # to reach it.
     def _walk_obj(
-        obj: Any, arg_idx: int, path: tuple[str, ...], seen: set[int], argument_launch_plan: ContainerLaunchPlan
+        obj: Any, arg_idx: int, path: tuple[str, ...], seen: set[int], container_launch_plan: ContainerLaunchPlan
     ) -> None:
         # Already handled by decl_dataclass_args.
         if id(obj) in ctx.kernel_compile_context.current_pass.bound_dataclass_ids:
@@ -249,21 +251,25 @@ def declare_args_for_ndarrays_in_containers(ctx: FuncCompilePassContext) -> None
                 if isinstance(child, _TensorClass):
                     child = child._unwrap()
                 if isinstance(child, _ndarray.Ndarray):
-                    _register_ndarray(child, arg_idx, (*path, field.name), argument_launch_plan, field.name)
+                    _register_ndarray(child, arg_idx, (*path, field.name), container_launch_plan, field.name)
                 elif is_dataclass_instance(child) or is_data_oriented(child):
                     child_id = id(child)
                     if child_id in seen:
                         continue
                     seen.add(child_id)
                     _walk_obj(
-                        child, arg_idx, (*path, field.name), seen, argument_launch_plan.get_container_member(field.name)
+                        child,
+                        arg_idx,
+                        (*path, field.name),
+                        seen,
+                        container_launch_plan.get_container_member(field.name),
                     )
         else:
             for attr_name, attr_val in vars(obj).items():
                 if isinstance(attr_val, _TensorClass):
                     attr_val = attr_val._unwrap()
                 if isinstance(attr_val, _ndarray.Ndarray):
-                    _register_ndarray(attr_val, arg_idx, (*path, attr_name), argument_launch_plan, attr_name)
+                    _register_ndarray(attr_val, arg_idx, (*path, attr_name), container_launch_plan, attr_name)
                 elif is_dataclass_instance(attr_val) or is_data_oriented(attr_val):
                     attr_id = id(attr_val)
                     if attr_id in seen:
@@ -274,14 +280,14 @@ def declare_args_for_ndarrays_in_containers(ctx: FuncCompilePassContext) -> None
                         arg_idx,
                         (*path, attr_name),
                         seen,
-                        argument_launch_plan.get_container_member(attr_name),
+                        container_launch_plan.get_container_member(attr_name),
                     )
 
     def _register_ndarray(
         nd: _ndarray.Ndarray,
         arg_idx: int,
         attr_chain: tuple[str, ...],
-        argument_launch_plan: ContainerLaunchPlan,
+        container_launch_plan: ContainerLaunchPlan,
         member_name: str,
     ) -> None:
         key = id(nd)
@@ -316,7 +322,7 @@ def declare_args_for_ndarrays_in_containers(ctx: FuncCompilePassContext) -> None
         # rather than the ndarray itself, as happens inside an inlined `@qd.func` body.
         arr._qd_source_ndarray_id = key
         cache[key] = arr
-        argument_launch_plan.members.append((member_name, ArgumentSlot(ndarray_type.NdarrayType(), arg_id_vec[0])))
+        container_launch_plan.members.append((member_name, ArgumentSlot(ndarray_type.NdarrayType(), arg_id_vec[0])))
         argument_path = (runtime_arg_metas[arg_idx].name, *attr_chain)
         pass_ctx.ndarray_argument_paths.update(argument_path[:length] for length in range(2, len(argument_path) + 1))
 
