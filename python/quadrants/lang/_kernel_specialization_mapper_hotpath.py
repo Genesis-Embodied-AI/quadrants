@@ -156,7 +156,11 @@ def _build_arg_mem_spec_sig(
         if arg_type is _ExprCxx:
             return arg.get_underlying_ptr_address()
         if issubclass(arg_type, tuple):  # Handle all tuple-based containers, incl. NamedTuple
-            return tuple([_build_arg_mem_spec_sig(item, annotation, diagnostic_argument_path) for item in arg])
+            if is_data_oriented(arg):
+                cached_reject_slotted_data_oriented_class(arg_type)
+            return tuple(
+                [_build_arg_mem_spec_sig(item, annotation, diagnostic_argument_path) for item in cast(tuple, arg)]
+            )
         if issubclass(arg_type, Ndarray):
             raise QuadrantsRuntimeTypeError(
                 "Ndarray shouldn't be passed in via `qd.template()`, please annotate your kernel using `qd.types.ndarray(...)` instead"
