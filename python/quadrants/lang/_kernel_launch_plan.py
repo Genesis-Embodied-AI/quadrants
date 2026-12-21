@@ -36,11 +36,7 @@ class ContainerLaunchPlan:
         return member_plan
 
     def remove_empty_containers(self) -> bool:
-        """Remove containers with no argument slots beneath them, and return whether any members are retained.
-
-        Unused members are skipped during native argument declaration, before their ArgumentSlot entries are created.
-        Every existing ArgumentSlot must be retained. This method only removes empty containers left in the plan.
-        """
+        """Remove empty container members, and return whether any members remain."""
         self.members[:] = [
             (name, member_plan)
             for name, member_plan in self.members
