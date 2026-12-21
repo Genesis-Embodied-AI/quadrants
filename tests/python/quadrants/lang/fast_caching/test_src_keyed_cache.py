@@ -136,6 +136,32 @@ def test_src_keyed_cache_with_corruption(tmp_path: pathlib.Path) -> None:
 
 
 @pytest.mark.parametrize("fastcache", [False, True])
+@pytest.mark.skipif(sys.platform.startswith("win"), reason="Windows stderr not working with capfd")
+@test_utils.test(arch=qd.cpu, offline_cache=True)
+def test_src_keyed_cache_arg_warnings(fastcache: bool, capfd: pytest.CaptureFixture[str]) -> None:
+    """Check that a valid argument unsupported by fastcache still executes, warning only when fastcache is enabled."""
+    args_hasher.reset_unknown_type_warn_state()
+
+    @qd.kernel(fastcache=fastcache)
+    def total(indices: qd.Template) -> qd.i32:
+        result = 0
+        for i in qd.static(indices):
+            result += i
+        return result
+
+    assert total(range(4)) == 6
+    _out, err = capfd.readouterr()
+    if fastcache:
+        assert "[FASTCACHE][UNKNOWN_TYPE]" in err
+        assert "builtins.range" in err
+        assert "[FASTCACHE][INVALID_FUNC]" in err
+    else:
+        assert "[FASTCACHE][UNKNOWN_TYPE]" not in err
+        assert "[FASTCACHE][INVALID_FUNC]" not in err
+    assert "[FASTCACHE][PARAM_INVALID]" not in err
+
+
+@pytest.mark.parametrize("fastcache", [False, True])
 @test_utils.test(arch=qd.cpu)
 def test_plain_python_kernel_argument_is_rejected(fastcache: bool) -> None:
     """Check that reading a member of an ordinary Python object is rejected, with or without fastcache."""
