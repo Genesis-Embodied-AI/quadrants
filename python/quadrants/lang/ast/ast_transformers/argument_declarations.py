@@ -130,7 +130,8 @@ def bind_kernel_arg(
         "",
         arg_value,
     )
-    # A template object can contain runtime arrays or dataclasses, whose plans are added during container discovery.
+    # If there is no argument slot, create an empty container plan in case runtime members are discovered later.
+    # If none are added, the empty plan is removed before launch.
     ctx.kernel_compile_context.current_pass.argument_launch_plans[argument_index] = (
         argument_slot if argument_slot is not None else ContainerLaunchPlan(argument_type)
     )
