@@ -11,6 +11,8 @@ from colorama import Fore, Style
 from quadrants._lib import core as _qd_core
 from quadrants._logging import is_logging_effective
 from quadrants.lang import impl
+from quadrants.lang._weak_identity_cache import WeakIdentityCache
+from quadrants.lang.exception import QuadrantsRuntimeTypeError
 from quadrants.types import Template
 from quadrants.types.primitive_types import (
     all_types,
@@ -340,6 +342,37 @@ class DataOriented(Protocol):
     """An instance whose class carries the data-oriented marker."""
 
     _data_oriented: ClassVar[bool]
+
+
+# Class layouts do not depend on qd.init settings; weak keys release entries when classes are collected.
+_has_slots_by_data_oriented_class: WeakIdentityCache[bool] = WeakIdentityCache()
+
+
+def cached_reject_slotted_data_oriented_class(data_oriented_class: type) -> None:
+    """Reject slotted data-oriented kernel containers, caching the check by class identity."""
+    has_slots = _has_slots_by_data_oriented_class.get(data_oriented_class)
+    if has_slots is None:
+        # Empty-slot bases such as ABC are safe when the instance still has a dictionary.
+        # Member descriptors identify actual slot storage, rather than the __slots__ declaration.
+        # Named-tuple subclasses can have a dictionary, but their named values still live in tuple storage.
+        # Their field descriptors are not MemberDescriptorType, so the MRO check below does not catch them.
+        has_slots = issubclass(data_oriented_class, tuple) or (
+            # CPython uses __dictoffset__ to locate the instance dictionary pointer in the object's memory layout.
+            # Zero means no instance dictionary; positive and negative values both indicate dictionary support.
+            data_oriented_class.__dictoffset__ == 0
+            or any(
+                isinstance(member, types.MemberDescriptorType)
+                for base in data_oriented_class.__mro__
+                for member in base.__dict__.values()
+            )
+        )
+        _has_slots_by_data_oriented_class[data_oriented_class] = has_slots
+    if has_slots:
+        raise QuadrantsRuntimeTypeError(
+            f"Data-oriented class {data_oriented_class.__name__!r} cannot be passed to a kernel "
+            "because it lacks an instance dictionary or stores members in slots. "
+            "Use an ordinary data-oriented class with members stored in __dict__, not a slotted class or named tuple."
+        )
 
 
 def is_data_oriented(obj: object) -> TypeGuard[DataOriented]:
