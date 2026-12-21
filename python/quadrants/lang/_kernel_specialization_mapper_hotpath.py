@@ -59,8 +59,8 @@ from quadrants.lang.expr import Expr
 from quadrants.lang.matrix import MatrixType
 from quadrants.lang.snode import SNode
 from quadrants.lang.util import (
+    cached_reject_slotted_data_oriented_class,
     is_data_oriented,
-    reject_slotted_data_oriented_class,
     to_quadrants_type,
 )
 from quadrants.types import (
@@ -172,7 +172,7 @@ def _build_arg_mem_spec_sig(
             # 2. Different argument instances with same type and same value, will get templatized into separate kernels.
             return weakref.ref(arg)
         if is_data_oriented(arg):
-            reject_slotted_data_oriented_class(arg_type)
+            cached_reject_slotted_data_oriented_class(arg_type)
             # Used attributes are frozen, so this instance's compiled inputs cannot change.
             return (id(arg), weakref.ref(arg))
 

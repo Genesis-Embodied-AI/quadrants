@@ -348,7 +348,7 @@ class DataOriented(Protocol):
 _has_slots_by_data_oriented_class: WeakIdentityCache[bool] = WeakIdentityCache()
 
 
-def reject_slotted_data_oriented_class(data_oriented_class: type) -> None:
+def cached_reject_slotted_data_oriented_class(data_oriented_class: type) -> None:
     """Reject slotted data-oriented kernel containers, caching the check by class identity."""
     has_slots = _has_slots_by_data_oriented_class.get(data_oriented_class)
     if has_slots is None:

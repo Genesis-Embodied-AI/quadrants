@@ -15,10 +15,10 @@ from quadrants.lang.exception import QuadrantsRuntimeTypeError
 from quadrants.lang.kernel_arguments import ArgMetadata
 from quadrants.lang.util import (
     DataOriented,
+    cached_reject_slotted_data_oriented_class,
     get_member_at_path,
     is_data_oriented,
     is_dataclass_instance,
-    reject_slotted_data_oriented_class,
 )
 
 # Data-oriented attribute layouts are fixed after their first kernel call, like ndarray member paths.
@@ -35,7 +35,7 @@ def _collect_dataclass_paths_in_data_oriented(
     if id(data_oriented_obj) in active_ids:
         return
 
-    reject_slotted_data_oriented_class(type(data_oriented_obj))
+    cached_reject_slotted_data_oriented_class(type(data_oriented_obj))
     active_ids.add(id(data_oriented_obj))
     try:
         asdict = getattr(data_oriented_obj, "_asdict", None) if isinstance(data_oriented_obj, tuple) else None
