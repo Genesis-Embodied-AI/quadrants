@@ -498,7 +498,9 @@ def test_stream_parallel_overlap() -> None:
         if max(observed[:, 0]) < min(observed[:, 1]):
             break
     else:
-        pytest.fail(f"No stream_parallel overlap observed in {len(attempts)} attempts; [start, end] tickets: {attempts}")
+        pytest.fail(
+            f"No stream_parallel overlap observed in {len(attempts)} attempts; [start, end] tickets: {attempts}"
+        )
 
 
 @test_utils.test()
