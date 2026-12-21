@@ -36,6 +36,7 @@ from quadrants.lang._name_utils import (
 )
 from quadrants.lang._optional_annotation import OPTIONAL_ABSENT
 from quadrants.lang._runtime_typing.types import (
+    DataclassSchema,
     DeferredMemberError,
     DeferredMemberType,
     is_runtime_dataclass_schema,
@@ -139,7 +140,7 @@ def bind_kernel_arg(
 def decl_dataclass_args(
     ctx: FuncCompilePassContext,
     parent_argument_path: ArgumentPath,
-    argument_type: Any,
+    dataclass_schema: DataclassSchema,
     this_arg_mem_spec_sig: tuple[Any, ...] | None,
     container_launch_plan: ContainerLaunchPlan,
     arg_value: Any = None,
@@ -148,7 +149,7 @@ def decl_dataclass_args(
 
     Return None. Populate the supplied container launch plan and register compiler variables in the compilation context.
     """
-    container_launch_plan.annotation = argument_type
+    container_launch_plan.annotation = dataclass_schema
     pruning = ctx.kernel_compile_context.pruning
     func_id = ctx.func.func_id
     ctx.create_variable(format_argument_path(parent_argument_path), arg_value)
@@ -156,11 +157,11 @@ def decl_dataclass_args(
     pass_ctx.bound_dataclass_ids.add(id(arg_value))
     # Register the full tree before pruning can skip unused nested dataclasses.
     pass_ctx.register_runtime_dataclass_schema_tree(
-        arg_value, argument_type, format_argument_path(parent_argument_path)
+        arg_value, dataclass_schema, format_argument_path(parent_argument_path)
     )
-    final_names = argument_type.final_names
+    final_names = dataclass_schema.final_names
     bindings = ctx.kernel_compile_context.current_pass.binding_by_member
-    for field_idx, field in enumerate(argument_type.fields.values()):
+    for field_idx, field in enumerate(dataclass_schema.fields.values()):
         argument_path = create_argument_path(parent_argument_path, field.name)
         if pruning.enforcing and argument_path not in pruning.used_vars_by_func_id[func_id]:
             continue
