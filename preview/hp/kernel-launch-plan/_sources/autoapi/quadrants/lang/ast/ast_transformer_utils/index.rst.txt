@@ -263,14 +263,14 @@ Module Contents
    Bases: :py:obj:`NamedTuple`
 
 
-   A member's pruning path, declared type, and result of compiling an access.
+   A member's pruning path, runtime annotation from its inferred schema, and result of compiling an access.
 
 
    .. py:attribute:: argument_path
       :type:  quadrants.lang._name_utils.ArgumentPath
 
 
-   .. py:attribute:: annotation
+   .. py:attribute:: runtime_annotation
       :type:  Any
 
 

@@ -647,15 +647,15 @@
 <div class="viewcode-block" id="MemberBinding">
 <a class="viewcode-back" href="../../../../autoapi/quadrants/lang/ast/ast_transformer_utils/index.html#quadrants.lang.ast.ast_transformer_utils.MemberBinding">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">MemberBinding</span><span class="p">(</span><span class="n">NamedTuple</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">"""A member's pruning path, declared type, and result of compiling an access."""</span>
+<span class="w">    </span><span class="sd">"""A member's pruning path, runtime annotation from its inferred schema, and result of compiling an access."""</span>
 
 <div class="viewcode-block" id="MemberBinding.argument_path">
 <a class="viewcode-back" href="../../../../autoapi/quadrants/lang/ast/ast_transformer_utils/index.html#quadrants.lang.ast.ast_transformer_utils.MemberBinding.argument_path">[docs]</a>
     <span class="n">argument_path</span><span class="p">:</span> <span class="n">ArgumentPath</span></div>
 
-<div class="viewcode-block" id="MemberBinding.annotation">
-<a class="viewcode-back" href="../../../../autoapi/quadrants/lang/ast/ast_transformer_utils/index.html#quadrants.lang.ast.ast_transformer_utils.MemberBinding.annotation">[docs]</a>
-    <span class="n">annotation</span><span class="p">:</span> <span class="n">Any</span></div>
+<div class="viewcode-block" id="MemberBinding.runtime_annotation">
+<a class="viewcode-back" href="../../../../autoapi/quadrants/lang/ast/ast_transformer_utils/index.html#quadrants.lang.ast.ast_transformer_utils.MemberBinding.runtime_annotation">[docs]</a>
+    <span class="n">runtime_annotation</span><span class="p">:</span> <span class="n">Any</span></div>
 
     <span class="c1"># Result of compiling a member access: an Expr for a runtime scalar, an array representation, a Python constant, or</span>
     <span class="c1"># a nested dataclass instance.</span>
