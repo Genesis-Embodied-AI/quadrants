@@ -214,7 +214,9 @@ def test_dataclass_subclass_shares_schema_across_base_annotations(field_backend:
 @test_utils.test(arch=qd.cpu)
 def test_frozen_dc_caches_identity_keyed_against_metaclass_eq() -> None:
     """Check that schemas and launch caches distinguish dataclasses with metaclass-equal source classes."""
-    from quadrants.lang._kernel_launch_plan import _get_frozen_dc_unwrapped
+    from quadrants.lang._runtime_typing.dataclass_launch_values import (
+        cached_get_dataclass_member_values,
+    )
 
     class EqMeta(type):
         # Hostile spoof: make distinct classes compare and hash equal, which a class-keyed dict would conflate.
@@ -244,8 +246,8 @@ def test_frozen_dc_caches_identity_keyed_against_metaclass_eq() -> None:
     assert schema1 is not schema2 and schema1 != schema2
     assert len({schema1, schema2}) == 2
 
-    u1 = _get_frozen_dc_unwrapped(sub, schema1, schema1.fields)
-    u2 = _get_frozen_dc_unwrapped(sub, schema2, schema2.fields)
+    u1 = cached_get_dataclass_member_values(sub, schema1, schema1.fields)
+    u2 = cached_get_dataclass_member_values(sub, schema2, schema2.fields)
     assert set(u1) == {"x1"} and set(u2) == {"x2"}
 
     unwrapped_cache = sub._qd_dc_unwrapped
@@ -253,8 +255,8 @@ def test_frozen_dc_caches_identity_keyed_against_metaclass_eq() -> None:
     for schema in (schema1, schema2):
         assert unwrapped_cache[id(schema)][0] is schema
         assert all_field_cache[id(schema)][0] is schema
-    assert _get_frozen_dc_unwrapped(sub, schema2, schema2.fields) is u2
-    assert _get_frozen_dc_unwrapped(sub, schema1, schema1.fields) is u1
+    assert cached_get_dataclass_member_values(sub, schema2, schema2.fields) is u2
+    assert cached_get_dataclass_member_values(sub, schema1, schema1.fields) is u1
 
 
 # ---------------------------------------------------------------------------
