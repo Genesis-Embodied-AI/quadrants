@@ -58,7 +58,7 @@ from quadrants.lang.util import (
 from quadrants.types import annotations, ndarray_type, primitive_types
 
 
-def _decl_and_create_variable(
+def prepare_argument_declaration(
     ctx: FuncCompilePassContext,
     annotation: Any,
     name: str,
@@ -154,7 +154,7 @@ def bind_kernel_arg(
         )
         return
 
-    needs_declaration_call, obj = _decl_and_create_variable(
+    needs_declaration_call, obj = prepare_argument_declaration(
         ctx,
         argument_type,
         argument_name,
@@ -232,7 +232,7 @@ def declare_dataclass_arguments(
             )
             member_launch_plan = argument_launch_plan.get_member(field.name)
             member_launch_plan.annotation = field.type
-            needs_declaration_call, value = _decl_and_create_variable(
+            needs_declaration_call, value = prepare_argument_declaration(
                 ctx, field.type, format_argument_path(argument_path), field_mem_spec_sig, "", member_launch_plan, child
             )
             if needs_declaration_call:
