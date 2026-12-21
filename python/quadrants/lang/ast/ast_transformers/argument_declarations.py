@@ -348,9 +348,7 @@ def declare_args_for_ndarrays_in_containers(ctx: FuncCompilePassContext) -> None
             continue
         argument_launch_plan = pass_ctx.argument_launch_plans[i]
         assert isinstance(argument_launch_plan, ContainerLaunchPlan)
-        if is_dataclass_instance(val):
-            _walk_obj(val, i, (), {id(val)}, argument_launch_plan)
-        elif is_data_oriented(val):
+        if is_dataclass_instance(val) or is_data_oriented(val):
             _walk_obj(val, i, (), {id(val)}, argument_launch_plan)
 
 
