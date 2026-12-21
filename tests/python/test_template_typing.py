@@ -109,9 +109,12 @@ def test_template_reference_mutation(decorate):
     assert run() == 65
 
 
-@pytest.mark.parametrize("kind", ["plain", "slotted", "namespace", "tuple"])
+@pytest.mark.parametrize(
+    ("kind", "fastcache"),
+    [("plain", False), ("slotted", False), ("namespace", False), ("tuple", False), ("plain", True)],
+)
 @test_utils.test(arch=qd.cpu)
-def test_plain_python_template_containers_are_rejected(kind: str) -> None:
+def test_plain_python_template_containers_are_rejected(kind: str, fastcache: bool) -> None:
     """Check that plain containers of scalars and ndarrays are rejected, including a container inside a Python tuple."""
     from types import SimpleNamespace
 
@@ -137,7 +140,7 @@ def test_plain_python_template_containers_are_rejected(kind: str) -> None:
     if kind == "tuple":
         container = (container,)
 
-    @qd.kernel
+    @qd.kernel(fastcache=fastcache)
     def read(container: qd.Template) -> qd.i32:
         if qd.static(kind == "tuple"):
             return container[0].array[0] + container[0].bias

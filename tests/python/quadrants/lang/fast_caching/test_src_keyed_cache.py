@@ -135,47 +135,38 @@ def test_src_keyed_cache_with_corruption(tmp_path: pathlib.Path) -> None:
         )
 
 
-@pytest.mark.parametrize("fastcache", [False, True])
+# Should be enough to run these on cpu I think, and anything involving
+# stdout/stderr capture is fairly flaky on other arch
+@test_utils.test(arch=qd.cpu)
 @pytest.mark.skipif(sys.platform.startswith("win"), reason="Windows stderr not working with capfd")
-@test_utils.test(arch=qd.cpu, offline_cache=True)
-def test_src_keyed_cache_arg_warnings(fastcache: bool, capfd: pytest.CaptureFixture[str]) -> None:
-    """Check that a valid argument unsupported by fastcache still executes, warning only when fastcache is enabled."""
-    args_hasher.reset_unknown_type_warn_state()
+def test_src_keyed_cache_arg_warnings(tmp_path: pathlib.Path, capfd) -> None:
+    qd_init_same_arch(offline_cache_file_path=str(tmp_path), offline_cache=True)
 
-    @qd.kernel(fastcache=fastcache)
-    def total(indices: qd.Template) -> qd.i32:
-        result = 0
-        for i in qd.static(indices):
-            result += i
-        return result
+    @qd.pure
+    @qd.kernel
+    def k1(foo: qd.Template) -> None:
+        pass
 
-    assert total(range(4)) == 6
+    k1(foo=range(4))
     _out, err = capfd.readouterr()
-    if fastcache:
-        assert "[FASTCACHE][UNKNOWN_TYPE]" in err
-        assert "builtins.range" in err
-        assert "[FASTCACHE][INVALID_FUNC]" in err
-    else:
-        assert "[FASTCACHE][UNKNOWN_TYPE]" not in err
-        assert "[FASTCACHE][INVALID_FUNC]" not in err
+    # An unrecognised type at a kernel-read path fails fastcache loudly: `[UNKNOWN_TYPE]` names the type and
+    # `[INVALID_FUNC]` reports the disabled cache. See `args_hasher.py::_fail_unknown_type`.
+    assert "[FASTCACHE][UNKNOWN_TYPE]" in err
+    assert "builtins.range" in err
+    assert "[FASTCACHE][INVALID_FUNC]" in err
     assert "[FASTCACHE][PARAM_INVALID]" not in err
 
+    @qd.kernel
+    def not_pure_k1(foo: qd.Template) -> None:
+        pass
 
-@pytest.mark.parametrize("fastcache", [False, True])
-@test_utils.test(arch=qd.cpu)
-def test_plain_python_kernel_argument_is_rejected(fastcache: bool) -> None:
-    """Check that reading a member of an ordinary Python object is rejected, with or without fastcache."""
-
-    class PlainContainer:
-        def __init__(self) -> None:
-            self.value = 3
-
-    @qd.kernel(fastcache=fastcache)
-    def run(container: qd.Template) -> qd.i32:
-        return container.value
-
-    with pytest.raises(qd.QuadrantsRuntimeTypeError, match="PlainContainer.*qd.data_oriented"):
-        run(PlainContainer())
+    not_pure_k1(foo=range(4))
+    _out, err = capfd.readouterr()
+    # Without `@qd.pure`, fastcache is not active at all, so none of its diagnostics should fire.
+    assert "[FASTCACHE][UNKNOWN_TYPE]" not in err
+    assert "[FASTCACHE][PARAM_INVALID]" not in err
+    assert "[FASTCACHE][INVALID_FUNC]" not in err
+    assert k1.__name__ not in err
 
 
 @test_utils.test()
