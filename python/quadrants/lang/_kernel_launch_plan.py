@@ -27,7 +27,7 @@ class ArgumentLaunchPlan:
         return argument_launch_plan
 
     def prune_unused_members(self) -> bool:
-        """Retain members with a native argument slot or descendants with one.
+        """Only retain members with a native argument slot or descendants with one, and discard the rest.
 
         Return whether this plan has a native argument slot or any retained members.
         """
