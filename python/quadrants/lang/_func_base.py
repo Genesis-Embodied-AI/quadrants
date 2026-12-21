@@ -68,7 +68,7 @@ from quadrants.types.utils import is_signed
 # scope to avoid per-call alloc.
 _TENSOR_T_NDARRAY_LAUNCH_ANNOTATION = ndarray_type.NdarrayType()
 
-from ._kernel_launch_plan import ContainerLaunchPlan, LaunchPlan
+from ._kernel_launch_plan import ArgumentLaunchPlan, ContainerLaunchPlan
 from ._kernel_specialization_mapper import KernelSpecializationMapper
 from ._kernel_specialization_mapper_hotpath import _is_external_array
 from ._kernel_types import KernelBatchedArgType
@@ -479,7 +479,7 @@ class FuncBase:
 
     @staticmethod
     def _set_args_from_launch_plan(
-        argument_launch_plan: LaunchPlan,
+        argument_launch_plan: ArgumentLaunchPlan,
         launch_ctx: KernelLaunchContext,
         launch_ctx_buffer: DefaultDict[KernelBatchedArgType, list[tuple]],
         v: Any,

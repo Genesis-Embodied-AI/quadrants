@@ -25,7 +25,7 @@ from quadrants.lang import ops as qd_ops
 from quadrants.lang._final.final_dataclass_fields import (
     is_final_annotation,
 )
-from quadrants.lang._kernel_launch_plan import ArgumentLaunchPlan, ContainerLaunchPlan
+from quadrants.lang._kernel_launch_plan import ContainerLaunchPlan, LeafLaunchPlan
 from quadrants.lang._kernel_specialization_mapper_hotpath import (
     _build_arg_mem_spec_sig,
 )
@@ -66,8 +66,8 @@ def prepare_argument_declaration(
     this_arg_mem_spec_sig: tuple[Any, ...] | None,
     prefix_name: str,
     py_value: Any = None,
-) -> tuple[Any, ArgumentLaunchPlan | None]:
-    """Return the compiler value and its argument launch plan, or None when no native parameter is declared."""
+) -> tuple[Any, LeafLaunchPlan | None]:
+    """Return the compiler value and its leaf launch plan, or None when no native parameter is declared."""
     full_name = prefix_name + "_" + name
     if not isinstance(annotation, primitive_types.RefType):
         ctx.kernel_args.append(name)
@@ -102,7 +102,7 @@ def prepare_argument_declaration(
         value, slot = kernel_arguments.decl_struct_arg(annotation, name)
     else:
         value, slot = kernel_arguments.decl_scalar_arg(annotation, name)
-    return value, ArgumentLaunchPlan(annotation, slot)
+    return value, LeafLaunchPlan(annotation, slot)
 
 
 def bind_kernel_arg(
@@ -111,8 +111,8 @@ def bind_kernel_arg(
     argument_type: Any,
     this_arg_mem_spec_sig: tuple[Any, ...] | None,
     arg_value: Any = None,
-) -> ArgumentLaunchPlan | ContainerLaunchPlan:
-    """Declare a direct kernel argument and return its argument launch plan or container launch plan."""
+) -> LeafLaunchPlan | ContainerLaunchPlan:
+    """Declare a direct kernel argument and return its leaf or container launch plan."""
     if is_runtime_dataclass_schema(argument_type):
         container_launch_plan = ContainerLaunchPlan(argument_type)
         decl_dataclass_args(
@@ -322,9 +322,7 @@ def declare_args_for_ndarrays_in_containers(ctx: FuncCompilePassContext) -> None
         # rather than the ndarray itself, as happens inside an inlined `@qd.func` body.
         arr._qd_source_ndarray_id = key
         cache[key] = arr
-        container_launch_plan.members.append(
-            (member_name, ArgumentLaunchPlan(ndarray_type.NdarrayType(), arg_id_vec[0]))
-        )
+        container_launch_plan.members.append((member_name, LeafLaunchPlan(ndarray_type.NdarrayType(), arg_id_vec[0])))
         argument_path = (runtime_arg_metas[arg_idx].name, *attr_chain)
         pass_ctx.ndarray_argument_paths.update(argument_path[:length] for length in range(2, len(argument_path) + 1))
 
