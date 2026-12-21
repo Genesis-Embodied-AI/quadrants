@@ -354,6 +354,29 @@ def data_oriented(cls: Any = None) -> Any:
     if cls is None:
         return data_oriented
 
+    def reject_slotted_class(data_oriented_class: type) -> None:
+        # Named tuples have separate member discovery and already prevent member reassignment.
+        if issubclass(data_oriented_class, tuple):
+            return
+
+        if any("__slots__" in base.__dict__ for base in data_oriented_class.__mro__):
+            raise QuadrantsSyntaxError(
+                f"Data-oriented class {data_oriented_class.__name__!r} cannot define or inherit __slots__. "
+                "Remove __slots__ so its members are stored in __dict__."
+            )
+
+    reject_slotted_class(cls)
+    original_init_subclass = next(
+        base.__dict__["__init_subclass__"] for base in cls.__mro__ if "__init_subclass__" in base.__dict__
+    )
+
+    @classmethod
+    def reject_slotted_subclass(subclass: type, **kwargs: Any) -> None:
+        reject_slotted_class(subclass)
+        original_init_subclass.__get__(None, subclass)(**kwargs)
+
+    cls.__init_subclass__ = reject_slotted_subclass
+
     def make_kernel_indirect(fun, is_property, attr_name):
         # Capture the primal at decoration time so a call skips `fun`'s `wrapped_classkernel` -> `wrapped_func`
         # pair. That pair is also where the owner check lives, hence the copy of it below - an unbound

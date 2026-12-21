@@ -466,7 +466,7 @@ Choose the kernel parameter annotation as follows:
 
 A kernel freezes the data-oriented attributes it reads, including references to arrays and nested objects. Reassigning or deleting those attributes raises an error. Unused attributes remain writable, and array or vector elements can still change. For example, after reading `simulation.config.count`, both `simulation.config` and `config.count` are protected.
 
-To supply different members, create a new containing object. Alternatively, call `qd.reset()` to clear Quadrants' runtime state and caches, including the attribute protections. Then call `qd.init()` and recreate Quadrants arrays and fields before launching kernels again. The same protection applies when a kernel is loaded from fastcache. Classes using `__slots__` must support weak references by including `"__weakref__"` in their slots; immutable named tuples do not need this.
+To supply different members, create a new containing object. Alternatively, call `qd.reset()` to clear Quadrants' runtime state and caches, including the attribute protections. Then call `qd.init()` and recreate Quadrants arrays and fields before launching kernels again. The same protection applies when a kernel is loaded from fastcache. Data-oriented classes cannot define or inherit `__slots__`. Immutable named tuples are supported.
 
 Protection covers ordinary instance attribute assignments and deletions. Do not bypass it through `__dict__`, `object.__setattr__`, class attribute changes, or mutable Python collections. For properties and custom attribute getters, keep the Python state used to compute their results fixed after kernel use.
 

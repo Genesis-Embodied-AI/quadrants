@@ -2,6 +2,8 @@ import importlib
 import textwrap
 import zipfile
 
+import pytest
+
 import quadrants as qd
 from quadrants.lang.misc import get_host_arch_list
 
@@ -131,3 +133,47 @@ def test_classfunc_in_zipimported_module(tmp_path, monkeypatch):
     foo = module.Foo()
     foo.fill()
     assert foo.val[()] == 3
+
+
+@pytest.mark.parametrize("location", ["direct", "base", "subclass"])
+def test_data_oriented_rejects_slots(location: str) -> None:
+    """Check that data-oriented classes reject slots declared directly, inherited, or introduced by a subclass."""
+    with pytest.raises(qd.QuadrantsSyntaxError, match="cannot define or inherit __slots__"):
+        if location == "direct":
+
+            @qd.data_oriented
+            class Slotted:
+                __slots__ = ("value", "__weakref__")
+
+        elif location == "base":
+
+            class SlottedBase:
+                __slots__ = ("value",)
+
+            @qd.data_oriented
+            class Derived(SlottedBase):
+                pass
+
+        else:
+
+            @qd.data_oriented
+            class Base:
+                pass
+
+            class SlottedSubclass(Base):
+                __slots__ = ("value",)
+
+
+def test_data_oriented_preserves_subclass_hook() -> None:
+    """Check that a data-oriented class still passes subclass options to its existing subclass hook."""
+
+    @qd.data_oriented
+    class Base:
+        def __init_subclass__(cls, *, value: int, **kwargs: object) -> None:
+            super().__init_subclass__(**kwargs)
+            cls.value = value
+
+    class Derived(Base, value=3):
+        pass
+
+    assert Derived.value == 3
