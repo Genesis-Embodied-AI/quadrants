@@ -89,6 +89,7 @@ from ._kernel_types import (
 )
 from ._pruning import Pruning
 from ._quadrants_callable import QuadrantsCallable
+from ._runtime_typing.dataclass_launch_values import _all_fields_by_dataclass_instance
 from .ast.ast_transformer_utils import KernelCompileContext, KernelCompilePassContext
 
 # Define proxies for fast lookup
@@ -816,9 +817,9 @@ class Kernel(FuncBase):
                     # Optional ndarray + None is specialized away at compile time, so it consumes no runtime arg.
                     continue
                 # An all-Field dataclass unwraps to zero launch-context slots, so skip _recursive_set_args(). That also
-                # skips its provided-is-needed type check, so only shortcut when _qd_all_field is cached True for THIS
-                # exact annotation (proof the check already ran and passed for it) - hence the per-annotation id() key.
-                _all_field_cache = getattr(val, "_qd_all_field", None)
+                # skips its provided-is-needed type check, so only shortcut when the all-Field verdict is cached True
+                # for THIS exact annotation (proof the check already ran and passed for it) - hence the annotation id().
+                _all_field_cache = _all_fields_by_dataclass_instance.get(val)
                 if _all_field_cache is not None and getattr(needed_, _FIELDS, None) is not None:
                     _af_hit = _all_field_cache.get(id(needed_))
                     if _af_hit is not None and _af_hit[0] is needed_ and _af_hit[1]:

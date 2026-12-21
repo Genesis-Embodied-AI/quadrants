@@ -1,6 +1,6 @@
-"""Tests for the _qd_all_field kernel launch shortcut.
+"""Tests for the all-Field kernel launch shortcut.
 
-Verifies that the per-instance `_qd_all_field` cache (which lets kernel.py skip `_recursive_set_args` entirely for
+Verifies that the external all-Field cache (which lets kernel.py skip `_recursive_set_args` entirely for
 all-Field frozen dataclass structs) does not cause incorrect behavior in edge cases:
 
 - Struct mixing Field tensors with scalar (float/int) fields
@@ -23,8 +23,12 @@ from tests.helpers import test_utils
 
 
 def _cached_all_field(obj, annotated):
-    """Read the `_qd_all_field` verdict for `annotated` (identity-guarded), or None if absent."""
-    for schema, verdict in getattr(obj, "_qd_all_field", {}).values():
+    """Read the `all-Field` verdict for `annotated` (identity-guarded), or None if absent."""
+    from quadrants.lang._runtime_typing.dataclass_launch_values import (
+        _all_fields_by_dataclass_instance,
+    )
+
+    for schema, verdict in (_all_fields_by_dataclass_instance.get(obj) or {}).values():
         if getattr(schema, "dataclass_type", schema) is annotated:
             return verdict
     return None
@@ -73,7 +77,7 @@ def test_all_field_struct_tensor_basic():
 
 @test_utils.test(arch=qd.cpu)
 def test_ndarray_struct_not_skipped():
-    """A frozen struct with Ndarray fields must NOT have _qd_all_field=True."""
+    """Check that ndarray members still receive launch arguments when using a frozen dataclass."""
 
     @dataclasses.dataclass(frozen=True)
     class State:
@@ -240,7 +244,7 @@ def test_all_field_struct_multiple_kernels():
 
 @test_utils.test(arch=qd.cpu)
 def test_tensor_wrapping_ndarray_not_skipped():
-    """A frozen struct with qd.Tensor wrapping Ndarray must NOT have _qd_all_field=True."""
+    """Check that Tensor members wrapping ndarrays still receive launch arguments in a frozen dataclass."""
 
     @dataclasses.dataclass(frozen=True)
     class State:

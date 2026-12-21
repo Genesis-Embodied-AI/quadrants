@@ -35,6 +35,9 @@ from quadrants.lang._name_utils import (
     format_argument_path,
 )
 from quadrants.lang._ndarray import Ndarray
+from quadrants.lang._runtime_typing.dataclass_launch_values import (
+    cached_get_dataclass_member_values,
+)
 from quadrants.lang._runtime_typing.dataclass_schemas import is_dataclass_annotation
 from quadrants.lang._runtime_typing.types import (
     DataclassMember,
@@ -100,7 +103,7 @@ _is_cpython = sys.implementation.name == "cpython"
 #    which fields are active and their (name, full_name, type) tuples. Reduces the 43-iteration filter loop to ~10-15
 #    direct entries.
 #
-# 2. **Unwrapped-value cache** (per-instance `_qd_dc_unwrapped`): for a frozen dataclass, field values never change,
+# 2. **Unwrapped-value cache** (external, keyed by instance identity): for a frozen dataclass, field values never change,
 #    so cache each field's unwrapped (post-`_unwrap()`) value, eliminating `getattr` + `_unwrap()` per launch.
 #    Keyed by `id(annotated_type)` so one instance reused under several ancestor annotations keeps a per-view entry.
 
@@ -146,58 +149,6 @@ def _get_frozen_dc_plan(
     plan = tuple(entries)
     _frozen_dc_plans[key] = (used_params, plan)
     return plan
-
-
-def _compute_frozen_dc_unwrapped(v: Any, fields_dict: Mapping[str, DataclassMember]) -> dict[str, Any]:
-    """field_name -> unwrapped value for a frozen dataclass (no caching)."""
-    unwrapped: dict[str, Any] = {}
-    for field in fields_dict.values():
-        val = getattr(v, field.name)
-        if _tensor_wrapper._any_tensor_constructed and type(val) in _TENSOR_WRAPPER_TYPES:
-            val = val._unwrap()
-        unwrapped[field.name] = val
-    return unwrapped
-
-
-def _get_frozen_dc_unwrapped(
-    v: Any, struct_cls: DataclassSchema, fields_dict: Mapping[str, DataclassMember]
-) -> dict[str, Any]:
-    """field_name -> unwrapped value for a frozen dataclass, cached on the instance.
-
-    Keyed by `id(struct_cls)` so a subclass instance reused under several ancestor annotations keeps a distinct entry
-    per view. The stored `(struct_cls, ...)` tuple is identity-checked on read, so a recycled `id` or a metaclass
-    that makes two ancestors compare/hash equal cannot serve the wrong view.
-
-    """
-    cache = getattr(v, "_qd_dc_unwrapped", None)
-    if cache is not None:
-        hit = cache.get(id(struct_cls))
-        if hit is not None and hit[0] is struct_cls:  # identity guard against a recycled id
-            return hit[1]
-    unwrapped = _compute_frozen_dc_unwrapped(v, fields_dict)
-    if cache is None:
-        try:
-            object.__setattr__(v, "_qd_dc_unwrapped", {id(struct_cls): (struct_cls, unwrapped)})
-        except AttributeError:
-            pass
-    else:
-        cache[id(struct_cls)] = (struct_cls, unwrapped)
-    # Cache whether ALL unwrapped values are Fields (zero launch-context slots); this depends on the active field
-    # subset, so it is keyed per annotated type like the unwrapped values above.
-    all_field_cache = getattr(v, "_qd_all_field", None)
-    _af_hit = None if all_field_cache is None else all_field_cache.get(id(struct_cls))
-    if _af_hit is None or _af_hit[0] is not struct_cls:
-        from quadrants.lang.field import Field as _Field  # pylint: disable=C0415
-
-        _all_field = all(isinstance(fv, _Field) for fv in unwrapped.values())
-        if all_field_cache is None:
-            try:
-                object.__setattr__(v, "_qd_all_field", {id(struct_cls): (struct_cls, _all_field)})
-            except (AttributeError, TypeError):
-                pass
-        else:
-            all_field_cache[id(struct_cls)] = (struct_cls, _all_field)
-    return unwrapped
 
 
 class FuncBase:
@@ -637,7 +588,7 @@ class FuncBase:
             plan = _get_frozen_dc_plan(
                 used_py_dataclass_parameters, needed_arg_type, py_dataclass_basename, needed_arg_fields
             )
-            unwrapped = _get_frozen_dc_unwrapped(v, needed_arg_type, needed_arg_fields)
+            unwrapped = cached_get_dataclass_member_values(v, needed_arg_type, needed_arg_fields)
             for field_name, field_full_name, field_type in plan:
                 field_value = unwrapped[field_name]
                 num_args_, is_member_cacheable = FuncBase._recursive_set_args(
