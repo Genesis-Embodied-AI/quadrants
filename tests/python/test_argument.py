@@ -352,7 +352,7 @@ def test_argument_values_follow_recorded_slots(reorder: str, monkeypatch: pytest
             argument_name: str,
             argument_type: Any,
             this_arg_mem_spec_sig: tuple[Any, ...] | None,
-            argument_launch_plan: ArgumentLaunchPlan,
+            argument_index: int,
             arg_value: Any = None,
         ) -> None:
             pending.append(
@@ -361,7 +361,7 @@ def test_argument_values_follow_recorded_slots(reorder: str, monkeypatch: pytest
                     argument_name,
                     argument_type,
                     this_arg_mem_spec_sig,
-                    argument_launch_plan,
+                    argument_index,
                     arg_value,
                 )
             )
@@ -375,11 +375,14 @@ def test_argument_values_follow_recorded_slots(reorder: str, monkeypatch: pytest
         create_plan = kernel_module.create_kernel_launch_plan
 
         def reverse_members(argument_launch_plan: ArgumentLaunchPlan) -> None:
+            if argument_launch_plan.is_container is False:
+                return
+
             argument_launch_plan.members.reverse()
             for _, member_launch_plan in argument_launch_plan.members:
                 reverse_members(member_launch_plan)
 
-        def create_reversed_plan(argument_launch_plans: list[ArgumentLaunchPlan]) -> KernelLaunchPlan:
+        def create_reversed_plan(argument_launch_plans: list[ArgumentLaunchPlan | None]) -> KernelLaunchPlan:
             plan = create_plan(argument_launch_plans)
             for _, argument_launch_plan in plan:
                 reverse_members(argument_launch_plan)

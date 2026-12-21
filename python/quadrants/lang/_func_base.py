@@ -487,8 +487,7 @@ class FuncBase:
     ) -> bool:
         """Supply current values to recorded native slots and return whether the launch buffer is reusable."""
         needed_arg_type = argument_launch_plan.annotation
-        index = argument_launch_plan.slot
-        if index is None:
+        if argument_launch_plan.is_container is True:
             cacheable = True
             if is_runtime_dataclass_schema(needed_arg_type):
                 values = _get_frozen_dc_unwrapped(v, needed_arg_type, needed_arg_type.fields)
@@ -504,6 +503,7 @@ class FuncBase:
                     )
             return cacheable
 
+        index = argument_launch_plan.slot
         if index >= MAX_ARG_NUM:
             raise QuadrantsRuntimeError(
                 f"The number of elements in kernel arguments is too big! Do not exceed {MAX_ARG_NUM} on "

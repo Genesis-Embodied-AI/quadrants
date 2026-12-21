@@ -7,7 +7,6 @@ from quadrants.lang import (
     impl,
     kernel_arguments,
 )
-from quadrants.lang._kernel_launch_plan import ArgumentLaunchPlan
 from quadrants.lang._name_utils import (
     create_argument_path_from_parts,
 )
@@ -50,7 +49,7 @@ class FunctionDefTransformer:
         compiling_callable.finalize_rets()
 
         pass_ctx = ctx.kernel_compile_context.current_pass
-        pass_ctx.argument_launch_plans = [ArgumentLaunchPlan(meta.annotation) for meta in runtime_arg_metas]
+        pass_ctx.argument_launch_plans = [None] * len(runtime_arg_metas)
         for i in range(len(args.args)):
             runtime_arg_meta = runtime_arg_metas[i]
             bind_kernel_arg(
@@ -58,7 +57,7 @@ class FunctionDefTransformer:
                 runtime_arg_meta.name,
                 runtime_arg_meta.annotation,
                 ctx.arg_mem_spec_sigs[i] if ctx.arg_mem_spec_sigs is not None else (),
-                pass_ctx.argument_launch_plans[i],
+                i,
                 ctx.py_args[i] if ctx.py_args is not None else None,
             )
 
@@ -80,8 +79,9 @@ class FunctionDefTransformer:
                 continue
             schema, _ = schema_entry
             argument_launch_plan = pass_ctx.argument_launch_plans[arg_idx]
+            assert argument_launch_plan is not None and argument_launch_plan.is_container is True
             for member_name in path:
-                argument_launch_plan = argument_launch_plan.get_member(member_name)
+                argument_launch_plan = argument_launch_plan.get_container_member(member_name)
             declare_dataclass_arguments(ctx, argument_path, schema, None, argument_launch_plan, dataclass_instance)
         declare_args_for_ndarrays_in_containers(ctx)
         compiling_callable.finalize_params()
