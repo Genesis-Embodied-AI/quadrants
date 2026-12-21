@@ -35,15 +35,16 @@ class ContainerLaunchPlan:
         self.members.append((name, member_plan))
         return member_plan
 
-    def prune_unused_members(self) -> bool:
-        """Only retain argument slots and containers containing argument slots, and discard the rest.
+    def remove_empty_containers(self) -> bool:
+        """Remove containers with no argument slots beneath them, and return whether any members are retained.
 
-        Return whether any members are retained.
+        Unused members are skipped during native argument declaration, before their ArgumentSlot entries are created.
+        Every existing ArgumentSlot must be retained. This method only removes empty containers left in the plan.
         """
         self.members[:] = [
             (name, member_plan)
             for name, member_plan in self.members
-            if member_plan.is_container is False or member_plan.prune_unused_members()
+            if member_plan.is_container is False or member_plan.remove_empty_containers()
         ]
         return bool(self.members)
 
@@ -58,5 +59,5 @@ def create_kernel_launch_plan(argument_launch_plans: list[ArgumentLaunchPlan | N
         (index, argument_launch_plan)
         for index, argument_launch_plan in enumerate(argument_launch_plans)
         if argument_launch_plan is not None
-        and (argument_launch_plan.is_container is False or argument_launch_plan.prune_unused_members())
+        and (argument_launch_plan.is_container is False or argument_launch_plan.remove_empty_containers())
     )
