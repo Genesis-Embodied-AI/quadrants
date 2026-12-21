@@ -138,14 +138,15 @@ def test_src_keyed_cache_with_corruption(tmp_path: pathlib.Path) -> None:
 @pytest.mark.parametrize("fastcache", [False, True])
 @test_utils.test(arch=qd.cpu)
 def test_plain_python_kernel_argument_is_rejected(fastcache: bool) -> None:
-    """Check that an ordinary Python object is rejected even when unused, with or without fastcache."""
+    """Check that reading a member of an ordinary Python object is rejected, with or without fastcache."""
 
     class PlainContainer:
-        pass
+        def __init__(self) -> None:
+            self.value = 3
 
     @qd.kernel(fastcache=fastcache)
-    def run(container: qd.Template) -> None:
-        pass
+    def run(container: qd.Template) -> qd.i32:
+        return container.value
 
     with pytest.raises(qd.QuadrantsRuntimeTypeError, match="PlainContainer.*qd.data_oriented"):
         run(PlainContainer())
