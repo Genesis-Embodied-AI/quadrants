@@ -135,45 +135,47 @@ def test_classfunc_in_zipimported_module(tmp_path, monkeypatch):
     assert foo.val[()] == 3
 
 
-@pytest.mark.parametrize("location", ["direct", "base", "subclass"])
+@pytest.mark.parametrize("location", ["direct", "base", "subclass", "nested"])
+@test_utils.test(arch=qd.cpu)
 def test_data_oriented_rejects_slots(location: str) -> None:
-    """Check that data-oriented classes reject slots declared directly, inherited, or introduced by a subclass."""
-    with pytest.raises(qd.QuadrantsSyntaxError, match="cannot define or inherit __slots__"):
-        if location == "direct":
+    """Check that kernels reject slotted data-oriented arguments, including inherited slots and nested objects."""
+    if location == "base":
 
-            @qd.data_oriented
-            class Slotted:
-                __slots__ = ("value", "__weakref__")
+        class SlottedBase:
+            __slots__ = ("value",)
 
-        elif location == "base":
+        @qd.data_oriented
+        class Container(SlottedBase):
+            pass
 
-            class SlottedBase:
-                __slots__ = ("value",)
+    elif location == "subclass":
 
-            @qd.data_oriented
-            class Derived(SlottedBase):
-                pass
+        @qd.data_oriented
+        class Base:
+            pass
 
-        else:
+        class Container(Base):
+            __slots__ = ("value",)
 
-            @qd.data_oriented
-            class Base:
-                pass
+    else:
 
-            class SlottedSubclass(Base):
-                __slots__ = ("value",)
+        @qd.data_oriented
+        class Container:
+            __slots__ = ("value", "__weakref__")
 
-
-def test_data_oriented_preserves_subclass_hook() -> None:
-    """Check that a data-oriented class still passes subclass options to its existing subclass hook."""
+    container = Container()
+    container.value = 3
 
     @qd.data_oriented
-    class Base:
-        def __init_subclass__(cls, *, value: int, **kwargs: object) -> None:
-            super().__init_subclass__(**kwargs)
-            cls.value = value
+    class Parent:
+        def __init__(self, child: object) -> None:
+            self.child = child
 
-    class Derived(Base, value=3):
-        pass
+    @qd.kernel
+    def read(arg: qd.Template) -> qd.i32:
+        if qd.static(location == "nested"):
+            return arg.child.value
+        return arg.value
 
-    assert Derived.value == 3
+    with pytest.raises(qd.QuadrantsRuntimeTypeError, match="defines or inherits __slots__"):
+        read(Parent(container) if location == "nested" else container)
