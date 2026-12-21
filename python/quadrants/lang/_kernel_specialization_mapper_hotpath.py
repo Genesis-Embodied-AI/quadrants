@@ -73,7 +73,6 @@ from quadrants.types import (
     sparse_matrix_builder,
     template,
 )
-from quadrants.types.compound_types import CompoundType
 
 # Default ndarray annotation for Tensor-resolved-as-ndarray. Defining at module scope avoids re-allocating per call.
 # boundary defaults to UNSAFE (the same default a bare `qd.types.ndarray()` would produce).
@@ -122,7 +121,6 @@ _TEMPLATE_VALUE_TYPES = (
     Struct,
     AnyArray,
     _qd_core.DataTypeCxx,
-    CompoundType,
 )
 
 
