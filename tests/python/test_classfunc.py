@@ -1,6 +1,9 @@
 import importlib
 import textwrap
 import zipfile
+from abc import ABC
+
+import pytest
 
 import quadrants as qd
 from quadrants.lang.misc import get_host_arch_list
@@ -131,3 +134,65 @@ def test_classfunc_in_zipimported_module(tmp_path, monkeypatch):
     foo = module.Foo()
     foo.fill()
     assert foo.val[()] == 3
+
+
+@pytest.mark.parametrize("location", ["direct", "base", "subclass", "nested"])
+@test_utils.test(arch=qd.cpu)
+def test_data_oriented_rejects_slots(location: str) -> None:
+    """Check that kernels reject slotted data-oriented arguments, including inherited slots and nested objects."""
+    if location == "base":
+
+        class SlottedBase:
+            __slots__ = ("value",)
+
+        @qd.data_oriented
+        class Container(SlottedBase):
+            pass
+
+    elif location == "subclass":
+
+        @qd.data_oriented
+        class Base:
+            pass
+
+        class Container(Base):
+            __slots__ = ("value",)
+
+    else:
+
+        @qd.data_oriented
+        class Container:
+            __slots__ = ("value", "__weakref__")
+
+    container = Container()
+    container.value = 3
+
+    @qd.data_oriented
+    class Parent:
+        def __init__(self, child: object) -> None:
+            self.child = child
+
+    @qd.kernel
+    def read(arg: qd.Template) -> qd.i32:
+        if qd.static(location == "nested"):
+            return arg.child.value
+        return arg.value
+
+    with pytest.raises(qd.QuadrantsRuntimeTypeError, match="lacks an instance dictionary or stores members in slots"):
+        read(Parent(container) if location == "nested" else container)
+
+
+@test_utils.test(arch=qd.cpu)
+def test_data_oriented_accepts_empty_slot_base() -> None:
+    """Check that a data-oriented ABC subclass can supply members stored in its normal instance dictionary."""
+
+    @qd.data_oriented
+    class Container(ABC):
+        def __init__(self) -> None:
+            self.value = 3
+
+    @qd.kernel
+    def read(arg: qd.Template) -> qd.i32:
+        return arg.value
+
+    assert read(Container()) == 3
