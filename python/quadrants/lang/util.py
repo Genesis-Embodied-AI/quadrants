@@ -354,6 +354,8 @@ def cached_reject_slotted_data_oriented_class(data_oriented_class: type) -> None
     if has_slots is None:
         # Empty-slot bases such as ABC are safe when the instance still has a dictionary.
         # Member descriptors identify actual slot storage, rather than the __slots__ declaration.
+        # Named-tuple subclasses can have a dictionary, but their named values still live in tuple storage.
+        # Their field descriptors are not MemberDescriptorType, so the MRO check below does not catch them.
         has_slots = issubclass(data_oriented_class, tuple) or (
             # CPython uses __dictoffset__ to locate the instance dictionary pointer in the object's memory layout.
             # Zero means no instance dictionary; positive and negative values both indicate dictionary support.
