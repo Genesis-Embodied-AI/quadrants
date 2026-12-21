@@ -322,7 +322,9 @@ def declare_args_for_ndarrays_in_containers(ctx: FuncCompilePassContext) -> None
         # rather than the ndarray itself, as happens inside an inlined `@qd.func` body.
         arr._qd_source_ndarray_id = key
         cache[key] = arr
-        container_launch_plan.members.append((member_name, LeafLaunchPlan(ndarray_type.NdarrayType(), arg_id_vec[0])))
+        container_launch_plan.members.append(
+            (member_name, LeafLaunchPlan(ndarray_type.NdarrayType(), slot=arg_id_vec[0]))
+        )
         argument_path = (runtime_arg_metas[arg_idx].name, *attr_chain)
         pass_ctx.ndarray_argument_paths.update(argument_path[:length] for length in range(2, len(argument_path) + 1))
 
