@@ -289,7 +289,7 @@ sim.step()
 
 `@qd.data_oriented` objects can also be passed as `qd.Template` parameters to kernels defined outside the class, and they support nesting (one `@qd.data_oriented` struct containing another).
 
-Ordinary Python class instances, including `types.SimpleNamespace` and classes with `__slots__`, cannot be passed as kernel containers. Decorate the class with `@qd.data_oriented`, or use a frozen Python dataclass with a `qd.RuntimeTyped` parameter. This restriction also applies when an ordinary object is inside a Python tuple passed as a template argument. Scalars, fields, and functions remain valid template arguments.
+Ordinary Python class instances, including `types.SimpleNamespace` and classes with `__slots__`, cannot be passed as kernel containers. Decorate the class with `@qd.data_oriented`, or use a frozen Python dataclass. This restriction also applies when an ordinary object is inside a Python tuple passed as a template argument. Scalars, fields, and functions remain valid template arguments.
 
 ### Primitive members
 

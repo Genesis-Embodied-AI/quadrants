@@ -211,8 +211,7 @@ def _build_arg_mem_spec_sig(
         if not isinstance(arg, _TEMPLATE_VALUE_TYPES):
             raise QuadrantsRuntimeTypeError(
                 f"Argument {diagnostic_argument_path!r} has unsupported template type {arg_type.__name__!r}. "
-                "Decorate Python container classes with @qd.data_oriented, or use a frozen dataclass "
-                "with a qd.RuntimeTyped parameter."
+                "Decorate Python container classes with @qd.data_oriented, or use a frozen dataclass."
             )
 
         return arg
