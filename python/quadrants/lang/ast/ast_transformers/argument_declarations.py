@@ -111,8 +111,8 @@ def bind_kernel_arg(
     argument_type: Any,
     this_arg_mem_spec_sig: tuple[Any, ...] | None,
     arg_value: Any = None,
-) -> LeafLaunchPlan | ContainerLaunchPlan:
-    """Declare a direct kernel argument and return its leaf or container launch plan."""
+) -> LeafLaunchPlan | ContainerLaunchPlan | None:
+    """Declare a direct kernel argument and return its launch plan, or None if no runtime values need passing."""
     if is_runtime_dataclass_schema(argument_type):
         container_launch_plan = ContainerLaunchPlan(argument_type)
         decl_dataclass_args(
@@ -129,9 +129,13 @@ def bind_kernel_arg(
         arg_value,
     )
     ctx.create_variable(argument_name, obj)
-    # If there is no argument slot, create an empty container plan in case runtime members are discovered later.
-    # If none are added, the empty plan is removed before launch.
-    return argument_launch_plan if argument_launch_plan is not None else ContainerLaunchPlan(argument_type)
+    if argument_launch_plan is not None:
+        return argument_launch_plan
+
+    if is_dataclass_instance(obj) or is_data_oriented(obj):
+        return ContainerLaunchPlan(argument_type)
+
+    return None
 
 
 def decl_dataclass_args(
@@ -346,9 +350,9 @@ def declare_args_for_ndarrays_in_containers(ctx: FuncCompilePassContext) -> None
             val = val._unwrap()
         if isinstance(val, _ndarray.Ndarray):
             continue
-        argument_launch_plan = pass_ctx.argument_launch_plans[i]
-        assert isinstance(argument_launch_plan, ContainerLaunchPlan)
         if is_dataclass_instance(val) or is_data_oriented(val):
+            argument_launch_plan = pass_ctx.argument_launch_plans[i]
+            assert isinstance(argument_launch_plan, ContainerLaunchPlan)
             _walk_obj(val, i, (), {id(val)}, argument_launch_plan)
 
 
