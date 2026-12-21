@@ -119,7 +119,6 @@ _TEMPLATE_VALUE_TYPES = (
     Field,
     Matrix,
     Struct,
-    AnyArray,
     _qd_core.DataTypeCxx,
 )
 
