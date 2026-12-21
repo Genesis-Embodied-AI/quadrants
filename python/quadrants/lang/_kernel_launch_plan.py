@@ -5,7 +5,7 @@ from typing import Any
 
 
 @dataclass(frozen=True, slots=True)
-class ArgumentSlot:
+class ArgumentLaunchPlan:
     """Describe one runtime value and its allocated native argument slot."""
 
     annotation: Any
@@ -20,7 +20,7 @@ class ContainerLaunchPlan:
     """
 
     annotation: Any = None
-    members: list[tuple[str, "ArgumentLaunchPlan"]] = field(default_factory=list)
+    members: list[tuple[str, "LaunchPlan"]] = field(default_factory=list)
 
     def get_container_member(self, name: str) -> "ContainerLaunchPlan":
         """Get or create a child container plan during compilation."""
@@ -38,16 +38,16 @@ class ContainerLaunchPlan:
         self.members[:] = [
             (name, member_plan)
             for name, member_plan in self.members
-            if isinstance(member_plan, ArgumentSlot) or member_plan.remove_empty_containers()
+            if isinstance(member_plan, ArgumentLaunchPlan) or member_plan.remove_empty_containers()
         ]
         return bool(self.members)
 
 
-ArgumentLaunchPlan = ArgumentSlot | ContainerLaunchPlan
-KernelLaunchPlan = tuple[tuple[int, ArgumentLaunchPlan], ...]
+LaunchPlan = ArgumentLaunchPlan | ContainerLaunchPlan
+KernelLaunchPlan = tuple[tuple[int, LaunchPlan], ...]
 
 
-def create_kernel_launch_plan(argument_launch_plans: list[ArgumentLaunchPlan | None]) -> KernelLaunchPlan:
+def create_kernel_launch_plan(argument_launch_plans: list[LaunchPlan | None]) -> KernelLaunchPlan:
     """Take the list of plans built during compilation and produce the plan used at launch.
 
     It:
@@ -59,13 +59,13 @@ def create_kernel_launch_plan(argument_launch_plans: list[ArgumentLaunchPlan | N
     For example, if the container has retained members:
 
     ```python
-    [ArgumentSlot(...), None, ContainerLaunchPlan(...)]
+    [ArgumentLaunchPlan(...), None, ContainerLaunchPlan(...)]
     ```
 
     becomes:
 
     ```python
-    ((0, ArgumentSlot(...)), (2, ContainerLaunchPlan(...)))
+    ((0, ArgumentLaunchPlan(...)), (2, ContainerLaunchPlan(...)))
     ```
 
     At launch, those indices select `py_args[0]` and `py_args[2]`. The slots inside each plan identify where their values
@@ -75,5 +75,5 @@ def create_kernel_launch_plan(argument_launch_plans: list[ArgumentLaunchPlan | N
         (index, argument_launch_plan)
         for index, argument_launch_plan in enumerate(argument_launch_plans)
         if argument_launch_plan is not None
-        and (isinstance(argument_launch_plan, ArgumentSlot) or argument_launch_plan.remove_empty_containers())
+        and (isinstance(argument_launch_plan, ArgumentLaunchPlan) or argument_launch_plan.remove_empty_containers())
     )

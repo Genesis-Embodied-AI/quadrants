@@ -341,15 +341,15 @@ def test_argument_values_follow_recorded_slots(reorder: str, monkeypatch: pytest
     kernel_module = importlib.import_module("quadrants.lang.kernel")
     from quadrants.lang._kernel_launch_plan import (
         ArgumentLaunchPlan,
-        ArgumentSlot,
         KernelLaunchPlan,
+        LaunchPlan,
     )
     from quadrants.lang.ast.ast_transformer_utils import FuncCompilePassContext
     from quadrants.lang.ast.ast_transformers import function_def_transformer
 
     if reorder == "declarations":
         bind_kernel_arg = function_def_transformer.bind_kernel_arg
-        plans_by_name: dict[str, ArgumentLaunchPlan] = {}
+        plans_by_name: dict[str, LaunchPlan] = {}
 
         def bind_in_reverse(
             ctx: FuncCompilePassContext,
@@ -357,7 +357,7 @@ def test_argument_values_follow_recorded_slots(reorder: str, monkeypatch: pytest
             argument_type: Any,
             this_arg_mem_spec_sig: tuple[Any, ...] | None,
             arg_value: Any = None,
-        ) -> ArgumentLaunchPlan:
+        ) -> LaunchPlan:
             if not plans_by_name:
                 assert ctx.py_args is not None
                 assert ctx.arg_mem_spec_sigs is not None
@@ -372,15 +372,15 @@ def test_argument_values_follow_recorded_slots(reorder: str, monkeypatch: pytest
     else:
         create_plan = kernel_module.create_kernel_launch_plan
 
-        def reverse_members(argument_launch_plan: ArgumentLaunchPlan) -> None:
-            if isinstance(argument_launch_plan, ArgumentSlot):
+        def reverse_members(argument_launch_plan: LaunchPlan) -> None:
+            if isinstance(argument_launch_plan, ArgumentLaunchPlan):
                 return
 
             argument_launch_plan.members.reverse()
             for _, member_launch_plan in argument_launch_plan.members:
                 reverse_members(member_launch_plan)
 
-        def create_reversed_plan(argument_launch_plans: list[ArgumentLaunchPlan | None]) -> KernelLaunchPlan:
+        def create_reversed_plan(argument_launch_plans: list[LaunchPlan | None]) -> KernelLaunchPlan:
             plan = create_plan(argument_launch_plans)
             for _, argument_launch_plan in plan:
                 reverse_members(argument_launch_plan)
