@@ -349,30 +349,24 @@ def test_argument_values_follow_recorded_slots(reorder: str, monkeypatch: pytest
 
     if reorder == "declarations":
         bind_kernel_arg = function_def_transformer.bind_kernel_arg
-        pending: list[tuple[Any, ...]] = []
+        plans_by_name: dict[str, ArgumentLaunchPlan] = {}
 
         def bind_in_reverse(
             ctx: FuncCompilePassContext,
             argument_name: str,
             argument_type: Any,
             this_arg_mem_spec_sig: tuple[Any, ...] | None,
-            argument_index: int,
             arg_value: Any = None,
-        ) -> None:
-            pending.append(
-                (
-                    ctx,
-                    argument_name,
-                    argument_type,
-                    this_arg_mem_spec_sig,
-                    argument_index,
-                    arg_value,
-                )
-            )
-            if len(pending) == len(ctx.runtime_arg_metas):
-                for args in reversed(pending):
-                    bind_kernel_arg(*args)
-                pending.clear()
+        ) -> ArgumentLaunchPlan:
+            if not plans_by_name:
+                assert ctx.py_args is not None
+                assert ctx.arg_mem_spec_sigs is not None
+                for i in reversed(range(len(ctx.runtime_arg_metas))):
+                    arg_meta = ctx.runtime_arg_metas[i]
+                    plans_by_name[arg_meta.name] = bind_kernel_arg(
+                        ctx, arg_meta.name, arg_meta.annotation, ctx.arg_mem_spec_sigs[i], ctx.py_args[i]
+                    )
+            return plans_by_name.pop(argument_name)
 
         monkeypatch.setattr(function_def_transformer, "bind_kernel_arg", bind_in_reverse)
     else:

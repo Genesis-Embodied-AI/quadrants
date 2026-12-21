@@ -110,17 +110,15 @@ def bind_kernel_arg(
     argument_name: str,
     argument_type: Any,
     this_arg_mem_spec_sig: tuple[Any, ...] | None,
-    argument_index: int,
     arg_value: Any = None,
-) -> None:
-    """Declare a direct kernel argument and store its plan at the original Python argument position."""
+) -> ArgumentSlot | ContainerLaunchPlan:
+    """Declare a direct kernel argument and return its argument slot or container launch plan."""
     if is_runtime_dataclass_schema(argument_type):
         container_launch_plan = ContainerLaunchPlan(argument_type)
         decl_dataclass_args(
             ctx, (argument_name,), argument_type, this_arg_mem_spec_sig, container_launch_plan, arg_value
         )
-        ctx.kernel_compile_context.current_pass.argument_launch_plans[argument_index] = container_launch_plan
-        return
+        return container_launch_plan
 
     obj, argument_slot = prepare_argument_declaration(
         ctx,
@@ -130,12 +128,10 @@ def bind_kernel_arg(
         "",
         arg_value,
     )
+    ctx.create_variable(argument_name, obj)
     # If there is no argument slot, create an empty container plan in case runtime members are discovered later.
     # If none are added, the empty plan is removed before launch.
-    ctx.kernel_compile_context.current_pass.argument_launch_plans[argument_index] = (
-        argument_slot if argument_slot is not None else ContainerLaunchPlan(argument_type)
-    )
-    ctx.create_variable(argument_name, obj)
+    return argument_slot if argument_slot is not None else ContainerLaunchPlan(argument_type)
 
 
 def decl_dataclass_args(

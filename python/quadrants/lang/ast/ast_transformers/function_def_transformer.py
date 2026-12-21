@@ -53,12 +53,11 @@ class FunctionDefTransformer:
         pass_ctx.argument_launch_plans = [None] * len(runtime_arg_metas)
         for i in range(len(args.args)):
             runtime_arg_meta = runtime_arg_metas[i]
-            bind_kernel_arg(
+            pass_ctx.argument_launch_plans[i] = bind_kernel_arg(
                 ctx,
                 runtime_arg_meta.name,
                 runtime_arg_meta.annotation,
                 ctx.arg_mem_spec_sigs[i] if ctx.arg_mem_spec_sigs is not None else (),
-                i,
                 ctx.py_args[i] if ctx.py_args is not None else None,
             )
 
