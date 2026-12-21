@@ -27,7 +27,10 @@ class ArgumentLaunchPlan:
         return argument_launch_plan
 
     def prune_unused_members(self) -> bool:
-        """Remove compile-time-only children and return whether this plan supplies any native arguments."""
+        """Retain members with a native argument slot or descendants with one.
+
+        Return whether this plan has a native argument slot or any retained members.
+        """
         self.members[:] = [
             (name, argument_launch_plan)
             for name, argument_launch_plan in self.members
