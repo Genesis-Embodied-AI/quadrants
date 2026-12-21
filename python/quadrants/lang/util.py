@@ -356,12 +356,8 @@ def cached_reject_slotted_data_oriented_class(data_oriented_class: type) -> None
         # Empty-slot bases such as ABC are safe when the instance still has a dictionary.
         # Member descriptors identify actual slot storage, rather than the __slots__ declaration.
         has_slots = not issubclass(data_oriented_class, tuple) and (
-            # __dictoffset__ describes where the instance dictionary pointer is stored in the object's memory layout.
-            # "Where" means a byte offset within that layout. In CPython:
-            # - A positive value specifies that offset.
-            # - A negative value indicates a different dictionary-storage arrangement.
-            # - Zero is a special marker meaning no instance dictionary, not "the dictionary starts at byte zero".
-            # This check only distinguishes zero from nonzero; it does not access memory directly.
+            # CPython uses __dictoffset__ to locate the instance dictionary pointer in the object's memory layout.
+            # Zero means no instance dictionary; positive and negative values both indicate dictionary support.
             data_oriented_class.__dictoffset__ == 0
             or any(
                 isinstance(member, types.MemberDescriptorType)
