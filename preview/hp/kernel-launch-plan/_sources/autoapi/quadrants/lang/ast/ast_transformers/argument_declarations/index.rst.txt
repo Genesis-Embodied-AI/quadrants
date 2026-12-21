@@ -14,8 +14,9 @@ Functions
 
 .. autoapisummary::
 
+   quadrants.lang.ast.ast_transformers.argument_declarations.prepare_argument_declaration
    quadrants.lang.ast.ast_transformers.argument_declarations.bind_kernel_arg
-   quadrants.lang.ast.ast_transformers.argument_declarations.declare_dataclass_arguments
+   quadrants.lang.ast.ast_transformers.argument_declarations.decl_dataclass_args
    quadrants.lang.ast.ast_transformers.argument_declarations.declare_args_for_ndarrays_in_containers
    quadrants.lang.ast.ast_transformers.argument_declarations.bind_func_arg
 
@@ -23,14 +24,21 @@ Functions
 Module Contents
 ---------------
 
-.. py:function:: bind_kernel_arg(ctx: quadrants.lang.ast.ast_transformer_utils.FuncCompilePassContext, argument_name: str, argument_type: Any, this_arg_mem_spec_sig: tuple[Any, ...] | None, argument_launch_plan: quadrants.lang._kernel_launch_plan.ArgumentLaunchPlan, arg_value: Any = None) -> None
+.. py:function:: prepare_argument_declaration(ctx: quadrants.lang.ast.ast_transformer_utils.FuncCompilePassContext, annotation: Any, name: str, this_arg_mem_spec_sig: tuple[Any, ...] | None, prefix_name: str, py_value: Any = None) -> tuple[Any, quadrants.lang._kernel_launch_plan.ArgumentSlot | None]
 
-   Bind a direct kernel argument, delegating dataclasses to the shared member binder.
+   Return the compiler value and its native argument slot, or None when no native parameter is declared.
 
 
-.. py:function:: declare_dataclass_arguments(ctx: quadrants.lang.ast.ast_transformer_utils.FuncCompilePassContext, parent_argument_path: quadrants.lang._name_utils.ArgumentPath, argument_type: Any, this_arg_mem_spec_sig: tuple[Any, ...] | None, argument_launch_plan: quadrants.lang._kernel_launch_plan.ArgumentLaunchPlan, arg_value: Any = None) -> None
+.. py:function:: bind_kernel_arg(ctx: quadrants.lang.ast.ast_transformer_utils.FuncCompilePassContext, argument_name: str, argument_type: Any, this_arg_mem_spec_sig: tuple[Any, ...] | None, argument_index: int, arg_value: Any = None) -> None
+
+   Declare a direct kernel argument and store its plan at the original Python argument position.
+
+
+.. py:function:: decl_dataclass_args(ctx: quadrants.lang.ast.ast_transformer_utils.FuncCompilePassContext, parent_argument_path: quadrants.lang._name_utils.ArgumentPath, argument_type: Any, this_arg_mem_spec_sig: tuple[Any, ...] | None, argument_launch_plan: quadrants.lang._kernel_launch_plan.ContainerLaunchPlan, arg_value: Any = None) -> None
 
    Declare native arguments for a dataclass tree and record their launch slots during compilation.
+
+   Return None. Populate the supplied container launch plan and register compiler variables in the compilation context.
 
 
 .. py:function:: declare_args_for_ndarrays_in_containers(ctx: quadrants.lang.ast.ast_transformer_utils.FuncCompilePassContext) -> None

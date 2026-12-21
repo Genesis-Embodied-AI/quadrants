@@ -296,7 +296,7 @@ Module Contents
 
 
    .. py:attribute:: argument_launch_plans
-      :type:  list[quadrants.lang._kernel_launch_plan.ArgumentLaunchPlan]
+      :type:  list[quadrants.lang._kernel_launch_plan.ArgumentLaunchPlan | None]
       :value: []
 
 
