@@ -28,6 +28,8 @@ a consequence of inlining 'is_dataclass' and 'fields'.
 import sys
 import weakref
 from dataclasses import _FIELD, _FIELDS
+from enum import Enum
+from types import BuiltinFunctionType, FunctionType, MethodType
 from typing import Any, Union, cast
 
 import numpy as np
@@ -47,6 +49,7 @@ from quadrants.lang._final.final_dataclass_fields import (
     final_field_names,
 )
 from quadrants.lang._ndarray import Ndarray
+from quadrants.lang._quadrants_callable import BoundQuadrantsCallable, QuadrantsCallable
 from quadrants.lang._runtime_typing.types import (
     DataclassSchema,
     DeferredMemberType,
@@ -56,8 +59,10 @@ from quadrants.lang._runtime_typing.types import (
 from quadrants.lang.any_array import AnyArray
 from quadrants.lang.exception import QuadrantsRuntimeTypeError
 from quadrants.lang.expr import Expr
-from quadrants.lang.matrix import MatrixType
+from quadrants.lang.field import Field
+from quadrants.lang.matrix import Matrix, MatrixType
 from quadrants.lang.snode import SNode
+from quadrants.lang.struct import Struct
 from quadrants.lang.util import (
     is_data_oriented,
     to_quadrants_type,
@@ -68,6 +73,7 @@ from quadrants.types import (
     sparse_matrix_builder,
     template,
 )
+from quadrants.types.compound_types import CompoundType
 
 # Default ndarray annotation for Tensor-resolved-as-ndarray. Defining at module scope avoids re-allocating per call.
 # boundary defaults to UNSAFE (the same default a bare `qd.types.ndarray()` would produce).
@@ -90,6 +96,34 @@ _composite_mutable_types = {list, dict, set}
 # full specialization signature extraction.
 _primitive_types = {int, float, bool, type(None)}
 _np_ndarray = np.ndarray
+
+# Values that already have compile-time meaning without treating an ordinary object's attributes as a container.
+_TEMPLATE_VALUE_TYPES = (
+    type(None),
+    bool,
+    int,
+    float,
+    complex,
+    str,
+    bytes,
+    range,
+    slice,
+    frozenset,
+    type,
+    Enum,
+    np.generic,
+    FunctionType,
+    BuiltinFunctionType,
+    MethodType,
+    QuadrantsCallable,
+    BoundQuadrantsCallable,
+    Field,
+    Matrix,
+    Struct,
+    AnyArray,
+    _qd_core.DataTypeCxx,
+    CompoundType,
+)
 
 
 def _is_external_array(arg: Any) -> bool:
@@ -174,7 +208,13 @@ def _build_arg_mem_spec_sig(
             # Used attributes are frozen, so this instance's compiled inputs cannot change.
             return (id(arg), weakref.ref(arg))
 
-        # Return value directly for other types, i.e. primitive types and all qd.Field-derived classes
+        if not isinstance(arg, _TEMPLATE_VALUE_TYPES):
+            raise QuadrantsRuntimeTypeError(
+                f"Argument {diagnostic_argument_path!r} has unsupported template type {arg_type.__name__!r}. "
+                "Decorate Python container classes with @qd.data_oriented, or use a frozen dataclass "
+                "with a qd.RuntimeTyped parameter."
+            )
+
         return arg
     if annotation_type is ndarray_type.NdarrayType:
         if isinstance(arg, Ndarray):
