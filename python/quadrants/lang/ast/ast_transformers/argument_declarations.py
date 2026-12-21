@@ -142,7 +142,10 @@ def decl_dataclass_args(
     argument_launch_plan: ContainerLaunchPlan,
     arg_value: Any = None,
 ) -> None:
-    """Declare native arguments for a dataclass tree and record their launch slots during compilation."""
+    """Declare native arguments for a dataclass tree and record their launch slots during compilation.
+
+    Return None. Populate the supplied container launch plan and register compiler variables in the compilation context.
+    """
     argument_launch_plan.annotation = argument_type
     pruning = ctx.kernel_compile_context.pruning
     func_id = ctx.func.func_id

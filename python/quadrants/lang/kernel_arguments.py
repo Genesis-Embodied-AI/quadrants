@@ -72,6 +72,10 @@ class SparseMatrixProxy:
 
 
 def decl_scalar_arg(dtype: Any, name: str) -> tuple[Expr, int]:
+    """Declare a scalar parameter and return (expression, slot_number).
+
+    The expression reads the parameter inside the compiled kernel. The slot number identifies where launch code
+    supplies its value."""
     is_ref = False
     if isinstance(dtype, RefType):
         is_ref = True
@@ -109,6 +113,10 @@ def get_type_for_kernel_args(dtype, name):
 
 
 def decl_matrix_arg(matrixtype: MatrixType, name: str) -> tuple[Expr | Matrix, int]:
+    """Declare a matrix parameter and return (matrix, slot_number).
+
+    The matrix represents the parameter inside the compiled kernel. The slot number identifies where launch code
+    supplies its value."""
     arg_type = get_type_for_kernel_args(matrixtype, name)
     arg_id = impl.get_runtime().compiling_callable.insert_scalar_param(arg_type, name)
     argload_di = _qd_core.DebugInfo(impl.get_runtime().get_current_src_info())
@@ -117,6 +125,10 @@ def decl_matrix_arg(matrixtype: MatrixType, name: str) -> tuple[Expr | Matrix, i
 
 
 def decl_struct_arg(structtype: StructType, name: str) -> tuple[Struct, int]:
+    """Declare a struct parameter and return (struct, slot_number).
+
+    The struct represents the parameter inside the compiled kernel. The slot number identifies where launch code
+    supplies its value."""
     arg_type = get_type_for_kernel_args(structtype, name)
     arg_id = impl.get_runtime().compiling_callable.insert_scalar_param(arg_type, name)
     argload_di = _qd_core.DebugInfo(impl.get_runtime().get_current_src_info())
@@ -125,6 +137,10 @@ def decl_struct_arg(structtype: StructType, name: str) -> tuple[Struct, int]:
 
 
 def decl_sparse_matrix(dtype: Any, name: str) -> tuple[SparseMatrixProxy, int]:
+    """Declare a sparse matrix builder parameter and return (proxy, slot_number).
+
+    The proxy supports adding matrix entries inside the compiled kernel. The slot number identifies where launch code
+    supplies the builder pointer."""
     value_type = cook_dtype(dtype)
     ptr_type = cook_dtype(u64)
     # Treat the sparse matrix argument as a scalar since we only need to pass in the base pointer
@@ -144,6 +160,10 @@ def decl_ndarray_arg(
     boundary: BoundaryMode,
     layout=None,
 ) -> tuple[AnyArray, int]:
+    """Declare an ndarray parameter and return (array, slot_number).
+
+    The AnyArray object represents array access inside the compiled kernel. The slot number identifies where launch
+    code supplies the array argument."""
     arg_id = impl.get_runtime().compiling_callable.insert_ndarray_param(element_type, ndim, name, needs_grad)
     return (
         AnyArray(
@@ -155,6 +175,7 @@ def decl_ndarray_arg(
 
 
 def decl_ret(dtype):
+    """Declare a native return value of the given type. Return None."""
     if isinstance(dtype, StructType):
         dtype = dtype.dtype
     if isinstance(dtype, MatrixType):
