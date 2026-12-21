@@ -29,9 +29,9 @@ Module Contents
    Return the compiler value and its leaf launch plan, or None when no native parameter is declared.
 
 
-.. py:function:: bind_kernel_arg(ctx: quadrants.lang.ast.ast_transformer_utils.FuncCompilePassContext, argument_name: str, argument_type: Any, this_arg_mem_spec_sig: tuple[Any, ...] | None, arg_value: Any = None) -> quadrants.lang._kernel_launch_plan.LeafLaunchPlan | quadrants.lang._kernel_launch_plan.ContainerLaunchPlan
+.. py:function:: bind_kernel_arg(ctx: quadrants.lang.ast.ast_transformer_utils.FuncCompilePassContext, argument_name: str, argument_type: Any, this_arg_mem_spec_sig: tuple[Any, ...] | None, arg_value: Any = None) -> quadrants.lang._kernel_launch_plan.LeafLaunchPlan | quadrants.lang._kernel_launch_plan.ContainerLaunchPlan | None
 
-   Declare a direct kernel argument and return its leaf or container launch plan.
+   Declare a direct kernel argument and return its launch plan, or None if no runtime values need passing.
 
 
 .. py:function:: decl_dataclass_args(ctx: quadrants.lang.ast.ast_transformer_utils.FuncCompilePassContext, parent_argument_path: quadrants.lang._name_utils.ArgumentPath, dataclass_schema: quadrants.lang._runtime_typing.types.DataclassSchema, this_arg_mem_spec_sig: tuple[Any, ...] | None, container_launch_plan: quadrants.lang._kernel_launch_plan.ContainerLaunchPlan, arg_value: Any = None) -> None

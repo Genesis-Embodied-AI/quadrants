@@ -448,8 +448,8 @@
     <span class="n">argument_type</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
     <span class="n">this_arg_mem_spec_sig</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Any</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">arg_value</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">LeafLaunchPlan</span> <span class="o">|</span> <span class="n">ContainerLaunchPlan</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""Declare a direct kernel argument and return its leaf or container launch plan."""</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">LeafLaunchPlan</span> <span class="o">|</span> <span class="n">ContainerLaunchPlan</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Declare a direct kernel argument and return its launch plan, or None if no runtime values need passing."""</span>
     <span class="k">if</span> <span class="n">is_runtime_dataclass_schema</span><span class="p">(</span><span class="n">argument_type</span><span class="p">):</span>
         <span class="n">container_launch_plan</span> <span class="o">=</span> <span class="n">ContainerLaunchPlan</span><span class="p">(</span><span class="n">argument_type</span><span class="p">)</span>
         <span class="n">decl_dataclass_args</span><span class="p">(</span>
@@ -466,9 +466,13 @@
         <span class="n">arg_value</span><span class="p">,</span>
     <span class="p">)</span>
     <span class="n">ctx</span><span class="o">.</span><span class="n">create_variable</span><span class="p">(</span><span class="n">argument_name</span><span class="p">,</span> <span class="n">obj</span><span class="p">)</span>
-    <span class="c1"># If there is no argument slot, create an empty container plan in case runtime members are discovered later.</span>
-    <span class="c1"># If none are added, the empty plan is removed before launch.</span>
-    <span class="k">return</span> <span class="n">argument_launch_plan</span> <span class="k">if</span> <span class="n">argument_launch_plan</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">ContainerLaunchPlan</span><span class="p">(</span><span class="n">argument_type</span><span class="p">)</span></div>
+    <span class="k">if</span> <span class="n">argument_launch_plan</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">argument_launch_plan</span>
+
+    <span class="k">if</span> <span class="n">is_dataclass_instance</span><span class="p">(</span><span class="n">obj</span><span class="p">)</span> <span class="ow">or</span> <span class="n">is_data_oriented</span><span class="p">(</span><span class="n">obj</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">ContainerLaunchPlan</span><span class="p">(</span><span class="n">argument_type</span><span class="p">)</span>
+
+    <span class="k">return</span> <span class="kc">None</span></div>
 
 
 
@@ -689,11 +693,9 @@
             <span class="n">val</span> <span class="o">=</span> <span class="n">val</span><span class="o">.</span><span class="n">_unwrap</span><span class="p">()</span>
         <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">val</span><span class="p">,</span> <span class="n">_ndarray</span><span class="o">.</span><span class="n">Ndarray</span><span class="p">):</span>
             <span class="k">continue</span>
-        <span class="n">argument_launch_plan</span> <span class="o">=</span> <span class="n">pass_ctx</span><span class="o">.</span><span class="n">argument_launch_plans</span><span class="p">[</span><span class="n">i</span><span class="p">]</span>
-        <span class="k">assert</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">argument_launch_plan</span><span class="p">,</span> <span class="n">ContainerLaunchPlan</span><span class="p">)</span>
-        <span class="k">if</span> <span class="n">is_dataclass_instance</span><span class="p">(</span><span class="n">val</span><span class="p">):</span>
-            <span class="n">_walk_obj</span><span class="p">(</span><span class="n">val</span><span class="p">,</span> <span class="n">i</span><span class="p">,</span> <span class="p">(),</span> <span class="p">{</span><span class="nb">id</span><span class="p">(</span><span class="n">val</span><span class="p">)},</span> <span class="n">argument_launch_plan</span><span class="p">)</span>
-        <span class="k">elif</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">val</span><span class="p">,</span> <span class="s2">"__dict__"</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">is_dataclass_instance</span><span class="p">(</span><span class="n">val</span><span class="p">)</span> <span class="ow">or</span> <span class="n">is_data_oriented</span><span class="p">(</span><span class="n">val</span><span class="p">):</span>
+            <span class="n">argument_launch_plan</span> <span class="o">=</span> <span class="n">pass_ctx</span><span class="o">.</span><span class="n">argument_launch_plans</span><span class="p">[</span><span class="n">i</span><span class="p">]</span>
+            <span class="k">assert</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">argument_launch_plan</span><span class="p">,</span> <span class="n">ContainerLaunchPlan</span><span class="p">)</span>
             <span class="n">_walk_obj</span><span class="p">(</span><span class="n">val</span><span class="p">,</span> <span class="n">i</span><span class="p">,</span> <span class="p">(),</span> <span class="p">{</span><span class="nb">id</span><span class="p">(</span><span class="n">val</span><span class="p">)},</span> <span class="n">argument_launch_plan</span><span class="p">)</span></div>
 
 
