@@ -18,6 +18,7 @@ from quadrants import _logging
 from quadrants.lang._kernel_launch_plan import (
     KernelLaunchPlan,
     create_kernel_launch_plan,
+    set_args_from_launch_plan,
 )
 from quadrants.lang._name_utils import ArgumentPath
 
@@ -783,7 +784,7 @@ class Kernel(FuncBase):
             launch_ctx_buffer: dict[KernelBatchedArgType, list[tuple]] = defaultdict(list)
             is_launch_ctx_cacheable = True
             for arg_index, argument_launch_plan in self._launch_plan_by_key[key]:
-                is_launch_ctx_cacheable &= self._set_args_from_launch_plan(
+                is_launch_ctx_cacheable &= set_args_from_launch_plan(
                     argument_launch_plan, launch_ctx, launch_ctx_buffer, args[arg_index], callbacks
                 )
 

@@ -214,7 +214,7 @@ def test_dataclass_subclass_shares_schema_across_base_annotations(field_backend:
 @test_utils.test(arch=qd.cpu)
 def test_frozen_dc_caches_identity_keyed_against_metaclass_eq() -> None:
     """Check that schemas and launch caches distinguish dataclasses with metaclass-equal source classes."""
-    from quadrants.lang._func_base import _get_frozen_dc_unwrapped
+    from quadrants.lang._kernel_launch_plan import _get_frozen_dc_unwrapped
 
     class EqMeta(type):
         # Hostile spoof: make distinct classes compare and hash equal, which a class-keyed dict would conflate.
