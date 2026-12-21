@@ -48,7 +48,29 @@ KernelLaunchPlan = tuple[tuple[int, ArgumentLaunchPlan], ...]
 
 
 def create_kernel_launch_plan(argument_launch_plans: list[ArgumentLaunchPlan | None]) -> KernelLaunchPlan:
-    """Keep runtime roots with their Python argument indices after native parameter declaration is complete."""
+    """Take the list of plans built during compilation and produce the plan used at launch.
+
+    It:
+
+    - Removes empty containers.
+    - Skips entries with no plan.
+    - Pairs each remaining plan with its original Python argument index.
+
+    For example, if the container has retained members:
+
+    ```python
+    [ArgumentSlot(...), None, ContainerLaunchPlan(...)]
+    ```
+
+    becomes:
+
+    ```python
+    ((0, ArgumentSlot(...)), (2, ContainerLaunchPlan(...)))
+    ```
+
+    At launch, those indices select `py_args[0]` and `py_args[2]`. The slots inside each plan identify where their values
+    go in the native argument buffer.
+    """
     return tuple(
         (index, argument_launch_plan)
         for index, argument_launch_plan in enumerate(argument_launch_plans)
