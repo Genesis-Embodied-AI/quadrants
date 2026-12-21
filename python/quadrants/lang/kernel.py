@@ -77,7 +77,7 @@ from quadrants.types.compound_types import CompoundType
 from quadrants.types.enums import AutodiffMode
 from quadrants.types.utils import is_signed
 
-from ._func_base import FuncBase
+from ._func_base import FuncBase, _all_fields_by_dataclass_instance
 from ._kernel_types import (
     ArgsHash,
     CompiledKernelKeyType,
@@ -89,7 +89,6 @@ from ._kernel_types import (
 )
 from ._pruning import Pruning
 from ._quadrants_callable import QuadrantsCallable
-from ._runtime_typing.dataclass_launch_values import _all_fields_by_dataclass_instance
 from .ast.ast_transformer_utils import KernelCompileContext, KernelCompilePassContext
 
 # Define proxies for fast lookup

@@ -222,10 +222,10 @@ def test_dataclass_subclass_shares_schema_across_base_annotations(field_backend:
 @test_utils.test(arch=qd.cpu)
 def test_frozen_dc_caches_identity_keyed_against_metaclass_eq() -> None:
     """Check that schemas and launch caches distinguish dataclasses with metaclass-equal source classes."""
-    from quadrants.lang._runtime_typing.dataclass_launch_values import (
+    from quadrants.lang._func_base import (
         _all_fields_by_dataclass_instance,
+        _get_frozen_dc_unwrapped,
         _member_values_by_dataclass_instance,
-        cached_get_dataclass_member_values,
     )
 
     class EqMeta(type):
@@ -256,8 +256,8 @@ def test_frozen_dc_caches_identity_keyed_against_metaclass_eq() -> None:
     assert schema1 is not schema2 and schema1 != schema2
     assert len({schema1, schema2}) == 2
 
-    u1 = cached_get_dataclass_member_values(sub, schema1, schema1.fields)
-    u2 = cached_get_dataclass_member_values(sub, schema2, schema2.fields)
+    u1 = _get_frozen_dc_unwrapped(sub, schema1, schema1.fields)
+    u2 = _get_frozen_dc_unwrapped(sub, schema2, schema2.fields)
     assert set(u1) == {"x1"} and set(u2) == {"x2"}
 
     unwrapped_cache = _member_values_by_dataclass_instance.get(sub)
@@ -266,8 +266,8 @@ def test_frozen_dc_caches_identity_keyed_against_metaclass_eq() -> None:
     for schema in (schema1, schema2):
         assert unwrapped_cache[id(schema)][0] is schema
         assert all_field_cache[id(schema)][0] is schema
-    assert cached_get_dataclass_member_values(sub, schema2, schema2.fields) == u2
-    assert cached_get_dataclass_member_values(sub, schema1, schema1.fields) == u1
+    assert _get_frozen_dc_unwrapped(sub, schema2, schema2.fields) == u2
+    assert _get_frozen_dc_unwrapped(sub, schema1, schema1.fields) == u1
 
 
 # ---------------------------------------------------------------------------
@@ -454,8 +454,8 @@ def test_grouped_on_struct_ndarray_after_field_to_ndarray_switch():
 @test_utils.test(arch=qd.cpu)
 def test_dataclass_launch_values_do_not_add_instance_attributes(storage: str) -> None:
     """Check that repeated launch-value reads work without adding attributes, including for slotted dataclasses."""
-    from quadrants.lang._runtime_typing.dataclass_launch_values import (
-        cached_get_dataclass_member_values,
+    from quadrants.lang._func_base import (
+        _get_frozen_dc_unwrapped,
     )
 
     class WeakReferenceSupport:
@@ -473,7 +473,7 @@ def test_dataclass_launch_values_do_not_add_instance_attributes(storage: str) ->
     schema = cached_infer_dataclass_schema(state, "state")
     original_attributes = vars(state).copy() if storage == "dict" else None
     for _ in range(2):
-        values = cached_get_dataclass_member_values(state, schema, schema.fields)
+        values = _get_frozen_dc_unwrapped(state, schema, schema.fields)
         assert values["array"] is array
         assert values["count"] == 3
     if original_attributes is not None:
@@ -488,8 +488,8 @@ def test_dataclass_launch_value_cache_does_not_retain_parent_through_member() ->
     import gc
     import weakref
 
-    from quadrants.lang._runtime_typing.dataclass_launch_values import (
-        cached_get_dataclass_member_values,
+    from quadrants.lang._func_base import (
+        _get_frozen_dc_unwrapped,
     )
 
     class Member:
@@ -503,7 +503,7 @@ def test_dataclass_launch_value_cache_does_not_retain_parent_through_member() ->
     state = State(member)
     member.parent = state
     schema = cached_infer_dataclass_schema(state, "state")
-    assert cached_get_dataclass_member_values(state, schema, schema.fields)["member"] is member
+    assert _get_frozen_dc_unwrapped(state, schema, schema.fields)["member"] is member
     state_ref = weakref.ref(state)
     member_ref = weakref.ref(member)
     del state, member
