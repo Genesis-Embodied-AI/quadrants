@@ -353,14 +353,21 @@ def cached_reject_slotted_data_oriented_class(data_oriented_class: type) -> None
     has_slots = _has_slots_by_data_oriented_class.get(data_oriented_class)
     if has_slots is None:
         # Named tuples have separate member discovery and already prevent member reassignment.
-        has_slots = not issubclass(data_oriented_class, tuple) and any(
-            "__slots__" in base.__dict__ for base in data_oriented_class.__mro__
+        # Empty-slot bases such as ABC are safe when the instance still has a dictionary.
+        # Member descriptors identify actual slot storage, rather than the __slots__ declaration.
+        has_slots = not issubclass(data_oriented_class, tuple) and (
+            data_oriented_class.__dictoffset__ == 0
+            or any(
+                isinstance(member, types.MemberDescriptorType)
+                for base in data_oriented_class.__mro__
+                for member in base.__dict__.values()
+            )
         )
         _has_slots_by_data_oriented_class[data_oriented_class] = has_slots
     if has_slots:
         raise QuadrantsRuntimeTypeError(
             f"Data-oriented class {data_oriented_class.__name__!r} cannot be passed to a kernel "
-            "because it defines or inherits __slots__. "
+            "because it lacks an instance dictionary or stores members in slots. "
             "Remove __slots__ so its members are stored in __dict__."
         )
 

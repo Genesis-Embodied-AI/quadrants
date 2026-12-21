@@ -1,6 +1,7 @@
 import importlib
 import textwrap
 import zipfile
+from abc import ABC
 
 import pytest
 
@@ -177,5 +178,21 @@ def test_data_oriented_rejects_slots(location: str) -> None:
             return arg.child.value
         return arg.value
 
-    with pytest.raises(qd.QuadrantsRuntimeTypeError, match="defines or inherits __slots__"):
+    with pytest.raises(qd.QuadrantsRuntimeTypeError, match="lacks an instance dictionary or stores members in slots"):
         read(Parent(container) if location == "nested" else container)
+
+
+@test_utils.test(arch=qd.cpu)
+def test_data_oriented_accepts_empty_slot_base() -> None:
+    """Check that a data-oriented ABC subclass can supply members stored in its normal instance dictionary."""
+
+    @qd.data_oriented
+    class Container(ABC):
+        def __init__(self) -> None:
+            self.value = 3
+
+    @qd.kernel
+    def read(arg: qd.Template) -> qd.i32:
+        return arg.value
+
+    assert read(Container()) == 3
