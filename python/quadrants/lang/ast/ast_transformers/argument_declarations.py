@@ -115,9 +115,7 @@ def bind_kernel_arg(
     """Declare a direct kernel argument and store its plan at the original Python argument position."""
     if is_runtime_dataclass_schema(argument_type):
         container_plan = ContainerLaunchPlan(argument_type)
-        declare_dataclass_arguments(
-            ctx, (argument_name,), argument_type, this_arg_mem_spec_sig, container_plan, arg_value
-        )
+        decl_dataclass_args(ctx, (argument_name,), argument_type, this_arg_mem_spec_sig, container_plan, arg_value)
         ctx.kernel_compile_context.current_pass.argument_launch_plans[argument_index] = container_plan
         return
 
@@ -136,7 +134,7 @@ def bind_kernel_arg(
     ctx.create_variable(argument_name, obj)
 
 
-def declare_dataclass_arguments(
+def decl_dataclass_args(
     ctx: FuncCompilePassContext,
     parent_argument_path: ArgumentPath,
     argument_type: Any,
@@ -178,7 +176,7 @@ def declare_dataclass_arguments(
             # Keep the Python value so qd.static(config.field) can evaluate it at compile time.
             value = child
         elif is_runtime_dataclass_schema(field.type):
-            declare_dataclass_arguments(
+            decl_dataclass_args(
                 ctx,
                 argument_path,
                 field.type,
@@ -238,7 +236,7 @@ def declare_args_for_ndarrays_in_containers(ctx: FuncCompilePassContext) -> None
     def _walk_obj(
         obj: Any, arg_idx: int, path: tuple[str, ...], seen: set[int], argument_launch_plan: ContainerLaunchPlan
     ) -> None:
-        # Already handled by declare_dataclass_arguments.
+        # Already handled by decl_dataclass_args.
         if id(obj) in ctx.kernel_compile_context.current_pass.bound_dataclass_ids:
             return
 

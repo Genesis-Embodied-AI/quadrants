@@ -18,8 +18,8 @@ from quadrants.lang.ast.ast_transformers import graph_api
 from quadrants.lang.ast.ast_transformers.argument_declarations import (
     bind_func_arg,
     bind_kernel_arg,
+    decl_dataclass_args,
     declare_args_for_ndarrays_in_containers,
-    declare_dataclass_arguments,
 )
 from quadrants.lang.ast.ast_transformers.checkpoint_transformer import (
     CheckpointTransformer,
@@ -83,7 +83,7 @@ class FunctionDefTransformer:
             assert isinstance(argument_launch_plan, ContainerLaunchPlan)
             for member_name in path:
                 argument_launch_plan = argument_launch_plan.get_container_member(member_name)
-            declare_dataclass_arguments(ctx, argument_path, schema, None, argument_launch_plan, dataclass_instance)
+            decl_dataclass_args(ctx, argument_path, schema, None, argument_launch_plan, dataclass_instance)
         declare_args_for_ndarrays_in_containers(ctx)
         compiling_callable.finalize_params()
         # remove original args
