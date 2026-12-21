@@ -32,7 +32,7 @@ from quadrants.lang._runtime_typing.types import (
 from quadrants.lang.exception import QuadrantsRuntimeError, QuadrantsRuntimeTypeError
 from quadrants.lang.matrix import MatrixType
 from quadrants.lang.struct import StructType
-from quadrants.lang.util import cook_dtype, has_pytorch
+from quadrants.lang.util import cast_float, cast_int, cook_dtype, has_pytorch
 from quadrants.types import (
     ndarray_type,
     primitive_types,
@@ -181,18 +181,6 @@ def _get_frozen_dc_unwrapped(
         else:
             all_field_cache[id(struct_cls)] = (struct_cls, _all_field)
     return unwrapped
-
-
-def cast_float(x: float | np.floating | np.integer | int) -> float:
-    if not isinstance(x, (int, float, np.integer, np.floating)):
-        raise ValueError(f"Invalid argument type '{type(x)}")
-    return float(x)
-
-
-def cast_int(x: int | np.integer) -> int:
-    if not isinstance(x, (int, np.integer)):
-        raise ValueError(f"Invalid argument type '{type(x)}")
-    return int(x)
 
 
 def set_args_from_launch_plan(
