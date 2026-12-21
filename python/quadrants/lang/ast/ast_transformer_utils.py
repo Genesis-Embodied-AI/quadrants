@@ -199,10 +199,10 @@ class KernelCompileContext:
 
 
 class MemberBinding(NamedTuple):
-    """A member's pruning path, declared type, and result of compiling an access."""
+    """A member's pruning path, runtime annotation from its inferred schema, and result of compiling an access."""
 
     argument_path: ArgumentPath
-    annotation: Any
+    runtime_annotation: Any
     # Result of compiling a member access: an Expr for a runtime scalar, an array representation, a Python constant, or
     # a nested dataclass instance.
     member_access_result: Any

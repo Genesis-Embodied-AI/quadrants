@@ -170,7 +170,7 @@ def decl_dataclass_args(
         if existing is not None:
             # This is an alias of a member already processed through another path. Any native arguments it needs
             # have already been added to the kernel.
-            if existing.annotation is not field.type:
+            if existing.runtime_annotation is not field.type:
                 raise QuadrantsSyntaxError(
                     f"Conflicting annotations for shared member {format_argument_path(argument_path)!r}"
                 )
