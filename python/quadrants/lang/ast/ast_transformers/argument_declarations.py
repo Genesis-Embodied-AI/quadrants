@@ -160,13 +160,13 @@ def decl_dataclass_args(
         arg_value, dataclass_schema, format_argument_path(parent_argument_path)
     )
     final_names = dataclass_schema.final_names
-    bindings = ctx.kernel_compile_context.current_pass.binding_by_member
+    binding_by_member = ctx.kernel_compile_context.current_pass.binding_by_member
     for field_idx, field in enumerate(dataclass_schema.fields.values()):
         argument_path = create_argument_path(parent_argument_path, field.name)
         if pruning.enforcing and argument_path not in pruning.used_vars_by_func_id[func_id]:
             continue
         member_key = (id(arg_value), field.name)
-        existing = bindings.get(member_key)
+        existing = binding_by_member.get(member_key)
         if existing is not None:
             if existing.annotation is not field.type:
                 raise QuadrantsSyntaxError(
@@ -205,7 +205,7 @@ def decl_dataclass_args(
             )
             if argument_slot is not None:
                 container_launch_plan.members.append((field.name, argument_slot))
-        bindings[member_key] = MemberBinding(argument_path, field.type, value)
+        binding_by_member[member_key] = MemberBinding(argument_path, field.type, value)
 
 
 def declare_args_for_ndarrays_in_containers(ctx: FuncCompilePassContext) -> None:
