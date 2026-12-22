@@ -104,7 +104,7 @@ def test_ad_dataclass_field_gradients(wrapped: bool) -> None:
         for i in range(N):
             qd.atomic_add(s.loss[()], s.a[i] * s.b[i])
 
-    with qd.ad.Tape(loss._unwrap() if wrapped else loss):
+    with qd.ad.Tape(loss._impl if wrapped else loss):
         compute(state)
 
     # loss = sum_i a[i] * b[i]; dloss/da[i] = b[i]

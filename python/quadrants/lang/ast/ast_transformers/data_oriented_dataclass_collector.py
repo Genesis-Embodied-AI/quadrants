@@ -33,7 +33,7 @@ def _collect_dataclasses_in_data_oriented(
         if attr_name.startswith("_qd_"):
             continue
         if isinstance(attr_val, _TensorClass):
-            attr_val = attr_val._unwrap()
+            attr_val = attr_val._impl
         if is_dataclass_instance(attr_val):
             if id(attr_val) not in seen_ids:
                 seen_ids.add(id(attr_val))
@@ -61,7 +61,7 @@ def collect_dataclasses_in_data_oriented_args(
             continue
         val = py_args[i]
         if isinstance(val, _TensorClass):
-            val = val._unwrap()
+            val = val._impl
         if is_data_oriented(val):
             data_oriented_args.append((i, val))
 

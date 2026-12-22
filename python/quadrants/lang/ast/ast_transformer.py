@@ -835,7 +835,7 @@ class ASTTransformer(Builder):
             )
 
             if isinstance(node.ptr, _TensorClass):
-                node.ptr = node.ptr._unwrap()
+                node.ptr = node.ptr._impl
             node.ptr = ASTTransformer._promote_ndarray_if_declared(ctx, node.ptr)
         else:
             # Unpacked-vector group access on a `@qd.dataclass` Struct expression. Returns a transient
@@ -871,7 +871,7 @@ class ASTTransformer(Builder):
             )
 
             if isinstance(node.ptr, _TensorClass):
-                node.ptr = node.ptr._unwrap()
+                node.ptr = node.ptr._impl
             node.ptr = ASTTransformer._promote_ndarray_if_declared(ctx, node.ptr)
             node.violates_pure = node.value.violates_pure
             if node.violates_pure:
