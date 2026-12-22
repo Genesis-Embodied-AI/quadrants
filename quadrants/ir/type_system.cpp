@@ -157,6 +157,7 @@ int var_counter_ = 0;
 
 PRIM(i32)
 PRIM(i64)
+PRIM(f16)
 PRIM(f32)
 PRIM(f64)
 PRIM(u32)
@@ -335,6 +336,8 @@ void Operations::init_internals() {
   // instruction via inline asm in codegen_cuda.cpp (`__nv_fns` is *not* in the slim libdevice.10.bc we ship). Only
   // valid on the CUDA backend; the portable Python @qd.func fallback in qd.math.fns dispatches to this on CUDA only.
   PLAIN_OP(cuda_fns_u32, u32, false, u32, u32, i32);
+  PLAIN_OP(cuda_f32_to_f16_rd, f16, false, f32);
+  PLAIN_OP(cuda_f32_to_f16_ru, f16, false, f32);
 
 #undef CUDA_MATCH_SYNC
 #undef CUDA_SHFL_SYNC

@@ -408,3 +408,16 @@ def test_sign():
     assert foo(0.5) == 1.0
     assert foo(-0.5) == -1.0
     assert foo(0.0) == 0.0
+
+
+@test_utils.test(arch=qd.cuda)
+def test_directed_f16_rounding() -> None:
+    """Check that both signs of an f16 midpoint round to the enclosing endpoints."""
+
+    @qd.kernel
+    def bounds(x: qd.f32) -> tuple[qd.f32, qd.f32]:
+        return qd.cast(qd.math.f32_to_f16_rd(x), qd.f32), qd.cast(qd.math.f32_to_f16_ru(x), qd.f32)
+
+    assert tuple(bounds(1 + 2**-11)) == (1, 1 + 2**-10)
+    assert tuple(bounds(-1 - 2**-11)) == (-1 - 2**-10, -1)
+    assert tuple(bounds(1)) == (1, 1)

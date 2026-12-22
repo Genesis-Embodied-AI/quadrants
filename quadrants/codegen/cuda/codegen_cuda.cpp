@@ -799,6 +799,12 @@ class TaskCodeGenCUDA : public TaskCodeGenLLVM {
       // a CTA-scope fence orders memory as observed by the whole CTA, of which the subgroup is a subset.
       call("block_mem_fence");
       llvm_val[stmt] = tlctx->get_constant(0);
+    } else if (stmt->func_name == "cuda_f32_to_f16_rd" || stmt->func_name == "cuda_f32_to_f16_ru") {
+      auto ptx = stmt->func_name == "cuda_f32_to_f16_rd" ? "cvt.rm.f16.f32 $0, $1;" : "cvt.rp.f16.f32 $0, $1;";
+      auto type = llvm::FunctionType::get(builder->getInt16Ty(), {builder->getFloatTy()}, false);
+      auto convert = llvm::InlineAsm::get(type, ptx, "=h,f", false);
+      auto bits = builder->CreateCall(convert, {llvm_val[stmt->args[0]]});
+      llvm_val[stmt] = builder->CreateBitCast(bits, builder->getHalfTy());
     } else if (stmt->func_name == "cuda_fns_u32") {
       // Emit PTX inline asm directly: `fns.b32 dst, mask, base, offset`. The hardware op is available since SM 5.0, and
       // __nv_fns is *not* in the slim_libdevice.10.bc we ship (only popc / clz / ffs are kept), so we cannot route

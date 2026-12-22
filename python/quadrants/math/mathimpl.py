@@ -30,7 +30,7 @@ from quadrants.lang.ops import (
     tanh,
 )
 from quadrants.types import matrix, template, vector
-from quadrants.types.primitive_types import f64, i32, u32, u64
+from quadrants.types.primitive_types import f16, f32, f64, i32, u32, u64
 
 cfg = impl.default_cfg
 
@@ -881,6 +881,22 @@ def fns(mask, base, offset):
     return _fns_portable(mask, base, offset)
 
 
+def f32_to_f16_rd(x: f32) -> f16:
+    """Round an f32 toward negative infinity to f16 on CUDA."""
+    if impl.current_cfg().arch != _qd_core.Arch.cuda:
+        raise RuntimeError("f32_to_f16_rd requires CUDA")
+
+    return impl.call_internal("cuda_f32_to_f16_rd", x, with_runtime_context=False)
+
+
+def f32_to_f16_ru(x: f32) -> f16:
+    """Round an f32 toward positive infinity to f16 on CUDA."""
+    if impl.current_cfg().arch != _qd_core.Arch.cuda:
+        raise RuntimeError("f32_to_f16_ru requires CUDA")
+
+    return impl.call_internal("cuda_f32_to_f16_ru", x, with_runtime_context=False)
+
+
 __all__ = [
     "acos",
     "asin",
@@ -899,6 +915,8 @@ __all__ = [
     "eye",
     "ffs",
     "floor",
+    "f32_to_f16_rd",
+    "f32_to_f16_ru",
     "fns",
     "fract",
     "inf",

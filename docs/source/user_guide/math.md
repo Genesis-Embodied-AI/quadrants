@@ -2,7 +2,9 @@
 
 `qd.math` is the quadrants standard library of math helpers.
 
-This page currently documents only the bit-counting helpers. The broader `qd.math` surface is exported and usable today but is not yet documented here.
+## Directed rounding on CUDA
+
+In a CUDA kernel, use `qd.math.f32_to_f16_rd(x)` to round a scalar `f32` down toward negative infinity and `qd.math.f32_to_f16_ru(x)` to round it up toward positive infinity. Both return `f16`. For an enclosing interval, round the lower endpoint down and the upper endpoint up.
 
 ## Bit operations
 
