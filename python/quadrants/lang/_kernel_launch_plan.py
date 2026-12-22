@@ -170,7 +170,7 @@ def set_launch_args_for_py_obj(
     if (
         _tensor_wrapper._any_tensor_constructed and type(py_obj) in _TENSOR_WRAPPER_TYPES
     ):  # pyright: ignore[reportOptionalMemberAccess]
-        py_obj = py_obj._unwrap()
+        py_obj = py_obj._impl
 
     needed_arg_type_id = id(needed_arg_type)
     needed_arg_basetype = type(needed_arg_type)
@@ -180,7 +180,7 @@ def set_launch_args_for_py_obj(
     # is always the bare impl.
     if needed_arg_type is _TensorClass:
         if type(py_obj) in _TENSOR_WRAPPER_TYPES:
-            py_obj = py_obj._unwrap()
+            py_obj = py_obj._impl
         if isinstance(py_obj, Ndarray) or _is_external_array(py_obj):
             needed_arg_type = cast(Type, _TENSOR_T_NDARRAY_LAUNCH_ANNOTATION)
             needed_arg_type_id = id(needed_arg_type)
