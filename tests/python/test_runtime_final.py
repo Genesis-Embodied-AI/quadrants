@@ -399,10 +399,10 @@ def test_final_scalar_signatures(
     first: object, second: object, expect_equal: bool, spec_sig_target: SpecSigTarget
 ) -> None:
     """Check that memory and disk signatures distinguish scalar types and float bits and match for equal constants."""
-    from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
+    from quadrants.lang._final.final_constant_values import get_constant_value_spec_sig
 
-    first_signature = get_final_value_spec_sig(first, spec_sig_target=spec_sig_target)
-    second_signature = get_final_value_spec_sig(second, spec_sig_target=spec_sig_target)
+    first_signature = get_constant_value_spec_sig(first, spec_sig_target=spec_sig_target)
+    second_signature = get_constant_value_spec_sig(second, spec_sig_target=spec_sig_target)
     assert (first_signature == second_signature) == expect_equal
 
 
@@ -420,7 +420,7 @@ def test_final_enum_disk_signatures(
     first_name: str, second_name: str, expect_equal: bool, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Check that enum disk signatures distinguish classes, bare integers and flag values, and remain repeatable."""
-    from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
+    from quadrants.lang._final.final_constant_values import get_constant_value_spec_sig
 
     class ModeA(enum.IntEnum):
         X = 0
@@ -446,14 +446,14 @@ def test_final_enum_disk_signatures(
         "read_write": Perm.R | Perm.W,
         "read_execute": Perm.R | Perm.X,
     }
-    first_signature = get_final_value_spec_sig(values[first_name], spec_sig_target=SpecSigTarget.DISK)
-    second_signature = get_final_value_spec_sig(values[second_name], spec_sig_target=SpecSigTarget.DISK)
+    first_signature = get_constant_value_spec_sig(values[first_name], spec_sig_target=SpecSigTarget.DISK)
+    second_signature = get_constant_value_spec_sig(values[second_name], spec_sig_target=SpecSigTarget.DISK)
     assert (first_signature == second_signature) == expect_equal
 
 
 def test_final_flag_inversion_preserves_disk_signature(monkeypatch: pytest.MonkeyPatch) -> None:
     """Check that IntFlag's cached inversion does not change a member's disk signature or make it unsupported."""
-    from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
+    from quadrants.lang._final.final_constant_values import get_constant_value_spec_sig
 
     class Perm(enum.IntFlag):
         R = 1
@@ -462,15 +462,15 @@ def test_final_flag_inversion_preserves_disk_signature(monkeypatch: pytest.Monke
 
     _publish_classes_for_disk_signatures(monkeypatch, Perm)
 
-    signature = get_final_value_spec_sig(Perm.R, spec_sig_target=SpecSigTarget.DISK)
+    signature = get_constant_value_spec_sig(Perm.R, spec_sig_target=SpecSigTarget.DISK)
     _ = ~Perm.R
-    assert get_final_value_spec_sig(Perm.R, spec_sig_target=SpecSigTarget.DISK) == signature
+    assert get_constant_value_spec_sig(Perm.R, spec_sig_target=SpecSigTarget.DISK) == signature
 
 
 @pytest.mark.parametrize("storage", ["attributes", "slots", "dunder_attribute"])
 def test_final_rejects_enum_member_state(storage: str) -> None:
     """Check that enum members with user state are rejected, including slotted and dunder-named attributes."""
-    from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
+    from quadrants.lang._final.final_constant_values import get_constant_value_spec_sig
 
     class StatefulMode(enum.Enum):
         A = (1, "m")
@@ -494,13 +494,13 @@ def test_final_rejects_enum_member_state(storage: str) -> None:
 
     members = {"attributes": StatefulMode.A, "slots": SlottedMode.A, "dunder_attribute": DunderStateMode.A}
     with pytest.raises(TypeError, match="user-defined per-member state"):
-        get_final_value_spec_sig(members[storage], spec_sig_target=SpecSigTarget.DISK)
+        get_constant_value_spec_sig(members[storage], spec_sig_target=SpecSigTarget.DISK)
 
 
 @pytest.mark.parametrize("behavior", ["property", "operator", "mixin", "sunder_hook"])
 def test_final_rejects_enum_class_behavior(behavior: str) -> None:
     """Check that enum properties, operator overrides, inherited behavior and user-defined sunder hooks are rejected."""
-    from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
+    from quadrants.lang._final.final_constant_values import get_constant_value_spec_sig
 
     class LabeledMode(enum.IntEnum):
         A = 1
@@ -535,7 +535,7 @@ def test_final_rejects_enum_class_behavior(behavior: str) -> None:
 
     members = {"property": LabeledMode.A, "operator": EqEnum.A, "mixin": MixinMode.A, "sunder_hook": MissingHook.A}
     with pytest.raises(TypeError, match="observable class-level behavior"):
-        get_final_value_spec_sig(members[behavior], spec_sig_target=SpecSigTarget.DISK)
+        get_constant_value_spec_sig(members[behavior], spec_sig_target=SpecSigTarget.DISK)
 
 
 @pytest.mark.parametrize(
@@ -551,7 +551,7 @@ def test_local_enum_classes_cannot_produce_disk_signatures(
 ) -> None:
     """Check that local enum classes cannot produce disk specialization signatures."""
     from quadrants.lang._final.final_class_identity import UncacheableFinalValueError
-    from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
+    from quadrants.lang._final.final_constant_values import get_constant_value_spec_sig
 
     def create_enum(value: object) -> type[enum.Enum]:
         class Local(enum_type):
@@ -563,18 +563,18 @@ def test_local_enum_classes_cannot_produce_disk_signatures(
     assert first.__qualname__ == second.__qualname__
     for member in (first.A, second.A):
         with pytest.raises(UncacheableFinalValueError, match="cannot use fastcache"):
-            get_final_value_spec_sig(member, spec_sig_target=SpecSigTarget.DISK)
+            get_constant_value_spec_sig(member, spec_sig_target=SpecSigTarget.DISK)
 
 
 @test_utils.test()
-def test_get_final_value_spec_sig_live_preserves_class_identity_across_module_rebind():
+def test_get_constant_value_spec_sig_live_preserves_class_identity_across_module_rebind():
     """Check that redefining an equivalent importable enum changes its memory signature but preserves its disk
     signature.
     """
     import sys
     import types
 
-    from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
+    from quadrants.lang._final.final_constant_values import get_constant_value_spec_sig
 
     mod_name = "qd_reload_identity_probe"
     mod = types.ModuleType(mod_name)
@@ -583,14 +583,14 @@ def test_get_final_value_spec_sig_live_preserves_class_identity_across_module_re
         # Bind a class so it is uniquely resolvable via `module`/`qualname` (offline id component is None).
         old = enum.IntEnum("Foo", {"VALUE": 1}, module=mod_name, qualname="Foo")
         mod.Foo = old
-        old_offline = get_final_value_spec_sig(old(1), spec_sig_target=SpecSigTarget.DISK)
-        old_live = get_final_value_spec_sig(old(1), spec_sig_target=SpecSigTarget.MEMORY)
+        old_offline = get_constant_value_spec_sig(old(1), spec_sig_target=SpecSigTarget.DISK)
+        old_live = get_constant_value_spec_sig(old(1), spec_sig_target=SpecSigTarget.MEMORY)
 
         # "Reload": rebind the same name to a fresh, equally resolvable class object.
         new = enum.IntEnum("Foo", {"VALUE": 1}, module=mod_name, qualname="Foo")
         mod.Foo = new
-        new_offline = get_final_value_spec_sig(new(1), spec_sig_target=SpecSigTarget.DISK)
-        new_live = get_final_value_spec_sig(new(1), spec_sig_target=SpecSigTarget.MEMORY)
+        new_offline = get_constant_value_spec_sig(new(1), spec_sig_target=SpecSigTarget.DISK)
+        new_live = get_constant_value_spec_sig(new(1), spec_sig_target=SpecSigTarget.MEMORY)
 
         assert old is not new
         # Offline: both resolvable while bound, so both carry a None id component and collide. That is the safe,
@@ -599,7 +599,7 @@ def test_get_final_value_spec_sig_live_preserves_class_identity_across_module_re
         # In-process: `id(cls)` keeps the two distinct classes apart.
         assert old_live != new_live
         # Same class -> stable in-process key across launches, so legitimate kernel reuse is preserved.
-        assert get_final_value_spec_sig(old(1), spec_sig_target=SpecSigTarget.MEMORY) == old_live
+        assert get_constant_value_spec_sig(old(1), spec_sig_target=SpecSigTarget.MEMORY) == old_live
     finally:
         del sys.modules[mod_name]
 
@@ -670,7 +670,7 @@ def test_final_enum_rejects_observable_metaclass_state():
     """Check that a Final enum value is rejected when its metaclass adds custom state or behavior."""
     import enum as en
 
-    from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
+    from quadrants.lang._final.final_constant_values import get_constant_value_spec_sig
 
     class LabeledMeta(en.EnumMeta):
         label = "x"  # observable via `Mode.label` / `cfg.mode.__class__.label`, absent from the key
@@ -680,18 +680,18 @@ def test_final_enum_rejects_observable_metaclass_state():
         B = 2
 
     with pytest.raises(TypeError, match="observable class-level behavior"):
-        get_final_value_spec_sig(Mode.A, spec_sig_target=SpecSigTarget.MEMORY)
+        get_constant_value_spec_sig(Mode.A, spec_sig_target=SpecSigTarget.MEMORY)
 
     class Plain(en.Enum):  # metaclass is the framework `EnumMeta` -> not inspected -> accepted
         A = 1
         B = 2
 
-    get_final_value_spec_sig(Plain.A, spec_sig_target=SpecSigTarget.MEMORY)  # does not raise
+    get_constant_value_spec_sig(Plain.A, spec_sig_target=SpecSigTarget.MEMORY)  # does not raise
 
     class Weekday(en.IntEnum):  # IntEnum still uses the framework metaclass -> accepted
         MON = 0
 
-    get_final_value_spec_sig(Weekday.MON, spec_sig_target=SpecSigTarget.MEMORY)  # does not raise
+    get_constant_value_spec_sig(Weekday.MON, spec_sig_target=SpecSigTarget.MEMORY)  # does not raise
 
 
 @test_utils.test()
@@ -734,13 +734,13 @@ def test_final_subtree_has_final_fields_predicate():
 
 def test_final_enum_accepts_declared_alias() -> None:
     """Check that a declared enum alias is accepted as a Final value and shares its member's memory signature."""
-    from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
+    from quadrants.lang._final.final_constant_values import get_constant_value_spec_sig
 
     class Mode(enum.Enum):
         A = 1
         ALIAS = 1
 
-    assert get_final_value_spec_sig(Mode.ALIAS, spec_sig_target=SpecSigTarget.MEMORY) == get_final_value_spec_sig(
+    assert get_constant_value_spec_sig(Mode.ALIAS, spec_sig_target=SpecSigTarget.MEMORY) == get_constant_value_spec_sig(
         Mode.A, spec_sig_target=SpecSigTarget.MEMORY
     )
 
@@ -790,7 +790,7 @@ def test_final_rejects_unsupported_values(
     """Check that custom scalar subclasses, NumPy scalars, lists and application objects cannot produce memory or
     disk Final-value signatures, either directly or as enum values.
     """
-    from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
+    from quadrants.lang._final.final_constant_values import get_constant_value_spec_sig
 
     if use_subclass:
 
@@ -815,7 +815,7 @@ def test_final_rejects_unsupported_values(
         value = Mode.VALUE
 
     with pytest.raises(TypeError, match=error_message):
-        get_final_value_spec_sig(value, spec_sig_target=spec_sig_target)
+        get_constant_value_spec_sig(value, spec_sig_target=spec_sig_target, allow_numpy=False)
 
 
 @test_utils.test()

@@ -1,4 +1,4 @@
-"""Validate Final constant values and construct their specialization signatures."""
+"""Validate scalar constant values and construct their specialization signatures."""
 
 import enum
 from typing import TYPE_CHECKING, Any
@@ -35,13 +35,20 @@ def _build_enum_member_map_spec_sig(cls: type, spec_sig_target: SpecSigTarget) -
     member_map = getattr(cls, "_member_map_", None)
     if not isinstance(member_map, dict):
         return ()
-    return tuple((name, get_final_value_spec_sig(member.value, spec_sig_target)) for name, member in member_map.items())
+    return tuple(
+        (name, get_constant_value_spec_sig(member.value, spec_sig_target, allow_numpy=False))
+        for name, member in member_map.items()
+    )
 
 
 # FIXME: Cache enum validation and specialization signatures under the documented immutability assumption.
 # Benchmark this before migrating frequently used Genesis Config objects to dataclass Final fields.
-def get_final_value_spec_sig(value: Any, spec_sig_target: SpecSigTarget) -> tuple[Any, ...]:
-    """Validate a Final value and build its specialization signature.
+def get_constant_value_spec_sig(
+    value: Any, spec_sig_target: SpecSigTarget, *, allow_numpy: bool = True
+) -> tuple[Any, ...]:
+    """Validate a scalar constant and build its specialization signature.
+
+    Final callers and enum payloads disable NumPy support to retain their existing validation.
 
     MEMORY uses class identity. DISK requires classes to be resolvable by their module and qualified name; otherwise
     raise UncacheableFinalValueError so fastcache can skip this call.
@@ -51,13 +58,22 @@ def get_final_value_spec_sig(value: Any, spec_sig_target: SpecSigTarget) -> tupl
 
     Revalidate on each launch so a later change to a constant's class cannot silently reuse compiled code.
     """
+    if (
+        allow_numpy
+        and isinstance(value, np.generic)
+        and type(value) is value.dtype.type
+        and value.dtype.kind in ("b", "i", "u", "f")
+        and value.dtype.itemsize <= 8
+    ):
+        return ("numpy", value.dtype.str, value.tobytes())
+
     if type(value) is float:
         return (_FLOAT_SPEC_SIG_TAG, _unpack_u64(_pack_f64(value))[0])
     if isinstance(value, enum.Enum):
         # Before the `float`/`int` branches so a mixed-in enum keys by identity, not value.
         _reject_stateful_enum_member(value)
         cls = type(value)
-        value_spec_sig = get_final_value_spec_sig(value.value, spec_sig_target)
+        value_spec_sig = get_constant_value_spec_sig(value.value, spec_sig_target, allow_numpy=False)
         member_map_spec_sig = _build_enum_member_map_spec_sig(cls, spec_sig_target)
         return (
             _ENUM_SPEC_SIG_TAG,
@@ -69,9 +85,14 @@ def get_final_value_spec_sig(value: Any, spec_sig_target: SpecSigTarget) -> tupl
     cls = type(value)
     if not _is_supported_builtin_scalar_type(cls):
         raise TypeError(
-            f"A `Final` field received {cls.__module__}.{cls.__qualname__}, which is not a supported "
+            f"Received {cls.__module__}.{cls.__qualname__}, which is not a supported "
             "compile-time constant. Use an exact builtin bool, int, float or str, or a supported enum member. "
-            "Custom scalar subclasses and NumPy scalars are not supported."
+            "Custom scalar subclasses are not supported. "
+            + (
+                "Only supported NumPy numeric scalars are accepted."
+                if allow_numpy
+                else "NumPy scalars are not supported."
+            )
         )
     return (_SCALAR_SPEC_SIG_TAG, cls.__module__, cls.__qualname__, value)
 
@@ -87,23 +108,10 @@ def cached_get_final_value_mem_spec_sig(
     )
     if cached is not None and cached[0] is value:
         return cached[1]
-    mem_spec_sig = get_final_value_spec_sig(value, spec_sig_target=MEM_SPEC_SIG)
+    mem_spec_sig = get_constant_value_spec_sig(value, spec_sig_target=MEM_SPEC_SIG, allow_numpy=False)
     if final_value_mem_spec_sig_by_value_id is not None:
         final_value_mem_spec_sig_by_value_id[id(value)] = (value, mem_spec_sig)
     return mem_spec_sig
-
-
-def get_constant_value_spec_sig(value: Any, spec_sig_target: SpecSigTarget) -> tuple[Any, ...]:
-    """Build a scalar constant signature, including the dtype and bytes of supported NumPy scalars."""
-    if (
-        isinstance(value, np.generic)
-        and type(value) is value.dtype.type
-        and value.dtype.kind in ("b", "i", "u", "f")
-        and value.dtype.itemsize <= 8
-    ):
-        return ("numpy", value.dtype.str, value.tobytes())
-
-    return get_final_value_spec_sig(value, spec_sig_target)
 
 
 def cached_get_constant_value_mem_spec_sig(

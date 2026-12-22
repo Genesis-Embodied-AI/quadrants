@@ -8,7 +8,7 @@ from quadrants.lang._final.final_annotation import dataclass_field_is_final
 from quadrants.lang._final.final_annotation import (  # pylint: disable=unused-import
     is_final_annotation as is_final_annotation,
 )
-from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
+from quadrants.lang._final.final_constant_values import get_constant_value_spec_sig
 from quadrants.lang._kernel_types import SpecSigTarget
 from quadrants.lang._runtime_typing.deferred_errors import (
     create_deferred_member_type_for_invalid_dataclass_member,
@@ -55,7 +55,7 @@ def validate_final_field_and_cache_mem_spec_sig(
             Schema inference and kernel selection share successfully validated signatures within the current call.
     """
     try:
-        mem_spec_sig = get_final_value_spec_sig(py_obj, spec_sig_target=MEM_SPEC_SIG)
+        mem_spec_sig = get_constant_value_spec_sig(py_obj, spec_sig_target=MEM_SPEC_SIG, allow_numpy=False)
         if final_value_mem_spec_sig_by_value_id is not None:
             final_value_mem_spec_sig_by_value_id[id(py_obj)] = (py_obj, mem_spec_sig)
     except TypeError as error:
