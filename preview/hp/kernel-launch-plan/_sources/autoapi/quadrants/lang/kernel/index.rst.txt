@@ -20,7 +20,7 @@ Module Contents
 
 .. py:class:: LaunchContextBufferCache
 
-   .. py:method:: cache(t_kernel, args_hash: quadrants.lang._kernel_types.ArgsHash, py_args: tuple[Any, ...], launch_ctx: quadrants._lib.core.quadrants_python.KernelLaunchContext, launch_ctx_buffer: dict[quadrants.lang._kernel_types.KernelBatchedArgType, list[tuple]]) -> None
+   .. py:method:: cache(t_kernel, args_hash: quadrants.lang._kernel_types.ArgsHash, py_args: tuple[Any, ...], launch_ctx: quadrants._lib.core.quadrants_python.KernelLaunchContext, batched_leaf_arguments_by_type: dict[quadrants.lang._kernel_types.KernelBatchedArgType, list[tuple]]) -> None
 
 
    .. py:method:: populate_launch_ctx_from_cache(args_hash: quadrants.lang._kernel_types.ArgsHash, launch_ctx: quadrants._lib.core.quadrants_python.KernelLaunchContext) -> bool
