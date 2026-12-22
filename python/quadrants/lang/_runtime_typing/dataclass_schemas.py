@@ -1,13 +1,12 @@
 """Resolve Python dataclass values to the field descriptions consumed by the existing flattening pipeline.
 
-Descriptions are private dataclass-shaped types, never user objects. Keeping them immutable and interning them by
-structure lets compilation, inlined calls, dispatch and launch packing share precisely the same field order/types
-without modifying the user's class or its annotations.
+Descriptions are private schema objects, never user objects. Interning them by structure lets compilation, inlined
+calls, dispatch and launch packing share precisely the same field order/types without modifying the user's class or its
+annotations.
 """
 
 import dataclasses
 import enum
-from dataclasses import _FIELD  # type: ignore[reportAttributeAccessIssue]
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
@@ -30,24 +29,22 @@ from quadrants.lang._runtime_typing.deferred_errors import (
 from quadrants.lang._runtime_typing.types import (
     CompileTimeConstant,
     DataclassInstance,
+    DataclassMember,
+    DataclassSchema,
     DeferredMemberType,
     FinalValueMemorySpecializationSignatureCache,
     InferredMemberType,
-    RuntimeDataclassSchema,
-    create_dataclass_schema,
     is_constant_member_type,
     is_frozen_dataclass,
     is_runtime_dataclass_schema,
 )
 from quadrants.lang._weak_identity_cache import WeakIdentityCache
 from quadrants.lang.any_array import AnyArray
-from quadrants.lang.buffer_view import BufferView
 from quadrants.lang.exception import QuadrantsRuntimeTypeError
 from quadrants.lang.field import Field
-from quadrants.lang.kernel_arguments import ArgMetadata
 from quadrants.lang.matrix import Matrix, MatrixType, VectorType
 from quadrants.lang.util import is_data_oriented, to_quadrants_type
-from quadrants.types import buffer_view_type, ndarray_type, primitive_types
+from quadrants.types import ndarray_type, primitive_types
 from quadrants.types.annotations import RuntimeTyped
 
 if TYPE_CHECKING:
@@ -67,20 +64,16 @@ if TYPE_CHECKING:
 #        -> cache schema for this instance -> return schema
 #
 # Instance-cache writes require weak-reference support.
-_schema_by_dataclass_instance: WeakIdentityCache[type[RuntimeDataclassSchema]] = WeakIdentityCache()
+_schema_by_dataclass_instance: WeakIdentityCache[DataclassSchema] = WeakIdentityCache()
 
 # These caches retain dataclass classes until reset. Repeatedly generating new classes grows the caches.
 #
-# Generated schema classes, keyed by source class identity and ordered member names/type identities.
-_schema_by_dataclass_type_and_member_types: dict[
-    tuple[int, tuple[tuple[str, int], ...]], type[RuntimeDataclassSchema]
-] = {}
+# Inferred schemas, keyed by source class identity and ordered member names/type identities.
+_schema_by_dataclass_type_and_member_types: dict[tuple[int, tuple[tuple[str, int], ...]], DataclassSchema] = {}
 # Source classes and ordered field names and Final flags.
 _field_names_and_finality_by_dataclass_type: dict[int, tuple[type, tuple[tuple[str, bool], ...]]] = {}
 # Matrix/vector type descriptions, keyed by rows, columns, dimensionality, and scalar dtype.
 _matrix_types: dict[tuple[int, int, int, DataTypeCxx], MatrixType] = {}
-# Shared buffer-view type description; contains no instance data.
-_buffer_annotation = buffer_view_type.BufferViewType()
 # Shared array type description; actual dtype and rank are checked during specialization.
 _array_annotation = ndarray_type.NdarrayType()
 
@@ -126,7 +119,7 @@ def infer_member_type(
     """Return the inferred member type, or a DeferredMemberType describing an unsupported value."""
     # FIXME: Generalize runtime type inference to all kernel arguments, not just dataclass members.
     if type(py_obj) in _TENSOR_WRAPPER_TYPES:
-        return infer_member_type(py_obj._unwrap(), path, ancestor_ids, final_value_mem_spec_sig_by_value_id)
+        return infer_member_type(py_obj._impl, path, ancestor_ids, final_value_mem_spec_sig_by_value_id)
 
     if hasattr(type(py_obj), "__dataclass_fields__"):
         return cached_infer_dataclass_schema(py_obj, path, ancestor_ids, final_value_mem_spec_sig_by_value_id)
@@ -155,11 +148,6 @@ def infer_member_type(
     if torch is not None and isinstance(py_obj, torch.Tensor):
         return _array_annotation
 
-    if isinstance(py_obj, BufferView):
-        return _buffer_annotation
-
-    # FIXME: Dataclass scalar members are frozen. Compile their values into the kernel instead of passing them as runtime
-    # kernel parameters.
     if type(py_obj) is str or isinstance(py_obj, enum.Enum):
         return CompileTimeConstant
 
@@ -220,27 +208,14 @@ def _infer_dataclass_runtime_member_types(
         if isinstance(member_type, DeferredMemberType):
             has_deferred_error = True
         elif is_runtime_dataclass_schema(member_type):
-            has_deferred_error |= member_type._qd_has_deferred_errors
+            has_deferred_error |= member_type.has_deferred_errors
         member_types.append(member_type)
     return member_types, has_deferred_error
 
 
-def _create_dataclass_field(
-    name: str,
-    member_type: "InferredMemberType | DeferredMemberType | _SpecialForm",
-) -> dataclasses.Field[Any]:
-    """Create a dataclass field with the given name and inferred type."""
-    field = dataclasses.field()
-    field.name = name
-    field.type = member_type
-    # dataclasses.fields() includes only entries marked as normal fields.
-    field._field_type = _FIELD
-    return field
-
-
 def _store_schema_in_instance_cache(
     dataclass_instance: DataclassInstance,
-    schema: type[RuntimeDataclassSchema],
+    schema: DataclassSchema,
 ) -> None:
     """Cache a schema when the instance supports weak references."""
     try:
@@ -255,8 +230,8 @@ def cached_infer_dataclass_schema(
     path: str,
     ancestor_ids: frozenset[int] = frozenset(),
     final_value_mem_spec_sig_by_value_id: FinalValueMemorySpecializationSignatureCache | None = None,
-) -> type[RuntimeDataclassSchema]:
-    """Build or reuse a private schema class for a frozen dataclass instance.
+) -> DataclassSchema:
+    """Build or reuse a private schema object for a frozen dataclass instance.
 
     The caller must verify that dataclass_instance is a dataclass instance.
     """
@@ -294,37 +269,10 @@ def cached_infer_dataclass_schema(
     schema = _schema_by_dataclass_type_and_member_types.get(dataclass_type_and_member_types)
     if schema is None:
         fields = {
-            name: _create_dataclass_field(name, member_type)
+            name: DataclassMember(name, member_type)
             for (name, _), member_type in zip(field_names_and_final, member_types)
         }
-        schema = create_dataclass_schema(dataclass_type, fields, has_deferred_error)
+        schema = DataclassSchema(dataclass_type, fields, has_deferred_error)
         _schema_by_dataclass_type_and_member_types[dataclass_type_and_member_types] = schema
     _store_schema_in_instance_cache(dataclass_instance, schema)
     return schema
-
-
-def infer_kernel_dataclass_arg_types(
-    arg_metas: list[ArgMetadata],
-    py_objs: tuple[Any, ...],
-    final_value_mem_spec_sig_by_value_id: FinalValueMemorySpecializationSignatureCache | None = None,
-) -> list[ArgMetadata]:
-    """Replace kernel dataclass parameter annotations with schemas inferred from their arriving values."""
-    resolved_arg_metas = []
-    for arg_meta, py_obj in zip(arg_metas, py_objs):
-        if hasattr(type(py_obj), "__dataclass_fields__"):
-            arg_meta = ArgMetadata(
-                cached_infer_dataclass_schema(
-                    py_obj,
-                    arg_meta.name,
-                    final_value_mem_spec_sig_by_value_id=final_value_mem_spec_sig_by_value_id,
-                ),
-                arg_meta.name,
-                arg_meta.default,
-                optional=arg_meta.optional,
-            )
-        elif is_dataclass_annotation(arg_meta.annotation):
-            raise QuadrantsRuntimeTypeError(
-                f"Argument {arg_meta.name!r} requires a Python dataclass instance, got {type(py_obj).__name__}"
-            )
-        resolved_arg_metas.append(arg_meta)
-    return resolved_arg_metas

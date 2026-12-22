@@ -1,10 +1,4 @@
-// In order to declare spirv::SType, spirv::Value, spirv::Label,
-// we need to import #include <spirv/unified1/spirv.hpp>, which
-// adds additional dependencies of spirv_codegen.h clients, so
-// putting the class declaration in this separate file instead
-// (we could also simply put the declaration in the .cpp file, but
-// maybe using a separate header file is more standard?)
-
+// Keep task-level SPIR-V implementation types separate from the kernel codegen interface.
 #pragma once
 
 #include "quadrants/util/lang_util.h"
@@ -13,6 +7,7 @@
 #include "quadrants/codegen/spirv/kernel_utils.h"
 #include "quadrants/codegen/spirv/spirv_ir_builder.h"
 #include "quadrants/codegen/spirv/spirv_operations.h"
+#include "quadrants/codegen/spirv/physical_address.h"
 #include "quadrants/codegen/spirv/kernel_utils.h"
 
 #include <spirv-tools/libspirv.hpp>
@@ -56,9 +51,9 @@ class TaskCodegen : public IRVisitor {
     TaskAttributes task_attribs;
     std::unordered_map<std::vector<int>, irpass::ExternalPtrAccess, hashing::Hasher<std::vector<int>>> arr_access;
     // Access bits restricted to references through the `.grad` slot of each ndarray arg. Used by
-    // `GfxRuntime::launch_kernel` to skip the host->device grad blit when no task in the kernel touches the
-    // grad slot - the typical forward-pass kernel of reverse-mode AD, which reads / writes the primal data
-    // slot only and leaves `.grad` alone until the backward dispatch.
+    // `GfxRuntime::launch_kernel` to skip the host->device grad blit when no task in the kernel touches the grad slot -
+    // the typical forward-pass kernel of reverse-mode AD, which reads / writes the primal data slot only and leaves
+    // `.grad` alone until the backward dispatch.
     std::unordered_map<std::vector<int>, irpass::ExternalPtrAccess, hashing::Hasher<std::vector<int>>> grad_arr_access;
   };
 
@@ -105,14 +100,19 @@ class TaskCodegen : public IRVisitor {
   void visit(AdStackLoadTopAdjStmt *stmt) override;
   void visit(AdStackAccAdjointStmt *stmt) override;
 
+ protected:
+  // Set by the backend constructor; fixed during code generation so decorated types can be cached.
+  std::vector<spv::Decoration> buffer_member_decorations_;
+
  private:
+  spirv::SType get_decorated_array_wrapper_type(spirv::SType elem_type);
   void emit_headers();
   void generate_serial_kernel(OffloadedStmt *stmt);
   void gen_array_range(Stmt *stmt);
   void generate_range_for_kernel(OffloadedStmt *stmt);
   void generate_struct_for_kernel(OffloadedStmt *stmt);
-  spirv::Value at_buffer(const Stmt *ptr, DataType dt);
-  spirv::Value load_buffer(const Stmt *ptr, DataType dt, bool is_volatile = false);
+  spirv::Value at_buffer(const Stmt *address_returning_stmt, DataType dt);
+  spirv::Value load_buffer(const Stmt *ptr, DataType dt);
   void store_buffer(const Stmt *ptr, spirv::Value val);
   spirv::Value get_buffer_value(BufferInfo buffer, DataType dt);
   spirv::Value make_pointer(size_t offset);
@@ -199,23 +199,20 @@ class TaskCodegen : public IRVisitor {
   TaskAttributes task_attribs_;
   std::unordered_map<int, GetRootStmt *> root_stmts_;  // maps root id to get root stmt
   std::unordered_map<const Stmt *, BufferInfo> ptr_to_buffers_;
-  // Shared float AllocaStmts targeted by atomics, populated by
-  // scan_shared_atomic_allocs() before codegen. Value = true means the alloca
-  // has non-add ops (CAS unconditionally needed); false = add-only (native
-  // shared float atomics can be used if the device supports them).
+  // Shared float AllocaStmts targeted by atomics, populated by scan_shared_atomic_allocs() before codegen. Value = true
+  // means the alloca has non-add ops (CAS unconditionally needed); false = add-only (native shared float atomics can be
+  // used if the device supports them).
   std::unordered_map<const Stmt *, bool> shared_float_allocas_with_atomic_rmw_;
-  // Propagated from shared_float_allocas_with_atomic_rmw_ to derived
-  // MatrixPtrStmt nodes during codegen, so that load/store/atomic visitors
-  // know to bitcast. E.g. if `sharr` (AllocaStmt) is retyped, then
-  // `sharr[0]` (MatrixPtrStmt) is added here during visit(MatrixPtrStmt).
+  // Propagated from shared_float_allocas_with_atomic_rmw_ to derived MatrixPtrStmt nodes during codegen, so that
+  // load/store/atomic visitors know to bitcast. E.g. if `sharr` (AllocaStmt) is retyped, then `sharr[0]`
+  // (MatrixPtrStmt) is added here during visit(MatrixPtrStmt).
   std::unordered_set<const Stmt *> uint_backed_shared_float_ptr_stmts_;
   std::unordered_map<std::vector<int>, Value, hashing::Hasher<std::vector<int>>> argid_to_tex_value_;
 
-  struct PhysicalPtrComponents {
-    spirv::Value base_ptr;
-    spirv::Value element_index;
-  };
-  std::unordered_map<const Stmt *, PhysicalPtrComponents> physical_ptr_components_;
+  std::unique_ptr<PhysicalAddresses> physical_addresses_;
+
+  // Member decorations are fixed per task, so decorated wrapper types can be reused by element type.
+  std::unordered_map<uint32_t, spirv::SType> cached_decorated_buffer_type_by_elem_type_id_;
 
   bool use_volatile_buffer_access_{false};
 
@@ -227,54 +224,52 @@ class TaskCodegen : public IRVisitor {
   struct AdStackSpirv {
     spirv::Value count_var;  // u32, Function scope - current number of entries
     AdStackHeapKind heap_kind;
-    // Index of this alloca in the task's pre-scan order; also the shader-side slot index into the
-    // `AdStackMetadata` buffer (entries are `stride_float, stride_int, (offset_i, max_size_i)*`).
+    // Index of this alloca in the task's pre-scan order; also the shader-side slot index into the `AdStackMetadata`
+    // buffer (entries are `stride_float, stride_int, (offset_i, max_size_i)*`).
     uint32_t stack_id{0};
-    // Compile-time bound carried alongside the runtime-metadata index so the host launcher can
-    // populate the metadata buffer from `max_size_compile_time` when the per-alloca `size_expr` is
-    // empty (IR-keyed cache load). Never read by the shader itself.
+    // Compile-time bound carried alongside the runtime-metadata index so the host launcher can populate the metadata
+    // buffer from `max_size_compile_time` when the per-alloca `size_expr` is empty (IR-keyed cache load). Never read by
+    // the shader itself.
     uint32_t max_size_compile_time{0};
     // Compile-time prefix-sum offset (in elements of the heap's element type). Mirrored into
-    // `TaskAttributes::AdStackSizingAttribs::allocas[stack_id].offset_in_elems_compile_time` so the
-    // host launcher's no-size_expr path publishes the same layout the codegen assumed.
+    // `TaskAttributes::AdStackSizingAttribs::allocas[stack_id].offset_in_elems_compile_time` so the host launcher's
+    // no-size_expr path publishes the same layout the codegen assumed.
     uint32_t offset_in_elems_compile_time{0};
     spirv::SType elem_type;
-    // Per-alloca cached loads from the AdStackMetadata buffer (offset, max_size, and the derived
-    // `adjoint_offset = offset + max_size`). Lazily emitted on the first push/load_top/load_top_adj
-    // visitor for this alloca, reused for every subsequent site.
+    // Per-alloca cached loads from the AdStackMetadata buffer (offset, max_size, and the derived `adjoint_offset =
+    // offset + max_size`). Lazily emitted on the first push/load_top/load_top_adj visitor for this alloca, reused for
+    // every subsequent site.
     spirv::Value offset_val;
     spirv::Value max_size_val;
     spirv::Value adjoint_offset_val;
   };
   std::unordered_map<const Stmt *, AdStackSpirv> ad_stacks_;
-  // Total per-thread heap strides, pre-computed from the IR before any visitor runs from the
-  // compile-time `max_size` on each alloca. The runtime recomputes these from the evaluated
-  // `size_expr` trees and publishes them into the `AdStackMetadata` buffer; the shader reads the
-  // per-dispatch values from the metadata buffer rather than using these immediates directly. The
-  // compile-time values are still mirrored into `task_attribs.ad_stack.*` so the IR-keyed cache-hit
-  // path with no symbolic bound captured uses the compile-time shader layout.
+  // Total per-thread heap strides, pre-computed from the IR before any visitor runs from the compile-time `max_size` on
+  // each alloca. The runtime recomputes these from the evaluated `size_expr` trees and publishes them into the
+  // `AdStackMetadata` buffer; the shader reads the per-dispatch values from the metadata buffer rather than using these
+  // immediates directly. The compile-time values are still mirrored into `task_attribs.ad_stack.*` so the IR-keyed
+  // cache-hit path with no symbolic bound captured uses the compile-time shader layout.
   uint32_t ad_stack_heap_per_thread_stride_float_{0};
   uint32_t ad_stack_heap_per_thread_stride_int_{0};
   // Total number of `AdStackAllocaStmt` the body will visit, pre-computed by the same scan that builds the heap
-  // strides. Used to size a single shared Function-scope `uint[num_ad_stacks_]` count array (see
-  // `ad_stack_count_ptr`) so that all per-stack `count` values share one OpVariable accessed via
-  // OpAccessChain. The shared array prevents spirv-opt's `LocalMultiStoreElim` / `SSARewrite` from promoting each
-  // count to a separate phi at every enclosing loop header - reverse-grad kernels that allocate hundreds of
-  // adstacks across enclosing loops would otherwise grow phi mega-clusters of hundreds of entries per loop
-  // header, which spirv-cross emits as one `uint _N;` forward-decl and one `_N = _N;` alias copy per phi per
-  // predecessor branch in the cross-compiled MSL.
+  // strides. Used to size a single shared Function-scope `uint[num_ad_stacks_]` count array (see `ad_stack_count_ptr`)
+  // so that all per-stack `count` values share one OpVariable accessed via OpAccessChain. The shared array prevents
+  // spirv-opt's `LocalMultiStoreElim` / `SSARewrite` from promoting each count to a separate phi at every enclosing
+  // loop header - reverse-grad kernels that allocate hundreds of adstacks across enclosing loops would otherwise grow
+  // phi mega-clusters of hundreds of entries per loop header, which spirv-cross emits as one `uint _N;` forward-decl
+  // and one `_N = _N;` alias copy per phi per predecessor branch in the cross-compiled MSL.
   uint32_t num_ad_stacks_{0};
   // Single Function-scope `uint[num_ad_stacks_]` array, allocated lazily on first `ad_stack_count_ptr` call.
-  // `info.count_var` for each stack is now an `OpAccessChain` pointer into element `stack_id` of this array
-  // rather than its own `OpVariable Function`.
+  // `info.count_var` for each stack is now an `OpAccessChain` pointer into element `stack_id` of this array rather than
+  // its own `OpVariable Function`.
   spirv::Value ad_stack_count_array_var_;
-  // Running offsets into the per-thread slice assigned to the next AdStackAllocaStmt visitor. Each ends equal to
-  // the corresponding stride once every alloca has been visited; these feed the
-  // `offset_in_elems_compile_time` of each alloca's `AdStackSizingAttribs::allocas` entry.
+  // Running offsets into the per-thread slice assigned to the next AdStackAllocaStmt visitor. Each ends equal to the
+  // corresponding stride once every alloca has been visited; these feed the `offset_in_elems_compile_time` of each
+  // alloca's `AdStackSizingAttribs::allocas` entry.
   uint32_t ad_stack_heap_next_offset_float_{0};
   uint32_t ad_stack_heap_next_offset_int_{0};
-  // Buffers are cached for reuse across push/pop/load-top visitors and (re)computed lazily on first use inside a
-  // task so the `OpLoad` falls inside the dispatch body rather than the function header.
+  // Buffers are cached for reuse across push/pop/load-top visitors and (re)computed lazily on first use inside a task
+  // so the `OpLoad` falls inside the dispatch body rather than the function header.
   spirv::Value ad_stack_heap_buffer_float_;
   spirv::Value ad_stack_heap_buffer_int_;
   // No SSA cache for the per-thread heap base: the heap base is `row_id_var * stride`, where `row_id_var` is a
@@ -310,22 +305,22 @@ class TaskCodegen : public IRVisitor {
   // would corrupt arbitrary heap rows). Only the `count_var` increment is kept so push and pop stay balanced.
   std::unordered_set<AdStackPushStmt *> ad_stack_bootstrap_pushes_;
 
-  // Function-scope u32 alloca holding the maximum-overflow-signal-seen-this-thread across every adstack push site
-  // in the task. Each `AdStackPushStmt` visitor updates it with `signal = (count >= max) ? stack_id + 1 : 0` via
-  // OpUMax (register-only, no atomic, no global memory access on the not-overflowing fast path). Right before the
-  // kernel's `OpReturn`, an `if any_overflow_signal_var > 0 then atomic_fetch_max(host_visible_buf[0],
-  // any_overflow_signal_var)` emits the host-visible signal exactly once per task per kernel. The host polls the
-  // buffer (Apple Silicon: shared memory; Vulkan: HOST_VISIBLE | HOST_COHERENT) without any DtoH or sync drain.
-  // Lazy-allocated by the first `AdStackPushStmt` visitor; nullptr when the task has no adstack pushes (no
-  // task-end emit needed). Reset to {} per task in `generate_*_kernel`.
+  // Function-scope u32 alloca holding the maximum-overflow-signal-seen-this-thread across every adstack push site in
+  // the task. Each `AdStackPushStmt` visitor updates it with `signal = (count >= max) ? stack_id + 1 : 0` via OpUMax
+  // (register-only, no atomic, no global memory access on the not-overflowing fast path). Right before the kernel's
+  // `OpReturn`, an `if any_overflow_signal_var > 0 then atomic_fetch_max(host_visible_buf[0], any_overflow_signal_var)`
+  // emits the host-visible signal exactly once per task per kernel. The host polls the buffer (Apple Silicon: shared
+  // memory; Vulkan: HOST_VISIBLE | HOST_COHERENT) without any DtoH or sync drain. Lazy-allocated by the first
+  // `AdStackPushStmt` visitor; nullptr when the task has no adstack pushes (no task-end emit needed). Reset to {} per
+  // task in `generate_*_kernel`.
   spirv::Value any_overflow_signal_var_;
   // Set to true when the task body contains at least one `AdStackPushStmt` visit. Read by
-  // `emit_adstack_task_end_overflow_check` to decide whether to emit the task-end overflow check and
-  // its AdStackOverflow / AdStackTaskRegistryId buffer accesses. Forward-only tasks never set this and
-  // therefore never request the AdStack-side buffer binds, which keeps the SPIR-V launcher's bind
-  // path from null-binding `AdStackTaskRegistryId` on a Program that has not allocated it
-  // (allocation only fires inside `publish_adstack_metadata_spirv` for kernels with at least one
-  // adstack-bearing task; null-binding would crash Metal's `rw_buffer` device-equality assertion).
+  // `emit_adstack_task_end_overflow_check` to decide whether to emit the task-end overflow check and its
+  // AdStackOverflow / AdStackTaskRegistryId buffer accesses. Forward-only tasks never set this and therefore never
+  // request the AdStack-side buffer binds, which keeps the SPIR-V launcher's bind path from null-binding
+  // `AdStackTaskRegistryId` on a Program that has not allocated it (allocation only fires inside
+  // `publish_adstack_metadata_spirv` for kernels with at least one adstack-bearing task; null-binding would crash
+  // Metal's `rw_buffer` device-equality assertion).
   bool task_has_adstack_push_{false};
   // Function-scope OpVariable<u32> initialized to UINT32_MAX at task entry; overwritten with the atomically claimed row
   // index when codegen visits `ad_stack_lca_block_float_`. `get_ad_stack_heap_thread_base_float()` loads this variable
@@ -356,26 +351,26 @@ class TaskCodegen : public IRVisitor {
   spirv::Value get_ad_stack_heap_thread_base_int();
   spirv::Value ad_stack_heap_int_ptr(spirv::Value slot_offset, spirv::Value count);
   // Metadata buffer accessors. Each emits one OpLoad on first use and caches the SSA id. The two stride loads are
-  // seeded by `preload_ad_stack_metadata_strides` at the task entry block so the cached ids dominate every heap
-  // access site; see the comment on that function for why lazy first emission at a heap access site is unsound.
+  // seeded by `preload_ad_stack_metadata_strides` at the task entry block so the cached ids dominate every heap access
+  // site; see the comment on that function for why lazy first emission at a heap access site is unsound.
   spirv::Value get_ad_stack_metadata_buffer();
   spirv::Value get_ad_stack_metadata_stride_float();
   spirv::Value get_ad_stack_metadata_stride_int();
   void preload_ad_stack_metadata_strides();
   void ensure_ad_stack_metadata_loaded(AdStackSpirv &info);
-  // Lazy-allocate the per-task overflow-signal accumulator at the function entry block. See the member
-  // doc on `any_overflow_signal_var_` for the design rationale.
+  // Lazy-allocate the per-task overflow-signal accumulator at the function entry block. See the member doc on
+  // `any_overflow_signal_var_` for the design rationale.
   spirv::Value ensure_any_overflow_signal_var();
-  // Emit the task-end overflow check at the current insertion point. Must be called from each
-  // `generate_*_kernel` just before the closing `OpReturn`. No-op when the task has no adstack push sites.
+  // Emit the task-end overflow check at the current insertion point. Must be called from each `generate_*_kernel` just
+  // before the closing `OpReturn`. No-op when the task has no adstack push sites.
   void emit_adstack_task_end_overflow_check();
   // Routes to the correct backing-typed pointer (`*f32` for `heap_float`, `*i32` for `heap_int`) based on
   // `info.heap_kind`. See comment on the implementation for the bool<->i32 conversion contract.
   spirv::Value ad_stack_slot_ptr(AdStackSpirv &info, spirv::Value idx, bool primal);
   spirv::SType ad_stack_backing_type(const AdStackSpirv &info) const;
   // OpAccessChain pointer to element `stack_id` of the shared Function-scope count array. Lazily allocates
-  // `ad_stack_count_array_var_` on first call (sized at `num_ad_stacks_` from the pre-pass scan). Returned
-  // pointer feeds `info.count_var` and works with the existing `load_variable` / `store_variable` helpers.
+  // `ad_stack_count_array_var_` on first call (sized at `num_ad_stacks_` from the pre-pass scan). Returned pointer
+  // feeds `info.count_var` and works with the existing `load_variable` / `store_variable` helpers.
   spirv::Value ad_stack_count_ptr(uint32_t stack_id);
 };
 }  // namespace detail

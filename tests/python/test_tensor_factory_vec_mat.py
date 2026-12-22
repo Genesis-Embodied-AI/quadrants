@@ -1,6 +1,6 @@
-"""Tests for ``qd.Vector.tensor`` / ``qd.Matrix.tensor`` factory classmethods.
+"""Tests for `qd.Vector.tensor` / `qd.Matrix.tensor` factory classmethods.
 
-These classmethods delegate to ``qd.tensor()`` with vector and matrix dtypes.
+These classmethods delegate to `qd.tensor()` with vector and matrix dtypes.
 
 Each behavioural test is parametrized over both backends.
 """
@@ -33,12 +33,12 @@ def _mat_reference(backend):
 
 @test_utils.test(arch=qd.cpu)
 def test_vector_tensor_default_backend_matches_vector_ndarray():
-    """``qd.Vector.tensor`` returns a ``qd.VectorTensor`` wrapper; the underlying impl must match what
-    ``qd.Vector.ndarray`` returns directly."""
+    """`qd.Vector.tensor` returns a `qd.VectorTensor` wrapper; the underlying impl must match what
+    `qd.Vector.ndarray` returns directly."""
     a = qd.Vector.tensor(3, qd.f32, shape=(4,))
     b = qd.Vector.ndarray(3, qd.f32, shape=(4,))
     assert isinstance(a, qd.VectorTensor)
-    assert type(a._unwrap()) is type(b)
+    assert type(a._impl) is type(b)
     assert a.shape == b.shape == (4,)
 
 
@@ -48,7 +48,7 @@ def test_vector_tensor_explicit_backend_matches_underlying(backend):
     a = qd.Vector.tensor(3, qd.f32, shape=(4,), backend=backend)
     ref = _vec_reference(backend)(3, qd.f32, shape=(4,))
     assert isinstance(a, qd.VectorTensor)
-    assert type(a._unwrap()) is type(ref)
+    assert type(a._impl) is type(ref)
     assert a.shape == ref.shape == (4,)
 
 
@@ -60,7 +60,7 @@ def test_vector_tensor_invalid_backend_raises():
 
 @test_utils.test(arch=qd.cpu)
 def test_vector_tensor_rejects_unknown_kwarg():
-    """``qd.Vector.tensor`` shares the kwarg-validation contract of ``qd.tensor``, including the hint for order=."""
+    """`qd.Vector.tensor` shares the kwarg-validation contract of `qd.tensor`, including the hint for order=."""
     with pytest.raises(TypeError, match="layout="):
         qd.Vector.tensor(3, qd.f32, shape=(4,), order="ji")
     with pytest.raises(TypeError, match="unexpected keyword"):
@@ -106,7 +106,7 @@ def test_matrix_tensor_default_backend_matches_matrix_ndarray():
     a = qd.Matrix.tensor(2, 3, qd.f32, shape=(4,))
     b = qd.Matrix.ndarray(2, 3, qd.f32, shape=(4,))
     assert isinstance(a, qd.MatrixTensor)
-    assert type(a._unwrap()) is type(b)
+    assert type(a._impl) is type(b)
     assert a.shape == b.shape == (4,)
 
 
@@ -116,7 +116,7 @@ def test_matrix_tensor_explicit_backend_matches_underlying(backend):
     a = qd.Matrix.tensor(2, 3, qd.f32, shape=(4,), backend=backend)
     ref = _mat_reference(backend)(2, 3, qd.f32, shape=(4,))
     assert isinstance(a, qd.MatrixTensor)
-    assert type(a._unwrap()) is type(ref)
+    assert type(a._impl) is type(ref)
     assert a.shape == ref.shape == (4,)
 
 
@@ -128,7 +128,7 @@ def test_matrix_tensor_invalid_backend_raises():
 
 @test_utils.test(arch=qd.cpu)
 def test_matrix_tensor_rejects_unknown_kwarg():
-    """``qd.Matrix.tensor`` shares the kwarg-validation contract of ``qd.tensor``, including the hint for order=."""
+    """`qd.Matrix.tensor` shares the kwarg-validation contract of `qd.tensor`, including the hint for order=."""
     with pytest.raises(TypeError, match="layout="):
         qd.Matrix.tensor(2, 3, qd.f32, shape=(4,), order="ji")
     with pytest.raises(TypeError, match="unexpected keyword"):

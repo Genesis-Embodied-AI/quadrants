@@ -22,13 +22,13 @@ if TYPE_CHECKING:
     )
 
 # Separate constants that Python considers equal, such as True, 1, and an IntEnum member.
-_FLOAT_KEY_TAG = "f64"
-_ENUM_KEY_TAG = "enum"
-_SCALAR_KEY_TAG = "scalar"
+_FLOAT_SPEC_SIG_TAG = "f64"
+_ENUM_SPEC_SIG_TAG = "enum"
+_SCALAR_SPEC_SIG_TAG = "scalar"
 
 
-def _enum_member_map_key(cls: type, spec_sig_target: SpecSigTarget) -> tuple:
-    """Build a key for every enum member's name and value.
+def _build_enum_member_map_spec_sig(cls: type, spec_sig_target: SpecSigTarget) -> tuple:
+    """Build a specialization signature for every enum member's name and value.
 
     Include siblings because compiled code can access them through the selected member's class.
     """
@@ -52,15 +52,15 @@ def get_final_value_spec_sig(value: Any, spec_sig_target: SpecSigTarget) -> tupl
     Revalidate on each launch so a later change to a constant's class cannot silently reuse compiled code.
     """
     if type(value) is float:
-        return (_FLOAT_KEY_TAG, _unpack_u64(_pack_f64(value))[0])
+        return (_FLOAT_SPEC_SIG_TAG, _unpack_u64(_pack_f64(value))[0])
     if isinstance(value, enum.Enum):
-        # Before the ``float``/``int`` branches so a mixed-in enum keys by identity, not value.
+        # Before the `float`/`int` branches so a mixed-in enum keys by identity, not value.
         _reject_stateful_enum_member(value)
         cls = type(value)
         value_spec_sig = get_final_value_spec_sig(value.value, spec_sig_target)
-        member_map_spec_sig = _enum_member_map_key(cls, spec_sig_target)
+        member_map_spec_sig = _build_enum_member_map_spec_sig(cls, spec_sig_target)
         return (
-            _ENUM_KEY_TAG,
+            _ENUM_SPEC_SIG_TAG,
             *_subclass_identity(cls, spec_sig_target),
             value.name,
             value_spec_sig,
@@ -69,11 +69,11 @@ def get_final_value_spec_sig(value: Any, spec_sig_target: SpecSigTarget) -> tupl
     cls = type(value)
     if not _is_supported_builtin_scalar_type(cls):
         raise TypeError(
-            f"A ``Final`` field received {cls.__module__}.{cls.__qualname__}, which is not a supported "
+            f"A `Final` field received {cls.__module__}.{cls.__qualname__}, which is not a supported "
             "compile-time constant. Use an exact builtin bool, int, float or str, or a supported enum member. "
             "Custom scalar subclasses and NumPy scalars are not supported."
         )
-    return (_SCALAR_KEY_TAG, cls.__module__, cls.__qualname__, value)
+    return (_SCALAR_SPEC_SIG_TAG, cls.__module__, cls.__qualname__, value)
 
 
 def cached_get_final_value_mem_spec_sig(
@@ -87,10 +87,10 @@ def cached_get_final_value_mem_spec_sig(
     )
     if cached is not None and cached[0] is value:
         return cached[1]
-    specialization_signature = get_final_value_spec_sig(value, spec_sig_target=MEM_SPEC_SIG)
+    mem_spec_sig = get_final_value_spec_sig(value, spec_sig_target=MEM_SPEC_SIG)
     if final_value_mem_spec_sig_by_value_id is not None:
-        final_value_mem_spec_sig_by_value_id[id(value)] = (value, specialization_signature)
-    return specialization_signature
+        final_value_mem_spec_sig_by_value_id[id(value)] = (value, mem_spec_sig)
+    return mem_spec_sig
 
 
 def get_constant_value_spec_sig(value: Any, spec_sig_target: SpecSigTarget) -> tuple[Any, ...]:

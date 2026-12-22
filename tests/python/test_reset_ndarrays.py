@@ -97,6 +97,7 @@ def test_ndarray_reset() -> None:
 def test_reset_releases_template_arguments() -> None:
     """Check that reset releases cached template arguments and the kernel works after reinitialization."""
 
+    @qd.data_oriented
     class Data:
         def __init__(self, value: int) -> None:
             self.field = qd.field(qd.i32, shape=())
@@ -150,10 +151,8 @@ def test_reset_clears_nested_dataclass_launch_metadata() -> None:
     qd.reset()
     assert not kernel._mapper.mapping
     assert not kernel._used_py_dataclass_parameters_by_key_enforcing
-    assert not kernel._struct_ndarray_launch_info_by_key
+    assert not kernel._argument_slots_and_paths_for_ndarrays_in_containers_by_key
     assert not kernel._launch_infos_for_root_dataclasses_in_data_oriented_by_key
-    assert kernel._mutable_nd_cached_key is None
-    assert not kernel._mutable_nd_cached_val
 
     qd.init(arch=qd.cpu)
     data = Data(7)

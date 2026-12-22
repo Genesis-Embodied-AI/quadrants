@@ -117,7 +117,7 @@ def test_dataclass_rejects_used_data_oriented_member_with_fastcache(frozen: bool
         arg = Envelope(DataOriented(enabled))
         with pytest.raises(Exception, match="Data-oriented objects inside Python dataclass"):
             read(arg, via_func)
-        assert read._primal._current_launch.fast_checksum is None
+        assert read._primal._current_launch.disk_spec_sig is None
 
 
 @pytest.mark.parametrize("container_kind", ["dataclass", "data_oriented"])

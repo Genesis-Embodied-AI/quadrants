@@ -23,7 +23,6 @@ from quadrants.lang._fill_initializer import (
 from quadrants.lang._ndarray import Ndarray, ScalarNdarray
 from quadrants.lang._ndrange import GroupedNDRange, _Ndrange
 from quadrants.lang.any_array import AnyArray
-from quadrants.lang.buffer_view import BufferView
 from quadrants.lang.exception import (
     QuadrantsCompilationError,
     QuadrantsRuntimeError,
@@ -104,19 +103,17 @@ def expr_init(rhs):
         return make_matrix(rhs.to_list())
     if isinstance(rhs, SharedArray):
         return rhs
-    if isinstance(rhs, BufferView):
-        return rhs
     if isinstance(rhs, Struct):
-        # Build the rewrap dict from ``__entries`` directly rather than via ``to_dict()``: ``to_dict()`` recursively
-        # flattens nested Structs to plain dicts, which then rebuild without their ``_qd_unpacked_groups`` tag. By
-        # keeping nested Struct instances intact, ``Struct.__init__`` calls ``expr_init`` on each entry, recursing here
+        # Build the rewrap dict from `__entries` directly rather than via `to_dict()`: `to_dict()` recursively
+        # flattens nested Structs to plain dicts, which then rebuild without their `_qd_unpacked_groups` tag. By
+        # keeping nested Struct instances intact, `Struct.__init__` calls `expr_init` on each entry, recursing here
         # and preserving the tag on every nested level.
         d = dict(rhs._Struct__entries)  # type: ignore[attr-defined]  # name-mangled access
         if rhs._Struct__methods:  # type: ignore[attr-defined]
             d["__struct_methods"] = rhs._Struct__methods  # type: ignore[attr-defined]
         new_struct = Struct(d)
         # Preserve unpacked-vector group metadata on this level (nested levels are handled by the recursion above).
-        # ``setattr`` (rather than attribute assignment) sidesteps pyright's ``reportAttributeAccessIssue``; ``Struct``
+        # `setattr` (rather than attribute assignment) sidesteps pyright's `reportAttributeAccessIssue`; `Struct`
         # doesn't statically declare this attribute -- it's a per-instance metadata tag.
         groups = getattr(rhs, "_qd_unpacked_groups", None)
         if groups is not None:
@@ -226,8 +223,8 @@ def validate_subscript_index(value, index):
 def subscript(ast_builder, value, *_indices, skip_reordered=False):
     dbg_info = _qd_core.DebugInfo(get_runtime().get_current_src_info())
     ast_builder = get_runtime().compiling_callable.ast_builder()
-    # Ndarray from struct template field: resolve via the AnyArray cache populated by _predeclare_struct_ndarrays
-    # during kernel compilation.
+    # Ndarray from struct template field: resolve via the AnyArray cache populated by
+    # _declare_args_for_ndarrays_in_containers during kernel compilation.
     if isinstance(value, Ndarray):
         kernel_ctx = get_runtime()._current_kernel_compile_context
         if kernel_ctx is not None:
@@ -247,7 +244,6 @@ def subscript(ast_builder, value, *_indices, skip_reordered=False):
             Expr,
             Field,
             AnyArray,
-            BufferView,
             SparseMatrixProxy,
             MeshElementFieldProxy,
             MeshRelationAccessProxy,
@@ -285,15 +281,6 @@ def subscript(ast_builder, value, *_indices, skip_reordered=False):
 
     indices_expr_group = None
     if has_slice:
-        if isinstance(value, BufferView):
-            if len(indices) != 1 or not isinstance(indices[0], slice):
-                raise QuadrantsSyntaxError("BufferView only supports 1D slicing in kernels")
-            s = indices[0]
-            if s.step is not None:
-                raise QuadrantsSyntaxError("BufferView slice does not support an explicit step in kernels")
-            start = s.start if s.start is not None else Expr(0)
-            stop = s.stop if s.stop is not None else Expr(value.size)
-            return value.subview(start, Expr(stop) - Expr(start))
         if isinstance(value, (Field, AnyArray, SharedArray)):
             matched, proxy = try_tile_slice(value, indices)
             if matched:
@@ -304,8 +291,6 @@ def subscript(ast_builder, value, *_indices, skip_reordered=False):
         indices_expr_group = make_expr_group(*indices)
 
     if isinstance(value, SharedArray):
-        return value.subscript(*indices)
-    if isinstance(value, BufferView):
         return value.subscript(*indices)
     if isinstance(value, MeshElementFieldProxy):
         return value.subscript(*indices)  # type: ignore
@@ -343,10 +328,10 @@ def subscript(ast_builder, value, *_indices, skip_reordered=False):
             entries = {k: subscript(ast_builder, v, *indices) for k, v in value._items}
             entries["__struct_methods"] = value.struct_methods
             struct = _IntermediateStruct(entries)
-            # Carry ``_qd_unpacked_groups`` from the originating ``StructType`` (attached to the ``StructField`` in
-            # ``StructType.field``) onto the per-index intermediate struct so the AST transformer recognises
-            # ``f[i].r[k]`` as an unpacked-vector group access. Nested StructFields contribute their own tags via the
-            # recursive ``subscript`` call above, so ``outer_field[i].inner.r[k]`` also works.
+            # Carry `_qd_unpacked_groups` from the originating `StructType` (attached to the `StructField` in
+            # `StructType.field`) onto the per-index intermediate struct so the AST transformer recognises
+            # `f[i].r[k]` as an unpacked-vector group access. Nested StructFields contribute their own tags via the
+            # recursive `subscript` call above, so `outer_field[i].inner.r[k]` also works.
             groups = getattr(value, "_qd_unpacked_groups", None)
             if groups is not None:
                 setattr(struct, "_qd_unpacked_groups", groups)
@@ -416,7 +401,7 @@ class PyQuadrants:
         self.src_info_stack = []
         self.inside_kernel: bool = False
         self.compilation_lock = threading.RLock()
-        self._compiling_callable: KernelCxx | Kernel | Function | None = None
+        self._compiling_callable: KernelCxx | Function | None = None
         self._current_kernel_compile_context: "KernelCompileContext | None" = None
         self.global_vars = []
         self.grad_vars = []
@@ -441,7 +426,7 @@ class PyQuadrants:
         self.src_keyed_cache: bool = True
 
     @property
-    def compiling_callable(self) -> KernelCxx | Kernel | Function:
+    def compiling_callable(self) -> KernelCxx | Function:
         if self._compiling_callable is None:
             raise QuadrantsRuntimeError(
                 "_compiling_callable attribute not initialized. Maybe you forgot to call `qd.init()` first?"
@@ -661,7 +646,7 @@ _reset_hooks: list[Callable[[], None]] = []
 
 
 def on_reset(hook: Callable[[], None]) -> None:
-    """Register a callback to be invoked on ``reset()``.  Invalidates module-level caches without coupling."""
+    """Register a callback to be invoked on `reset()`.  Invalidates module-level caches without coupling."""
     _reset_hooks.append(hook)
 
 
@@ -930,19 +915,19 @@ def _field(
         else:
             axis_seq = list(range(dim))
             shape_seq = list(shape)
-        # Allocate as a SINGLE rank-``dim`` dense SNode, always.
+        # Allocate as a SINGLE rank-`dim` dense SNode, always.
         #
-        # When ``order`` is set the canonical-axis permutation is encoded as:
-        #   * the SNode is allocated at the *permuted physical shape* (``shape_seq`` above already reflects
-        #     ``shape[axis_seq]``), using the natural ``axes(0, 1, ..., dim-1)`` declaration, and
-        #   * the field is tagged with ``_qd_layout = tuple(axis_seq)`` so that ``build_Subscript`` /
-        #     ``build_struct_for`` permute canonical user indices into physical storage order at the AST level (same
+        # When `order` is set the canonical-axis permutation is encoded as:
+        #   * the SNode is allocated at the *permuted physical shape* (`shape_seq` above already reflects
+        #     `shape[axis_seq]`), using the natural `axes(0, 1, ..., dim-1)` declaration, and
+        #   * the field is tagged with `_qd_layout = tuple(axis_seq)` so that `build_Subscript` /
+        #     `build_struct_for` permute canonical user indices into physical storage order at the AST level (same
         #     rewrite mechanism as layout-tagged ndarrays).
         #
-        # A nested stack of rank-1 dense SNodes (one per axis) doubles the number of ``linearize`` / SNode ``lookup``
+        # A nested stack of rank-1 dense SNodes (one per axis) doubles the number of `linearize` / SNode `lookup`
         # operations per subscript for no memory-layout benefit (physical byte order is determined by the
         # shape-permutation, not by SNode nesting depth). See the byte-identity regression tests in
-        # ``tests/python/test_tensor_layout_physical_bytes.py``.
+        # `tests/python/test_tensor_layout_physical_bytes.py`.
         flat_axis_seq = list(range(dim))
         phys_offset = offset
         if order is not None and offset is not None:
@@ -962,7 +947,7 @@ def _field(
         if needs_dual:
             _create_snode(flat_axis_seq, shape_seq, same_level=True).place(x_dual, offset=phys_offset)
         if order is not None:
-            # Identity layout is normalised out earlier by ``_layout_to_order`` (``order=`` is not passed when layout
+            # Identity layout is normalised out earlier by `_layout_to_order` (`order=` is not passed when layout
             # is the default permutation).
             _qd_layout = tuple(axis_seq)
             object.__setattr__(x, "_qd_layout", _qd_layout)  # type: ignore[attr-defined]
@@ -995,7 +980,7 @@ def field(dtype, shape=None, *args, fill: _FillValue | None = None, **kwargs):
         needs_dual (bool, optional): whether this field participates in autodiff (forward mode) and thus needs a dual
             field to store the gradients.
         fill (optional): Initial value, applied once when the field is materialized. Defaults to None (no explicit
-            initialization). Unlike calling ``field.fill()``, this does not materialize fields immediately.
+            initialization). Unlike calling `field.fill()`, this does not materialize fields immediately.
 
     Example::
 
@@ -1267,7 +1252,7 @@ def static(x, *xs) -> Any:
     """Evaluates a Quadrants-scope expression at compile time.
 
     `static()` is what enables the so-called metaprogramming in Quadrants. It is
-    in many ways similar to ``constexpr`` in C++.
+    in many ways similar to `constexpr` in C++.
 
     See also https://docs.taichi-lang.org/docs/meta.
 
@@ -1287,7 +1272,7 @@ def static(x, *xs) -> Any:
             >>>     else:
             >>>         do_b()
 
-        Depending on the value of ``cond``, ``run()`` will be directly compiled into either ``do_a()`` or ``do_b()``.
+        Depending on the value of `cond`, `run()` will be directly compiled into either `do_a()` or `do_b()`.
         Thus there won't be a runtime condition check.
 
         Another common usage is for compile-time loop unrolling::

@@ -53,7 +53,7 @@ def test_clock_accuracy():
 
     Launches 32 threads as a single warp, each doing a different number of LCG iterations
     (thread i does (i+1)*50000). Asserts strict monotonicity across threads and that
-    a[i]/a[0] ≈ (i+1), confirming clock_counter() tracks real computational work.
+    a[i]/a[0] ~= (i+1), confirming clock_counter() tracks real computational work.
     """
     a = qd.field(dtype=qd.i64, shape=32)
     state = qd.field(dtype=qd.i32, shape=32)

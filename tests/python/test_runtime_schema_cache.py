@@ -68,9 +68,6 @@ def _create_member_for_schema_reuse_test(member_kind: str) -> object:
         case "vector":
             return qd.Vector([1, 2])
 
-        case "buffer_view":
-            return qd.BufferView(qd.ndarray(qd.f32, shape=2), offset=0, size=2)
-
         case "frozen_dataclass":
             return Frozen(1)
 
@@ -98,7 +95,6 @@ def _create_member_for_schema_reuse_test(member_kind: str) -> object:
         "ndarray",
         "matrix",
         "vector",
-        "buffer_view",
         "frozen_dataclass",
         "unsafe_hash_dataclass",
         "final_dataclass",
@@ -122,31 +118,15 @@ def test_supported_frozen_dataclass_members_reuse_schema(member_kind: str, monke
     infer_members.assert_not_called()
 
 
-@pytest.mark.parametrize("member_kind", ["tensor", "buffer_view"])
 @test_utils.test(arch=qd.cpu)
-def test_frozen_dataclass_reuses_schema_without_member_checks(member_kind: str) -> None:
-    """It checks that **a frozen dataclass containing certain compound values reuses its schema without member checks**.
-
-    The structure is:
-
-        @dataclass(frozen=True)
-        class State:
-            value: object
-
-    The test runs with a built-in Tensor wrapper and a BufferView. It infers the schema twice for the same instance
-    and checks:
-
-    - The schema says that no member checks are required.
-    - Both requests return the same schema object.
-
-    **It does not mutate these values or run a kernel.** It checks the schema's reuse requirement and identity.
-    """
+def test_frozen_dataclass_reuses_schema_without_member_checks() -> None:
+    """Check that a frozen dataclass containing a Tensor wrapper reuses its schema."""
 
     @dataclass(frozen=True)
     class State:
         value: object
 
-    state = State(_create_member_for_schema_reuse_test(member_kind))
+    state = State(_create_member_for_schema_reuse_test("tensor"))
     schema = cached_infer_dataclass_schema(state, "state")
     assert cached_infer_dataclass_schema(state, "state") is schema
 
@@ -198,10 +178,10 @@ def test_matrix_float_inputs_preserve_declared_integer_dtype(matrix_type: type[q
     matrix = matrix_type([[1.5, 2.5]] if matrix_type is qd.Matrix else [1.5, 2.5], dt=qd.i32)
     state = State(matrix)
     schema = cached_infer_dataclass_schema(state, "state")
-    assert schema.__dataclass_fields__["matrix"].type.dtype == qd.i32
+    assert schema.fields["matrix"].type.dtype == qd.i32
     matrix.fill(3.5)
     schema = cached_infer_dataclass_schema(state, "state")
-    assert schema.__dataclass_fields__["matrix"].type.dtype == qd.i32
+    assert schema.fields["matrix"].type.dtype == qd.i32
 
 
 @test_utils.test()
@@ -247,7 +227,7 @@ def test_two_kernels_reuse_in_memory_frozen_dataclass_arg_types(monkeypatch: pyt
     def reject_inference(*args: object, **kwargs: object) -> typing.NoReturn:
         raise AssertionError("unchanged arguments should reuse inferred metadata")
 
-    monkeypatch.setattr(specialization_signatures, "infer_kernel_dataclass_arg_types", reject_inference)
+    monkeypatch.setattr(specialization_signatures, "infer_kernel_runtime_arg_metas", reject_inference)
     first[0] = 9
     assert read(state) == 9
     assert twice(state) == 18
@@ -387,7 +367,7 @@ def test_alternating_frozen_dataclasses_reuse_metadata(monkeypatch: pytest.Monke
     def reject_inference(*args: object, **kwargs: object) -> typing.NoReturn:
         raise AssertionError("cached argument combinations should reuse their metadata")
 
-    monkeypatch.setattr(specialization_signatures, "infer_kernel_dataclass_arg_types", reject_inference)
+    monkeypatch.setattr(specialization_signatures, "infer_kernel_runtime_arg_metas", reject_inference)
     assert read(integer_state) == 3.0
     assert read._primal._mapper.mapper_current_launch is integer_launch
     assert read(float_state) == 7.5

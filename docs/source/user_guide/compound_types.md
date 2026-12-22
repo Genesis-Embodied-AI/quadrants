@@ -317,35 +317,6 @@ sim.step()
 
 `@qd.data_oriented` objects can also be passed as `qd.Template` parameters to kernels defined outside the class, and they support nesting (one `@qd.data_oriented` struct containing another).
 
-### stable_members
-
-**Recommended for any `@qd.data_oriented` class whose ndarray members are allocated once (typically in `__init__`) and not subsequently rebound - the common case.** Decorate with `stable_members=True`:
-
-```python
-@qd.data_oriented(stable_members=True)
-class Simulation:
-    def __init__(self, n):
-        self.x = qd.ndarray(qd.f32, shape=(n,))
-        self.v = qd.ndarray(qd.f32, shape=(n,))
-        # ... more ndarray / field / primitive members
-```
-
-This skips a per-call walk that Quadrants otherwise runs to detect ndarray member rebinding between kernel launches. The walk is O(number of ndarray members) per kernel call, so the savings scale with the container's size.
-
-Microbenchmark on an RTX PRO 6000 Blackwell with a container holding 30 `qd.ndarray` members across two nesting levels, calling a trivial kernel that takes the container as a `qd.template()` arg:
-
-| | Per-launch Python overhead |
-|---|---|
-| `stable_members=False` (default) | 18.5 us/call |
-| `stable_members=True` | 13.5 us/call |
-| | **-5 us/call (-28%)** |
-
-Used attributes are protected from reassignment whether or not `stable_members=True`. The option also promises that unused ndarray members will not be replaced. See [Reassigning ndarray members](#reassigning-ndarray-members).
-
-`stable_members` concerns only ndarray members. Scalar attributes are compile-time constants.
-
-Setting the class attribute `_qd_stable_members = True` has the same effect as the decorator argument, for the case where you need to opt a class in without controlling its decoration. It is read from the class itself, not from its bases, so each subclass that wants the hint has to set it (or be decorated) too.
-
 ### Primitive members
 
 Primitive members on `self` (e.g. `int`, `float`, `bool`, `enum.Enum`) are supported, but they are treated as **template values**: each distinct primitive value across instances triggers a new kernel compilation, with the value baked into the compiled kernel.
@@ -523,7 +494,7 @@ Choose the kernel parameter annotation as follows:
 
 A kernel freezes the data-oriented attributes it reads, including references to arrays and nested objects. Reassigning or deleting those attributes raises an error. Unused attributes remain writable, and array or vector elements can still change. For example, after reading `simulation.config.count`, both `simulation.config` and `config.count` are protected.
 
-To supply different members, create a new containing object. Alternatively, call `qd.reset()` to clear Quadrants' runtime state and caches, including the attribute protections. Then call `qd.init()` and recreate Quadrants arrays and fields before launching kernels again. The same protection applies when a kernel is loaded from fastcache. Classes using `__slots__` must support weak references by including `"__weakref__"` in their slots; immutable named tuples do not need this.
+To supply different members, create a new containing object. Alternatively, call `qd.reset()` to clear Quadrants' runtime state and caches, including the attribute protections. Then call `qd.init()` and recreate Quadrants arrays and fields before launching kernels again. The same protection applies when a kernel is loaded from fastcache. Data-oriented objects passed to kernels, directly or through stored members, must store their members in `__dict__`, not in slots. Bases with empty `__slots__`, such as `abc.ABC`, are allowed when instances have a normal dictionary. Named tuples cannot be data-oriented.
 
 Protection covers ordinary instance attribute assignments and deletions. Do not bypass it through `__dict__`, `object.__setattr__`, class attribute changes, or mutable Python collections. For properties and custom attribute getters, keep the Python state used to compute their results fixed after kernel use.
 

@@ -1,18 +1,18 @@
-"""Differentiation through ``dataclasses.dataclass`` containers.
+"""Differentiation through `dataclasses.dataclass` containers.
 
 These tests pin that gradients flow correctly when kernel arguments are wrapped in plain Python dataclasses, across the
 tensor types Quadrants exposes:
 
-* ``qd.ndarray`` - typed-dataclass annotation + ``qd.Template`` path; gradient via ``kernel.grad()``.
-* ``qd.field`` - ``qd.Template`` path; gradient via ``qd.ad.Tape``.
-* ``qd.tensor(backend=NDARRAY)`` — same path as ``qd.ndarray``; dispatcher returns a wrapper whose ndarray ``_impl``
+* `qd.ndarray` - typed-dataclass annotation + `qd.Template` path; gradient via `kernel.grad()`.
+* `qd.field` - `qd.Template` path; gradient via `qd.ad.Tape`.
+* `qd.tensor(backend=NDARRAY)` - same path as `qd.ndarray`; dispatcher returns a wrapper whose ndarray `_impl`
   is unwrapped by the dataclass-annotation infrastructure.
-* ``qd.tensor(backend=FIELD)`` - works when the dataclass member is annotated ``qd.Tensor`` (or ``qd.Template``).
-  With ``object`` / no annotation the wrapper survives into kernel scope and host-side ``__getitem__`` asserts.
-* mixed — single dataclass holding both a ``qd.ndarray`` and a ``qd.field`` member.
+* `qd.tensor(backend=FIELD)` - works when the dataclass member is annotated `qd.Tensor` (or `qd.Template`).
+  With `object` / no annotation the wrapper survives into kernel scope and host-side `__getitem__` asserts.
+* mixed - single dataclass holding both a `qd.ndarray` and a `qd.field` member.
 
-Pattern mirrors ``test_ad_ndarray.py`` (ndarray) and ``test_ad_basics.py`` (field). See the overview table in
-``docs/source/user_guide/compound_types.md`` — column "supports differentiation?" for ``dataclasses.dataclass``.
+Pattern mirrors `test_ad_ndarray.py` (ndarray) and `test_ad_basics.py` (field). See the overview table in
+`docs/source/user_guide/compound_types.md` - column "supports differentiation?" for `dataclasses.dataclass`.
 """
 
 import dataclasses
@@ -104,7 +104,7 @@ def test_ad_dataclass_field_gradients(wrapped: bool) -> None:
         for i in range(N):
             qd.atomic_add(s.loss[()], s.a[i] * s.b[i])
 
-    with qd.ad.Tape(loss._unwrap() if wrapped else loss):
+    with qd.ad.Tape(loss._impl if wrapped else loss):
         compute(state)
 
     # loss = sum_i a[i] * b[i]; dloss/da[i] = b[i]

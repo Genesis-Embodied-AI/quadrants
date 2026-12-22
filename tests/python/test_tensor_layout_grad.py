@@ -2,7 +2,7 @@
 layouts on both backends.
 
 Pre-impl POC Q3b established this works on FIELD (axis_seq propagation to the grad SNode); the NDARRAY equivalent is
-the ``_qd_layout`` tag being copied onto the companion grad ndarray. These tests pin both contracts in the suite so
+the `_qd_layout` tag being copied onto the companion grad ndarray. These tests pin both contracts in the suite so
 an upstream regression surfaces immediately.
 """
 
@@ -19,9 +19,9 @@ BACKEND_IDS = ["field", "ndarray"]
 
 
 def _to_numpy_shape(canonical, layout, backend):
-    """Shape of ``a.to_numpy()`` after a layout-tagged allocation.
+    """Shape of `a.to_numpy()` after a layout-tagged allocation.
 
-    Both FIELD and NDARRAY return the canonical view from ``to_numpy()``; the layout is purely an internal storage
+    Both FIELD and NDARRAY return the canonical view from `to_numpy()`; the layout is purely an internal storage
     hint. The signature is kept for backwards compatibility with the rest of this file.
     """
     del layout, backend  # the canonical view is the same on both backends
@@ -91,7 +91,7 @@ def test_layout_grad_canonical_kernel_roundtrip_rank2(backend):
 
 
 # ----------------------------------------------------------------------------
-# Rank-3 canonical kernel roundtrip — single non-trivial permutation.
+# Rank-3 canonical kernel roundtrip - single non-trivial permutation.
 # ----------------------------------------------------------------------------
 
 
@@ -186,6 +186,6 @@ def test_layout_grad_all_rank3_permutations(layout, backend):
 def test_layout_ndarray_grad_tag_propagates_rank2():
     a = qd.tensor(qd.f32, shape=(4, 5), backend=qd.Backend.NDARRAY, layout=(1, 0), needs_grad=True)
     assert a.grad is not None
-    impl = a._unwrap()
+    impl = a._impl
     assert getattr(impl, "_qd_layout", None) == (1, 0)
-    assert getattr(a.grad._unwrap(), "_qd_layout", None) == (1, 0)
+    assert getattr(a.grad._impl, "_qd_layout", None) == (1, 0)

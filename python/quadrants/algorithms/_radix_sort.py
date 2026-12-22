@@ -1,54 +1,54 @@
 # type: ignore
 """Device-wide LSB radix sort (one capturable launch chain).
 
-The sort is exposed as the graph-composable ``@qd.func`` :func:`sort`: call it at the **top level** of your own
-``@qd.kernel`` to compose the sort inline with other phases in one compiled kernel / captured graph (the qipc path); it
-takes the count as a device-resident 0-d ``n`` and the params as templates, and does no host-side validation. Size the
-caller-owned ``u32`` scratch with :func:`sort_scratch_slots`.
+The sort is exposed as the graph-composable `@qd.func` :func:`sort`: call it at the **top level** of your own
+`@qd.kernel` to compose the sort inline with other phases in one compiled kernel / captured graph (the qipc path); it
+takes the count as a device-resident 0-d `n` and the params as templates, and does no host-side validation. Size the
+caller-owned `u32` scratch with :func:`sort_scratch_slots`.
 
-The body is a fixed sequence of top-level ``for`` loops - each of which Quadrants offloads as its own serialized GPU
+The body is a fixed sequence of top-level `for` loops - each of which Quadrants offloads as its own serialized GPU
 launch, giving the implicit grid-wide synchronization the algorithm needs between phases. (This replaces an earlier
-multi-launch form that launched ``~28`` separate kernels per 4-pass u32 sort from the host.)
+multi-launch form that launched `~28` separate kernels per 4-pass u32 sort from the host.)
 
 Three properties make this form graph-friendly:
 
 1. **Fixed launch topology.** The number and order of internal launches is a compile-time constant, fixed by the
-   ``log256_max_n`` template (``D``) and the pass count - *not* by the runtime ``N``. The scan over the tile
-   histograms is normally host-recursive (depth ``= ceil(log256(N))``, so the launch sequence changes with ``N``);
-   here it is statically unrolled to exactly ``D - 1`` reduce levels + 1 base scan + ``D - 1`` downsweep levels. Extra
-   levels (when ``N`` is smaller than ``256**D``) operate on length-1 buffers and are harmless no-ops that still
+   `log256_max_n` template (`D`) and the pass count - *not* by the runtime `N`. The scan over the tile
+   histograms is normally host-recursive (depth `= ceil(log256(N))`, so the launch sequence changes with `N`);
+   here it is statically unrolled to exactly `D - 1` reduce levels + 1 base scan + `D - 1` downsweep levels. Extra
+   levels (when `N` is smaller than `256**D`) operate on length-1 buffers and are harmless no-ops that still
    produce the correct scan.
-2. **Device-resident ``n`` + fixed (~core-count) grid.** ``n`` is read from a 0-d ``i32`` ndarray with ``n[()]``, not
-   taken as a host int; ``num_blocks`` / ``hist_len`` are derived on-device. Because those sizes reach the per-phase
-   loop bounds as ``Expr``s (dynamic, not compile-time constant), the CUDA codegen leaves each offload's grid at the
-   *saturating* value (``num_SMs * max_blocks_per_SM * 2``) and the runtime grid-stride loop walks the actual range -
-   a fixed ~core-count grid regardless of ``n``.
+2. **Device-resident `n` + fixed (~core-count) grid.** `n` is read from a 0-d `i32` ndarray with `n[()]`, not
+   taken as a host int; `num_blocks` / `hist_len` are derived on-device. Because those sizes reach the per-phase
+   loop bounds as `Expr`s (dynamic, not compile-time constant), the CUDA codegen leaves each offload's grid at the
+   *saturating* value (`num_SMs * max_blocks_per_SM * 2`) and the runtime grid-stride loop walks the actual range -
+   a fixed ~core-count grid regardless of `n`.
 3. **Single call.** One :func:`sort` invocation replaces the host ping-pong loop.
 
-Algorithm (classical histogram-scan-scatter LSB radix sort, Knuth Vol. 3 §5.2.5, Blelloch 1990). Each digit pass
-(8 bits) is: per-block histogram (digit-major ``scratch[d*num_blocks+b]``) -> exclusive scan of the histograms ->
-per-block rank + scatter. The pass count (4 for 32-bit keys, 8 for 64-bit) ping-pongs ``keys <-> tmp_keys`` (and
-``values <-> tmp_values``); an even pass count lands the result back in ``keys`` / ``values``.
+Algorithm (classical histogram-scan-scatter LSB radix sort, Knuth Vol. 3 Section 5.2.5, Blelloch 1990). Each digit pass
+(8 bits) is: per-block histogram (digit-major `scratch[d*num_blocks+b]`) -> exclusive scan of the histograms ->
+per-block rank + scatter. The pass count (4 for 32-bit keys, 8 for 64-bit) ping-pongs `keys <-> tmp_keys` (and
+`values <-> tmp_values`); an even pass count lands the result back in `keys` / `values`.
 
-**Dtypes & twiddle.** Keys may be ``u32`` / ``i32`` / ``f32`` (32-bit, 4 passes) or ``u64`` / ``i64`` / ``f64``
+**Dtypes & twiddle.** Keys may be `u32` / `i32` / `f32` (32-bit, 4 passes) or `u64` / `i64` / `f64`
 (64-bit, 8 passes). Radix sort orders unsigned bit patterns; signed / float keys are mapped to a monotone unsigned
-order by an in-place twiddle (first top-level ``for``) and restored by the inverse twiddle (last top-level ``for``):
+order by an in-place twiddle (first top-level `for`) and restored by the inverse twiddle (last top-level `for`):
 
-- ``u32`` / ``u64``: identity (no twiddle offloads emitted).
-- ``i32`` / ``i64``: XOR the sign bit.
-- ``f32`` / ``f64``: positives XOR the sign bit, negatives XOR all-ones; the inverse picks masks from the *output*
-  sign bit. Order matches ``numpy.sort`` (negatives before positives; NaN as numpy).
+- `u32` / `u64`: identity (no twiddle offloads emitted).
+- `i32` / `i64`: XOR the sign bit.
+- `f32` / `f64`: positives XOR the sign bit, negatives XOR all-ones; the inverse picks masks from the *output*
+  sign bit. Order matches `numpy.sort` (negatives before positives; NaN as numpy).
 
-**Tail block.** When ``N % BLOCK_DIM != 0`` the last block's out-of-range threads use an all-ones sentinel key (digit
-``0xFF`` for any byte) so every thread participates in ``block.radix_rank_match_atomic_or`` (which requires full
-participation); histogram ``atomic_add`` and the scatter store are gated on ``i < N`` so sentinels never pollute the
+**Tail block.** When `N % BLOCK_DIM != 0` the last block's out-of-range threads use an all-ones sentinel key (digit
+`0xFF` for any byte) so every thread participates in `block.radix_rank_match_atomic_or` (which requires full
+participation); histogram `atomic_add` and the scatter store are gated on `i < N` so sentinels never pollute the
 histogram or write past the output.
 
-**Scratch.** The sort needs a **caller-owned** 1-D ``u32`` ``scratch`` buffer of :func:`sort_scratch_slots`
-``(N, log256_max_n)`` slots (tile histograms + scan partials; ``u32`` regardless of key width, so 8-byte-key sorts
+**Scratch.** The sort needs a **caller-owned** 1-D `u32` `scratch` buffer of :func:`sort_scratch_slots`
+`(N, log256_max_n)` slots (tile histograms + scan partials; `u32` regardless of key width, so 8-byte-key sorts
 have the same footprint as 4-byte ones). There is **no** module-level shared-scratch fallback - the caller always
 owns the buffer (graph- / multi-stream-safe, no global state). :func:`sort` does **no** on-device scratch check
-(a DtoH would defeat graph capture), so size ``scratch`` correctly up front when composing the func.
+(a DtoH would defeat graph capture), so size `scratch` correctly up front when composing the func.
 """
 
 from quadrants.lang.impl import static
@@ -63,8 +63,8 @@ from ._reduce import BLOCK_DIM, _at_least_one, _validate_log256_max_n
 from ._scan import _emit_exclusive_scan_add
 
 RADIX_BITS = 8
-"""Bits per digit. Matches the ``block.radix_rank_match_atomic_or`` constraint that ``block_dim == 1 << radix_bits``;
-with ``BLOCK_DIM = 256`` this is the only legal value."""
+"""Bits per digit. Matches the `block.radix_rank_match_atomic_or` constraint that `block_dim == 1 << radix_bits`;
+with `BLOCK_DIM = 256` this is the only legal value."""
 
 RADIX_DIGITS = 1 << RADIX_BITS  # 256
 
@@ -83,19 +83,19 @@ def _key_width_bits(dtype) -> int:
 
 # --- Per-phase device bodies (one tile per block; grid sized to the work) ---------------
 #
-# Each helper is a ``@qd.func`` whose body is a single top-level ``for`` loop. When inlined into a ``@qd.kernel`` the
+# Each helper is a `@qd.func` whose body is a single top-level `for` loop. When inlined into a `@qd.kernel` the
 # loop becomes its own offloaded GPU launch, so calling several of these in sequence from one kernel yields the
-# serialized, grid-synchronized launch chain the radix sort needs. ``i`` is the global thread index
-# (``i = block_id * BLOCK_DIM + tid``). ``n`` / ``num_blocks`` arrive as device ``Expr``s (derived from the scalar
-# ``count`` in the kernel), so the loop bounds are dynamic -> each offload runs on the saturating (~core-count) grid.
+# serialized, grid-synchronized launch chain the radix sort needs. `i` is the global thread index
+# (`i = block_id * BLOCK_DIM + tid`). `n` / `num_blocks` arrive as device `Expr`s (derived from the scalar
+# `count` in the kernel), so the loop bounds are dynamic -> each offload runs on the saturating (~core-count) grid.
 
 
 @_func
 def _radix_twiddle(keys: template(), n: i32, key_dtype: template(), key_width: template(), do_twiddle: template()):
     """In-place map between caller-dtype keys and monotone-unsigned "sortable" keys (signed / float only).
 
-    ``do_twiddle=True`` maps dtype -> sort order before the first pass; ``False`` is the inverse after the last pass.
-    Only instantiated for ``i32`` / ``f32`` / ``i64`` / ``f64`` (the kernel skips it for unsigned keys).
+    `do_twiddle=True` maps dtype -> sort order before the first pass; `False` is the inverse after the last pass.
+    Only instantiated for `i32` / `f32` / `i64` / `f64` (the kernel skips it for unsigned keys).
     """
     loop_config(block_dim=BLOCK_DIM)
     for i in range(n):
@@ -138,9 +138,9 @@ def _radix_twiddle(keys: template(), n: i32, key_dtype: template(), key_width: t
 
 @_func
 def _radix_hist(keys: template(), scratch: template(), n: i32, num_blocks: i32, bit_start: i32, key_width: template()):
-    """Per-block histogram of digit ``(key >> bit_start) & 0xFF`` into ``scratch`` (digit-major: ``d*num_blocks+b``).
+    """Per-block histogram of digit `(key >> bit_start) & 0xFF` into `scratch` (digit-major: `d*num_blocks+b`).
 
-    Tile histograms are ``u32`` regardless of key width (each count <= ``BLOCK_DIM`` = 256). ``key_width`` selects the
+    Tile histograms are `u32` regardless of key width (each count <= `BLOCK_DIM` = 256). `key_width` selects the
     32- vs 64-bit digit extraction.
     """
     loop_config(block_dim=BLOCK_DIM)
@@ -186,11 +186,11 @@ def _radix_scatter(
     has_values: template(),
     key_width: template(),
 ):
-    """Per-block radix rank + scatter ``keys_in[i] -> keys_out[scanned_offset + intra_digit_rank]`` (and values in
+    """Per-block radix rank + scatter `keys_in[i] -> keys_out[scanned_offset + intra_digit_rank]` (and values in
     lock-step).
 
-    For 64-bit keys the rank primitive only consumes the 8-bit digit, so we pre-extract the digit into a ``u32`` and
-    feed it at ``bit_start=0``; the full-width key is what gets scattered.
+    For 64-bit keys the rank primitive only consumes the 8-bit digit, so we pre-extract the digit into a `u32` and
+    feed it at `bit_start=0`; the full-width key is what gets scattered.
     """
     loop_config(block_dim=BLOCK_DIM)
     total_threads = num_blocks * BLOCK_DIM
@@ -256,13 +256,13 @@ def _emit_pass(
 ):
     """Emit one digit pass (histogram -> scan staircase -> scatter) at compile time.
 
-    Pure-Python (runs during kernel compilation): ``p`` is a Python int from the static pass loop, so the src/dst
+    Pure-Python (runs during kernel compilation): `p` is a Python int from the static pass loop, so the src/dst
     (and value) ping-pong is selected here in plain Python and the field handles are passed straight into the
-    ``@qd.func`` calls - no field-handle assignment in the compiled body (which the compiler frontend rejects).
+    `@qd.func` calls - no field-handle assignment in the compiled body (which the compiler frontend rejects).
 
-    The histogram scan reuses the shared graph-composable staircase :func:`._scan._emit_exclusive_scan_add` (``u32`` /
-    add, in place, fixed depth). ``log256_max_n - 1`` reduce levels makes the digit-major ``scratch[0:hist_len]`` scan a
-    compile-time-constant launch topology, independent of the device-resident ``n``.
+    The histogram scan reuses the shared graph-composable staircase :func:`._scan._emit_exclusive_scan_add` (`u32` /
+    add, in place, fixed depth). `log256_max_n - 1` reduce levels makes the digit-major `scratch[0:hist_len]` scan a
+    compile-time-constant launch topology, independent of the device-resident `n`.
     """
     bit_start = p * RADIX_BITS
     src = keys if (p % 2 == 0) else tmp_keys
@@ -287,33 +287,33 @@ def sort(
     end_bit: template(),
     log256_max_n: template(),
 ):
-    """Whole LSB radix sort as one ``@qd.func`` - the composable form; see module docstring.
+    """Whole LSB radix sort as one `@qd.func` - the composable form; see module docstring.
 
     **Experimental** - this API is new and may change in a future release.
 
-    Call it at the **top level** of your own ``@qd.kernel`` (e.g. a qipc ``graph=True`` parent that chains it with other
-    phases). Each phase helper's single top-level ``for`` stays its own offloaded GPU launch, so the inter-phase
+    Call it at the **top level** of your own `@qd.kernel` (e.g. a qipc `graph=True` parent that chains it with other
+    phases). Each phase helper's single top-level `for` stays its own offloaded GPU launch, so the inter-phase
     grid-wide synchronization survives and every phase is captured as a node in the parent's graph. A
-    ``while qd.graph.do_while(...):`` body **counts as top level** - the loops directly inside it still lower as
+    `while qd.graph.do_while(...):` body **counts as top level** - the loops directly inside it still lower as
     separate offloaded launches with grid-wide barriers between them, so calling this func directly in a
-    ``qd.graph.do_while`` body is supported and re-sorts correctly every iteration (verified for ``n`` spanning many
-    blocks). What you **must not** do is nest the call inside *ordinary* runtime control flow - another ``for``, an
-    ``if``, or a plain ``while`` - which demotes the phase loops out of top-level position, collapses the per-phase
-    grid-wide barriers and corrupts the sort. Compile-time ``static`` loops (like the pass loop here) are also fine.
+    `qd.graph.do_while` body is supported and re-sorts correctly every iteration (verified for `n` spanning many
+    blocks). What you **must not** do is nest the call inside *ordinary* runtime control flow - another `for`, an
+    `if`, or a plain `while` - which demotes the phase loops out of top-level position, collapses the per-phase
+    grid-wide barriers and corrupts the sort. Compile-time `static` loops (like the pass loop here) are also fine.
 
-    Compile-time params: ``key_dtype`` (the key element dtype, one of ``{u32, i32, f32, u64, i64, f64}``),
-    ``has_values`` (whether ``values`` / ``tmp_values`` are real buffers or placeholders), ``end_bit`` (low key bits to
-    sort - positive even multiple of ``8``, ``<=`` key width), and ``log256_max_n`` (scan depth ``D``; the emitted sort
-    handles any count ``<= 256 ** D``). The width, pass count and twiddle need are derived from ``key_dtype`` +
-    ``end_bit`` at compile time. ``key_dtype`` is an explicit param because an ``ndarray`` kernel argument (the qipc
-    path) exposes no ``.dtype`` inside the kernel - pass the dtype you already know.
+    Compile-time params: `key_dtype` (the key element dtype, one of `{u32, i32, f32, u64, i64, f64}`),
+    `has_values` (whether `values` / `tmp_values` are real buffers or placeholders), `end_bit` (low key bits to
+    sort - positive even multiple of `8`, `<=` key width), and `log256_max_n` (scan depth `D`; the emitted sort
+    handles any count `<= 256 ** D`). The width, pass count and twiddle need are derived from `key_dtype` +
+    `end_bit` at compile time. `key_dtype` is an explicit param because an `ndarray` kernel argument (the qipc
+    path) exposes no `.dtype` inside the kernel - pass the dtype you already know.
 
-    ``n`` is a 0-d ``i32`` ndarray handle read once as ``n[()]``; ``num_blocks`` / ``hist_len`` are derived on-device.
-    The pass loop and scan staircase are statically unrolled, so the launch topology is fixed regardless of ``n``;
-    after an even pass count the result lands in ``keys`` (and ``values``). The caller owns ``scratch`` (size it with
-    :func:`sort_scratch_slots` ``(capacity_n, log256_max_n)``) and the device-resident ``n``. There is **no**
+    `n` is a 0-d `i32` ndarray handle read once as `n[()]`; `num_blocks` / `hist_len` are derived on-device.
+    The pass loop and scan staircase are statically unrolled, so the launch topology is fixed regardless of `n`;
+    after an even pass count the result lands in `keys` (and `values`). The caller owns `scratch` (size it with
+    :func:`sort_scratch_slots` `(capacity_n, log256_max_n)`) and the device-resident `n`. There is **no**
     host-side validation or scratch-sufficiency check (a DtoH would defeat graph capture) - pass distinct, same-shape
-    buffers and size ``scratch`` correctly up front.
+    buffers and size `scratch` correctly up front.
     """
     _validate_log256_max_n(log256_max_n)
     key_width = static(_key_width_bits(key_dtype))
@@ -345,8 +345,8 @@ def sort(
 
 
 def _min_log256_for_n(n: int) -> int:
-    """Smallest ``D >= 1`` such that ``256**D >= n`` - the minimal scan depth that keeps the base-case buffer
-    ``<= BLOCK_DIM`` for a length-``n`` sort."""
+    """Smallest `D >= 1` such that `256**D >= n` - the minimal scan depth that keeps the base-case buffer
+    `<= BLOCK_DIM` for a length-`n` sort."""
     d = 1
     cap = RADIX_DIGITS
     while cap < n:
@@ -356,32 +356,32 @@ def _min_log256_for_n(n: int) -> int:
 
 
 def sort_scratch_slots(n, log256_max_n: int = None):
-    """Minimum u32 scratch slots :func:`sort` needs for a length-``n`` input.
+    """Minimum u32 scratch slots :func:`sort` needs for a length-`n` input.
 
-    ``hist_len = ceil(n/BLOCK_DIM) * RADIX_DIGITS`` for the tile histograms, plus the scan-staircase partials.
-    Dtype-independent (tile histograms are ``u32`` regardless of key width). Use it to size a caller-owned ``scratch``
+    `hist_len = ceil(n/BLOCK_DIM) * RADIX_DIGITS` for the tile histograms, plus the scan-staircase partials.
+    Dtype-independent (tile histograms are `u32` regardless of key width). Use it to size a caller-owned `scratch`
     buffer up front::
 
         D = log256_max_n  # the same depth you pass to the sort
         scratch = qd.Tensor(qd.ndarray(qd.u32, shape=qd.algorithms.sort_scratch_slots(N, D)))
 
-    ``log256_max_n`` is the compile-time scan depth ``D``. The staircase is forced to ``D - 1`` reduce levels (even
-    when ``n`` would naturally bottom out sooner), so for small ``n`` at an over-specified ``D`` this can be a few slots
+    `log256_max_n` is the compile-time scan depth `D`. The staircase is forced to `D - 1` reduce levels (even
+    when `n` would naturally bottom out sooner), so for small `n` at an over-specified `D` this can be a few slots
     larger than the natural recursion (each forced extra level adds 1 slot). Allocate **at least** this many (more is
-    fine); size against the provisioned upper bound on the count (e.g. qipc's ``padded_N``), **not** ``256**D``.
+    fine); size against the provisioned upper bound on the count (e.g. qipc's `padded_N`), **not** `256**D`.
 
     Two ways to call it:
 
-    - **explicit depth** ``sort_scratch_slots(n, D)`` - host- **and** kernel-callable: the body is pure
-      ``ceil``/multiply/accumulate arithmetic and the ``D`` loop unrolls at compile time, so ``n`` may be a Python
-      ``int`` (host) **or** a device-read ``Expr`` (kernel, e.g. to re-check the actual device-``n`` against
-      ``scratch.shape[0]`` on-device). ``D`` must be a compile-time constant in either context.
-    - **auto depth** ``sort_scratch_slots(n)`` - host-only convenience: derives the minimal depth from ``n`` via
+    - **explicit depth** `sort_scratch_slots(n, D)` - host- **and** kernel-callable: the body is pure
+      `ceil`/multiply/accumulate arithmetic and the `D` loop unrolls at compile time, so `n` may be a Python
+      `int` (host) **or** a device-read `Expr` (kernel, e.g. to re-check the actual device-`n` against
+      `scratch.shape[0]` on-device). `D` must be a compile-time constant in either context.
+    - **auto depth** `sort_scratch_slots(n)` - host-only convenience: derives the minimal depth from `n` via
       :func:`_min_log256_for_n` (a data-dependent loop that cannot compile device-side).
 
-    Returns the real footprint for every ``n >= 1`` (``n = 1`` -> one tile histogram = ``RADIX_DIGITS`` slots). There
-    is no ``n <= 1`` early-out: the kernel always runs all phases, so a length-1 sort still needs its histogram slots.
-    The only case with no real scratch is ``n = 0``, which returns ``1`` (the lone slot is never touched) so the result
+    Returns the real footprint for every `n >= 1` (`n = 1` -> one tile histogram = `RADIX_DIGITS` slots). There
+    is no `n <= 1` early-out: the kernel always runs all phases, so a length-1 sort still needs its histogram slots.
+    The only case with no real scratch is `n = 0`, which returns `1` (the lone slot is never touched) so the result
     can size an allocation directly. Multiply by 4 for the byte size.
     """
     if log256_max_n is None:

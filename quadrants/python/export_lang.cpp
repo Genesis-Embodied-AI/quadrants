@@ -820,8 +820,6 @@ void export_lang(nb::module_ &m) {
     return Expr::make<AtomicOpExpression>(AtomicOpType::cas, dest, expected, desired);
   });
 
-  m.def("expr_volatile_load", [&](const Expr &target) { return Expr::make<VolatileLoadExpression>(target); });
-
   m.def("expr_assume_in_range", assume_range);
 
   m.def("expr_loop_unique", loop_unique);
@@ -1044,7 +1042,7 @@ void export_lang(nb::module_ &m) {
   m.def("host_arch", host_arch);
   m.def("arch_uses_llvm", arch_uses_llvm);
 
-  // The Python caller passes a filesystem-encoded path as ``bytes`` (see _lib/utils.py:locale_encode). pybind11's
+  // The Python caller passes a filesystem-encoded path as `bytes` (see _lib/utils.py:locale_encode). pybind11's
   // std::string caster accepted bytes directly; nanobind's only accepts str, so take nb::bytes and copy the raw
   // bytes to preserve non-UTF-8 path fidelity.
   m.def("set_lib_dir", [&](nb::bytes dir) { compiled_lib_dir = std::string(dir.c_str(), dir.size()); });

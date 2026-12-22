@@ -1,8 +1,7 @@
 """Tests for frozen-dataclass dispatch caching.
 
-Verifies that the per-launch field plan cache (``_frozen_dc_plans``) and the per-instance unwrapped-value cache
-(``_qd_dc_unwrapped``) in ``_func_base._recursive_set_args`` work correctly for frozen dataclasses with ndarray
-fields. The caching must be transparent: calling a kernel multiple times with the same frozen struct instance must
+Verifies that the per-launch field plan cache (`_frozen_dc_plans`) in `_func_base._recursive_set_args` works correctly
+for frozen dataclasses with ndarray fields. The caching must be transparent: repeated calls with the same instance must
 produce identical results, and the cached values must not interfere when the same struct type is used with different
 kernel instances or when a new struct instance is created.
 """
@@ -14,6 +13,9 @@ import pytest
 
 import quadrants as qd
 from quadrants.lang._func_base import _frozen_dc_plans, _get_frozen_dc_plan
+from quadrants.lang._runtime_typing.dataclass_schemas import (
+    cached_infer_dataclass_schema,
+)
 
 from tests.helpers import test_utils
 
@@ -159,11 +161,6 @@ def test_frozen_dc_cache_multiple_kernels():
 
 
 # ---------------------------------------------------------------------------
-# Unwrapped-value cache: verify _qd_dc_unwrapped is populated on frozen instances.
-# ---------------------------------------------------------------------------
-
-
-# ---------------------------------------------------------------------------
 # Template-key cache: verify _qd_mem_spec_sig is cached per annotated type (covariant reuse).
 # ---------------------------------------------------------------------------
 
@@ -217,12 +214,9 @@ def test_dataclass_subclass_shares_schema_across_base_annotations(field_backend:
 
 
 @test_utils.test(arch=qd.cpu)
-def test_frozen_dc_caches_identity_keyed_against_metaclass_eq():
-    """Two distinct ancestor dataclasses whose metaclass makes them compare *and* hash equal must not collide in the
-    per-annotation caches: a class-keyed dict would serve one ancestor's cached view for the other, but ``id()`` keying
-    with an ``is`` guard keeps them separate. Exercised on ``_get_frozen_dc_unwrapped`` (``_qd_dc_unwrapped`` and
-    ``_qd_all_field``); ``_qd_mem_spec_sig`` uses identical keying."""
-    from quadrants.lang._func_base import _get_frozen_dc_unwrapped
+def test_frozen_dc_caches_identity_keyed_against_metaclass_eq() -> None:
+    """Check that schemas and launch caches distinguish dataclasses with metaclass-equal source classes."""
+    from quadrants.lang._func_base import _cache_frozen_dc_all_field
 
     class EqMeta(type):
         # Hostile spoof: make distinct classes compare and hash equal, which a class-keyed dict would conflate.
@@ -247,24 +241,16 @@ def test_frozen_dc_caches_identity_keyed_against_metaclass_eq():
         pass
 
     sub = Sub(x1=qd.ndarray(qd.i32, shape=(2,)), x2=qd.ndarray(qd.i32, shape=(3,)))
-    b1_fields = getattr(Base1, "__dataclass_fields__")
-    b2_fields = getattr(Base2, "__dataclass_fields__")
+    schema1 = cached_infer_dataclass_schema(Base1(sub.x1), "base1")
+    schema2 = cached_infer_dataclass_schema(Base2(sub.x2), "base2")
+    assert schema1 is not schema2 and schema1 != schema2
+    assert len({schema1, schema2}) == 2
 
-    u1 = _get_frozen_dc_unwrapped(sub, Base1, b1_fields)
-    u2 = _get_frozen_dc_unwrapped(sub, Base2, b2_fields)
-    assert set(u1) == {"x1"} and set(u2) == {"x2"}  # each ancestor view sees only its own field
-
-    unwrapped_cache = sub._qd_dc_unwrapped
+    for schema in (schema1, schema2):
+        _cache_frozen_dc_all_field(sub, schema, schema.fields)
     all_field_cache = sub._qd_all_field
-    # Separate identity-keyed entries despite ``Base1 == Base2``; a class-keyed dict would hold a single merged entry.
-    assert id(Base1) in unwrapped_cache and id(Base2) in unwrapped_cache
-    assert unwrapped_cache[id(Base1)][0] is Base1 and unwrapped_cache[id(Base2)][0] is Base2
-    assert id(Base1) in all_field_cache and id(Base2) in all_field_cache
-    assert all_field_cache[id(Base1)][0] is Base1 and all_field_cache[id(Base2)][0] is Base2
-
-    # The read path honours the identity guard: the Base2 lookup returns Base2's view, not Base1's cached one.
-    assert _get_frozen_dc_unwrapped(sub, Base2, b2_fields) is u2
-    assert set(_get_frozen_dc_unwrapped(sub, Base1, b1_fields)) == {"x1"}
+    for schema in (schema1, schema2):
+        assert all_field_cache[id(schema)][0] is schema
 
 
 # ---------------------------------------------------------------------------
@@ -274,7 +260,7 @@ def test_frozen_dc_caches_identity_keyed_against_metaclass_eq():
 
 @test_utils.test(arch=qd.cpu)
 def test_frozen_dc_cache_many_fields():
-    """A struct with 10 fields: only the 2 used by the kernel should be in the plan, all 10 in the unwrap cache."""
+    """A struct with 10 fields: only the 2 used by the kernel should be in the plan."""
 
     @dataclasses.dataclass(frozen=True)
     class BigState:
@@ -326,11 +312,12 @@ def test_frozen_dc_plan_id_reuse_guard():
     class S:
         x: qd.types.NDArray[qd.i32, 1]
 
-    fields_dict = {f.name: f for f in dataclasses.fields(S)}
-    flat_x = create_argument_path("S", "x")
+    schema = cached_infer_dataclass_schema(S(qd.ndarray(qd.i32, shape=(1,))), "S")
+    fields_dict = schema.fields
+    flat_x = create_argument_path(("S",), "x")
 
-    params_a = {flat_x, "S.y"}
-    plan_a = _get_frozen_dc_plan(params_a, S, "S", fields_dict)
+    params_a = {flat_x, ("S", "y")}
+    plan_a = _get_frozen_dc_plan(params_a, schema, ("S",), fields_dict)
     assert len(plan_a) == 1
     assert plan_a[0][0] == "x"
     assert plan_a[0][1] == flat_x
@@ -338,9 +325,9 @@ def test_frozen_dc_plan_id_reuse_guard():
     saved_id = id(params_a)
     del params_a
 
-    params_b = {"S.z"}
+    params_b = {("S", "z")}
     if id(params_b) == saved_id:
-        plan_b = _get_frozen_dc_plan(params_b, S, "S", fields_dict)
+        plan_b = _get_frozen_dc_plan(params_b, schema, ("S",), fields_dict)
         assert plan_b == (), (
             f"id() reuse guard failed: got plan {plan_b!r} from a stale cache entry "
             f"instead of empty tuple for params_b={params_b!r}"
@@ -409,7 +396,7 @@ def test_frozen_dc_kernel_correct_after_reset():
 
 
 # ---------------------------------------------------------------------------
-# Regression: qd.grouped() on flattened struct ndarray field after field→ndarray switch.
+# Regression: qd.grouped() on flattened struct ndarray field after field->ndarray switch.
 # ---------------------------------------------------------------------------
 
 
@@ -438,7 +425,7 @@ def test_grouped_on_struct_ndarray_after_field_to_ndarray_switch():
     qd.reset()
     qd.init(arch=qd.cpu)
 
-    # Cycle 2: ndarray backend — this is the case that failed before the fix.
+    # Cycle 2: ndarray backend - this is the case that failed before the fix.
     w2 = qd.ndarray(qd.f32, shape=(4,))
     w2.fill(2.0)
     o2 = qd.ndarray(qd.f32, shape=(1,))

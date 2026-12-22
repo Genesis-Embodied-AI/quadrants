@@ -59,7 +59,6 @@ user_api = {}
 user_api[qd] = [
     "Backend",
     "BitpackedFields",
-    "BufferView",
     "CPUWorkScheduling",
     "CRITICAL",
     "DEBUG",
@@ -260,7 +259,6 @@ user_api[qd] = [
     "uint32",
     "uint64",
     "uint8",
-    "volatile_load",
     "vulkan",
     "x64",
     "x86_64",

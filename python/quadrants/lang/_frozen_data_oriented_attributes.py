@@ -6,6 +6,7 @@ from typing import Any
 from weakref import WeakSet
 
 from quadrants.lang import impl
+from quadrants.lang._name_utils import ArgumentPath
 from quadrants.lang._weak_identity_cache import WeakIdentityCache
 from quadrants.lang.exception import (
     QuadrantsFrozenAttributeError,
@@ -76,12 +77,12 @@ def freeze_data_oriented_attribute(data_oriented: DataOriented, member_name: str
 
 
 def freeze_data_oriented_attributes_from_used_paths(
-    py_args: tuple[Any, ...], arg_metas: Sequence[ArgMetadata], used_paths: set[str]
+    py_args: tuple[Any, ...], arg_metas: Sequence[ArgMetadata], used_paths: set[ArgumentPath]
 ) -> None:
     """Restore attribute guards on a disk-cache hit, which skips kernel body compilation."""
     py_args_by_name = {arg_meta.name: py_arg for arg_meta, py_arg in zip(arg_metas, py_args)}
     for argument_path in used_paths:
-        parts = argument_path.split(".")
+        parts = argument_path
         if len(parts) < 2 or parts[0] not in py_args_by_name:
             continue
         parent = py_args_by_name[parts[0]]

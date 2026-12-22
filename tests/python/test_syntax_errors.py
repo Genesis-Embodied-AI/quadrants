@@ -147,15 +147,6 @@ def test_func_def_in_func():
 
 
 @test_utils.test(arch=qd.cpu)
-def test_kernel_bad_argument_annotation():
-    with pytest.raises(qd.QuadrantsSyntaxError, match="annotation"):
-
-        @qd.kernel
-        def kernel(x: "bar"):
-            print(x)
-
-
-@test_utils.test(arch=qd.cpu)
 def test_func_bad_argument_annotation():
     with pytest.raises(qd.QuadrantsSyntaxError, match="annotation"):
 

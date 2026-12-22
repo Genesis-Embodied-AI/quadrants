@@ -14,14 +14,14 @@ namespace spirv {
 // implementations. Return the combined SPIR-V module, or report an error if linking fails.
 std::vector<uint32_t> IRBuilder::link_shader_helpers(const std::vector<uint32_t> &kernel,
                                                      std::vector<std::vector<uint32_t>> libraries) {
-  // These helper libraries use Input and Function pointers. Match their addressing model to the kernel.
-  // Any required physical-storage capability and extension must already be declared by the kernel.
+  // These helper libraries use Input and Function pointers. Match their addressing model to the kernel. Any required
+  // physical-storage capability and extension must already be declared by the kernel.
   uint32_t addressing_model = get_module_addressing_model(kernel);
   for (auto &library : libraries) {
     set_module_addressing_model(library, addressing_model);
   }
-  // Accept inputs through SPIR-V 1.6; SetUseHighestVersion below keeps the output at the highest input version,
-  // so a 1.5 kernel linked with our 1.0 helper stays at 1.5 and does not require a device that supports 1.6.
+  // Accept inputs through SPIR-V 1.6; SetUseHighestVersion below keeps the output at the highest input version, so a
+  // 1.5 kernel linked with our 1.0 helper stays at 1.5 and does not require a device that supports 1.6.
   spvtools::Context context(SPV_ENV_UNIVERSAL_1_6);
   std::string error;
   context.SetMessageConsumer([&](spv_message_level_t, const char *, const spv_position_t &, const char *message) {
@@ -39,9 +39,9 @@ std::vector<uint32_t> IRBuilder::link_shader_helpers(const std::vector<uint32_t>
 
 // Return the module's addressing model, defaulting to Logical if OpMemoryModel is absent.
 uint32_t IRBuilder::get_module_addressing_model(const std::vector<uint32_t> &spirv_module) {
-  // OpMemoryModel has two operands: 0 is the addressing model (how pointers are represented), and 1 is the memory
-  // model (rules for memory operations). For example, OpMemoryModel Logical GLSL450 uses Logical addressing and
-  // GLSL450 memory rules. Read and update operand 0 to match the libraries' addressing model to the kernel's.
+  // OpMemoryModel has two operands: 0 is the addressing model (how pointers are represented), and 1 is the memory model
+  // (rules for memory operations). For example, OpMemoryModel Logical GLSL450 uses Logical addressing and GLSL450
+  // memory rules. Read and update operand 0 to match the libraries' addressing model to the kernel's.
   return get_instruction_operand(spirv_module, spv::OpMemoryModel, /* operand_index= */ 0,
                                  /* default_value= */ spv::AddressingModelLogical);
 }
@@ -140,16 +140,14 @@ void IRBuilder::init_header() {
   if (caps_->get(cap::spirv_has_int16)) {
     ib_.begin(spv::OpCapability).add(spv::CapabilityInt16).commit(&capabilities_extensions_imports_);
   }
-  // `CapabilityStorageBuffer{8,16}BitAccess` gate narrow-typed loads / stores through a
-  // descriptor-bound `StorageBuffer` pointer (e.g. `OpLoad %_ptr_StorageBuffer_ushort`). The
-  // existing codegen has been emitting these narrow-typed accesses via the uint-punning path in
-  // `load_buffer` / `store_buffer` for a while (`get_quadrants_uint_type(i16) = u16`,
-  // `get_quadrants_uint_type(i8) = u8`), which strict Vulkan validation requires these capabilities
-  // for -- so we emit them unconditionally whenever the queried feature is set, independent of
-  // whether the current kernel actually uses a narrow type. The cost is a single extra
-  // `OpCapability` word in the shader header; the upside is that every 16-bit / 8-bit field or
-  // ndarray access is spec-compliant on drivers that enforce the letter of
-  // `SPV_KHR_{8,16}bit_storage`.
+  // `CapabilityStorageBuffer{8,16}BitAccess` gate narrow-typed loads / stores through a descriptor-bound
+  // `StorageBuffer` pointer (e.g. `OpLoad %_ptr_StorageBuffer_ushort`). The existing codegen has been emitting these
+  // narrow-typed accesses via the uint-punning path in `load_buffer` / `store_buffer` for a while
+  // (`get_quadrants_uint_type(i16) = u16`, `get_quadrants_uint_type(i8) = u8`), which strict Vulkan validation requires
+  // these capabilities for -- so we emit them unconditionally whenever the queried feature is set, independent of
+  // whether the current kernel actually uses a narrow type. The cost is a single extra `OpCapability` word in the
+  // shader header; the upside is that every 16-bit / 8-bit field or ndarray access is spec-compliant on drivers that
+  // enforce the letter of `SPV_KHR_{8,16}bit_storage`.
   if (caps_->get(cap::spirv_has_storage_buffer_8bit_access)) {
     ib_.begin(spv::OpCapability).add(spv::CapabilityStorageBuffer8BitAccess).commit(&capabilities_extensions_imports_);
   }
@@ -160,8 +158,8 @@ void IRBuilder::init_header() {
     ib_.begin(spv::OpCapability).add(spv::CapabilityInt64).commit(&capabilities_extensions_imports_);
   }
   if (caps_->get(cap::spirv_has_atomic_int64)) {
-    // Required for OpAtomicLoad/OpAtomicCompareExchange on u64, used by
-    // the CAS-based f64 shared float atomic emulation path.
+    // Required for OpAtomicLoad/OpAtomicCompareExchange on u64, used by the CAS-based f64 shared float atomic emulation
+    // path.
     ib_.begin(spv::OpCapability).add(spv::CapabilityInt64Atomics).commit(&capabilities_extensions_imports_);
   }
   if (caps_->get(cap::spirv_has_float16)) {
@@ -179,31 +177,28 @@ void IRBuilder::init_header() {
     ib_.begin(spv::OpCapability).add(spv::CapabilityShaderClockKHR).commit(&capabilities_extensions_imports_);
   }
 
-  // Subgroup / GroupNonUniform capabilities. Required by every SPIR-V module that lowers any
-  // `qd.simt.subgroup.*` or `qd.simt.block.*` op (the new QIPC subgroup/block work in #676/#684 has
-  // significantly broadened how often these are emitted). Strict Vulkan validation rejects
-  // `OpGroupNonUniform*` and the `SubgroupLocalInvocationId` BuiltIn unless these caps are declared
-  // — and drivers that tolerated their absence at i32 width still silently produce wrong results
-  // for i64 ops without them. Emit unconditionally whenever the device exposes the corresponding
-  // subgroup feature; the underlying caps are gated by Vulkan's
-  // `VkPhysicalDeviceSubgroupProperties::supportedOperations` query in `vulkan_device_creator.cpp`.
+  // Subgroup / GroupNonUniform capabilities. Required by every SPIR-V module that lowers any `qd.simt.subgroup.*` or
+  // `qd.simt.block.*` op (the new QIPC subgroup/block work in #676/#684 has significantly broadened how often these are
+  // emitted). Strict Vulkan validation rejects `OpGroupNonUniform*` and the `SubgroupLocalInvocationId` BuiltIn unless
+  // these caps are declared - and drivers that tolerated their absence at i32 width still silently produce wrong
+  // results for i64 ops without them. Emit unconditionally whenever the device exposes the corresponding subgroup
+  // feature; the underlying caps are gated by Vulkan's `VkPhysicalDeviceSubgroupProperties::supportedOperations` query
+  // in `vulkan_device_creator.cpp`.
   if (caps_->get(cap::spirv_has_subgroup_basic)) {
     ib_.begin(spv::OpCapability).add(spv::CapabilityGroupNonUniform).commit(&capabilities_extensions_imports_);
-    // `Broadcast` / `Shuffle` and the relative variants used by `_exclusive_scan_tiled` / shuffle
-    // intrinsics. The two are separate SPIR-V caps but every desktop/mobile Vulkan implementation
-    // that advertises basic GroupNonUniform also advertises both shuffle variants in practice
-    // (and the SPIR-V spec marks both as required for any `OpGroupNonUniformShuffle{,Up,Down}` /
-    // `OpGroupNonUniformBroadcast` emission), so we tie them to `spirv_has_subgroup_basic` rather
-    // than introducing a separate device cap.
+    // `Broadcast` / `Shuffle` and the relative variants used by `_exclusive_scan_tiled` / shuffle intrinsics. The two
+    // are separate SPIR-V caps but every desktop/mobile Vulkan implementation that advertises basic GroupNonUniform
+    // also advertises both shuffle variants in practice (and the SPIR-V spec marks both as required for any
+    // `OpGroupNonUniformShuffle{,Up,Down}` / `OpGroupNonUniformBroadcast` emission), so we tie them to
+    // `spirv_has_subgroup_basic` rather than introducing a separate device cap.
     //
     // FIXME: Vulkan's `VkPhysicalDeviceSubgroupProperties::supportedOperations` exposes
-    // `VK_SUBGROUP_FEATURE_SHUFFLE_BIT` / `VK_SUBGROUP_FEATURE_SHUFFLE_RELATIVE_BIT` as bits separate
-    // from `VK_SUBGROUP_FEATURE_BASIC_BIT`, and the spec permits a conformant device to advertise
-    // BASIC without SHUFFLE. A strict validator on such a device would reject every Quadrants
-    // SPIR-V module here — even kernels that do not actually use shuffle — because the declared
-    // capability is unsupported. Fix: introduce `spirv_has_subgroup_shuffle{,_relative}` device caps in
-    // `rhi/rhi_constants.inc.h`, populate them from the two Vulkan bits in
-    // `vulkan_device_creator.cpp::populate_subgroup_caps`, and gate the two
+    // `VK_SUBGROUP_FEATURE_SHUFFLE_BIT` / `VK_SUBGROUP_FEATURE_SHUFFLE_RELATIVE_BIT` as bits separate from
+    // `VK_SUBGROUP_FEATURE_BASIC_BIT`, and the spec permits a conformant device to advertise BASIC without SHUFFLE. A
+    // strict validator on such a device would reject every Quadrants SPIR-V module here - even kernels that do not
+    // actually use shuffle - because the declared capability is unsupported. Fix: introduce
+    // `spirv_has_subgroup_shuffle{,_relative}` device caps in `rhi/rhi_constants.inc.h`, populate them from the two
+    // Vulkan bits in `vulkan_device_creator.cpp::populate_subgroup_caps`, and gate the two
     // `CapabilityGroupNonUniformShuffle{,Relative}` emissions on those caps individually.
     ib_.begin(spv::OpCapability).add(spv::CapabilityGroupNonUniformShuffle).commit(&capabilities_extensions_imports_);
     ib_.begin(spv::OpCapability)
@@ -224,10 +219,9 @@ void IRBuilder::init_header() {
 
   ib_.begin(spv::OpExtension).add("SPV_KHR_storage_buffer_storage_class").commit(&capabilities_extensions_imports_);
 
-  // `SPV_KHR_{8,16}bit_storage` is paired with `CapabilityStorageBuffer{8,16}BitAccess` above.
-  // Both the capability and the extension are needed for narrow-typed `StorageBuffer` loads /
-  // stores to validate on Vulkan; declaring only the capability without the extension is
-  // ill-formed SPIR-V.
+  // `SPV_KHR_{8,16}bit_storage` is paired with `CapabilityStorageBuffer{8,16}BitAccess` above. Both the capability and
+  // the extension are needed for narrow-typed `StorageBuffer` loads / stores to validate on Vulkan; declaring only the
+  // capability without the extension is ill-formed SPIR-V.
   if (caps_->get(cap::spirv_has_storage_buffer_8bit_access)) {
     ib_.begin(spv::OpExtension).add("SPV_KHR_8bit_storage").commit(&capabilities_extensions_imports_);
   }
@@ -554,15 +548,14 @@ SType IRBuilder::get_pointer_type(const SType &value_type, spv::StorageClass sto
   t.element_type_id = value_type.id;
   t.storage_class = storage_class;
   ib_.begin(spv::OpTypePointer).add_seq(t, storage_class, value_type).commit(&global_);
-  // An `OpTypePointer` in the `PhysicalStorageBuffer` storage class that points to a scalar or vector
-  // needs an explicit `ArrayStride` decoration for `OpPtrAccessChain`'s `Element` offset to be scaled
-  // correctly on Vulkan. Without the decoration, drivers that strictly follow SPV_KHR_physical_storage_buffer
-  // treat the stride as undefined and collapse every element index to the base address, which manifests as
-  // `arr[i]` reads returning `arr[0]` for all `i` across the whole kernel (and any indexed ndarray write
-  // landing on slot 0). Sized-pointees (structs, arrays) already carry explicit layout decorations so they
-  // don't need this; the fix is limited to scalars/vectors, where the natural stride is just the pointee
-  // byte size. Uniform / StorageBuffer / Input / Output / Workgroup pointers don't use PSB arithmetic, so
-  // the decoration is a no-op for them and is skipped.
+  // An `OpTypePointer` in the `PhysicalStorageBuffer` storage class that points to a scalar or vector needs an explicit
+  // `ArrayStride` decoration for `OpPtrAccessChain`'s `Element` offset to be scaled correctly on Vulkan. Without the
+  // decoration, drivers that strictly follow SPV_KHR_physical_storage_buffer treat the stride as undefined and collapse
+  // every element index to the base address, which manifests as `arr[i]` reads returning `arr[0]` for all `i` across
+  // the whole kernel (and any indexed ndarray write landing on slot 0). Sized-pointees (structs, arrays) already carry
+  // explicit layout decorations so they don't need this; the fix is limited to scalars/vectors, where the natural
+  // stride is just the pointee byte size. Uniform / StorageBuffer / Input / Output / Workgroup pointers don't use PSB
+  // arithmetic, so the decoration is a no-op for them and is skipped.
   if (storage_class == spv::StorageClassPhysicalStorageBuffer && value_type.flag == TypeKind::kPrimitive) {
     size_t stride = get_primitive_type_size(value_type.dt);
     if (stride > 0) {
@@ -600,14 +593,14 @@ SType IRBuilder::get_function_array_type(const SType &_value_type, uint32_t num_
 }
 
 SType IRBuilder::get_array_type(const SType &_value_type, uint32_t num_elems) {
-  // Identical bookkeeping to `get_function_array_type` plus the `ArrayStride` decoration the storage-buffer
-  // / PSB / Uniform interface requires. Delegate the `OpTypeArray` emission to keep the two in sync, then
-  // add the decoration on top.
+  // Identical bookkeeping to `get_function_array_type` plus the `ArrayStride` decoration the storage-buffer / PSB /
+  // Uniform interface requires. Delegate the `OpTypeArray` emission to keep the two in sync, then add the decoration on
+  // top.
   SType arr_type = get_function_array_type(_value_type, num_elems);
 
-  // Mirror `get_function_array_type`'s `u1 -> i32` rewrite so the stride below matches the `OpTypeArray`
-  // element type (`bool` is 1-byte on every host but the array is emitted with `i32` elements; without this
-  // rewrite the stride would land on `1` and `spirv-val` rejects `ArrayStride < element_size`).
+  // Mirror `get_function_array_type`'s `u1 -> i32` rewrite so the stride below matches the `OpTypeArray` element type
+  // (`bool` is 1-byte on every host but the array is emitted with `i32` elements; without this rewrite the stride would
+  // land on `1` and `spirv-val` rejects `ArrayStride < element_size`).
   auto value_type = _value_type;
   if (value_type.dt->is_primitive(PrimitiveTypeID::u1)) {
     value_type = i32_type();
@@ -728,10 +721,14 @@ Value IRBuilder::uniform_struct_argument(const SType &struct_type,
 Value IRBuilder::buffer_argument(const SType &value_type,
                                  uint32_t descriptor_set,
                                  uint32_t binding,
-                                 const std::string &name) {
+                                 const std::string &name,
+                                 const std::vector<spv::Decoration> &member_decorations) {
   const auto storage_class = spv::StorageClassStorageBuffer;
 
-  SType sarr_type = get_struct_array_type(value_type, 0);
+  SType sarr_type = get_struct_array_type(value_type, /*num_elems=*/0);
+  for (spv::Decoration decoration : member_decorations) {
+    this->decorate(spv::OpMemberDecorate, sarr_type, /*member_index=*/0, decoration);
+  }
 
   auto typed_name = name + "_" + value_type.dt.to_string();
 
@@ -843,11 +840,9 @@ Value IRBuilder::load_variable(Value pointer, const SType &res_type) {
   Value ret = new_value(res_type, ValueKind::kNormal);
   if (pointer.flag == ValueKind::kPhysicalPtr) {
     uint32_t alignment = uint32_t(get_primitive_type_size(res_type.dt));
-    // Volatile prevents SPIRV-Cross from forwarding the load as an inline
-    // pointer dereference.  Without it, SPIRV-Cross may re-read from the
-    // physical pointer at each use site, which produces wrong results when
-    // the pointed-to memory is modified between the load and the use (e.g.
-    // insertion-sort shifting elements in the same array).
+    // Volatile prevents SPIRV-Cross from forwarding the load as an inline pointer dereference.  Without it, SPIRV-Cross
+    // may re-read from the physical pointer at each use site, which produces wrong results when the pointed-to memory
+    // is modified between the load and the use (e.g. insertion-sort shifting elements in the same array).
     ib_.begin(spv::OpLoad)
         .add_seq(res_type, ret, pointer, spv::MemoryAccessAlignedMask | spv::MemoryAccessVolatileMask, alignment)
         .commit(&function_);
@@ -857,28 +852,6 @@ Value IRBuilder::load_variable(Value pointer, const SType &res_type) {
   return ret;
 }
 
-Value IRBuilder::load_variable_volatile(Value pointer, const SType &res_type) {
-  // Like `load_variable`, but always emits the `Volatile` `MemoryAccess` mask -- including for the buffer-backed
-  // `kStructArrayPtr` path that the default helper does not decorate.  This is the SPIR-V analogue of LLVM's
-  // `LoadInst::setVolatile(true)`: SPIRV-Cross propagates `Volatile` into the generated MSL / GLSL as a re-read on
-  // every use, and the SPIR-V optimiser is forbidden from forwarding or merging the load with prior reads of the
-  // same address.  Required for `qd.volatile_load` spin-wait correctness on Vulkan / Metal.
-  QD_ASSERT(pointer.flag == ValueKind::kVariablePtr || pointer.flag == ValueKind::kStructArrayPtr ||
-            pointer.flag == ValueKind::kPhysicalPtr);
-  Value ret = new_value(res_type, ValueKind::kNormal);
-  if (pointer.flag == ValueKind::kPhysicalPtr) {
-    // Physical pointers already require the Aligned mask; OR Volatile in alongside it.  Same encoding as the
-    // default `load_variable` physical-pointer path.
-    uint32_t alignment = uint32_t(get_primitive_type_size(res_type.dt));
-    ib_.begin(spv::OpLoad)
-        .add_seq(res_type, ret, pointer, spv::MemoryAccessAlignedMask | spv::MemoryAccessVolatileMask, alignment)
-        .commit(&function_);
-  } else {
-    // Logical pointers (variable / struct-array) accept a bare `MemoryAccess` mask without alignment.
-    ib_.begin(spv::OpLoad).add_seq(res_type, ret, pointer, spv::MemoryAccessVolatileMask).commit(&function_);
-  }
-  return ret;
-}
 void IRBuilder::store_variable(Value pointer, Value value) {
   QD_ASSERT(pointer.flag == ValueKind::kVariablePtr || pointer.flag == ValueKind::kPhysicalPtr);
   QD_ASSERT(value.stype.id == pointer.stype.element_type_id);

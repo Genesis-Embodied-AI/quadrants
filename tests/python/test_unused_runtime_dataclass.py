@@ -367,7 +367,7 @@ def test_deferred_debug_type_names_do_not_retain_application_class() -> None:
     class_ref = weakref.ref(Unsupported)
     value_ref = weakref.ref(value)
     schema = cached_infer_dataclass_schema(State(value), "state")
-    description = schema.__dataclass_fields__["value"].type
+    description = schema.fields["value"].type
     expected_name = f"{Unsupported.__module__}.{Unsupported.__qualname__}"
     del value, Unsupported
     gc.collect()

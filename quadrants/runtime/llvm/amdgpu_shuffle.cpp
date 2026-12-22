@@ -41,8 +41,8 @@ void prepare_amdgpu_shuffle(llvm::Module &module, llvm::StringRef mcpu) {
     patch_runtime_intrinsic(module, "amdgpu_permlane64", llvm::Intrinsic::amdgcn_permlane64, true,
                             {llvm::Type::getInt32Ty(module.getContext())});
   } else if (auto permlane64_func = module.getFunction("amdgpu_permlane64")) {
-    // gfx10.x RDNA1/2: LDS-based software emulation. Layout: ``[1024 x i32] addrspace(3)`` indexed by ``wave_base +
-    // lane``.
+    // gfx10.x RDNA1/2: LDS-based software emulation. Layout: `[1024 x i32] addrspace(3)` indexed by `wave_base +
+    // lane`.
     auto i32_ty = llvm::Type::getInt32Ty(*ctx);
     auto buf_ty = llvm::ArrayType::get(i32_ty, 1024);
     auto lds_global = llvm::cast_or_null<llvm::GlobalVariable>(module.getNamedValue("__amdgpu_permlane64_lds"));
@@ -82,8 +82,8 @@ void prepare_amdgpu_shuffle(llvm::Module &module, llvm::StringRef mcpu) {
     auto store_ptr = builder.CreateInBoundsGEP(buf_ty, lds_global, llvm::ArrayRef<llvm::Value *>(store_idxs));
     builder.CreateStore(value_arg, store_ptr);
 
-    // Wavefront-scope acquire-release fence -> ``s_waitcnt lgkmcnt(0)`` on AMDGPU; orders LDS writes against
-    // subsequent LDS reads within the wave without touching cross-wave state (avoids the ``s_barrier`` that a
+    // Wavefront-scope acquire-release fence -> `s_waitcnt lgkmcnt(0)` on AMDGPU; orders LDS writes against
+    // subsequent LDS reads within the wave without touching cross-wave state (avoids the `s_barrier` that a
     // workgroup-scope fence would emit, which deadlocks if only some waves in the workgroup reach this point).
     llvm::SyncScope::ID wave_scope = ctx->getOrInsertSyncScopeID("wavefront");
     builder.CreateFence(llvm::AtomicOrdering::AcquireRelease, wave_scope);

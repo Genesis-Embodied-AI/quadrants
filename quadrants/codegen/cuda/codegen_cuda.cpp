@@ -597,12 +597,8 @@ class TaskCodeGenCUDA : public TaskCodeGenLLVM {
 
   void visit(GlobalLoadStmt *stmt) override {
     if (auto get_ch = stmt->src->cast<GetChStmt>()) {
-      // A volatile load explicitly opts out of caching: the read-only-cache path goes through `create_intrinsic_load`
-      // which on CUDA lowers to `__ldg` / attaches `!invariant.load`, both of which let the optimiser hoist or reuse
-      // the value -- the exact behaviour `qd.volatile_load` exists to suppress.  Keep the per-snode `read_only` flag
-      // for non-volatile loads so existing kernels keep their fast path.
-      bool should_cache_as_read_only = !stmt->is_volatile && current_offload->mem_access_opt.has_flag(
-                                                                 get_ch->output_snode, SNodeAccessFlag::read_only);
+      bool should_cache_as_read_only =
+          current_offload->mem_access_opt.has_flag(get_ch->output_snode, SNodeAccessFlag::read_only);
       create_global_load(stmt, should_cache_as_read_only);
     } else {
       create_global_load(stmt, false);
@@ -784,7 +780,7 @@ class TaskCodeGenCUDA : public TaskCodeGenLLVM {
       llvm_val[stmt] = call("cuda_ballot_i32", llvm_val[stmt->args[0]]);
     } else if (stmt->func_name == "subgroupBallotU64") {
       // CUDA warps are always 32 lanes; there is no native 64-bit ballot.  Zero-extend the i32 result to i64 so the
-      // u64 form has well-defined high 32 bits (always zero) and the public ``ballot`` API can return a
+      // u64 form has well-defined high 32 bits (always zero) and the public `ballot` API can return a
       // uniform u64 across backends.
       auto ballot32 = call("cuda_ballot_i32", llvm_val[stmt->args[0]]);
       llvm_val[stmt] = builder->CreateZExt(ballot32, llvm::Type::getInt64Ty(*llvm_context));

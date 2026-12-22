@@ -141,7 +141,7 @@ bool KernelLauncher::run_gated_task(LaunchContextBuilder &ctx,
         last_yield_cp_id_on_last_call_ = cp_id;
       }
       // The framework intentionally does NOT clear the user's flag here -- the host owns it end-to-end and must reset
-      // it to `0` before each `kernel.resume(...)` call (see docs/source/user_guide/graph.md and the ``qd.checkpoint``
+      // it to `0` before each `kernel.resume(...)` call (see docs/source/user_guide/graph.md and the `qd.checkpoint`
       // docstring). Matches the CUDA / AMDGPU / Vulkan yield-check kernels which also leave the flag alone.
     }
   }
