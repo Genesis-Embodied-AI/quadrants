@@ -108,15 +108,11 @@ def create_kernel_launch_plan(argument_launch_plans: list[ArgumentLaunchPlan | N
 
     For example, if the container has retained members:
 
-    ```python
-    [LeafLaunchPlan(...), None, ContainerLaunchPlan(...)]
-    ```
+        [LeafLaunchPlan(...), None, ContainerLaunchPlan(...)]
 
     becomes:
 
-    ```python
-    ((0, LeafLaunchPlan(...)), (2, ContainerLaunchPlan(...)))
-    ```
+        ((0, LeafLaunchPlan(...)), (2, ContainerLaunchPlan(...)))
 
     At launch, those indices select `py_args[0]` and `py_args[2]`. The slots inside each plan identify where their values
     go in the native argument buffer.
