@@ -144,17 +144,6 @@ def _get_frozen_dc_plan(
     return plan
 
 
-def _compute_frozen_dc_unwrapped(v: Any, fields_dict: Mapping[str, DataclassMember]) -> dict[str, Any]:
-    """field_name -> unwrapped value for a frozen dataclass (no caching)."""
-    unwrapped: dict[str, Any] = {}
-    for field in fields_dict.values():
-        val = getattr(v, field.name)
-        if _tensor_wrapper._any_tensor_constructed and type(val) in _TENSOR_WRAPPER_TYPES:
-            val = val._impl
-        unwrapped[field.name] = val
-    return unwrapped
-
-
 def _cache_frozen_dc_all_field(v: Any, struct_cls: DataclassSchema, fields_dict: Mapping[str, DataclassMember]) -> None:
     """Populate the existing per-instance all-Field verdict without caching member values."""
     # Cache whether ALL unwrapped values are Fields (zero launch-context slots); this depends on the active field
@@ -164,7 +153,14 @@ def _cache_frozen_dc_all_field(v: Any, struct_cls: DataclassSchema, fields_dict:
     if _af_hit is None or _af_hit[0] is not struct_cls:
         from quadrants.lang.field import Field as _Field  # pylint: disable=C0415
 
-        _all_field = all(isinstance(fv, _Field) for fv in _compute_frozen_dc_unwrapped(v, fields_dict).values())
+        _all_field = True
+        for name in fields_dict:
+            value = getattr(v, name)
+            if _tensor_wrapper._any_tensor_constructed and type(value) in _TENSOR_WRAPPER_TYPES:
+                value = value._impl
+            if not isinstance(value, _Field):
+                _all_field = False
+                break
         if all_field_cache is None:
             try:
                 object.__setattr__(v, "_qd_all_field", {id(struct_cls): (struct_cls, _all_field)})
