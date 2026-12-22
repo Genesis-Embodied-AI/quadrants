@@ -18,7 +18,7 @@ from quadrants import _logging
 from quadrants.lang._kernel_launch_plan import (
     KernelLaunchPlan,
     create_kernel_launch_plan,
-    set_args_from_launch_plan,
+    set_launch_args_for_py_obj,
 )
 from quadrants.lang._name_utils import ArgumentPath
 
@@ -104,7 +104,7 @@ class LaunchContextBufferCache:
     # buffer is allowing skipping recursive processing of all the input arguments one-by-one, which is adding a
     # significant overhead, without changing anything in regards of the function calls to the launch context that must
     # be made for a given kernel.
-    # You can understand this as resolving the static part of the entire control flow of '_set_args_from_launch_plan'
+    # You can understand this as resolving the static part of the entire control flow of 'set_launch_args_for_py_obj'
     # for a given set of arguments, which is (mostly surely uniquely) characterized by its hash, gathering all the
     # instructions that cannot be evaluated statically and packing them in a buffer without evaluating them at this
     # point. This buffer is then cached once and for all and evaluated every time the exact same set of input argument
@@ -784,7 +784,7 @@ class Kernel(FuncBase):
             batched_leaf_arguments_by_type: dict[KernelBatchedArgType, list[tuple]] = defaultdict(list)
             is_launch_ctx_cacheable = True
             for arg_index, argument_launch_plan in self._launch_plan_by_key[key]:
-                is_launch_ctx_cacheable &= set_args_from_launch_plan(
+                is_launch_ctx_cacheable &= set_launch_args_for_py_obj(
                     argument_launch_plan, launch_ctx, batched_leaf_arguments_by_type, args[arg_index], callbacks
                 )
 
