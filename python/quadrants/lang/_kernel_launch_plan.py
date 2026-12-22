@@ -11,13 +11,13 @@ from dataclasses import field as dataclass_field
 
 # Must import 'partial' directly instead of the entire module to avoid attribute lookup overhead.
 from functools import partial
-from typing import Any, Callable, DefaultDict, Type, cast
+from typing import Any, Callable, DefaultDict, TypeAlias, cast
 
 import numpy as np
 
 from quadrants import _tensor_wrapper
 from quadrants._lib import core as _qd_core
-from quadrants._lib.core.quadrants_python import KernelLaunchContext
+from quadrants._lib.core.quadrants_python import DataTypeCxx, KernelLaunchContext
 from quadrants._tensor_wrapper import _TENSOR_WRAPPER_TYPES
 from quadrants._tensor_wrapper import Tensor as _TensorClass
 from quadrants.lang import impl
@@ -25,6 +25,7 @@ from quadrants.lang._kernel_specialization_mapper_hotpath import _is_external_ar
 from quadrants.lang._kernel_types import KernelBatchedArgType
 from quadrants.lang._ndarray import Ndarray
 from quadrants.lang._runtime_typing.types import (
+    InferredMemberType,
     is_runtime_dataclass_schema,
 )
 from quadrants.lang.exception import QuadrantsRuntimeError, QuadrantsRuntimeTypeError
@@ -51,11 +52,14 @@ _arch_cuda = _qd_core.Arch.cuda
 _is_cpython = sys.implementation.name == "cpython"
 
 
+LaunchArgumentAnnotation: TypeAlias = InferredMemberType | StructType | template | sparse_matrix_builder | None
+
+
 @dataclass(frozen=True, slots=True)
 class LeafLaunchPlan:
     """Describe one runtime value and its allocated native argument slot."""
 
-    annotation: Any
+    annotation: LaunchArgumentAnnotation
     slot: int
 
 
@@ -66,7 +70,7 @@ class ContainerLaunchPlan:
     Compilation builds this tree for one specialization. Launch reads it without changing its structure.
     """
 
-    annotation: Any = None
+    annotation: LaunchArgumentAnnotation = None
     members: list[tuple[str, "ArgumentLaunchPlan"]] = dataclass_field(default_factory=list)
 
     def get_container_member(self, name: str) -> "ContainerLaunchPlan":
@@ -130,7 +134,7 @@ def set_launch_args_for_py_obj(
     callbacks: list[Callable[[], Any]],
 ) -> bool:
     """Supply current values to recorded native slots and return whether the launch buffer is reusable."""
-    needed_arg_type = argument_launch_plan.annotation
+    needed_arg_type: LaunchArgumentAnnotation = argument_launch_plan.annotation
     if isinstance(argument_launch_plan, ContainerLaunchPlan):
         cacheable = True
         if is_runtime_dataclass_schema(needed_arg_type):
@@ -180,7 +184,7 @@ def set_launch_args_for_py_obj(
     # is always the bare impl.
     if needed_arg_type is _TensorClass:
         if isinstance(py_obj, Ndarray) or _is_external_array(py_obj):
-            needed_arg_type = cast(Type, _TENSOR_T_NDARRAY_LAUNCH_ANNOTATION)
+            needed_arg_type = _TENSOR_T_NDARRAY_LAUNCH_ANNOTATION
             needed_arg_type_id = id(needed_arg_type)
             needed_arg_basetype = type(needed_arg_type)
             # Re-widen py_obj to avoid pyright narrowing it to Ndarray for the remainder of the function (the dispatch
@@ -193,12 +197,12 @@ def set_launch_args_for_py_obj(
     # Note: do not use sth like "needed == f32". That would be slow.
     if needed_arg_type_id in primitive_types.real_type_ids:
         if not isinstance(py_obj, (float, int, np.floating, np.integer)):
-            raise QuadrantsRuntimeTypeError.get((index,), needed_arg_type.to_string(), type(py_obj))
+            raise QuadrantsRuntimeTypeError.get((index,), cast(DataTypeCxx, needed_arg_type).to_string(), type(py_obj))
         batched_leaf_arguments_by_type[_FLOAT].append((index, float(py_obj)))
         return False
     if needed_arg_type_id in primitive_types.integer_type_ids:
         if not isinstance(py_obj, (int, np.integer, np.bool_)):
-            raise QuadrantsRuntimeTypeError.get((index,), needed_arg_type.to_string(), type(py_obj))
+            raise QuadrantsRuntimeTypeError.get((index,), cast(DataTypeCxx, needed_arg_type).to_string(), type(py_obj))
         py_obj = int(py_obj)
         if is_signed(cook_dtype(needed_arg_type)):
             batched_leaf_arguments_by_type[_INT].append((index, py_obj))
@@ -214,7 +218,7 @@ def set_launch_args_for_py_obj(
         else:
             batched_leaf_arguments_by_type[_QD_ARRAY_WITH_GRAD].append((index, v_primal, v_grad))
         return True
-    if needed_arg_basetype is ndarray_type.NdarrayType:
+    if type(needed_arg_type) is ndarray_type.NdarrayType:
         # py_obj is things like torch Tensor and numpy array
         # Not adding type for this, since adds additional dependencies
         #
@@ -314,7 +318,7 @@ def set_launch_args_for_py_obj(
                 f"Argument {needed_arg_type} cannot be converted into required type {py_obj}"
             )
         return False
-    if issubclass(needed_arg_basetype, MatrixType):
+    if isinstance(needed_arg_type, MatrixType):
         cast_func: Callable[[Any], int | float] | None = None
         if needed_arg_type.dtype in primitive_types.real_types:
             cast_func = cast_float
@@ -336,7 +340,7 @@ def set_launch_args_for_py_obj(
         py_obj = needed_arg_type(*py_obj)
         needed_arg_type.set_kernel_struct_args(py_obj, launch_ctx, (index,))
         return False
-    if needed_arg_basetype is StructType:
+    if type(needed_arg_type) is StructType:
         # Unclear how to make the following pass typing checks StructType implements __instancecheck__,
         # which should be a classmethod, but is currently an instance method.
         # TODO: look into this more deeply at some point
