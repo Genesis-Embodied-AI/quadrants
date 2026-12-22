@@ -544,7 +544,7 @@ class FuncBase:
         if (
             _tensor_wrapper._any_tensor_constructed and type(v) in _TENSOR_WRAPPER_TYPES
         ):  # pyright: ignore[reportOptionalMemberAccess]
-            v = v._unwrap()
+            v = v._impl
 
         needed_arg_type_id = id(needed_arg_type)
         needed_arg_basetype = type(needed_arg_type)
@@ -556,8 +556,6 @@ class FuncBase:
         # `Kernel.__call__`, plus the defensive in-struct unwrap immediately above); by the time we get here `v`
         # is always the bare impl.
         if needed_arg_type is _TensorClass:
-            if type(v) in _TENSOR_WRAPPER_TYPES:
-                v = v._unwrap()
             if isinstance(v, Ndarray) or _is_external_array(v):
                 needed_arg_type = cast(Type, _TENSOR_T_NDARRAY_LAUNCH_ANNOTATION)
                 needed_arg_type_id = id(needed_arg_type)

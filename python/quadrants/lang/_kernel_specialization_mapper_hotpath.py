@@ -153,7 +153,7 @@ def _build_arg_mem_spec_sig(
     if (
         _tensor_wrapper._any_tensor_constructed and type(arg) in _TENSOR_WRAPPER_TYPES
     ):  # pyright: ignore[reportOptionalMemberAccess]
-        arg = arg._unwrap()
+        arg = arg._impl
     annotation_type = type(annotation)
     if annotation_type is DeferredMemberType:
         return annotation
@@ -163,7 +163,7 @@ def _build_arg_mem_spec_sig(
     # we get here (`Kernel.__call__` unwraps `Tensor` instances).
     if annotation is _TensorClass:
         if type(arg) in _TENSOR_WRAPPER_TYPES:
-            arg = arg._unwrap()
+            arg = arg._impl
         arg_type = type(arg)
         if issubclass(arg_type, (Ndarray, AnyArray)) or _is_external_array(arg):
             return (_TENSOR_T_NDARRAY_MARKER,) + tuple(

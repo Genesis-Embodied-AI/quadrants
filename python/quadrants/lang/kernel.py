@@ -991,7 +991,7 @@ class Kernel(FuncBase):
         for attr_name in attr_chain:
             obj = getattr(obj, attr_name)
         if type(obj) in _TENSOR_WRAPPER_TYPES:
-            obj = obj._unwrap()
+            obj = obj._impl
         return obj
 
     @staticmethod
@@ -1009,7 +1009,7 @@ class Kernel(FuncBase):
             for attr_name in attr_chain:
                 obj = getattr(obj, attr_name)
             if type(obj) in _TENSOR_WRAPPER_TYPES:
-                obj = obj._unwrap()
+                obj = obj._impl
             assert isinstance(obj, Ndarray), f"Expected Ndarray at {attr_chain}, got {type(obj)}"
             v_primal = obj.arr
             v_grad = obj.grad.arr if obj.grad else None
