@@ -10,7 +10,7 @@ regardless of which impl it contains.
 
 Surface:
 
-- Introspection: `shape`, `dtype`, `layout`, `_unwrap()`.
+- Introspection: `shape`, `dtype`, `layout`, `_impl`.
 - Layout-aware host-side `__getitem__` / `__setitem__` - permutes the canonical user key to the physical slot on
   layout-tagged ndarrays.
 - Symmetric pickle via `__reduce__` - round-trips through `to_numpy()` so it works uniformly on both backends
@@ -114,16 +114,6 @@ class Tensor:
     def layout(self) -> typing.Optional[typing.Tuple[int, ...]]:
         # Forwards to the impl's `layout` property (symmetric across backends).
         return self._impl.layout
-
-    # ------------------------------------------------------------------
-    # Internal escape hatch
-    # ------------------------------------------------------------------
-
-    def _unwrap(self) -> typing.Any:
-        """Return the underlying impl. Used by the kernel-arg unwrap hook in `Kernel.__call__` so the JIT cache keys
-        off impl identity.
-        """
-        return self._impl
 
     # ------------------------------------------------------------------
     # Layout-aware host indexing (fixes gotcha B)

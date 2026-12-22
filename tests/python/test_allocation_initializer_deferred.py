@@ -12,7 +12,7 @@ from tests.helpers.test_utils import _create_array
 
 def _get_underlying_field(array: qd.Field | qd.Tensor) -> qd.Field:
     # Return the underlying field so tests can inspect its allocation tree, unwrapping a Tensor if needed.
-    return array._unwrap() if isinstance(array, qd.Tensor) else array
+    return array._impl if isinstance(array, qd.Tensor) else array
 
 
 @pytest.mark.parametrize(

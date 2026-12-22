@@ -128,7 +128,7 @@ def test_wrapper_copy_from_wrapper_and_bare(backend, layout):
 
     # And a bare impl on the RHS (convenience for migration).
     tc = qd.tensor(qd.i32, shape=canonical, backend=backend, layout=layout)
-    tc.copy_from(a._unwrap())
+    tc.copy_from(a._impl)
     np.testing.assert_array_equal(tc.to_numpy(), src)
 
 

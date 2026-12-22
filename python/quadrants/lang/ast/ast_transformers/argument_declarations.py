@@ -96,7 +96,7 @@ def prepare_argument_declaration(
             )
         if marker == _TENSOR_T_FIELD_MARKER:
             # Field branch: behave exactly like a template arg.
-            return False, py_value._unwrap() if isinstance(py_value, _TensorClass) else py_value
+            return False, py_value._impl if isinstance(py_value, _TensorClass) else py_value
         raise AssertionError(f"unknown qd.Tensor marker: {marker!r}")
     if annotation == annotations.template or isinstance(annotation, annotations.template):
         return False, py_value
@@ -268,7 +268,7 @@ def declare_args_for_ndarrays_in_containers(ctx: FuncCompilePassContext) -> None
             for field in dataclasses.fields(obj):
                 child = getattr(obj, field.name)
                 if isinstance(child, _TensorClass):
-                    child = child._unwrap()
+                    child = child._impl
                 if isinstance(child, _ndarray.Ndarray):
                     _register_ndarray(child, arg_idx, (*path, field.name))
                 elif is_dataclass_instance(child) or is_data_oriented(child):
@@ -280,7 +280,7 @@ def declare_args_for_ndarrays_in_containers(ctx: FuncCompilePassContext) -> None
         else:
             for attr_name, attr_val in vars(obj).items():
                 if isinstance(attr_val, _TensorClass):
-                    attr_val = attr_val._unwrap()
+                    attr_val = attr_val._impl
                 if isinstance(attr_val, _ndarray.Ndarray):
                     _register_ndarray(attr_val, arg_idx, (*path, attr_name))
                 elif is_dataclass_instance(attr_val) or is_data_oriented(attr_val):
@@ -338,7 +338,7 @@ def declare_args_for_ndarrays_in_containers(ctx: FuncCompilePassContext) -> None
             continue
         val = ctx.py_args[i]
         if isinstance(val, _TensorClass):
-            val = val._unwrap()
+            val = val._impl
         if isinstance(val, _ndarray.Ndarray):
             continue
         if is_dataclass_instance(val):
@@ -350,7 +350,7 @@ def declare_args_for_ndarrays_in_containers(ctx: FuncCompilePassContext) -> None
 def _unwrap_tensor(data: Any) -> Any:
     """Unwrap a `qd.Tensor` wrapper to its bare impl, if needed."""
     if isinstance(data, _TensorClass):
-        return data._unwrap()
+        return data._impl
     return data
 
 

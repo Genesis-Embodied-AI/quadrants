@@ -1,6 +1,6 @@
 """Skeleton tests for the `qd.Tensor` wrapper introspection surface.
 
-Pins the wrapper's basic introspection (`shape`, `dtype`, `layout`, `_unwrap()`, `repr`). Layout-aware host
+Pins the wrapper's basic introspection (`shape`, `dtype`, `layout`, `_impl`, `repr`). Layout-aware host
 indexing and surface-method forwards live in `test_tensor_layout_host_indexing.py` and
 `test_tensor_wrapper_surface.py` respectively.
 
@@ -27,12 +27,12 @@ def test_wrapper_construction_forwards_basic_attrs(backend):
     assert t.shape == (3, 4)
     assert t.dtype == qd.f32
     assert t.layout is None
-    impl = t._unwrap()
+    impl = t._impl
     assert impl is not t
     # Wrapping the bare impl explicitly returns an equivalent wrapper.
     t2 = qd.Tensor(impl)
     assert t2.shape == (3, 4)
-    assert t2._unwrap() is impl
+    assert t2._impl is impl
 
 
 @pytest.mark.parametrize("backend", BACKENDS, ids=BACKEND_IDS)

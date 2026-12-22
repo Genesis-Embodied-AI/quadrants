@@ -54,7 +54,7 @@ def _with_layout(ndarray, layout):
     )
 
     if isinstance(ndarray, _TensorWrapper):
-        ndarray = ndarray._unwrap()
+        ndarray = ndarray._impl
 
     layout = tuple(layout)
     ndim = len(ndarray.shape)
