@@ -1,4 +1,4 @@
-"""Check frozen dataclass launch plans and cached unwrapped values across calls, kernels, and resets."""
+"""Check frozen dataclass launch plans across calls, kernels, and resets."""
 
 import dataclasses
 
@@ -154,11 +154,6 @@ def test_frozen_dc_cache_multiple_kernels():
 
 
 # ---------------------------------------------------------------------------
-# Unwrapped-value cache: verify _qd_dc_unwrapped is populated on frozen instances.
-# ---------------------------------------------------------------------------
-
-
-# ---------------------------------------------------------------------------
 # Template-key cache: verify _qd_mem_spec_sig is cached per annotated type (covariant reuse).
 # ---------------------------------------------------------------------------
 
@@ -207,11 +202,8 @@ def test_dataclass_subclass_shares_schema_across_base_annotations(field_backend:
 
 
 @test_utils.test(arch=qd.cpu)
-def test_frozen_dc_caches_identity_keyed_against_metaclass_eq() -> None:
-    """Check that schemas and launch caches distinguish dataclasses with metaclass-equal source classes."""
-    from quadrants.lang._runtime_typing.dataclass_launch_values import (
-        cached_get_dataclass_member_values,
-    )
+def test_dataclass_schemas_distinguish_metaclass_equal_classes() -> None:
+    """Check that schemas distinguish dataclasses with metaclass-equal source classes."""
 
     class EqMeta(type):
         # Hostile spoof: make distinct classes compare and hash equal, which a class-keyed dict would conflate.
@@ -241,16 +233,6 @@ def test_frozen_dc_caches_identity_keyed_against_metaclass_eq() -> None:
     assert schema1 is not schema2 and schema1 != schema2
     assert len({schema1, schema2}) == 2
 
-    u1 = cached_get_dataclass_member_values(sub, schema1, schema1.fields)
-    u2 = cached_get_dataclass_member_values(sub, schema2, schema2.fields)
-    assert set(u1) == {"x1"} and set(u2) == {"x2"}
-
-    unwrapped_cache = sub._qd_dc_unwrapped
-    for schema in (schema1, schema2):
-        assert unwrapped_cache[id(schema)][0] is schema
-    assert cached_get_dataclass_member_values(sub, schema2, schema2.fields) is u2
-    assert cached_get_dataclass_member_values(sub, schema1, schema1.fields) is u1
-
 
 # ---------------------------------------------------------------------------
 # Many fields: exercise with a larger struct to stress the plan cache.
@@ -259,7 +241,7 @@ def test_frozen_dc_caches_identity_keyed_against_metaclass_eq() -> None:
 
 @test_utils.test(arch=qd.cpu)
 def test_frozen_dc_cache_many_fields():
-    """A struct with 10 fields: only the 2 used by the kernel should be in the plan, all 10 in the unwrap cache."""
+    """A struct with 10 fields: only the 2 used by the kernel should be in the plan."""
 
     @dataclasses.dataclass(frozen=True)
     class BigState:

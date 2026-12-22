@@ -24,9 +24,6 @@ from quadrants.lang import impl
 from quadrants.lang._kernel_specialization_mapper_hotpath import _is_external_array
 from quadrants.lang._kernel_types import KernelBatchedArgType
 from quadrants.lang._ndarray import Ndarray
-from quadrants.lang._runtime_typing.dataclass_launch_values import (
-    cached_get_dataclass_member_values,
-)
 from quadrants.lang._runtime_typing.types import (
     is_runtime_dataclass_schema,
 )
@@ -137,10 +134,12 @@ def set_args_from_launch_plan(
     if isinstance(argument_launch_plan, ContainerLaunchPlan):
         cacheable = True
         if is_runtime_dataclass_schema(needed_arg_type):
-            values = cached_get_dataclass_member_values(v, needed_arg_type, needed_arg_type.fields)
             for name, member_launch_plan in argument_launch_plan.members:
+                member_value = getattr(v, name)
+                if _tensor_wrapper._any_tensor_constructed and type(member_value) in _TENSOR_WRAPPER_TYPES:
+                    member_value = member_value._impl
                 member_cacheable = set_args_from_launch_plan(
-                    member_launch_plan, launch_ctx, launch_ctx_buffer, values[name], callbacks
+                    member_launch_plan, launch_ctx, launch_ctx_buffer, member_value, callbacks
                 )
                 cacheable &= member_cacheable or id(member_launch_plan.annotation) in primitive_types.type_ids
         else:
