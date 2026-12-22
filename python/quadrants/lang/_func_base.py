@@ -91,18 +91,14 @@ _is_cpython = sys.implementation.name == "cpython"
 #
 # When a frozen dataclass (e.g. Genesis's StructConstraintState with ~43 fields) is passed to a kernel, the per-launch
 # field iteration in `_recursive_set_args` is expensive: it loops over all fields, filters by
-# `used_py_dataclass_parameters`, calls `getattr` + `_unwrap` for each, and makes two recursive calls per field.
-# On the old `@qd.data_oriented` + `qd.template()` path this cost was zero (template args skip the launch loop).
+# `used_py_dataclass_parameters`, calls `getattr` + `_impl` for each, and makes two recursive calls per field.
 #
-# Two caches eliminate this overhead:
+# The field plan cache reduces this overhead:
 #
-# 1. **Field plan cache** (module-level): for a given (struct class, used_parameters set, basename) triple, pre-compute
+# **Field plan cache** (module-level): for a given (struct class, used_parameters set, basename) triple, pre-compute
 #    which fields are active and their (name, full_name, type) tuples. Reduces the 43-iteration filter loop to ~10-15
 #    direct entries.
-#
-# 2. **Unwrapped-value cache** (per-instance `_qd_dc_unwrapped`): for a frozen dataclass, field values never change,
-#    so cache each field's unwrapped (post-`_unwrap()`) value, eliminating `getattr` + `_unwrap()` per launch.
-#    Keyed by `id(annotated_type)` so one instance reused under several ancestor annotations keeps a per-view entry.
+
 
 _frozen_dc_plans: dict[
     tuple[int, DataclassSchema, ArgumentPath], tuple[set[ArgumentPath], tuple[tuple[str, ArgumentPath, Any], ...]]
@@ -148,48 +144,23 @@ def _get_frozen_dc_plan(
     return plan
 
 
-def _compute_frozen_dc_unwrapped(v: Any, fields_dict: Mapping[str, DataclassMember]) -> dict[str, Any]:
-    """field_name -> unwrapped value for a frozen dataclass (no caching)."""
-    unwrapped: dict[str, Any] = {}
-    for field in fields_dict.values():
-        val = getattr(v, field.name)
-        if _tensor_wrapper._any_tensor_constructed and type(val) in _TENSOR_WRAPPER_TYPES:
-            val = val._unwrap()
-        unwrapped[field.name] = val
-    return unwrapped
-
-
-def _get_frozen_dc_unwrapped(
-    v: Any, struct_cls: DataclassSchema, fields_dict: Mapping[str, DataclassMember]
-) -> dict[str, Any]:
-    """field_name -> unwrapped value for a frozen dataclass, cached on the instance.
-
-    Keyed by `id(struct_cls)` so a subclass instance reused under several ancestor annotations keeps a distinct entry
-    per view. The stored `(struct_cls, ...)` tuple is identity-checked on read, so a recycled `id` or a metaclass
-    that makes two ancestors compare/hash equal cannot serve the wrong view.
-
-    """
-    cache = getattr(v, "_qd_dc_unwrapped", None)
-    if cache is not None:
-        hit = cache.get(id(struct_cls))
-        if hit is not None and hit[0] is struct_cls:  # identity guard against a recycled id
-            return hit[1]
-    unwrapped = _compute_frozen_dc_unwrapped(v, fields_dict)
-    if cache is None:
-        try:
-            object.__setattr__(v, "_qd_dc_unwrapped", {id(struct_cls): (struct_cls, unwrapped)})
-        except AttributeError:
-            pass
-    else:
-        cache[id(struct_cls)] = (struct_cls, unwrapped)
+def _cache_frozen_dc_all_field(v: Any, struct_cls: DataclassSchema, fields_dict: Mapping[str, DataclassMember]) -> None:
+    """Populate the existing per-instance all-Field verdict without caching member values."""
     # Cache whether ALL unwrapped values are Fields (zero launch-context slots); this depends on the active field
-    # subset, so it is keyed per annotated type like the unwrapped values above.
+    # subset, so it is keyed per annotated type.
     all_field_cache = getattr(v, "_qd_all_field", None)
     _af_hit = None if all_field_cache is None else all_field_cache.get(id(struct_cls))
     if _af_hit is None or _af_hit[0] is not struct_cls:
         from quadrants.lang.field import Field as _Field  # pylint: disable=C0415
 
-        _all_field = all(isinstance(fv, _Field) for fv in unwrapped.values())
+        _all_field = True
+        for name in fields_dict:
+            value = getattr(v, name)
+            if _tensor_wrapper._any_tensor_constructed and type(value) in _TENSOR_WRAPPER_TYPES:
+                value = value._impl
+            if not isinstance(value, _Field):
+                _all_field = False
+                break
         if all_field_cache is None:
             try:
                 object.__setattr__(v, "_qd_all_field", {id(struct_cls): (struct_cls, _all_field)})
@@ -197,7 +168,6 @@ def _get_frozen_dc_unwrapped(
                 pass
         else:
             all_field_cache[id(struct_cls)] = (struct_cls, _all_field)
-    return unwrapped
 
 
 class FuncBase:
@@ -633,13 +603,15 @@ class FuncBase:
             assert provided_arg_type is expected_type
             idx = 0
             is_launch_ctx_cacheable = True
-            # PERF: Cache active field paths and unwrapped values to avoid scanning unused fields on each launch.
+            # PERF: Cache active field paths to avoid scanning unused fields on each launch.
             plan = _get_frozen_dc_plan(
                 used_py_dataclass_parameters, needed_arg_type, py_dataclass_basename, needed_arg_fields
             )
-            unwrapped = _get_frozen_dc_unwrapped(v, needed_arg_type, needed_arg_fields)
+            _cache_frozen_dc_all_field(v, needed_arg_type, needed_arg_fields)
             for field_name, field_full_name, field_type in plan:
-                field_value = unwrapped[field_name]
+                field_value = getattr(v, field_name)
+                if _tensor_wrapper._any_tensor_constructed and type(field_value) in _TENSOR_WRAPPER_TYPES:
+                    field_value = field_value._impl
                 num_args_, is_member_cacheable = FuncBase._recursive_set_args(
                     used_py_dataclass_parameters,
                     field_full_name,

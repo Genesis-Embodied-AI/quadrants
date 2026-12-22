@@ -1,8 +1,7 @@
 """Tests for frozen-dataclass dispatch caching.
 
-Verifies that the per-launch field plan cache (`_frozen_dc_plans`) and the per-instance unwrapped-value cache
-(`_qd_dc_unwrapped`) in `_func_base._recursive_set_args` work correctly for frozen dataclasses with ndarray
-fields. The caching must be transparent: calling a kernel multiple times with the same frozen struct instance must
+Verifies that the per-launch field plan cache (`_frozen_dc_plans`) in `_func_base._recursive_set_args` works correctly
+for frozen dataclasses with ndarray fields. The caching must be transparent: repeated calls with the same instance must
 produce identical results, and the cached values must not interfere when the same struct type is used with different
 kernel instances or when a new struct instance is created.
 """
@@ -162,11 +161,6 @@ def test_frozen_dc_cache_multiple_kernels():
 
 
 # ---------------------------------------------------------------------------
-# Unwrapped-value cache: verify _qd_dc_unwrapped is populated on frozen instances.
-# ---------------------------------------------------------------------------
-
-
-# ---------------------------------------------------------------------------
 # Template-key cache: verify _qd_mem_spec_sig is cached per annotated type (covariant reuse).
 # ---------------------------------------------------------------------------
 
@@ -222,7 +216,7 @@ def test_dataclass_subclass_shares_schema_across_base_annotations(field_backend:
 @test_utils.test(arch=qd.cpu)
 def test_frozen_dc_caches_identity_keyed_against_metaclass_eq() -> None:
     """Check that schemas and launch caches distinguish dataclasses with metaclass-equal source classes."""
-    from quadrants.lang._func_base import _get_frozen_dc_unwrapped
+    from quadrants.lang._func_base import _cache_frozen_dc_all_field
 
     class EqMeta(type):
         # Hostile spoof: make distinct classes compare and hash equal, which a class-keyed dict would conflate.
@@ -252,17 +246,11 @@ def test_frozen_dc_caches_identity_keyed_against_metaclass_eq() -> None:
     assert schema1 is not schema2 and schema1 != schema2
     assert len({schema1, schema2}) == 2
 
-    u1 = _get_frozen_dc_unwrapped(sub, schema1, schema1.fields)
-    u2 = _get_frozen_dc_unwrapped(sub, schema2, schema2.fields)
-    assert set(u1) == {"x1"} and set(u2) == {"x2"}
-
-    unwrapped_cache = sub._qd_dc_unwrapped
+    for schema in (schema1, schema2):
+        _cache_frozen_dc_all_field(sub, schema, schema.fields)
     all_field_cache = sub._qd_all_field
     for schema in (schema1, schema2):
-        assert unwrapped_cache[id(schema)][0] is schema
         assert all_field_cache[id(schema)][0] is schema
-    assert _get_frozen_dc_unwrapped(sub, schema2, schema2.fields) is u2
-    assert _get_frozen_dc_unwrapped(sub, schema1, schema1.fields) is u1
 
 
 # ---------------------------------------------------------------------------
@@ -272,7 +260,7 @@ def test_frozen_dc_caches_identity_keyed_against_metaclass_eq() -> None:
 
 @test_utils.test(arch=qd.cpu)
 def test_frozen_dc_cache_many_fields():
-    """A struct with 10 fields: only the 2 used by the kernel should be in the plan, all 10 in the unwrap cache."""
+    """A struct with 10 fields: only the 2 used by the kernel should be in the plan."""
 
     @dataclasses.dataclass(frozen=True)
     class BigState:
