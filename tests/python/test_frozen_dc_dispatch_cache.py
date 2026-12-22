@@ -266,8 +266,8 @@ def test_frozen_dc_caches_identity_keyed_against_metaclass_eq() -> None:
     for schema in (schema1, schema2):
         assert unwrapped_cache[id(schema)][0] is schema
         assert all_field_cache[id(schema)][0] is schema
-    assert _get_frozen_dc_unwrapped(sub, schema2, schema2.fields) == u2
-    assert _get_frozen_dc_unwrapped(sub, schema1, schema1.fields) == u1
+    assert _get_frozen_dc_unwrapped(sub, schema2, schema2.fields) is u2
+    assert _get_frozen_dc_unwrapped(sub, schema1, schema1.fields) is u1
 
 
 # ---------------------------------------------------------------------------
@@ -503,7 +503,8 @@ def test_dataclass_launch_value_cache_does_not_retain_parent_through_member() ->
     state = State(member)
     member.parent = state
     schema = cached_infer_dataclass_schema(state, "state")
-    assert _get_frozen_dc_unwrapped(state, schema, schema.fields)["member"] is member
+    values = _get_frozen_dc_unwrapped(state, schema, schema.fields)
+    assert values["member"] is member
     state_ref = weakref.ref(state)
     member_ref = weakref.ref(member)
     del state, member

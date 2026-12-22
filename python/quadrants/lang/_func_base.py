@@ -13,7 +13,16 @@ import warnings
 
 # Must import 'partial' directly instead of the entire module to avoid attribute lookup overhead.
 from functools import partial
-from typing import TYPE_CHECKING, Any, Callable, DefaultDict, Mapping, Type, cast
+from typing import (
+    TYPE_CHECKING,
+    Any,
+    Callable,
+    DefaultDict,
+    Iterator,
+    Mapping,
+    Type,
+    cast,
+)
 from weakref import ReferenceType, ref
 
 import numpy as np
@@ -150,8 +159,46 @@ def _get_frozen_dc_plan(
     return plan
 
 
-# Non-scalar values are weak references: a member may hold a reference back to its parent dataclass.
-_member_values_by_dataclass_instance: WeakIdentityCache[dict[int, tuple[DataclassSchema, dict[str, Any]]]] = (
+class _DataclassMemberValues(Mapping[str, Any]):
+    """Resolve cached weak references only when a launch reads the corresponding member."""
+
+    __slots__ = ("_instance", "_values")
+
+    def __init__(self, instance: Any, values: dict[str, Any]) -> None:
+        self._instance = ref(instance)
+        # Built-in scalars cannot refer back to the parent. Other values must not keep it alive through a back-reference.
+        self._values = {
+            name: value if type(value) in (type(None), bool, int, float, str, bytes) else ref(value)
+            for name, value in values.items()
+        }
+
+    def __getitem__(self, name: str) -> Any:
+        value = self._values[name]
+        if not isinstance(value, ReferenceType):
+            return value
+
+        resolved = value()
+        if resolved is not None:
+            return resolved
+
+        instance = self._instance()
+        if instance is None:
+            raise KeyError(name)
+
+        resolved = getattr(instance, name)
+        if _tensor_wrapper._any_tensor_constructed and type(resolved) in _TENSOR_WRAPPER_TYPES:
+            resolved = resolved._unwrap()
+        self._values[name] = ref(resolved)
+        return resolved
+
+    def __iter__(self) -> Iterator[str]:
+        return iter(self._values)
+
+    def __len__(self) -> int:
+        return len(self._values)
+
+
+_member_values_by_dataclass_instance: WeakIdentityCache[dict[int, tuple[DataclassSchema, _DataclassMemberValues]]] = (
     WeakIdentityCache()
 )
 _all_fields_by_dataclass_instance: WeakIdentityCache[dict[int, tuple[DataclassSchema, bool]]] = WeakIdentityCache()
@@ -177,11 +224,12 @@ def _compute_frozen_dc_unwrapped(v: Any, fields_dict: Mapping[str, DataclassMemb
 
 def _get_frozen_dc_unwrapped(
     v: Any, struct_cls: DataclassSchema, fields_dict: Mapping[str, DataclassMember]
-) -> dict[str, Any]:
+) -> Mapping[str, Any]:
     """Return frozen dataclass member values, unwrapping qd.Tensor values to their arrays or fields.
 
     Cache by instance and schema identity. Retain only built-in scalar values strongly; resolve weak references to
-    other values on each hit. Instances or members without weak-reference support use uncached reads.
+    other values only when the returned mapping is indexed. Instances or members without weak-reference support use
+    uncached reads.
     """
     global _dataclass_launch_values_reset_hook_registered
     if not _dataclass_launch_values_reset_hook_registered:
@@ -192,17 +240,7 @@ def _get_frozen_dc_unwrapped(
     if cache is not None:
         hit = cache.get(id(struct_cls))
         if hit is not None and hit[0] is struct_cls:
-            values: dict[str, Any] = {}
-            for name, cached_value in hit[1].items():
-                if isinstance(cached_value, ReferenceType):
-                    value = cached_value()
-                    if value is None:
-                        break
-                    values[name] = value
-                else:
-                    values[name] = cached_value
-            else:
-                return values
+            return hit[1]
 
     values = _compute_frozen_dc_unwrapped(v, fields_dict)
     all_fields = _all_fields_by_dataclass_instance.get(v)
@@ -218,10 +256,7 @@ def _get_frozen_dc_unwrapped(
 
     all_fields[id(struct_cls)] = (struct_cls, all(isinstance(value, _Field) for value in values.values()))
     try:
-        cached_values = {
-            name: value if type(value) in (type(None), bool, int, float, str, bytes) else ref(value)
-            for name, value in values.items()
-        }
+        cached_values = _DataclassMemberValues(v, values)
     except TypeError:
         # Do not retain an unsupported member strongly: it could refer back to the dataclass instance.
         return values
@@ -230,7 +265,7 @@ def _get_frozen_dc_unwrapped(
         cache = {}
         _member_values_by_dataclass_instance[v] = cache
     cache[id(struct_cls)] = (struct_cls, cached_values)
-    return values
+    return cached_values
 
 
 class FuncBase:
