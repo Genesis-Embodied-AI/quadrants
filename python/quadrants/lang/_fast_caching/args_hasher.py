@@ -19,7 +19,11 @@ from .._final.final_constant_values import get_constant_value_spec_sig
 from .._name_utils import ArgumentPath, create_argument_path
 from .._ndarray import Ndarray, ScalarNdarray
 from .._quadrants_callable import BoundQuadrantsCallable, QuadrantsCallable
-from .._runtime_typing.types import DataclassSchema, DeferredMemberType, is_constant_member_type
+from .._runtime_typing.types import (
+    DataclassSchema,
+    DeferredMemberType,
+    is_constant_member_type,
+)
 from ..field import ScalarField
 from ..kernel_arguments import ArgMetadata
 from ..matrix import MatrixField, MatrixNdarray, VectorNdarray
