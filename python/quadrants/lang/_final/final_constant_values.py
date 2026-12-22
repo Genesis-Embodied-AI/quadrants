@@ -97,23 +97,6 @@ def get_constant_value_spec_sig(
     return (_SCALAR_SPEC_SIG_TAG, cls.__module__, cls.__qualname__, value)
 
 
-def cached_get_final_value_mem_spec_sig(
-    value: object, final_value_mem_spec_sig_by_value_id: "ScalarConstantMemorySignatureCache | None"
-) -> tuple[Any, ...]:
-    """Return a cached Final-value specialization signature, or validate, build, and cache it for this kernel call."""
-    cached = (
-        final_value_mem_spec_sig_by_value_id.get(id(value))
-        if final_value_mem_spec_sig_by_value_id is not None
-        else None
-    )
-    if cached is not None and cached[0] is value:
-        return cached[1]
-    mem_spec_sig = get_constant_value_spec_sig(value, spec_sig_target=MEM_SPEC_SIG, allow_numpy=False)
-    if final_value_mem_spec_sig_by_value_id is not None:
-        final_value_mem_spec_sig_by_value_id[id(value)] = (value, mem_spec_sig)
-    return mem_spec_sig
-
-
 def cached_get_constant_value_mem_spec_sig(
     value: object, final_value_mem_spec_sig_by_value_id: "ScalarConstantMemorySignatureCache | None"
 ) -> tuple[Any, ...]:
