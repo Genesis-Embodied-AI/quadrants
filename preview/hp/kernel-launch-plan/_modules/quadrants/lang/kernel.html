@@ -1178,6 +1178,7 @@
                     <span class="bp">self</span><span class="o">.</span><span class="n">_launch_plan_by_key</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">create_kernel_launch_plan</span><span class="p">(</span>
                         <span class="n">kernel_ctx</span><span class="o">.</span><span class="n">current_pass</span><span class="o">.</span><span class="n">argument_launch_plans</span>
                     <span class="p">)</span>
+                    <span class="c1"># Include data-oriented member paths so changes to used members invalidate the argument cache.</span>
                     <span class="n">pruning</span><span class="o">.</span><span class="n">used_vars_by_func_id</span><span class="p">[</span><span class="n">Pruning</span><span class="o">.</span><span class="n">KERNEL_FUNC_ID</span><span class="p">]</span><span class="o">.</span><span class="n">update</span><span class="p">(</span>
                         <span class="n">kernel_ctx</span><span class="o">.</span><span class="n">current_pass</span><span class="o">.</span><span class="n">ndarray_argument_paths</span>
                     <span class="p">)</span>
