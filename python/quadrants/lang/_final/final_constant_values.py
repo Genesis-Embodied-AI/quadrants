@@ -86,18 +86,18 @@ def get_constant_value_spec_sig(value: Any, spec_sig_target: SpecSigTarget) -> t
 
 
 def cached_get_constant_value_mem_spec_sig(
-    value: object, final_value_mem_spec_sig_by_value_id: "ScalarConstantMemorySignatureCache | None"
+    value: object, scalar_value_mem_spec_sig_by_value_id: "ScalarConstantMemorySignatureCache | None"
 ) -> tuple[Any, ...]:
     """Return or cache a scalar constant's memory signature for this kernel call."""
     cached = (
-        final_value_mem_spec_sig_by_value_id.get(id(value))
-        if final_value_mem_spec_sig_by_value_id is not None
+        scalar_value_mem_spec_sig_by_value_id.get(id(value))
+        if scalar_value_mem_spec_sig_by_value_id is not None
         else None
     )
     if cached is not None and cached[0] is value:
         return cached[1]
 
     spec_sig = get_constant_value_spec_sig(value, spec_sig_target=MEM_SPEC_SIG)
-    if final_value_mem_spec_sig_by_value_id is not None:
-        final_value_mem_spec_sig_by_value_id[id(value)] = (value, spec_sig)
+    if scalar_value_mem_spec_sig_by_value_id is not None:
+        scalar_value_mem_spec_sig_by_value_id[id(value)] = (value, spec_sig)
     return spec_sig

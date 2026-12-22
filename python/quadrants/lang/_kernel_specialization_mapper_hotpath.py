@@ -135,7 +135,7 @@ def _build_arg_mem_spec_sig(
     arg: Any,
     annotation: AnnotationType,
     diagnostic_argument_path: str,
-    final_value_mem_spec_sig_by_value_id: ScalarConstantMemorySignatureCache | None = None,
+    scalar_value_mem_spec_sig_by_value_id: ScalarConstantMemorySignatureCache | None = None,
 ) -> Any:
     # `qd.Tensor` wrappers passed as struct fields. Top-level kernel-arg unwrap in `Kernel.__call__` covers direct
     # args, but the dataclass-field recursion at the bottom of this function walks struct attributes via raw
@@ -314,7 +314,7 @@ def _build_arg_mem_spec_sig(
             field_value = getattr(arg, field.name)
             if is_scalar_constant_member_type(field.type):
                 member_mem_spec_sigs.append(
-                    cached_get_constant_value_mem_spec_sig(field_value, final_value_mem_spec_sig_by_value_id)
+                    cached_get_constant_value_mem_spec_sig(field_value, scalar_value_mem_spec_sig_by_value_id)
                 )
             else:
                 member_mem_spec_sigs.append(
@@ -322,7 +322,7 @@ def _build_arg_mem_spec_sig(
                         field_value,
                         field.type,
                         f"{diagnostic_argument_path}.{field.name}",
-                        final_value_mem_spec_sig_by_value_id,
+                        scalar_value_mem_spec_sig_by_value_id,
                     )
                 )
         mem_spec_sig = tuple(member_mem_spec_sigs)

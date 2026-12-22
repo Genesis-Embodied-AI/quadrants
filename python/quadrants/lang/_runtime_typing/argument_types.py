@@ -13,7 +13,7 @@ from .types import DataclassInstance, ScalarConstantMemorySignatureCache
 def infer_kernel_runtime_arg_metas(
     arg_metas: list[ArgMetadata],
     py_objs: tuple[Any, ...],
-    final_value_mem_spec_sig_by_value_id: ScalarConstantMemorySignatureCache | None = None,
+    scalar_value_mem_spec_sig_by_value_id: ScalarConstantMemorySignatureCache | None = None,
 ) -> list[ArgMetadata]:
     """Infer dataclass parameters and represent arriving None values as compile-time arguments."""
     resolved_arg_metas = []
@@ -25,7 +25,7 @@ def infer_kernel_runtime_arg_metas(
                 cached_infer_dataclass_schema(
                     cast(DataclassInstance, py_obj),
                     arg_meta.name,
-                    final_value_mem_spec_sig_by_value_id=final_value_mem_spec_sig_by_value_id,
+                    scalar_value_mem_spec_sig_by_value_id=scalar_value_mem_spec_sig_by_value_id,
                 ),
                 arg_meta.name,
                 arg_meta.default,

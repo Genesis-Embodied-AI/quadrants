@@ -74,7 +74,7 @@ def collect_dataclass_schemas_in_data_oriented_args(
     args: tuple[Any, ...],
     arg_metas: list[ArgMetadata],
     template_slots: list[int],
-    final_value_mem_spec_sig_by_value_id: ScalarConstantMemorySignatureCache | None = None,
+    scalar_value_mem_spec_sig_by_value_id: ScalarConstantMemorySignatureCache | None = None,
 ) -> list[tuple[int, tuple[str, ...], DataclassSchema]]:
     """Collect inferred schemas for dataclasses reached through data-oriented arguments."""
     # Schemas for this launch, paired with argument indices and member paths.
@@ -92,7 +92,7 @@ def collect_dataclass_schemas_in_data_oriented_args(
             schema = cached_infer_dataclass_schema(
                 outermost_dataclass,
                 ".".join((arg_metas[index].name, *path)),
-                final_value_mem_spec_sig_by_value_id=final_value_mem_spec_sig_by_value_id,
+                scalar_value_mem_spec_sig_by_value_id=scalar_value_mem_spec_sig_by_value_id,
             )
             outer_dataclass_schemas_in_data_oriented_args.append((index, path, schema))
     return outer_dataclass_schemas_in_data_oriented_args

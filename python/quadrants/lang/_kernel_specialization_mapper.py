@@ -60,7 +60,7 @@ class KernelSpecializationMapper:
     def _build_arg_mem_spec_sigs(
         self,
         py_args: tuple[Any, ...],
-        final_value_mem_spec_sig_by_value_id: ScalarConstantMemorySignatureCache | None = None,
+        scalar_value_mem_spec_sig_by_value_id: ScalarConstantMemorySignatureCache | None = None,
     ) -> MemSpecSig:
         """Build one specialization signature per direct argument, returning them as a tuple."""
         # Optional ndarray + None has a distinct signature; the ndarray branch otherwise reads .shape and raises.
@@ -75,7 +75,7 @@ class KernelSpecializationMapper:
                         py_arg,
                         kernel_arg.annotation,
                         kernel_arg.name,
-                        final_value_mem_spec_sig_by_value_id,
+                        scalar_value_mem_spec_sig_by_value_id,
                     )
                 )
                 for py_arg, kernel_arg in zip(py_args, self.mapper_current_launch.runtime_arg_metas)
@@ -85,7 +85,7 @@ class KernelSpecializationMapper:
     def build_mem_spec_sig(
         self,
         args: tuple[Any, ...],
-        final_value_mem_spec_sig_by_value_id: ScalarConstantMemorySignatureCache | None = None,
+        scalar_value_mem_spec_sig_by_value_id: ScalarConstantMemorySignatureCache | None = None,
         kernel: "Kernel | None" = None,
     ) -> tuple[int, MemSpecSig]:
         """Find or assign a specialization for the whole kernel call.
@@ -129,7 +129,7 @@ class KernelSpecializationMapper:
         runtime_template_slot_locations = self._declared_template_slot_locations
         if self.is_kernel:
             assert kernel is not None
-            final_value_mem_spec_sig_by_value_id = update_kernel_dataclass_metadata(kernel, args)
+            scalar_value_mem_spec_sig_by_value_id = update_kernel_dataclass_metadata(kernel, args)
             arg_metas = kernel._current_launch.runtime_arg_metas
             runtime_template_slot_locations = kernel._current_launch.runtime_template_slot_locations
 
@@ -138,7 +138,7 @@ class KernelSpecializationMapper:
                 args,
                 arg_metas,
                 runtime_template_slot_locations,
-                final_value_mem_spec_sig_by_value_id,
+                scalar_value_mem_spec_sig_by_value_id,
             )
         )
         if self.is_kernel:
@@ -155,7 +155,7 @@ class KernelSpecializationMapper:
             outer_dataclass_schemas_in_data_oriented_args,
         )
         mem_spec_sig = (
-            self._build_arg_mem_spec_sigs(args, final_value_mem_spec_sig_by_value_id)
+            self._build_arg_mem_spec_sigs(args, scalar_value_mem_spec_sig_by_value_id)
             + (cached_get_container_alias_key(args),)
             + nested_mem_spec_sigs
         )
