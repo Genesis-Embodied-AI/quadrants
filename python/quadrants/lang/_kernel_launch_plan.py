@@ -369,8 +369,8 @@ def set_launch_args_for_py_obj(
         return True
     if needed_arg_basetype is sparse_matrix_builder:
         # Import after initialization: linalg imports the kernel module.
-        from quadrants.linalg.sparse_matrix import (
-            SparseMatrixBuilder,  # pylint: disable=import-outside-toplevel
+        from quadrants.linalg.sparse_matrix import (  # pylint: disable=import-outside-toplevel
+            SparseMatrixBuilder,
         )
 
         if not isinstance(py_obj, SparseMatrixBuilder):
