@@ -1,7 +1,7 @@
 """Types shared by runtime dataclass processing."""
 
 import dataclasses
-import functools
+import enum
 from types import MappingProxyType
 from typing import (
     Any,
@@ -16,25 +16,17 @@ from typing import (
 
 from quadrants._lib.core.quadrants_python import DataTypeCxx
 from quadrants.lang.matrix import MatrixType
-from quadrants.types import ndarray_type
-
-
-@dataclasses.dataclass(frozen=True, slots=True, eq=False)
-class CompileTimeConstant:
-    """Describe a compiled constant and its optional numeric expression dtype."""
-
-    dtype: DataTypeCxx | None = None
-
-
-@functools.cache
-def get_compile_time_constant(dtype: DataTypeCxx | None = None) -> CompileTimeConstant:
-    """Reuse one descriptor per dtype so member identity preserves schema interning."""
-    return CompileTimeConstant(dtype)
+from quadrants.types import ndarray_type, primitive_types
 
 
 def is_constant_member_type(member_type: Any) -> bool:
-    """Recognize numeric, string, and enum members that have no runtime argument slot."""
-    return member_type is Final or isinstance(member_type, CompileTimeConstant)
+    """Recognize supported scalar types whose dataclass values are compiled constants."""
+    return (
+        member_type is Final
+        or id(member_type) in primitive_types.type_ids
+        or member_type is str
+        or isinstance(member_type, type) and issubclass(member_type, enum.Enum)
+    )
 
 
 class DataclassOptions(Protocol):
@@ -109,7 +101,7 @@ def is_runtime_dataclass_schema(py_obj: object) -> TypeGuard[DataclassSchema]:
 FinalValueMemorySpecializationSignatureCache: TypeAlias = dict[int, tuple[Any, tuple[Any, ...]]]
 
 InferredMemberType: TypeAlias = (
-    DataclassSchema | CompileTimeConstant | type | DataTypeCxx | ndarray_type.NdarrayType | MatrixType
+    DataclassSchema | type | DataTypeCxx | ndarray_type.NdarrayType | MatrixType
 )
 
 

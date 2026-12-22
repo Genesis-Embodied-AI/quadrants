@@ -33,7 +33,6 @@ from quadrants.lang._runtime_typing.types import (
     DeferredMemberType,
     FinalValueMemorySpecializationSignatureCache,
     InferredMemberType,
-    get_compile_time_constant,
     is_constant_member_type,
     is_frozen_dataclass,
     is_runtime_dataclass_schema,
@@ -149,19 +148,19 @@ def infer_member_type(
         return _array_annotation
 
     if type(py_obj) is str or isinstance(py_obj, enum.Enum):
-        return get_compile_time_constant()
+        return type(py_obj)
 
     if isinstance(py_obj, (bool, np.bool_)):
-        return get_compile_time_constant(primitive_types.u1)
+        return primitive_types.u1
 
     if isinstance(py_obj, np.generic) and py_obj.dtype.kind in ("i", "u", "f") and py_obj.dtype.itemsize <= 8:
-        return get_compile_time_constant(to_quadrants_type(py_obj.dtype))
+        return to_quadrants_type(py_obj.dtype)
 
     if isinstance(py_obj, int):
-        return get_compile_time_constant(impl.get_runtime().default_ip)
+        return impl.get_runtime().default_ip
 
     if isinstance(py_obj, float):
-        return get_compile_time_constant(impl.get_runtime().default_fp)
+        return impl.get_runtime().default_fp
 
     if isinstance(py_obj, Matrix):
         dtype = py_obj.dtype

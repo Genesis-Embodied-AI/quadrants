@@ -15,7 +15,6 @@ from quadrants.lang._kernel_launch_plan import ArgumentLaunchPlan
 from quadrants.lang._name_utils import ArgumentPath
 from quadrants.lang._ndrange import ndrange
 from quadrants.lang._runtime_typing.types import (
-    CompileTimeConstant,
     DataclassSchema,
     is_runtime_dataclass_schema,
 )
@@ -27,6 +26,7 @@ from quadrants.lang.exception import (
     handle_exception_from_cpp,
 )
 from quadrants.lang.util import is_dataclass_instance
+from quadrants.types import primitive_types
 
 if TYPE_CHECKING:
     from .._fast_caching.args_hasher import OuterDataclassSchemasInDataOrientedArgs
@@ -570,11 +570,10 @@ def resolve_bound_member(func_ctx: FuncCompilePassContext, parent: Any, node: as
         pruning.mark_used(pruning.KERNEL_FUNC_ID, binding.argument_path)
     if (
         is_dataclass_instance(parent)
-        and isinstance(binding.runtime_annotation, CompileTimeConstant)
-        and binding.runtime_annotation.dtype is not None
+        and id(binding.runtime_annotation) in primitive_types.type_ids
         and not func_ctx.is_in_static_scope()
     ):
         # Preserve the inferred numeric width when compiling a constant dataclass member.
-        return expr.Expr(binding.member_access_result, dtype=binding.runtime_annotation.dtype)
+        return expr.Expr(binding.member_access_result, dtype=binding.runtime_annotation)
 
     return binding.member_access_result

@@ -268,12 +268,11 @@ def test_constant_string_values_produce_distinct_disk_cache_keys() -> None:
 
 
 @test_utils.test(arch=qd.cpu)
-def test_constant_descriptors_preserve_schema_identity_and_dtype() -> None:
-    """Check that equal inferred dtypes reuse schemas and different widths retain distinct constant descriptors."""
+def test_constant_types_preserve_schema_identity_and_dtype() -> None:
+    """Check that equal inferred dtypes reuse schemas and different widths retain distinct numeric types."""
     from quadrants.lang._runtime_typing.dataclass_schemas import (
         cached_infer_dataclass_schema,
     )
-    from quadrants.lang._runtime_typing.types import CompileTimeConstant
 
     @dataclass(frozen=True)
     class Config:
@@ -285,8 +284,6 @@ def test_constant_descriptors_preserve_schema_identity_and_dtype() -> None:
     string = cached_infer_dataclass_schema(Config("hello"), "config")
     assert narrow is same_type
     assert narrow is not wide
-    assert isinstance(narrow.fields["value"].type, CompileTimeConstant)
-    assert narrow.fields["value"].type.dtype == qd.i32
-    assert wide.fields["value"].type.dtype == qd.i64
-    assert isinstance(string.fields["value"].type, CompileTimeConstant)
-    assert string.fields["value"].type.dtype is None
+    assert narrow.fields["value"].type == qd.i32
+    assert wide.fields["value"].type == qd.i64
+    assert string.fields["value"].type is str
