@@ -22,7 +22,6 @@ from typing import (
     Type,
     cast,
 )
-from weakref import ReferenceType, ref
 
 import numpy as np
 
@@ -45,7 +44,7 @@ from quadrants.lang._name_utils import (
 )
 from quadrants.lang._ndarray import Ndarray
 from quadrants.lang._runtime_typing.dataclass_launch_values import (
-    _get_frozen_dc_unwrapped,
+    cached_check_dataclass_members_are_fields,
 )
 from quadrants.lang._runtime_typing.dataclass_schemas import is_dataclass_annotation
 from quadrants.lang._runtime_typing.types import (
@@ -99,22 +98,7 @@ _ARG_EMPTY = inspect.Parameter.empty
 _arch_cuda = _qd_core.Arch.cuda
 _is_cpython = sys.implementation.name == "cpython"
 
-# PERF: Frozen-dataclass dispatch caching.
-#
-# When a frozen dataclass (e.g. Genesis's StructConstraintState with ~43 fields) is passed to a kernel, the per-launch
-# field iteration in `_recursive_set_args` is expensive: it loops over all fields, filters by
-# `used_py_dataclass_parameters`, calls `getattr` + `_unwrap` for each, and makes two recursive calls per field.
-# On the old `@qd.data_oriented` + `qd.template()` path this cost was zero (template args skip the launch loop).
-#
-# Two caches eliminate this overhead:
-#
-# 1. **Field plan cache** (module-level): for a given (struct class, used_parameters set, basename) triple, pre-compute
-#    which fields are active and their (name, full_name, type) tuples. Reduces the 43-iteration filter loop to ~10-15
-#    direct entries.
-#
-# 2. **Unwrapped-value cache** (external, keyed by instance identity): for a frozen dataclass, field values never change,
-#    so cache each field's unwrapped (post-`_unwrap()`) value, eliminating `getattr` + `_unwrap()` per launch.
-#    Keyed by `id(annotated_type)` so one instance reused under several ancestor annotations keeps a per-view entry.
+# Cache the used member paths per specialization so launches do not scan unused dataclass fields.
 
 _frozen_dc_plans: dict[
     tuple[int, DataclassSchema, ArgumentPath], tuple[set[ArgumentPath], tuple[tuple[str, ArgumentPath, Any], ...]]
@@ -591,22 +575,19 @@ class FuncBase:
             needed_arg_fields = needed_arg_type.fields
             expected_type = needed_arg_type.dataclass_type
             assert provided_arg_type is expected_type
+            if cached_check_dataclass_members_are_fields(v, needed_arg_type):
+                return 0, True
+
             idx = 0
             is_launch_ctx_cacheable = True
-            # PERF: Cache active field paths and unwrapped values to avoid scanning unused fields on each launch.
+            # PERF: Visit only the cached active field paths on each launch.
             plan = _get_frozen_dc_plan(
                 used_py_dataclass_parameters, needed_arg_type, py_dataclass_basename, needed_arg_fields
             )
-            unwrapped = _get_frozen_dc_unwrapped(v, needed_arg_type, needed_arg_fields)
             for field_name, field_full_name, field_type in plan:
-                field_value = unwrapped[field_name]
-                if isinstance(field_value, ReferenceType):
-                    field_value = field_value()
-                    if field_value is None:
-                        field_value = getattr(v, field_name)
-                        if _tensor_wrapper._any_tensor_constructed and type(field_value) in _TENSOR_WRAPPER_TYPES:
-                            field_value = field_value._unwrap()
-                        unwrapped[field_name] = ref(field_value)
+                field_value = getattr(v, field_name)
+                if _tensor_wrapper._any_tensor_constructed and type(field_value) in _TENSOR_WRAPPER_TYPES:
+                    field_value = field_value._impl
                 num_args_, is_member_cacheable = FuncBase._recursive_set_args(
                     used_py_dataclass_parameters,
                     field_full_name,

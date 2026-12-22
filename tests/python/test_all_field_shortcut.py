@@ -1,7 +1,7 @@
 """Tests for the all-Field kernel launch shortcut.
 
-Verifies that the external all-Field cache (which lets kernel.py skip `_recursive_set_args` entirely for
-all-Field frozen dataclass structs) does not cause incorrect behavior in edge cases:
+Verifies that the external all-Field cache (which lets argument processing skip the members of all-Field frozen
+dataclasses) does not cause incorrect behavior in edge cases:
 
 - Struct mixing Field tensors with scalar (float/int) fields
 - Struct mixing Field tensors with Ndarray tensors
