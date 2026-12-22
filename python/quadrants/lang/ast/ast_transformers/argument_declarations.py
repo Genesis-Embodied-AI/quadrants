@@ -39,7 +39,7 @@ from quadrants.lang._runtime_typing.types import (
     DataclassSchema,
     DeferredMemberError,
     DeferredMemberType,
-    is_constant_member_type,
+    is_scalar_constant_member_type,
     is_runtime_dataclass_schema,
 )
 from quadrants.lang.ast.ast_transformer_utils import (
@@ -182,7 +182,7 @@ def decl_dataclass_args(
         if isinstance(field.type, DeferredMemberType):
             # Attach the member path to the deferred error; raise only if compilation accesses this member.
             value = field.type.bind(format_argument_path(argument_path))
-        elif is_constant_member_type(field.type):
+        elif is_scalar_constant_member_type(field.type):
             # Keep the Python value so qd.static(config.field) can evaluate it at compile time.
             value = child
         elif is_runtime_dataclass_schema(field.type):

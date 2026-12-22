@@ -52,7 +52,7 @@ from quadrants.lang._runtime_typing.types import (
     DeferredMemberType,
     FinalValueMemorySpecializationSignatureCache,
     RuntimeDataclassMemorySpecializationSignature,
-    is_constant_member_type,
+    is_scalar_constant_member_type,
 )
 from quadrants.lang.any_array import AnyArray
 from quadrants.lang.exception import QuadrantsRuntimeTypeError
@@ -312,7 +312,7 @@ def _build_arg_mem_spec_sig(
                 continue
 
             field_value = getattr(arg, field.name)
-            if is_constant_member_type(field.type):
+            if is_scalar_constant_member_type(field.type):
                 member_mem_spec_sigs.append(
                     cached_get_constant_value_mem_spec_sig(field_value, final_value_mem_spec_sig_by_value_id)
                 )

@@ -22,7 +22,7 @@ from .._quadrants_callable import BoundQuadrantsCallable, QuadrantsCallable
 from .._runtime_typing.types import (
     DataclassSchema,
     DeferredMemberType,
-    is_constant_member_type,
+    is_scalar_constant_member_type,
 )
 from ..field import ScalarField
 from ..kernel_arguments import ArgMetadata
@@ -242,7 +242,7 @@ def build_dataclass_disk_spec_sig(
             if _is_path_used(pruning_paths, _create_child_path(parent_path, field.name)):
                 return _FAIL_FASTCACHE
             continue
-        if is_constant_member_type(field.type):
+        if is_scalar_constant_member_type(field.type):
             # Include constants even if pruning omits them: they can select static branches.
             try:
                 constant_disk_spec_sig = get_constant_value_spec_sig(child_value, spec_sig_target=SpecSigTarget.DISK)

@@ -19,8 +19,11 @@ from quadrants.lang.matrix import MatrixType
 from quadrants.types import ndarray_type, primitive_types
 
 
-def is_constant_member_type(member_type: Any) -> bool:
-    """Recognize supported scalar types whose dataclass values are compiled constants."""
+def is_scalar_constant_member_type(member_type: Any) -> bool:
+    """Recognize scalar dataclass members whose values are embedded in compiled code.
+
+    Field objects may also be bound at compile time, but use a separate binding path and are not scalar constants.
+    """
     return (
         member_type is Final
         or id(member_type) in primitive_types.type_ids

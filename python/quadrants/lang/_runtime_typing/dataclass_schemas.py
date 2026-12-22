@@ -33,7 +33,7 @@ from quadrants.lang._runtime_typing.types import (
     DeferredMemberType,
     FinalValueMemorySpecializationSignatureCache,
     InferredMemberType,
-    is_constant_member_type,
+    is_scalar_constant_member_type,
     is_frozen_dataclass,
     is_runtime_dataclass_schema,
 )
@@ -197,7 +197,7 @@ def _infer_dataclass_runtime_member_types(
                 ancestor_ids,
                 final_value_mem_spec_sig_by_value_id,
             )
-            if is_constant_member_type(member_type):
+            if is_scalar_constant_member_type(member_type):
                 try:
                     cached_get_constant_value_mem_spec_sig(member, final_value_mem_spec_sig_by_value_id)
                 except TypeError as error:
