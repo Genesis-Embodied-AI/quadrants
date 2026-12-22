@@ -474,7 +474,7 @@ def test_dataclass_launch_values_do_not_add_instance_attributes(storage: str) ->
     original_attributes = vars(state).copy() if storage == "dict" else None
     for _ in range(2):
         values = _get_frozen_dc_unwrapped(state, schema, schema.fields)
-        assert values["array"] is array
+        assert (values["array"] if storage == "slots" else values["array"]()) is array
         assert values["count"] == 3
     if original_attributes is not None:
         assert vars(state) == original_attributes
@@ -504,7 +504,7 @@ def test_dataclass_launch_value_cache_does_not_retain_parent_through_member() ->
     member.parent = state
     schema = cached_infer_dataclass_schema(state, "state")
     values = _get_frozen_dc_unwrapped(state, schema, schema.fields)
-    assert values["member"] is member
+    assert values["member"]() is member
     state_ref = weakref.ref(state)
     member_ref = weakref.ref(member)
     del state, member

@@ -18,7 +18,6 @@ from typing import (
     Any,
     Callable,
     DefaultDict,
-    Iterator,
     Mapping,
     Type,
     cast,
@@ -159,46 +158,7 @@ def _get_frozen_dc_plan(
     return plan
 
 
-class _DataclassMemberValues(Mapping[str, Any]):
-    """Resolve cached weak references only when a launch reads the corresponding member."""
-
-    __slots__ = ("_instance", "_values")
-
-    def __init__(self, instance: Any, values: dict[str, Any]) -> None:
-        self._instance = ref(instance)
-        # Built-in scalars cannot refer back to the parent. Other values must not keep it alive through a back-reference.
-        self._values = {
-            name: value if type(value) in (type(None), bool, int, float, str, bytes) else ref(value)
-            for name, value in values.items()
-        }
-
-    def __getitem__(self, name: str) -> Any:
-        value = self._values[name]
-        if not isinstance(value, ReferenceType):
-            return value
-
-        resolved = value()
-        if resolved is not None:
-            return resolved
-
-        instance = self._instance()
-        if instance is None:
-            raise KeyError(name)
-
-        resolved = getattr(instance, name)
-        if _tensor_wrapper._any_tensor_constructed and type(resolved) in _TENSOR_WRAPPER_TYPES:
-            resolved = resolved._unwrap()
-        self._values[name] = ref(resolved)
-        return resolved
-
-    def __iter__(self) -> Iterator[str]:
-        return iter(self._values)
-
-    def __len__(self) -> int:
-        return len(self._values)
-
-
-_member_values_by_dataclass_instance: WeakIdentityCache[dict[int, tuple[DataclassSchema, _DataclassMemberValues]]] = (
+_member_values_by_dataclass_instance: WeakIdentityCache[dict[int, tuple[DataclassSchema, dict[str, Any]]]] = (
     WeakIdentityCache()
 )
 _all_fields_by_dataclass_instance: WeakIdentityCache[dict[int, tuple[DataclassSchema, bool]]] = WeakIdentityCache()
@@ -224,12 +184,11 @@ def _compute_frozen_dc_unwrapped(v: Any, fields_dict: Mapping[str, DataclassMemb
 
 def _get_frozen_dc_unwrapped(
     v: Any, struct_cls: DataclassSchema, fields_dict: Mapping[str, DataclassMember]
-) -> Mapping[str, Any]:
-    """Return frozen dataclass member values, unwrapping qd.Tensor values to their arrays or fields.
+) -> dict[str, Any]:
+    """Return cached scalars and weak references to unwrapped dataclass member values.
 
-    Cache by instance and schema identity. Retain only built-in scalar values strongly; resolve weak references to
-    other values only when the returned mapping is indexed. Instances or members without weak-reference support use
-    uncached reads.
+    Cache by instance and schema identity. The launch loop resolves references only for the members it uses.
+    Instances or members without weak-reference support return uncached values directly.
     """
     global _dataclass_launch_values_reset_hook_registered
     if not _dataclass_launch_values_reset_hook_registered:
@@ -256,7 +215,10 @@ def _get_frozen_dc_unwrapped(
 
     all_fields[id(struct_cls)] = (struct_cls, all(isinstance(value, _Field) for value in values.values()))
     try:
-        cached_values = _DataclassMemberValues(v, values)
+        cached_values = {
+            name: value if type(value) in (type(None), bool, int, float, str, bytes) else ref(value)
+            for name, value in values.items()
+        }
     except TypeError:
         # Do not retain an unsupported member strongly: it could refer back to the dataclass instance.
         return values
@@ -708,6 +670,13 @@ class FuncBase:
             unwrapped = _get_frozen_dc_unwrapped(v, needed_arg_type, needed_arg_fields)
             for field_name, field_full_name, field_type in plan:
                 field_value = unwrapped[field_name]
+                if isinstance(field_value, ReferenceType):
+                    field_value = field_value()
+                    if field_value is None:
+                        field_value = getattr(v, field_name)
+                        if _tensor_wrapper._any_tensor_constructed and type(field_value) in _TENSOR_WRAPPER_TYPES:
+                            field_value = field_value._unwrap()
+                        unwrapped[field_name] = ref(field_value)
                 num_args_, is_member_cacheable = FuncBase._recursive_set_args(
                     used_py_dataclass_parameters,
                     field_full_name,
