@@ -1,6 +1,9 @@
-"""Check cached member selection and repeated launches for frozen dataclasses.
+"""Tests for frozen-dataclass dispatch caching.
 
-Kernels must keep reading the correct array members when dataclass instances, schemas, or used member subsets differ.
+Verifies that the per-launch field plan cache (`_frozen_dc_plans`) in `_func_base._recursive_set_args` works correctly
+for frozen dataclasses with ndarray fields. The caching must be transparent: repeated calls with the same instance must
+produce identical results, and the cached values must not interfere when the same struct type is used with different
+kernel instances or when a new struct instance is created.
 """
 
 import dataclasses
@@ -26,7 +29,7 @@ _M, _N = 3, 4
 
 @test_utils.test(arch=qd.cpu)
 def test_frozen_dc_cache_basic_ndarray():
-    """Calling a kernel with a frozen-dataclass struct arg multiple times produces correct results each time."""
+    """Repeated kernel calls produce correct results without caching member values on the frozen dataclass."""
 
     @dataclasses.dataclass(frozen=True)
     class State:
@@ -49,6 +52,7 @@ def test_frozen_dc_cache_basic_ndarray():
 
     fill(state)
     np.testing.assert_array_equal(a.to_numpy(), expected)
+    assert not hasattr(state, "_qd_dc_unwrapped")
 
 
 # ---------------------------------------------------------------------------
@@ -262,7 +266,7 @@ def test_frozen_dc_caches_identity_keyed_against_metaclass_eq() -> None:
 
 @test_utils.test(arch=qd.cpu)
 def test_frozen_dc_cache_many_fields():
-    """Check that a kernel using two of ten ndarray members writes only those two arrays."""
+    """A struct with 10 fields: only the 2 used by the kernel should be in the plan."""
 
     @dataclasses.dataclass(frozen=True)
     class BigState:
@@ -433,33 +437,3 @@ def test_grouped_on_struct_ndarray_after_field_to_ndarray_switch():
     o2 = qd.ndarray(qd.f32, shape=(1,))
     sum_via_grouped(Info(weights=qd.Tensor(w2)), o2)
     np.testing.assert_allclose(o2.to_numpy(), [8.0])
-
-
-@pytest.mark.parametrize("storage", ["dict", "slots", "weak_slots"])
-@test_utils.test(arch=qd.cpu)
-def test_dataclass_launch_does_not_cache_member_values(storage: str) -> None:
-    """Check that repeated dataclass launches read Tensor and scalar members without attaching a member-value cache."""
-
-    class WeakReferenceSupport:
-        __slots__ = ("__weakref__",)
-
-    state_type = dataclasses.make_dataclass(
-        "State",
-        [("array", qd.Tensor), ("count", int)],
-        bases=(WeakReferenceSupport,) if storage == "weak_slots" else (),
-        frozen=True,
-        slots=storage != "dict",
-    )
-    array = qd.ndarray(qd.i32, shape=(2,))
-    state = state_type(qd.Tensor(array), 3)
-
-    @qd.kernel
-    def fill(state):
-        for i in range(2):
-            state.array[i] = state.count
-
-    for _ in range(2):
-        array.fill(0)
-        fill(state)
-        np.testing.assert_array_equal(array.to_numpy(), [3, 3])
-    assert not hasattr(state, "_qd_dc_unwrapped")

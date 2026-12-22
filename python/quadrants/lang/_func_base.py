@@ -87,7 +87,19 @@ _ARG_EMPTY = inspect.Parameter.empty
 _arch_cuda = _qd_core.Arch.cuda
 _is_cpython = sys.implementation.name == "cpython"
 
-# Cache the used member paths per specialization so launches do not scan unused dataclass fields.
+# PERF: Frozen-dataclass dispatch caching.
+#
+# When a frozen dataclass (e.g. Genesis's StructConstraintState with ~43 fields) is passed to a kernel, the per-launch
+# field iteration in `_recursive_set_args` is expensive: it loops over all fields, filters by
+# `used_py_dataclass_parameters`, calls `getattr` + `_impl` for each, and makes two recursive calls per field.
+# On the old `@qd.data_oriented` + `qd.template()` path this cost was zero (template args skip the launch loop).
+#
+# The field plan cache reduces this overhead:
+#
+# **Field plan cache** (module-level): for a given (struct class, used_parameters set, basename) triple, pre-compute
+#    which fields are active and their (name, full_name, type) tuples. Reduces the 43-iteration filter loop to ~10-15
+#    direct entries.
+
 
 _frozen_dc_plans: dict[
     tuple[int, DataclassSchema, ArgumentPath], tuple[set[ArgumentPath], tuple[tuple[str, ArgumentPath, Any], ...]]
@@ -594,13 +606,13 @@ class FuncBase:
             needed_arg_fields = needed_arg_type.fields
             expected_type = needed_arg_type.dataclass_type
             assert provided_arg_type is expected_type
-            _cache_frozen_dc_all_field(v, needed_arg_type, needed_arg_fields)
             idx = 0
             is_launch_ctx_cacheable = True
-            # PERF: Visit only the cached active field paths on each launch.
+            # PERF: Cache active field paths to avoid scanning unused fields on each launch.
             plan = _get_frozen_dc_plan(
                 used_py_dataclass_parameters, needed_arg_type, py_dataclass_basename, needed_arg_fields
             )
+            _cache_frozen_dc_all_field(v, needed_arg_type, needed_arg_fields)
             for field_name, field_full_name, field_type in plan:
                 field_value = getattr(v, field_name)
                 if _tensor_wrapper._any_tensor_constructed and type(field_value) in _TENSOR_WRAPPER_TYPES:
