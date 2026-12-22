@@ -147,6 +147,7 @@ def infer_member_type(
     if torch is not None and isinstance(py_obj, torch.Tensor):
         return _array_annotation
 
+    # Check enums before integers because IntEnum inherits from int and must retain its enum type.
     if type(py_obj) is str or isinstance(py_obj, enum.Enum):
         return type(py_obj)
 
