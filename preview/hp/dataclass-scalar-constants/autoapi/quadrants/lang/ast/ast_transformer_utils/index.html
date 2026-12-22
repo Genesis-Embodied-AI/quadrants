@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>quadrants.lang.ast.ast_transformer_utils &#8212; Quadrants 1.5.1 documentation</title>
+    <title>quadrants.lang.ast.ast_transformer_utils &#8212; Quadrants 1.6.1 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../../../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../../../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../../../../_static/documentation_options.js?v=44dfd65d"></script>
+    <script src="../../../../../_static/documentation_options.js?v=d6a008b6"></script>
     <script src="../../../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -62,7 +62,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.5.1" />
+  <meta name="docsearch:version" content="1.6.1" />
   
     
     <script src="../../../../../_static/searchtools.js"></script>
@@ -130,7 +130,7 @@
   
   
   
-    <p class="title logo__title">Quadrants 1.5.1 documentation</p>
+    <p class="title logo__title">Quadrants 1.6.1 documentation</p>
   
 </a></div>
     
@@ -420,7 +420,7 @@
 <td><p>State shared by all passes of one kernel compilation.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#quadrants.lang.ast.ast_transformer_utils.MemberBinding" title="quadrants.lang.ast.ast_transformer_utils.MemberBinding"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MemberBinding</span></code></a></p></td>
-<td><p>A member's pruning name, declared type, and result of compiling an access.</p></td>
+<td><p>A member's pruning path, runtime annotation from its inferred schema, and result of compiling an access.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#quadrants.lang.ast.ast_transformer_utils.KernelCompilePassContext" title="quadrants.lang.ast.ast_transformer_utils.KernelCompilePassContext"><code class="xref py py-obj docutils literal notranslate"><span class="pre">KernelCompilePassContext</span></code></a></p></td>
 <td><p>State shared by the kernel and its function calls during one compilation pass.</p></td>
@@ -725,15 +725,15 @@ attributes – see the documentation for details.</p>
 <dt class="sig sig-object py" id="quadrants.lang.ast.ast_transformer_utils.MemberBinding">
 <span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">quadrants.lang.ast.ast_transformer_utils.</span></span><span class="sig-name descname"><span class="pre">MemberBinding</span></span><a class="reference internal" href="../../../../../_modules/quadrants/lang/ast/ast_transformer_utils.html#MemberBinding"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.ast.ast_transformer_utils.MemberBinding" title="Link to this definition">#</a></dt>
 <dd><p>Bases: <code class="xref py py-obj docutils literal notranslate"><span class="pre">NamedTuple</span></code></p>
-<p>A member’s pruning name, declared type, and result of compiling an access.</p>
+<p>A member’s pruning path, runtime annotation from its inferred schema, and result of compiling an access.</p>
 <dl class="py attribute">
-<dt class="sig sig-object py" id="quadrants.lang.ast.ast_transformer_utils.MemberBinding.name">
-<span class="sig-name descname"><span class="pre">name</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">str</span></span><a class="reference internal" href="../../../../../_modules/quadrants/lang/ast/ast_transformer_utils.html#MemberBinding.name"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.ast.ast_transformer_utils.MemberBinding.name" title="Link to this definition">#</a></dt>
+<dt class="sig sig-object py" id="quadrants.lang.ast.ast_transformer_utils.MemberBinding.argument_path">
+<span class="sig-name descname"><span class="pre">argument_path</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">quadrants.lang._name_utils.ArgumentPath</span></span><a class="reference internal" href="../../../../../_modules/quadrants/lang/ast/ast_transformer_utils.html#MemberBinding.argument_path"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.ast.ast_transformer_utils.MemberBinding.argument_path" title="Link to this definition">#</a></dt>
 <dd></dd></dl>
 
 <dl class="py attribute">
-<dt class="sig sig-object py" id="quadrants.lang.ast.ast_transformer_utils.MemberBinding.annotation">
-<span class="sig-name descname"><span class="pre">annotation</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">Any</span></span><a class="reference internal" href="../../../../../_modules/quadrants/lang/ast/ast_transformer_utils.html#MemberBinding.annotation"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.ast.ast_transformer_utils.MemberBinding.annotation" title="Link to this definition">#</a></dt>
+<dt class="sig sig-object py" id="quadrants.lang.ast.ast_transformer_utils.MemberBinding.runtime_annotation">
+<span class="sig-name descname"><span class="pre">runtime_annotation</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">Any</span></span><a class="reference internal" href="../../../../../_modules/quadrants/lang/ast/ast_transformer_utils.html#MemberBinding.runtime_annotation"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.ast.ast_transformer_utils.MemberBinding.runtime_annotation" title="Link to this definition">#</a></dt>
 <dd></dd></dl>
 
 <dl class="py attribute">
@@ -758,8 +758,13 @@ attributes – see the documentation for details.</p>
 <dd></dd></dl>
 
 <dl class="py attribute">
-<dt class="sig sig-object py" id="quadrants.lang.ast.ast_transformer_utils.KernelCompilePassContext.struct_ndarray_launch_info">
-<span class="sig-name descname"><span class="pre">struct_ndarray_launch_info</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">list</span><span class="p"><span class="pre">[</span></span><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">int</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">int</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">[]</span></span><a class="reference internal" href="../../../../../_modules/quadrants/lang/ast/ast_transformer_utils.html#KernelCompilePassContext.struct_ndarray_launch_info"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.ast.ast_transformer_utils.KernelCompilePassContext.struct_ndarray_launch_info" title="Link to this definition">#</a></dt>
+<dt class="sig sig-object py" id="quadrants.lang.ast.ast_transformer_utils.KernelCompilePassContext.ndarray_argument_paths">
+<span class="sig-name descname"><span class="pre">ndarray_argument_paths</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">set</span><span class="p"><span class="pre">[</span></span><span class="pre">quadrants.lang._name_utils.ArgumentPath</span><span class="p"><span class="pre">]</span></span></span><a class="reference internal" href="../../../../../_modules/quadrants/lang/ast/ast_transformer_utils.html#KernelCompilePassContext.ndarray_argument_paths"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.ast.ast_transformer_utils.KernelCompilePassContext.ndarray_argument_paths" title="Link to this definition">#</a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="quadrants.lang.ast.ast_transformer_utils.KernelCompilePassContext.argument_launch_plans">
+<span class="sig-name descname"><span class="pre">argument_launch_plans</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">list</span><span class="p"><span class="pre">[</span></span><span class="pre">quadrants.lang._kernel_launch_plan.ArgumentLaunchPlan</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">[]</span></span><a class="reference internal" href="../../../../../_modules/quadrants/lang/ast/ast_transformer_utils.html#KernelCompilePassContext.argument_launch_plans"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.ast.ast_transformer_utils.KernelCompilePassContext.argument_launch_plans" title="Link to this definition">#</a></dt>
 <dd></dd></dl>
 
 <dl class="py attribute">
@@ -769,7 +774,7 @@ attributes – see the documentation for details.</p>
 
 <dl class="py attribute">
 <dt class="sig sig-object py" id="quadrants.lang.ast.ast_transformer_utils.KernelCompilePassContext.runtime_schema_by_id">
-<span class="sig-name descname"><span class="pre">runtime_schema_by_id</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">dict</span><span class="p"><span class="pre">[</span></span><span class="pre">int</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">type</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">str</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span></span><a class="reference internal" href="../../../../../_modules/quadrants/lang/ast/ast_transformer_utils.html#KernelCompilePassContext.runtime_schema_by_id"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.ast.ast_transformer_utils.KernelCompilePassContext.runtime_schema_by_id" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="pre">runtime_schema_by_id</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">dict</span><span class="p"><span class="pre">[</span></span><span class="pre">int</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">quadrants.lang._runtime_typing.types.DataclassSchema</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">str</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span></span><a class="reference internal" href="../../../../../_modules/quadrants/lang/ast/ast_transformer_utils.html#KernelCompilePassContext.runtime_schema_by_id"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.ast.ast_transformer_utils.KernelCompilePassContext.runtime_schema_by_id" title="Link to this definition">#</a></dt>
 <dd></dd></dl>
 
 <dl class="py attribute">
@@ -780,11 +785,6 @@ attributes – see the documentation for details.</p>
 <dl class="py attribute">
 <dt class="sig sig-object py" id="quadrants.lang.ast.ast_transformer_utils.KernelCompilePassContext.bound_dataclass_ids">
 <span class="sig-name descname"><span class="pre">bound_dataclass_ids</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">set</span><span class="p"><span class="pre">[</span></span><span class="pre">int</span><span class="p"><span class="pre">]</span></span></span><a class="reference internal" href="../../../../../_modules/quadrants/lang/ast/ast_transformer_utils.html#KernelCompilePassContext.bound_dataclass_ids"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.ast.ast_transformer_utils.KernelCompilePassContext.bound_dataclass_ids" title="Link to this definition">#</a></dt>
-<dd></dd></dl>
-
-<dl class="py attribute">
-<dt class="sig sig-object py" id="quadrants.lang.ast.ast_transformer_utils.KernelCompilePassContext.launch_infos_for_root_dataclasses_in_data_oriented">
-<span class="sig-name descname"><span class="pre">launch_infos_for_root_dataclasses_in_data_oriented</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">list</span><span class="p"><span class="pre">[</span></span><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">int</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">type</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">[]</span></span><a class="reference internal" href="../../../../../_modules/quadrants/lang/ast/ast_transformer_utils.html#KernelCompilePassContext.launch_infos_for_root_dataclasses_in_data_oriented"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.ast.ast_transformer_utils.KernelCompilePassContext.launch_infos_for_root_dataclasses_in_data_oriented" title="Link to this definition">#</a></dt>
 <dd></dd></dl>
 
 <dl class="py attribute">
@@ -804,7 +804,7 @@ attributes – see the documentation for details.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="quadrants.lang.ast.ast_transformer_utils.KernelCompilePassContext.register_runtime_dataclass_schema_tree">
-<span class="sig-name descname"><span class="pre">register_runtime_dataclass_schema_tree</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">dataclass_instance</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">quadrants.lang._runtime_typing.types.DataclassInstance</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">schema</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">type</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">name</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="reference internal" href="../../../../../_modules/quadrants/lang/ast/ast_transformer_utils.html#KernelCompilePassContext.register_runtime_dataclass_schema_tree"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.ast.ast_transformer_utils.KernelCompilePassContext.register_runtime_dataclass_schema_tree" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="pre">register_runtime_dataclass_schema_tree</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">dataclass_instance</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">quadrants.lang._runtime_typing.types.DataclassInstance</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">schema</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">quadrants.lang._runtime_typing.types.DataclassSchema</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">name</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="reference internal" href="../../../../../_modules/quadrants/lang/ast/ast_transformer_utils.html#KernelCompilePassContext.register_runtime_dataclass_schema_tree"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.ast.ast_transformer_utils.KernelCompilePassContext.register_runtime_dataclass_schema_tree" title="Link to this definition">#</a></dt>
 <dd><p>Register this dataclass’s schema and all nested dataclass schemas for this pass.</p>
 </dd></dl>
 
@@ -967,7 +967,7 @@ attributes – see the documentation for details.</p>
 
 <dl class="py attribute">
 <dt class="sig sig-object py" id="quadrants.lang.ast.ast_transformer_utils.FuncCompilePassContext.data_oriented_arg_path_by_id">
-<span class="sig-name descname"><span class="pre">data_oriented_arg_path_by_id</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">dict</span><span class="p"><span class="pre">[</span></span><span class="pre">int</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">Any</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">str</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><a class="reference internal" href="../../../../../_modules/quadrants/lang/ast/ast_transformer_utils.html#FuncCompilePassContext.data_oriented_arg_path_by_id"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.ast.ast_transformer_utils.FuncCompilePassContext.data_oriented_arg_path_by_id" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="pre">data_oriented_arg_path_by_id</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">dict</span><span class="p"><span class="pre">[</span></span><span class="pre">int</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">Any</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">quadrants.lang._name_utils.ArgumentPath</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><a class="reference internal" href="../../../../../_modules/quadrants/lang/ast/ast_transformer_utils.html#FuncCompilePassContext.data_oriented_arg_path_by_id"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.ast.ast_transformer_utils.FuncCompilePassContext.data_oriented_arg_path_by_id" title="Link to this definition">#</a></dt>
 <dd></dd></dl>
 
 <dl class="py attribute">
@@ -1221,20 +1221,20 @@ attributes – see the documentation for details.</p>
 </ul>
 </li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#quadrants.lang.ast.ast_transformer_utils.MemberBinding"><code class="docutils literal notranslate"><span class="pre">MemberBinding</span></code></a><ul class="nav section-nav flex-column">
-<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#quadrants.lang.ast.ast_transformer_utils.MemberBinding.name"><code class="docutils literal notranslate"><span class="pre">MemberBinding.name</span></code></a></li>
-<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#quadrants.lang.ast.ast_transformer_utils.MemberBinding.annotation"><code class="docutils literal notranslate"><span class="pre">MemberBinding.annotation</span></code></a></li>
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#quadrants.lang.ast.ast_transformer_utils.MemberBinding.argument_path"><code class="docutils literal notranslate"><span class="pre">MemberBinding.argument_path</span></code></a></li>
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#quadrants.lang.ast.ast_transformer_utils.MemberBinding.runtime_annotation"><code class="docutils literal notranslate"><span class="pre">MemberBinding.runtime_annotation</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#quadrants.lang.ast.ast_transformer_utils.MemberBinding.member_access_result"><code class="docutils literal notranslate"><span class="pre">MemberBinding.member_access_result</span></code></a></li>
 </ul>
 </li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#quadrants.lang.ast.ast_transformer_utils.KernelCompilePassContext"><code class="docutils literal notranslate"><span class="pre">KernelCompilePassContext</span></code></a><ul class="nav section-nav flex-column">
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#quadrants.lang.ast.ast_transformer_utils.KernelCompilePassContext.pass_idx"><code class="docutils literal notranslate"><span class="pre">KernelCompilePassContext.pass_idx</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#quadrants.lang.ast.ast_transformer_utils.KernelCompilePassContext.ndarray_to_any_array"><code class="docutils literal notranslate"><span class="pre">KernelCompilePassContext.ndarray_to_any_array</span></code></a></li>
-<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#quadrants.lang.ast.ast_transformer_utils.KernelCompilePassContext.struct_ndarray_launch_info"><code class="docutils literal notranslate"><span class="pre">KernelCompilePassContext.struct_ndarray_launch_info</span></code></a></li>
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#quadrants.lang.ast.ast_transformer_utils.KernelCompilePassContext.ndarray_argument_paths"><code class="docutils literal notranslate"><span class="pre">KernelCompilePassContext.ndarray_argument_paths</span></code></a></li>
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#quadrants.lang.ast.ast_transformer_utils.KernelCompilePassContext.argument_launch_plans"><code class="docutils literal notranslate"><span class="pre">KernelCompilePassContext.argument_launch_plans</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#quadrants.lang.ast.ast_transformer_utils.KernelCompilePassContext.discovered_outer_dataclass_parent_id_attribute_name_pair_set"><code class="docutils literal notranslate"><span class="pre">KernelCompilePassContext.discovered_outer_dataclass_parent_id_attribute_name_pair_set</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#quadrants.lang.ast.ast_transformer_utils.KernelCompilePassContext.runtime_schema_by_id"><code class="docutils literal notranslate"><span class="pre">KernelCompilePassContext.runtime_schema_by_id</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#quadrants.lang.ast.ast_transformer_utils.KernelCompilePassContext.binding_by_member"><code class="docutils literal notranslate"><span class="pre">KernelCompilePassContext.binding_by_member</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#quadrants.lang.ast.ast_transformer_utils.KernelCompilePassContext.bound_dataclass_ids"><code class="docutils literal notranslate"><span class="pre">KernelCompilePassContext.bound_dataclass_ids</span></code></a></li>
-<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#quadrants.lang.ast.ast_transformer_utils.KernelCompilePassContext.launch_infos_for_root_dataclasses_in_data_oriented"><code class="docutils literal notranslate"><span class="pre">KernelCompilePassContext.launch_infos_for_root_dataclasses_in_data_oriented</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#quadrants.lang.ast.ast_transformer_utils.KernelCompilePassContext.caller_loop_depth"><code class="docutils literal notranslate"><span class="pre">KernelCompilePassContext.caller_loop_depth</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#quadrants.lang.ast.ast_transformer_utils.KernelCompilePassContext.caller_in_non_static_control_flow"><code class="docutils literal notranslate"><span class="pre">KernelCompilePassContext.caller_in_non_static_control_flow</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#quadrants.lang.ast.ast_transformer_utils.KernelCompilePassContext.register_outer_dataclass_schemas_in_data_oriented_args"><code class="docutils literal notranslate"><span class="pre">KernelCompilePassContext.register_outer_dataclass_schemas_in_data_oriented_args()</span></code></a></li>

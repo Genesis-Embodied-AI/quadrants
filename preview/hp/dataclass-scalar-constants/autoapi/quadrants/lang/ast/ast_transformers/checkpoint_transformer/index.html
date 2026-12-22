@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>quadrants.lang.ast.ast_transformers.checkpoint_transformer &#8212; Quadrants 1.5.1 documentation</title>
+    <title>quadrants.lang.ast.ast_transformers.checkpoint_transformer &#8212; Quadrants 1.6.1 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../../../../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../../../../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../../../../../_static/documentation_options.js?v=44dfd65d"></script>
+    <script src="../../../../../../_static/documentation_options.js?v=d6a008b6"></script>
     <script src="../../../../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -62,7 +62,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.5.1" />
+  <meta name="docsearch:version" content="1.6.1" />
   
     
     <script src="../../../../../../_static/searchtools.js"></script>
@@ -130,7 +130,7 @@
   
   
   
-    <p class="title logo__title">Quadrants 1.5.1 documentation</p>
+    <p class="title logo__title">Quadrants 1.6.1 documentation</p>
   
 </a></div>
     
@@ -368,19 +368,19 @@
                   
   <section id="module-quadrants.lang.ast.ast_transformers.checkpoint_transformer">
 <span id="quadrants-lang-ast-ast-transformers-checkpoint-transformer"></span><h1>quadrants.lang.ast.ast_transformers.checkpoint_transformer<a class="headerlink" href="#module-quadrants.lang.ast.ast_transformers.checkpoint_transformer" title="Link to this heading">#</a></h1>
-<p>AST recognition, validation, and auto-wrap lowering for <code class="docutils literal notranslate"><span class="pre">qd.checkpoint(...)</span></code> <code class="docutils literal notranslate"><span class="pre">with</span></code> blocks.</p>
-<p>Lives alongside <code class="docutils literal notranslate"><span class="pre">call_transformer.py</span></code> / <code class="docutils literal notranslate"><span class="pre">function_def_transformer.py</span></code> so that <code class="docutils literal notranslate"><span class="pre">ast_transformer.py</span></code> doesn’t have to
-grow per-feature. <code class="docutils literal notranslate"><span class="pre">ASTTransformer.build_With</span></code> and <code class="docutils literal notranslate"><span class="pre">ASTTransformer._is_checkpoint_call</span></code> forward calls into the static
-methods here. <code class="docutils literal notranslate"><span class="pre">FunctionDefTransformer.build_FunctionDef</span></code> calls <code class="docutils literal notranslate"><span class="pre">auto_wrap_for_loops</span></code> on the kernel body when the
-kernel was decorated with <code class="docutils literal notranslate"><span class="pre">&#64;qd.kernel(graph=True,</span> <span class="pre">checkpoints=True)</span></code>, so that every top-level for-loop not already
-inside a <code class="docutils literal notranslate"><span class="pre">with</span> <span class="pre">qd.checkpoint(...)</span></code> becomes its own implicit no-yield checkpoint.</p>
-<p>See <code class="docutils literal notranslate"><span class="pre">docs/source/user_guide/graph.md</span></code> for the user-facing surface.</p>
+<p>AST recognition, validation, and auto-wrap lowering for <code class="code docutils literal notranslate"><span class="pre">qd.checkpoint(...)</span></code> <code class="code docutils literal notranslate"><span class="pre">with</span></code> blocks.</p>
+<p>Lives alongside <code class="code docutils literal notranslate"><span class="pre">call_transformer.py</span></code> / <code class="code docutils literal notranslate"><span class="pre">function_def_transformer.py</span></code> so that <code class="code docutils literal notranslate"><span class="pre">ast_transformer.py</span></code> doesn’t have to
+grow per-feature. <code class="code docutils literal notranslate"><span class="pre">ASTTransformer.build_With</span></code> and <code class="code docutils literal notranslate"><span class="pre">ASTTransformer._is_checkpoint_call</span></code> forward calls into the static
+methods here. <code class="code docutils literal notranslate"><span class="pre">FunctionDefTransformer.build_FunctionDef</span></code> calls <code class="code docutils literal notranslate"><span class="pre">auto_wrap_for_loops</span></code> on the kernel body when the
+kernel was decorated with <code class="code docutils literal notranslate"><span class="pre">&#64;qd.kernel(graph=True,</span> <span class="pre">checkpoints=True)</span></code>, so that every top-level for-loop not already
+inside a <code class="code docutils literal notranslate"><span class="pre">with</span> <span class="pre">qd.checkpoint(...)</span></code> becomes its own implicit no-yield checkpoint.</p>
+<p>See <code class="code docutils literal notranslate"><span class="pre">docs/source/user_guide/graph.md</span></code> for the user-facing surface.</p>
 <section id="classes">
 <h2>Classes<a class="headerlink" href="#classes" title="Link to this heading">#</a></h2>
 <div class="pst-scrollable-table-container"><table class="autosummary longtable table">
 <tbody>
 <tr class="row-odd"><td><p><a class="reference internal" href="#quadrants.lang.ast.ast_transformers.checkpoint_transformer.CheckpointCallInfo" title="quadrants.lang.ast.ast_transformers.checkpoint_transformer.CheckpointCallInfo"><code class="xref py py-obj docutils literal notranslate"><span class="pre">CheckpointCallInfo</span></code></a></p></td>
-<td><p>Resolved metadata for a <cite>qd.checkpoint(...)</cite> call recognised in the AST.</p></td>
+<td><p>Resolved metadata for a <code class="code docutils literal notranslate"><span class="pre">qd.checkpoint(...)</span></code> call recognised in the AST.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#quadrants.lang.ast.ast_transformers.checkpoint_transformer.CheckpointTransformer" title="quadrants.lang.ast.ast_transformers.checkpoint_transformer.CheckpointTransformer"><code class="xref py py-obj docutils literal notranslate"><span class="pre">CheckpointTransformer</span></code></a></p></td>
 <td><p></p></td>
@@ -394,17 +394,17 @@ inside a <code class="docutils literal notranslate"><span class="pre">with</span
 <dl class="py class">
 <dt class="sig sig-object py" id="quadrants.lang.ast.ast_transformers.checkpoint_transformer.CheckpointCallInfo">
 <span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">quadrants.lang.ast.ast_transformers.checkpoint_transformer.</span></span><span class="sig-name descname"><span class="pre">CheckpointCallInfo</span></span><a class="reference internal" href="../../../../../../_modules/quadrants/lang/ast/ast_transformers/checkpoint_transformer.html#CheckpointCallInfo"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.ast.ast_transformers.checkpoint_transformer.CheckpointCallInfo" title="Link to this definition">#</a></dt>
-<dd><p>Resolved metadata for a <cite>qd.checkpoint(…)</cite> call recognised in the AST.</p>
+<dd><p>Resolved metadata for a <code class="code docutils literal notranslate"><span class="pre">qd.checkpoint(...)</span></code> call recognised in the AST.</p>
 <ul class="simple">
-<li><p><code class="docutils literal notranslate"><span class="pre">cp_id</span></code>: the user-supplied label (an <code class="docutils literal notranslate"><span class="pre">int</span></code> or <code class="docutils literal notranslate"><span class="pre">IntEnum</span></code> value), or <code class="docutils literal notranslate"><span class="pre">None</span></code> for an auto-wrap implicit
+<li><p><code class="code docutils literal notranslate"><span class="pre">cp_id</span></code>: the user-supplied label (an <code class="code docutils literal notranslate"><span class="pre">int</span></code> or <code class="code docutils literal notranslate"><span class="pre">IntEnum</span></code> value), or <code class="code docutils literal notranslate"><span class="pre">None</span></code> for an auto-wrap implicit
 checkpoint.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">yield_on_node</span></code>: the <code class="docutils literal notranslate"><span class="pre">ast.expr</span></code> passed as <code class="docutils literal notranslate"><span class="pre">yield_on=</span></code> – either an <code class="docutils literal notranslate"><span class="pre">ast.Name</span></code> (bare kernel parameter, e.g.
-<code class="docutils literal notranslate"><span class="pre">flag</span></code>) or an <code class="docutils literal notranslate"><span class="pre">ast.Attribute</span></code> chain (e.g. <code class="docutils literal notranslate"><span class="pre">self.flag</span></code> for a <code class="docutils literal notranslate"><span class="pre">&#64;qd.data_oriented</span></code> owner, or <code class="docutils literal notranslate"><span class="pre">params.flag</span></code>
-where <code class="docutils literal notranslate"><span class="pre">params</span></code> is a <code class="docutils literal notranslate"><span class="pre">&#64;dataclasses.dataclass</span></code> kernel parameter). <code class="docutils literal notranslate"><span class="pre">None</span></code> for an implicit checkpoint.
-<code class="docutils literal notranslate"><span class="pre">build_checkpoint_with</span></code> resolves the node to a flat C++ arg-id via
-<code class="docutils literal notranslate"><span class="pre">ASTTransformer._resolve_ndarray_kernel_arg_id</span></code> so the runtime can forward it directly without per-launch name
+<li><p><code class="code docutils literal notranslate"><span class="pre">yield_on_node</span></code>: the <code class="code docutils literal notranslate"><span class="pre">ast.expr</span></code> passed as <code class="code docutils literal notranslate"><span class="pre">yield_on=</span></code> – either an <code class="code docutils literal notranslate"><span class="pre">ast.Name</span></code> (bare kernel parameter, e.g.
+<code class="code docutils literal notranslate"><span class="pre">flag</span></code>) or an <code class="code docutils literal notranslate"><span class="pre">ast.Attribute</span></code> chain (e.g. <code class="code docutils literal notranslate"><span class="pre">self.flag</span></code> for a <code class="code docutils literal notranslate"><span class="pre">&#64;qd.data_oriented</span></code> owner, or <code class="code docutils literal notranslate"><span class="pre">params.flag</span></code>
+where <code class="code docutils literal notranslate"><span class="pre">params</span></code> is a <code class="code docutils literal notranslate"><span class="pre">&#64;dataclasses.dataclass</span></code> kernel parameter). <code class="code docutils literal notranslate"><span class="pre">None</span></code> for an implicit checkpoint.
+<code class="code docutils literal notranslate"><span class="pre">build_checkpoint_with</span></code> resolves the node to a flat C++ arg-id via
+<code class="code docutils literal notranslate"><span class="pre">ASTTransformer._resolve_ndarray_kernel_arg_id</span></code> so the runtime can forward it directly without per-launch name
 matching.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">is_implicit</span></code>: <code class="docutils literal notranslate"><span class="pre">True</span></code> iff this Call was synthesised by <code class="docutils literal notranslate"><span class="pre">auto_wrap_for_loops</span></code>.</p></li>
+<li><p><code class="code docutils literal notranslate"><span class="pre">is_implicit</span></code>: <code class="code docutils literal notranslate"><span class="pre">True</span></code> iff this Call was synthesised by <code class="code docutils literal notranslate"><span class="pre">auto_wrap_for_loops</span></code>.</p></li>
 </ul>
 <dl class="py attribute">
 <dt class="sig sig-object py" id="quadrants.lang.ast.ast_transformers.checkpoint_transformer.CheckpointCallInfo.cp_id">
@@ -429,43 +429,43 @@ matching.</p></li>
 <dd><dl class="py method">
 <dt class="sig sig-object py" id="quadrants.lang.ast.ast_transformers.checkpoint_transformer.CheckpointTransformer.is_explicit_checkpoint_with">
 <span class="property"><span class="k"><span class="pre">static</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">is_explicit_checkpoint_with</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">stmt</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">ast.stmt</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">bool</span></span></span><a class="reference internal" href="../../../../../../_modules/quadrants/lang/ast/ast_transformers/checkpoint_transformer.html#CheckpointTransformer.is_explicit_checkpoint_with"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.ast.ast_transformers.checkpoint_transformer.CheckpointTransformer.is_explicit_checkpoint_with" title="Link to this definition">#</a></dt>
-<dd><p>Return True iff <em>stmt</em> is a single-item <cite>with qd.checkpoint(…):</cite> block (explicit or implicit). Used by
-<code class="docutils literal notranslate"><span class="pre">auto_wrap_for_loops</span></code> to leave already-wrapped for-loops alone.</p>
+<dd><p>Return True iff <em>stmt</em> is a single-item <code class="code docutils literal notranslate"><span class="pre">with</span> <span class="pre">qd.checkpoint(...):</span></code> block (explicit or implicit). Used by
+<code class="code docutils literal notranslate"><span class="pre">auto_wrap_for_loops</span></code> to leave already-wrapped for-loops alone.</p>
 </dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="quadrants.lang.ast.ast_transformers.checkpoint_transformer.CheckpointTransformer.is_checkpoint_call">
 <span class="property"><span class="k"><span class="pre">static</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">is_checkpoint_call</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">node</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">ast.expr</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">global_vars</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">dict</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference internal" href="#quadrants.lang.ast.ast_transformers.checkpoint_transformer.CheckpointCallInfo" title="quadrants.lang.ast.ast_transformers.checkpoint_transformer.CheckpointCallInfo"><span class="pre">CheckpointCallInfo</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span></span><a class="reference internal" href="../../../../../../_modules/quadrants/lang/ast/ast_transformers/checkpoint_transformer.html#CheckpointTransformer.is_checkpoint_call"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.ast.ast_transformers.checkpoint_transformer.CheckpointTransformer.is_checkpoint_call" title="Link to this definition">#</a></dt>
-<dd><p>If <em>node</em> is a <cite>qd.checkpoint(…)</cite> call return a <cite>CheckpointCallInfo</cite>; otherwise return <cite>None</cite>.</p>
-<p>Validates the call shape and raises <cite>QuadrantsSyntaxError</cite> for misuse so the user gets a clear message at the
-<cite>with</cite> site rather than a vague “not stream_parallel” error later. Implicit calls (the synthetic
-<cite>qd.checkpoint()</cite> no-arg calls produced by <cite>auto_wrap_for_loops</cite>) are recognised via the <cite>_qd_implicit</cite>
+<dd><p>If <em>node</em> is a <code class="code docutils literal notranslate"><span class="pre">qd.checkpoint(...)</span></code> call return a <code class="code docutils literal notranslate"><span class="pre">CheckpointCallInfo</span></code>; otherwise return <code class="code docutils literal notranslate"><span class="pre">None</span></code>.</p>
+<p>Validates the call shape and raises <code class="code docutils literal notranslate"><span class="pre">QuadrantsSyntaxError</span></code> for misuse so the user gets a clear message at the
+<code class="code docutils literal notranslate"><span class="pre">with</span></code> site rather than a vague “not stream_parallel” error later. Implicit calls (the synthetic
+<code class="code docutils literal notranslate"><span class="pre">qd.checkpoint()</span></code> no-arg calls produced by <code class="code docutils literal notranslate"><span class="pre">auto_wrap_for_loops</span></code>) are recognised via the <code class="code docutils literal notranslate"><span class="pre">_qd_implicit</span></code>
 attribute and bypass user-call argument validation entirely.</p>
 </dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="quadrants.lang.ast.ast_transformers.checkpoint_transformer.CheckpointTransformer.build_checkpoint_with">
 <span class="property"><span class="k"><span class="pre">static</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">build_checkpoint_with</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ctx</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="../../ast_transformer_utils/index.html#quadrants.lang.ast.ast_transformer_utils.FuncCompilePassContext" title="quadrants.lang.ast.ast_transformer_utils.FuncCompilePassContext"><span class="pre">quadrants.lang.ast.ast_transformer_utils.FuncCompilePassContext</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">node</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">ast.With</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">info</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#quadrants.lang.ast.ast_transformers.checkpoint_transformer.CheckpointCallInfo" title="quadrants.lang.ast.ast_transformers.checkpoint_transformer.CheckpointCallInfo"><span class="pre">CheckpointCallInfo</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">build_stmts</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="reference internal" href="../../../../../../_modules/quadrants/lang/ast/ast_transformers/checkpoint_transformer.html#CheckpointTransformer.build_checkpoint_with"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.ast.ast_transformers.checkpoint_transformer.CheckpointTransformer.build_checkpoint_with" title="Link to this definition">#</a></dt>
-<dd><p>Handles a <cite>with qd.checkpoint(…):</cite> block (explicit or auto-wrapped implicit).</p>
-<p>Validates the use-site (kernel must be <cite>graph=True, checkpoints=True</cite>, no nesting; for explicit calls, the
-<cite>yield_on</cite> arg must be a kernel parameter and the <cite>cp_id</cite> must be unique across the kernel) and appends an entry
-to <cite>kernel.checkpoint_yield_on_args</cite> + <cite>kernel.checkpoint_user_labels_by_cp_id</cite>. Walks the body transparently –
-for-loops inside the <cite>with</cite> become normal top-level for-loops in the kernel’s frontend IR. The internal <cite>cp_id</cite>
-is assigned by declaration order (the C++ <cite>ASTBuilder.begin_checkpoint()</cite> counter, mirrored as the list index in
-<cite>checkpoint_yield_on_args</cite>).</p>
+<dd><p>Handles a <code class="code docutils literal notranslate"><span class="pre">with</span> <span class="pre">qd.checkpoint(...):</span></code> block (explicit or auto-wrapped implicit).</p>
+<p>Validates the use-site (kernel must be <code class="code docutils literal notranslate"><span class="pre">graph=True,</span> <span class="pre">checkpoints=True</span></code>, no nesting; for explicit calls, the
+<code class="code docutils literal notranslate"><span class="pre">yield_on</span></code> arg must be a kernel parameter and the <code class="code docutils literal notranslate"><span class="pre">cp_id</span></code> must be unique across the kernel) and appends an entry
+to <code class="code docutils literal notranslate"><span class="pre">kernel.checkpoint_yield_on_args</span></code> + <code class="code docutils literal notranslate"><span class="pre">kernel.checkpoint_user_labels_by_cp_id</span></code>. Walks the body transparently –
+for-loops inside the <code class="code docutils literal notranslate"><span class="pre">with</span></code> become normal top-level for-loops in the kernel’s frontend IR. The internal <code class="code docutils literal notranslate"><span class="pre">cp_id</span></code>
+is assigned by declaration order (the C++ <code class="code docutils literal notranslate"><span class="pre">ASTBuilder.begin_checkpoint()</span></code> counter, mirrored as the list index in
+<code class="code docutils literal notranslate"><span class="pre">checkpoint_yield_on_args</span></code>).</p>
 </dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="quadrants.lang.ast.ast_transformers.checkpoint_transformer.CheckpointTransformer.auto_wrap_for_loops">
 <span class="property"><span class="k"><span class="pre">static</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">auto_wrap_for_loops</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">stmts</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">list</span><span class="p"><span class="pre">[</span></span><span class="pre">ast.stmt</span><span class="p"><span class="pre">]</span></span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">list</span><span class="p"><span class="pre">[</span></span><span class="pre">ast.stmt</span><span class="p"><span class="pre">]</span></span></span></span><a class="reference internal" href="../../../../../../_modules/quadrants/lang/ast/ast_transformers/checkpoint_transformer.html#CheckpointTransformer.auto_wrap_for_loops"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.ast.ast_transformers.checkpoint_transformer.CheckpointTransformer.auto_wrap_for_loops" title="Link to this definition">#</a></dt>
-<dd><p>Auto-wrap pass for <cite>&#64;qd.kernel(graph=True, checkpoints=True)</cite> kernels.</p>
-<p>Walks <em>stmts</em> and returns a new list where every <cite>ast.For</cite> not already inside a <cite>with qd.checkpoint(…)</cite> block
-is wrapped in a synthetic implicit checkpoint. Recurses into <cite>while qd.graph_do_while(…)</cite> bodies so for-loops
-nested in the WHILE body get the same treatment. Other compound statements (<cite>ast.If</cite>, <cite>ast.With</cite>,
-non-graph_do_while <cite>ast.While</cite>, <cite>ast.Try</cite>) are passed through unchanged – they’re not the common pattern in
+<dd><p>Auto-wrap pass for <code class="code docutils literal notranslate"><span class="pre">&#64;qd.kernel(graph=True,</span> <span class="pre">checkpoints=True)</span></code> kernels.</p>
+<p>Walks <em>stmts</em> and returns a new list where every <code class="code docutils literal notranslate"><span class="pre">ast.For</span></code> not already inside a <code class="code docutils literal notranslate"><span class="pre">with</span> <span class="pre">qd.checkpoint(...)</span></code> block
+is wrapped in a synthetic implicit checkpoint. Recurses into <code class="code docutils literal notranslate"><span class="pre">while</span> <span class="pre">qd.graph_do_while(...)</span></code> bodies so for-loops
+nested in the WHILE body get the same treatment. Other compound statements (<code class="code docutils literal notranslate"><span class="pre">ast.If</span></code>, <code class="code docutils literal notranslate"><span class="pre">ast.With</span></code>,
+non-graph_do_while <code class="code docutils literal notranslate"><span class="pre">ast.While</span></code>, <code class="code docutils literal notranslate"><span class="pre">ast.Try</span></code>) are passed through unchanged – they’re not the common pattern in
 Quadrants kernel bodies and recursing into them risks wrapping nested for-loops that the user intended to be
 sub-tasks of a larger control-flow block. Bare top-level statements (assignments, expressions, coverage probes)
-are also passed through unchanged so they remain in the kernel prologue with <cite>cp_id=-1</cite> and run on every launch.</p>
+are also passed through unchanged so they remain in the kernel prologue with <code class="code docutils literal notranslate"><span class="pre">cp_id=-1</span></code> and run on every launch.</p>
 </dd></dl>
 
 </dd></dl>

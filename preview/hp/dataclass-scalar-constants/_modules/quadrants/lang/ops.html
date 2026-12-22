@@ -6,7 +6,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>quadrants.lang.ops &#8212; Quadrants 1.5.1 documentation</title>
+    <title>quadrants.lang.ops &#8212; Quadrants 1.6.1 documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../../_static/documentation_options.js?v=44dfd65d"></script>
+    <script src="../../../_static/documentation_options.js?v=d6a008b6"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -59,7 +59,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.5.1" />
+  <meta name="docsearch:version" content="1.6.1" />
   
     
     <script src="../../../_static/searchtools.js"></script>
@@ -127,7 +127,7 @@
   
   
   
-    <p class="title logo__title">Quadrants 1.5.1 documentation</p>
+    <p class="title logo__title">Quadrants 1.6.1 documentation</p>
   
 </a></div>
     
@@ -1541,11 +1541,11 @@
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">clz</span><span class="p">(</span><span class="n">a</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">"""Count the number of leading zero bits in ``a``.</span>
+<span class="w">    </span><span class="sd">"""Count the number of leading zero bits in `a`.</span>
 
-<span class="sd">    Accepts ``i32``, ``u32``, ``i64`` and ``u64`` on every supported backend; the result is always returned as an</span>
-<span class="sd">    ``i32`` in ``[0, bitwidth(a)]`` (``clz(0) == bitwidth(a)``). The count is over the unsigned bit pattern, so</span>
-<span class="sd">    ``clz(-1) == 0`` regardless of input signedness.</span>
+<span class="sd">    Accepts `i32`, `u32`, `i64` and `u64` on every supported backend; the result is always returned as an</span>
+<span class="sd">    `i32` in `[0, bitwidth(a)]` (`clz(0) == bitwidth(a)`). The count is over the unsigned bit pattern, so</span>
+<span class="sd">    `clz(-1) == 0` regardless of input signedness.</span>
 <span class="sd">    """</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_clz</span><span class="p">(</span><span class="n">_</span><span class="p">):</span>
@@ -1564,11 +1564,11 @@
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">ffs</span><span class="p">(</span><span class="n">a</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">"""Find first (lowest) set bit in ``a``.</span>
+<span class="w">    </span><span class="sd">"""Find first (lowest) set bit in `a`.</span>
 
-<span class="sd">    Returns the 1-indexed position of the lowest set bit in ``a`` as an ``i32``, with ``ffs(0) == 0`` (the CUDA</span>
-<span class="sd">    ``__ffs`` convention). Accepts ``i32``, ``u32``, ``i64`` and ``u64`` on every supported backend; the count is over</span>
-<span class="sd">    the unsigned bit pattern, so ``ffs(-1) == 1`` regardless of input signedness.</span>
+<span class="sd">    Returns the 1-indexed position of the lowest set bit in `a` as an `i32`, with `ffs(0) == 0` (the CUDA</span>
+<span class="sd">    `__ffs` convention). Accepts `i32`, `u32`, `i64` and `u64` on every supported backend; the count is over</span>
+<span class="sd">    the unsigned bit pattern, so `ffs(-1) == 1` regardless of input signedness.</span>
 <span class="sd">    """</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_ffs</span><span class="p">(</span><span class="n">_</span><span class="p">):</span>
@@ -1946,59 +1946,6 @@
 
 
 
-<div class="viewcode-block" id="volatile_load">
-<a class="viewcode-back" href="../../../autoapi/quadrants/lang/ops/index.html#quadrants.lang.ops.volatile_load">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">volatile_load</span><span class="p">(</span><span class="n">target</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">"""Read `target` with volatile semantics: the compiler is forbidden from caching, hoisting, or merging the</span>
-<span class="sd">    load with prior reads of the same address.  Required for spin-wait patterns where another thread or block</span>
-<span class="sd">    writes the cell and the reader must observe the update on every iteration.</span>
-
-<span class="sd">    Without this primitive, a loop like ::</span>
-
-<span class="sd">        while flags[prev] == STATE_INVALID:</span>
-<span class="sd">            pass</span>
-
-<span class="sd">    is undefined: the compiler may hoist the `flags[prev]` load out of the loop and the spin becomes infinite.</span>
-<span class="sd">    The portable workarounds (`grid.mem_fence()` inside the loop, or `atomic_add(flags[prev], 0)`) are both</span>
-<span class="sd">    correct but pay an order-of-magnitude perf tax over a real volatile read.</span>
-
-<span class="sd">    Codegen on every backend:</span>
-
-<span class="sd">    * CUDA / AMDGPU: LLVM `load volatile`, lowered to `ld.volatile.global` (PTX) /  unhoistable `global_load_*`</span>
-<span class="sd">      (AMDGPU).</span>
-<span class="sd">    * Vulkan / Metal: SPIR-V `OpLoad` with the `Volatile` `MemoryAccess` mask, propagated through SPIRV-Cross to</span>
-<span class="sd">      a re-read on every use in the generated MSL / GLSL.</span>
-
-<span class="sd">    Args:</span>
-<span class="sd">        target: a global lvalue (field / ndarray subscript).  Function-scope local arrays are rejected -- a</span>
-<span class="sd">            local cannot be observed by another thread, so a volatile load there would be meaningless.</span>
-
-<span class="sd">    Returns:</span>
-<span class="sd">        The freshly-read value of `target`, with the same dtype an ordinary read would produce.</span>
-
-<span class="sd">    Example::</span>
-
-<span class="sd">        &gt;&gt;&gt; @qd.kernel</span>
-<span class="sd">        &gt;&gt;&gt; def lookback_scan(...):</span>
-<span class="sd">        &gt;&gt;&gt;     # block-level decoupled-look-back scan: spin until the predecessor publishes its aggregate</span>
-<span class="sd">        &gt;&gt;&gt;     while qd.volatile_load(flags[prev]) == STATE_INVALID:</span>
-<span class="sd">        &gt;&gt;&gt;         pass</span>
-<span class="sd">        &gt;&gt;&gt;     prev_agg = qd.volatile_load(aggregates[prev])</span>
-
-<span class="sd">    See also:</span>
-<span class="sd">        `qd.atomic_*` for the read-modify-write side; `qd.simt.grid.mem_fence` for the heavyweight</span>
-<span class="sd">        device-scope fence that was the only correct (but slow) workaround before this primitive existed.</span>
-<span class="sd">    """</span>
-    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">target</span><span class="p">,</span> <span class="n">Field</span><span class="p">):</span>
-        <span class="k">raise</span> <span class="n">QuadrantsSyntaxError</span><span class="p">(</span>
-            <span class="s2">"cannot pass a Field directly to 'qd.volatile_load'; index it first (e.g. `field[()]`)"</span>
-        <span class="p">)</span>
-    <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span><span class="n">is_quadrants_expr</span><span class="p">(</span><span class="n">target</span><span class="p">)</span> <span class="ow">and</span> <span class="n">target</span><span class="o">.</span><span class="n">ptr</span><span class="o">.</span><span class="n">is_lvalue</span><span class="p">()):</span>
-        <span class="k">raise</span> <span class="n">QuadrantsSyntaxError</span><span class="p">(</span><span class="s2">"qd.volatile_load requires an lvalue (field / ndarray subscript) as its argument"</span><span class="p">)</span>
-    <span class="k">return</span> <span class="n">impl</span><span class="o">.</span><span class="n">expr_init</span><span class="p">(</span><span class="n">expr</span><span class="o">.</span><span class="n">Expr</span><span class="p">(</span><span class="n">_qd_core</span><span class="o">.</span><span class="n">expr_volatile_load</span><span class="p">(</span><span class="n">target</span><span class="o">.</span><span class="n">ptr</span><span class="p">),</span> <span class="n">dbg_info</span><span class="o">=</span><span class="n">_qd_core</span><span class="o">.</span><span class="n">DebugInfo</span><span class="p">(</span><span class="n">stack_info</span><span class="p">())))</span></div>
-
-
-
 <span class="nd">@writeback_binary</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">assign</span><span class="p">(</span><span class="n">a</span><span class="p">,</span> <span class="n">b</span><span class="p">):</span>
     <span class="n">impl</span><span class="o">.</span><span class="n">get_runtime</span><span class="p">()</span><span class="o">.</span><span class="n">compiling_callable</span><span class="o">.</span><span class="n">ast_builder</span><span class="p">()</span><span class="o">.</span><span class="n">expr_assign</span><span class="p">(</span><span class="n">a</span><span class="o">.</span><span class="n">ptr</span><span class="p">,</span> <span class="n">b</span><span class="o">.</span><span class="n">ptr</span><span class="p">,</span> <span class="n">_qd_core</span><span class="o">.</span><span class="n">DebugInfo</span><span class="p">(</span><span class="n">stack_info</span><span class="p">()))</span>
@@ -2089,7 +2036,6 @@
     <span class="s2">"atomic_mul"</span><span class="p">,</span>
     <span class="s2">"atomic_exchange"</span><span class="p">,</span>
     <span class="s2">"atomic_cas"</span><span class="p">,</span>
-    <span class="s2">"volatile_load"</span><span class="p">,</span>
     <span class="s2">"bit_cast"</span><span class="p">,</span>
     <span class="s2">"bit_shr"</span><span class="p">,</span>
     <span class="s2">"cast"</span><span class="p">,</span>

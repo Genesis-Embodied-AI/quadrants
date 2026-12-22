@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>quadrants.lang.kernel_impl &#8212; Quadrants 1.5.1 documentation</title>
+    <title>quadrants.lang.kernel_impl &#8212; Quadrants 1.6.1 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../../../_static/documentation_options.js?v=44dfd65d"></script>
+    <script src="../../../../_static/documentation_options.js?v=d6a008b6"></script>
     <script src="../../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -62,7 +62,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.5.1" />
+  <meta name="docsearch:version" content="1.6.1" />
   
     
     <script src="../../../../_static/searchtools.js"></script>
@@ -130,7 +130,7 @@
   
   
   
-    <p class="title logo__title">Quadrants 1.5.1 documentation</p>
+    <p class="title logo__title">Quadrants 1.6.1 documentation</p>
   
 </a></div>
     
@@ -378,7 +378,7 @@
 <tr class="row-even"><td><p><a class="reference internal" href="#quadrants.lang.kernel_impl.kernel" title="quadrants.lang.kernel_impl.kernel"><code class="xref py py-obj docutils literal notranslate"><span class="pre">kernel</span></code></a>(…)</p></td>
 <td><p>Marks a function as a Quadrants kernel.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#quadrants.lang.kernel_impl.data_oriented" title="quadrants.lang.kernel_impl.data_oriented"><code class="xref py py-obj docutils literal notranslate"><span class="pre">data_oriented</span></code></a>([cls, stable_members]) → Any</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#quadrants.lang.kernel_impl.data_oriented" title="quadrants.lang.kernel_impl.data_oriented"><code class="xref py py-obj docutils literal notranslate"><span class="pre">data_oriented</span></code></a>([cls]) → Any</p></td>
 <td><p>Marks a class as Quadrants compatible.</p></td>
 </tr>
 </tbody>
@@ -395,19 +395,19 @@
 <dd><p>Marks a function as callable in Quadrants-scope.</p>
 <p>This decorator transforms a Python function into a Quadrants one. Quadrants
 will JIT compile it into native instructions.</p>
-<p>Can be applied bare (<code class="docutils literal notranslate"><span class="pre">&#64;qd.func</span></code>) or with parameters (<code class="docutils literal notranslate"><span class="pre">&#64;qd.func(requires_top_level=True)</span></code>).</p>
+<p>Can be applied bare (<code class="code docutils literal notranslate"><span class="pre">&#64;qd.func</span></code>) or with parameters (<code class="code docutils literal notranslate"><span class="pre">&#64;qd.func(requires_top_level=True)</span></code>).</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>fn</strong> (<em>Callable</em>) – The Python function to be decorated</p></li>
 <li><p><strong>is_real_function</strong> (<em>bool</em>) – Whether the function is a real function</p></li>
 <li><p><strong>requires_top_level</strong> (<em>bool</em>) – <strong>Experimental</strong> (behaviour/API may change). If True, the func may only
-be called at the <strong>top level</strong> of a kernel (or directly inside a <code class="docutils literal notranslate"><span class="pre">while</span> <span class="pre">qd.graph.do_while(...)</span></code>
-body). Calling it nested inside ordinary runtime <code class="docutils literal notranslate"><span class="pre">for</span></code> / <code class="docutils literal notranslate"><span class="pre">if</span></code> / <code class="docutils literal notranslate"><span class="pre">while</span></code> control flow raises a
+be called at the <strong>top level</strong> of a kernel (or directly inside a <code class="code docutils literal notranslate"><span class="pre">while</span> <span class="pre">qd.graph.do_while(...)</span></code>
+body). Calling it nested inside ordinary runtime <code class="code docutils literal notranslate"><span class="pre">for</span></code> / <code class="code docutils literal notranslate"><span class="pre">if</span></code> / <code class="code docutils literal notranslate"><span class="pre">while</span></code> control flow raises a
 <code class="xref py py-class docutils literal notranslate"><span class="pre">QuadrantsSyntaxError</span></code> at compile time. Intended for multi-phase device ops whose per-phase
-top-level <code class="docutils literal notranslate"><span class="pre">for</span></code> loops must each lower to their own offloaded launch (e.g. the <code class="docutils literal notranslate"><span class="pre">qd.algorithms</span></code>
+top-level <code class="code docutils literal notranslate"><span class="pre">for</span></code> loops must each lower to their own offloaded launch (e.g. the <code class="code docutils literal notranslate"><span class="pre">qd.algorithms</span></code>
 reductions / scans / sort); nesting the call demotes those loops out of top-level position,
-collapsing the inter-phase grid-wide barriers and silently corrupting the result. <code class="docutils literal notranslate"><span class="pre">qd.static</span></code>
+collapsing the inter-phase grid-wide barriers and silently corrupting the result. <code class="code docutils literal notranslate"><span class="pre">qd.static</span></code>
 (compile-time) loops do not trip the check.</p></li>
 </ul>
 </dd>
@@ -464,7 +464,7 @@ Python function.</p>
 <dd><p>Marks a function as a Quadrants kernel.</p>
 <p>A Quadrants kernel is a function written in Python, and gets JIT compiled by
 Quadrants into native CPU/GPU instructions (e.g. a series of CUDA kernels).
-The top-level <code class="docutils literal notranslate"><span class="pre">for</span></code> loops are automatically parallelized, and distributed
+The top-level <code class="code docutils literal notranslate"><span class="pre">for</span></code> loops are automatically parallelized, and distributed
 to either a CPU thread pool or massively parallel GPUs.</p>
 <p>Kernel’s gradient kernel would be generated automatically by the AutoDiff system.</p>
 <dl class="field-list simple">
@@ -474,10 +474,10 @@ to either a CPU thread pool or massively parallel GPUs.</p>
 into a CUDA graph on first launch and replayed on subsequent
 launches, reducing per-kernel launch overhead. Non-CUDA backends
 are not supported currently.</p></li>
-<li><p><strong>checkpoints</strong> – If True, opt into the (experimental) <code class="docutils literal notranslate"><span class="pre">qd.checkpoint</span></code> pause / resume model.
-<code class="docutils literal notranslate"><span class="pre">with</span> <span class="pre">qd.checkpoint(cp_id,</span> <span class="pre">yield_on=flag):</span></code> blocks in the kernel body become pause points the host can
-resume from via <code class="docutils literal notranslate"><span class="pre">kernel.resume(from_checkpoint=cp_id)</span></code>. Requires <code class="docutils literal notranslate"><span class="pre">graph=True</span></code>.
-<code class="docutils literal notranslate"><span class="pre">qd.checkpoint(...)</span></code> in the body is rejected unless this flag is set.</p></li>
+<li><p><strong>checkpoints</strong> – If True, opt into the (experimental) <code class="code docutils literal notranslate"><span class="pre">qd.checkpoint</span></code> pause / resume model.
+<code class="code docutils literal notranslate"><span class="pre">with</span> <span class="pre">qd.checkpoint(cp_id,</span> <span class="pre">yield_on=flag):</span></code> blocks in the kernel body become pause points the host can
+resume from via <code class="code docutils literal notranslate"><span class="pre">kernel.resume(from_checkpoint=cp_id)</span></code>. Requires <code class="code docutils literal notranslate"><span class="pre">graph=True</span></code>.
+<code class="code docutils literal notranslate"><span class="pre">qd.checkpoint(...)</span></code> in the body is rejected unless this flag is set.</p></li>
 </ul>
 </dd>
 </dl>
@@ -495,7 +495,7 @@ resume from via <code class="docutils literal notranslate"><span class="pre">ker
 
 <dl class="py function">
 <dt class="sig sig-object py" id="quadrants.lang.kernel_impl.data_oriented">
-<span class="sig-prename descclassname"><span class="pre">quadrants.lang.kernel_impl.</span></span><span class="sig-name descname"><span class="pre">data_oriented</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">cls</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Any</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">stable_members</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">Any</span></span></span><a class="reference internal" href="../../../../_modules/quadrants/lang/kernel_impl.html#data_oriented"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.kernel_impl.data_oriented" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">quadrants.lang.kernel_impl.</span></span><span class="sig-name descname"><span class="pre">data_oriented</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">cls</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Any</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">Any</span></span></span><a class="reference internal" href="../../../../_modules/quadrants/lang/kernel_impl.html#data_oriented"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#quadrants.lang.kernel_impl.data_oriented" title="Link to this definition">#</a></dt>
 <dd><p>Marks a class as Quadrants compatible.</p>
 <p>Quadrants kernels can be defined inside a decorated class. Scalar attributes are compile-time constants; use array
 members or separate scalar kernel parameters for values that change between launches.</p>
@@ -517,16 +517,7 @@ members or separate scalar kernel parameters for values that change between laun
 </div>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><ul class="simple">
-<li><p><strong>cls</strong> (<em>Class</em>) – the class to be decorated.</p></li>
-<li><p><strong>stable_members</strong> (<em>bool</em>) – launch-context perf hint - if <cite>True</cite>, declares that the class’s ndarray-typed members are
-allocated once and never reassigned between kernel calls. Quadrants will skip the per-call ndarray-
-reference walk that <cite>Kernel.launch_kernel</cite> uses to detect ndarray reassignment on mutable containers (~1-2
-us/call savings on Genesis-style containers with dozens of ndarray attrs). Used attributes are protected
-from reassignment regardless of this option; unused ndarray members must also remain fixed when this option
-is enabled. May also be set as a class-level attribute <cite>_qd_stable_members = True</cite> (equivalent). Has no
-effect on fastcache keys. See <cite>docs/source/user_guide/compound_types.md</cite>.</p></li>
-</ul>
+<dd class="field-odd"><p><strong>cls</strong> (<em>Class</em>) – the class to be decorated.</p>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
 <dd class="field-even"><p>The decorated class (or, when called with arguments, a decorator).</p>
