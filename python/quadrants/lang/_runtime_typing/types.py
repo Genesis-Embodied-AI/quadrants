@@ -1,6 +1,7 @@
 """Types shared by runtime dataclass processing."""
 
 import dataclasses
+import enum
 from types import MappingProxyType
 from typing import (
     Any,
@@ -18,13 +19,15 @@ from quadrants.lang.matrix import MatrixType
 from quadrants.types import ndarray_type, primitive_types
 
 
-class CompileTimeConstant:
-    """Mark string and enum dataclass members evaluated during compilation."""
-
-
 def is_constant_member_type(member_type: Any) -> bool:
-    """Recognize numeric, string, and enum members that have no runtime argument slot."""
-    return member_type is Final or member_type is CompileTimeConstant or id(member_type) in primitive_types.type_ids
+    """Recognize supported scalar types whose dataclass values are compiled constants."""
+    return (
+        member_type is Final
+        or id(member_type) in primitive_types.type_ids
+        or member_type is str
+        or isinstance(member_type, type)
+        and issubclass(member_type, enum.Enum)
+    )
 
 
 class DataclassOptions(Protocol):

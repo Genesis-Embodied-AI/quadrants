@@ -27,7 +27,6 @@ from quadrants.lang._runtime_typing.deferred_errors import (
     create_deferred_member_type_for_invalid_dataclass_member,
 )
 from quadrants.lang._runtime_typing.types import (
-    CompileTimeConstant,
     DataclassInstance,
     DataclassMember,
     DataclassSchema,
@@ -149,7 +148,7 @@ def infer_member_type(
         return _array_annotation
 
     if type(py_obj) is str or isinstance(py_obj, enum.Enum):
-        return CompileTimeConstant
+        return type(py_obj)
 
     if isinstance(py_obj, (bool, np.bool_)):
         return primitive_types.u1

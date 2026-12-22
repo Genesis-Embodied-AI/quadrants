@@ -265,3 +265,25 @@ def test_constant_string_values_produce_distinct_disk_cache_keys() -> None:
     assert isinstance(r_a, str), "a object field must not disable the offline fastcache"
     assert r_a == r_a2, "equal object values must produce equal offline keys"
     assert r_a != r_b, "distinct object values must produce distinct offline keys"
+
+
+@test_utils.test(arch=qd.cpu)
+def test_constant_types_preserve_schema_identity_and_dtype() -> None:
+    """Check that equal inferred dtypes reuse schemas and different widths retain distinct numeric types."""
+    from quadrants.lang._runtime_typing.dataclass_schemas import (
+        cached_infer_dataclass_schema,
+    )
+
+    @dataclass(frozen=True)
+    class Config:
+        value: object
+
+    narrow = cached_infer_dataclass_schema(Config(np.int32(3)), "config")
+    same_type = cached_infer_dataclass_schema(Config(np.int32(4)), "config")
+    wide = cached_infer_dataclass_schema(Config(np.int64(3)), "config")
+    string = cached_infer_dataclass_schema(Config("hello"), "config")
+    assert narrow is same_type
+    assert narrow is not wide
+    assert narrow.fields["value"].type == qd.i32
+    assert wide.fields["value"].type == qd.i64
+    assert string.fields["value"].type is str
