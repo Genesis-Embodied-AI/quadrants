@@ -50,8 +50,11 @@ target_sources(spirv_codegen
     checkpoint_gate_shader.cpp
     checkpoint_yield_check_shader.cpp
     kernel_utils.cpp
+    metal_task_codegen.cpp
     snode_struct_compiler.cpp
-    spirv_codegen.cpp
+    kernel_codegen.cpp
+    task_codegen.cpp
+    physical_address.cpp
     spirv_shared_array_retyping.cpp
     spirv_ir_builder.cpp
     spirv_operations.cpp

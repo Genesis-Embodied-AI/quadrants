@@ -16,6 +16,7 @@ from quadrants.lang.exception import QuadrantsRuntimeTypeError
 from quadrants.lang.kernel_arguments import ArgMetadata
 from quadrants.lang.util import (
     DataOriented,
+    cached_reject_slotted_data_oriented_class,
     get_member_at_path,
     is_data_oriented,
     is_dataclass_instance,
@@ -35,6 +36,7 @@ def _collect_dataclass_paths_in_data_oriented(
     if id(data_oriented_obj) in active_ids:
         return
 
+    cached_reject_slotted_data_oriented_class(type(data_oriented_obj))
     active_ids.add(id(data_oriented_obj))
     try:
         for name, child in iter_container_members(data_oriented_obj):

@@ -145,7 +145,7 @@ class LaunchContextBufferCache:
         args_hash: "ArgsHash",
         py_args: tuple[Any, ...],
         launch_ctx: KernelLaunchContextCxx,
-        launch_ctx_buffer: dict[KernelBatchedArgType, list[tuple]],
+        batched_leaf_arguments_by_type: dict[KernelBatchedArgType, list[tuple]],
     ) -> None:
         # TODO: It some rare occurrences, arguments can be cached yet not hashable. Ignoring for now...
         cached_launch_ctx = t_kernel.make_launch_context()
@@ -175,10 +175,10 @@ class LaunchContextBufferCache:
             # Containers without weak-reference support cannot safely use this identity cache.
             return
 
-        if launch_ctx_args := launch_ctx_buffer.get(_QD_ARRAY):
+        if launch_ctx_args := batched_leaf_arguments_by_type.get(_QD_ARRAY):
             _, arrs = zip(*launch_ctx_args)
             launch_ctx_cache_tracker_ += [ReferenceType(arr, _evict_callback) for arr in arrs]
-        if launch_ctx_args := launch_ctx_buffer.get(_QD_ARRAY_WITH_GRAD):
+        if launch_ctx_args := batched_leaf_arguments_by_type.get(_QD_ARRAY_WITH_GRAD):
             _, arrs, arrs_grad = zip(*launch_ctx_args)
             launch_ctx_cache_tracker_ += [ReferenceType(arr, _evict_callback) for arr in arrs]
             launch_ctx_cache_tracker_ += [ReferenceType(arr_grad, _evict_callback) for arr_grad in arrs_grad]
@@ -785,7 +785,7 @@ class Kernel(FuncBase):
         # 'KernelSpecializationMapper.build_mem_spec_sig' for details.
         args_hash: "ArgsHash" = (id(t_kernel), *[id(arg) for arg in args])
         if not self._launch_context_buffer_cache.populate_launch_ctx_from_cache(args_hash, launch_ctx):
-            launch_ctx_buffer: dict[KernelBatchedArgType, list[tuple]] = defaultdict(list)
+            batched_leaf_arguments_by_type: dict[KernelBatchedArgType, list[tuple]] = defaultdict(list)
             actual_argument_slot = 0
             is_launch_ctx_cacheable = True
             template_num = 0
@@ -823,7 +823,7 @@ class Kernel(FuncBase):
                     self._used_py_dataclass_parameters_by_key_enforcing[key],
                     (self._current_launch.runtime_arg_metas[i_in].name,),
                     launch_ctx,
-                    launch_ctx_buffer,
+                    batched_leaf_arguments_by_type,
                     needed_,
                     type(val),
                     val,
@@ -842,7 +842,7 @@ class Kernel(FuncBase):
                         self._used_py_dataclass_parameters_by_key_enforcing[key],
                         argument_path,
                         launch_ctx,
-                        launch_ctx_buffer,
+                        batched_leaf_arguments_by_type,
                         dataclass_type,
                         type(dataclass_instance),
                         dataclass_instance,
@@ -856,12 +856,12 @@ class Kernel(FuncBase):
             struct_nd_info = self._argument_slots_and_paths_for_ndarrays_in_containers_by_key.get(key)
             if struct_nd_info:
                 self._set_args_for_ndarrays_in_containers(
-                    struct_nd_info, args, launch_ctx_buffer, is_launch_ctx_cacheable
+                    struct_nd_info, args, batched_leaf_arguments_by_type, is_launch_ctx_cacheable
                 )
 
             kernel_args_count_by_type = defaultdict(int)
             kernel_args_count_by_type.update(
-                {key: len(launch_ctx_args) for key, launch_ctx_args in launch_ctx_buffer.items()}
+                {key: len(launch_ctx_args) for key, launch_ctx_args in batched_leaf_arguments_by_type.items()}
             )
             self.launch_stats = LaunchStats(kernel_args_count_by_type=kernel_args_count_by_type)
 
@@ -870,19 +870,21 @@ class Kernel(FuncBase):
             # Note that we are allowed to do this because Quadrants Launch Kernel context is storing the input
             # arguments in an unordered list. The actual runtime (gfx, llvm...) will later query this context
             # in correct order.
-            if launch_ctx_args := launch_ctx_buffer.get(_FLOAT):
+            if launch_ctx_args := batched_leaf_arguments_by_type.get(_FLOAT):
                 launch_ctx.set_args_float(*zip(*launch_ctx_args))  # type: ignore
-            if launch_ctx_args := launch_ctx_buffer.get(_INT):
+            if launch_ctx_args := batched_leaf_arguments_by_type.get(_INT):
                 launch_ctx.set_args_int(*zip(*launch_ctx_args))  # type: ignore
-            if launch_ctx_args := launch_ctx_buffer.get(_UINT):
+            if launch_ctx_args := batched_leaf_arguments_by_type.get(_UINT):
                 launch_ctx.set_args_uint(*zip(*launch_ctx_args))  # type: ignore
-            if launch_ctx_args := launch_ctx_buffer.get(_QD_ARRAY):
+            if launch_ctx_args := batched_leaf_arguments_by_type.get(_QD_ARRAY):
                 launch_ctx.set_args_ndarray(*zip(*launch_ctx_args))  # type: ignore
-            if launch_ctx_args := launch_ctx_buffer.get(_QD_ARRAY_WITH_GRAD):
+            if launch_ctx_args := batched_leaf_arguments_by_type.get(_QD_ARRAY_WITH_GRAD):
                 launch_ctx.set_args_ndarray_with_grad(*zip(*launch_ctx_args))  # type: ignore
 
             if is_launch_ctx_cacheable and args_hash is not None:
-                self._launch_context_buffer_cache.cache(t_kernel, args_hash, args, launch_ctx, launch_ctx_buffer)
+                self._launch_context_buffer_cache.cache(
+                    t_kernel, args_hash, args, launch_ctx, batched_leaf_arguments_by_type
+                )
 
         try:
             prog = impl.get_runtime().prog
@@ -980,14 +982,14 @@ class Kernel(FuncBase):
         for attr_name in attr_chain:
             obj = obj[attr_name] if isinstance(attr_name, int) else getattr(obj, attr_name)
         if type(obj) in _TENSOR_WRAPPER_TYPES:
-            obj = obj._unwrap()
+            obj = obj._impl
         return obj
 
     @staticmethod
     def _set_args_for_ndarrays_in_containers(
         launch_info: list,
         args: tuple,
-        launch_ctx_buffer: dict,
+        batched_leaf_arguments_by_type: dict,
         is_launch_ctx_cacheable: bool,
     ) -> None:
         """Set ndarray kernel args that were pre-declared from struct template fields during compilation."""
@@ -998,14 +1000,14 @@ class Kernel(FuncBase):
             for attr_name in attr_chain:
                 obj = obj[attr_name] if isinstance(attr_name, int) else getattr(obj, attr_name)
             if type(obj) in _TENSOR_WRAPPER_TYPES:
-                obj = obj._unwrap()
+                obj = obj._impl
             assert isinstance(obj, Ndarray), f"Expected Ndarray at {attr_chain}, got {type(obj)}"
             v_primal = obj.arr
             v_grad = obj.grad.arr if obj.grad else None
             if v_grad is None:
-                launch_ctx_buffer[_QD_ARRAY].append((arg_id, v_primal))
+                batched_leaf_arguments_by_type[_QD_ARRAY].append((arg_id, v_primal))
             else:
-                launch_ctx_buffer[_QD_ARRAY_WITH_GRAD].append((arg_id, v_primal, v_grad))
+                batched_leaf_arguments_by_type[_QD_ARRAY_WITH_GRAD].append((arg_id, v_primal, v_grad))
 
     def ensure_compiled(self, *py_args: tuple[Any, ...]) -> tuple[Callable, int, AutodiffMode]:
         try:

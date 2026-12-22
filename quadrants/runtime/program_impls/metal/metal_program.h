@@ -1,5 +1,5 @@
 #pragma once
-#include "quadrants/codegen/spirv/spirv_codegen.h"
+#include "quadrants/codegen/spirv/kernel_codegen.h"
 #include "quadrants/codegen/spirv/snode_struct_compiler.h"
 #include "quadrants/codegen/spirv/kernel_utils.h"
 

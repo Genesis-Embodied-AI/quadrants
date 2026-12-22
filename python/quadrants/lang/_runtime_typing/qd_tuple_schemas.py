@@ -67,7 +67,7 @@ class QdTupleSchema:
             return ("data_oriented", _build_arg_mem_spec_sig(value, template, self.name))
 
         if isinstance(value, Tensor):
-            value = value._unwrap()
+            value = value._impl
         if value is None:
             return ("none",)
         if isinstance(value, (bool, int, float, np.number, np.bool_)):

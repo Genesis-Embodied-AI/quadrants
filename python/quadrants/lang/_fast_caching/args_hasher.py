@@ -331,7 +331,7 @@ def build_arg_disk_spec_sig(
     if (
         _tensor_wrapper._any_tensor_constructed and type(obj) in _TENSOR_WRAPPER_TYPES
     ):  # pyright: ignore[reportOptionalMemberAccess]
-        obj = obj._unwrap()  # pyright: ignore[reportAttributeAccessIssue]
+        obj = obj._impl  # pyright: ignore[reportAttributeAccessIssue]
     if arg_meta is not None and isinstance(arg_meta.annotation, QdTupleSchema):
         # pylint: disable=import-outside-toplevel
         from .tuple_hasher import build_tuple_disk_spec_sig

@@ -63,7 +63,7 @@ class _DiskQdTupleSchema(QdTupleSchema):
             return ("data_oriented", signature)
 
         if isinstance(value, Tensor):
-            value = value._unwrap()
+            value = value._impl
         key = super()._describe(value, path)
         kind = key[0]
         if kind in ("field", "native"):

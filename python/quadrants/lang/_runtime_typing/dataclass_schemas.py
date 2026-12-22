@@ -114,7 +114,7 @@ def infer_member_type(
     """Return the inferred member type, or a DeferredMemberType describing an unsupported value."""
     # FIXME: Generalize runtime type inference to all kernel arguments, not just dataclass members.
     if type(py_obj) in _TENSOR_WRAPPER_TYPES:
-        return infer_member_type(py_obj._unwrap(), path, ancestor_ids, final_value_mem_spec_sig_by_value_id)
+        return infer_member_type(py_obj._impl, path, ancestor_ids, final_value_mem_spec_sig_by_value_id)
 
     if isinstance(py_obj, QdTuple):
         return create_deferred_member_type_for_invalid_dataclass_member(

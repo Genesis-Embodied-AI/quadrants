@@ -53,7 +53,7 @@ from quadrants.lang.exception import (
 from quadrants.lang.kernel_arguments import ArgMetadata
 from quadrants.lang.matrix import MatrixType
 from quadrants.lang.struct import StructType
-from quadrants.lang.util import cook_dtype, has_pytorch
+from quadrants.lang.util import cast_float, cast_int, cook_dtype, has_pytorch
 from quadrants.types import (
     ndarray_type,
     primitive_types,
@@ -91,18 +91,14 @@ _is_cpython = sys.implementation.name == "cpython"
 #
 # When a frozen dataclass (e.g. Genesis's StructConstraintState with ~43 fields) is passed to a kernel, the per-launch
 # field iteration in `_recursive_set_args` is expensive: it loops over all fields, filters by
-# `used_py_dataclass_parameters`, calls `getattr` + `_unwrap` for each, and makes two recursive calls per field.
-# On the old `@qd.data_oriented` + `qd.template()` path this cost was zero (template args skip the launch loop).
+# `used_py_dataclass_parameters`, calls `getattr` + `_impl` for each, and makes two recursive calls per field.
 #
-# Two caches eliminate this overhead:
+# The field plan cache reduces this overhead:
 #
-# 1. **Field plan cache** (module-level): for a given (struct class, used_parameters set, basename) triple, pre-compute
+# **Field plan cache** (module-level): for a given (struct class, used_parameters set, basename) triple, pre-compute
 #    which fields are active and their (name, full_name, type) tuples. Reduces the 43-iteration filter loop to ~10-15
 #    direct entries.
-#
-# 2. **Unwrapped-value cache** (per-instance `_qd_dc_unwrapped`): for a frozen dataclass, field values never change,
-#    so cache each field's unwrapped (post-`_unwrap()`) value, eliminating `getattr` + `_unwrap()` per launch.
-#    Keyed by `id(annotated_type)` so one instance reused under several ancestor annotations keeps a per-view entry.
+
 
 _frozen_dc_plans: dict[
     tuple[int, DataclassSchema, ArgumentPath], tuple[set[ArgumentPath], tuple[tuple[str, ArgumentPath, Any], ...]]
@@ -148,48 +144,23 @@ def _get_frozen_dc_plan(
     return plan
 
 
-def _compute_frozen_dc_unwrapped(v: Any, fields_dict: Mapping[str, DataclassMember]) -> dict[str, Any]:
-    """field_name -> unwrapped value for a frozen dataclass (no caching)."""
-    unwrapped: dict[str, Any] = {}
-    for field in fields_dict.values():
-        val = getattr(v, field.name)
-        if _tensor_wrapper._any_tensor_constructed and type(val) in _TENSOR_WRAPPER_TYPES:
-            val = val._unwrap()
-        unwrapped[field.name] = val
-    return unwrapped
-
-
-def _get_frozen_dc_unwrapped(
-    v: Any, struct_cls: DataclassSchema, fields_dict: Mapping[str, DataclassMember]
-) -> dict[str, Any]:
-    """field_name -> unwrapped value for a frozen dataclass, cached on the instance.
-
-    Keyed by `id(struct_cls)` so a subclass instance reused under several ancestor annotations keeps a distinct entry
-    per view. The stored `(struct_cls, ...)` tuple is identity-checked on read, so a recycled `id` or a metaclass
-    that makes two ancestors compare/hash equal cannot serve the wrong view.
-
-    """
-    cache = getattr(v, "_qd_dc_unwrapped", None)
-    if cache is not None:
-        hit = cache.get(id(struct_cls))
-        if hit is not None and hit[0] is struct_cls:  # identity guard against a recycled id
-            return hit[1]
-    unwrapped = _compute_frozen_dc_unwrapped(v, fields_dict)
-    if cache is None:
-        try:
-            object.__setattr__(v, "_qd_dc_unwrapped", {id(struct_cls): (struct_cls, unwrapped)})
-        except AttributeError:
-            pass
-    else:
-        cache[id(struct_cls)] = (struct_cls, unwrapped)
+def _cache_frozen_dc_all_field(v: Any, struct_cls: DataclassSchema, fields_dict: Mapping[str, DataclassMember]) -> None:
+    """Populate the existing per-instance all-Field verdict without caching member values."""
     # Cache whether ALL unwrapped values are Fields (zero launch-context slots); this depends on the active field
-    # subset, so it is keyed per annotated type like the unwrapped values above.
+    # subset, so it is keyed per annotated type.
     all_field_cache = getattr(v, "_qd_all_field", None)
     _af_hit = None if all_field_cache is None else all_field_cache.get(id(struct_cls))
     if _af_hit is None or _af_hit[0] is not struct_cls:
         from quadrants.lang.field import Field as _Field  # pylint: disable=C0415
 
-        _all_field = all(isinstance(fv, _Field) for fv in unwrapped.values())
+        _all_field = True
+        for name in fields_dict:
+            value = getattr(v, name)
+            if _tensor_wrapper._any_tensor_constructed and type(value) in _TENSOR_WRAPPER_TYPES:
+                value = value._impl
+            if not isinstance(value, _Field):
+                _all_field = False
+                break
         if all_field_cache is None:
             try:
                 object.__setattr__(v, "_qd_all_field", {id(struct_cls): (struct_cls, _all_field)})
@@ -197,7 +168,6 @@ def _get_frozen_dc_unwrapped(
                 pass
         else:
             all_field_cache[id(struct_cls)] = (struct_cls, _all_field)
-    return unwrapped
 
 
 class FuncBase:
@@ -529,23 +499,11 @@ class FuncBase:
         return global_vars
 
     @staticmethod
-    def cast_float(x: float | np.floating | np.integer | int) -> float:
-        if not isinstance(x, (int, float, np.integer, np.floating)):
-            raise ValueError(f"Invalid argument type '{type(x)}")
-        return float(x)
-
-    @staticmethod
-    def cast_int(x: int | np.integer) -> int:
-        if not isinstance(x, (int, np.integer)):
-            raise ValueError(f"Invalid argument type '{type(x)}")
-        return int(x)
-
-    @staticmethod
     def _recursive_set_args(
         used_py_dataclass_parameters: set[ArgumentPath],
         py_dataclass_basename: ArgumentPath,
         launch_ctx: KernelLaunchContext,
-        launch_ctx_buffer: DefaultDict[KernelBatchedArgType, list[tuple]],
+        batched_leaf_arguments_by_type: DefaultDict[KernelBatchedArgType, list[tuple]],
         needed_arg_type: Any,
         provided_arg_type: Type,
         v: Any,
@@ -586,7 +544,7 @@ class FuncBase:
         if (
             _tensor_wrapper._any_tensor_constructed and type(v) in _TENSOR_WRAPPER_TYPES
         ):  # pyright: ignore[reportOptionalMemberAccess]
-            v = v._unwrap()
+            v = v._impl
 
         needed_arg_type_id = id(needed_arg_type)
         needed_arg_basetype = type(needed_arg_type)
@@ -598,8 +556,6 @@ class FuncBase:
         # `Kernel.__call__`, plus the defensive in-struct unwrap immediately above); by the time we get here `v`
         # is always the bare impl.
         if needed_arg_type is _TensorClass:
-            if type(v) in _TENSOR_WRAPPER_TYPES:
-                v = v._unwrap()
             if isinstance(v, Ndarray) or _is_external_array(v):
                 needed_arg_type = cast(Type, _TENSOR_T_NDARRAY_LAUNCH_ANNOTATION)
                 needed_arg_type_id = id(needed_arg_type)
@@ -615,16 +571,16 @@ class FuncBase:
         if needed_arg_type_id in primitive_types.real_type_ids:
             if not isinstance(v, (float, int, np.floating, np.integer)):
                 raise QuadrantsRuntimeTypeError.get((index,), needed_arg_type.to_string(), provided_arg_type)
-            launch_ctx_buffer[_FLOAT].append((index, float(v)))
+            batched_leaf_arguments_by_type[_FLOAT].append((index, float(v)))
             return 1, False
         if needed_arg_type_id in primitive_types.integer_type_ids:
             if not isinstance(v, (int, np.integer, np.bool_)):
                 raise QuadrantsRuntimeTypeError.get((index,), needed_arg_type.to_string(), provided_arg_type)
             v = int(v)
             if is_signed(cook_dtype(needed_arg_type)):
-                launch_ctx_buffer[_INT].append((index, v))
+                batched_leaf_arguments_by_type[_INT].append((index, v))
             else:
-                launch_ctx_buffer[_UINT].append((index, v))
+                batched_leaf_arguments_by_type[_UINT].append((index, v))
             # See for reference: https://docs.python.org/3/c-api/long.html#c.PyLong_FromLong
             return 1, _is_cpython and -5 <= v <= 256
         if is_runtime_dataclass_schema(needed_arg_type):
@@ -633,18 +589,20 @@ class FuncBase:
             assert provided_arg_type is expected_type
             idx = 0
             is_launch_ctx_cacheable = True
-            # PERF: Cache active field paths and unwrapped values to avoid scanning unused fields on each launch.
+            # PERF: Cache active field paths to avoid scanning unused fields on each launch.
             plan = _get_frozen_dc_plan(
                 used_py_dataclass_parameters, needed_arg_type, py_dataclass_basename, needed_arg_fields
             )
-            unwrapped = _get_frozen_dc_unwrapped(v, needed_arg_type, needed_arg_fields)
+            _cache_frozen_dc_all_field(v, needed_arg_type, needed_arg_fields)
             for field_name, field_full_name, field_type in plan:
-                field_value = unwrapped[field_name]
+                field_value = getattr(v, field_name)
+                if _tensor_wrapper._any_tensor_constructed and type(field_value) in _TENSOR_WRAPPER_TYPES:
+                    field_value = field_value._impl
                 num_args_, is_member_cacheable = FuncBase._recursive_set_args(
                     used_py_dataclass_parameters,
                     field_full_name,
                     launch_ctx,
-                    launch_ctx_buffer,
+                    batched_leaf_arguments_by_type,
                     field_type,
                     type(field_value),
                     field_value,
@@ -661,9 +619,9 @@ class FuncBase:
             v_primal = v.arr
             v_grad = v.grad.arr if v.grad else None
             if v_grad is None:
-                launch_ctx_buffer[_QD_ARRAY].append((index, v_primal))
+                batched_leaf_arguments_by_type[_QD_ARRAY].append((index, v_primal))
             else:
-                launch_ctx_buffer[_QD_ARRAY_WITH_GRAD].append((index, v_primal, v_grad))
+                batched_leaf_arguments_by_type[_QD_ARRAY_WITH_GRAD].append((index, v_primal, v_grad))
             return 1, True
         if needed_arg_basetype is ndarray_type.NdarrayType:
             # v is things like torch Tensor and numpy array
@@ -766,9 +724,9 @@ class FuncBase:
         if issubclass(needed_arg_basetype, MatrixType):
             cast_func: Callable[[Any], int | float] | None = None
             if needed_arg_type.dtype in primitive_types.real_types:
-                cast_func = FuncBase.cast_float
+                cast_func = cast_float
             elif needed_arg_type.dtype in primitive_types.integer_types:
-                cast_func = FuncBase.cast_int
+                cast_func = cast_int
             else:
                 raise ValueError(f"Matrix dtype {needed_arg_type.dtype} is not integer type or real type.")
 
@@ -799,6 +757,6 @@ class FuncBase:
             return 0, True
         if needed_arg_basetype is sparse_matrix_builder:
             # Pass only the base pointer of the qd.types.sparse_matrix_builder() argument
-            launch_ctx_buffer[_UINT].append((index, v._get_ndarray_addr()))
+            batched_leaf_arguments_by_type[_UINT].append((index, v._get_ndarray_addr()))
             return 1, True
         raise ValueError(f"Argument type mismatch. Expecting {needed_arg_type}, got {type(v)}.")

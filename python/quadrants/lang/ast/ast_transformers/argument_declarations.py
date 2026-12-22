@@ -69,7 +69,7 @@ from quadrants.lang.util import (
 from quadrants.types import annotations, ndarray_type, primitive_types
 
 
-def _decl_and_create_variable(
+def prepare_argument_declaration(
     ctx: FuncCompilePassContext,
     annotation: Any,
     name: str,
@@ -108,7 +108,7 @@ def _decl_and_create_variable(
             )
         if marker == _TENSOR_T_FIELD_MARKER:
             # Field branch: behave exactly like a template arg.
-            return False, py_value._unwrap() if isinstance(py_value, _TensorClass) else py_value
+            return False, py_value._impl if isinstance(py_value, _TensorClass) else py_value
         raise AssertionError(f"unknown qd.Tensor marker: {marker!r}")
     if annotation == annotations.template or isinstance(annotation, (annotations.template, QdTupleSchema)):
         return False, py_value
@@ -155,10 +155,10 @@ def bind_kernel_arg(
 ) -> None:
     """Bind a direct kernel argument, delegating dataclasses to the shared member binder."""
     if is_runtime_dataclass_schema(argument_type):
-        bind_dataclass(ctx, (argument_name,), argument_type, this_arg_mem_spec_sig, arg_value)
+        decl_dataclass_args(ctx, (argument_name,), argument_type, this_arg_mem_spec_sig, arg_value)
         return
 
-    needs_declaration_call, obj = _decl_and_create_variable(
+    needs_declaration_call, obj = prepare_argument_declaration(
         ctx,
         argument_type,
         argument_name,
@@ -173,7 +173,7 @@ def bind_kernel_arg(
     ctx.create_variable(argument_name, obj)
 
 
-def bind_dataclass(
+def decl_dataclass_args(
     ctx: FuncCompilePassContext,
     parent_argument_path: ArgumentPath,
     argument_type: Any,
@@ -213,7 +213,7 @@ def bind_dataclass(
             # Keep the Python value so qd.static(config.field) can evaluate it at compile time.
             value = child
         elif is_runtime_dataclass_schema(field.type):
-            bind_dataclass(
+            decl_dataclass_args(
                 ctx,
                 argument_path,
                 field.type,
@@ -230,7 +230,7 @@ def bind_dataclass(
                 if this_arg_mem_spec_sig is not None
                 else _build_arg_mem_spec_sig(child, field.type, format_argument_path(argument_path))
             )
-            needs_declaration_call, value = _decl_and_create_variable(
+            needs_declaration_call, value = prepare_argument_declaration(
                 ctx, field.type, format_argument_path(argument_path), field_mem_spec_sig, "", child
             )
             if needs_declaration_call:
@@ -297,7 +297,7 @@ def bind_nested_dataclasses(ctx: FuncCompilePassContext) -> None:
             continue
 
         schema, _ = pass_ctx.runtime_schema_by_id[id(dataclass_instance)]
-        bind_dataclass(ctx, argument_path, schema, None, dataclass_instance)
+        decl_dataclass_args(ctx, argument_path, schema, None, dataclass_instance)
         pass_ctx.launch_infos_for_root_dataclasses_in_data_oriented.append((arg_idx, path, argument_path, schema))
 
 
@@ -338,14 +338,14 @@ def declare_args_for_ndarrays_in_containers(ctx: FuncCompilePassContext) -> None
             _walk_obj(obj.instance, arg_idx, (*path, "instance"), seen)
             return
 
-        # Already handled by bind_dataclass.
+        # Already handled by decl_dataclass_args.
         if id(obj) in ctx.kernel_compile_context.current_pass.bound_dataclass_ids:
             return
 
         if isinstance(obj, QdTuple):
             for index, child in enumerate(obj):
                 if isinstance(child, _TensorClass):
-                    child = child._unwrap()
+                    child = child._impl
                 if isinstance(child, _ndarray.Ndarray):
                     _register_ndarray(child, arg_idx, (*path, index))
                 elif is_container(child) or isinstance(child, BoundQuadrantsCallable):
@@ -356,7 +356,7 @@ def declare_args_for_ndarrays_in_containers(ctx: FuncCompilePassContext) -> None
             for field in dataclasses.fields(obj):
                 child = getattr(obj, field.name)
                 if isinstance(child, _TensorClass):
-                    child = child._unwrap()
+                    child = child._impl
                 if isinstance(child, _ndarray.Ndarray):
                     _register_ndarray(child, arg_idx, (*path, field.name))
                 elif is_dataclass_instance(child) or is_data_oriented(child):
@@ -368,7 +368,7 @@ def declare_args_for_ndarrays_in_containers(ctx: FuncCompilePassContext) -> None
         else:
             for attr_name, attr_val in vars(obj).items():
                 if isinstance(attr_val, _TensorClass):
-                    attr_val = attr_val._unwrap()
+                    attr_val = attr_val._impl
                 if isinstance(attr_val, _ndarray.Ndarray):
                     _register_ndarray(attr_val, arg_idx, (*path, attr_name))
                 elif is_container(attr_val):
@@ -428,19 +428,19 @@ def declare_args_for_ndarrays_in_containers(ctx: FuncCompilePassContext) -> None
             continue
         val = ctx.py_args[i]
         if isinstance(val, _TensorClass):
-            val = val._unwrap()
+            val = val._impl
         if isinstance(val, _ndarray.Ndarray):
             continue
         if isinstance(val, QdTuple) or is_dataclass_instance(val):
             _walk_obj(val, i, (), {id(val)})
-        elif hasattr(val, "__dict__"):
+        elif is_data_oriented(val):
             _walk_obj(val, i, (), {id(val)})
 
 
 def _unwrap_tensor(data: Any) -> Any:
     """Unwrap a `qd.Tensor` wrapper to its bare impl, if needed."""
     if isinstance(data, _TensorClass):
-        return data._unwrap()
+        return data._impl
     return data
 
 
