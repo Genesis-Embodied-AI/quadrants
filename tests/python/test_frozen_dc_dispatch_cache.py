@@ -222,7 +222,7 @@ def test_dataclass_subclass_shares_schema_across_base_annotations(field_backend:
 @test_utils.test(arch=qd.cpu)
 def test_frozen_dc_caches_identity_keyed_against_metaclass_eq() -> None:
     """Check that schemas and launch caches distinguish dataclasses with metaclass-equal source classes."""
-    from quadrants.lang._func_base import (
+    from quadrants.lang._runtime_typing.dataclass_launch_values import (
         _all_fields_by_dataclass_instance,
         _get_frozen_dc_unwrapped,
         _member_values_by_dataclass_instance,
@@ -454,7 +454,7 @@ def test_grouped_on_struct_ndarray_after_field_to_ndarray_switch():
 @test_utils.test(arch=qd.cpu)
 def test_dataclass_launch_values_do_not_add_instance_attributes(storage: str) -> None:
     """Check that repeated launch-value reads work without adding attributes, including for slotted dataclasses."""
-    from quadrants.lang._func_base import (
+    from quadrants.lang._runtime_typing.dataclass_launch_values import (
         _get_frozen_dc_unwrapped,
     )
 
@@ -488,7 +488,7 @@ def test_dataclass_launch_value_cache_does_not_retain_parent_through_member() ->
     import gc
     import weakref
 
-    from quadrants.lang._func_base import (
+    from quadrants.lang._runtime_typing.dataclass_launch_values import (
         _get_frozen_dc_unwrapped,
     )
 

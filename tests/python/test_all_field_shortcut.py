@@ -24,7 +24,7 @@ from tests.helpers import test_utils
 
 def _cached_all_field(obj, annotated):
     """Read the `all-Field` verdict for `annotated` (identity-guarded), or None if absent."""
-    from quadrants.lang._func_base import (
+    from quadrants.lang._runtime_typing.dataclass_launch_values import (
         _all_fields_by_dataclass_instance,
     )
 
