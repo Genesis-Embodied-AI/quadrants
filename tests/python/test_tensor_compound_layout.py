@@ -65,7 +65,7 @@ def test_compound_layout_kernel_writes(backend: qd.Backend, dtype: MatrixType, l
     x = qd.tensor(dtype, shape, backend=backend, layout=layout)
     expected = test_utils.new_numpy_tensor_containing_index_codes(shape, x.element_shape)
 
-    test_utils.fill_index_codes(x, dtype)
+    test_utils.fill_index_codes(x)
 
     np.testing.assert_array_equal(x.to_numpy(), expected)
 
@@ -589,7 +589,7 @@ def test_compound_layout_kernel_specialization(backend: qd.Backend, dtype: Matri
 
     for layout in (None, (1, 0), None):
         x = qd.tensor(dtype, shape, backend=backend, layout=layout)
-        test_utils.fill_index_codes(x, dtype)
+        test_utils.fill_index_codes(x)
 
         np.testing.assert_array_equal(x.to_numpy(), expected)
 

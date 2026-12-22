@@ -93,7 +93,7 @@ def fill_tensor_with_index_codes(x: qd.Template) -> None:
 
 
 @qd.kernel
-def fill_index_codes(x: qd.Tensor, dtype: qd.Template) -> None:
+def fill_index_codes(x: qd.Tensor) -> None:
     """Write each scalar component's index code through canonical kernel indices."""
     fill_tensor_with_index_codes(x)
 
