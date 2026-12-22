@@ -1,8 +1,8 @@
 """Record native argument destinations independently of compilation and launch traversal order."""
 
 # pyright: reportPrivateImportUsage=false
-# Reason: torch.zeros_like is public torch API, but pyright 1.1.409+ flags
-# it as private because torch's stubs don't re-export it via __all__.
+# Reason: torch.zeros_like is public torch API, but pyright 1.1.409+ flags it as private because torch's stubs don't
+# re-export it via __all__.
 import math
 import sys
 import warnings
@@ -56,6 +56,7 @@ LaunchArgumentAnnotation: TypeAlias = (
     DataclassSchema
     | type
     | DataTypeCxx
+    | primitive_types.RefType
     | ndarray_type.NdarrayType
     | MatrixType
     | StructType
