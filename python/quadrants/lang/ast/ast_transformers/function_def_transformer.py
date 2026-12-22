@@ -7,6 +7,7 @@ from quadrants.lang import (
     impl,
     kernel_arguments,
 )
+from quadrants.lang._kernel_launch_plan import ContainerLaunchPlan
 from quadrants.lang._name_utils import (
     create_argument_path_from_parts,
 )
@@ -48,9 +49,11 @@ class FunctionDefTransformer:
         assert compiling_callable is not None
         compiling_callable.finalize_rets()
 
+        pass_ctx = ctx.kernel_compile_context.current_pass
+        pass_ctx.argument_launch_plans = [None] * len(runtime_arg_metas)
         for i in range(len(args.args)):
             runtime_arg_meta = runtime_arg_metas[i]
-            bind_kernel_arg(
+            pass_ctx.argument_launch_plans[i] = bind_kernel_arg(
                 ctx,
                 runtime_arg_meta.name,
                 runtime_arg_meta.annotation,
@@ -75,10 +78,11 @@ class FunctionDefTransformer:
                 # Discovery also visits unused dataclasses, so skip binding here and reject only if accessed.
                 continue
             schema, _ = schema_entry
-            decl_dataclass_args(ctx, argument_path, schema, None, dataclass_instance)
-            ctx.kernel_compile_context.current_pass.launch_infos_for_root_dataclasses_in_data_oriented.append(
-                (arg_idx, path, argument_path, schema)
-            )
+            argument_launch_plan = pass_ctx.argument_launch_plans[arg_idx]
+            assert isinstance(argument_launch_plan, ContainerLaunchPlan)
+            for member_name in path:
+                argument_launch_plan = argument_launch_plan.get_container_member(member_name)
+            decl_dataclass_args(ctx, argument_path, schema, None, argument_launch_plan, dataclass_instance)
         declare_args_for_ndarrays_in_containers(ctx)
         compiling_callable.finalize_params()
         # remove original args

@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, Any, List, NamedTuple
 from quadrants._lib import core as _qd_core
 from quadrants._lib.core.quadrants_python import ASTBuilder
 from quadrants.lang import expr, impl
+from quadrants.lang._kernel_launch_plan import ArgumentLaunchPlan
 from quadrants.lang._name_utils import ArgumentPath
 from quadrants.lang._ndrange import ndrange
 from quadrants.lang._runtime_typing.types import (
@@ -199,10 +200,10 @@ class KernelCompileContext:
 
 
 class MemberBinding(NamedTuple):
-    """A member's pruning path, declared type, and result of compiling an access."""
+    """A member's pruning path, runtime annotation from its inferred schema, and result of compiling an access."""
 
     argument_path: ArgumentPath
-    annotation: Any
+    runtime_annotation: Any
     # Result of compiling a member access: an Expr for a runtime scalar, an array representation, a Python constant, or
     # a nested dataclass instance.
     member_access_result: Any
@@ -214,7 +215,8 @@ class KernelCompilePassContext:
     def __init__(self, pass_idx: int) -> None:
         self.pass_idx: int = pass_idx
         self.ndarray_to_any_array: dict[int, Any] = {}
-        self.argument_slots_and_paths_for_ndarrays_in_containers: list[tuple[int, int, tuple[str, ...]]] = []
+        self.ndarray_argument_paths: set[ArgumentPath] = set()
+        self.argument_launch_plans: list[ArgumentLaunchPlan | None] = []
         # (parent ID, attribute name) pairs for outermost dataclasses stored on data-oriented instances.
         # Used to reject dataclass accesses through undiscovered attributes, such as properties.
         self.discovered_outer_dataclass_parent_id_attribute_name_pair_set: set[tuple[int, str]] = set()
@@ -227,10 +229,6 @@ class KernelCompilePassContext:
         # Dataclass-annotated kernel arg    Always                 Always, even if unused
         # Nested dataclass-typed field      Every declared path    Only paths kept by pruning
         self.bound_dataclass_ids: set[int] = set()
-        # Dataclass roots: (argument index, attribute path, argument path, declared type).
-        self.launch_infos_for_root_dataclasses_in_data_oriented: list[
-            tuple[int, tuple[str, ...], ArgumentPath, type]
-        ] = []
         # Carry caller loop depth into fresh qd.func contexts so backward-mode dynamic-range checks see outer loops.
         # Saved and restored around each call.
         self.caller_loop_depth: int = 0
@@ -572,10 +570,10 @@ def resolve_bound_member(func_ctx: FuncCompilePassContext, parent: Any, node: as
         pruning.mark_used(pruning.KERNEL_FUNC_ID, binding.argument_path)
     if (
         is_dataclass_instance(parent)
-        and id(binding.annotation) in primitive_types.type_ids
+        and id(binding.runtime_annotation) in primitive_types.type_ids
         and not func_ctx.is_in_static_scope()
     ):
         # Preserve the inferred numeric width when compiling a constant dataclass member.
-        return expr.Expr(binding.member_access_result, dtype=binding.annotation)
+        return expr.Expr(binding.member_access_result, dtype=binding.runtime_annotation)
 
     return binding.member_access_result

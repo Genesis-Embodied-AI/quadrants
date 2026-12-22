@@ -1,10 +1,4 @@
-"""Tests for frozen-dataclass dispatch caching.
-
-Verifies that the per-launch field plan cache (`_frozen_dc_plans`) in `_func_base._recursive_set_args` works correctly
-for frozen dataclasses with ndarray fields. The caching must be transparent: repeated calls with the same instance must
-produce identical results, and the cached values must not interfere when the same struct type is used with different
-kernel instances or when a new struct instance is created.
-"""
+"""Check frozen dataclass launch plans across calls, kernels, and resets."""
 
 import dataclasses
 
@@ -12,7 +6,6 @@ import numpy as np
 import pytest
 
 import quadrants as qd
-from quadrants.lang._func_base import _frozen_dc_plans, _get_frozen_dc_plan
 from quadrants.lang._runtime_typing.dataclass_schemas import (
     cached_infer_dataclass_schema,
 )
@@ -204,19 +197,13 @@ def test_dataclass_subclass_shares_schema_across_base_annotations(field_backend:
 
 
 # ---------------------------------------------------------------------------
-# all-Field cache: the _recursive_set_args shortcut must be keyed per annotated type.
-# ---------------------------------------------------------------------------
-
-
-# ---------------------------------------------------------------------------
 # Identity keying: the per-annotation caches must not conflate two metaclass-equal ancestors.
 # ---------------------------------------------------------------------------
 
 
 @test_utils.test(arch=qd.cpu)
-def test_frozen_dc_caches_identity_keyed_against_metaclass_eq() -> None:
-    """Check that schemas and launch caches distinguish dataclasses with metaclass-equal source classes."""
-    from quadrants.lang._func_base import _cache_frozen_dc_all_field
+def test_dataclass_schemas_distinguish_metaclass_equal_classes() -> None:
+    """Check that schemas distinguish dataclasses with metaclass-equal source classes."""
 
     class EqMeta(type):
         # Hostile spoof: make distinct classes compare and hash equal, which a class-keyed dict would conflate.
@@ -245,12 +232,6 @@ def test_frozen_dc_caches_identity_keyed_against_metaclass_eq() -> None:
     schema2 = cached_infer_dataclass_schema(Base2(sub.x2), "base2")
     assert schema1 is not schema2 and schema1 != schema2
     assert len({schema1, schema2}) == 2
-
-    for schema in (schema1, schema2):
-        _cache_frozen_dc_all_field(sub, schema, schema.fields)
-    all_field_cache = sub._qd_all_field
-    for schema in (schema1, schema2):
-        assert all_field_cache[id(schema)][0] is schema
 
 
 # ---------------------------------------------------------------------------
@@ -293,74 +274,6 @@ def test_frozen_dc_cache_many_fields():
     use_two(state)
     np.testing.assert_allclose(arrays[0].to_numpy(), [1.0, 1.0, 1.0, 1.0])
     np.testing.assert_allclose(arrays[9].to_numpy(), [2.0, 2.0, 2.0, 2.0])
-
-
-# -----------------------------------------------------------------------------------------------------------------------
-# id() reuse guard: _get_frozen_dc_plan must not return a stale plan when a new used_params set is allocated at the same
-# address as a garbage-collected one.
-# -----------------------------------------------------------------------------------------------------------------------
-
-
-@test_utils.test(arch=qd.cpu)
-def test_frozen_dc_plan_id_reuse_guard():
-    """Simulate id() reuse: after the original used_params set is deleted, a new set at the same address must not
-    receive the stale cached plan.  CPython 3.13+ (mimalloc) makes this scenario likely in practice.
-    """
-    from quadrants.lang._name_utils import create_argument_path
-
-    @dataclasses.dataclass(frozen=True)
-    class S:
-        x: qd.types.NDArray[qd.i32, 1]
-
-    schema = cached_infer_dataclass_schema(S(qd.ndarray(qd.i32, shape=(1,))), "S")
-    fields_dict = schema.fields
-    flat_x = create_argument_path(("S",), "x")
-
-    params_a = {flat_x, ("S", "y")}
-    plan_a = _get_frozen_dc_plan(params_a, schema, ("S",), fields_dict)
-    assert len(plan_a) == 1
-    assert plan_a[0][0] == "x"
-    assert plan_a[0][1] == flat_x
-
-    saved_id = id(params_a)
-    del params_a
-
-    params_b = {("S", "z")}
-    if id(params_b) == saved_id:
-        plan_b = _get_frozen_dc_plan(params_b, schema, ("S",), fields_dict)
-        assert plan_b == (), (
-            f"id() reuse guard failed: got plan {plan_b!r} from a stale cache entry "
-            f"instead of empty tuple for params_b={params_b!r}"
-        )
-
-
-# -----------------------------------------------------------------------------------------------------------------------
-# qd.reset() must clear _frozen_dc_plans so stale entries from a previous qd.init() cycle don't leak into a fresh
-# session.
-# -----------------------------------------------------------------------------------------------------------------------
-
-
-@test_utils.test(arch=qd.cpu)
-def test_frozen_dc_plans_cleared_on_reset():
-    """After qd.reset(), _frozen_dc_plans must be empty."""
-
-    @dataclasses.dataclass(frozen=True)
-    class State:
-        a: qd.types.NDArray[qd.i32, 1]
-
-    @qd.kernel
-    def fill(state: State):
-        for i in range(4):
-            state.a[i] = 7
-
-    a = qd.ndarray(qd.i32, shape=(4,))
-    fill(State(a=a))
-    np.testing.assert_array_equal(a.to_numpy(), [7, 7, 7, 7])
-
-    assert len(_frozen_dc_plans) > 0, "Plan cache should be populated after kernel call"
-
-    qd.reset()
-    assert len(_frozen_dc_plans) == 0, "qd.reset() must clear _frozen_dc_plans"
 
 
 # ---------------------------------------------------------------------------
