@@ -29,7 +29,7 @@ _M, _N = 3, 4
 
 @test_utils.test(arch=qd.cpu)
 def test_frozen_dc_cache_basic_ndarray():
-    """Repeated kernel calls produce correct results without caching member values on the frozen dataclass."""
+    """Calling a kernel with a frozen-dataclass struct arg multiple times produces correct results each time."""
 
     @dataclasses.dataclass(frozen=True)
     class State:
