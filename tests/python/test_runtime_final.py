@@ -201,11 +201,11 @@ def test_string_alias_to_subscripted_final() -> None:
 
 
 @pytest.mark.parametrize(
-    "value", [np.bool_(True), np.int32(3), np.int64(3), np.uint64(3), np.float32(0.5), np.float64(0.5), np.str_("x")]
+    "value", [np.bool_(True), np.int32(3), np.int64(3), np.uint64(3), np.float32(0.5), np.float64(0.5)]
 )
 @test_utils.test()
-def test_numpy_final_scalar_is_rejected_when_used(value: object) -> None:
-    """Check that accessing a NumPy scalar Final member raises an error."""
+def test_numpy_final_scalar_is_supported_when_used(value: object) -> None:
+    """Check that a numeric NumPy scalar Final member can be used as a compile-time constant."""
 
     @dataclasses.dataclass(frozen=True)
     class Config:
@@ -216,8 +216,24 @@ def test_numpy_final_scalar_is_rejected_when_used(value: object) -> None:
     def used(config: qd.RuntimeTyped) -> qd.i32:
         return qd.static(int(config.value))
 
-    with pytest.raises(TypeError, match="config.value.*NumPy scalars are not supported"):
-        used(Config(value))
+    assert used(Config(value)) == int(value)
+
+
+@pytest.mark.parametrize("value", [np.bool_(True), np.int32(3), np.uint64(3), np.float32(0.5), np.float64(0.5)])
+def test_numpy_constant_and_enum_value_signatures(value: object) -> None:
+    """Check that numeric NumPy constants preserve their dtype and bytes, including inside enum values."""
+    from quadrants.lang._final.final_constant_values import get_constant_value_spec_sig
+
+    expected = ("numpy", value.dtype.str, value.tobytes())
+    for target in (SpecSigTarget.MEMORY, SpecSigTarget.DISK):
+        assert get_constant_value_spec_sig(value, target) == expected
+
+    class Mode(enum.Enum):
+        VALUE = value
+
+    signature = get_constant_value_spec_sig(Mode.VALUE, SpecSigTarget.MEMORY)
+    assert signature[-2] == expected
+    assert signature[-1] == (("VALUE", expected),)
 
 
 @test_utils.test()
@@ -774,8 +790,8 @@ def test_final_arguments_reuse_cache_keyed_by_argument_id_tuple(monkeypatch: pyt
         for base in (int, float, str, np.int64, np.float64, np.str_)
     ]
     + [
-        pytest.param(base, False, "NumPy scalars are not supported", id=f"numpy-{base.__name__}")
-        for base in (np.bool_, np.int32, np.int64, np.uint64, np.float32, np.float64, np.str_)
+        pytest.param(base, False, "Only supported NumPy numeric scalars", id=f"numpy-{base.__name__}")
+        for base in (np.str_, np.complex64, np.complex128)
     ]
     + [
         pytest.param(list, False, "not a supported compile-time constant", id="list"),
@@ -787,8 +803,8 @@ def test_final_arguments_reuse_cache_keyed_by_argument_id_tuple(monkeypatch: pyt
 def test_final_rejects_unsupported_values(
     value_type: type, use_subclass: bool, error_message: str, spec_sig_target: SpecSigTarget, in_enum: bool
 ) -> None:
-    """Check that custom scalar subclasses, NumPy scalars, lists and application objects cannot produce memory or
-    disk Final-value signatures, either directly or as enum values.
+    """Check that custom scalar subclasses, unsupported NumPy types, lists and application objects cannot produce
+    memory or disk constant signatures, either directly or as enum values.
     """
     from quadrants.lang._final.final_constant_values import get_constant_value_spec_sig
 
@@ -815,7 +831,7 @@ def test_final_rejects_unsupported_values(
         value = Mode.VALUE
 
     with pytest.raises(TypeError, match=error_message):
-        get_constant_value_spec_sig(value, spec_sig_target=spec_sig_target, allow_numpy=False)
+        get_constant_value_spec_sig(value, spec_sig_target=spec_sig_target)
 
 
 @test_utils.test()

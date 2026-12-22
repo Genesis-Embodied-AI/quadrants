@@ -194,7 +194,7 @@ def _canonical_attr_value(val: Any, spec_sig_target: SpecSigTarget) -> Any:
             get_constant_value_spec_sig,
         )
 
-        return ("scalarsub", get_constant_value_spec_sig(val, spec_sig_target, allow_numpy=False))
+        return ("scalarsub", get_constant_value_spec_sig(val, spec_sig_target))
     if isinstance(val, float):  # exact float (subclasses routed above); IEEE bits so `0.0`/`-0.0` never collapse
         return (type(val).__qualname__, _unpack_u64(_pack_f64(val))[0])
     if isinstance(val, complex):

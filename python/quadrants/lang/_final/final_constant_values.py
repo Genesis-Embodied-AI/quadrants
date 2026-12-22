@@ -36,19 +36,14 @@ def _build_enum_member_map_spec_sig(cls: type, spec_sig_target: SpecSigTarget) -
     if not isinstance(member_map, dict):
         return ()
     return tuple(
-        (name, get_constant_value_spec_sig(member.value, spec_sig_target, allow_numpy=False))
-        for name, member in member_map.items()
+        (name, get_constant_value_spec_sig(member.value, spec_sig_target)) for name, member in member_map.items()
     )
 
 
 # FIXME: Cache enum validation and specialization signatures under the documented immutability assumption.
 # Benchmark this before migrating frequently used Genesis Config objects to dataclass Final fields.
-def get_constant_value_spec_sig(
-    value: Any, spec_sig_target: SpecSigTarget, *, allow_numpy: bool = True
-) -> tuple[Any, ...]:
+def get_constant_value_spec_sig(value: Any, spec_sig_target: SpecSigTarget) -> tuple[Any, ...]:
     """Validate a scalar constant and build its specialization signature.
-
-    Final callers and enum payloads disable NumPy support to retain their existing validation.
 
     MEMORY uses class identity. DISK requires classes to be resolvable by their module and qualified name; otherwise
     raise UncacheableFinalValueError so fastcache can skip this call.
@@ -59,8 +54,7 @@ def get_constant_value_spec_sig(
     Revalidate on each launch so a later change to a constant's class cannot silently reuse compiled code.
     """
     if (
-        allow_numpy
-        and isinstance(value, np.generic)
+        isinstance(value, np.generic)
         and type(value) is value.dtype.type
         and value.dtype.kind in ("b", "i", "u", "f")
         and value.dtype.itemsize <= 8
@@ -73,7 +67,7 @@ def get_constant_value_spec_sig(
         # Before the `float`/`int` branches so a mixed-in enum keys by identity, not value.
         _reject_stateful_enum_member(value)
         cls = type(value)
-        value_spec_sig = get_constant_value_spec_sig(value.value, spec_sig_target, allow_numpy=False)
+        value_spec_sig = get_constant_value_spec_sig(value.value, spec_sig_target)
         member_map_spec_sig = _build_enum_member_map_spec_sig(cls, spec_sig_target)
         return (
             _ENUM_SPEC_SIG_TAG,
@@ -88,11 +82,7 @@ def get_constant_value_spec_sig(
             f"Received {cls.__module__}.{cls.__qualname__}, which is not a supported "
             "compile-time constant. Use an exact builtin bool, int, float or str, or a supported enum member. "
             "Custom scalar subclasses are not supported. "
-            + (
-                "Only supported NumPy numeric scalars are accepted."
-                if allow_numpy
-                else "NumPy scalars are not supported."
-            )
+            "Only supported NumPy numeric scalars are accepted."
         )
     return (_SCALAR_SPEC_SIG_TAG, cls.__module__, cls.__qualname__, value)
 
