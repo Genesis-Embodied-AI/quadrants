@@ -30,7 +30,7 @@ from quadrants.lang._runtime_typing.types import (
 )
 from quadrants.lang.exception import QuadrantsRuntimeError, QuadrantsRuntimeTypeError
 from quadrants.lang.matrix import MatrixType
-from quadrants.lang.struct import StructType
+from quadrants.lang.struct import Struct, StructType
 from quadrants.lang.util import cast_float, cast_int, cook_dtype, has_pytorch
 from quadrants.types import (
     ndarray_type,
@@ -197,9 +197,6 @@ def set_launch_args_for_py_obj(
             needed_arg_type = _TENSOR_T_NDARRAY_LAUNCH_ANNOTATION
             needed_arg_type_id = id(needed_arg_type)
             needed_arg_basetype = type(needed_arg_type)
-            # Re-widen py_obj to avoid pyright narrowing it to Ndarray for the remainder of the function (the dispatch
-            # logic below treats py_obj as Any and inspects attributes that don't exist on Ndarray).
-            py_obj = cast(Any, py_obj)
         else:
             # Field/SNode/scalar template: launch path is a no-op (templates don't set kernel args).
             return True
@@ -236,16 +233,17 @@ def set_launch_args_for_py_obj(
         # longer needed. Therefore we strip the element shapes from the shape vector, so that it only holds "real"
         # array shapes.
         is_soa = needed_arg_type.layout == Layout.SOA
-        array_shape = py_obj.shape
-        if math.prod(array_shape) > np.iinfo(np.int32).max:
-            warnings.warn("Ndarray index might be out of int32 boundary but int64 indexing is not supported yet.")
         needed_arg_dtype = needed_arg_type.dtype
         if needed_arg_dtype is None or id(needed_arg_dtype) in primitive_types.type_ids:
             element_dim = 0
         else:
             element_dim = needed_arg_dtype.ndim
-            array_shape = py_obj.shape[element_dim:] if is_soa else py_obj.shape[:-element_dim]
         if isinstance(py_obj, np.ndarray):
+            array_shape = py_obj.shape
+            if math.prod(array_shape) > np.iinfo(np.int32).max:
+                warnings.warn("Ndarray index might be out of int32 boundary but int64 indexing is not supported yet.")
+            if element_dim:
+                array_shape = array_shape[element_dim:] if is_soa else array_shape[:-element_dim]
             # Check ndarray flags is expensive (~250ns), so it is important to order branches according to hit stats
             if py_obj.flags.c_contiguous:
                 pass
@@ -264,6 +262,13 @@ def set_launch_args_for_py_obj(
             import torch  # pylint: disable=C0415
 
             if isinstance(py_obj, torch.Tensor):
+                array_shape = py_obj.shape
+                if math.prod(array_shape) > np.iinfo(np.int32).max:
+                    warnings.warn(
+                        "Ndarray index might be out of int32 boundary but int64 indexing is not supported yet."
+                    )
+                if element_dim:
+                    array_shape = array_shape[element_dim:] if is_soa else array_shape[:-element_dim]
                 if not py_obj.is_contiguous():
                     raise ValueError(
                         "Non contiguous tensors are not supported, please call tensor.contiguous() before "
@@ -354,7 +359,7 @@ def set_launch_args_for_py_obj(
         # Unclear how to make the following pass typing checks StructType implements __instancecheck__,
         # which should be a classmethod, but is currently an instance method.
         # TODO: look into this more deeply at some point
-        if not isinstance(py_obj, needed_arg_type):  # type: ignore
+        if not isinstance(py_obj, Struct) or not isinstance(py_obj, needed_arg_type):  # type: ignore
             raise QuadrantsRuntimeTypeError(
                 f"Argument {type(py_obj)} cannot be converted into required type {needed_arg_type}"
             )
@@ -363,6 +368,16 @@ def set_launch_args_for_py_obj(
     if needed_arg_type is template or needed_arg_basetype is template:
         return True
     if needed_arg_basetype is sparse_matrix_builder:
+        # Import after initialization: linalg imports the kernel module.
+        from quadrants.linalg.sparse_matrix import (
+            SparseMatrixBuilder,  # pylint: disable=import-outside-toplevel
+        )
+
+        if not isinstance(py_obj, SparseMatrixBuilder):
+            raise QuadrantsRuntimeTypeError(
+                f"Argument {type(py_obj)} cannot be converted into required type {needed_arg_type}"
+            )
+
         # Pass only the base pointer of the qd.types.sparse_matrix_builder() argument
         batched_leaf_arguments_by_type[_UINT].append((index, py_obj._get_ndarray_addr()))
         return True
