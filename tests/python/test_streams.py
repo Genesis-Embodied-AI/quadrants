@@ -183,23 +183,34 @@ def test_stream_noop_on_cpu():
 
 @test_utils.test()
 def test_concurrent_streams_with_events():
-    """Two slow kernels on separate streams run concurrently (~1s on GPU), serial fallback on CPU/Metal."""
+    """Check that stream kernels overlap on CUDA/AMDGPU and event waits order their dependent consumer."""
     SPIN_ITERS = 5_000_000
+    supports_overlap = qd.lang.impl.current_cfg().arch in (qd.cuda, qd.amdgpu)
 
     @qd.kernel
     def slow_fill(
         a: qd.types.ndarray(dtype=qd.f32, ndim=1),
         lcg_state: qd.types.ndarray(dtype=qd.i32, ndim=1),
+        sequence: qd.types.ndarray(dtype=qd.i32, ndim=1),
+        tickets: qd.types.ndarray(dtype=qd.i32, ndim=2),
         index: qd.i32,
         value: qd.f32,
     ):
         qd.loop_config(block_dim=1)
         for _ in range(1):
-            x = lcg_state[index]
+            # One atomic counter orders markers across streams without comparing per-SM hardware clocks.
+            start = qd.atomic_add(sequence[0], 1)
+            tickets[index, 0] = start
+            # Make the workload depend on the start marker so it cannot execute before that marker.
+            x = lcg_state[index] + start
             for _j in range(SPIN_ITERS):
                 x = (1664525 * x + 1013904223) % 2147483647
             lcg_state[index] = x
             a[index] = value
+            if qd.static(supports_overlap):
+                # Finish the workload's stores before recording the end marker.
+                qd.simt.grid.mem_fence()
+            tickets[index, 1] = qd.atomic_add(sequence[0], 1)
 
     @qd.kernel
     def add_first_two(a: qd.types.ndarray(dtype=qd.f32, ndim=1)):
@@ -207,57 +218,62 @@ def test_concurrent_streams_with_events():
         for _ in range(1):
             a[2] = a[0] + a[1]
 
-    import time
-
-    # Warm up JIT
-    a_warmup = qd.ndarray(qd.f32, shape=(3,))
-    lcg_warmup = qd.ndarray(qd.i32, shape=(3,))
-    slow_fill(a_warmup, lcg_warmup, 0, 0.0)
-    add_first_two(a_warmup)
-    qd.sync()
-
-    # Serial baseline
     a = qd.ndarray(qd.f32, shape=(3,))
-    lcg = qd.ndarray(qd.i32, shape=(3,))
-    qd.sync()
-    t0 = time.perf_counter()
-    slow_fill(a, lcg, 0, 5.0)
-    slow_fill(a, lcg, 1, 7.0)
+    lcg = qd.ndarray(qd.i32, shape=(2,))
+    sequence = qd.ndarray(qd.i32, shape=(1,))
+    tickets = qd.ndarray(qd.i32, shape=(2, 2))
+
+    # Warm up both kernels before checking overlap.
+    lcg.fill(1)
+    sequence.fill(0)
+    slow_fill(a, lcg, sequence, tickets, 0, 0.0)
     add_first_two(a)
     qd.sync()
-    serial_time = time.perf_counter() - t0
+
+    # Negative control: two kernels on the default stream must have disjoint intervals.
+    sequence.fill(0)
+    slow_fill(a, lcg, sequence, tickets, 0, 5.0)
+    slow_fill(a, lcg, sequence, tickets, 1, 7.0)
+    add_first_two(a)
+    qd.sync()
+    np.testing.assert_array_equal(tickets.to_numpy(), [[0, 1], [2, 3]])
     assert np.isclose(a.to_numpy()[2], 12.0)
 
-    # Streams
-    a = qd.ndarray(qd.f32, shape=(3,))
-    lcg = qd.ndarray(qd.i32, shape=(3,))
     s1 = qd.create_stream()
     s2 = qd.create_stream()
     e1 = qd.create_event()
     e2 = qd.create_event()
-    qd.sync()
-    t0 = time.perf_counter()
-    slow_fill(a, lcg, 0, 5.0, qd_stream=s1)
-    slow_fill(a, lcg, 1, 7.0, qd_stream=s2)
-    e1.record(s1)
-    e2.record(s2)
-    e1.wait()
-    e2.wait()
-    add_first_two(a)
-    qd.sync()
-    stream_time = time.perf_counter() - t0
-    assert np.isclose(a.to_numpy()[2], 12.0)
-
-    speedup = serial_time / stream_time
-    if qd.lang.impl.current_cfg().arch in (qd.cuda, qd.amdgpu):
-        assert speedup > 1.5, f"Expected >1.5x speedup, got {speedup:.2f}x"
-    else:
-        assert speedup > 0.75, f"Expected >=0.75x (serial fallback), got {speedup:.2f}x"
-
-    s1.destroy()
-    s2.destroy()
-    e1.destroy()
-    e2.destroy()
+    attempts: list[list[list[int]]] = []
+    try:
+        # Contention can prevent overlap on an individual attempt, even with working independent streams.
+        for _ in range(3 if supports_overlap else 1):
+            a.fill(0)
+            lcg.fill(1)
+            sequence.fill(0)
+            tickets.fill(-1)
+            qd.sync()
+            slow_fill(a, lcg, sequence, tickets, 0, 5.0, qd_stream=s1)
+            slow_fill(a, lcg, sequence, tickets, 1, 7.0, qd_stream=s2)
+            e1.record(s1)
+            e2.record(s2)
+            e1.wait()
+            e2.wait()
+            add_first_two(a)
+            qd.sync()
+            assert np.isclose(a.to_numpy()[2], 12.0)
+            observed = tickets.to_numpy()
+            attempts.append(observed.tolist())
+            np.testing.assert_array_equal(np.sort(observed.ravel()), [0, 1, 2, 3])
+            assert np.all(observed[:, 0] < observed[:, 1]), attempts
+            if not supports_overlap or max(observed[:, 0]) < min(observed[:, 1]):
+                break
+        else:
+            pytest.fail(f"No stream overlap observed in {len(attempts)} attempts; [start, end] tickets: {attempts}")
+    finally:
+        s1.destroy()
+        s2.destroy()
+        e1.destroy()
+        e2.destroy()
 
 
 @test_utils.test()
@@ -406,69 +422,84 @@ def test_stream_parallel_multiple_loops_per_stream():
 
 
 @test_utils.test()
-def test_stream_parallel_timing():
-    """stream_parallel achieves speedup on GPU, serial fallback elsewhere."""
+def test_stream_parallel_overlap() -> None:
+    """Check stream_parallel overlap on CUDA/AMDGPU, serial fallback elsewhere, and both producer results."""
     SPIN_ITERS = 5_000_000
+    supports_overlap = qd.lang.impl.current_cfg().arch in (qd.cuda, qd.amdgpu)
+    lcg = qd.field(qd.i32, shape=(2,))
+    results = qd.field(qd.i32, shape=(2,))
+    sequence = qd.field(qd.i32, shape=())
+    tickets = qd.field(qd.i32, shape=(2, 2))
 
-    a = qd.field(qd.i32, shape=(2,))
-    b = qd.field(qd.i32, shape=(2,))
+    @qd.func
+    def spin(index: qd.i32) -> None:
+        # A shared counter gives comparable start/end markers across GPU execution units.
+        start = qd.atomic_add(sequence[()], 1)
+        tickets[index, 0] = start
+        # Tie the workload to the start marker, and finish its stores before the end marker.
+        x = lcg[index] + start
+        for _j in range(SPIN_ITERS):
+            x = (1664525 * x + 1013904223) % 2147483647
+        lcg[index] = x
+        results[index] = 5 + 2 * index
+        if qd.static(supports_overlap):
+            qd.simt.grid.mem_fence()
+        tickets[index, 1] = qd.atomic_add(sequence[()], 1)
 
     @qd.kernel
-    def serial_spin():
+    def serial_spin() -> None:
         for _ in range(1):
-            x = a[0]
-            for _j in range(SPIN_ITERS):
-                x = (1664525 * x + 1013904223) % 2147483647
-            a[0] = x
+            spin(0)
         for _ in range(1):
-            x = a[1]
-            for _j in range(SPIN_ITERS):
-                x = (1664525 * x + 1013904223) % 2147483647
-            a[1] = x
+            spin(1)
 
     @qd.kernel
-    def parallel_spin():
+    def parallel_spin() -> None:
         with qd.stream_parallel():
             for _ in range(1):
-                x = b[0]
-                for _j in range(SPIN_ITERS):
-                    x = (1664525 * x + 1013904223) % 2147483647
-                b[0] = x
+                spin(0)
         with qd.stream_parallel():
             for _ in range(1):
-                x = b[1]
-                for _j in range(SPIN_ITERS):
-                    x = (1664525 * x + 1013904223) % 2147483647
-                b[1] = x
+                spin(1)
 
-    import time
-
-    # Warm up
+    # Warm up both paths before checking overlap.
+    lcg.fill(1)
+    sequence[()] = 0
     serial_spin()
     parallel_spin()
     qd.sync()
 
-    qd.sync()
-    t0 = time.perf_counter()
+    # The same instrumented workload on the default stream must not report overlap.
+    sequence[()] = 0
+    results.fill(0)
     serial_spin()
     qd.sync()
-    serial_time = time.perf_counter() - t0
+    np.testing.assert_array_equal(tickets.to_numpy(), [[0, 1], [2, 3]])
+    np.testing.assert_array_equal(results.to_numpy(), [5, 7])
 
-    qd.sync()
-    t0 = time.perf_counter()
-    parallel_spin()
-    qd.sync()
-    stream_time = time.perf_counter() - t0
-
-    speedup = serial_time / stream_time
-    if qd.lang.impl.current_cfg().arch in (qd.cuda, qd.amdgpu):
-        assert speedup > 1.5, (
-            f"Expected >1.5x speedup, got {speedup:.2f}x " f"(serial={serial_time:.3f}s, stream={stream_time:.3f}s)"
-        )
+    attempts: list[list[list[int]]] = []
+    # Allow transient scheduling contention without imposing a wall-clock speedup threshold.
+    for _ in range(3 if supports_overlap else 1):
+        sequence[()] = 0
+        lcg.fill(1)
+        results.fill(0)
+        tickets.fill(-1)
+        qd.sync()
+        parallel_spin()
+        qd.sync()
+        np.testing.assert_array_equal(results.to_numpy(), [5, 7])
+        observed = tickets.to_numpy()
+        attempts.append(observed.tolist())
+        np.testing.assert_array_equal(np.sort(observed.ravel()), [0, 1, 2, 3])
+        assert np.all(observed[:, 0] < observed[:, 1]), attempts
+        if not supports_overlap:
+            np.testing.assert_array_equal(observed, [[0, 1], [2, 3]])
+            break
+        if max(observed[:, 0]) < min(observed[:, 1]):
+            break
     else:
-        assert speedup > 0.75, (
-            f"Expected >=0.75x (serial fallback), got {speedup:.2f}x "
-            f"(serial={serial_time:.3f}s, stream={stream_time:.3f}s)"
+        pytest.fail(
+            f"No stream_parallel overlap observed in {len(attempts)} attempts; [start, end] tickets: {attempts}"
         )
 
 
