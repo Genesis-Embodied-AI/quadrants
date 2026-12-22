@@ -146,7 +146,7 @@ class LaunchContextBufferCache:
         args_hash: "ArgsHash",
         py_args: tuple[Any, ...],
         launch_ctx: KernelLaunchContextCxx,
-        launch_ctx_buffer: dict[KernelBatchedArgType, list[tuple]],
+        batched_leaf_arguments_by_type: dict[KernelBatchedArgType, list[tuple]],
     ) -> None:
         # TODO: It some rare occurrences, arguments can be cached yet not hashable. Ignoring for now...
         cached_launch_ctx = t_kernel.make_launch_context()
@@ -176,10 +176,10 @@ class LaunchContextBufferCache:
             # Containers without weak-reference support cannot safely use this identity cache.
             return
 
-        if launch_ctx_args := launch_ctx_buffer.get(_QD_ARRAY):
+        if launch_ctx_args := batched_leaf_arguments_by_type.get(_QD_ARRAY):
             _, arrs = zip(*launch_ctx_args)
             launch_ctx_cache_tracker_ += [ReferenceType(arr, _evict_callback) for arr in arrs]
-        if launch_ctx_args := launch_ctx_buffer.get(_QD_ARRAY_WITH_GRAD):
+        if launch_ctx_args := batched_leaf_arguments_by_type.get(_QD_ARRAY_WITH_GRAD):
             _, arrs, arrs_grad = zip(*launch_ctx_args)
             launch_ctx_cache_tracker_ += [ReferenceType(arr, _evict_callback) for arr in arrs]
             launch_ctx_cache_tracker_ += [ReferenceType(arr_grad, _evict_callback) for arr_grad in arrs_grad]
@@ -781,16 +781,16 @@ class Kernel(FuncBase):
         # 'KernelSpecializationMapper.build_mem_spec_sig' for details.
         args_hash: "ArgsHash" = (id(t_kernel), *[id(arg) for arg in args])
         if not self._launch_context_buffer_cache.populate_launch_ctx_from_cache(args_hash, launch_ctx):
-            launch_ctx_buffer: dict[KernelBatchedArgType, list[tuple]] = defaultdict(list)
+            batched_leaf_arguments_by_type: dict[KernelBatchedArgType, list[tuple]] = defaultdict(list)
             is_launch_ctx_cacheable = True
             for arg_index, argument_launch_plan in self._launch_plan_by_key[key]:
                 is_launch_ctx_cacheable &= set_args_from_launch_plan(
-                    argument_launch_plan, launch_ctx, launch_ctx_buffer, args[arg_index], callbacks
+                    argument_launch_plan, launch_ctx, batched_leaf_arguments_by_type, args[arg_index], callbacks
                 )
 
             kernel_args_count_by_type = defaultdict(int)
             kernel_args_count_by_type.update(
-                {key: len(launch_ctx_args) for key, launch_ctx_args in launch_ctx_buffer.items()}
+                {key: len(launch_ctx_args) for key, launch_ctx_args in batched_leaf_arguments_by_type.items()}
             )
             self.launch_stats = LaunchStats(kernel_args_count_by_type=kernel_args_count_by_type)
 
@@ -799,19 +799,21 @@ class Kernel(FuncBase):
             # Note that we are allowed to do this because Quadrants Launch Kernel context is storing the input
             # arguments in an unordered list. The actual runtime (gfx, llvm...) will later query this context
             # in correct order.
-            if launch_ctx_args := launch_ctx_buffer.get(_FLOAT):
+            if launch_ctx_args := batched_leaf_arguments_by_type.get(_FLOAT):
                 launch_ctx.set_args_float(*zip(*launch_ctx_args))  # type: ignore
-            if launch_ctx_args := launch_ctx_buffer.get(_INT):
+            if launch_ctx_args := batched_leaf_arguments_by_type.get(_INT):
                 launch_ctx.set_args_int(*zip(*launch_ctx_args))  # type: ignore
-            if launch_ctx_args := launch_ctx_buffer.get(_UINT):
+            if launch_ctx_args := batched_leaf_arguments_by_type.get(_UINT):
                 launch_ctx.set_args_uint(*zip(*launch_ctx_args))  # type: ignore
-            if launch_ctx_args := launch_ctx_buffer.get(_QD_ARRAY):
+            if launch_ctx_args := batched_leaf_arguments_by_type.get(_QD_ARRAY):
                 launch_ctx.set_args_ndarray(*zip(*launch_ctx_args))  # type: ignore
-            if launch_ctx_args := launch_ctx_buffer.get(_QD_ARRAY_WITH_GRAD):
+            if launch_ctx_args := batched_leaf_arguments_by_type.get(_QD_ARRAY_WITH_GRAD):
                 launch_ctx.set_args_ndarray_with_grad(*zip(*launch_ctx_args))  # type: ignore
 
             if is_launch_ctx_cacheable and args_hash is not None:
-                self._launch_context_buffer_cache.cache(t_kernel, args_hash, args, launch_ctx, launch_ctx_buffer)
+                self._launch_context_buffer_cache.cache(
+                    t_kernel, args_hash, args, launch_ctx, batched_leaf_arguments_by_type
+                )
 
         try:
             prog = impl.get_runtime().prog

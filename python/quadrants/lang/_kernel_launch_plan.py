@@ -125,7 +125,7 @@ def create_kernel_launch_plan(argument_launch_plans: list[ArgumentLaunchPlan | N
 def set_args_from_launch_plan(
     argument_launch_plan: ArgumentLaunchPlan,
     launch_ctx: KernelLaunchContext,
-    launch_ctx_buffer: DefaultDict[KernelBatchedArgType, list[tuple]],
+    batched_leaf_arguments_by_type: DefaultDict[KernelBatchedArgType, list[tuple]],
     v: Any,
     callbacks: list[Callable[[], Any]],
 ) -> bool:
@@ -139,13 +139,13 @@ def set_args_from_launch_plan(
                 if _tensor_wrapper._any_tensor_constructed and type(member_value) in _TENSOR_WRAPPER_TYPES:
                     member_value = member_value._impl
                 member_cacheable = set_args_from_launch_plan(
-                    member_launch_plan, launch_ctx, launch_ctx_buffer, member_value, callbacks
+                    member_launch_plan, launch_ctx, batched_leaf_arguments_by_type, member_value, callbacks
                 )
                 cacheable &= member_cacheable or id(member_launch_plan.annotation) in primitive_types.type_ids
         else:
             for name, member_launch_plan in argument_launch_plan.members:
                 cacheable &= set_args_from_launch_plan(
-                    member_launch_plan, launch_ctx, launch_ctx_buffer, getattr(v, name), callbacks
+                    member_launch_plan, launch_ctx, batched_leaf_arguments_by_type, getattr(v, name), callbacks
                 )
         return cacheable
 
@@ -196,25 +196,25 @@ def set_args_from_launch_plan(
     if needed_arg_type_id in primitive_types.real_type_ids:
         if not isinstance(v, (float, int, np.floating, np.integer)):
             raise QuadrantsRuntimeTypeError.get((index,), needed_arg_type.to_string(), type(v))
-        launch_ctx_buffer[_FLOAT].append((index, float(v)))
+        batched_leaf_arguments_by_type[_FLOAT].append((index, float(v)))
         return False
     if needed_arg_type_id in primitive_types.integer_type_ids:
         if not isinstance(v, (int, np.integer, np.bool_)):
             raise QuadrantsRuntimeTypeError.get((index,), needed_arg_type.to_string(), type(v))
         v = int(v)
         if is_signed(cook_dtype(needed_arg_type)):
-            launch_ctx_buffer[_INT].append((index, v))
+            batched_leaf_arguments_by_type[_INT].append((index, v))
         else:
-            launch_ctx_buffer[_UINT].append((index, v))
+            batched_leaf_arguments_by_type[_UINT].append((index, v))
         # See for reference: https://docs.python.org/3/c-api/long.html#c.PyLong_FromLong
         return _is_cpython and -5 <= v <= 256
     if needed_arg_basetype is ndarray_type.NdarrayType and isinstance(v, Ndarray):
         v_primal = v.arr
         v_grad = v.grad.arr if v.grad else None
         if v_grad is None:
-            launch_ctx_buffer[_QD_ARRAY].append((index, v_primal))
+            batched_leaf_arguments_by_type[_QD_ARRAY].append((index, v_primal))
         else:
-            launch_ctx_buffer[_QD_ARRAY_WITH_GRAD].append((index, v_primal, v_grad))
+            batched_leaf_arguments_by_type[_QD_ARRAY_WITH_GRAD].append((index, v_primal, v_grad))
         return True
     if needed_arg_basetype is ndarray_type.NdarrayType:
         # v is things like torch Tensor and numpy array
@@ -348,6 +348,6 @@ def set_args_from_launch_plan(
         return True
     if needed_arg_basetype is sparse_matrix_builder:
         # Pass only the base pointer of the qd.types.sparse_matrix_builder() argument
-        launch_ctx_buffer[_UINT].append((index, v._get_ndarray_addr()))
+        batched_leaf_arguments_by_type[_UINT].append((index, v._get_ndarray_addr()))
         return True
     raise ValueError(f"Argument type mismatch. Expecting {needed_arg_type}, got {type(v)}.")
