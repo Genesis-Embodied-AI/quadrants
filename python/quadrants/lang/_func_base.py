@@ -92,7 +92,6 @@ _is_cpython = sys.implementation.name == "cpython"
 # When a frozen dataclass (e.g. Genesis's StructConstraintState with ~43 fields) is passed to a kernel, the per-launch
 # field iteration in `_recursive_set_args` is expensive: it loops over all fields, filters by
 # `used_py_dataclass_parameters`, calls `getattr` + `_impl` for each, and makes two recursive calls per field.
-# On the old `@qd.data_oriented` + `qd.template()` path this cost was zero (template args skip the launch loop).
 #
 # The field plan cache reduces this overhead:
 #
