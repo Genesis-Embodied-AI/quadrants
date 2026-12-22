@@ -36,6 +36,18 @@ if TYPE_CHECKING:
 MAP_TYPE_IDS = {id(dtype): dtype for dtype in all_types}
 
 
+def cast_float(x: float | np.floating | np.integer | int) -> float:
+    if not isinstance(x, (int, float, np.integer, np.floating)):
+        raise ValueError(f"Invalid argument type '{type(x)}")
+    return float(x)
+
+
+def cast_int(x: int | np.integer) -> int:
+    if not isinstance(x, (int, np.integer)):
+        raise ValueError(f"Invalid argument type '{type(x)}")
+    return int(x)
+
+
 def get_member_at_path(py_obj: Any, path: tuple[str, ...]) -> Any:
     """Follow the attribute names in path and return the resulting object."""
     for name in path:

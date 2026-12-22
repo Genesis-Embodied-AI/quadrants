@@ -53,7 +53,7 @@ from quadrants.lang.exception import (
 from quadrants.lang.kernel_arguments import ArgMetadata
 from quadrants.lang.matrix import MatrixType
 from quadrants.lang.struct import StructType
-from quadrants.lang.util import cook_dtype, has_pytorch
+from quadrants.lang.util import cast_float, cast_int, cook_dtype, has_pytorch
 from quadrants.types import (
     ndarray_type,
     primitive_types,
@@ -499,18 +499,6 @@ class FuncBase:
         return global_vars
 
     @staticmethod
-    def cast_float(x: float | np.floating | np.integer | int) -> float:
-        if not isinstance(x, (int, float, np.integer, np.floating)):
-            raise ValueError(f"Invalid argument type '{type(x)}")
-        return float(x)
-
-    @staticmethod
-    def cast_int(x: int | np.integer) -> int:
-        if not isinstance(x, (int, np.integer)):
-            raise ValueError(f"Invalid argument type '{type(x)}")
-        return int(x)
-
-    @staticmethod
     def _recursive_set_args(
         used_py_dataclass_parameters: set[ArgumentPath],
         py_dataclass_basename: ArgumentPath,
@@ -738,9 +726,9 @@ class FuncBase:
         if issubclass(needed_arg_basetype, MatrixType):
             cast_func: Callable[[Any], int | float] | None = None
             if needed_arg_type.dtype in primitive_types.real_types:
-                cast_func = FuncBase.cast_float
+                cast_func = cast_float
             elif needed_arg_type.dtype in primitive_types.integer_types:
-                cast_func = FuncBase.cast_int
+                cast_func = cast_int
             else:
                 raise ValueError(f"Matrix dtype {needed_arg_type.dtype} is not integer type or real type.")
 
