@@ -35,7 +35,7 @@ def _build_enum_member_map_spec_sig(cls: type, spec_sig_target: SpecSigTarget) -
     member_map = getattr(cls, "_member_map_", None)
     if not isinstance(member_map, dict):
         return ()
-    return tuple((name, get_constant_value_spec_sig(member.value, spec_sig_target)) for name, member in member_map.items())
+    return tuple((name, get_constant_value_spec_sig(member.value, spec_sig_target)) for name, member in member_map.items())  # fmt: skip
 
 
 # FIXME: Cache enum validation and specialization signatures under the documented immutability assumption.
