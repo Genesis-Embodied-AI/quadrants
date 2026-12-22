@@ -102,7 +102,7 @@ def is_runtime_dataclass_schema(py_obj: object) -> TypeGuard[DataclassSchema]:
 
 
 # Object identity maps to the retained object and its type-tagged constant specialization signature.
-FinalValueMemorySpecializationSignatureCache: TypeAlias = dict[int, tuple[Any, tuple[Any, ...]]]
+ScalarConstantMemorySignatureCache: TypeAlias = dict[int, tuple[Any, tuple[Any, ...]]]
 
 InferredMemberType: TypeAlias = DataclassSchema | type | DataTypeCxx | ndarray_type.NdarrayType | MatrixType
 

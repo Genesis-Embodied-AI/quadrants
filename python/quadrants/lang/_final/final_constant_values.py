@@ -18,7 +18,7 @@ MEM_SPEC_SIG = SpecSigTarget.MEMORY
 
 if TYPE_CHECKING:
     from quadrants.lang._runtime_typing.types import (
-        FinalValueMemorySpecializationSignatureCache,
+        ScalarConstantMemorySignatureCache,
     )
 
 # Separate constants that Python considers equal, such as True, 1, and an IntEnum member.
@@ -77,7 +77,7 @@ def get_final_value_spec_sig(value: Any, spec_sig_target: SpecSigTarget) -> tupl
 
 
 def cached_get_final_value_mem_spec_sig(
-    value: object, final_value_mem_spec_sig_by_value_id: "FinalValueMemorySpecializationSignatureCache | None"
+    value: object, final_value_mem_spec_sig_by_value_id: "ScalarConstantMemorySignatureCache | None"
 ) -> tuple[Any, ...]:
     """Return a cached Final-value specialization signature, or validate, build, and cache it for this kernel call."""
     cached = (
@@ -107,7 +107,7 @@ def get_constant_value_spec_sig(value: Any, spec_sig_target: SpecSigTarget) -> t
 
 
 def cached_get_constant_value_mem_spec_sig(
-    value: object, final_value_mem_spec_sig_by_value_id: "FinalValueMemorySpecializationSignatureCache | None"
+    value: object, final_value_mem_spec_sig_by_value_id: "ScalarConstantMemorySignatureCache | None"
 ) -> tuple[Any, ...]:
     """Return or cache a scalar constant's memory signature for this kernel call."""
     cached = (

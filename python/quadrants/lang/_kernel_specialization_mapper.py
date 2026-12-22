@@ -8,7 +8,7 @@ from quadrants.lang._runtime_typing.specialization_signatures import (
     update_kernel_dataclass_metadata,
 )
 from quadrants.lang._runtime_typing.types import (
-    FinalValueMemorySpecializationSignatureCache,
+    ScalarConstantMemorySignatureCache,
 )
 from quadrants.lang.impl import Program
 from quadrants.lang.kernel_arguments import ArgMetadata
@@ -60,7 +60,7 @@ class KernelSpecializationMapper:
     def _build_arg_mem_spec_sigs(
         self,
         py_args: tuple[Any, ...],
-        final_value_mem_spec_sig_by_value_id: FinalValueMemorySpecializationSignatureCache | None = None,
+        final_value_mem_spec_sig_by_value_id: ScalarConstantMemorySignatureCache | None = None,
     ) -> MemSpecSig:
         """Build one specialization signature per direct argument, returning them as a tuple."""
         # Optional ndarray + None has a distinct signature; the ndarray branch otherwise reads .shape and raises.
@@ -85,7 +85,7 @@ class KernelSpecializationMapper:
     def build_mem_spec_sig(
         self,
         args: tuple[Any, ...],
-        final_value_mem_spec_sig_by_value_id: FinalValueMemorySpecializationSignatureCache | None = None,
+        final_value_mem_spec_sig_by_value_id: ScalarConstantMemorySignatureCache | None = None,
         kernel: "Kernel | None" = None,
     ) -> tuple[int, MemSpecSig]:
         """Find or assign a specialization for the whole kernel call.

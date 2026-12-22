@@ -31,11 +31,11 @@ from quadrants.lang._runtime_typing.types import (
     DataclassMember,
     DataclassSchema,
     DeferredMemberType,
-    FinalValueMemorySpecializationSignatureCache,
     InferredMemberType,
-    is_scalar_constant_member_type,
+    ScalarConstantMemorySignatureCache,
     is_frozen_dataclass,
     is_runtime_dataclass_schema,
+    is_scalar_constant_member_type,
 )
 from quadrants.lang._weak_identity_cache import WeakIdentityCache
 from quadrants.lang.any_array import AnyArray
@@ -113,7 +113,7 @@ def infer_member_type(
     py_obj: Any,
     path: str,
     ancestor_ids: frozenset[int],
-    final_value_mem_spec_sig_by_value_id: FinalValueMemorySpecializationSignatureCache | None = None,
+    final_value_mem_spec_sig_by_value_id: ScalarConstantMemorySignatureCache | None = None,
 ) -> InferredMemberType | DeferredMemberType:
     """Return the inferred member type, or a DeferredMemberType describing an unsupported value."""
     # FIXME: Generalize runtime type inference to all kernel arguments, not just dataclass members.
@@ -181,7 +181,7 @@ def _infer_dataclass_runtime_member_types(
     field_names_and_final: tuple[tuple[str, bool], ...],
     path: str,
     ancestor_ids: frozenset[int],
-    final_value_mem_spec_sig_by_value_id: FinalValueMemorySpecializationSignatureCache | None,
+    final_value_mem_spec_sig_by_value_id: ScalarConstantMemorySignatureCache | None,
 ) -> tuple["list[InferredMemberType | DeferredMemberType | _SpecialForm]", bool]:
     """Infer member types and return (member_types, has_deferred_error)."""
     member_types: list[InferredMemberType | DeferredMemberType | _SpecialForm] = []
@@ -228,7 +228,7 @@ def cached_infer_dataclass_schema(
     dataclass_instance: DataclassInstance,
     path: str,
     ancestor_ids: frozenset[int] = frozenset(),
-    final_value_mem_spec_sig_by_value_id: FinalValueMemorySpecializationSignatureCache | None = None,
+    final_value_mem_spec_sig_by_value_id: ScalarConstantMemorySignatureCache | None = None,
 ) -> DataclassSchema:
     """Build or reuse a private schema object for a frozen dataclass instance.
 

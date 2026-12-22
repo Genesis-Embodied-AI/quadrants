@@ -8,7 +8,7 @@ from quadrants.lang._runtime_typing.dataclass_schemas import (
 )
 from quadrants.lang._runtime_typing.types import (
     DataclassSchema,
-    FinalValueMemorySpecializationSignatureCache,
+    ScalarConstantMemorySignatureCache,
 )
 from quadrants.lang._weak_identity_cache import WeakIdentityCache
 from quadrants.lang.exception import QuadrantsRuntimeTypeError
@@ -74,7 +74,7 @@ def collect_dataclass_schemas_in_data_oriented_args(
     args: tuple[Any, ...],
     arg_metas: list[ArgMetadata],
     template_slots: list[int],
-    final_value_mem_spec_sig_by_value_id: FinalValueMemorySpecializationSignatureCache | None = None,
+    final_value_mem_spec_sig_by_value_id: ScalarConstantMemorySignatureCache | None = None,
 ) -> list[tuple[int, tuple[str, ...], DataclassSchema]]:
     """Collect inferred schemas for dataclasses reached through data-oriented arguments."""
     # Schemas for this launch, paired with argument indices and member paths.

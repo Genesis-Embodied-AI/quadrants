@@ -50,8 +50,8 @@ from quadrants.lang._quadrants_callable import BoundQuadrantsCallable, Quadrants
 from quadrants.lang._runtime_typing.types import (
     DataclassSchema,
     DeferredMemberType,
-    FinalValueMemorySpecializationSignatureCache,
     RuntimeDataclassMemorySpecializationSignature,
+    ScalarConstantMemorySignatureCache,
     is_scalar_constant_member_type,
 )
 from quadrants.lang.any_array import AnyArray
@@ -135,7 +135,7 @@ def _build_arg_mem_spec_sig(
     arg: Any,
     annotation: AnnotationType,
     diagnostic_argument_path: str,
-    final_value_mem_spec_sig_by_value_id: FinalValueMemorySpecializationSignatureCache | None = None,
+    final_value_mem_spec_sig_by_value_id: ScalarConstantMemorySignatureCache | None = None,
 ) -> Any:
     # `qd.Tensor` wrappers passed as struct fields. Top-level kernel-arg unwrap in `Kernel.__call__` covers direct
     # args, but the dataclass-field recursion at the bottom of this function walks struct attributes via raw

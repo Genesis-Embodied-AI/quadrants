@@ -21,7 +21,7 @@ if TYPE_CHECKING:
 
     from quadrants.lang._runtime_typing.types import (
         DeferredMemberType,
-        FinalValueMemorySpecializationSignatureCache,
+        ScalarConstantMemorySignatureCache,
     )
 
 # typing.Final is a marker object, not an ordinary Python class like int.
@@ -43,7 +43,7 @@ _FINAL_MARKER = typing.cast("_SpecialForm", typing.Final)
 
 def validate_final_field_and_cache_mem_spec_sig(
     py_obj: object,
-    final_value_mem_spec_sig_by_value_id: "FinalValueMemorySpecializationSignatureCache | None" = None,
+    final_value_mem_spec_sig_by_value_id: "ScalarConstantMemorySignatureCache | None" = None,
 ) -> "_SpecialForm | DeferredMemberType":
     """Validate a Final field and cache its value's specialization signature when a cache is supplied.
 
