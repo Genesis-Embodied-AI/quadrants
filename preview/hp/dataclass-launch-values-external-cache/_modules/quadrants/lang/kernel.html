@@ -421,7 +421,6 @@
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">._pruning</span><span class="w"> </span><span class="kn">import</span> <span class="n">Pruning</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">._quadrants_callable</span><span class="w"> </span><span class="kn">import</span> <span class="n">QuadrantsCallable</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">._runtime_typing.dataclass_launch_values</span><span class="w"> </span><span class="kn">import</span> <span class="n">_all_fields_by_dataclass_instance</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.ast.ast_transformer_utils</span><span class="w"> </span><span class="kn">import</span> <span class="n">KernelCompileContext</span><span class="p">,</span> <span class="n">KernelCompilePassContext</span>
 
 <span class="c1"># Define proxies for fast lookup</span>
@@ -1285,9 +1284,9 @@
                     <span class="c1"># Optional ndarray + None is specialized away at compile time, so it consumes no runtime arg.</span>
                     <span class="k">continue</span>
                 <span class="c1"># An all-Field dataclass unwraps to zero launch-context slots, so skip _recursive_set_args(). That also</span>
-                <span class="c1"># skips its provided-is-needed type check, so only shortcut when the all-Field verdict is cached True</span>
-                <span class="c1"># for THIS exact annotation (proof the check already ran and passed for it) - hence the annotation id().</span>
-                <span class="n">_all_field_cache</span> <span class="o">=</span> <span class="n">_all_fields_by_dataclass_instance</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">val</span><span class="p">)</span>
+                <span class="c1"># skips its provided-is-needed type check, so only shortcut when _qd_all_field is cached True for THIS</span>
+                <span class="c1"># exact annotation (proof the check already ran and passed for it) - hence the per-annotation id() key.</span>
+                <span class="n">_all_field_cache</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">val</span><span class="p">,</span> <span class="s2">"_qd_all_field"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
                 <span class="k">if</span> <span class="n">_all_field_cache</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">needed_</span><span class="p">,</span> <span class="n">_FIELDS</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
                     <span class="n">_af_hit</span> <span class="o">=</span> <span class="n">_all_field_cache</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="nb">id</span><span class="p">(</span><span class="n">needed_</span><span class="p">))</span>
                     <span class="k">if</span> <span class="n">_af_hit</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">_af_hit</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="ow">is</span> <span class="n">needed_</span> <span class="ow">and</span> <span class="n">_af_hit</span><span class="p">[</span><span class="mi">1</span><span class="p">]:</span>
