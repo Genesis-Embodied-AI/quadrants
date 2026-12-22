@@ -37,9 +37,9 @@ def extract_dotted_name_parts(ast_node: ast.expr) -> list[str] | None:
     return name_parts
 
 
-def create_argument_path(parent_path: ArgumentPath, member_name: str | int) -> ArgumentPath:
-    """Append a member name to an argument path."""
-    return (*parent_path, member_name)
+def create_argument_path(parent_path: ArgumentPath, path_component: str | int) -> ArgumentPath:
+    """Append an attribute name or index to an argument path."""
+    return (*parent_path, path_component)
 
 
 def create_argument_path_from_parts(name_parts: Sequence[str | int]) -> ArgumentPath:
