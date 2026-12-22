@@ -218,10 +218,7 @@ def test_dataclass_subclass_shares_schema_across_base_annotations(field_backend:
 @test_utils.test(arch=qd.cpu)
 def test_frozen_dc_caches_identity_keyed_against_metaclass_eq() -> None:
     """Check that schemas and launch caches distinguish dataclasses with metaclass-equal source classes."""
-    from quadrants.lang._runtime_typing.dataclass_launch_values import (
-        _all_fields_by_dataclass_instance,
-        cached_check_dataclass_members_are_fields,
-    )
+    from quadrants.lang._func_base import _cache_frozen_dc_all_field
 
     class EqMeta(type):
         # Hostile spoof: make distinct classes compare and hash equal, which a class-keyed dict would conflate.
@@ -252,9 +249,8 @@ def test_frozen_dc_caches_identity_keyed_against_metaclass_eq() -> None:
     assert len({schema1, schema2}) == 2
 
     for schema in (schema1, schema2):
-        assert not cached_check_dataclass_members_are_fields(sub, schema)
-    all_field_cache = _all_fields_by_dataclass_instance.get(sub)
-    assert all_field_cache is not None
+        _cache_frozen_dc_all_field(sub, schema, schema.fields)
+    all_field_cache = sub._qd_all_field
     for schema in (schema1, schema2):
         assert all_field_cache[id(schema)][0] is schema
 
@@ -266,7 +262,7 @@ def test_frozen_dc_caches_identity_keyed_against_metaclass_eq() -> None:
 
 @test_utils.test(arch=qd.cpu)
 def test_frozen_dc_cache_many_fields():
-    """A struct with 10 fields: only the 2 used by the kernel should be in the plan, all 10 in the unwrap cache."""
+    """Check that a kernel using two of ten ndarray members writes only those two arrays."""
 
     @dataclasses.dataclass(frozen=True)
     class BigState:
@@ -441,8 +437,8 @@ def test_grouped_on_struct_ndarray_after_field_to_ndarray_switch():
 
 @pytest.mark.parametrize("storage", ["dict", "slots", "weak_slots"])
 @test_utils.test(arch=qd.cpu)
-def test_dataclass_launch_values_do_not_add_instance_attributes(storage: str) -> None:
-    """Check that repeated dataclass launches read Tensor and scalar members without attaching launch-value caches."""
+def test_dataclass_launch_does_not_cache_member_values(storage: str) -> None:
+    """Check that repeated dataclass launches read Tensor and scalar members without attaching a member-value cache."""
 
     class WeakReferenceSupport:
         __slots__ = ("__weakref__",)
@@ -467,4 +463,3 @@ def test_dataclass_launch_values_do_not_add_instance_attributes(storage: str) ->
         fill(state)
         np.testing.assert_array_equal(array.to_numpy(), [3, 3])
     assert not hasattr(state, "_qd_dc_unwrapped")
-    assert not hasattr(state, "_qd_all_field")

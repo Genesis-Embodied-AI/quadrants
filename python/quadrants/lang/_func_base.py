@@ -13,15 +13,7 @@ import warnings
 
 # Must import 'partial' directly instead of the entire module to avoid attribute lookup overhead.
 from functools import partial
-from typing import (
-    TYPE_CHECKING,
-    Any,
-    Callable,
-    DefaultDict,
-    Mapping,
-    Type,
-    cast,
-)
+from typing import TYPE_CHECKING, Any, Callable, DefaultDict, Mapping, Type, cast
 
 import numpy as np
 
@@ -43,9 +35,6 @@ from quadrants.lang._name_utils import (
     format_argument_path,
 )
 from quadrants.lang._ndarray import Ndarray
-from quadrants.lang._runtime_typing.dataclass_launch_values import (
-    cached_check_dataclass_members_are_fields,
-)
 from quadrants.lang._runtime_typing.dataclass_schemas import is_dataclass_annotation
 from quadrants.lang._runtime_typing.types import (
     DataclassMember,
@@ -142,6 +131,36 @@ def _get_frozen_dc_plan(
     plan = tuple(entries)
     _frozen_dc_plans[key] = (used_params, plan)
     return plan
+
+
+def _compute_frozen_dc_unwrapped(v: Any, fields_dict: Mapping[str, DataclassMember]) -> dict[str, Any]:
+    """field_name -> unwrapped value for a frozen dataclass (no caching)."""
+    unwrapped: dict[str, Any] = {}
+    for field in fields_dict.values():
+        val = getattr(v, field.name)
+        if _tensor_wrapper._any_tensor_constructed and type(val) in _TENSOR_WRAPPER_TYPES:
+            val = val._impl
+        unwrapped[field.name] = val
+    return unwrapped
+
+
+def _cache_frozen_dc_all_field(v: Any, struct_cls: DataclassSchema, fields_dict: Mapping[str, DataclassMember]) -> None:
+    """Populate the existing per-instance all-Field verdict without caching member values."""
+    # Cache whether ALL unwrapped values are Fields (zero launch-context slots); this depends on the active field
+    # subset, so it is keyed per annotated type.
+    all_field_cache = getattr(v, "_qd_all_field", None)
+    _af_hit = None if all_field_cache is None else all_field_cache.get(id(struct_cls))
+    if _af_hit is None or _af_hit[0] is not struct_cls:
+        from quadrants.lang.field import Field as _Field  # pylint: disable=C0415
+
+        _all_field = all(isinstance(fv, _Field) for fv in _compute_frozen_dc_unwrapped(v, fields_dict).values())
+        if all_field_cache is None:
+            try:
+                object.__setattr__(v, "_qd_all_field", {id(struct_cls): (struct_cls, _all_field)})
+            except (AttributeError, TypeError):
+                pass
+        else:
+            all_field_cache[id(struct_cls)] = (struct_cls, _all_field)
 
 
 class FuncBase:
@@ -575,9 +594,7 @@ class FuncBase:
             needed_arg_fields = needed_arg_type.fields
             expected_type = needed_arg_type.dataclass_type
             assert provided_arg_type is expected_type
-            if cached_check_dataclass_members_are_fields(v, needed_arg_type):
-                return 0, True
-
+            _cache_frozen_dc_all_field(v, needed_arg_type, needed_arg_fields)
             idx = 0
             is_launch_ctx_cacheable = True
             # PERF: Visit only the cached active field paths on each launch.

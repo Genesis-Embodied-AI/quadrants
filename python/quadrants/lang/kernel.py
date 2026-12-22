@@ -6,6 +6,7 @@ import pathlib
 import time
 import warnings
 from collections import defaultdict
+from dataclasses import _FIELDS  # type: ignore[reportAttributeAccessIssue]
 
 # Must import 'partial' directly instead of the entire module to avoid attribute lookup overhead.
 from functools import partial
@@ -814,6 +815,14 @@ class Kernel(FuncBase):
                 ):
                     # Optional ndarray + None is specialized away at compile time, so it consumes no runtime arg.
                     continue
+                # An all-Field dataclass unwraps to zero launch-context slots, so skip _recursive_set_args(). That also
+                # skips its provided-is-needed type check, so only shortcut when _qd_all_field is cached True for THIS
+                # exact annotation (proof the check already ran and passed for it) - hence the per-annotation id() key.
+                _all_field_cache = getattr(val, "_qd_all_field", None)
+                if _all_field_cache is not None and getattr(needed_, _FIELDS, None) is not None:
+                    _af_hit = _all_field_cache.get(id(needed_))
+                    if _af_hit is not None and _af_hit[0] is needed_ and _af_hit[1]:
+                        continue
                 # `graph_do_while_levels[*].cond_cpp_arg_id` is also populated at AST-build time (see
                 # `ASTTransformer.build_While` -> `_resolve_ndarray_kernel_arg_id`), so the launch path forwards it
                 # directly below without per-arg name matching here. This uniformly handles bare parameter conditions
