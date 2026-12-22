@@ -25,7 +25,8 @@ def is_constant_member_type(member_type: Any) -> bool:
         member_type is Final
         or id(member_type) in primitive_types.type_ids
         or member_type is str
-        or isinstance(member_type, type) and issubclass(member_type, enum.Enum)
+        or isinstance(member_type, type)
+        and issubclass(member_type, enum.Enum)
     )
 
 
