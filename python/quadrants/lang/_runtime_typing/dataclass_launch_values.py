@@ -43,19 +43,4 @@ def cached_get_dataclass_member_values(
             pass
     else:
         cache[id(struct_cls)] = (struct_cls, unwrapped)
-    # Cache whether ALL unwrapped values are Fields (zero launch-context slots); this depends on the active field
-    # subset, so it is keyed per annotated type like the unwrapped values above.
-    all_field_cache = getattr(v, "_qd_all_field", None)
-    _af_hit = None if all_field_cache is None else all_field_cache.get(id(struct_cls))
-    if _af_hit is None or _af_hit[0] is not struct_cls:
-        from quadrants.lang.field import Field as _Field  # pylint: disable=C0415
-
-        _all_field = all(isinstance(fv, _Field) for fv in unwrapped.values())
-        if all_field_cache is None:
-            try:
-                object.__setattr__(v, "_qd_all_field", {id(struct_cls): (struct_cls, _all_field)})
-            except (AttributeError, TypeError):
-                pass
-        else:
-            all_field_cache[id(struct_cls)] = (struct_cls, _all_field)
     return unwrapped

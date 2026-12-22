@@ -202,11 +202,6 @@ def test_dataclass_subclass_shares_schema_across_base_annotations(field_backend:
 
 
 # ---------------------------------------------------------------------------
-# all-Field cache: the _recursive_set_args shortcut must be keyed per annotated type.
-# ---------------------------------------------------------------------------
-
-
-# ---------------------------------------------------------------------------
 # Identity keying: the per-annotation caches must not conflate two metaclass-equal ancestors.
 # ---------------------------------------------------------------------------
 
@@ -251,10 +246,8 @@ def test_frozen_dc_caches_identity_keyed_against_metaclass_eq() -> None:
     assert set(u1) == {"x1"} and set(u2) == {"x2"}
 
     unwrapped_cache = sub._qd_dc_unwrapped
-    all_field_cache = sub._qd_all_field
     for schema in (schema1, schema2):
         assert unwrapped_cache[id(schema)][0] is schema
-        assert all_field_cache[id(schema)][0] is schema
     assert cached_get_dataclass_member_values(sub, schema2, schema2.fields) is u2
     assert cached_get_dataclass_member_values(sub, schema1, schema1.fields) is u1
 

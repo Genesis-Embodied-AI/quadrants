@@ -1,16 +1,7 @@
-"""Tests for the _qd_all_field kernel launch shortcut.
+"""Check launches with frozen dataclasses containing fields, ndarrays, scalars, and nested dataclasses.
 
-Verifies that the per-instance `_qd_all_field` cache (which lets kernel.py skip `_recursive_set_args` entirely for
-all-Field frozen dataclass structs) does not cause incorrect behavior in edge cases:
-
-- Struct mixing Field tensors with scalar (float/int) fields
-- Struct mixing Field tensors with Ndarray tensors
-- Struct with only Ndarray fields (must NOT be skipped)
-- Struct with nested frozen dataclass fields
-- Same struct instance passed to multiple kernels using different field subsets
-- Struct with qd.Tensor fields wrapping Fields
-- Struct with qd.Tensor fields wrapping Ndarrays
-- Struct surviving across qd.reset()
+Fields need no runtime argument slots. Other used members must still be supplied, including across repeated calls,
+different kernels, and runtime resets.
 """
 
 import dataclasses
@@ -21,23 +12,14 @@ import quadrants as qd
 
 from tests.helpers import test_utils
 
-
-def _cached_all_field(obj, annotated):
-    """Read the `_qd_all_field` verdict for `annotated` (identity-guarded), or None if absent."""
-    for schema, verdict in getattr(obj, "_qd_all_field", {}).values():
-        if getattr(schema, "dataclass_type", schema) is annotated:
-            return verdict
-    return None
-
-
 # ---------------------------------------------------------------------------
-# All-Field struct with qd.Tensor: shortcut should fire, kernel must work.
+# Frozen dataclasses containing only Tensor-wrapped fields.
 # ---------------------------------------------------------------------------
 
 
 @test_utils.test(arch=qd.cpu)
 def test_all_field_struct_tensor_basic():
-    """A frozen struct where all fields are qd.Tensor wrapping Fields - the shortcut fires."""
+    """Check that kernels can write Tensor-wrapped fields in a frozen dataclass across repeated calls."""
 
     @dataclasses.dataclass(frozen=True)
     class State:
@@ -58,7 +40,7 @@ def test_all_field_struct_tensor_basic():
     np.testing.assert_array_equal(x.to_numpy(), [10, 10, 10, 10])
     np.testing.assert_array_equal(y.to_numpy(), [20, 20, 20, 20])
 
-    # Second call must also work (shortcut cached)
+    # Second call must also work.
     x.fill(0)
     y.fill(0)
     write(state)
@@ -67,13 +49,13 @@ def test_all_field_struct_tensor_basic():
 
 
 # ---------------------------------------------------------------------------
-# All-Ndarray struct: shortcut must NOT fire.
+# Frozen dataclasses containing only ndarrays.
 # ---------------------------------------------------------------------------
 
 
 @test_utils.test(arch=qd.cpu)
 def test_ndarray_struct_not_skipped():
-    """A frozen struct with Ndarray fields must NOT have _qd_all_field=True."""
+    """Check that ndarray members receive runtime arguments across repeated calls."""
 
     @dataclasses.dataclass(frozen=True)
     class State:
@@ -90,15 +72,12 @@ def test_ndarray_struct_not_skipped():
     fill(state, 42)
     np.testing.assert_array_equal(a.to_numpy(), [42, 42, 42, 42])
 
-    # Verify the flag is False (not set or explicitly False)
-    assert not _cached_all_field(state, State)
-
     fill(state, 99)
     np.testing.assert_array_equal(a.to_numpy(), [99, 99, 99, 99])
 
 
 # ---------------------------------------------------------------------------
-# Mixed struct: Field + scalar float - shortcut must NOT fire.
+# Frozen dataclasses containing a field and a scalar float.
 # ---------------------------------------------------------------------------
 
 
@@ -124,14 +103,14 @@ def test_mixed_field_and_scalar_not_skipped():
     apply_scale(cfg, out)
     np.testing.assert_allclose(out.to_numpy(), [2.0, 4.0, 6.0, 8.0])
 
-    # Second call - must still work (not broken by cached flag)
+    # Second call with a different output array must also work.
     out2 = qd.ndarray(qd.f32, shape=(4,))
     apply_scale(cfg, out2)
     np.testing.assert_allclose(out2.to_numpy(), [2.0, 4.0, 6.0, 8.0])
 
 
 # ---------------------------------------------------------------------------
-# Mixed struct: Field + Ndarray - shortcut must NOT fire.
+# Frozen dataclasses containing a field and an ndarray.
 # ---------------------------------------------------------------------------
 
 
@@ -160,7 +139,6 @@ def test_mixed_field_and_ndarray_not_skipped():
     np.testing.assert_array_equal(out.to_numpy(), [11, 22, 33, 44])
 
     # Verify flag is False
-    assert not _cached_all_field(state, State)
 
 
 # ---------------------------------------------------------------------------
@@ -240,7 +218,7 @@ def test_all_field_struct_multiple_kernels():
 
 @test_utils.test(arch=qd.cpu)
 def test_tensor_wrapping_ndarray_not_skipped():
-    """A frozen struct with qd.Tensor wrapping Ndarray must NOT have _qd_all_field=True."""
+    """Check that Tensor-wrapped ndarray members receive runtime arguments."""
 
     @dataclasses.dataclass(frozen=True)
     class State:
@@ -256,8 +234,6 @@ def test_tensor_wrapping_ndarray_not_skipped():
 
     fill(state)
     np.testing.assert_array_equal(nd.to_numpy(), [55, 55, 55, 55])
-
-    assert not _cached_all_field(state, State)
 
     # Second call
     nd.fill(0)
