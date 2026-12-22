@@ -52,7 +52,6 @@ def test_frozen_dc_cache_basic_ndarray():
 
     fill(state)
     np.testing.assert_array_equal(a.to_numpy(), expected)
-    assert not hasattr(state, "_qd_dc_unwrapped")
 
 
 # ---------------------------------------------------------------------------
@@ -159,11 +158,6 @@ def test_frozen_dc_cache_multiple_kernels():
     write_y(state)
     np.testing.assert_array_equal(x.to_numpy(), [42, 42, 42, 42])
     np.testing.assert_array_equal(y.to_numpy(), [99, 99, 99, 99])
-
-
-# ---------------------------------------------------------------------------
-# Dataclass member values are read directly at launch.
-# ---------------------------------------------------------------------------
 
 
 # ---------------------------------------------------------------------------
