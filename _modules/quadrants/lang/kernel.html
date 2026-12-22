@@ -479,7 +479,7 @@
         <span class="n">args_hash</span><span class="p">:</span> <span class="s2">"ArgsHash"</span><span class="p">,</span>
         <span class="n">py_args</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Any</span><span class="p">,</span> <span class="o">...</span><span class="p">],</span>
         <span class="n">launch_ctx</span><span class="p">:</span> <span class="n">KernelLaunchContextCxx</span><span class="p">,</span>
-        <span class="n">launch_ctx_buffer</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="n">KernelBatchedArgType</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">]],</span>
+        <span class="n">batched_leaf_arguments_by_type</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="n">KernelBatchedArgType</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">]],</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="c1"># TODO: It some rare occurrences, arguments can be cached yet not hashable. Ignoring for now...</span>
         <span class="n">cached_launch_ctx</span> <span class="o">=</span> <span class="n">t_kernel</span><span class="o">.</span><span class="n">make_launch_context</span><span class="p">()</span>
@@ -509,10 +509,10 @@
             <span class="c1"># Containers without weak-reference support cannot safely use this identity cache.</span>
             <span class="k">return</span>
 
-        <span class="k">if</span> <span class="n">launch_ctx_args</span> <span class="o">:=</span> <span class="n">launch_ctx_buffer</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">_QD_ARRAY</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">launch_ctx_args</span> <span class="o">:=</span> <span class="n">batched_leaf_arguments_by_type</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">_QD_ARRAY</span><span class="p">):</span>
             <span class="n">_</span><span class="p">,</span> <span class="n">arrs</span> <span class="o">=</span> <span class="nb">zip</span><span class="p">(</span><span class="o">*</span><span class="n">launch_ctx_args</span><span class="p">)</span>
             <span class="n">launch_ctx_cache_tracker_</span> <span class="o">+=</span> <span class="p">[</span><span class="n">ReferenceType</span><span class="p">(</span><span class="n">arr</span><span class="p">,</span> <span class="n">_evict_callback</span><span class="p">)</span> <span class="k">for</span> <span class="n">arr</span> <span class="ow">in</span> <span class="n">arrs</span><span class="p">]</span>
-        <span class="k">if</span> <span class="n">launch_ctx_args</span> <span class="o">:=</span> <span class="n">launch_ctx_buffer</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">_QD_ARRAY_WITH_GRAD</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">launch_ctx_args</span> <span class="o">:=</span> <span class="n">batched_leaf_arguments_by_type</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">_QD_ARRAY_WITH_GRAD</span><span class="p">):</span>
             <span class="n">_</span><span class="p">,</span> <span class="n">arrs</span><span class="p">,</span> <span class="n">arrs_grad</span> <span class="o">=</span> <span class="nb">zip</span><span class="p">(</span><span class="o">*</span><span class="n">launch_ctx_args</span><span class="p">)</span>
             <span class="n">launch_ctx_cache_tracker_</span> <span class="o">+=</span> <span class="p">[</span><span class="n">ReferenceType</span><span class="p">(</span><span class="n">arr</span><span class="p">,</span> <span class="n">_evict_callback</span><span class="p">)</span> <span class="k">for</span> <span class="n">arr</span> <span class="ow">in</span> <span class="n">arrs</span><span class="p">]</span>
             <span class="n">launch_ctx_cache_tracker_</span> <span class="o">+=</span> <span class="p">[</span><span class="n">ReferenceType</span><span class="p">(</span><span class="n">arr_grad</span><span class="p">,</span> <span class="n">_evict_callback</span><span class="p">)</span> <span class="k">for</span> <span class="n">arr_grad</span> <span class="ow">in</span> <span class="n">arrs_grad</span><span class="p">]</span>
@@ -1262,7 +1262,7 @@
         <span class="c1"># 'KernelSpecializationMapper.build_mem_spec_sig' for details.</span>
         <span class="n">args_hash</span><span class="p">:</span> <span class="s2">"ArgsHash"</span> <span class="o">=</span> <span class="p">(</span><span class="nb">id</span><span class="p">(</span><span class="n">t_kernel</span><span class="p">),</span> <span class="o">*</span><span class="p">[</span><span class="nb">id</span><span class="p">(</span><span class="n">arg</span><span class="p">)</span> <span class="k">for</span> <span class="n">arg</span> <span class="ow">in</span> <span class="n">args</span><span class="p">])</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">_launch_context_buffer_cache</span><span class="o">.</span><span class="n">populate_launch_ctx_from_cache</span><span class="p">(</span><span class="n">args_hash</span><span class="p">,</span> <span class="n">launch_ctx</span><span class="p">):</span>
-            <span class="n">launch_ctx_buffer</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="n">KernelBatchedArgType</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">]]</span> <span class="o">=</span> <span class="n">defaultdict</span><span class="p">(</span><span class="nb">list</span><span class="p">)</span>
+            <span class="n">batched_leaf_arguments_by_type</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="n">KernelBatchedArgType</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">]]</span> <span class="o">=</span> <span class="n">defaultdict</span><span class="p">(</span><span class="nb">list</span><span class="p">)</span>
             <span class="n">actual_argument_slot</span> <span class="o">=</span> <span class="mi">0</span>
             <span class="n">is_launch_ctx_cacheable</span> <span class="o">=</span> <span class="kc">True</span>
             <span class="n">template_num</span> <span class="o">=</span> <span class="mi">0</span>
@@ -1300,7 +1300,7 @@
                     <span class="bp">self</span><span class="o">.</span><span class="n">_used_py_dataclass_parameters_by_key_enforcing</span><span class="p">[</span><span class="n">key</span><span class="p">],</span>
                     <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_current_launch</span><span class="o">.</span><span class="n">runtime_arg_metas</span><span class="p">[</span><span class="n">i_in</span><span class="p">]</span><span class="o">.</span><span class="n">name</span><span class="p">,),</span>
                     <span class="n">launch_ctx</span><span class="p">,</span>
-                    <span class="n">launch_ctx_buffer</span><span class="p">,</span>
+                    <span class="n">batched_leaf_arguments_by_type</span><span class="p">,</span>
                     <span class="n">needed_</span><span class="p">,</span>
                     <span class="nb">type</span><span class="p">(</span><span class="n">val</span><span class="p">),</span>
                     <span class="n">val</span><span class="p">,</span>
@@ -1319,7 +1319,7 @@
                         <span class="bp">self</span><span class="o">.</span><span class="n">_used_py_dataclass_parameters_by_key_enforcing</span><span class="p">[</span><span class="n">key</span><span class="p">],</span>
                         <span class="n">argument_path</span><span class="p">,</span>
                         <span class="n">launch_ctx</span><span class="p">,</span>
-                        <span class="n">launch_ctx_buffer</span><span class="p">,</span>
+                        <span class="n">batched_leaf_arguments_by_type</span><span class="p">,</span>
                         <span class="n">dataclass_type</span><span class="p">,</span>
                         <span class="nb">type</span><span class="p">(</span><span class="n">dataclass_instance</span><span class="p">),</span>
                         <span class="n">dataclass_instance</span><span class="p">,</span>
@@ -1333,12 +1333,12 @@
             <span class="n">struct_nd_info</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_argument_slots_and_paths_for_ndarrays_in_containers_by_key</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
             <span class="k">if</span> <span class="n">struct_nd_info</span><span class="p">:</span>
                 <span class="bp">self</span><span class="o">.</span><span class="n">_set_args_for_ndarrays_in_containers</span><span class="p">(</span>
-                    <span class="n">struct_nd_info</span><span class="p">,</span> <span class="n">args</span><span class="p">,</span> <span class="n">launch_ctx_buffer</span><span class="p">,</span> <span class="n">is_launch_ctx_cacheable</span>
+                    <span class="n">struct_nd_info</span><span class="p">,</span> <span class="n">args</span><span class="p">,</span> <span class="n">batched_leaf_arguments_by_type</span><span class="p">,</span> <span class="n">is_launch_ctx_cacheable</span>
                 <span class="p">)</span>
 
             <span class="n">kernel_args_count_by_type</span> <span class="o">=</span> <span class="n">defaultdict</span><span class="p">(</span><span class="nb">int</span><span class="p">)</span>
             <span class="n">kernel_args_count_by_type</span><span class="o">.</span><span class="n">update</span><span class="p">(</span>
-                <span class="p">{</span><span class="n">key</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">launch_ctx_args</span><span class="p">)</span> <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">launch_ctx_args</span> <span class="ow">in</span> <span class="n">launch_ctx_buffer</span><span class="o">.</span><span class="n">items</span><span class="p">()}</span>
+                <span class="p">{</span><span class="n">key</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">launch_ctx_args</span><span class="p">)</span> <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">launch_ctx_args</span> <span class="ow">in</span> <span class="n">batched_leaf_arguments_by_type</span><span class="o">.</span><span class="n">items</span><span class="p">()}</span>
             <span class="p">)</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">launch_stats</span> <span class="o">=</span> <span class="n">LaunchStats</span><span class="p">(</span><span class="n">kernel_args_count_by_type</span><span class="o">=</span><span class="n">kernel_args_count_by_type</span><span class="p">)</span>
 
@@ -1347,19 +1347,21 @@
             <span class="c1"># Note that we are allowed to do this because Quadrants Launch Kernel context is storing the input</span>
             <span class="c1"># arguments in an unordered list. The actual runtime (gfx, llvm...) will later query this context</span>
             <span class="c1"># in correct order.</span>
-            <span class="k">if</span> <span class="n">launch_ctx_args</span> <span class="o">:=</span> <span class="n">launch_ctx_buffer</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">_FLOAT</span><span class="p">):</span>
+            <span class="k">if</span> <span class="n">launch_ctx_args</span> <span class="o">:=</span> <span class="n">batched_leaf_arguments_by_type</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">_FLOAT</span><span class="p">):</span>
                 <span class="n">launch_ctx</span><span class="o">.</span><span class="n">set_args_float</span><span class="p">(</span><span class="o">*</span><span class="nb">zip</span><span class="p">(</span><span class="o">*</span><span class="n">launch_ctx_args</span><span class="p">))</span>  <span class="c1"># type: ignore</span>
-            <span class="k">if</span> <span class="n">launch_ctx_args</span> <span class="o">:=</span> <span class="n">launch_ctx_buffer</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">_INT</span><span class="p">):</span>
+            <span class="k">if</span> <span class="n">launch_ctx_args</span> <span class="o">:=</span> <span class="n">batched_leaf_arguments_by_type</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">_INT</span><span class="p">):</span>
                 <span class="n">launch_ctx</span><span class="o">.</span><span class="n">set_args_int</span><span class="p">(</span><span class="o">*</span><span class="nb">zip</span><span class="p">(</span><span class="o">*</span><span class="n">launch_ctx_args</span><span class="p">))</span>  <span class="c1"># type: ignore</span>
-            <span class="k">if</span> <span class="n">launch_ctx_args</span> <span class="o">:=</span> <span class="n">launch_ctx_buffer</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">_UINT</span><span class="p">):</span>
+            <span class="k">if</span> <span class="n">launch_ctx_args</span> <span class="o">:=</span> <span class="n">batched_leaf_arguments_by_type</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">_UINT</span><span class="p">):</span>
                 <span class="n">launch_ctx</span><span class="o">.</span><span class="n">set_args_uint</span><span class="p">(</span><span class="o">*</span><span class="nb">zip</span><span class="p">(</span><span class="o">*</span><span class="n">launch_ctx_args</span><span class="p">))</span>  <span class="c1"># type: ignore</span>
-            <span class="k">if</span> <span class="n">launch_ctx_args</span> <span class="o">:=</span> <span class="n">launch_ctx_buffer</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">_QD_ARRAY</span><span class="p">):</span>
+            <span class="k">if</span> <span class="n">launch_ctx_args</span> <span class="o">:=</span> <span class="n">batched_leaf_arguments_by_type</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">_QD_ARRAY</span><span class="p">):</span>
                 <span class="n">launch_ctx</span><span class="o">.</span><span class="n">set_args_ndarray</span><span class="p">(</span><span class="o">*</span><span class="nb">zip</span><span class="p">(</span><span class="o">*</span><span class="n">launch_ctx_args</span><span class="p">))</span>  <span class="c1"># type: ignore</span>
-            <span class="k">if</span> <span class="n">launch_ctx_args</span> <span class="o">:=</span> <span class="n">launch_ctx_buffer</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">_QD_ARRAY_WITH_GRAD</span><span class="p">):</span>
+            <span class="k">if</span> <span class="n">launch_ctx_args</span> <span class="o">:=</span> <span class="n">batched_leaf_arguments_by_type</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">_QD_ARRAY_WITH_GRAD</span><span class="p">):</span>
                 <span class="n">launch_ctx</span><span class="o">.</span><span class="n">set_args_ndarray_with_grad</span><span class="p">(</span><span class="o">*</span><span class="nb">zip</span><span class="p">(</span><span class="o">*</span><span class="n">launch_ctx_args</span><span class="p">))</span>  <span class="c1"># type: ignore</span>
 
             <span class="k">if</span> <span class="n">is_launch_ctx_cacheable</span> <span class="ow">and</span> <span class="n">args_hash</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">_launch_context_buffer_cache</span><span class="o">.</span><span class="n">cache</span><span class="p">(</span><span class="n">t_kernel</span><span class="p">,</span> <span class="n">args_hash</span><span class="p">,</span> <span class="n">args</span><span class="p">,</span> <span class="n">launch_ctx</span><span class="p">,</span> <span class="n">launch_ctx_buffer</span><span class="p">)</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_launch_context_buffer_cache</span><span class="o">.</span><span class="n">cache</span><span class="p">(</span>
+                    <span class="n">t_kernel</span><span class="p">,</span> <span class="n">args_hash</span><span class="p">,</span> <span class="n">args</span><span class="p">,</span> <span class="n">launch_ctx</span><span class="p">,</span> <span class="n">batched_leaf_arguments_by_type</span>
+                <span class="p">)</span>
 
         <span class="k">try</span><span class="p">:</span>
             <span class="n">prog</span> <span class="o">=</span> <span class="n">impl</span><span class="o">.</span><span class="n">get_runtime</span><span class="p">()</span><span class="o">.</span><span class="n">prog</span>
@@ -1461,14 +1463,14 @@
         <span class="k">for</span> <span class="n">attr_name</span> <span class="ow">in</span> <span class="n">attr_chain</span><span class="p">:</span>
             <span class="n">obj</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">obj</span><span class="p">,</span> <span class="n">attr_name</span><span class="p">)</span>
         <span class="k">if</span> <span class="nb">type</span><span class="p">(</span><span class="n">obj</span><span class="p">)</span> <span class="ow">in</span> <span class="n">_TENSOR_WRAPPER_TYPES</span><span class="p">:</span>
-            <span class="n">obj</span> <span class="o">=</span> <span class="n">obj</span><span class="o">.</span><span class="n">_unwrap</span><span class="p">()</span>
+            <span class="n">obj</span> <span class="o">=</span> <span class="n">obj</span><span class="o">.</span><span class="n">_impl</span>
         <span class="k">return</span> <span class="n">obj</span>
 
     <span class="nd">@staticmethod</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">_set_args_for_ndarrays_in_containers</span><span class="p">(</span>
         <span class="n">launch_info</span><span class="p">:</span> <span class="nb">list</span><span class="p">,</span>
         <span class="n">args</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">,</span>
-        <span class="n">launch_ctx_buffer</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span>
+        <span class="n">batched_leaf_arguments_by_type</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span>
         <span class="n">is_launch_ctx_cacheable</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""Set ndarray kernel args that were pre-declared from struct template fields during compilation."""</span>
@@ -1479,14 +1481,14 @@
             <span class="k">for</span> <span class="n">attr_name</span> <span class="ow">in</span> <span class="n">attr_chain</span><span class="p">:</span>
                 <span class="n">obj</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">obj</span><span class="p">,</span> <span class="n">attr_name</span><span class="p">)</span>
             <span class="k">if</span> <span class="nb">type</span><span class="p">(</span><span class="n">obj</span><span class="p">)</span> <span class="ow">in</span> <span class="n">_TENSOR_WRAPPER_TYPES</span><span class="p">:</span>
-                <span class="n">obj</span> <span class="o">=</span> <span class="n">obj</span><span class="o">.</span><span class="n">_unwrap</span><span class="p">()</span>
+                <span class="n">obj</span> <span class="o">=</span> <span class="n">obj</span><span class="o">.</span><span class="n">_impl</span>
             <span class="k">assert</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">obj</span><span class="p">,</span> <span class="n">Ndarray</span><span class="p">),</span> <span class="sa">f</span><span class="s2">"Expected Ndarray at </span><span class="si">{</span><span class="n">attr_chain</span><span class="si">}</span><span class="s2">, got </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">obj</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span>
             <span class="n">v_primal</span> <span class="o">=</span> <span class="n">obj</span><span class="o">.</span><span class="n">arr</span>
             <span class="n">v_grad</span> <span class="o">=</span> <span class="n">obj</span><span class="o">.</span><span class="n">grad</span><span class="o">.</span><span class="n">arr</span> <span class="k">if</span> <span class="n">obj</span><span class="o">.</span><span class="n">grad</span> <span class="k">else</span> <span class="kc">None</span>
             <span class="k">if</span> <span class="n">v_grad</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-                <span class="n">launch_ctx_buffer</span><span class="p">[</span><span class="n">_QD_ARRAY</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">arg_id</span><span class="p">,</span> <span class="n">v_primal</span><span class="p">))</span>
+                <span class="n">batched_leaf_arguments_by_type</span><span class="p">[</span><span class="n">_QD_ARRAY</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">arg_id</span><span class="p">,</span> <span class="n">v_primal</span><span class="p">))</span>
             <span class="k">else</span><span class="p">:</span>
-                <span class="n">launch_ctx_buffer</span><span class="p">[</span><span class="n">_QD_ARRAY_WITH_GRAD</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">arg_id</span><span class="p">,</span> <span class="n">v_primal</span><span class="p">,</span> <span class="n">v_grad</span><span class="p">))</span>
+                <span class="n">batched_leaf_arguments_by_type</span><span class="p">[</span><span class="n">_QD_ARRAY_WITH_GRAD</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">arg_id</span><span class="p">,</span> <span class="n">v_primal</span><span class="p">,</span> <span class="n">v_grad</span><span class="p">))</span>
 
 <div class="viewcode-block" id="Kernel.ensure_compiled">
 <a class="viewcode-back" href="../../../autoapi/quadrants/lang/kernel/index.html#quadrants.lang.kernel.Kernel.ensure_compiled">[docs]</a>
