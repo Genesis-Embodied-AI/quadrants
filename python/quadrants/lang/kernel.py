@@ -713,6 +713,7 @@ class Kernel(FuncBase):
                     self._launch_plan_by_key[key] = create_kernel_launch_plan(
                         kernel_ctx.current_pass.argument_launch_plans
                     )
+                    # Include data-oriented member paths so changes to used members invalidate the argument cache.
                     pruning.used_vars_by_func_id[Pruning.KERNEL_FUNC_ID].update(
                         kernel_ctx.current_pass.ndarray_argument_paths
                     )

@@ -72,6 +72,7 @@ def prepare_argument_declaration(
     if not isinstance(annotation, primitive_types.RefType):
         ctx.kernel_args.append(name)
     if this_arg_mem_spec_sig is OPTIONAL_ABSENT:
+        # Bind an absent ndarray to None so qd.static(x is not None) evaluates to False.
         return None, None
 
     if annotation is _TensorClass:
