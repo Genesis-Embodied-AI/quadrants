@@ -270,7 +270,9 @@ def test_constant_string_values_produce_distinct_disk_cache_keys() -> None:
 @test_utils.test(arch=qd.cpu)
 def test_constant_descriptors_preserve_schema_identity_and_dtype() -> None:
     """Check that equal inferred dtypes reuse schemas and different widths retain distinct constant descriptors."""
-    from quadrants.lang._runtime_typing.dataclass_schemas import cached_infer_dataclass_schema
+    from quadrants.lang._runtime_typing.dataclass_schemas import (
+        cached_infer_dataclass_schema,
+    )
     from quadrants.lang._runtime_typing.types import CompileTimeConstant
 
     @dataclass(frozen=True)
