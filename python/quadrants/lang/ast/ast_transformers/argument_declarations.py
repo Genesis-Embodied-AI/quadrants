@@ -57,7 +57,7 @@ from quadrants.lang.util import (
 from quadrants.types import annotations, ndarray_type, primitive_types
 
 
-def _decl_and_create_variable(
+def prepare_argument_declaration(
     ctx: FuncCompilePassContext,
     annotation: Any,
     name: str,
@@ -143,10 +143,10 @@ def bind_kernel_arg(
 ) -> None:
     """Bind a direct kernel argument, delegating dataclasses to the shared member binder."""
     if is_runtime_dataclass_schema(argument_type):
-        bind_dataclass(ctx, (argument_name,), argument_type, this_arg_mem_spec_sig, arg_value)
+        decl_dataclass_args(ctx, (argument_name,), argument_type, this_arg_mem_spec_sig, arg_value)
         return
 
-    needs_declaration_call, obj = _decl_and_create_variable(
+    needs_declaration_call, obj = prepare_argument_declaration(
         ctx,
         argument_type,
         argument_name,
@@ -161,7 +161,7 @@ def bind_kernel_arg(
     ctx.create_variable(argument_name, obj)
 
 
-def bind_dataclass(
+def decl_dataclass_args(
     ctx: FuncCompilePassContext,
     parent_argument_path: ArgumentPath,
     argument_type: Any,
@@ -201,7 +201,7 @@ def bind_dataclass(
             # Keep the Python value so qd.static(config.field) can evaluate it at compile time.
             value = child
         elif is_runtime_dataclass_schema(field.type):
-            bind_dataclass(
+            decl_dataclass_args(
                 ctx,
                 argument_path,
                 field.type,
@@ -218,7 +218,7 @@ def bind_dataclass(
                 if this_arg_mem_spec_sig is not None
                 else _build_arg_mem_spec_sig(child, field.type, format_argument_path(argument_path))
             )
-            needs_declaration_call, value = _decl_and_create_variable(
+            needs_declaration_call, value = prepare_argument_declaration(
                 ctx, field.type, format_argument_path(argument_path), field_mem_spec_sig, "", child
             )
             if needs_declaration_call:
@@ -260,7 +260,7 @@ def declare_args_for_ndarrays_in_containers(ctx: FuncCompilePassContext) -> None
     # Sharing it across the whole arg is safe because the ndarray set rooted at a node does not depend on the path taken
     # to reach it.
     def _walk_obj(obj: Any, arg_idx: int, path: tuple[str, ...], seen: set[int]) -> None:
-        # Already handled by bind_dataclass.
+        # Already handled by decl_dataclass_args.
         if id(obj) in ctx.kernel_compile_context.current_pass.bound_dataclass_ids:
             return
 

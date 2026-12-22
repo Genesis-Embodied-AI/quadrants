@@ -53,7 +53,7 @@ from quadrants.lang.exception import (
 from quadrants.lang.kernel_arguments import ArgMetadata
 from quadrants.lang.matrix import MatrixType
 from quadrants.lang.struct import StructType
-from quadrants.lang.util import cook_dtype, has_pytorch
+from quadrants.lang.util import cast_float, cast_int, cook_dtype, has_pytorch
 from quadrants.types import (
     ndarray_type,
     primitive_types,
@@ -499,23 +499,11 @@ class FuncBase:
         return global_vars
 
     @staticmethod
-    def cast_float(x: float | np.floating | np.integer | int) -> float:
-        if not isinstance(x, (int, float, np.integer, np.floating)):
-            raise ValueError(f"Invalid argument type '{type(x)}")
-        return float(x)
-
-    @staticmethod
-    def cast_int(x: int | np.integer) -> int:
-        if not isinstance(x, (int, np.integer)):
-            raise ValueError(f"Invalid argument type '{type(x)}")
-        return int(x)
-
-    @staticmethod
     def _recursive_set_args(
         used_py_dataclass_parameters: set[ArgumentPath],
         py_dataclass_basename: ArgumentPath,
         launch_ctx: KernelLaunchContext,
-        launch_ctx_buffer: DefaultDict[KernelBatchedArgType, list[tuple]],
+        batched_leaf_arguments_by_type: DefaultDict[KernelBatchedArgType, list[tuple]],
         needed_arg_type: Type,
         provided_arg_type: Type,
         v: Any,
@@ -585,16 +573,16 @@ class FuncBase:
         if needed_arg_type_id in primitive_types.real_type_ids:
             if not isinstance(v, (float, int, np.floating, np.integer)):
                 raise QuadrantsRuntimeTypeError.get((index,), needed_arg_type.to_string(), provided_arg_type)
-            launch_ctx_buffer[_FLOAT].append((index, float(v)))
+            batched_leaf_arguments_by_type[_FLOAT].append((index, float(v)))
             return 1, False
         if needed_arg_type_id in primitive_types.integer_type_ids:
             if not isinstance(v, (int, np.integer, np.bool_)):
                 raise QuadrantsRuntimeTypeError.get((index,), needed_arg_type.to_string(), provided_arg_type)
             v = int(v)
             if is_signed(cook_dtype(needed_arg_type)):
-                launch_ctx_buffer[_INT].append((index, v))
+                batched_leaf_arguments_by_type[_INT].append((index, v))
             else:
-                launch_ctx_buffer[_UINT].append((index, v))
+                batched_leaf_arguments_by_type[_UINT].append((index, v))
             # See for reference: https://docs.python.org/3/c-api/long.html#c.PyLong_FromLong
             return 1, _is_cpython and -5 <= v <= 256
         if is_runtime_dataclass_schema(needed_arg_type):
@@ -616,7 +604,7 @@ class FuncBase:
                     used_py_dataclass_parameters,
                     field_full_name,
                     launch_ctx,
-                    launch_ctx_buffer,
+                    batched_leaf_arguments_by_type,
                     field_type,
                     type(field_value),
                     field_value,
@@ -633,9 +621,9 @@ class FuncBase:
             v_primal = v.arr
             v_grad = v.grad.arr if v.grad else None
             if v_grad is None:
-                launch_ctx_buffer[_QD_ARRAY].append((index, v_primal))
+                batched_leaf_arguments_by_type[_QD_ARRAY].append((index, v_primal))
             else:
-                launch_ctx_buffer[_QD_ARRAY_WITH_GRAD].append((index, v_primal, v_grad))
+                batched_leaf_arguments_by_type[_QD_ARRAY_WITH_GRAD].append((index, v_primal, v_grad))
             return 1, True
         if needed_arg_basetype is ndarray_type.NdarrayType:
             # v is things like torch Tensor and numpy array
@@ -738,9 +726,9 @@ class FuncBase:
         if issubclass(needed_arg_basetype, MatrixType):
             cast_func: Callable[[Any], int | float] | None = None
             if needed_arg_type.dtype in primitive_types.real_types:
-                cast_func = FuncBase.cast_float
+                cast_func = cast_float
             elif needed_arg_type.dtype in primitive_types.integer_types:
-                cast_func = FuncBase.cast_int
+                cast_func = cast_int
             else:
                 raise ValueError(f"Matrix dtype {needed_arg_type.dtype} is not integer type or real type.")
 
@@ -771,6 +759,6 @@ class FuncBase:
             return 0, True
         if needed_arg_basetype is sparse_matrix_builder:
             # Pass only the base pointer of the qd.types.sparse_matrix_builder() argument
-            launch_ctx_buffer[_UINT].append((index, v._get_ndarray_addr()))
+            batched_leaf_arguments_by_type[_UINT].append((index, v._get_ndarray_addr()))
             return 1, True
         raise ValueError(f"Argument type mismatch. Expecting {needed_arg_type}, got {type(v)}.")

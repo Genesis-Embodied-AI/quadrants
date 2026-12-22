@@ -14,10 +14,10 @@ from quadrants.lang.ast.ast_transformer_utils import (
     FuncCompilePassContext,
 )
 from quadrants.lang.ast.ast_transformers import graph_api
-from quadrants.lang.ast.ast_transformers.argument_binder import (
-    bind_dataclass,
+from quadrants.lang.ast.ast_transformers.argument_declarations import (
     bind_func_arg,
     bind_kernel_arg,
+    decl_dataclass_args,
     declare_args_for_ndarrays_in_containers,
 )
 from quadrants.lang.ast.ast_transformers.checkpoint_transformer import (
@@ -75,7 +75,7 @@ class FunctionDefTransformer:
                 # Discovery also visits unused dataclasses, so skip binding here and reject only if accessed.
                 continue
             schema, _ = schema_entry
-            bind_dataclass(ctx, argument_path, schema, None, dataclass_instance)
+            decl_dataclass_args(ctx, argument_path, schema, None, dataclass_instance)
             ctx.kernel_compile_context.current_pass.launch_infos_for_root_dataclasses_in_data_oriented.append(
                 (arg_idx, path, argument_path, schema)
             )
