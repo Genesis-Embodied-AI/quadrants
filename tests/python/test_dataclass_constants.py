@@ -196,7 +196,7 @@ def test_nested_constant_field_recompiles_per_frozen_carrier_instance() -> None:
     assert out[0] == 6
     k(configs[1], out)
     assert out[0] == 10, f"nested constant value change did not recompile: got {out[0]}, expected 10"
-    # ``scale`` is an ordinary runtime field, so it must not add a specialisation.
+    # Changing the scalar constant scale must also select the corresponding compiled value.
     k(configs[2], out)
     assert out[0] == 20
 
@@ -219,7 +219,7 @@ def test_constant_arguments_reuse_cache_keyed_by_argument_id_tuple(monkeypatch: 
     assert read(config) == 3
     monkeypatch.setattr(
         read._primal._mapper,
-        "_build_argument_mem_spec_sigs",
+        "_build_arg_mem_spec_sigs",
         Mock(side_effect=AssertionError("Repeated frozen arguments must reuse the mapper entry")),
     )
     assert read(config) == 3
