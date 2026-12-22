@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Atomics &#8212; Quadrants 1.6.0 documentation</title>
+    <title>Atomics &#8212; Quadrants 1.6.1 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=72d88caf"></script>
+    <script src="../_static/documentation_options.js?v=d6a008b6"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -62,7 +62,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.6.0" />
+  <meta name="docsearch:version" content="1.6.1" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -130,7 +130,7 @@
   
   
   
-    <p class="title logo__title">Quadrants 1.6.0 documentation</p>
+    <p class="title logo__title">Quadrants 1.6.1 documentation</p>
   
 </a></div>
     
@@ -428,8 +428,9 @@
                   
   <section class="tex2jax_ignore mathjax_ignore" id="atomics">
 <h1>Atomics<a class="headerlink" href="#atomics" title="Link to this heading">#</a></h1>
-<p>Atomic read-modify-write operations on a single memory location. Atomics guarantee <strong>sequentially consistent (SC) ordering on CPU</strong> and <strong>relaxed ordering on GPU</strong>; see <a class="reference internal" href="#memory-ordering">memory ordering</a>. For cooperative operations across threads see the <code class="docutils literal notranslate"><span class="pre">qd.simt.block.*</span></code>, <code class="docutils literal notranslate"><span class="pre">qd.simt.subgroup.*</span></code>, and <code class="docutils literal notranslate"><span class="pre">qd.simt.grid.*</span></code> namespaces. Bit-counting helpers on integer registers (<code class="docutils literal notranslate"><span class="pre">qd.math.popcnt</span></code>, <code class="docutils literal notranslate"><span class="pre">qd.math.clz</span></code>) are documented in <a class="reference internal" href="math.html"><span class="std std-doc">math</span></a>.</p>
+<p>Atomic read-modify-write operations on a single memory location. Atomics guarantee <strong>sequentially consistent (SC) ordering on CPU</strong> and <strong>relaxed ordering on GPU</strong>; see <a class="reference internal" href="#memory-ordering">memory ordering</a>. For cooperative operations across threads see the <a class="reference internal" href="block.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">qd.simt.block.*</span></code></span></a>, <a class="reference internal" href="subgroup.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">qd.simt.subgroup.*</span></code></span></a>, and <a class="reference internal" href="grid.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">qd.simt.grid.*</span></code></span></a> namespaces. Bit-counting helpers on integer registers (<code class="docutils literal notranslate"><span class="pre">qd.math.popcnt</span></code>, <code class="docutils literal notranslate"><span class="pre">qd.math.clz</span></code>) are documented in <a class="reference internal" href="math.html"><span class="std std-doc">math</span></a>.</p>
 <p>Augmented assignments (<code class="docutils literal notranslate"><span class="pre">+=</span></code>, <code class="docutils literal notranslate"><span class="pre">-=</span></code>, <code class="docutils literal notranslate"><span class="pre">&amp;=</span></code>, <code class="docutils literal notranslate"><span class="pre">|=</span></code>, <code class="docutils literal notranslate"><span class="pre">^=</span></code>) are non-atomic. Use the explicit functions below for concurrent updates, including reductions across parallel loop iterations. See the <a class="reference internal" href="migrating_From_quadrants.html#augmented-assignments-are-non-atomic"><span class="std std-ref">migration guide</span></a>.</p>
+<p>For communication between threads or blocks, follow <a class="reference internal" href="#publishing-other-data">publishing other data</a>.</p>
 <section id="what-s-available">
 <span id="whats-available"></span><h2>What’s available<a class="headerlink" href="#what-s-available" title="Link to this heading">#</a></h2>
 <p>Vulkan and Metal use SPIR-V, an intermediate shader format; the support table groups these backends together.</p>
@@ -610,7 +611,7 @@
 <h2>Performance and portability notes<a class="headerlink" href="#performance-and-portability-notes" title="Link to this heading">#</a></h2>
 <ul class="simple">
 <li><p><strong>Atomic contention is the silent killer of throughput.</strong> The cost of <code class="docutils literal notranslate"><span class="pre">qd.atomic_add(counter,</span> <span class="pre">1)</span></code> from every thread is dominated by serialization at the location, not by the per-thread arithmetic. If many threads hit the same slot, prefer a two-stage scheme: per-warp / per-block reduction first (<a class="reference internal" href="block.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">qd.simt.block.reduce</span></code></span></a> or <a class="reference internal" href="subgroup.html#reductions-and-scans"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">qd.simt.subgroup.reduce_add</span></code></span></a>), then a single atomic per warp / block.</p></li>
-<li><p><strong>Pair GPU atomics with the right fence scope.</strong> A GPU atomic alone does not guarantee visibility of other data. Fence before the producer publishes through the atomic and after the consumer observes it, before reading the data. Use <code class="docutils literal notranslate"><span class="pre">qd.simt.block.mem_fence()</span></code> within a block or <code class="docutils literal notranslate"><span class="pre">qd.simt.grid.mem_fence()</span></code> across blocks. See <a class="reference internal" href="#publishing-other-data">publishing other data</a> for Metal restrictions.</p></li>
+<li><p><strong>Pair GPU atomics with the right fence scope.</strong> A GPU atomic alone does not guarantee visibility of other data. Fence before the producer publishes through the atomic and after the consumer observes it, before reading the data. Use <a class="reference internal" href="block.html#block-mem-fence"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">qd.simt.block.mem_fence()</span></code></span></a> within a block or <a class="reference internal" href="grid.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">qd.simt.grid.mem_fence()</span></code></span></a> across blocks. See <a class="reference internal" href="#publishing-other-data">publishing other data</a> for the complete protocol and platform restrictions.</p></li>
 <li><p><strong><code class="docutils literal notranslate"><span class="pre">f64</span></code> atomics fall off the fast path</strong> on most backends; if you only need monotonic accumulation, consider Kahan summation (tracking a correction for floating-point rounding error) in registers and a single atomic-add at the end of the block.</p></li>
 <li><p><strong><code class="docutils literal notranslate"><span class="pre">atomic_mul</span></code> is generally a CAS loop</strong> under the hood; don’t put it on the hot path.</p></li>
 </ul>
@@ -628,12 +629,15 @@
 </section>
 <section id="publishing-other-data">
 <h3>Publishing other data<a class="headerlink" href="#publishing-other-data" title="Link to this heading">#</a></h3>
-<p>On CUDA, AMDGPU, Vulkan on Linux/Windows, and Metal:</p>
+<p>On CUDA, AMDGPU, Vulkan (including macOS), and Metal:</p>
 <ul class="simple">
-<li><p><strong>Producer:</strong> write the payload, fence, then update the atomic flag.</p></li>
-<li><p><strong>Consumer:</strong> observe the flag atomically, fence, then read the payload.</p></li>
+<li><p><strong>Producer:</strong> write the payload, fence, then publish the ready flag with an atomic operation such as <code class="docutils literal notranslate"><span class="pre">qd.atomic_exchange(flag,</span> <span class="pre">READY)</span></code>.</p></li>
+<li><p><strong>Consumer:</strong> poll the flag atomically, for example with <code class="docutils literal notranslate"><span class="pre">qd.atomic_or(flag,</span> <span class="pre">0)</span></code> on an integer flag. After observing <code class="docutils literal notranslate"><span class="pre">READY</span></code>, fence, then read the payload.</p></li>
 </ul>
-<p>Use <code class="docutils literal notranslate"><span class="pre">qd.simt.block.mem_fence()</span></code> within a block or <code class="docutils literal notranslate"><span class="pre">qd.simt.grid.mem_fence()</span></code> across blocks. CPU atomics guarantee SC ordering; the SIMT fence functions are GPU-only.</p>
+<p>GPU atomics use relaxed ordering: the atomic flag update does not replace the producer fence, and the atomic flag read does not replace the consumer fence. <code class="docutils literal notranslate"><span class="pre">qd.atomic_or(flag,</span> <span class="pre">0)</span></code> is a read-modify-write operation that leaves the flag’s numeric value unchanged; it is not a dedicated atomic-load primitive.</p>
+<p>Use <a class="reference internal" href="block.html#block-mem-fence"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">qd.simt.block.mem_fence()</span></code></span></a> when both sides are in one block or <a class="reference internal" href="grid.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">qd.simt.grid.mem_fence()</span></code></span></a> across blocks. Initialize the flag to a non-ready value before launching the communicating threads. Use atomic accesses for all concurrent reads and writes of that flag. Publish only after the payload is complete, and do not overwrite or reuse it until all consumers have finished; reuse needs an additional coordination protocol. The payload itself can use ordinary reads and writes under these conditions.</p>
+<p>Memory ordering does not guarantee that the producer will get a chance to run. Waiting blocks can occupy the GPU resources needed by producers that have not started. See <a class="reference internal" href="grid.html#progress-and-deadlock"><span class="std std-ref">progress restrictions</span></a> before using an in-kernel polling loop; separate producer and consumer kernel launches avoid that scheduling dependency.</p>
+<p>On macOS, Metal and Vulkan through <a class="reference internal" href="supported_systems.html#backend-os-matrix"><span class="std std-ref">MoltenVK</span></a> support this cross-block protocol. CPU atomics guarantee SC ordering; the SIMT fence functions above are GPU-only.</p>
 </section>
 </section>
 <section id="under-the-hood-advanced">
@@ -738,9 +742,9 @@
 <h2>Related<a class="headerlink" href="#related" title="Link to this heading">#</a></h2>
 <ul class="simple">
 <li><p><a class="reference internal" href="math.html"><span class="std std-doc">math</span></a> - <code class="docutils literal notranslate"><span class="pre">qd.math.*</span></code>, including the bit-counting helpers (<code class="docutils literal notranslate"><span class="pre">popcnt</span></code>, <code class="docutils literal notranslate"><span class="pre">clz</span></code>) commonly paired with atomics in select / compact patterns.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">qd.simt.block.*</span></code> - block-scope barriers and memory fences (<code class="docutils literal notranslate"><span class="pre">qd.simt.block.mem_fence()</span></code>).</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">qd.simt.subgroup.*</span></code> - warp-scope reductions and shuffles, the recommended pre-aggregation step before an atomic.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">qd.simt.grid.*</span></code> - device-scope memory fence (<code class="docutils literal notranslate"><span class="pre">qd.simt.grid.mem_fence()</span></code>); see <a class="reference internal" href="grid.html"><span class="std std-doc">grid</span></a>.</p></li>
+<li><p><a class="reference internal" href="block.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">qd.simt.block.*</span></code></span></a> - block-scope barriers and memory fences (<code class="docutils literal notranslate"><span class="pre">qd.simt.block.mem_fence()</span></code>).</p></li>
+<li><p><a class="reference internal" href="subgroup.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">qd.simt.subgroup.*</span></code></span></a> - warp-scope reductions and shuffles, the recommended pre-aggregation step before an atomic.</p></li>
+<li><p><a class="reference internal" href="grid.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">qd.simt.grid.*</span></code></span></a> - device-scope memory fence (<code class="docutils literal notranslate"><span class="pre">qd.simt.grid.mem_fence()</span></code>); see <a class="reference internal" href="grid.html"><span class="std std-doc">grid</span></a>.</p></li>
 <li><p><a class="reference internal" href="parallelization.html"><span class="std std-doc">parallelization</span></a> - thread-synchronization patterns and how atomics fit into the broader synchronization story.</p></li>
 </ul>
 </section>

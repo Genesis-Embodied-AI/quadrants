@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Compound types &#8212; Quadrants 1.6.0 documentation</title>
+    <title>Compound types &#8212; Quadrants 1.6.1 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=72d88caf"></script>
+    <script src="../_static/documentation_options.js?v=d6a008b6"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -62,7 +62,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.6.0" />
+  <meta name="docsearch:version" content="1.6.1" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -130,7 +130,7 @@
   
   
   
-    <p class="title logo__title">Quadrants 1.6.0 documentation</p>
+    <p class="title logo__title">Quadrants 1.6.1 documentation</p>
   
 </a></div>
     
@@ -1023,7 +1023,7 @@ my_struct.b[37] 5
 <section id="reassigning-ndarray-members">
 <h3>Reassigning ndarray members<a class="headerlink" href="#reassigning-ndarray-members" title="Link to this heading">#</a></h3>
 <p>A kernel freezes the data-oriented attributes it reads, including references to arrays and nested objects. Reassigning or deleting those attributes raises an error. Unused attributes remain writable, and array or vector elements can still change. For example, after reading <code class="docutils literal notranslate"><span class="pre">simulation.config.count</span></code>, both <code class="docutils literal notranslate"><span class="pre">simulation.config</span></code> and <code class="docutils literal notranslate"><span class="pre">config.count</span></code> are protected.</p>
-<p>To supply different members, create a new containing object. Alternatively, call <code class="docutils literal notranslate"><span class="pre">qd.reset()</span></code> to clear Quadrants’ runtime state and caches, including the attribute protections. Then call <code class="docutils literal notranslate"><span class="pre">qd.init()</span></code> and recreate Quadrants arrays and fields before launching kernels again. The same protection applies when a kernel is loaded from fastcache. Classes using <code class="docutils literal notranslate"><span class="pre">__slots__</span></code> must support weak references by including <code class="docutils literal notranslate"><span class="pre">&quot;__weakref__&quot;</span></code> in their slots; immutable named tuples do not need this.</p>
+<p>To supply different members, create a new containing object. Alternatively, call <code class="docutils literal notranslate"><span class="pre">qd.reset()</span></code> to clear Quadrants’ runtime state and caches, including the attribute protections. Then call <code class="docutils literal notranslate"><span class="pre">qd.init()</span></code> and recreate Quadrants arrays and fields before launching kernels again. The same protection applies when a kernel is loaded from fastcache. Data-oriented objects passed to kernels, directly or through stored members, must store their members in <code class="docutils literal notranslate"><span class="pre">__dict__</span></code>, not in slots. Bases with empty <code class="docutils literal notranslate"><span class="pre">__slots__</span></code>, such as <code class="docutils literal notranslate"><span class="pre">abc.ABC</span></code>, are allowed when instances have a normal dictionary. Named tuples cannot be data-oriented.</p>
 <p>Protection covers ordinary instance attribute assignments and deletions. Do not bypass it through <code class="docutils literal notranslate"><span class="pre">__dict__</span></code>, <code class="docutils literal notranslate"><span class="pre">object.__setattr__</span></code>, class attribute changes, or mutable Python collections. For properties and custom attribute getters, keep the Python state used to compute their results fixed after kernel use.</p>
 </section>
 <section id="restrictions">

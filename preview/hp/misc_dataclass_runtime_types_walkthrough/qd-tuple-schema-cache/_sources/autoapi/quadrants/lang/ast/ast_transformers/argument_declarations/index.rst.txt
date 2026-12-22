@@ -1,0 +1,78 @@
+quadrants.lang.ast.ast_transformers.argument_declarations
+=========================================================
+
+.. py:module:: quadrants.lang.ast.ast_transformers.argument_declarations
+
+.. autoapi-nested-parse::
+
+   Bind kernel and inline-function arguments to compiler values.
+
+
+
+Functions
+---------
+
+.. autoapisummary::
+
+   quadrants.lang.ast.ast_transformers.argument_declarations.prepare_argument_declaration
+   quadrants.lang.ast.ast_transformers.argument_declarations.bind_kernel_arg
+   quadrants.lang.ast.ast_transformers.argument_declarations.decl_dataclass_args
+   quadrants.lang.ast.ast_transformers.argument_declarations.register_data_oriented_arg_paths
+   quadrants.lang.ast.ast_transformers.argument_declarations.bind_nested_dataclasses
+   quadrants.lang.ast.ast_transformers.argument_declarations.declare_args_for_ndarrays_in_containers
+   quadrants.lang.ast.ast_transformers.argument_declarations.bind_func_arg
+
+
+Module Contents
+---------------
+
+.. py:function:: prepare_argument_declaration(ctx: quadrants.lang.ast.ast_transformer_utils.FuncCompilePassContext, annotation: Any, name: str, this_arg_mem_spec_sig: tuple[Any, ...] | None, prefix_name: str, py_value: Any = None) -> tuple[bool, Any]
+
+   Return (needs_declaration_call, value).
+
+   If needs_declaration_call is True, unpack value as (func, args) and bind func(*args). Otherwise bind value.
+
+
+.. py:function:: bind_kernel_arg(ctx: quadrants.lang.ast.ast_transformer_utils.FuncCompilePassContext, argument_name: str, argument_type: Any, this_arg_mem_spec_sig: tuple[Any, ...] | None, arg_value: Any = None) -> None
+
+   Bind a direct kernel argument, delegating dataclasses to the shared member binder.
+
+
+.. py:function:: decl_dataclass_args(ctx: quadrants.lang.ast.ast_transformer_utils.FuncCompilePassContext, parent_argument_path: quadrants.lang._name_utils.ArgumentPath, argument_type: Any, this_arg_mem_spec_sig: tuple[Any, ...] | None, arg_value: Any = None) -> None
+
+   Bind a dataclass and its nested members to compiler values.
+
+
+.. py:function:: register_data_oriented_arg_paths(ctx: quadrants.lang.ast.ast_transformer_utils.FuncCompilePassContext) -> None
+
+   Record data-oriented argument paths before local aliases are created while compiling the kernel body.
+
+   These paths are needed to freeze data-oriented attributes used by kernels when loading from fastcache.
+   `qd.Tuple` and frozen dataclasses are already frozen, so they do not need this path registration.
+
+
+.. py:function:: bind_nested_dataclasses(ctx: quadrants.lang.ast.ast_transformer_utils.FuncCompilePassContext) -> None
+
+   Bind dataclasses reached through data-oriented or qd.Tuple arguments and record their launch paths.
+
+   This binding is specific to dataclasses because their non-Final scalar members are runtime kernel parameters.
+   Scalar members of `qd.Tuple` and data-oriented objects are compile-time constants. Their ndarray members are
+   handled separately by `declare_args_for_ndarrays_in_containers`.
+
+
+.. py:function:: declare_args_for_ndarrays_in_containers(ctx: quadrants.lang.ast.ast_transformer_utils.FuncCompilePassContext) -> None
+
+   Walk template args that are structs and pre-declare any `Ndarray` attributes as kernel args (via
+   `decl_ndarray_arg`) so they are registered before `finalize_params`. The resulting `AnyArray` objects are
+   cached on the kernel compilation context for later lookup by `build_Attribute`.
+
+   At launch, the kernel uses the current pass's `argument_slots_and_paths_for_ndarrays_in_containers` entries to fill
+   argument slots. Each entry contains `(arg_id, template_arg_idx, attr_chain)`.
+
+   Pruning: the enforcing pass registers only the ndarrays the first pass saw accessed
+   (`pruning.used_struct_ndarray_ids`), dropping the rest from the kernel's parameter list. The first pass must
+   register everything, since that is what lets `build_Attribute` resolve the accesses that populate the set.
+
+
+.. py:function:: bind_func_arg(ctx: quadrants.lang.ast.ast_transformer_utils.FuncCompilePassContext, argument_name: str, argument_type: Any, data: Any) -> None
+
