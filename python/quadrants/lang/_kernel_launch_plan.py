@@ -25,7 +25,7 @@ from quadrants.lang._kernel_specialization_mapper_hotpath import _is_external_ar
 from quadrants.lang._kernel_types import KernelBatchedArgType
 from quadrants.lang._ndarray import Ndarray
 from quadrants.lang._runtime_typing.types import (
-    InferredMemberType,
+    DataclassSchema,
     is_runtime_dataclass_schema,
 )
 from quadrants.lang.exception import QuadrantsRuntimeError, QuadrantsRuntimeTypeError
@@ -52,7 +52,17 @@ _arch_cuda = _qd_core.Arch.cuda
 _is_cpython = sys.implementation.name == "cpython"
 
 
-LaunchArgumentAnnotation: TypeAlias = InferredMemberType | StructType | template | sparse_matrix_builder | None
+LaunchArgumentAnnotation: TypeAlias = (
+    DataclassSchema
+    | type
+    | DataTypeCxx
+    | ndarray_type.NdarrayType
+    | MatrixType
+    | StructType
+    | template
+    | sparse_matrix_builder
+    | None
+)
 
 
 @dataclass(frozen=True, slots=True)
