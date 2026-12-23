@@ -338,7 +338,6 @@
 <span class="kn">import</span><span class="w"> </span><span class="nn">time</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">warnings</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">collections</span><span class="w"> </span><span class="kn">import</span> <span class="n">defaultdict</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">_FIELDS</span>  <span class="c1"># type: ignore[reportAttributeAccessIssue]</span>
 
 <span class="c1"># Must import 'partial' directly instead of the entire module to avoid attribute lookup overhead.</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">functools</span><span class="w"> </span><span class="kn">import</span> <span class="n">partial</span>
@@ -348,6 +347,11 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">weakref</span><span class="w"> </span><span class="kn">import</span> <span class="n">ReferenceType</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">quadrants</span><span class="w"> </span><span class="kn">import</span> <span class="n">_logging</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">quadrants.lang._kernel_launch_plan</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">KernelLaunchPlan</span><span class="p">,</span>
+    <span class="n">create_kernel_launch_plan</span><span class="p">,</span>
+    <span class="n">set_launch_args_for_py_obj</span><span class="p">,</span>
+<span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">quadrants.lang._name_utils</span><span class="w"> </span><span class="kn">import</span> <span class="n">ArgumentPath</span>
 
 <span class="n">_GRAPH_ENABLED</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"QD_GRAPH"</span><span class="p">,</span> <span class="s2">"1"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"1"</span>
@@ -401,7 +405,6 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">quadrants.lang.shell</span><span class="w"> </span><span class="kn">import</span> <span class="n">_shell_pop_print</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">quadrants.lang.util</span><span class="w"> </span><span class="kn">import</span> <span class="n">cook_dtype</span><span class="p">,</span> <span class="n">is_container</span><span class="p">,</span> <span class="n">is_dataclass_instance</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">quadrants.types</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
-    <span class="n">ndarray_type</span><span class="p">,</span>
     <span class="n">primitive_types</span><span class="p">,</span>
     <span class="n">template</span><span class="p">,</span>
 <span class="p">)</span>
@@ -435,8 +438,8 @@
     <span class="c1"># buffer is allowing skipping recursive processing of all the input arguments one-by-one, which is adding a</span>
     <span class="c1"># significant overhead, without changing anything in regards of the function calls to the launch context that must</span>
     <span class="c1"># be made for a given kernel.</span>
-    <span class="c1"># You can understand this as resolving the static part of the entire control flow of '_recursive_set_args' for a</span>
-    <span class="c1"># given set of arguments, which is (mostly surely uniquely) characterized by its hash, gathering all the</span>
+    <span class="c1"># You can understand this as resolving the static part of the entire control flow of 'set_launch_args_for_py_obj'</span>
+    <span class="c1"># for a given set of arguments, which is (mostly surely uniquely) characterized by its hash, gathering all the</span>
     <span class="c1"># instructions that cannot be evaluated statically and packing them in a buffer without evaluating them at this</span>
     <span class="c1"># point. This buffer is then cached once and for all and evaluated every time the exact same set of input argument</span>
     <span class="c1"># is passed. This means that, ultimately, it will result in the exact same function calls with or without caching.</span>
@@ -829,12 +832,7 @@
 
 
         <span class="bp">self</span><span class="o">.</span><span class="n">_launch_context_buffer_cache</span> <span class="o">=</span> <span class="n">LaunchContextBufferCache</span><span class="p">()</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_argument_slots_and_paths_for_ndarrays_in_containers_by_key</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span>
-            <span class="n">CompiledKernelKeyType</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]]]</span>
-        <span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_launch_infos_for_root_dataclasses_in_data_oriented_by_key</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span>
-            <span class="n">CompiledKernelKeyType</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">],</span> <span class="n">ArgumentPath</span><span class="p">,</span> <span class="nb">type</span><span class="p">]]</span>
-        <span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_launch_plan_by_key</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="n">CompiledKernelKeyType</span><span class="p">,</span> <span class="n">KernelLaunchPlan</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_tensor_unwrap_indices</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="n">impl</span><span class="o">.</span><span class="n">on_reset</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_on_reset</span><span class="p">)</span>
 
@@ -995,8 +993,7 @@
         <span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_kernel_cpp</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_used_py_dataclass_parameters_by_key_enforcing</span><span class="o">.</span><span class="n">clear</span><span class="p">()</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_argument_slots_and_paths_for_ndarrays_in_containers_by_key</span><span class="o">.</span><span class="n">clear</span><span class="p">()</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_launch_infos_for_root_dataclasses_in_data_oriented_by_key</span><span class="o">.</span><span class="n">clear</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_launch_plan_by_key</span><span class="o">.</span><span class="n">clear</span><span class="p">()</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_tensor_unwrap_indices</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_launch_context_buffer_cache</span> <span class="o">=</span> <span class="n">LaunchContextBufferCache</span><span class="p">()</span>
 
@@ -1178,23 +1175,14 @@
                 <span class="k">if</span> <span class="n">_pass</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span>
                     <span class="k">assert</span> <span class="n">key</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_materialized_kernels</span>
                     <span class="bp">self</span><span class="o">.</span><span class="n">_materialized_kernels</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">quadrants_kernel</span>
-                    <span class="bp">self</span><span class="o">.</span><span class="n">_argument_slots_and_paths_for_ndarrays_in_containers_by_key</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
-                        <span class="n">kernel_ctx</span><span class="o">.</span><span class="n">current_pass</span><span class="o">.</span><span class="n">argument_slots_and_paths_for_ndarrays_in_containers</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">_launch_plan_by_key</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">create_kernel_launch_plan</span><span class="p">(</span>
+                        <span class="n">kernel_ctx</span><span class="o">.</span><span class="n">current_pass</span><span class="o">.</span><span class="n">argument_launch_plans</span>
                     <span class="p">)</span>
-                    <span class="c1"># Both folds bring data_oriented member accesses into the kernel's used-argument-paths set, which</span>
-                    <span class="c1"># dataclass-member binding is the only other contributor to. Without them the narrow args hash walks</span>
-                    <span class="c1"># nothing for a data_oriented arg, and a change of member dtype or value cannot invalidate the cache</span>
-                    <span class="c1"># entry.</span>
-                    <span class="n">pruning</span><span class="o">.</span><span class="n">fold_struct_nd_paths</span><span class="p">(</span>
-                        <span class="bp">self</span><span class="o">.</span><span class="n">_argument_slots_and_paths_for_ndarrays_in_containers_by_key</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="p">[]),</span>
-                        <span class="bp">self</span><span class="o">.</span><span class="n">_current_launch</span><span class="o">.</span><span class="n">runtime_arg_metas</span><span class="p">,</span>
+                    <span class="c1"># Include data-oriented member paths so changes to used members invalidate the argument cache.</span>
+                    <span class="n">pruning</span><span class="o">.</span><span class="n">used_vars_by_func_id</span><span class="p">[</span><span class="n">Pruning</span><span class="o">.</span><span class="n">KERNEL_FUNC_ID</span><span class="p">]</span><span class="o">.</span><span class="n">update</span><span class="p">(</span>
+                        <span class="n">kernel_ctx</span><span class="o">.</span><span class="n">current_pass</span><span class="o">.</span><span class="n">ndarray_argument_paths</span>
                     <span class="p">)</span>
                     <span class="n">pruning</span><span class="o">.</span><span class="n">fold_arg_paths</span><span class="p">()</span>
-                    <span class="c1"># Keep this map empty without nested dataclass inputs, avoiding per-key lookups at launch.</span>
-                    <span class="k">if</span> <span class="n">kernel_ctx</span><span class="o">.</span><span class="n">current_pass</span><span class="o">.</span><span class="n">launch_infos_for_root_dataclasses_in_data_oriented</span><span class="p">:</span>
-                        <span class="bp">self</span><span class="o">.</span><span class="n">_launch_infos_for_root_dataclasses_in_data_oriented_by_key</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
-                            <span class="n">kernel_ctx</span><span class="o">.</span><span class="n">current_pass</span><span class="o">.</span><span class="n">launch_infos_for_root_dataclasses_in_data_oriented</span>
-                        <span class="p">)</span>
                 <span class="k">else</span><span class="p">:</span>
                     <span class="c1"># Propagate used-sets across call edges to a fixpoint (order-independent) before collapsing argument</span>
                     <span class="c1"># paths to their used prefixes below.</span>
@@ -1263,77 +1251,10 @@
         <span class="n">args_hash</span><span class="p">:</span> <span class="s2">"ArgsHash"</span> <span class="o">=</span> <span class="p">(</span><span class="nb">id</span><span class="p">(</span><span class="n">t_kernel</span><span class="p">),</span> <span class="o">*</span><span class="p">[</span><span class="nb">id</span><span class="p">(</span><span class="n">arg</span><span class="p">)</span> <span class="k">for</span> <span class="n">arg</span> <span class="ow">in</span> <span class="n">args</span><span class="p">])</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">_launch_context_buffer_cache</span><span class="o">.</span><span class="n">populate_launch_ctx_from_cache</span><span class="p">(</span><span class="n">args_hash</span><span class="p">,</span> <span class="n">launch_ctx</span><span class="p">):</span>
             <span class="n">batched_leaf_arguments_by_type</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="n">KernelBatchedArgType</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">]]</span> <span class="o">=</span> <span class="n">defaultdict</span><span class="p">(</span><span class="nb">list</span><span class="p">)</span>
-            <span class="n">actual_argument_slot</span> <span class="o">=</span> <span class="mi">0</span>
             <span class="n">is_launch_ctx_cacheable</span> <span class="o">=</span> <span class="kc">True</span>
-            <span class="n">template_num</span> <span class="o">=</span> <span class="mi">0</span>
-            <span class="n">i_out</span> <span class="o">=</span> <span class="mi">0</span>
-            <span class="c1"># `checkpoint_yield_on_cpp_arg_ids` is populated at AST-build time (see</span>
-            <span class="c1"># `CheckpointTransformer.build_checkpoint_with`); no per-arg name match is needed here. The launch path</span>
-            <span class="c1"># below forwards the table to the launch context with a single `forward_yield_on_table_to_ctx` call.</span>
-            <span class="k">for</span> <span class="n">i_in</span><span class="p">,</span> <span class="n">val</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">args</span><span class="p">):</span>
-                <span class="n">needed_</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_current_launch</span><span class="o">.</span><span class="n">runtime_arg_metas</span><span class="p">[</span><span class="n">i_in</span><span class="p">]</span><span class="o">.</span><span class="n">annotation</span>
-                <span class="k">if</span> <span class="n">needed_</span> <span class="ow">is</span> <span class="n">template</span> <span class="ow">or</span> <span class="nb">type</span><span class="p">(</span><span class="n">needed_</span><span class="p">)</span> <span class="ow">is</span> <span class="n">template</span><span class="p">:</span>
-                    <span class="n">template_num</span> <span class="o">+=</span> <span class="mi">1</span>
-                    <span class="n">i_out</span> <span class="o">+=</span> <span class="mi">1</span>
-                    <span class="k">continue</span>
-                <span class="k">if</span> <span class="p">(</span>
-                    <span class="n">val</span> <span class="ow">is</span> <span class="kc">None</span>
-                    <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">_current_launch</span><span class="o">.</span><span class="n">runtime_arg_metas</span><span class="p">[</span><span class="n">i_in</span><span class="p">]</span><span class="o">.</span><span class="n">optional</span>
-                    <span class="ow">and</span> <span class="nb">type</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_current_launch</span><span class="o">.</span><span class="n">runtime_arg_metas</span><span class="p">[</span><span class="n">i_in</span><span class="p">]</span><span class="o">.</span><span class="n">annotation</span><span class="p">)</span> <span class="ow">is</span> <span class="n">ndarray_type</span><span class="o">.</span><span class="n">NdarrayType</span>
-                <span class="p">):</span>
-                    <span class="c1"># Optional ndarray + None is specialized away at compile time, so it consumes no runtime arg.</span>
-                    <span class="k">continue</span>
-                <span class="c1"># An all-Field dataclass unwraps to zero launch-context slots, so skip _recursive_set_args(). That also</span>
-                <span class="c1"># skips its provided-is-needed type check, so only shortcut when _qd_all_field is cached True for THIS</span>
-                <span class="c1"># exact annotation (proof the check already ran and passed for it) - hence the per-annotation id() key.</span>
-                <span class="n">_all_field_cache</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">val</span><span class="p">,</span> <span class="s2">"_qd_all_field"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
-                <span class="k">if</span> <span class="n">_all_field_cache</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">needed_</span><span class="p">,</span> <span class="n">_FIELDS</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-                    <span class="n">_af_hit</span> <span class="o">=</span> <span class="n">_all_field_cache</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="nb">id</span><span class="p">(</span><span class="n">needed_</span><span class="p">))</span>
-                    <span class="k">if</span> <span class="n">_af_hit</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">_af_hit</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="ow">is</span> <span class="n">needed_</span> <span class="ow">and</span> <span class="n">_af_hit</span><span class="p">[</span><span class="mi">1</span><span class="p">]:</span>
-                        <span class="k">continue</span>
-                <span class="c1"># `graph_do_while_levels[*].cond_cpp_arg_id` is also populated at AST-build time (see</span>
-                <span class="c1"># `ASTTransformer.build_While` -&gt; `_resolve_ndarray_kernel_arg_id`), so the launch path forwards it</span>
-                <span class="c1"># directly below without per-arg name matching here. This uniformly handles bare parameter conditions</span>
-                <span class="c1"># (`qd.graph_do_while(counter)`) and `@qd.data_oriented` member conditions</span>
-                <span class="c1"># (`qd.graph_do_while(self.counter)`).</span>
-                <span class="n">num_args_</span><span class="p">,</span> <span class="n">is_launch_ctx_cacheable_</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_recursive_set_args</span><span class="p">(</span>
-                    <span class="bp">self</span><span class="o">.</span><span class="n">_used_py_dataclass_parameters_by_key_enforcing</span><span class="p">[</span><span class="n">key</span><span class="p">],</span>
-                    <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_current_launch</span><span class="o">.</span><span class="n">runtime_arg_metas</span><span class="p">[</span><span class="n">i_in</span><span class="p">]</span><span class="o">.</span><span class="n">name</span><span class="p">,),</span>
-                    <span class="n">launch_ctx</span><span class="p">,</span>
-                    <span class="n">batched_leaf_arguments_by_type</span><span class="p">,</span>
-                    <span class="n">needed_</span><span class="p">,</span>
-                    <span class="nb">type</span><span class="p">(</span><span class="n">val</span><span class="p">),</span>
-                    <span class="n">val</span><span class="p">,</span>
-                    <span class="n">i_out</span> <span class="o">-</span> <span class="n">template_num</span><span class="p">,</span>
-                    <span class="n">actual_argument_slot</span><span class="p">,</span>
-                    <span class="n">callbacks</span><span class="p">,</span>
-                <span class="p">)</span>
-                <span class="n">i_out</span> <span class="o">+=</span> <span class="n">num_args_</span>
-                <span class="n">is_launch_ctx_cacheable</span> <span class="o">&amp;=</span> <span class="n">is_launch_ctx_cacheable_</span>
-
-            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_launch_infos_for_root_dataclasses_in_data_oriented_by_key</span><span class="p">:</span>
-                <span class="n">launch_infos</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_launch_infos_for_root_dataclasses_in_data_oriented_by_key</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="p">())</span>
-                <span class="k">for</span> <span class="n">arg_idx</span><span class="p">,</span> <span class="n">path</span><span class="p">,</span> <span class="n">argument_path</span><span class="p">,</span> <span class="n">dataclass_type</span> <span class="ow">in</span> <span class="n">launch_infos</span><span class="p">:</span>
-                    <span class="n">dataclass_instance</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_get_live_container_member</span><span class="p">(</span><span class="n">args</span><span class="p">,</span> <span class="n">arg_idx</span><span class="p">,</span> <span class="n">path</span><span class="p">)</span>
-                    <span class="n">num_args</span><span class="p">,</span> <span class="n">cacheable</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_recursive_set_args</span><span class="p">(</span>
-                        <span class="bp">self</span><span class="o">.</span><span class="n">_used_py_dataclass_parameters_by_key_enforcing</span><span class="p">[</span><span class="n">key</span><span class="p">],</span>
-                        <span class="n">argument_path</span><span class="p">,</span>
-                        <span class="n">launch_ctx</span><span class="p">,</span>
-                        <span class="n">batched_leaf_arguments_by_type</span><span class="p">,</span>
-                        <span class="n">dataclass_type</span><span class="p">,</span>
-                        <span class="nb">type</span><span class="p">(</span><span class="n">dataclass_instance</span><span class="p">),</span>
-                        <span class="n">dataclass_instance</span><span class="p">,</span>
-                        <span class="n">i_out</span> <span class="o">-</span> <span class="n">template_num</span><span class="p">,</span>
-                        <span class="n">actual_argument_slot</span><span class="p">,</span>
-                        <span class="n">callbacks</span><span class="p">,</span>
-                    <span class="p">)</span>
-                    <span class="n">i_out</span> <span class="o">+=</span> <span class="n">num_args</span>
-                    <span class="n">is_launch_ctx_cacheable</span> <span class="o">&amp;=</span> <span class="n">cacheable</span>
-
-            <span class="n">struct_nd_info</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_argument_slots_and_paths_for_ndarrays_in_containers_by_key</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
-            <span class="k">if</span> <span class="n">struct_nd_info</span><span class="p">:</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">_set_args_for_ndarrays_in_containers</span><span class="p">(</span>
-                    <span class="n">struct_nd_info</span><span class="p">,</span> <span class="n">args</span><span class="p">,</span> <span class="n">batched_leaf_arguments_by_type</span><span class="p">,</span> <span class="n">is_launch_ctx_cacheable</span>
+            <span class="k">for</span> <span class="n">arg_index</span><span class="p">,</span> <span class="n">argument_launch_plan</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_launch_plan_by_key</span><span class="p">[</span><span class="n">key</span><span class="p">]:</span>
+                <span class="n">is_launch_ctx_cacheable</span> <span class="o">&amp;=</span> <span class="n">set_launch_args_for_py_obj</span><span class="p">(</span>
+                    <span class="n">argument_launch_plan</span><span class="p">,</span> <span class="n">launch_ctx</span><span class="p">,</span> <span class="n">batched_leaf_arguments_by_type</span><span class="p">,</span> <span class="n">args</span><span class="p">[</span><span class="n">arg_index</span><span class="p">],</span> <span class="n">callbacks</span>
                 <span class="p">)</span>
 
             <span class="n">kernel_args_count_by_type</span> <span class="o">=</span> <span class="n">defaultdict</span><span class="p">(</span><span class="nb">int</span><span class="p">)</span>
@@ -1455,40 +1376,6 @@
             <span class="k">return</span> <span class="n">launch_ctx</span><span class="o">.</span><span class="n">get_struct_ret_float</span><span class="p">(</span><span class="n">indices</span><span class="p">)</span>
         <span class="k">raise</span> <span class="n">QuadrantsRuntimeTypeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Invalid return type on index=</span><span class="si">{</span><span class="n">indices</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span></div>
 
-
-    <span class="nd">@staticmethod</span>
-    <span class="k">def</span><span class="w"> </span><span class="nf">_get_live_container_member</span><span class="p">(</span><span class="n">args</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Any</span><span class="p">,</span> <span class="o">...</span><span class="p">],</span> <span class="n">template_arg_idx</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">attr_chain</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">"""Read a live member through stored attributes and unwrap a Tensor result."""</span>
-        <span class="n">obj</span> <span class="o">=</span> <span class="n">args</span><span class="p">[</span><span class="n">template_arg_idx</span><span class="p">]</span>
-        <span class="k">for</span> <span class="n">attr_name</span> <span class="ow">in</span> <span class="n">attr_chain</span><span class="p">:</span>
-            <span class="n">obj</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">obj</span><span class="p">,</span> <span class="n">attr_name</span><span class="p">)</span>
-        <span class="k">if</span> <span class="nb">type</span><span class="p">(</span><span class="n">obj</span><span class="p">)</span> <span class="ow">in</span> <span class="n">_TENSOR_WRAPPER_TYPES</span><span class="p">:</span>
-            <span class="n">obj</span> <span class="o">=</span> <span class="n">obj</span><span class="o">.</span><span class="n">_impl</span>
-        <span class="k">return</span> <span class="n">obj</span>
-
-    <span class="nd">@staticmethod</span>
-    <span class="k">def</span><span class="w"> </span><span class="nf">_set_args_for_ndarrays_in_containers</span><span class="p">(</span>
-        <span class="n">launch_info</span><span class="p">:</span> <span class="nb">list</span><span class="p">,</span>
-        <span class="n">args</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">,</span>
-        <span class="n">batched_leaf_arguments_by_type</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span>
-        <span class="n">is_launch_ctx_cacheable</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span>
-    <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">"""Set ndarray kernel args that were pre-declared from struct template fields during compilation."""</span>
-        <span class="kn">from</span><span class="w"> </span><span class="nn">quadrants.lang._ndarray</span><span class="w"> </span><span class="kn">import</span> <span class="n">Ndarray</span>  <span class="c1"># pylint: disable=C0415</span>
-
-        <span class="k">for</span> <span class="n">arg_id</span><span class="p">,</span> <span class="n">template_arg_idx</span><span class="p">,</span> <span class="n">attr_chain</span> <span class="ow">in</span> <span class="n">launch_info</span><span class="p">:</span>
-            <span class="n">obj</span> <span class="o">=</span> <span class="n">args</span><span class="p">[</span><span class="n">template_arg_idx</span><span class="p">]</span>
-            <span class="k">for</span> <span class="n">attr_name</span> <span class="ow">in</span> <span class="n">attr_chain</span><span class="p">:</span>
-                <span class="n">obj</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">obj</span><span class="p">,</span> <span class="n">attr_name</span><span class="p">)</span>
-            <span class="k">if</span> <span class="nb">type</span><span class="p">(</span><span class="n">obj</span><span class="p">)</span> <span class="ow">in</span> <span class="n">_TENSOR_WRAPPER_TYPES</span><span class="p">:</span>
-                <span class="n">obj</span> <span class="o">=</span> <span class="n">obj</span><span class="o">.</span><span class="n">_impl</span>
-            <span class="k">assert</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">obj</span><span class="p">,</span> <span class="n">Ndarray</span><span class="p">),</span> <span class="sa">f</span><span class="s2">"Expected Ndarray at </span><span class="si">{</span><span class="n">attr_chain</span><span class="si">}</span><span class="s2">, got </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">obj</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span>
-            <span class="n">v_primal</span> <span class="o">=</span> <span class="n">obj</span><span class="o">.</span><span class="n">arr</span>
-            <span class="n">v_grad</span> <span class="o">=</span> <span class="n">obj</span><span class="o">.</span><span class="n">grad</span><span class="o">.</span><span class="n">arr</span> <span class="k">if</span> <span class="n">obj</span><span class="o">.</span><span class="n">grad</span> <span class="k">else</span> <span class="kc">None</span>
-            <span class="k">if</span> <span class="n">v_grad</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-                <span class="n">batched_leaf_arguments_by_type</span><span class="p">[</span><span class="n">_QD_ARRAY</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">arg_id</span><span class="p">,</span> <span class="n">v_primal</span><span class="p">))</span>
-            <span class="k">else</span><span class="p">:</span>
-                <span class="n">batched_leaf_arguments_by_type</span><span class="p">[</span><span class="n">_QD_ARRAY_WITH_GRAD</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">arg_id</span><span class="p">,</span> <span class="n">v_primal</span><span class="p">,</span> <span class="n">v_grad</span><span class="p">))</span>
 
 <div class="viewcode-block" id="Kernel.ensure_compiled">
 <a class="viewcode-back" href="../../../autoapi/quadrants/lang/kernel/index.html#quadrants.lang.kernel.Kernel.ensure_compiled">[docs]</a>

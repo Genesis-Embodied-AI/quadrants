@@ -263,14 +263,14 @@ Module Contents
    Bases: :py:obj:`NamedTuple`
 
 
-   A member's pruning path, declared type, and result of compiling an access.
+   A member's pruning path, runtime annotation from its inferred schema, and result of compiling an access.
 
 
    .. py:attribute:: argument_path
       :type:  quadrants.lang._name_utils.ArgumentPath
 
 
-   .. py:attribute:: annotation
+   .. py:attribute:: runtime_annotation
       :type:  Any
 
 
@@ -291,8 +291,12 @@ Module Contents
       :type:  dict[int, Any]
 
 
-   .. py:attribute:: argument_slots_and_paths_for_ndarrays_in_containers
-      :type:  list[tuple[int, int, tuple[str, ...]]]
+   .. py:attribute:: ndarray_argument_paths
+      :type:  set[quadrants.lang._name_utils.ArgumentPath]
+
+
+   .. py:attribute:: argument_launch_plans
+      :type:  list[quadrants.lang._kernel_launch_plan.ArgumentLaunchPlan | None]
       :value: []
 
 
@@ -311,12 +315,6 @@ Module Contents
 
    .. py:attribute:: bound_dataclass_ids
       :type:  set[int]
-
-
-   .. py:attribute:: launch_infos_for_root_dataclasses_in_data_oriented
-      :type:  list[tuple[int, tuple[str, ...], quadrants.lang._name_utils.ArgumentPath, type]]
-      :value: []
-
 
 
    .. py:attribute:: caller_loop_depth
