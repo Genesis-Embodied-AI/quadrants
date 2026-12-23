@@ -79,6 +79,8 @@ PER_INTERNAL_OP(cuda_active_mask)
 // Python (`_fns_portable` in python/quadrants/math/mathimpl.py) and is a 32-iteration linear scan over bit
 // positions, fully unrolled by each backend's lowering pipeline.
 PER_INTERNAL_OP(cuda_fns_u32)
+PER_INTERNAL_OP(cuda_f32_to_f16_rd)
+PER_INTERNAL_OP(cuda_f32_to_f16_ru)
 PER_INTERNAL_OP(warp_barrier)
 
 // AMDGPU
