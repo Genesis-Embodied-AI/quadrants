@@ -268,7 +268,11 @@ def test_comparison_retry_reuses_complete_published_attempt(manifest, tmp_path):
         assert json.loads((tmp_path / "manifest.json").read_text()) == published
 
 
-def test_complete_modes_preserve_the_selected_genesis_revision(manifest, tmp_path):
+@pytest.mark.parametrize("include_planning", [False, True])
+def test_complete_modes_preserve_the_selected_genesis_revision(
+    manifest: dict, tmp_path: Path, include_planning: bool
+) -> None:
+    """Check that complete results retain the Genesis revision and publish planning throughput as FPS."""
     jobs = [
         dict(name=f"production-benchmarks-{label}", conclusion="success", started_at="now")
         for label in ("field", "ndarray")
@@ -278,12 +282,33 @@ def test_complete_modes_preserve_the_selected_genesis_revision(manifest, tmp_pat
             (tmp_path / f"{name}-{mode}").mkdir()
         (tmp_path / f"speed-test-{mode}" / "speed_test.txt").write_text(
             f"env=anymal | dtype={mode} | runtime_fps=100 | compile_time=10 | realtime_factor=1\n"
+            + (
+                f"env=franka_pillar_plan | dtype={mode} | compile_time=20 | plan_latency=0.5 | plans_per_sec=2\n"
+                if include_planning
+                else ""
+            )
         )
         (tmp_path / f"mem-test-{mode}" / "mem_test.txt").write_text(f"env=anymal | dtype={mode} | max_mem_mb=100\n")
     with patch.object(benchmarks, "pages", return_value=iter(jobs)), patch.object(benchmarks, "artifact_files"):
         result = benchmarks.collect_results(tmp_path, dict(manifest, bootstrap=True))
         assert result["baseline_sha"] == "tested"
         assert result["genesis_sha"] == manifest["genesis_sha"]
+    if include_planning:
+        for mode in ("0", "1"):
+            text = (tmp_path / f"speed-test-{mode}" / "speed_test.txt").read_text()
+            assert "runtime_fps=2" in text
+            assert "plan_latency" not in text
+            assert "plans_per_sec" not in text
+        with patch.object(benchmarks.wandb, "init") as initialize, patch.object(benchmarks.wandb, "Artifact"):
+            run = initialize.return_value.__enter__.return_value
+            run.log_artifact.return_value.wait.return_value.name = "copy:v0"
+            benchmarks.store_measurements(tmp_path, result, benchmarks.PROJECT)
+            summary = run.summary.update.call_args_list[0].args[0]
+            for mode in ("0", "1"):
+                assert summary[f"runtime_fps-dtype={mode}-env=franka_pillar_plan"] == 2
+                assert summary[f"compile_time-dtype={mode}-env=franka_pillar_plan"] == 20
+                assert f"realtime_factor-dtype={mode}-env=franka_pillar_plan" not in summary
+                assert summary[f"runtime_fps-dtype={mode}-env=anymal"] == 100
 
 
 @pytest.mark.parametrize("synthetic_merge", [True, False])
