@@ -250,10 +250,20 @@ def collect_results(directory, manifest):
             ]
             if not rows:
                 raise ValueError("Empty benchmark result.")
+            normalized = False
             for row in rows:
+                if kind == "speed" and "plans_per_sec" in row:
+                    # Feed planning throughput into the existing FPS reports, including their benchmark identity keys.
+                    row["runtime_fps"] = row.pop("plans_per_sec")
+                    row.pop("plan_latency")
+                    normalized = True
                 values = [float(row[metric].strip()) for metric in metrics]
                 if any(not math.isfinite(value) or value <= 0 for value in values):
                     raise ValueError("Benchmark measurements must be positive and finite.")
+            if normalized:
+                files[0].write_text(
+                    "".join(" | ".join(f"{key}={value}" for key, value in row.items()) + "\n" for row in rows)
+                )
     manifest["baseline_sha"] = None
     if manifest["bootstrap"]:
         manifest["baseline_sha"] = manifest["wheel"]["commit"]
@@ -289,7 +299,11 @@ def store_measurements(directory, manifest, project):
                     if not line.strip():
                         continue
                     row = dict(part.strip().split("=", 1) for part in line.split("|") if "=" in part)
-                    values = {metric: float(row.pop(metric)) for metric in metrics}
+                    values = {
+                        metric: float(row.pop(metric))
+                        for metric in metrics
+                        if metric != "realtime_factor" or metric in row
+                    }
                     suffix = "-".join(f"{key}={value}" for key, value in sorted(row.items()))
                     summary.update({f"{metric}-{suffix}": value for metric, value in values.items()})
             if not summary:
