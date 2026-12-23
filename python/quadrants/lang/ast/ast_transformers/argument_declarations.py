@@ -8,6 +8,7 @@ from typing import Any, cast
 from quadrants._lib.core.quadrants_python import (
     BoundaryMode,
     DataTypeCxx,
+    KernelCxx,
 )
 from quadrants._tensor import (
     _TENSOR_T_FIELD_MARKER,
@@ -23,6 +24,7 @@ from quadrants.lang import (
     matrix,
 )
 from quadrants.lang import ops as qd_ops
+from quadrants.lang._container_members import walk_containers
 from quadrants.lang._final.final_dataclass_fields import (
     is_final_annotation,
 )
@@ -32,10 +34,18 @@ from quadrants.lang._kernel_specialization_mapper_hotpath import (
 from quadrants.lang._name_utils import (
     ArgumentPath,
     create_argument_path,
+    create_argument_path_from_parts,
     format_argument_path,
 )
 from quadrants.lang._optional_annotation import OPTIONAL_ABSENT
+from quadrants.lang._qd_tuple import QdTuple
+from quadrants.lang._quadrants_callable import BoundQuadrantsCallable
+from quadrants.lang._runtime_typing.dataclass_schemas import (
+    cached_infer_dataclass_schema,
+)
+from quadrants.lang._runtime_typing.qd_tuple_schemas import QdTupleSchema
 from quadrants.lang._runtime_typing.types import (
+    DataclassInstance,
     DeferredMemberError,
     DeferredMemberType,
     is_runtime_dataclass_schema,
@@ -50,6 +60,8 @@ from quadrants.lang.exception import (
 from quadrants.lang.matrix import MatrixType
 from quadrants.lang.struct import StructType
 from quadrants.lang.util import (
+    get_member_at_path,
+    is_container,
     is_data_oriented,
     is_dataclass_instance,
     to_quadrants_type,
@@ -98,7 +110,7 @@ def prepare_argument_declaration(
             # Field branch: behave exactly like a template arg.
             return False, py_value._impl if isinstance(py_value, _TensorClass) else py_value
         raise AssertionError(f"unknown qd.Tensor marker: {marker!r}")
-    if annotation == annotations.template or isinstance(annotation, annotations.template):
+    if annotation == annotations.template or isinstance(annotation, (annotations.template, QdTupleSchema)):
         return False, py_value
     if isinstance(annotation, annotations.sparse_matrix_builder):
         return True, (
@@ -227,6 +239,68 @@ def decl_dataclass_args(
         bindings[member_key] = MemberBinding(argument_path, field.type, value)
 
 
+def register_data_oriented_arg_paths(ctx: FuncCompilePassContext) -> None:
+    """Record data-oriented argument paths before local aliases are created while compiling the kernel body.
+
+    These paths are needed to freeze data-oriented attributes used by kernels when loading from fastcache.
+    `qd.Tuple` and frozen dataclasses are already frozen, so they do not need this path registration.
+    """
+    if ctx.data_oriented_arg_path_by_id is None:
+        return
+
+    for py_arg, arg_meta in zip(ctx.py_args, ctx.runtime_arg_metas):
+        for argument_path, container in walk_containers(py_arg, (arg_meta.name,)):
+            if is_data_oriented(container):
+                ctx.data_oriented_arg_path_by_id[id(container)] = (container, argument_path)
+
+
+def bind_nested_dataclasses(ctx: FuncCompilePassContext) -> None:
+    """Bind dataclasses reached through data-oriented or qd.Tuple arguments and record their launch paths.
+
+    This binding is specific to dataclasses because their non-Final scalar members are runtime kernel parameters.
+    Scalar members of `qd.Tuple` and data-oriented objects are compile-time constants. Their ndarray members are
+    handled separately by `declare_args_for_ndarrays_in_containers`.
+    """
+    pass_ctx = ctx.kernel_compile_context.current_pass
+    runtime_arg_metas = ctx.runtime_arg_metas
+    outer_dataclass_schemas = (
+        ctx.kernel_compile_context.current_kernel._current_launch.outer_dataclass_schemas_in_data_oriented_args
+    )
+    pass_ctx.register_outer_dataclass_schemas_in_data_oriented_args(
+        ctx.py_args, runtime_arg_metas, outer_dataclass_schemas
+    )
+    dataclass_members: list[tuple[int, ArgumentPath, DataclassInstance]] = [
+        (arg_idx, path, get_member_at_path(ctx.py_args[arg_idx], path)) for arg_idx, path, _ in outer_dataclass_schemas
+    ]
+    for arg_idx, meta in enumerate(runtime_arg_metas):
+        if not isinstance(meta.annotation, QdTupleSchema):
+            continue
+
+        for path in meta.annotation.dataclass_paths:
+            parent = get_member_at_path(ctx.py_args[arg_idx], path[:-1])
+            pass_ctx.discovered_outer_dataclass_parent_id_attribute_name_pair_set.add((id(parent), path[-1]))
+            dataclass_instance = get_member_at_path(ctx.py_args[arg_idx], path)
+            name = format_argument_path(create_argument_path_from_parts([meta.name, *path]))
+            schema = cached_infer_dataclass_schema(dataclass_instance, name)
+            pass_ctx.register_runtime_dataclass_schema_tree(dataclass_instance, schema, name)
+            dataclass_members.append((arg_idx, path, dataclass_instance))
+
+    for arg_idx, path, dataclass_instance in dataclass_members:
+        argument_path = create_argument_path_from_parts([runtime_arg_metas[arg_idx].name, *path])
+        if ctx.kernel_compile_context.pruning.enforcing and not ctx.kernel_compile_context.pruning.is_used(
+            ctx.func.func_id, argument_path
+        ):
+            continue
+
+        # Select used paths before deduplicating, so an unused alias cannot hide a used route to the same dataclass.
+        if id(dataclass_instance) in pass_ctx.bound_dataclass_ids:
+            continue
+
+        schema, _ = pass_ctx.runtime_schema_by_id[id(dataclass_instance)]
+        decl_dataclass_args(ctx, argument_path, schema, None, dataclass_instance)
+        pass_ctx.launch_infos_for_root_dataclasses_in_data_oriented.append((arg_idx, path, argument_path, schema))
+
+
 def declare_args_for_ndarrays_in_containers(ctx: FuncCompilePassContext) -> None:
     """Walk template args that are structs and pre-declare any `Ndarray` attributes as kernel args (via
     `decl_ndarray_arg`) so they are registered before `finalize_params`. The resulting `AnyArray` objects are
@@ -259,9 +333,23 @@ def declare_args_for_ndarrays_in_containers(ctx: FuncCompilePassContext) -> None
     # `seen` is required, not defensive: Genesis object graphs have cross-references (solver <-> scene <-> sim).
     # Sharing it across the whole arg is safe because the ndarray set rooted at a node does not depend on the path taken
     # to reach it.
-    def _walk_obj(obj: Any, arg_idx: int, path: tuple[str, ...], seen: set[int]) -> None:
+    def _walk_obj(obj: Any, arg_idx: int, path: ArgumentPath, seen: set[int]) -> None:
+        if isinstance(obj, BoundQuadrantsCallable):
+            _walk_obj(obj.instance, arg_idx, (*path, "instance"), seen)
+            return
+
         # Already handled by decl_dataclass_args.
         if id(obj) in ctx.kernel_compile_context.current_pass.bound_dataclass_ids:
+            return
+
+        if isinstance(obj, QdTuple):
+            for index, child in enumerate(obj):
+                if isinstance(child, _TensorClass):
+                    child = child._impl
+                if isinstance(child, _ndarray.Ndarray):
+                    _register_ndarray(child, arg_idx, (*path, index))
+                elif is_container(child) or isinstance(child, BoundQuadrantsCallable):
+                    _walk_obj(child, arg_idx, (*path, index), seen)
             return
 
         if is_dataclass_instance(obj):
@@ -283,14 +371,14 @@ def declare_args_for_ndarrays_in_containers(ctx: FuncCompilePassContext) -> None
                     attr_val = attr_val._impl
                 if isinstance(attr_val, _ndarray.Ndarray):
                     _register_ndarray(attr_val, arg_idx, (*path, attr_name))
-                elif is_dataclass_instance(attr_val) or is_data_oriented(attr_val):
+                elif is_container(attr_val):
                     attr_id = id(attr_val)
                     if attr_id in seen:
                         continue
                     seen.add(attr_id)
                     _walk_obj(attr_val, arg_idx, (*path, attr_name), seen)
 
-    def _register_ndarray(nd: _ndarray.Ndarray, arg_idx: int, attr_chain: tuple[str, ...]) -> None:
+    def _register_ndarray(nd: _ndarray.Ndarray, arg_idx: int, attr_chain: ArgumentPath) -> None:
         key = id(nd)
         if key in cache:
             return
@@ -314,7 +402,8 @@ def declare_args_for_ndarrays_in_containers(ctx: FuncCompilePassContext) -> None
         needs_grad = nd.grad is not None
         layout = getattr(nd, "_qd_layout", None)
         name = f"__qd_struct_nd_{key}"
-        arg_id_vec = impl.get_runtime().compiling_callable.insert_ndarray_param(element_type, ndim, name, needs_grad)
+        compiling_kernel = cast(KernelCxx, impl.get_runtime().compiling_callable)
+        arg_id_vec = compiling_kernel.insert_ndarray_param(element_type, ndim, name, needs_grad)
         arr = any_array.AnyArray(
             _qd_core.make_external_tensor_expr(element_type, ndim, arg_id_vec, needs_grad, BoundaryMode.UNSAFE),
             _qd_layout=layout,
@@ -326,22 +415,23 @@ def declare_args_for_ndarrays_in_containers(ctx: FuncCompilePassContext) -> None
         launch_info.append((arg_id_vec[0], arg_idx, attr_chain))
 
     assert ctx.py_args is not None
-    # Discover array members beneath template and Tensor arguments and create their kernel parameters.
+    # Discover array members beneath template, tuple, and Tensor arguments and create their kernel parameters.
     for i, runtime_arg_meta in enumerate(runtime_arg_metas):
         anno = runtime_arg_meta.annotation
         is_template = anno is annotations.template or isinstance(anno, annotations.template)
+        is_qd_tuple = isinstance(anno, QdTupleSchema)
         is_tensor_anno = anno is _TensorClass
-        # This loop is only for template and Tensor arguments.
+        # This loop is only for template, tuple, and Tensor arguments.
         if is_runtime_dataclass_schema(anno):
             continue
-        if not (is_template or is_tensor_anno):
+        if not (is_template or is_qd_tuple or is_tensor_anno):
             continue
         val = ctx.py_args[i]
         if isinstance(val, _TensorClass):
             val = val._impl
         if isinstance(val, _ndarray.Ndarray):
             continue
-        if is_dataclass_instance(val):
+        if isinstance(val, QdTuple) or is_dataclass_instance(val):
             _walk_obj(val, i, (), {id(val)})
         elif is_data_oriented(val):
             _walk_obj(val, i, (), {id(val)})
@@ -381,8 +471,8 @@ def bind_func_arg(
     if is_final_annotation(argument_type):
         ctx.create_variable(argument_name, data)
         return None
-    # Template arguments are passed by reference.
-    if argument_type is annotations.Template or type(argument_type) is annotations.template:
+    # Template and qd.Tuple arguments are passed by reference.
+    if argument_type is annotations.Template or type(argument_type) in (annotations.template, QdTupleSchema):
         ctx.create_variable(argument_name, data)
         return None
 

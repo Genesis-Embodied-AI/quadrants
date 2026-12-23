@@ -11,6 +11,7 @@ from quadrants.lang._runtime_typing.argument_types import (
 from quadrants.lang._runtime_typing.dataclass_in_data_oriented import (
     collect_dataclass_schemas_in_data_oriented_args,
 )
+from quadrants.lang._runtime_typing.qd_tuple_schemas import QdTupleSchema
 from quadrants.lang._runtime_typing.types import (
     FinalValueMemorySpecializationSignatureCache,
     is_runtime_dataclass_schema,
@@ -34,18 +35,24 @@ def update_kernel_dataclass_metadata(
     kernel._current_launch.runtime_arg_metas = infer_kernel_runtime_arg_metas(
         kernel._declared_arg_metas, py_objs, final_value_mem_spec_sig_by_value_id
     )
-    has_deferred_error = False
-    for arg_meta in kernel._current_launch.runtime_arg_metas:
-        schema = arg_meta.annotation
-        if is_runtime_dataclass_schema(schema):
-            has_deferred_error |= schema.has_deferred_errors
-    kernel._current_launch.has_deferred_errors = has_deferred_error
+    # Exclude dataclass schemas so their scalar members can be passed as runtime kernel arguments. Positions of qd.Tuple
+    # arguments already declared as templates stay in this list; the loop below adds the others. This list describes
+    # internal handling, not user annotations.
     kernel._current_launch.runtime_template_slot_locations = [
         i
         for i, arg_meta in enumerate(kernel._current_launch.runtime_arg_metas)
         if (py_objs[i] is None or i in kernel._declared_template_slot_locations)
         and not is_runtime_dataclass_schema(arg_meta.annotation)
     ]
+    has_deferred_error = False
+    for i, arg_meta in enumerate(kernel._current_launch.runtime_arg_metas):
+        schema = arg_meta.annotation
+        if is_runtime_dataclass_schema(schema):
+            has_deferred_error |= schema.has_deferred_errors
+        elif isinstance(schema, QdTupleSchema):
+            if i not in kernel._current_launch.runtime_template_slot_locations:
+                kernel._current_launch.runtime_template_slot_locations.append(i)
+    kernel._current_launch.has_deferred_errors = has_deferred_error
     return final_value_mem_spec_sig_by_value_id
 
 

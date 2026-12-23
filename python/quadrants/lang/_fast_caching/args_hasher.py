@@ -2,7 +2,7 @@ import enum
 import functools
 import numbers
 import time
-from typing import Any, Mapping, Sequence, TypeAlias
+from typing import Any, Mapping, Sequence, TypeAlias, cast
 
 import numpy as np
 
@@ -11,6 +11,8 @@ from quadrants._tensor_wrapper import _TENSOR_WRAPPER_TYPES
 from quadrants._tensor_wrapper import Tensor as _TensorWrapper
 from quadrants.lang._container_aliases import get_container_alias_key
 from quadrants.lang._kernel_types import SpecSigTarget
+from quadrants.lang._qd_tuple import QdTuple
+from quadrants.lang._runtime_typing.qd_tuple_schemas import QdTupleSchema
 from quadrants.types import primitive_types
 from quadrants.types.annotations import Template
 from quadrants.types.ndarray_type import NdarrayType
@@ -330,7 +332,31 @@ def build_arg_disk_spec_sig(
         _tensor_wrapper._any_tensor_constructed and type(obj) in _TENSOR_WRAPPER_TYPES
     ):  # pyright: ignore[reportOptionalMemberAccess]
         obj = obj._impl  # pyright: ignore[reportAttributeAccessIssue]
+    if arg_meta is not None and isinstance(arg_meta.annotation, QdTupleSchema):
+        # pylint: disable=import-outside-toplevel
+        from .tuple_hasher import build_tuple_disk_spec_sig
+
+        return build_tuple_disk_spec_sig(cast(QdTuple, obj), arg_meta.name, index_and_path, pruning_paths, parent_path)
+
     arg_type = type(obj)
+    if arg_type is QuadrantsCallable:
+        function = cast(QuadrantsCallable, obj)
+        if not function._is_quadrants_function:
+            return _FAIL_FASTCACHE
+
+        # Stored functions are inputs to callable handlers; different functions must select different disk entries.
+        # pylint: disable=import-outside-toplevel
+        from quadrants.lang._wrap_inspect import get_source_info_and_src
+
+        from .function_hasher import hash_kernel
+
+        try:
+            source_info, _ = get_source_info_and_src(function.fn)
+            return repr(("function", source_info.filepath, source_info.start_lineno, hash_kernel(source_info)))
+
+        except OSError:
+            return _FAIL_FASTCACHE
+
     _layout = getattr(obj, "_qd_layout", None)
     _layout_tag = "" if _layout is None else f"-L{_layout!r}"
     # The grad tags below are not cosmetic: `insert_ndarray_param` bakes grad-presence into the parameter struct
@@ -398,9 +424,8 @@ def build_arg_disk_spec_sig(
             _dict = obj.__dict__
         child_meta = ArgMetadata(Template, "")
         for k, v in _dict.items():
-            # `QuadrantsCallable.__get__` stashes bound callables on `instance.__dict__`; they are not data.
-            v_type = type(v)
-            if v_type is QuadrantsCallable or v_type is BoundQuadrantsCallable:
+            # QuadrantsCallable.__get__ caches bound methods on the instance. Stored unbound functions are inputs.
+            if type(v) is BoundQuadrantsCallable:
                 continue
             child_path = _create_child_path(parent_path, k)
             if not _is_path_used(pruning_paths, child_path):

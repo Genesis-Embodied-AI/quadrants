@@ -6,6 +6,7 @@ from functools import update_wrapper, wraps
 from typing import Any, Callable, TypeVar, cast, overload
 
 from quadrants.lang import impl
+from quadrants.lang._qd_tuple import QdTuple
 from quadrants.lang.exception import (
     QuadrantsCompilationError,
     QuadrantsRuntimeError,
@@ -353,6 +354,9 @@ def data_oriented(cls: Any = None) -> Any:
     """
     if cls is None:
         return data_oriented
+
+    if cls is QdTuple:
+        raise QuadrantsSyntaxError("qd.Tuple cannot be decorated with qd.data_oriented")
 
     def make_kernel_indirect(fun, is_property, attr_name):
         # Capture the primal at decoration time so a call skips `fun`'s `wrapped_classkernel` -> `wrapped_func`

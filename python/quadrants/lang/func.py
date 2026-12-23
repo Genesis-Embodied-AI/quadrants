@@ -8,10 +8,16 @@ from quadrants._lib.core.quadrants_python import (
 )
 from quadrants._lib.core.quadrants_python import FunctionKey
 from quadrants.lang import impl, ops
+from quadrants.lang._qd_tuple import QdTuple
 from quadrants.lang._runtime_typing.dataclass_schemas import (
     cached_infer_dataclass_schema,
     is_dataclass_annotation,
 )
+from quadrants.lang._runtime_typing.qd_tuple_schemas import (
+    QdTupleSchema,
+    cached_infer_qd_tuple_schema,
+)
+from quadrants.lang._runtime_typing.types import DataclassSchema
 from quadrants.lang.any_array import AnyArray
 from quadrants.lang.ast import (
     transform_tree,
@@ -106,31 +112,45 @@ class Func(FuncBase):
         return ret
 
     def _infer_dataclass_runtime_arg_metas(self, py_args: Sequence[Any], keywords: dict[str, Any]) -> list[ArgMetadata]:
-        """Return runtime arg metas, given declared arg metas and incoming py_args."""
+        """Infer dataclass and inline tuple schemas from arriving values."""
         runtime_arg_metas = list(self._declared_arg_metas)
         py_arg_by_name = {meta.name: py_arg for meta, py_arg in zip(runtime_arg_metas, py_args)}
         py_arg_by_name.update(keywords)
         for i, meta in enumerate(runtime_arg_metas):
+            # The caller omitted this parameter: use its default, or let argument binding report a missing required arg.
             if meta.name not in py_arg_by_name:
-                if hasattr(type(meta.default), "__dataclass_fields__"):
-                    raise QuadrantsRuntimeTypeError(
-                        f"Omitted dataclass defaults are not supported in @qd.func. Pass {meta.name!r} explicitly."
-                    )
-                if is_dataclass_annotation(meta.annotation) and meta.default is not Parameter.empty:
-                    raise QuadrantsRuntimeTypeError(
-                        f"Argument {meta.name!r} requires a Python dataclass instance, got {type(meta.default).__name__}"
-                    )
+                if meta.default is not Parameter.empty:
+                    if hasattr(type(meta.default), "__dataclass_fields__"):
+                        raise QuadrantsRuntimeTypeError(
+                            f"Omitted dataclass defaults are not supported in @qd.func. Pass {meta.name!r} explicitly."
+                        )
+
+                    # Defaults do not undergo runtime type inference, so raise any saved annotation error.
+                    if meta.annotation_error is not None:
+                        raise meta.annotation_error
+
+                    if is_dataclass_annotation(meta.annotation):
+                        raise QuadrantsRuntimeTypeError(
+                            f"Argument {meta.name!r} requires a Python dataclass instance, got {type(meta.default).__name__}"
+                        )
+
                 continue
             py_arg = py_arg_by_name[meta.name]
             if is_dataclass_instance(py_arg):
-                schema = cached_infer_dataclass_schema(py_arg, meta.name)
+                runtime_annotation: DataclassSchema | QdTupleSchema = cached_infer_dataclass_schema(py_arg, meta.name)
+            elif isinstance(py_arg, QdTuple) and not self.is_real_function:
+                runtime_annotation = cached_infer_qd_tuple_schema(py_arg, meta.name)
+            elif meta.annotation_error is not None:
+                raise meta.annotation_error
+
             elif is_dataclass_annotation(meta.annotation):
                 raise QuadrantsRuntimeTypeError(
                     f"Argument {meta.name!r} requires a Python dataclass instance, got {type(py_arg).__name__}"
                 )
             else:
+                # Use the declared annotation for other arguments, such as scalars and arrays.
                 continue
-            runtime_arg_metas[i] = ArgMetadata(schema, meta.name, meta.default, optional=meta.optional)
+            runtime_arg_metas[i] = ArgMetadata(runtime_annotation, meta.name, meta.default, optional=meta.optional)
         return runtime_arg_metas
 
     def func_call_rvalue(self, key: FunctionKey, args: tuple[Any, ...], runtime_arg_metas: list[ArgMetadata]) -> Any:

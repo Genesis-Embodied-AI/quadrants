@@ -20,6 +20,7 @@ from quadrants.lang._frozen_data_oriented_attributes import (
     freeze_data_oriented_attribute,
 )
 from quadrants.lang._ndrange import _Ndrange
+from quadrants.lang._qd_tuple import QdTuple
 from quadrants.lang._runtime_typing.dataclass_in_data_oriented import (
     reject_dataclass_member_if_not_discovered,
 )
@@ -44,6 +45,7 @@ from quadrants.lang.ast.ast_transformers.function_def_transformer import (
 from quadrants.lang.ast.ast_transformers.graph_parallel_transformer import (
     GraphParallelTransformer,
 )
+from quadrants.lang.ast.ast_transformers.runtime_tuple_transform import build_tuple_for
 from quadrants.lang.exception import (
     QuadrantsIndexError,
     QuadrantsRuntimeTypeError,
@@ -102,6 +104,13 @@ def boundary_type_cast_warning(expression: Expr) -> None:
 
 class ASTTransformer(Builder):
     @staticmethod
+    def _reject_captured_tuple(value: Any, is_captured: bool) -> None:
+        if isinstance(value, QdTuple) and is_captured:
+            raise QuadrantsSyntaxError(
+                "Captured qd.Tuple values are unsupported. Pass the tuple as a kernel argument instead."
+            )
+
+    @staticmethod
     def build_Name(ctx: FuncCompilePassContext, node: ast.Name):
         # Seed the argument path that `build_Attribute` extends and records in pruning.
         if node.id in ctx.kernel_args or node.id in ctx.fn_param_names:
@@ -109,6 +118,7 @@ class ASTTransformer(Builder):
         else:
             node._qd_arg_path = None  # type: ignore[attr-defined]
         node.violates_pure, node.ptr, node.violates_pure_reason = ctx.get_var_by_name(node.id)
+        ASTTransformer._reject_captured_tuple(node.ptr, node.violates_pure)
         if ctx.data_oriented_arg_path_by_id is not None and is_data_oriented(node.ptr):
             # Store a known argument path, or recover it by object identity when this name is a local alias.
             # For non-captured aliases such as `local = sim.config`, the right-hand side is processed first,
@@ -297,14 +307,17 @@ class ASTTransformer(Builder):
         return node.ptr
 
     @staticmethod
-    def is_tuple(node):
+    def is_python_tuple(node: Any) -> bool:
+        # Tuple syntax in the source.
         if isinstance(node, ast.Tuple):
             return True
-        if isinstance(node, ast.Index) and isinstance(node.value.ptr, tuple):
-            return True
-        if isinstance(node.ptr, tuple):
-            return True
-        return False
+
+        # An evaluated value that is a Python tuple.
+        return isinstance(node.ptr, tuple)
+
+    @staticmethod
+    def is_qd_tuple(node: Any) -> bool:
+        return isinstance(node.ptr, QdTuple)
 
     @staticmethod
     def _unpack_layout_vector_index(ast_builder: _qd_core.ASTBuilder | None, index: _LayoutIndex) -> list[_LayoutIndex]:
@@ -344,7 +357,7 @@ class ASTTransformer(Builder):
             if node.violates_pure:
                 node.violates_pure_reason = node.value.violates_pure_reason
             return node.ptr
-        if not ASTTransformer.is_tuple(node.slice):
+        if not (ASTTransformer.is_python_tuple(node.slice) or ASTTransformer.is_qd_tuple(node.slice)):
             node.slice.ptr = [node.slice.ptr]
         # Tensors layout: a layout-tagged Ndarray or Field with a non-identity `_qd_layout` has its canonical indices
         # permuted into physical-storage order before forwarding. `None` and identity layouts are handled
@@ -368,6 +381,12 @@ class ASTTransformer(Builder):
             if len(node.slice.ptr) == len(layout):
                 node.slice.ptr = [node.slice.ptr[axis] for axis in layout]
         node.ptr = impl.subscript(ctx.ast_builder, node.value.ptr, *node.slice.ptr)
+        node.ptr = ASTTransformer._promote_ndarray_if_declared(ctx, node.ptr)
+        if ctx.data_oriented_arg_path_by_id is not None and is_data_oriented(node.ptr):
+            entry = ctx.data_oriented_arg_path_by_id.get(id(node.ptr))
+            if entry is not None:
+                node._qd_arg_path = entry[1]  # type: ignore[attr-defined]
+        ASTTransformer._reject_captured_tuple(node.ptr, node.value.violates_pure)
         ctx.validate_dataclass_is_kernel_argument(node.ptr)
         node.violates_pure = node.value.violates_pure
         if node.violates_pure:
@@ -477,11 +496,6 @@ class ASTTransformer(Builder):
         result = {}
         ASTTransformer.process_generators(ctx, node, 0, ASTTransformer.process_dictcomp, result)
         node.ptr = result
-        return node.ptr
-
-    @staticmethod
-    def build_Index(ctx: FuncCompilePassContext, node: ast.Index):
-        node.ptr = build_stmt(ctx, node.value)
         return node.ptr
 
     @staticmethod
@@ -853,6 +867,13 @@ class ASTTransformer(Builder):
                 node.ptr = lifted
                 return node.ptr
             node.ptr = getattr(node.value.ptr, node.attr)
+            ASTTransformer._reject_captured_tuple(node.ptr, node.value.violates_pure)
+            if isinstance(node.ptr, QdTuple) and is_data_oriented(node.value.ptr):
+                raise exception.QuadrantsRuntimeTypeError(
+                    f"Cannot read qd.Tuple member {node.attr!r} through a data-oriented object inside a kernel. "
+                    "Pass the qd.Tuple directly as a kernel argument instead."
+                )
+
             if ctx.kernel_compile_context.pruning.enforcing and is_data_oriented(node.value.ptr):
                 freeze_data_oriented_attribute(node.value.ptr, node.attr)
             reject_dataclass_member_if_not_discovered(
@@ -1107,7 +1128,7 @@ class ASTTransformer(Builder):
         return [name.id for name in node.target.elts]
 
     @staticmethod
-    def build_static_for(ctx: FuncCompilePassContext, node: ast.For, is_grouped: bool) -> None:
+    def build_static_for(ctx: FuncCompilePassContext, node: ast.For, is_grouped: bool, iter_built=False) -> None:
         qd_unroll_limit = impl.get_runtime().unrolling_limit
         if is_grouped:
             assert len(node.iter.args[0].args) == 1
@@ -1145,7 +1166,8 @@ class ASTTransformer(Builder):
                     elif status == LoopStatus.Continue:
                         ctx.set_loop_status(LoopStatus.Normal)
         else:
-            build_stmt(ctx, node.iter)
+            if not iter_built:
+                build_stmt(ctx, node.iter)
             targets = ASTTransformer.get_for_loop_targets(node)
 
             iter_time = 0
@@ -1448,6 +1470,9 @@ class ASTTransformer(Builder):
                 raise QuadrantsSyntaxError("'qd.static' cannot be nested")
             with ctx.loop_scope_guard(is_static=True):
                 return ASTTransformer.build_static_for(ctx, node, double_decorator == "grouped")
+        iter_built, handled = build_tuple_for(ctx, node, decorator, build_stmt, ASTTransformer.build_static_for)
+        if handled:
+            return None
         with ctx.loop_scope_guard():
             if decorator == "ndrange":
                 if double_decorator != "":
@@ -1499,7 +1524,8 @@ class ASTTransformer(Builder):
                 )
                 return ASTTransformer.build_For(ctx, new_for)
             else:
-                build_stmt(ctx, node.iter)
+                if not iter_built:
+                    build_stmt(ctx, node.iter)
                 if isinstance(node.iter.ptr, mesh.MeshElementField):
                     if not _qd_core.is_extension_supported(impl.default_cfg().arch, _qd_core.Extension.mesh):
                         raise Exception(
