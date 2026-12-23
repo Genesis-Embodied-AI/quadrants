@@ -146,13 +146,12 @@ def test_reset_clears_nested_dataclass_launch_metadata() -> None:
     assert read(data) == 9
     kernel = read._primal
     assert kernel._mapper.mapping
-    assert kernel._launch_infos_for_root_dataclasses_in_data_oriented_by_key
+    assert kernel._launch_plan_by_key
 
     qd.reset()
     assert not kernel._mapper.mapping
     assert not kernel._used_py_dataclass_parameters_by_key_enforcing
-    assert not kernel._argument_slots_and_paths_for_ndarrays_in_containers_by_key
-    assert not kernel._launch_infos_for_root_dataclasses_in_data_oriented_by_key
+    assert not kernel._launch_plan_by_key
 
     qd.init(arch=qd.cpu)
     data = Data(7)

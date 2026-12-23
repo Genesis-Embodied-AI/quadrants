@@ -1,23 +1,10 @@
-# pyright: reportPrivateImportUsage=false
-# Reason: torch.zeros_like is public torch API, but pyright 1.1.409+ flags
-# it as private because torch's stubs don't re-export it via __all__.
 import ast
 import inspect
-import math
 import os
-import sys
 import textwrap
 import types
 import typing
-import warnings
-
-# Must import 'partial' directly instead of the entire module to avoid attribute lookup overhead.
-from functools import partial
-from typing import TYPE_CHECKING, Any, Callable, DefaultDict, Mapping, Type, cast
-
-import numpy as np
-
-from quadrants import _tensor_wrapper
+from typing import TYPE_CHECKING, Any, Callable
 
 
 def _kernel_coverage_enabled() -> bool:
@@ -25,35 +12,18 @@ def _kernel_coverage_enabled() -> bool:
 
 
 from quadrants._lib import core as _qd_core
-from quadrants._lib.core.quadrants_python import KernelLaunchContext
-from quadrants._tensor_wrapper import _TENSOR_WRAPPER_TYPES
 from quadrants._tensor_wrapper import Tensor as _TensorClass
 from quadrants.lang import impl
-from quadrants.lang._name_utils import (
-    ArgumentPath,
-    create_argument_path,
-    format_argument_path,
-)
-from quadrants.lang._ndarray import Ndarray
 from quadrants.lang._runtime_typing.dataclass_schemas import is_dataclass_annotation
-from quadrants.lang._runtime_typing.types import (
-    DataclassMember,
-    DataclassSchema,
-    DeferredMemberType,
-    is_runtime_dataclass_schema,
-)
 from quadrants.lang._signature import get_func_signature
 from quadrants.lang._wrap_inspect import get_source_info_and_src
 from quadrants.lang.ast import FuncCompilePassContext
 from quadrants.lang.exception import (
-    QuadrantsRuntimeError,
-    QuadrantsRuntimeTypeError,
     QuadrantsSyntaxError,
 )
 from quadrants.lang.kernel_arguments import ArgMetadata
 from quadrants.lang.matrix import MatrixType
 from quadrants.lang.struct import StructType
-from quadrants.lang.util import cast_float, cast_int, cook_dtype, has_pytorch
 from quadrants.types import (
     ndarray_type,
     primitive_types,
@@ -67,107 +37,12 @@ from .ast.ast_transformer_utils import KernelCompileContext
 if TYPE_CHECKING:
     from quadrants._lib.core.quadrants_python import ASTBuilder
 
-from quadrants.types.enums import Layout
-from quadrants.types.utils import is_signed
-
-# Default ndarray annotation used when qd.Tensor resolves to the ndarray branch at launch time. Defined at module
-# scope to avoid per-call alloc.
-_TENSOR_T_NDARRAY_LAUNCH_ANNOTATION = ndarray_type.NdarrayType()
 
 from ._kernel_specialization_mapper import KernelSpecializationMapper
-from ._kernel_specialization_mapper_hotpath import _is_external_array
-from ._kernel_types import KernelBatchedArgType
 from ._optional_annotation import split_optional
 
-MAX_ARG_NUM = 512
-
 # Define proxies for fast lookup
-_FLOAT, _INT, _UINT, _QD_ARRAY, _QD_ARRAY_WITH_GRAD = KernelBatchedArgType
 _ARG_EMPTY = inspect.Parameter.empty
-_arch_cuda = _qd_core.Arch.cuda
-_is_cpython = sys.implementation.name == "cpython"
-
-# PERF: Frozen-dataclass dispatch caching.
-#
-# When a frozen dataclass (e.g. Genesis's StructConstraintState with ~43 fields) is passed to a kernel, the per-launch
-# field iteration in `_recursive_set_args` is expensive: it loops over all fields, filters by
-# `used_py_dataclass_parameters`, calls `getattr` + `_impl` for each, and makes two recursive calls per field.
-#
-# The field plan cache reduces this overhead:
-#
-# **Field plan cache** (module-level): for a given (struct class, used_parameters set, basename) triple, pre-compute
-#    which fields are active and their (name, full_name, type) tuples. Reduces the 43-iteration filter loop to ~10-15
-#    direct entries.
-
-
-_frozen_dc_plans: dict[
-    tuple[int, DataclassSchema, ArgumentPath], tuple[set[ArgumentPath], tuple[tuple[str, ArgumentPath, Any], ...]]
-] = {}
-
-_frozen_dc_plans_hook_registered = False
-
-
-def _ensure_frozen_dc_plans_reset_hook():
-    global _frozen_dc_plans_hook_registered
-    if not _frozen_dc_plans_hook_registered:
-        impl.on_reset(_frozen_dc_plans.clear)
-        _frozen_dc_plans_hook_registered = True
-
-
-def _get_frozen_dc_plan(
-    used_params: set[ArgumentPath],
-    struct_cls: DataclassSchema,
-    basename: ArgumentPath,
-    fields_dict: Mapping[str, DataclassMember],
-) -> tuple[tuple[str, ArgumentPath, Any], ...]:
-    _ensure_frozen_dc_plans_reset_hook()
-    key = (id(used_params), struct_cls, basename)
-    entry = _frozen_dc_plans.get(key)
-    # Guard against id() reuse: after the original set is garbage-collected, a new set can be allocated at the same
-    # address. mimalloc (default in CPython 3.13+) makes this significantly more likely. Validate with an identity check
-    # so a stale plan from a different kernel specialization is never returned.
-    if entry is not None and entry[0] is used_params:
-        return entry[1]
-    # `Final[T]` fields are baked constants with no runtime arg slot, so exclude them from the plan to keep the arg
-    # count consistent.
-    final_names = struct_cls.final_names
-    entries: list[tuple[str, ArgumentPath, Any]] = []
-    for field in fields_dict.values():
-        if field.name in final_names:
-            continue
-        full_name = create_argument_path(basename, field.name)
-        if full_name not in used_params:
-            continue
-        entries.append((field.name, full_name, field.type))
-    plan = tuple(entries)
-    _frozen_dc_plans[key] = (used_params, plan)
-    return plan
-
-
-def _cache_frozen_dc_all_field(v: Any, struct_cls: DataclassSchema, fields_dict: Mapping[str, DataclassMember]) -> None:
-    """Populate the existing per-instance all-Field verdict without caching member values."""
-    # Cache whether ALL unwrapped values are Fields (zero launch-context slots); this depends on the active field
-    # subset, so it is keyed per annotated type.
-    all_field_cache = getattr(v, "_qd_all_field", None)
-    _af_hit = None if all_field_cache is None else all_field_cache.get(id(struct_cls))
-    if _af_hit is None or _af_hit[0] is not struct_cls:
-        from quadrants.lang.field import Field as _Field  # pylint: disable=C0415
-
-        _all_field = True
-        for name in fields_dict:
-            value = getattr(v, name)
-            if _tensor_wrapper._any_tensor_constructed and type(value) in _TENSOR_WRAPPER_TYPES:
-                value = value._impl
-            if not isinstance(value, _Field):
-                _all_field = False
-                break
-        if all_field_cache is None:
-            try:
-                object.__setattr__(v, "_qd_all_field", {id(struct_cls): (struct_cls, _all_field)})
-            except (AttributeError, TypeError):
-                pass
-        else:
-            all_field_cache[id(struct_cls)] = (struct_cls, _all_field)
 
 
 class FuncBase:
@@ -497,266 +372,3 @@ class FuncBase:
                 global_vars[name] = value
 
         return global_vars
-
-    @staticmethod
-    def _recursive_set_args(
-        used_py_dataclass_parameters: set[ArgumentPath],
-        py_dataclass_basename: ArgumentPath,
-        launch_ctx: KernelLaunchContext,
-        batched_leaf_arguments_by_type: DefaultDict[KernelBatchedArgType, list[tuple]],
-        needed_arg_type: Type,
-        provided_arg_type: Type,
-        v: Any,
-        index: int,
-        actual_argument_slot: int,
-        callbacks: list[Callable[[], Any]],
-    ) -> tuple[int, bool]:
-        """
-        This function processes all the input python-side arguments of a given kernel so as to add them to the current
-        launch context of a given kernel. Apart from a few exceptions, no call is made to the launch context directly,
-        but rather accumulated in a buffer to be called all at once in a later stage. This avoid accumulating pybind11
-        overhead for every single argument.
-
-        Returns the number of underlying kernel args being set for a given Python arg, and whether the launch context
-        buffer can be cached (see 'launch_kernel' for details).
-
-        Note that templates don't set kernel args, and a single scalar, an external array (numpy or torch) or a quadrants
-        ndarray all set 1 kernel arg. Similarlty, a struct of N ndarrays would set N kernel args.
-        """
-        if actual_argument_slot >= MAX_ARG_NUM:
-            raise QuadrantsRuntimeError(
-                f"The number of elements in kernel arguments is too big! Do not exceed {MAX_ARG_NUM} on "
-                f"{_qd_core.arch_name(impl.current_cfg().arch)} backend."
-            )
-        actual_argument_slot += 1
-
-        # `qd.Tensor` wrappers passed as struct fields. The top-level kernel-arg unwrap hook in `Kernel.__call__`
-        # strips wrappers off positional / keyword args before they reach the template-mapper or this dispatch path, but
-        # it does **not** walk into struct args. When the recursion below descends into a `@qd.data_oriented` (or
-        # plain dataclass) struct field whose value is a wrapper, we land here with `needed_arg_type` set to whatever
-        # annotation the struct declared on the field (e.g. `NdarrayType`) and `v` set to a `Tensor` instance.
-        # Unwrap defensively so the rest of the function sees the bare impl, matching what callers expect.
-        # Idempotent for top-level args (already unwrapped).
-        #
-        # PERF-CRITICAL: The _any_tensor_constructed guard makes this check zero-cost when no qd.Tensor has been
-        # created. `type(v) in _TENSOR_WRAPPER_TYPES` is used instead of `isinstance` because it is a pointer
-        # comparison (~10 ns) vs an MRO walk (~100-200 ns). Do not replace with isinstance or remove the guard.
-        if (
-            _tensor_wrapper._any_tensor_constructed and type(v) in _TENSOR_WRAPPER_TYPES
-        ):  # pyright: ignore[reportOptionalMemberAccess]
-            v = v._impl
-
-        needed_arg_type_id = id(needed_arg_type)
-        needed_arg_basetype = type(needed_arg_type)
-        if needed_arg_basetype is DeferredMemberType:
-            needed_arg_type.bind(format_argument_path(py_dataclass_basename)).raise_invalid_member_exception()
-
-        # qd.Tensor value-dispatch at launch time. Re-target the annotation to the concrete branch resolved from the
-        # runtime value, then fall through to the existing dispatch logic. Wrapper instances are unwrapped earlier (in
-        # `Kernel.__call__`, plus the defensive in-struct unwrap immediately above); by the time we get here `v`
-        # is always the bare impl.
-        if needed_arg_type is _TensorClass:
-            if isinstance(v, Ndarray) or _is_external_array(v):
-                needed_arg_type = cast(Type, _TENSOR_T_NDARRAY_LAUNCH_ANNOTATION)
-                needed_arg_type_id = id(needed_arg_type)
-                needed_arg_basetype = type(needed_arg_type)
-                # Re-widen v to avoid pyright narrowing it to Ndarray for the remainder of the function (the dispatch
-                # logic below treats v as Any and inspects attributes that don't exist on Ndarray).
-                v = cast(Any, v)
-            else:
-                # Field/SNode/scalar template: launch path is a no-op (templates don't set kernel args).
-                return 0, True
-
-        # Note: do not use sth like "needed == f32". That would be slow.
-        if needed_arg_type_id in primitive_types.real_type_ids:
-            if not isinstance(v, (float, int, np.floating, np.integer)):
-                raise QuadrantsRuntimeTypeError.get((index,), needed_arg_type.to_string(), provided_arg_type)
-            batched_leaf_arguments_by_type[_FLOAT].append((index, float(v)))
-            return 1, False
-        if needed_arg_type_id in primitive_types.integer_type_ids:
-            if not isinstance(v, (int, np.integer, np.bool_)):
-                raise QuadrantsRuntimeTypeError.get((index,), needed_arg_type.to_string(), provided_arg_type)
-            v = int(v)
-            if is_signed(cook_dtype(needed_arg_type)):
-                batched_leaf_arguments_by_type[_INT].append((index, v))
-            else:
-                batched_leaf_arguments_by_type[_UINT].append((index, v))
-            # See for reference: https://docs.python.org/3/c-api/long.html#c.PyLong_FromLong
-            return 1, _is_cpython and -5 <= v <= 256
-        if is_runtime_dataclass_schema(needed_arg_type):
-            needed_arg_fields = needed_arg_type.fields
-            expected_type = needed_arg_type.dataclass_type
-            assert provided_arg_type is expected_type
-            idx = 0
-            is_launch_ctx_cacheable = True
-            # PERF: Cache active field paths to avoid scanning unused fields on each launch.
-            plan = _get_frozen_dc_plan(
-                used_py_dataclass_parameters, needed_arg_type, py_dataclass_basename, needed_arg_fields
-            )
-            _cache_frozen_dc_all_field(v, needed_arg_type, needed_arg_fields)
-            for field_name, field_full_name, field_type in plan:
-                field_value = getattr(v, field_name)
-                if _tensor_wrapper._any_tensor_constructed and type(field_value) in _TENSOR_WRAPPER_TYPES:
-                    field_value = field_value._impl
-                num_args_, is_member_cacheable = FuncBase._recursive_set_args(
-                    used_py_dataclass_parameters,
-                    field_full_name,
-                    launch_ctx,
-                    batched_leaf_arguments_by_type,
-                    field_type,
-                    type(field_value),
-                    field_value,
-                    index + idx,
-                    actual_argument_slot,
-                    callbacks,
-                )
-                idx += num_args_
-                # Frozen scalar members cannot change; other members may still have mutable contents.
-                is_launch_ctx_cacheable &= is_member_cacheable or id(field_type) in primitive_types.type_ids
-            return idx, is_launch_ctx_cacheable
-
-        if needed_arg_basetype is ndarray_type.NdarrayType and isinstance(v, Ndarray):
-            v_primal = v.arr
-            v_grad = v.grad.arr if v.grad else None
-            if v_grad is None:
-                batched_leaf_arguments_by_type[_QD_ARRAY].append((index, v_primal))
-            else:
-                batched_leaf_arguments_by_type[_QD_ARRAY_WITH_GRAD].append((index, v_primal, v_grad))
-            return 1, True
-        if needed_arg_basetype is ndarray_type.NdarrayType:
-            # v is things like torch Tensor and numpy array
-            # Not adding type for this, since adds additional dependencies
-            #
-            # Element shapes are already specialized in Quadrants codegen. The shape information for element dims are no
-            # longer needed. Therefore we strip the element shapes from the shape vector, so that it only holds "real"
-            # array shapes.
-            is_soa = needed_arg_type.layout == Layout.SOA
-            array_shape = v.shape
-            if math.prod(array_shape) > np.iinfo(np.int32).max:
-                warnings.warn("Ndarray index might be out of int32 boundary but int64 indexing is not supported yet.")
-            needed_arg_dtype = needed_arg_type.dtype
-            if needed_arg_dtype is None or id(needed_arg_dtype) in primitive_types.type_ids:
-                element_dim = 0
-            else:
-                element_dim = needed_arg_dtype.ndim
-                array_shape = v.shape[element_dim:] if is_soa else v.shape[:-element_dim]
-            if isinstance(v, np.ndarray):
-                # Check ndarray flags is expensive (~250ns), so it is important to order branches according to hit stats
-                if v.flags.c_contiguous:
-                    pass
-                elif v.flags.f_contiguous:
-                    # TODO: A better way that avoids copying is saving strides info.
-                    v_contiguous = np.ascontiguousarray(v)
-                    v, v_orig_np = v_contiguous, v
-                    callbacks.append(partial(np.copyto, v_orig_np, v))
-                else:
-                    raise ValueError(
-                        "Non contiguous numpy arrays are not supported, please call np.ascontiguousarray(arr) "
-                        "before passing it into quadrants kernel."
-                    )
-                launch_ctx.set_arg_external_array_with_shape(index, int(v.ctypes.data), v.nbytes, array_shape, 0)
-            elif has_pytorch():
-                import torch  # pylint: disable=C0415
-
-                if isinstance(v, torch.Tensor):
-                    if not v.is_contiguous():
-                        raise ValueError(
-                            "Non contiguous tensors are not supported, please call tensor.contiguous() before "
-                            "passing it into quadrants kernel."
-                        )
-                    quadrants_arch = impl.current_cfg().arch
-                    # PyTorch uses the "cuda" device spelling for both CUDA and HIP tensors. Both GPU contexts use
-                    # device 0; tensors from other GPU devices must retain the CPU staging/copy-back path.
-                    torch_gpu_arch = _qd_core.Arch.amdgpu if torch.version.hip else _arch_cuda
-                    direct_gpu = v.device.type == "cuda" and quadrants_arch == torch_gpu_arch and v.device.index == 0
-
-                    # FIXME: only allocate when launching grad kernel
-                    if v.requires_grad and v.grad is None:
-                        v.grad = torch.zeros_like(v)
-                        if direct_gpu and quadrants_arch == _qd_core.Arch.amdgpu:
-                            # This producer is internal: callers cannot synchronize it before launching on a custom
-                            # Quadrants stream. Complete the first-time initialization before handing off.
-                            torch.cuda.current_stream(v.device).synchronize()
-
-                    if v.requires_grad:
-                        if not isinstance(v.grad, torch.Tensor):
-                            raise ValueError(
-                                f"Expecting torch.Tensor for gradient tensor, but getting {v.grad.__class__.__name__} instead"
-                            )
-                        if not v.grad.is_contiguous():
-                            raise ValueError(
-                                "Non contiguous gradient tensors are not supported, please call tensor.grad.contiguous() "
-                                "before passing it into quadrants kernel."
-                            )
-
-                    grad = v.grad
-                    if grad is not None and grad.device != v.device:
-                        raise ValueError("The gradient tensor must be on the same device as its tensor.")
-                    if v.device.type != "cpu" and not direct_gpu:
-                        # For a torch tensor to be passed as as input argument (in and/or out) of a quadrants kernel, its
-                        # memory must be hosted either on CPU, or on a GPU with a matching runtime and backend.
-                        # We just replace it with a CPU tensor and by the end of kernel execution we'll use the callback
-                        # to copy the values back to the original tensor.
-                        v_cpu = v.to(device="cpu")
-                        v, v_orig_tc = v_cpu, v
-                        callbacks.append(partial(v_orig_tc.data.copy_, v))
-                        if grad is not None:
-                            grad_cpu = grad.to(device="cpu")
-                            grad, grad_orig = grad_cpu, grad
-                            callbacks.append(partial(grad_orig.data.copy_, grad))
-
-                    launch_ctx.set_arg_external_array_with_shape(
-                        index,
-                        int(v.data_ptr()),
-                        v.element_size() * v.nelement(),
-                        array_shape,
-                        int(grad.data_ptr()) if grad is not None else 0,
-                    )
-                else:
-                    raise QuadrantsRuntimeTypeError(
-                        f"Argument of type {type(v)} cannot be converted into required type {needed_arg_type}"
-                    )
-            else:
-                raise QuadrantsRuntimeTypeError(
-                    f"Argument {needed_arg_type} cannot be converted into required type {v}"
-                )
-            return 1, False
-        if issubclass(needed_arg_basetype, MatrixType):
-            cast_func: Callable[[Any], int | float] | None = None
-            if needed_arg_type.dtype in primitive_types.real_types:
-                cast_func = cast_float
-            elif needed_arg_type.dtype in primitive_types.integer_types:
-                cast_func = cast_int
-            else:
-                raise ValueError(f"Matrix dtype {needed_arg_type.dtype} is not integer type or real type.")
-
-            try:
-                if needed_arg_type.ndim == 2:
-                    v = [cast_func(v[i, j]) for i in range(needed_arg_type.n) for j in range(needed_arg_type.m)]
-                else:
-                    v = [cast_func(v[i]) for i in range(needed_arg_type.n)]
-            except ValueError as e:
-                raise QuadrantsRuntimeTypeError(
-                    f"Argument cannot be converted into required type {needed_arg_type.dtype}"
-                ) from e
-
-            v = needed_arg_type(*v)
-            needed_arg_type.set_kernel_struct_args(v, launch_ctx, (index,))
-            return 1, False
-        if needed_arg_basetype is StructType:
-            # Unclear how to make the following pass typing checks StructType implements __instancecheck__,
-            # which should be a classmethod, but is currently an instance method.
-            # TODO: look into this more deeply at some point
-            if not isinstance(v, needed_arg_type):  # type: ignore
-                raise QuadrantsRuntimeTypeError(
-                    f"Argument {provided_arg_type} cannot be converted into required type {needed_arg_type}"
-                )
-            needed_arg_type.set_kernel_struct_args(v, launch_ctx, (index,))
-            return 1, False
-        if needed_arg_type is template or needed_arg_basetype is template:
-            return 0, True
-        if needed_arg_basetype is sparse_matrix_builder:
-            # Pass only the base pointer of the qd.types.sparse_matrix_builder() argument
-            batched_leaf_arguments_by_type[_UINT].append((index, v._get_ndarray_addr()))
-            return 1, True
-        raise ValueError(f"Argument type mismatch. Expecting {needed_arg_type}, got {type(v)}.")
