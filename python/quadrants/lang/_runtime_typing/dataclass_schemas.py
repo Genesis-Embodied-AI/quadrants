@@ -6,6 +6,7 @@ annotations.
 """
 
 import dataclasses
+import enum
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
@@ -15,6 +16,9 @@ from quadrants._lib.core.quadrants_python import DataTypeCxx
 from quadrants._tensor_wrapper import _TENSOR_WRAPPER_TYPES, Tensor
 from quadrants.lang import impl
 from quadrants.lang._final.final_annotation import dataclass_field_is_final
+from quadrants.lang._final.final_constant_values import (
+    cached_get_constant_value_mem_spec_sig,
+)
 from quadrants.lang._final.final_dataclass_fields import (
     validate_final_field_and_cache_mem_spec_sig,
 )
@@ -27,10 +31,11 @@ from quadrants.lang._runtime_typing.types import (
     DataclassMember,
     DataclassSchema,
     DeferredMemberType,
-    FinalValueMemorySpecializationSignatureCache,
     InferredMemberType,
+    ScalarConstantMemorySignatureCache,
     is_frozen_dataclass,
     is_runtime_dataclass_schema,
+    is_scalar_constant_member_type,
 )
 from quadrants.lang._weak_identity_cache import WeakIdentityCache
 from quadrants.lang.any_array import AnyArray
@@ -108,15 +113,15 @@ def infer_member_type(
     py_obj: Any,
     path: str,
     ancestor_ids: frozenset[int],
-    final_value_mem_spec_sig_by_value_id: FinalValueMemorySpecializationSignatureCache | None = None,
+    scalar_value_mem_spec_sig_by_value_id: ScalarConstantMemorySignatureCache | None = None,
 ) -> InferredMemberType | DeferredMemberType:
     """Return the inferred member type, or a DeferredMemberType describing an unsupported value."""
     # FIXME: Generalize runtime type inference to all kernel arguments, not just dataclass members.
     if type(py_obj) in _TENSOR_WRAPPER_TYPES:
-        return infer_member_type(py_obj._impl, path, ancestor_ids, final_value_mem_spec_sig_by_value_id)
+        return infer_member_type(py_obj._impl, path, ancestor_ids, scalar_value_mem_spec_sig_by_value_id)
 
     if hasattr(type(py_obj), "__dataclass_fields__"):
-        return cached_infer_dataclass_schema(py_obj, path, ancestor_ids, final_value_mem_spec_sig_by_value_id)
+        return cached_infer_dataclass_schema(py_obj, path, ancestor_ids, scalar_value_mem_spec_sig_by_value_id)
 
     if is_data_oriented(py_obj):
         return create_deferred_member_type_for_invalid_dataclass_member(
@@ -142,8 +147,10 @@ def infer_member_type(
     if torch is not None and isinstance(py_obj, torch.Tensor):
         return _array_annotation
 
-    # FIXME: Dataclass scalar members are frozen. Compile their values into the kernel instead of passing them as runtime
-    # kernel parameters.
+    # Check enums before integers because IntEnum inherits from int and must retain its enum type.
+    if type(py_obj) is str or isinstance(py_obj, enum.Enum):
+        return type(py_obj)
+
     if isinstance(py_obj, (bool, np.bool_)):
         return primitive_types.u1
 
@@ -175,7 +182,7 @@ def _infer_dataclass_runtime_member_types(
     field_names_and_final: tuple[tuple[str, bool], ...],
     path: str,
     ancestor_ids: frozenset[int],
-    final_value_mem_spec_sig_by_value_id: FinalValueMemorySpecializationSignatureCache | None,
+    scalar_value_mem_spec_sig_by_value_id: ScalarConstantMemorySignatureCache | None,
 ) -> tuple["list[InferredMemberType | DeferredMemberType | _SpecialForm]", bool]:
     """Infer member types and return (member_types, has_deferred_error)."""
     member_types: list[InferredMemberType | DeferredMemberType | _SpecialForm] = []
@@ -183,14 +190,21 @@ def _infer_dataclass_runtime_member_types(
     for name, is_final in field_names_and_final:
         member = getattr(dataclass_instance, name)
         if is_final:
-            member_type = validate_final_field_and_cache_mem_spec_sig(member, final_value_mem_spec_sig_by_value_id)
+            member_type = validate_final_field_and_cache_mem_spec_sig(member, scalar_value_mem_spec_sig_by_value_id)
         else:
             member_type = infer_member_type(
                 member,
                 f"{path}.{name}",
                 ancestor_ids,
-                final_value_mem_spec_sig_by_value_id,
+                scalar_value_mem_spec_sig_by_value_id,
             )
+            if is_scalar_constant_member_type(member_type):
+                try:
+                    cached_get_constant_value_mem_spec_sig(member, scalar_value_mem_spec_sig_by_value_id)
+                except TypeError as error:
+                    member_type = create_deferred_member_type_for_invalid_dataclass_member(
+                        TypeError, str(error), member
+                    )
         if isinstance(member_type, DeferredMemberType):
             has_deferred_error = True
         elif is_runtime_dataclass_schema(member_type):
@@ -215,7 +229,7 @@ def cached_infer_dataclass_schema(
     dataclass_instance: DataclassInstance,
     path: str,
     ancestor_ids: frozenset[int] = frozenset(),
-    final_value_mem_spec_sig_by_value_id: FinalValueMemorySpecializationSignatureCache | None = None,
+    scalar_value_mem_spec_sig_by_value_id: ScalarConstantMemorySignatureCache | None = None,
 ) -> DataclassSchema:
     """Build or reuse a private schema object for a frozen dataclass instance.
 
@@ -246,7 +260,7 @@ def cached_infer_dataclass_schema(
         field_names_and_final,
         path,
         ancestor_ids,
-        final_value_mem_spec_sig_by_value_id,
+        scalar_value_mem_spec_sig_by_value_id,
     )
     dataclass_type_and_member_types = (
         id(dataclass_type),

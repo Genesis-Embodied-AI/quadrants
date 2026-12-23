@@ -243,8 +243,8 @@ def test_args_hasher_field_vs_ndarray() -> None:
 
 
 @test_utils.test()
-def test_cache_values_unchecked() -> None:
-    """Check that dataclass disk signatures ignore class names and scalar values but distinguish member names."""
+def test_dataclass_disk_signatures_include_scalar_values() -> None:
+    """Check that dataclass disk signatures ignore class names but distinguish scalar values and member names."""
 
     @dataclasses.dataclass(frozen=True)
     class MyConfigNoChecked:
@@ -259,12 +259,13 @@ def test_cache_values_unchecked() -> None:
         some_int_new: int
 
     base = MyConfigNoChecked(some_int_unchecked=3)
-    same = MyConfigNoCheckedSame(some_int_unchecked=6)
+    same = MyConfigNoCheckedSame(some_int_unchecked=3)
     diff = MyConfigNoCheckedDiff(some_int_new=3)
 
     h_base = _build_dataclass_arg_disk_spec_sig(base)
     assert isinstance(h_base, str)
     assert h_base == _build_dataclass_arg_disk_spec_sig(same)
+    assert h_base != _build_dataclass_arg_disk_spec_sig(MyConfigNoChecked(some_int_unchecked=6))
     assert h_base != _build_dataclass_arg_disk_spec_sig(diff)
 
 

@@ -12,7 +12,7 @@ MEM_SPEC_SIG = SpecSigTarget.MEMORY
 
 _MISSING = object()  # Distinguish missing attributes from attributes whose value is None.
 
-# Pack/unpack a `float` as its exact IEEE-754 bits (see `get_final_value_spec_sig`).
+# Pack/unpack a `float` as its exact IEEE-754 bits (see `get_constant_value_spec_sig`).
 _pack_f64 = struct.Struct("<d").pack
 _unpack_u64 = struct.Struct("<Q").unpack
 
@@ -190,9 +190,11 @@ def _canonical_attr_value(val: Any, spec_sig_target: SpecSigTarget) -> Any:
     ):
         # Scalar keys include class identity too. Import only for this recursive case, after both modules are loaded.
         # pylint: disable-next=import-outside-toplevel
-        from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
+        from quadrants.lang._final.final_constant_values import (
+            get_constant_value_spec_sig,
+        )
 
-        return ("scalarsub", get_final_value_spec_sig(val, spec_sig_target))
+        return ("scalarsub", get_constant_value_spec_sig(val, spec_sig_target))
     if isinstance(val, float):  # exact float (subclasses routed above); IEEE bits so `0.0`/`-0.0` never collapse
         return (type(val).__qualname__, _unpack_u64(_pack_f64(val))[0])
     if isinstance(val, complex):

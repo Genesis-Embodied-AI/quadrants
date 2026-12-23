@@ -433,7 +433,7 @@ def test_prune_used_parameters_fastcache_forward_same_name_same_call_two_slots(t
 
 @test_utils.test(arch=qd.cpu)
 def test_nested_scalar_disk_cache(tmp_path: pathlib.Path) -> None:
-    """Disk reuse distinguishes alias layouts but accepts new scalar values in the same layout."""
+    """Check that disk reuse distinguishes alias layouts and scalar constants, and accepts repeated values."""
 
     @dataclasses.dataclass(frozen=True)
     class State:
@@ -449,7 +449,7 @@ def test_nested_scalar_disk_cache(tmp_path: pathlib.Path) -> None:
     def read(data_oriented_obj: qd.Template) -> qd.i32:
         return data_oriented_obj.second.value
 
-    for shared, value, expect_hit in ((False, 2, False), (True, 2, False), (True, 8, True)):
+    for shared, value, expect_hit in ((False, 2, False), (True, 2, False), (True, 8, False), (True, 8, True)):
         qd_init_same_arch(offline_cache_file_path=str(tmp_path), offline_cache=True)
         assert read(DataOriented(shared, value)) == (value if shared else value + 1)
         assert read._primal.src_keyed_cache_observations.cache_loaded == expect_hit
@@ -458,7 +458,7 @@ def test_nested_scalar_disk_cache(tmp_path: pathlib.Path) -> None:
 @pytest.mark.parametrize("in_data_oriented", [False, True])
 @test_utils.test(arch=qd.cpu)
 def test_nested_scalar_cross_argument_alias(tmp_path: pathlib.Path, in_data_oriented: bool) -> None:
-    """Check that shared dataclasses survive disk reuse with different scalar values through either argument route."""
+    """Check that shared dataclasses reuse disk entries for repeated constants through either argument route."""
 
     @dataclasses.dataclass(frozen=True)
     class State:
@@ -481,7 +481,7 @@ def test_nested_scalar_cross_argument_alias(tmp_path: pathlib.Path, in_data_orie
         def read(first: State, second: State) -> qd.i32:
             return first.value + second.value
 
-    for shared, value, expect_hit in ((True, 3, False), (True, 9, True), (False, 2, False)):
+    for shared, value, expect_hit in ((True, 3, False), (True, 9, False), (True, 9, True), (False, 2, False)):
         qd_init_same_arch(offline_cache_file_path=str(tmp_path), offline_cache=True)
         first = State(value)
         second = first if shared else State(value + 1)

@@ -65,7 +65,7 @@ _L1_MARKER = "l1"
 _L2_MARKER = "l2"
 
 # Bump when persisted schemas or compilation rules make older cache artifacts incompatible.
-_CACHE_VALUE_SCHEMA_VERSION = "cachevalue-v19-tuple-argument-paths"
+_CACHE_VALUE_SCHEMA_VERSION = "cachevalue-v20-dataclass-constants-with-tuple-paths"
 
 
 def _intenum_member_qualname(value: Any) -> str | None:

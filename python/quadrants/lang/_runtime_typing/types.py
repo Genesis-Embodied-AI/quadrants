@@ -1,6 +1,7 @@
 """Types shared by runtime dataclass processing."""
 
 import dataclasses
+import enum
 from types import MappingProxyType
 from typing import (
     Any,
@@ -15,7 +16,21 @@ from typing import (
 
 from quadrants._lib.core.quadrants_python import DataTypeCxx
 from quadrants.lang.matrix import MatrixType
-from quadrants.types import ndarray_type
+from quadrants.types import ndarray_type, primitive_types
+
+
+def is_scalar_constant_member_type(member_type: Any) -> bool:
+    """Recognize scalar dataclass members whose values are embedded in compiled code.
+
+    Field objects may also be bound at compile time, but use a separate binding path and are not scalar constants.
+    """
+    return (
+        member_type is Final
+        or id(member_type) in primitive_types.type_ids
+        or member_type is str
+        or isinstance(member_type, type)
+        and issubclass(member_type, enum.Enum)
+    )
 
 
 class DataclassOptions(Protocol):
@@ -86,8 +101,8 @@ def is_runtime_dataclass_schema(py_obj: object) -> TypeGuard[DataclassSchema]:
     return isinstance(py_obj, DataclassSchema)
 
 
-# Object identity maps to the retained object and its type-tagged Final specialization signature.
-FinalValueMemorySpecializationSignatureCache: TypeAlias = dict[int, tuple[Any, tuple[Any, ...]]]
+# Object identity maps to the retained object and its type-tagged constant specialization signature.
+ScalarConstantMemorySignatureCache: TypeAlias = dict[int, tuple[Any, tuple[Any, ...]]]
 
 InferredMemberType: TypeAlias = DataclassSchema | type | DataTypeCxx | ndarray_type.NdarrayType | MatrixType
 

@@ -18,7 +18,7 @@ The following compound types are available:
 | `@qd.func` instance methods         | no                                    | yes                                   | yes                                 |
 | Member declaration                  | type-annotated class fields           | live attributes (no annotations)      | type-annotated class fields         |
 | Kernel-arg annotation               | [`qd.RuntimeTyped`](#runtime-member-types) or `MyStruct`       | `qd.Template`                       | `MyStruct` (the struct type)        |
-| Primitive members are               | runtime args, or compile-time constants when annotated [`Final[T]`](#compile-time-constant-fields-typingfinal) | compile-time constants | fields of the in-kernel struct |
+| Primitive members are               | [compile-time constants](#compile-time-constant-fields) | compile-time constants | fields of the in-kernel struct |
 
 See [Nesting compatibility](#nesting-compatibility) below for a per-container × per-member-type breakdown, including the constraints on the outer kernel-arg annotation and ndarray reassignment.
 
@@ -28,7 +28,7 @@ It's of course very subjective, but some guidelines you could consider:
 
 - if you are trying to write a python class that runs on the GPU => use a `@qd.data_oriented`
 - if you are trying to write typed dataclasses, for passing data around between the `@data_oriented` classes, and between methods of the same `@data_oriented` class => use `@dataclasses.dataclass`es
-- if you are writing a **static configuration object** - a bag of flags and sizes fixed at setup time, used to specialize kernels => use a frozen `@dataclasses.dataclass` with [`Final[T]`](#compile-time-constant-fields-typingfinal) fields
+- if you are writing a **static configuration object** - a bag of flags and sizes fixed at setup time, used to specialize kernels => use a frozen `@dataclasses.dataclass` with scalar fields
 - `@qd.dataclass` is used to create structured element types for field tensors. We also use it to create the Cholesky [tiles](tile.md).
 
 ## dataclasses.dataclass
@@ -52,11 +52,11 @@ Quadrants infers ordinary member types from the arriving values, including neste
 
 Passing a dataclass to a `qd.Template`-annotated kernel parameter raises an error. Use `qd.RuntimeTyped` or the dataclass type instead; member types are still inferred from the arriving values.
 
-`typing.Final` and `typing.Final[T]` mark compile-time constants; any inner annotation is ignored. The actual value determines the constant type, as described below.
+Dataclass member annotations are ignored except for `typing.Final` and `typing.Final[T]`, which retain their validation rules. Numeric scalars, strings, and enum members are compile-time constants; the arriving value determines their type.
 
-Python `int` and `float` members use `qd.init`'s default integer precision (`default_ip`) and floating-point precision (`default_fp`); NumPy scalars retain their dtype. Arrays retain their runtime dtype and dimensions. External NumPy and PyTorch arrays are interpreted as arrays of scalars, since their values do not distinguish vector/matrix element axes from array axes. Changing a member's runtime type selects a new kernel specialization; changing an ordinary scalar's value supplies a fresh runtime argument.
+Python `int` and `float` members use `qd.init`'s default integer precision (`default_ip`) and floating-point precision (`default_fp`); NumPy scalars retain their dtype. Arrays retain their runtime dtype and dimensions. External NumPy and PyTorch arrays are interpreted as arrays of scalars, since their values do not distinguish vector/matrix element axes from array axes. Passing a different scalar type or value selects a different compiled kernel. Repeating the same scalar types and values can reuse the compiled kernel.
 
-When migrating existing containers, array annotation options such as `boundary="clamp"` and explicit `needs_grad` overrides no longer apply: inferred arrays do not clamp out-of-bounds indices and use the arriving array's gradient metadata. A primitive member previously annotated `qd.Template` becomes a runtime scalar; use `Final[T]` when it must remain compile-time.
+When migrating existing containers, array annotation options such as `boundary="clamp"` and explicit `needs_grad` overrides no longer apply: inferred arrays do not clamp out-of-bounds indices and use the arriving array's gradient metadata.
 
 A member may be `None`. You can test whether the member is present with [`qd.static(state.member is not None)`](static.md). Dataclasses may contain unsupported Python values, provided kernel code does not access those members.
 
@@ -207,20 +207,48 @@ def update_positions(pos: Position) -> None:
         update_position(pos.x, i)
 ```
 
-Do not bypass a frozen dataclass's assignment restrictions with `object.__setattr__` after its first launch: cached type descriptions and launch arguments assume those member bindings remain fixed. This also applies to containers with `Final` fields; their schemas and specialization results can be reused between launches.
+Do not bypass a frozen dataclass's assignment restrictions with `object.__setattr__` after its first launch: cached type descriptions and launch arguments assume those member bindings remain fixed.
+
+### Compile-time constant fields
+
+Numeric scalars, strings, and enum members in a Python dataclass are compiled into the kernel. They occupy no runtime argument slots and can be used in `qd.static(...)`, including inside `@qd.func`. `typing.Final` is not required to make a scalar constant. It still applies the additional validation described below.
+
+```python
+import dataclasses
+
+@dataclasses.dataclass(frozen=True)
+class Config:
+    steps: int
+    enabled: bool
+    label: str
+
+@qd.kernel
+def read(config: Config) -> qd.i32:
+    if qd.static(config.enabled and config.label == "active"):
+        return qd.static(config.steps)
+    return 0
+
+print(read(Config(3, True, "active")))  # 3
+print(read(Config(7, True, "active")))  # 7, using a different compiled kernel
+print(read(Config(3, True, "active")))  # 3, reusing the first compiled kernel
+```
+
+Supported constants are exact Python `bool`, `int`, `float`, and `str` values, NumPy boolean/integer/floating-point scalars up to 64 bits, and supported enum members. Custom scalar subclasses are unsupported. NumPy numeric scalars retain their dtype. Different types and values select different compiled kernels, even for values such as `True`, `1`, and `1.0` that compare equal in Python.
+
+Array contents remain runtime data and can change between launches. For frequently changing numeric values, use an array member or a separate scalar kernel parameter to avoid recompilation. Matrix/vector members also remain runtime values.
+
+Enum members must be scalar-valued and have no custom state or behavior. Within one process, enum members and their class definitions must remain unchanged after their first use in a kernel; modifying them results in undefined behavior. Enum definitions may change between process launches, and the disk cache accounts for those changes. Define enums at module scope to be compatible with [fastcache](fastcache.md). Local enums can reuse compiled kernels in memory but cannot use fastcache.
 
 ### Compile-time constant fields: `typing.Final`
 
 Within one process, enum members used in `Final` fields, and their enum class definitions, must remain unchanged after their first use in a kernel. Modifying them afterward results in undefined behavior. Enum definitions may change between process launches; the disk cache accounts for those changes.
 
-Final field values must be exact Python `bool`, `int`, `float`, or `str` objects, or supported enum members. NumPy scalars and custom non-enum scalar subclasses are rejected, including as enum underlying values. Convert NumPy scalars to the corresponding built-in Python type explicitly.
+Final fields accept the same scalar constants as ordinary dataclass members, including NumPy boolean/integer/floating-point scalars up to 64 bits. Enum underlying values can also use these numeric NumPy scalars. Custom scalar subclasses remain unsupported.
 
-Floating-point template arguments and `Final` fields are supported. Each distinct value can select a separate compiled kernel. Use an ordinary runtime argument or dataclass member for frequently changing values.
+Floating-point template arguments and `Final` fields are supported. Each distinct value can select a separate compiled kernel. Use an ordinary runtime argument or an array member for frequently changing values.
 
 
-By default a primitive dataclass field becomes a **runtime** kernel argument: a different frozen instance can supply a different value without recompiling when its runtime types match. That also means the value is not known at compile time, so it cannot be used inside [`qd.static(...)`](static.md), as a static loop bound, or to eliminate a branch at compile time.
-
-Annotate the field with `typing.Final` or `typing.Final[T]` to make it a **compile-time constant** instead. Quadrants ignores `T` when present and uses the arriving value and its actual Python type. The value is baked into the compiled kernel:
+Both ordinary scalar members and fields annotated with `typing.Final` or `typing.Final[T]` are compile-time constants. For `Final[T]`, Quadrants ignores `T` and uses the arriving value and its actual Python type:
 
 ```python
 import dataclasses
@@ -230,17 +258,17 @@ from typing import Final
 class SimConfig:
     enable_gravity: Final        # compile-time constant
     n_substeps: Final[int]        # also a compile-time constant; int is ignored by Quadrants
-    gain: int                     # ordinary runtime kernel argument
+    gain: int                     # also a compile-time constant
 
 @qd.kernel
 def integrate(config: SimConfig, positions: qd.types.NDArray[qd.i32, 1]):
-    # Legal because n_substeps is Final: qd.static requires a compile-time constant.
+    # qd.static accepts these compile-time constants.
     steps = qd.static(config.n_substeps)
     for i in positions:
         # This branch is resolved at compile time; the untaken side is not compiled at all.
         if qd.static(config.enable_gravity):
             positions[i] -= 1
-        positions[i] += config.gain * steps   # gain read at runtime
+        positions[i] += config.gain * steps   # gain is also compiled into the kernel
 
 integrate(SimConfig(enable_gravity=True, n_substeps=4, gain=3), positions)
 ```
@@ -257,14 +285,14 @@ Semantics of a `Final` or `Final[T]` field:
 Restrictions:
 
 - **Every class on the path to the field must be frozen** (`frozen=True`, or `unsafe_hash=True` with the caller responsible for never reassigning fields). Replacing a containing dataclass could change a baked constant, so mutable ancestors are also rejected.
-- **The arriving value must be a supported constant**: an exact built-in `bool`, `int`, `float`, `str`, or a supported member of an `enum.Enum` subclass. Custom non-enum scalar subclasses and NumPy scalars are rejected. Convert NumPy scalars to the corresponding built-in Python type explicitly. The optional inner annotation is ignored. Arrays, `qd.dataclass` structs, [`qd.Tensor`](tensor.md), nested dataclasses and arbitrary objects are rejected. To make a nested dataclass's leaves compile-time, mark those leaf fields `Final` rather than the nested field itself.
+- **The arriving value must be a supported constant**: an exact built-in `bool`, `int`, `float`, `str`, a NumPy boolean/integer/floating-point scalar up to 64 bits, or a supported member of an `enum.Enum` subclass. Custom non-enum scalar subclasses are rejected. The optional inner annotation is ignored. Arrays, `qd.dataclass` structs, [`qd.Tensor`](tensor.md), nested dataclasses and arbitrary objects are rejected. To make a nested dataclass's leaves compile-time, mark those leaf fields `Final` rather than the nested field itself.
 - **An `enum` baked this way must be *plain*: state-free, behavior-free and scalar-valued.** Quadrants keys a baked member on its class plus its name/value, so it rejects (at first launch) any enum that carries something a kernel could additionally observe but the key cannot capture: per-member state (attributes set in `__init__`, or a populated `__slots__` slot - e.g. `config.mode.unit`), user-defined methods, properties, class variables or overridden operators on the class (e.g. `config.mode.label`, a custom `==`), or a member `value` that is not itself a bakeable scalar. Plain `Enum` / `IntEnum` / `IntFlag` members (including composites) are fine. A locally defined or otherwise dynamically recreated enum class is still accepted, but disables [fastcache](fastcache.md), which loads compiled kernels from disk without re-analyzing their Python source, for that call. Calls within the same process can still reuse compiled kernels held in memory. Define enums at module scope to be compatible with fastcache.
-- **String and postponed annotations are supported.** Quadrants recognizes `Final`, `typing.Final`, `typing_extensions.Final`, and aliases available in the defining module or class. Only the outer marker is resolved: `"Final[UnknownType]"` works without defining `UnknownType`, and expressions inside the brackets are not evaluated. Function-local aliases must remain available in the module or class namespace, or use a canonical spelling. Unrelated string annotations stay ordinary runtime fields.
+- **String and postponed annotations are supported.** Quadrants recognizes `Final`, `typing.Final`, `typing_extensions.Final`, and aliases available in the defining module or class. Only the outer marker is resolved: `"Final[UnknownType]"` works without defining `UnknownType`, and expressions inside the brackets are not evaluated. Function-local aliases must remain available in the module or class namespace, or use a canonical spelling. Unrelated string annotations are ignored; arriving scalar values are still compile-time constants.
 
 
 ### Under the hood
 
-A `dataclasses.dataclass` is a Python-only container. The compiler reads it at compile time and flattens its members into individual kernel parameters — the container itself has no memory layout and doesn't exist on the kernel side. Inside a kernel, tensor members are read-write through indexing (`s.x[i] = ...`), but the member *binding* itself (`s.x = other_tensor`) cannot be reassigned from inside a kernel.
+A `dataclasses.dataclass` is a Python-only container. The compiler reads it at compile time and compiles scalar members as constants and flattens array and matrix/vector members into individual kernel parameters. The container itself has no memory layout and doesn't exist on the kernel side. Inside a kernel, tensor members are read-write through indexing (`s.x[i] = ...`), but the member *binding* itself (`s.x = other_tensor`) cannot be reassigned from inside a kernel.
 
 **Reserved field names (`_qd_` prefix).** Field names beginning with `_qd_` are reserved for Quadrants' internal state; defining a dataclass field with such a name is unsupported and gives undefined behavior.
 
@@ -311,7 +339,7 @@ Simulation(200).step()   # compiles kernel #2 with n=200 baked in
 
 #### Dataclasses stored on data-oriented objects
 
-Scalar fields of a Python dataclass stored on a data-oriented object are runtime kernel parameters, just as when passing the dataclass directly. Their arriving values determine the parameter types. To supply different scalar values, create a new frozen dataclass and a new containing data-oriented object. Use `Final` for dataclass fields needed in `qd.static(...)`.
+Scalar fields of a Python dataclass stored on a data-oriented object are compile-time constants, just as when passing the dataclass directly. To supply different scalar values, create a new frozen dataclass and a new containing data-oriented object.
 
 ```python
 @dataclasses.dataclass(frozen=True)

@@ -8,7 +8,7 @@ from quadrants.lang._final.final_annotation import dataclass_field_is_final
 from quadrants.lang._final.final_annotation import (  # pylint: disable=unused-import
     is_final_annotation as is_final_annotation,
 )
-from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
+from quadrants.lang._final.final_constant_values import get_constant_value_spec_sig
 from quadrants.lang._kernel_types import SpecSigTarget
 from quadrants.lang._runtime_typing.deferred_errors import (
     create_deferred_member_type_for_invalid_dataclass_member,
@@ -21,7 +21,7 @@ if TYPE_CHECKING:
 
     from quadrants.lang._runtime_typing.types import (
         DeferredMemberType,
-        FinalValueMemorySpecializationSignatureCache,
+        ScalarConstantMemorySignatureCache,
     )
 
 # typing.Final is a marker object, not an ordinary Python class like int.
@@ -43,7 +43,7 @@ _FINAL_MARKER = typing.cast("_SpecialForm", typing.Final)
 
 def validate_final_field_and_cache_mem_spec_sig(
     py_obj: object,
-    final_value_mem_spec_sig_by_value_id: "FinalValueMemorySpecializationSignatureCache | None" = None,
+    scalar_value_mem_spec_sig_by_value_id: "ScalarConstantMemorySignatureCache | None" = None,
 ) -> "_SpecialForm | DeferredMemberType":
     """Validate a Final field and cache its value's specialization signature when a cache is supplied.
 
@@ -51,13 +51,13 @@ def validate_final_field_and_cache_mem_spec_sig(
 
     Args:
         py_obj: The actual Python object stored in the Final field, such as 7.
-        final_value_mem_spec_sig_by_value_id: Cache mapping id(value) to (value, memory specialization signature).
+        scalar_value_mem_spec_sig_by_value_id: Cache mapping id(value) to (value, memory specialization signature).
             Schema inference and kernel selection share successfully validated signatures within the current call.
     """
     try:
-        mem_spec_sig = get_final_value_spec_sig(py_obj, spec_sig_target=MEM_SPEC_SIG)
-        if final_value_mem_spec_sig_by_value_id is not None:
-            final_value_mem_spec_sig_by_value_id[id(py_obj)] = (py_obj, mem_spec_sig)
+        mem_spec_sig = get_constant_value_spec_sig(py_obj, spec_sig_target=MEM_SPEC_SIG)
+        if scalar_value_mem_spec_sig_by_value_id is not None:
+            scalar_value_mem_spec_sig_by_value_id[id(py_obj)] = (py_obj, mem_spec_sig)
     except TypeError as error:
         return create_deferred_member_type_for_invalid_dataclass_member(TypeError, str(error), py_obj)
     # A schema needs only the marker; the specialization signature and compiler retain the actual value and its type.
