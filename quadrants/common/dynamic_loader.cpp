@@ -18,15 +18,24 @@ bool DynamicLoader::check_lib_loaded(const std::string &lib_path) {
   return loaded;
 }
 
-DynamicLoader::DynamicLoader(const std::string &dll_path) {
-  load_dll(dll_path);
+DynamicLoader::DynamicLoader(const std::string &dll_path) : DynamicLoader(dll_path, false) {
 }
 
-void DynamicLoader::load_dll(const std::string &dll_path) {
+DynamicLoader::DynamicLoader(const std::string &dll_path, bool reuse_if_loaded) {
+  load_dll(dll_path, reuse_if_loaded);
+}
+
+void DynamicLoader::load_dll(const std::string &dll_path, bool reuse_if_loaded) {
 #ifdef WIN32
   dll_ = (HMODULE)LoadLibraryA(dll_path.c_str());
 #else
-  dll_ = dlopen(dll_path.c_str(), RTLD_LAZY);
+  if (reuse_if_loaded) {
+    dll_ = dlopen(dll_path.c_str(), RTLD_NOLOAD | RTLD_LAZY);
+    reused_ = (dll_ != nullptr);
+  }
+  if (dll_ == nullptr) {
+    dll_ = dlopen(dll_path.c_str(), RTLD_LAZY);
+  }
 #endif
 }
 
@@ -60,6 +69,10 @@ DynamicLoader::~DynamicLoader() {
 
 bool DynamicLoader::loaded() const {
   return dll_ != nullptr;
+}
+
+bool DynamicLoader::reused() const {
+  return reused_;
 }
 
 }  // namespace quadrants
