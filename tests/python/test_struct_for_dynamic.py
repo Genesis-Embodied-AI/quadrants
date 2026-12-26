@@ -18,7 +18,7 @@ def test_dynamic():
     @qd.kernel
     def count():
         for i in x:
-            y[()] += 1
+            qd.atomic_add(y[()], 1)
 
     x[n // 3] = 1
 

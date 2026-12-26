@@ -71,7 +71,7 @@ def test_loop_config_name_serialize_ir_dump(tmp_path: pathlib.Path, monkeypatch:
         a = 0
         qd.loop_config(serialize=True, name="serial_sum")
         for i in range(11):
-            a += i
+            qd.atomic_add(a, i)
         return a
 
     assert serial_named() == 55

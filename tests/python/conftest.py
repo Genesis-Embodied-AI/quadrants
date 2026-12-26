@@ -9,7 +9,7 @@ import quadrants as qd
 
 
 @pytest.fixture(scope="session", autouse=True)
-def _offline_cache_dir(tmp_path_factory):
+def _ir_keyed_cache_dir(tmp_path_factory):
     """Enable the kernel compilation disk cache for the test session.
 
     Uses pytest's tmp_path_factory so the cache directory is managed by pytest's retention policy
@@ -133,7 +133,7 @@ def _exit_marker_dir():
 def pytest_configure(config):
     """On the xdist controller, create a temp directory for intentional-exit markers.
 
-    Workers inherit the ``_QD_XDIST_EXIT_MARKER_DIR`` env var and use the same directory.
+    Workers inherit the `_QD_XDIST_EXIT_MARKER_DIR` env var and use the same directory.
     """
     if os.environ.get("PYTEST_XDIST_WORKER"):
         return
@@ -182,7 +182,7 @@ def pytest_runtest_logreport(report):
 
 
 def pytest_handlecrashitem(crashitem, report, sched):
-    """Suppress the synthetic crash report only for intentional ``os._exit(1)`` exits.
+    """Suppress the synthetic crash report only for intentional `os._exit(1)` exits.
 
     When a worker is killed intentionally (to reset GPU state after a failure), it writes a marker file before exiting.
     If the marker exists, we mutate the synthetic report so the terminal reporter drops it into the empty-string stats

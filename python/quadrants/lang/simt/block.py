@@ -9,13 +9,13 @@ from quadrants.lang import ops as _ops
 from quadrants.lang.expr import make_expr_group
 from quadrants.lang.kernel_impl import func as _func
 
-# Import order matters: ``subgroup`` must come before ``reductions``.  ``reductions.py`` does ``from
-# quadrants.lang.simt.subgroup import (ballot, invocation_id, ...)`` at its top, and ``subgroup.py`` does ``from
-# quadrants.lang.simt.reductions import *`` at its bottom.  If ``reductions`` is imported here first, it triggers a
-# circular load that leaves ``subgroup``'s wildcard re-export running while ``reductions.__all__`` isn't yet defined,
-# so ``subgroup.reduce_add_tiled`` etc. silently end up missing.  Importing ``subgroup`` first (which then drives
-# ``reductions`` to completion via the wildcard) keeps the fully-loaded layout downstream callers expect.  ``isort:
-# skip_file`` would disable sorting for the whole file; the local ``noqa`` comments below scope the override to just
+# Import order matters: `subgroup` must come before `reductions`.  `reductions.py` does `from
+# quadrants.lang.simt.subgroup import (ballot, invocation_id, ...)` at its top, and `subgroup.py` does `from
+# quadrants.lang.simt.reductions import *` at its bottom.  If `reductions` is imported here first, it triggers a
+# circular load that leaves `subgroup`'s wildcard re-export running while `reductions.__all__` isn't yet defined,
+# so `subgroup.reduce_add_tiled` etc. silently end up missing.  Importing `subgroup` first (which then drives
+# `reductions` to completion via the wildcard) keeps the fully-loaded layout downstream callers expect.  `isort:
+# skip_file` would disable sorting for the whole file; the local `noqa` comments below scope the override to just
 # these two lines.
 from quadrants.lang.simt import subgroup as _subgroup  # noqa: I001  isort: skip
 from quadrants.lang.simt import reductions as _reductions  # noqa: I001
@@ -152,17 +152,17 @@ class SharedArray:
 
 @_func
 def reduce(value, block_dim: template(), op: template(), dtype: template()):
-    """Block-scope reduction under a generic associative ``op``.  Result is valid in **thread 0 only**; other threads
+    """Block-scope reduction under a generic associative `op`.  Result is valid in **thread 0 only**; other threads
     retain partial values.  Use `reduce_all` if you need the result on every thread.
 
     Args:
         value: per-thread input.
-        block_dim: threads per block (template).  Must be a positive multiple of ``subgroup.group_size()`` (32 on CUDA
+        block_dim: threads per block (template).  Must be a positive multiple of `subgroup.group_size()` (32 on CUDA
             / Metal / Vulkan-on-NVIDIA, 64 on AMDGPU).
-        op: ``@qd.func`` taking two values and returning the same type as ``value``; callers can plug in custom
+        op: `@qd.func` taking two values and returning the same type as `value`; callers can plug in custom
             associative monoids (bitwise ops, multiplicative, matrix-multiply, etc.) without re-implementing the
             per-subgroup + shared-mem skeleton.  See `reduce_add` for the standard sum specialization.
-        dtype: scalar dtype for the inter-subgroup shared-memory staging slot (must match ``value``'s type).
+        dtype: scalar dtype for the inter-subgroup shared-memory staging slot (must match `value`'s type).
 
     The calling thread's block-local index is read internally via `block.thread_idx()`; the subgroup size is read from
     `subgroup.group_size()` at compile time.  When the block is exactly one subgroup the shared-memory path is
@@ -200,8 +200,8 @@ def reduce(value, block_dim: template(), op: template(), dtype: template()):
 
 @_func
 def reduce_all(value, block_dim: template(), op: template(), dtype: template()):
-    """Block-scope reduction under a generic associative ``op``, broadcast to every thread.  Costs one extra
-    ``block.sync()`` plus a one-slot shared-memory broadcast vs. `reduce`.  See `reduce` for the operator contract.
+    """Block-scope reduction under a generic associative `op`, broadcast to every thread.  Costs one extra
+    `block.sync()` plus a one-slot shared-memory broadcast vs. `reduce`.  See `reduce` for the operator contract.
     """
     result = reduce(value, block_dim, op, dtype)
     bcast = SharedArray((1,), dtype)
@@ -265,16 +265,16 @@ def reduce_all_max(value, block_dim: template(), dtype: template()):
 
 @_func
 def inclusive_scan(value, block_dim: template(), op: template(), dtype: template()):
-    """Block-scope inclusive scan under a generic associative ``op``.  Every thread receives a valid result.
+    """Block-scope inclusive scan under a generic associative `op`.  Every thread receives a valid result.
 
     Args:
         value: per-thread input.
-        block_dim: threads per block (template).  Must be a positive multiple of ``subgroup.group_size()`` (32 on CUDA
+        block_dim: threads per block (template).  Must be a positive multiple of `subgroup.group_size()` (32 on CUDA
             / Metal / Vulkan-on-NVIDIA, 64 on AMDGPU).
-        op: ``@qd.func`` taking two values and returning the same type as ``value``; callers can plug in custom
+        op: `@qd.func` taking two values and returning the same type as `value`; callers can plug in custom
             associative monoids without re-implementing the per-subgroup + shared-mem skeleton.  See `inclusive_add`
             for the standard sum specialization.
-        dtype: scalar dtype for the inter-subgroup shared-memory staging slot; must match ``value``'s type.
+        dtype: scalar dtype for the inter-subgroup shared-memory staging slot; must match `value`'s type.
 
     The calling thread's block-local index is read internally via `block.thread_idx()`; the subgroup size is read from
     `subgroup.group_size()` at compile time.  When the block is exactly one subgroup the cross-subgroup shared-memory
@@ -321,10 +321,10 @@ def inclusive_scan(value, block_dim: template(), op: template(), dtype: template
 
 @_func
 def exclusive_scan(value, block_dim: template(), op: template(), identity, dtype: template()):
-    """Block-scope exclusive scan under a generic associative ``op`` with explicit ``identity``.  Every thread receives
-    a valid result; thread 0 holds ``identity`` and thread ``i > 0`` holds ``op(v[0], ..., v[i-1])``.
+    """Block-scope exclusive scan under a generic associative `op` with explicit `identity`.  Every thread receives
+    a valid result; thread 0 holds `identity` and thread `i > 0` holds `op(v[0], ..., v[i-1])`.
 
-    See `inclusive_scan` for the per-arg contract; in addition this op takes an explicit ``identity`` because exclusive
+    See `inclusive_scan` for the per-arg contract; in addition this op takes an explicit `identity` because exclusive
     scan needs a definite value for thread 0 (and for the sentinel paths in `exclusive_min` / `exclusive_max`).  See
     `exclusive_add` for the additive specialization which derives a zero identity automatically.
     """
@@ -368,7 +368,7 @@ def exclusive_scan(value, block_dim: template(), op: template(), identity, dtype
 
 @_func
 def inclusive_add(value, block_dim: template(), dtype: template()):
-    """Block-scope inclusive prefix sum.  After the call, thread ``i`` holds ``v[0] + v[1] + ... + v[i]``.  See
+    """Block-scope inclusive prefix sum.  After the call, thread `i` holds `v[0] + v[1] + ... + v[i]`.  See
     `inclusive_scan` for the argument contract.
     """
     return inclusive_scan(value, block_dim, _bin_add, dtype)
@@ -388,68 +388,68 @@ def inclusive_max(value, block_dim: template(), dtype: template()):
 
 @_func
 def exclusive_add(value, block_dim: template(), dtype: template()):
-    """Block-scope exclusive prefix sum.  After the call, thread ``i > 0`` holds ``v[0] + v[1] + ... + v[i-1]`` and
-    thread 0 holds the additive identity (zero, in ``value``'s dtype, derived as ``value - value``).  See
+    """Block-scope exclusive prefix sum.  After the call, thread `i > 0` holds `v[0] + v[1] + ... + v[i-1]` and
+    thread 0 holds the additive identity (zero, in `value`'s dtype, derived as `value - value`).  See
     `exclusive_scan` for the argument contract.
     """
     return exclusive_scan(value, block_dim, _bin_add, value - value, dtype)
 
 
-# Plain Python wrappers (not ``@func``): the identity for an exclusive min / max scan is uniquely determined by
-# ``value``'s dtype, so we introspect it at compile time and emit a typed-constant identity Expr rather than asking
-# callers to provide one.  Mirrors the subgroup convention (``subgroup.exclusive_min`` and friends).  The identity
-# helpers (``_typed_min_identity`` / ``_typed_max_identity``) are reused from ``reductions.py`` so the per-dtype
+# Plain Python wrappers (not `@func`): the identity for an exclusive min / max scan is uniquely determined by
+# `value`'s dtype, so we introspect it at compile time and emit a typed-constant identity Expr rather than asking
+# callers to provide one.  Mirrors the subgroup convention (`subgroup.exclusive_min` and friends).  The identity
+# helpers (`_typed_min_identity` / `_typed_max_identity`) are reused from `reductions.py` so the per-dtype
 # sentinel choices stay consistent across the two scopes.
 def exclusive_min(value, block_dim: template(), dtype: template()):
-    """Block-scope exclusive prefix min.  After the call, thread ``i > 0`` holds ``min(v[0], ..., v[i-1])`` and
-    thread 0 holds the dtype-derived identity: ``+inf`` for real dtypes, ``np.iinfo(dtype).max`` for integer dtypes
-    (``UINT_MAX`` for unsigned, ``INT_MAX`` for signed).  See `exclusive_scan` for the underlying contract.
+    """Block-scope exclusive prefix min.  After the call, thread `i > 0` holds `min(v[0], ..., v[i-1])` and
+    thread 0 holds the dtype-derived identity: `+inf` for real dtypes, `np.iinfo(dtype).max` for integer dtypes
+    (`UINT_MAX` for unsigned, `INT_MAX` for signed).  See `exclusive_scan` for the underlying contract.
     """
     return exclusive_scan(value, block_dim, _bin_min, _reductions._typed_min_identity(value), dtype)
 
 
 def exclusive_max(value, block_dim: template(), dtype: template()):
-    """Block-scope exclusive prefix max.  After the call, thread ``i > 0`` holds ``max(v[0], ..., v[i-1])`` and
-    thread 0 holds the dtype-derived identity: ``-inf`` for real dtypes, ``np.iinfo(dtype).min`` for signed integer
-    dtypes, ``0`` for unsigned and bool.  See `exclusive_scan` for the underlying contract.
+    """Block-scope exclusive prefix max.  After the call, thread `i > 0` holds `max(v[0], ..., v[i-1])` and
+    thread 0 holds the dtype-derived identity: `-inf` for real dtypes, `np.iinfo(dtype).min` for signed integer
+    dtypes, `0` for unsigned and bool.  See `exclusive_scan` for the underlying contract.
     """
     return exclusive_scan(value, block_dim, _bin_max, _reductions._typed_max_identity(value), dtype)
 
 
 # --- Block radix rank ------------------------------------------------------------------
 #
-# Block-level radix ranking via the atomic-OR match-and-count strategy.  Each thread holds a single ``u32`` key; the
+# Block-level radix ranking via the atomic-OR match-and-count strategy.  Each thread holds a single `u32` key; the
 # function returns the key's stable rank within the block under the digit `(key >> bit_start) & ((1 << num_bits) - 1)`,
 # and writes the per-digit count and exclusive-prefix arrays to caller-supplied shared-memory outparams.
 #
 # The algorithm runs in six steps:
 #
-# 1. ComputeHistogramsSubgroup: each subgroup builds a private digit histogram in shared memory via ``atomic_add``.
+# 1. ComputeHistogramsSubgroup: each subgroup builds a private digit histogram in shared memory via `atomic_add`.
 # 2. ComputeOffsetsSubgroupUpsweep: every thread sums per-subgroup histograms column-wise to produce a block-wide
-#    bin count for digit ``= tid``, while rewriting the subgroup histogram entries into per-subgroup running
+#    bin count for digit `= tid`, while rewriting the subgroup histogram entries into per-subgroup running
 #    exclusive prefixes.
 # 3. ExclusiveSum on the per-thread bin counts - uses the block exclusive scan defined above.
 # 4. ComputeOffsetsSubgroupDownsweep: add the block-wide exclusive prefix into every subgroup's offset entry.
-# 5. ComputeRanksItem (atomic-OR match): per-subgroup match via ``atomic_or`` on a per-digit lane-mask, then leader
-#    (highest set lane) does a single ``atomic_add`` on the subgroup offset and broadcasts via ``subgroup.shuffle``;
-#    each thread's rank is ``subgroup_offset + popc(bin_mask & lanemask_le) - 1``.
+# 5. ComputeRanksItem (atomic-OR match): per-subgroup match via `atomic_or` on a per-digit lane-mask, then leader
+#    (highest set lane) does a single `atomic_add` on the subgroup offset and broadcasts via `subgroup.shuffle`;
+#    each thread's rank is `subgroup_offset + popc(bin_mask & lanemask_le) - 1`.
 # 6. Write bin count + exclusive prefix to the outparam shared arrays.
 #
-# Shared-memory layout (all i32, total ``2 * BLOCK_SUBGROUPS * RADIX_DIGITS`` ints, 4096 ints = 16 KiB at the default
+# Shared-memory layout (all i32, total `2 * BLOCK_SUBGROUPS * RADIX_DIGITS` ints, 4096 ints = 16 KiB at the default
 # 8-subgroup / 256-digit configuration):
 #
 #     subgroup_offsets / subgroup_histograms : [0, BLOCK_SUBGROUPS * RADIX_DIGITS)        (union backing)
 #     match_masks                    : [BLOCK_SUBGROUPS * RADIX_DIGITS, 2 * ...)
 #
-# Subgroup-scope barriers use ``subgroup.sync()`` (lowers to ``__syncwarp`` on CUDA,
-# ``OpControlBarrier(ScopeSubgroup, ...)`` on SPIR-V, ``s_barrier`` on AMDGPU).  ``LaneMaskLe()`` (the PTX intrinsic
-# that gives a lane its less-than-or-equal lane mask) is replaced by ``subgroup.lanemask_le(lane)`` from the portable
+# Subgroup-scope barriers use `subgroup.sync()` (lowers to `__syncwarp` on CUDA,
+# `OpControlBarrier(ScopeSubgroup, ...)` on SPIR-V, `s_barrier` on AMDGPU).  `LaneMaskLe()` (the PTX intrinsic
+# that gives a lane its less-than-or-equal lane mask) is replaced by `subgroup.lanemask_le(lane)` from the portable
 # subgroup primitives.
 
 
 @_func
 def _subgroup_sync_fence():
-    """Subgroup-scope barrier + memory fence - CUDA ``__syncwarp`` semantics across every backend.
+    """Subgroup-scope barrier + memory fence - CUDA `__syncwarp` semantics across every backend.
 
     Why both ops: on CUDA, `subgroup.sync()` already lowers to `__syncwarp` which folds in a memory fence, so the
     extra `subgroup.mem_fence()` is redundant (a `__threadfence_block`).  On SPIR-V, however, the codegen emits
@@ -475,8 +475,8 @@ def _radix_rank_match_atomic_or_wave32(
 ):
     """Wave32 implementation of `radix_rank_match_atomic_or`. See the public wrapper for the contract.
 
-    Match-mask region is ``i32``; atomic_or, ballot, clz, popcnt all operate on 32 bits.  This path is taken on CUDA,
-    Vulkan-on-NVIDIA, and Metal - none of which require ``i64`` threadgroup atomics.
+    Match-mask region is `i32`; atomic_or, ballot, clz, popcnt all operate on 32 bits.  This path is taken on CUDA,
+    Vulkan-on-NVIDIA, and Metal - none of which require `i64` threadgroup atomics.
     """
     SUBGROUP_THREADS = impl.static(_subgroup.group_size())
     RADIX_DIGITS = impl.static(1 << radix_bits)
@@ -484,10 +484,10 @@ def _radix_rank_match_atomic_or_wave32(
     NUM_BITS_MASK = impl.static((1 << num_bits) - 1)
     BINS_PER_LANE = impl.static(RADIX_DIGITS // SUBGROUP_THREADS)
 
-    # ``smem_offsets`` (i32) backs the per-subgroup histograms (step 1), in-place column-sum upsweep (step 2), folded
-    # prefixes (step 4), and the leader's atomic_add slot (step 5).  ``smem_match`` (i32) backs the per-digit ballot
+    # `smem_offsets` (i32) backs the per-subgroup histograms (step 1), in-place column-sum upsweep (step 2), folded
+    # prefixes (step 4), and the leader's atomic_add slot (step 5).  `smem_match` (i32) backs the per-digit ballot
     # mask in step 5.  Keeping these arrays separate leaves the
-    # offsets path independent of the match-mask width so the wave64 sibling can pick ``i64`` for its match region.
+    # offsets path independent of the match-mask width so the wave64 sibling can pick `i64` for its match region.
     smem_offsets = SharedArray(impl.static((BLOCK_SUBGROUPS * RADIX_DIGITS,)), _i32)
     smem_match = SharedArray(impl.static((BLOCK_SUBGROUPS * RADIX_DIGITS,)), _i32)
 
@@ -502,15 +502,15 @@ def _radix_rank_match_atomic_or_wave32(
         smem_match[subgroup_idx * RADIX_DIGITS + bin_idx] = _i32(0)
     _subgroup_sync_fence()
 
-    # Each thread atomic-adds 1 to its subgroup's bin for ``digit``.
+    # Each thread atomic-adds 1 to its subgroup's bin for `digit`.
     digit = _ops.cast(_ops.bit_and(_ops.bit_shr(key, _u32(bit_start)), _u32(NUM_BITS_MASK)), _i32)
     _ops.atomic_add(smem_offsets[subgroup_idx * RADIX_DIGITS + digit], _i32(1))
 
     sync()  # Publish per-subgroup histograms before column-sum.
 
     # Step 2: per-thread column sum across subgroups for digit == tid.  Each thread collects the running exclusive
-    # prefix into ``bin_count`` while overwriting the subgroup histogram entries with their per-subgroup exclusive
-    # prefix.  After the loop, ``bin_count`` is the block-wide total for digit == tid.
+    # prefix into `bin_count` while overwriting the subgroup histogram entries with their per-subgroup exclusive
+    # prefix.  After the loop, `bin_count` is the block-wide total for digit == tid.
     bin_count = _i32(0)
     for j_subgroup in impl.static(range(BLOCK_SUBGROUPS)):
         subgroup_count = smem_offsets[impl.static(j_subgroup * RADIX_DIGITS) + tid]
@@ -528,7 +528,7 @@ def _radix_rank_match_atomic_or_wave32(
 
     sync()  # Publish subgroup offsets before the per-key match phase.
 
-    # Step 5: per-key atomic-OR match.  ``items_per_thread == 1``, so this runs once per thread.
+    # Step 5: per-key atomic-OR match.  `items_per_thread == 1`, so this runs once per thread.
     lane_mask = _i32(1) << lane
     lane_mask_le_v = _subgroup.lanemask_le(_subgroup.invocation_id())
 
@@ -539,13 +539,13 @@ def _radix_rank_match_atomic_or_wave32(
     _ops.atomic_or(smem_match[match_idx], lane_mask)
     _subgroup_sync_fence()
 
-    # Read the bin_mask back and find the leader (highest matching lane) + intra-subgroup rank.  ``clz`` here MUST
+    # Read the bin_mask back and find the leader (highest matching lane) + intra-subgroup rank.  `clz` here MUST
     # run on the u32 (FindUMsb on SPIR-V): casting to i32 first triggers SPIR-V's FindSMsb, which for negative i32
     # (top bit set) returns the most-significant 0-bit instead of MSB-of-1, giving a leader that's one less than
     # the actual highest matching lane.  Concretely, with lane 31 holding the only key for its digit,
     # bin_mask = 0x80000000; FindSMsb on -2147483648 returns 30 (highest 0-bit), so 31 - 30 = 1 elects lane 1
     # instead of lane 31, and lane 31's shuffle reads from lane 1 (= 0) - observed as last-lane ranks off by one on
-    # Vulkan / Metal.  Now that the subgroup layer dispatches FindUMsb for unsigned ``clz``, passing the u32 directly
+    # Vulkan / Metal.  Now that the subgroup layer dispatches FindUMsb for unsigned `clz`, passing the u32 directly
     # emits the right intrinsic on every backend.
     bin_mask = _ops.cast(smem_match[match_idx], _u32)
     leader = _i32(31) - _ops.cast(_ops.clz(bin_mask), _i32)
@@ -566,8 +566,8 @@ def _radix_rank_match_atomic_or_wave32(
 
     rank = subgroup_offset + _ops.cast(popc, _i32) - _i32(1)
 
-    # Step 6: publish bins + exclusive_digit_prefix to the caller-supplied outparams.  ``block_dim == RADIX_DIGITS`` so
-    # every thread writes exactly one digit.  Followed by a ``block.sync()`` so the caller can read these arrays
+    # Step 6: publish bins + exclusive_digit_prefix to the caller-supplied outparams.  `block_dim == RADIX_DIGITS` so
+    # every thread writes exactly one digit.  Followed by a `block.sync()` so the caller can read these arrays
     # without having to add their own retiring barrier.
     bins[tid] = bin_count
     excl_prefix[tid] = exclusive_digit_prefix
@@ -588,12 +588,12 @@ def _radix_rank_match_atomic_or_wave64(
 ):
     """Wave64 implementation of `radix_rank_match_atomic_or`. See the public wrapper for the contract.
 
-    Match-mask region is ``i64``; atomic_or on shared ``i64`` is native on AMDGPU LDS.  Subgroup ``lanemask_le`` is
-    u32-only by contract (see ``subgroup.py``: "lane_id in [0, 31]"), so the 64-lane form is synthesized inline as
-    ``one_at_lane | (one_at_lane - 1)`` - avoids the UB of shifting by 64 when lane == 63.
+    Match-mask region is `i64`; atomic_or on shared `i64` is native on AMDGPU LDS.  Subgroup `lanemask_le` is
+    u32-only by contract (see `subgroup.py`: "lane_id in [0, 31]"), so the 64-lane form is synthesized inline as
+    `one_at_lane | (one_at_lane - 1)` - avoids the UB of shifting by 64 when lane == 63.
 
     Structural twin of the wave32 path; duplicated rather than parameterised because Quadrants' AST transformer
-    doesn't carry locals across ``if impl.static`` branches and the smem_match dtype + match-phase widths are the only
+    doesn't carry locals across `if impl.static` branches and the smem_match dtype + match-phase widths are the only
     things that differ.
     """
     SUBGROUP_THREADS = impl.static(_subgroup.group_size())
@@ -636,8 +636,8 @@ def _radix_rank_match_atomic_or_wave64(
 
     sync()
 
-    # Step 5 - wave64 specifics: u64 ballot mask via inline ``one_at_lane | (one_at_lane - 1)`` (avoids UB on
-    # lane=63), atomic_or on the i64 match cell, clz / popcnt on u64.  Leader formula is ``63 - clz(u64)``.
+    # Step 5 - wave64 specifics: u64 ballot mask via inline `one_at_lane | (one_at_lane - 1)` (avoids UB on
+    # lane=63), atomic_or on the i64 match cell, clz / popcnt on u64.  Leader formula is `63 - clz(u64)`.
     lane_u64 = _ops.cast(lane, _u64)
     lane_mask = _u64(1) << lane_u64
     lane_mask_le_v = lane_mask | (lane_mask - _u64(1))
@@ -685,37 +685,37 @@ def radix_rank_match_atomic_or(
     """Block-level radix rank via the atomic-OR match-and-count strategy.
 
     Returns the calling thread's stable rank within the block under digit
-    ``(key >> bit_start) & ((1 << num_bits) - 1)``.
+    `(key >> bit_start) & ((1 << num_bits) - 1)`.
 
     Args:
-        key: ``u32`` key, one per thread.
-        block_dim: threads per block (template).  Must equal ``RADIX_DIGITS = 1 << radix_bits``: each digit gets
+        key: `u32` key, one per thread.
+        block_dim: threads per block (template).  Must equal `RADIX_DIGITS = 1 << radix_bits`: each digit gets
             exactly one thread for the per-thread bin/excl_prefix output.
         radix_bits: number of bits in the digit (template).  Typical onesweep value is 8, giving 256 digits.
-        bit_start: starting bit of the digit (template).  Used as ``key >> bit_start``.
-        num_bits: actual digit width in bits (template), with ``num_bits <= radix_bits``.  Bits
-            ``[bit_start, bit_start + num_bits)`` of ``key`` are extracted.
-        bins: ``block.SharedArray((1 << radix_bits,), qd.i32)`` outparam.  After the call, ``bins[d]`` holds the count
-            of keys whose digit equals ``d``.  Caller is responsible for allocating this array exactly once per kernel.
-        excl_prefix: ``block.SharedArray((1 << radix_bits,), qd.i32)`` outparam.  After the call, ``excl_prefix[d]``
-            holds the exclusive prefix sum of ``bins`` up to digit ``d``.  Caller allocates as for ``bins``.
+        bit_start: starting bit of the digit (template).  Used as `key >> bit_start`.
+        num_bits: actual digit width in bits (template), with `num_bits <= radix_bits`.  Bits
+            `[bit_start, bit_start + num_bits)` of `key` are extracted.
+        bins: `block.SharedArray((1 << radix_bits,), qd.i32)` outparam.  After the call, `bins[d]` holds the count
+            of keys whose digit equals `d`.  Caller is responsible for allocating this array exactly once per kernel.
+        excl_prefix: `block.SharedArray((1 << radix_bits,), qd.i32)` outparam.  After the call, `excl_prefix[d]`
+            holds the exclusive prefix sum of `bins` up to digit `d`.  Caller allocates as for `bins`.
 
     The calling thread's block-local index is read internally via `block.thread_idx()`; the subgroup size is read from
     `subgroup.group_size()` at compile time.  Supports both wave32 (CUDA, Vulkan-on-NVIDIA, Metal) and wave64
-    (AMDGPU - Quadrants pins every AMDGPU target to ``+wavefrontsize64``).  Dispatches to one of two private
+    (AMDGPU - Quadrants pins every AMDGPU target to `+wavefrontsize64`).  Dispatches to one of two private
     implementations at compile time based on subgroup size; the match-mask shared-memory region's dtype is the only
-    semantic difference (``i32`` on wave32, ``i64`` on wave64), but Quadrants' AST transformer doesn't carry locals
-    across ``if impl.static`` branches so the two paths are written as separate ``@func`` bodies.  Atomic ``or`` on
-    ``i64`` shared memory is native on AMDGPU's LDS; wave32 backends never see the ``i64`` path so portability does
+    semantic difference (`i32` on wave32, `i64` on wave64), but Quadrants' AST transformer doesn't carry locals
+    across `if impl.static` branches so the two paths are written as separate `@func` bodies.  Atomic `or` on
+    `i64` shared memory is native on AMDGPU's LDS; wave32 backends never see the `i64` path so portability does
     not depend on SPIR-V / Metal supporting 64-bit threadgroup atomics.
 
-    Pre/post: caller must guarantee uniform control flow on entry; the function inserts the necessary ``block.sync()``
-    and ``subgroup.sync()`` retires.  After the call, ``bins`` and ``excl_prefix`` are visible to every thread without
-    a further ``block.sync()`` (we sync internally before exit).
+    Pre/post: caller must guarantee uniform control flow on entry; the function inserts the necessary `block.sync()`
+    and `subgroup.sync()` retires.  After the call, `bins` and `excl_prefix` are visible to every thread without
+    a further `block.sync()` (we sync internally before exit).
 
-    Cost: ``~items_per_thread`` atomic_or + atomic_add per pass on shared memory + 2 ``block.sync()`` + 1 block
-    exclusive scan + ``BLOCK_SUBGROUPS`` ops per thread for the column-sum upsweep.  Shared-memory footprint at the
-    default ``radix_bits=8``: 4 KiB ``i32`` for subgroup offsets + 4 KiB ``i32`` (wave32) or 8 KiB ``i64`` (wave64)
+    Cost: `~items_per_thread` atomic_or + atomic_add per pass on shared memory + 2 `block.sync()` + 1 block
+    exclusive scan + `BLOCK_SUBGROUPS` ops per thread for the column-sum upsweep.  Shared-memory footprint at the
+    default `radix_bits=8`: 4 KiB `i32` for subgroup offsets + 4 KiB `i32` (wave32) or 8 KiB `i64` (wave64)
     for the match-mask region - so 8 KiB total on wave32, 12 KiB on wave64.
     """
     SUBGROUP_THREADS = impl.static(_subgroup.group_size())

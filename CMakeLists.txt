@@ -8,12 +8,16 @@ cmake_minimum_required(VERSION 3.17)
 # compiled target (LC_BUILD_VERSION minos). Respect an explicit -DCMAKE_OSX_DEPLOYMENT_TARGET or the
 # standard MACOSX_DEPLOYMENT_TARGET env var (CMake seeds the cache from it during project()); only apply
 # our default when neither is provided. Keep in sync with the wheel platform tag in
-# .github/workflows/scripts/qd_build/entry.py (macosx_13_0_arm64).
+# .github/workflows/scripts/qd_build/entry.py (macosx_15_0_arm64).
 if(NOT DEFINED CMAKE_OSX_DEPLOYMENT_TARGET AND "$ENV{MACOSX_DEPLOYMENT_TARGET}" STREQUAL "")
-    set(CMAKE_OSX_DEPLOYMENT_TARGET "13.0" CACHE STRING "Minimum macOS deployment target")
+    set(CMAKE_OSX_DEPLOYMENT_TARGET "15.0" CACHE STRING "Minimum macOS deployment target")
 endif()
 
 project(quadrants)
+
+if(APPLE AND CMAKE_OSX_DEPLOYMENT_TARGET VERSION_LESS "15.0")
+    message(FATAL_ERROR "Quadrants requires macOS 15.0 or later; set CMAKE_OSX_DEPLOYMENT_TARGET to 15.0 or newer")
+endif()
 
 include("cmake/utils.cmake")
 

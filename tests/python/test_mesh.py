@@ -37,7 +37,7 @@ def _test_mesh_for(cell_reorder=False, vert_reorder=False, extra_tests=True):
     def cell_vert():
         for c in model.cells:
             for j in range(c.verts.size):
-                c.t += c.verts[j].id
+                qd.atomic_add(c.t, c.verts[j].id)
 
     cell_vert()
     total = model.cells.t.to_numpy().sum()
@@ -48,7 +48,7 @@ def _test_mesh_for(cell_reorder=False, vert_reorder=False, extra_tests=True):
     def vert_cell():
         for v in model.verts:
             for j in range(v.cells.size):
-                v.t += v.cells[j].id
+                qd.atomic_add(v.t, v.cells[j].id)
 
     vert_cell()
     total = model.verts.t.to_numpy().sum()
@@ -62,7 +62,7 @@ def _test_mesh_for(cell_reorder=False, vert_reorder=False, extra_tests=True):
     def cell_cell():
         for c in model.cells:
             for j in range(c.cells.size):
-                c.t += c.cells[j].id
+                qd.atomic_add(c.t, c.cells[j].id)
 
     cell_cell()
     total = model.cells.t.to_numpy().sum()
@@ -73,7 +73,7 @@ def _test_mesh_for(cell_reorder=False, vert_reorder=False, extra_tests=True):
     def vert_vert():
         for v in model.verts:
             for j in range(v.verts.size):
-                v.t += v.verts[j].id
+                qd.atomic_add(v.t, v.verts[j].id)
 
     vert_vert()
     total = model.verts.t.to_numpy().sum()
@@ -155,7 +155,7 @@ def test_mesh_minor_relations():
                 c = v.cells[i]
                 for j in range(c.edges.size):
                     e = c.edges[j]
-                    v.y += e.x
+                    qd.atomic_add(v.y, e.x)
 
     foo()
     total = model.verts.y.to_numpy().sum()
@@ -196,12 +196,12 @@ def test_mesh_local():
             qd.mesh_local(ext_a, model.verts.a)
         for f in model.faces:
             m = f.verts[0].id + f.verts[1].id + f.verts[2].id
-            f.verts[0].a += m
-            f.verts[1].a += m
-            f.verts[2].a += m
-            ext_a[f.verts[0].id] += m
-            ext_a[f.verts[1].id] += m
-            ext_a[f.verts[2].id] += m
+            qd.atomic_add(f.verts[0].a, m)
+            qd.atomic_add(f.verts[1].a, m)
+            qd.atomic_add(f.verts[2].a, m)
+            qd.atomic_add(ext_a[f.verts[0].id], m)
+            qd.atomic_add(ext_a[f.verts[1].id], m)
+            qd.atomic_add(ext_a[f.verts[2].id], m)
 
     foo(False)
     res1 = model.verts.a.to_numpy()
@@ -233,11 +233,11 @@ def test_auto_mesh_local():
             qd.mesh_local(ext_a, model.verts.a)
         for f in model.faces:
             m = f.verts[0].s + f.verts[1].s + f.verts[2].s
-            f.verts[0].a += m
-            f.verts[1].a += m
-            f.verts[2].a += m
+            qd.atomic_add(f.verts[0].a, m)
+            qd.atomic_add(f.verts[1].a, m)
+            qd.atomic_add(f.verts[2].a, m)
             for i in range(3):
-                ext_a[f.verts[i].id] += m
+                qd.atomic_add(ext_a[f.verts[i].id], m)
 
     foo(False)
     res1 = model.verts.a.to_numpy()
@@ -264,9 +264,9 @@ def test_nested_mesh_for():
     def foo():
         for f in model.faces:
             for i in range(f.verts.size):
-                f.a += f.verts[i].id
+                qd.atomic_add(f.a, f.verts[i].id)
             for v in f.verts:
-                f.b += v.id
+                qd.atomic_add(f.b, v.id)
 
     a = model.faces.a.to_numpy()
     b = model.faces.b.to_numpy()
@@ -295,22 +295,22 @@ def test_multiple_mesh_major_relations():
         for u in model.verts:
             a, b, c = 0, 0, 0
             for i in range(u.verts.size):
-                a += u.verts[i].s1
+                qd.atomic_add(a, u.verts[i].s1)
             for i in range(u.edges.size):
-                b += u.edges[i].s2
+                qd.atomic_add(b, u.edges[i].s2)
             for i in range(u.cells.size):
-                c += u.cells[i].s3
+                qd.atomic_add(c, u.cells[i].s3)
             u.s = a * b * c
 
         for u in model.verts:
             for i in range(u.verts.size):
-                u.a += u.verts[i].s1
+                qd.atomic_add(u.a, u.verts[i].s1)
         for u in model.verts:
             for i in range(u.edges.size):
-                u.b += u.edges[i].s2
+                qd.atomic_add(u.b, u.edges[i].s2)
         for u in model.verts:
             for i in range(u.cells.size):
-                u.c += u.cells[i].s3
+                qd.atomic_add(u.c, u.cells[i].s3)
         for u in model.verts:
             u.s_ = u.a * u.b * u.c
 

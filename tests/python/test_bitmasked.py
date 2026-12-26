@@ -22,8 +22,8 @@ def test_basic():
     @qd.kernel
     def sum():
         for i, j in x:
-            c[()] += qd.is_active(bm, [i, j])
-            s[()] += x[i, j]
+            qd.atomic_add(c[()], qd.is_active(bm, [i, j]))
+            qd.atomic_add(s[()], x[i, j])
 
     run()
     sum()
@@ -45,7 +45,7 @@ def test_bitmasked_then_dense():
     @qd.kernel
     def func():
         for i in x:
-            s[()] += 1
+            qd.atomic_add(s[()], 1)
 
     x[0] = 1
     x[127] = 1
@@ -69,7 +69,7 @@ def test_bitmasked_bitmasked():
     @qd.kernel
     def func():
         for i in x:
-            s[()] += 1
+            qd.atomic_add(s[()], 1)
 
     x[0] = 1
     x[127] = 1
@@ -100,7 +100,7 @@ def test_huge_bitmasked():
     @qd.kernel
     def count():
         for i in x:
-            s[()] += 1
+            qd.atomic_add(s[()], 1)
 
     func()
     count()
@@ -131,7 +131,7 @@ def test_bitmasked_listgen_bounded():
     @qd.kernel
     def count():
         for i in x:
-            c[()] += 1
+            qd.atomic_add(c[()], 1)
 
     func()
     count()
@@ -182,8 +182,8 @@ def test_sparsity_changes():
     @qd.kernel
     def run():
         for i in x:
-            s[()] += x[i]
-            c[()] += 1
+            qd.atomic_add(s[()], x[i])
+            qd.atomic_add(c[()], 1)
 
     # Only two elements of |x| are activated
     x[1] = 2
@@ -228,7 +228,7 @@ def test_bitmasked_offset_child():
     @qd.kernel
     def func():
         for _ in z:
-            s[()] += 1
+            qd.atomic_add(s[()], 1)
 
     z[0] = 1
     z[7] = 1
@@ -256,13 +256,13 @@ def test_bitmasked_2d_power_of_two():
         num_active[()] = 0
         for x, y in qd.ndrange(width, height):
             some_val[x, y] = 5
-            num_active[()] += 1
+            qd.atomic_add(num_active[()], 1)
 
     @qd.kernel
     def run():
         num_active[()] = 0
         for x, y in some_val:
-            num_active[()] += 1
+            qd.atomic_add(num_active[()], 1)
 
     init()
     assert num_active[()] == total

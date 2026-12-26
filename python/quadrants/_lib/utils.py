@@ -40,7 +40,10 @@ def import_qd_python_core():
     if get_os_name() != "win":
         # pylint: disable=E1101
         old_flags = sys.getdlopenflags()
-        sys.setdlopenflags(2 | 8)  # RTLD_NOW | RTLD_DEEPBIND
+        # RTLD_NOW: resolve external symbols immediately when loading the library.
+        # RTLD_LAZY: defer function symbol resolution until the function is first called.
+        # RTLD_DEEPBIND (Linux): search the library and its dependencies before the global symbol scope.
+        sys.setdlopenflags(os.RTLD_NOW)
     else:
         pyddir = os.path.dirname(os.path.realpath(__file__))
         os.environ["PATH"] += os.pathsep + pyddir
@@ -95,10 +98,10 @@ def is_ci():
 
 
 def _package_root_from_core(core):
-    """Return the installed ``quadrants`` package dir given the compiled core module.
+    """Return the installed `quadrants` package dir given the compiled core module.
 
-    ``core.__file__`` is ``.../quadrants/_lib/core/quadrants_python.<ext>``; three parent dirs up is the package root.
-    Falls back to this file's location if the extension has no ``__file__`` (should not happen for a normal build).
+    `core.__file__` is `.../quadrants/_lib/core/quadrants_python.<ext>`; three parent dirs up is the package root.
+    Falls back to this file's location if the extension has no `__file__` (should not happen for a normal build).
     """
     origin = getattr(core, "__file__", None)
     if origin:

@@ -1113,7 +1113,7 @@ std::vector<uint32_t> build_adstack_sizer_spirv(Arch arch, const DeviceCapabilit
 
   std::vector<Value> entry_args = {bytecode_buf, metadata_buf, args_buf, scratch_i64_buf, scratch_i32_buf};
   // Entry point name MUST be "main" to match the rest of the Quadrants SPIR-V codegen
-  // (see `spirv_codegen.cpp:commit_kernel_function(..., "main", ...)`). The Metal RHI renames
+  // (see `task_codegen.cpp:commit_kernel_function(..., "main", ...)`). The Metal RHI renames
   // the SPIR-V `main` to `main0` during MSL cross-compilation and then looks up the compute
   // function by that exact name (`metal_device.mm: get_mtl_function(..., "main0")`). Any
   // other entry point name produces `nil` from `newFunctionWithName:` and trips the hard

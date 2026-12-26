@@ -31,7 +31,7 @@ def _test_block_gc():
     def build_grid():
         for p in x:
             base = int(qd.floor(x[p] * inv_dx - 0.5))
-            grid_m[base] += 1
+            qd.atomic_add(grid_m[base], 1)
 
     @qd.kernel
     def move():

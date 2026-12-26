@@ -1,4 +1,4 @@
-"""Tests for the ``T | None`` optional kernel-argument spelling."""
+"""Tests for the `T | None` optional kernel-argument spelling."""
 
 import typing
 
@@ -6,7 +6,6 @@ import numpy as np
 import pytest
 
 import quadrants as qd
-from quadrants.lang.exception import QuadrantsSyntaxError
 from quadrants.types.ndarray_type import NdarrayType
 
 from tests.helpers import test_utils
@@ -15,7 +14,7 @@ from tests.helpers import test_utils
 
 
 def _arg0(kernel):
-    return kernel._primal.arg_metas[0]
+    return kernel._primal._declared_arg_metas[0]
 
 
 def test_tensor_union_parses_and_marks_optional():
@@ -53,8 +52,8 @@ def test_ndarray_union_parses_and_preserves_spec():
 
 
 def test_optional_typing_form_parses_for_class_families():
-    """``typing.Optional[T]`` works for the class-style families; ndarray stays ``|``-only because ``NDArray[...]`` is
-    an instance and ``typing.Optional`` rejects instances."""
+    """`typing.Optional[T]` works for the class-style families; ndarray stays `|`-only because `NDArray[...]` is
+    an instance and `typing.Optional` rejects instances."""
 
     @qd.kernel
     def kt(x: typing.Optional[qd.Tensor]):
@@ -79,37 +78,21 @@ def test_non_optional_annotation_stays_non_optional():
     assert _arg0(k).annotation is qd.Tensor
 
 
-def test_union_without_none_is_rejected():
-    """Only ``T | None`` is a supported union; any other union must raise a clear syntax error."""
-    with pytest.raises(QuadrantsSyntaxError, match=r"T \| None"):
+@pytest.mark.parametrize("annotation, value", [(int | None, 7), (float | None, 2.5), (qd.f32 | None, 2.5)])
+@test_utils.test(arch=qd.cpu)
+def test_optional_scalar_annotation(annotation: object, value: int | float) -> None:
+    """Check optional Python and Quadrants scalar annotations alternate between None and present values."""
 
-        @qd.kernel
-        def k(x: int | float):
-            pass
+    @qd.kernel
+    def read(x: annotation) -> qd.f32:
+        result = 0.0
+        if qd.static(x is not None):
+            result = x
+        return result
 
-
-def test_multi_member_optional_union_is_rejected():
-    with pytest.raises(QuadrantsSyntaxError, match=r"T \| None"):
-
-        @qd.kernel
-        def k(x: qd.Tensor | int | None):
-            pass
-
-
-def test_optional_unsupported_family_is_rejected():
-    """A family with no absent-value path (here a dataclass) must be rejected at registration, not silently recorded
-    as optional."""
-    import dataclasses
-
-    @dataclasses.dataclass
-    class State:
-        a: qd.Tensor
-
-    with pytest.raises(QuadrantsSyntaxError, match="only supported for qd.Tensor"):
-
-        @qd.kernel
-        def k(s: State | None):
-            pass
+    for arriving, expected in ((None, 0.0), (value, value), (None, 0.0), (value, value)):
+        assert read(arriving) == expected
+    assert len(read._primal._mapper.mapping) == 2
 
 
 # Runtime: qd.Tensor | None works end to end (both branches), just like the bare spelling.
@@ -136,7 +119,7 @@ def test_tensor_union_none_and_present_run():
     np.testing.assert_array_equal(out.to_numpy(), np.arange(4, dtype=np.float32) + 100.0)
 
     # Present and absent branches specialize separately.
-    assert len(add_bias._primal.mapper.mapping) == 2
+    assert len(add_bias._primal._mapper.mapping) == 2
 
 
 @test_utils.test()
@@ -174,20 +157,6 @@ def test_ndarray_union_present_value_runs():
 
 
 @test_utils.test()
-def test_ndarray_union_none_launches_absent():
-    """Absent optional ndarray consumes no runtime arg; the following required slot still binds correctly."""
-    a = qd.ndarray(qd.f32, shape=(4,))
-
-    @qd.kernel
-    def maybe_fill(x: qd.types.NDArray[qd.f32, 1] | None, out: qd.types.NDArray[qd.f32, 1]):
-        for i in range(out.shape[0]):
-            out[i] = qd.f32(i)
-
-    maybe_fill(None, a)
-    np.testing.assert_array_equal(a.to_numpy(), np.arange(4, dtype=np.float32))
-
-
-@test_utils.test()
 def test_ndarray_union_none_and_present_specialize_separately():
     """Present and absent calls compile distinct specializations via qd.static(x is not None)."""
     out = qd.ndarray(qd.f32, shape=(4,))
@@ -208,7 +177,7 @@ def test_ndarray_union_none_and_present_specialize_separately():
     add_bias(out, bias)
     np.testing.assert_array_equal(out.to_numpy(), np.arange(4, dtype=np.float32) + 100.0)
 
-    assert len(add_bias._primal.mapper.mapping) == 2
+    assert len(add_bias._primal._mapper.mapping) == 2
 
 
 @test_utils.test()

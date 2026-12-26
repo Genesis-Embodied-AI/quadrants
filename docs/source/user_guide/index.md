@@ -21,7 +21,6 @@ matrix_vector_per_thread
 linalg_per_thread
 tensor
 compound_types
-buffer_view
 static
 sub_functions
 parallelization
@@ -95,7 +94,7 @@ kernel_coverage
 
 unsupported_python
 debug
-quirks
+migrating_From_quadrants
 troubleshooting
 ```
 

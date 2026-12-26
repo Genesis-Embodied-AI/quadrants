@@ -117,7 +117,7 @@ def test_offset_load():
 #   After we introduced new type u1, we can't pass this test with or without those modifications.
 #   Some experiments had been carried out on this problem. The results are as follows.
 #   +--------+-------------------------------+--------------------------------+---------------+
-#   | (y, z) | Replace `|``&` with `or``and` |  Wrap expr with `1 if ... 0`   |  Do nothing   |
+#   | (y, z) | Replace `|`&` with `or`and` |  Wrap expr with `1 if ... 0`   |  Do nothing   |
 #   +--------+-------------------------------+--------------------------------+---------------+
 #   | Before | always (0, 1)                 | often (0, 1), sometimes (1, 0) | OK            |
 #   | After  | always (0, 1)                 | always(0, 1)                   | always (0, 1) |

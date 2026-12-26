@@ -16,7 +16,7 @@ from quadrants.lang.struct import Struct
 
 
 def _is_tile(value):
-    """Return True if ``value`` is an instance of any registered tile dataclass."""
+    """Return True if `value` is an instance of any registered tile dataclass."""
     return any(isinstance(value, t) for t in _tile_cache.values())
 
 
@@ -26,7 +26,7 @@ def _any_tile_built():
 
 
 def try_tile_ref(value, _indices):
-    """Handle tile[:] → _TileRefProxy.
+    """Handle tile[:] -> _TileRefProxy.
 
     Returns (True, proxy) if value is a tile struct subscripted with [:], otherwise (False, None).
     """
@@ -47,7 +47,7 @@ def _check_slice(s, name):
 
 
 def try_tile_slice(value, indices):
-    """Handle arr[r:r2, c:c2] and variants → _TileSliceProxy / _VecSliceProxy.
+    """Handle arr[r:r2, c:c2] and variants -> _TileSliceProxy / _VecSliceProxy.
 
     Returns (True, proxy) if the subscript matches a tile slice pattern, otherwise (False, None).
     Raises QuadrantsSyntaxError if tile types exist but the pattern is invalid.

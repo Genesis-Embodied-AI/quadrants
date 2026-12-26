@@ -1,14 +1,13 @@
-# type: ignore
-
 import functools
 import numbers
 from collections.abc import Iterable
 from itertools import product
-from typing import cast
+from typing import NoReturn, cast
 
 import numpy as np
 
 from quadrants._lib import core as qd_python_core
+from quadrants._lib.core.quadrants_python import DataTypeCxx
 from quadrants._lib.utils import qd_python_core as _qd_python_core
 from quadrants.lang import expr, impl, runtime_ops
 from quadrants.lang import ops as ops_mod
@@ -42,6 +41,7 @@ from quadrants.lang.util import (
     quadrants_scope,
     to_numpy_type,
     to_pytorch_type,
+    to_quadrants_type,
     warning,
 )
 from quadrants.types import primitive_types
@@ -91,7 +91,7 @@ def _gen_swizzles(cls):
         cls._keygroup_to_checker[key_group] = make_valid_attribs_checker(key_group)
         for index, attr in enumerate(key_group):
 
-            def gen_property(attr, attr_idx, key_group):
+            def gen_component_property(attr, attr_idx, key_group):
                 checker = cls._keygroup_to_checker[key_group]
 
                 def prop_getter(instance):
@@ -105,7 +105,7 @@ def _gen_swizzles(cls):
 
                 return property(prop_getter, prop_setter)
 
-            prop = gen_property(attr, index, key_group)
+            prop = gen_component_property(attr, index, key_group)
             setattr(cls, attr, prop)
             cls._swizzle_to_keygroup[attr] = key_group
 
@@ -115,7 +115,7 @@ def _gen_swizzles(cls):
         sw_patterns = filter(lambda p: len(p) > 1, sw_patterns)
         for prop_key in sw_patterns:
             # Create a function for value capturing
-            def gen_property(pattern, key_group):
+            def gen_swizzle_property(pattern, key_group):
                 checker = cls._keygroup_to_checker[key_group]
 
                 def prop_getter(instance):
@@ -136,7 +136,7 @@ def _gen_swizzles(cls):
                 prop = property(prop_getter, prop_setter)
                 return prop
 
-            prop = gen_property(prop_key, key_group)
+            prop = gen_swizzle_property(prop_key, key_group)
             setattr(cls, prop_key, prop)
             cls._swizzle_to_keygroup[prop_key] = key_group
     return cls
@@ -224,6 +224,8 @@ class Matrix(QuadrantsOperations):
 
     Note: in quadrants a matrix is strictly two-dimensional and only stores scalars.
 
+    Subclasses must preserve the shape and recorded `dtype` when element values change.
+
     Args:
         arr (Union[list, tuple, np.ndarray]): the initial values of a matrix.
         dt (:mod:`~quadrants.types.primitive_types`): the element data type.
@@ -260,13 +262,14 @@ class Matrix(QuadrantsOperations):
     _is_matrix_class = True
     __array_priority__ = 1000
 
+    # Numeric matrices store values in _entries; field/ndarray-backed matrices store descriptors in _accessors.
     def __init__(self, arr, dt=None):
         if not isinstance(arr, (list, tuple, np.ndarray)):
             raise QuadrantsTypeError("An Matrix/Vector can only be initialized with an array-like object")
         if len(arr) == 0:
             self.ndim = 0
             self.n, self.m = 0, 0
-            self.entries = np.array([])
+            self._entries = np.array(arr, None if dt is None else to_numpy_type(dt))
             self.is_host_access = False
         elif isinstance(arr[0], Matrix):
             raise Exception("cols/rows required when using list of vectors")
@@ -274,20 +277,32 @@ class Matrix(QuadrantsOperations):
             self.ndim = 2
             self.n, self.m = len(arr), len(arr[0])
             if isinstance(arr[0][0], (SNodeHostAccess, NdarrayHostAccess)):
-                self.entries = arr
+                self._accessors = arr
                 self.is_host_access = True
             else:
-                self.entries = np.array(arr, None if dt is None else to_numpy_type(dt))
+                self._entries = np.array(arr, None if dt is None else to_numpy_type(dt))
                 self.is_host_access = False
         else:  # vector
             self.ndim = 1
             self.n, self.m = len(arr), 1
             if isinstance(arr[0], (SNodeHostAccess, NdarrayHostAccess)):
-                self.entries = arr
+                self._accessors = arr
                 self.is_host_access = True
             else:
-                self.entries = np.array(arr, None if dt is None else to_numpy_type(dt))
+                self._entries = np.array(arr, None if dt is None else to_numpy_type(dt))
                 self.is_host_access = False
+
+        if self.is_host_access:
+            first_accessor = self._accessors[0][0] if self.ndim == 2 else self._accessors[0]
+            if isinstance(first_accessor, SNodeHostAccess):
+                self._dtype = first_accessor.accessor.dtype
+            else:
+                self._dtype = first_accessor.ndarr.dtype
+        elif self._entries.dtype == np.object_:
+            # Static-loop casts can construct matrices of compiler expressions rather than numeric values.
+            self._dtype = _infer_array_dt(self._entries.ravel())
+        else:
+            self._dtype = to_quadrants_type(self._entries.dtype)
 
         if self.n * self.m > 144:
             warning(
@@ -301,6 +316,11 @@ class Matrix(QuadrantsOperations):
                 UserWarning,
                 stacklevel=2,
             )
+
+    @property
+    def dtype(self) -> DataTypeCxx:
+        """Return the element compute dtype without reading element values or calling to_numpy()."""
+        return self._dtype
 
     def get_shape(self):
         if self.ndim == 1:
@@ -366,30 +386,33 @@ class Matrix(QuadrantsOperations):
             assert len(indices) in [1, 2]
             assert len(indices) == self.ndim, f"Expected {self.ndim} indices, got {len(indices)}"
             if self.ndim == 1:
-                self.entries[indices[0]] = item
+                self._entries[indices[0]] = item
             else:
-                self.entries[indices[0]][indices[1]] = item
+                self._entries[indices[0]][indices[1]] = item
 
     def _get_entry(self, indices):
         if not isinstance(indices, (list, tuple)):
             indices = [indices]
         assert len(indices) in [1, 2]
         assert len(indices) == self.ndim, f"Expected {self.ndim} indices, got {len(indices)}"
+        components = self._members
         if self.ndim == 1:
-            return self.entries[indices[0]]
-        return self.entries[indices[0]][indices[1]]
+            return components[indices[0]]
+
+        return components[indices[0]][indices[1]]
 
     def _get_slice(self, a, b):
+        # FIXME: _get_entry expects one index tuple; repair this legacy slice helper separately.
         if isinstance(a, slice):
             a = range(a.start or 0, a.stop or self.n, a.step or 1)
         if isinstance(b, slice):
             b = range(b.start or 0, b.stop or self.m, b.step or 1)
         if isinstance(a, range) and isinstance(b, range):
-            return Matrix([[self._get_entry(i, j) for j in b] for i in a])
+            return Matrix([[self._get_entry(i, j) for j in b] for i in a])  # pyright: ignore[reportCallIssue]
         if isinstance(a, range):  # b is not range
-            return Vector([self._get_entry(i, b) for i in a])
+            return Vector([self._get_entry(i, b) for i in a])  # pyright: ignore[reportCallIssue]
         # a is not range while b is range
-        return Vector([self._get_entry(a, j) for j in b])
+        return Vector([self._get_entry(a, j) for j in b])  # pyright: ignore[reportCallIssue]
 
     @python_scope
     def _set_entries(self, value):
@@ -398,23 +421,23 @@ class Matrix(QuadrantsOperations):
         if self.is_host_access:
             if self.ndim == 1:
                 for i in range(self.n):
-                    _write_host_access(self.entries[i], value[i])
+                    _write_host_access(self._accessors[i], value[i])
             else:
                 for i in range(self.n):
                     for j in range(self.m):
-                        _write_host_access(self.entries[i][j], value[i][j])
+                        _write_host_access(self._accessors[i][j], value[i][j])
         else:
             if self.ndim == 1:
                 for i in range(self.n):
-                    self.entries[i] = value[i]
+                    self._entries[i] = value[i]
             else:
                 for i in range(self.n):
                     for j in range(self.m):
-                        self.entries[i][j] = value[i][j]
+                        self._entries[i][j] = value[i][j]
 
     @property
     def _members(self):
-        return self.entries
+        return self._accessors if self.is_host_access else self._entries
 
     def to_list(self):
         """Return this matrix as a 1D `list`.
@@ -424,10 +447,10 @@ class Matrix(QuadrantsOperations):
         """
         if self.is_host_access:
             if self.ndim == 1:
-                return [_read_host_access(self.entries[i]) for i in range(self.n)]
+                return [_read_host_access(self._accessors[i]) for i in range(self.n)]
             assert self.ndim == 2
-            return [[_read_host_access(self.entries[i][j]) for j in range(self.m)] for i in range(self.n)]
-        return self.entries.tolist()
+            return [[_read_host_access(self._accessors[i][j]) for j in range(self.m)] for i in range(self.n)]
+        return self._entries.tolist()
 
     @quadrants_scope
     def cast(self, dtype):
@@ -625,10 +648,10 @@ class Matrix(QuadrantsOperations):
         """Returns the Frobenius inner product :math:`\\langle A, B \\rangle = \\sum_{ij} A_{ij} B_{ij}`.
 
         Both operands must have the same shape. Defined for any tensor shape (vector or matrix); for matrices this
-        is the standard Frobenius inner product, and :meth:`norm_sqr` is the special case ``A.frobenius_inner(A)``.
+        is the standard Frobenius inner product, and :meth:`norm_sqr` is the special case `A.frobenius_inner(A)`.
 
         Args:
-            other (:class:`~quadrants.Matrix`): The other operand. Must have the same shape as ``self``.
+            other (:class:`~quadrants.Matrix`): The other operand. Must have the same shape as `self`.
 
         Returns:
             DataType: The scalar Frobenius inner product.
@@ -726,23 +749,14 @@ class Matrix(QuadrantsOperations):
         """
         if self.is_host_access:
             return np.array(self.to_list())
-        return self.entries
+        return self._entries
 
     @quadrants_scope
-    def __qd_repr__(self):
-        yield "["
-        for i in range(self.n):
-            if i:
-                yield ", "
-            if self.m != 1:
-                yield "["
-            for j in range(self.m):
-                if j:
-                    yield ", "
-                yield self(i, j)
-            if self.m != 1:
-                yield "]"
-        yield "]"
+    def __qd_repr__(self) -> NoReturn:
+        """Reject kernel formatting of a Python Matrix or Vector object."""
+        raise NotImplementedError(
+            "Printing this Python Matrix or Vector inside a kernel is not implemented; print its scalar elements instead."
+        )
 
     def __str__(self):
         """Python scope matrix print support."""
@@ -887,7 +901,7 @@ class Matrix(QuadrantsOperations):
         member_groups = []
         element_dim = ndim if ndim is not None else 2
         if isinstance(dtype, (list, tuple, np.ndarray)):
-            # set different dtype for each element in Matrix — see #2135
+            # set different dtype for each element in Matrix - see #2135
             if m == 1:
                 assert (
                     len(np.shape(dtype)) == 1 and len(dtype) == n
@@ -923,6 +937,8 @@ class Matrix(QuadrantsOperations):
         entries, entries_grad, entries_dual, entries_grad_checkbit = zip(*member_groups)
 
         field = MatrixField(entries, n, m, element_dim)
+        grad_field = None
+        dual_field = None
         if all(entries_grad):
             grad_field = MatrixField(entries_grad, n, m, element_dim)
             field._set_grad(grad_field)
@@ -968,9 +984,9 @@ class Matrix(QuadrantsOperations):
             else:
                 axis_seq = list(range(dim))
                 shape_seq = list(shape)
-            # See ``lang/impl.py::_field`` for the layout semantics: a single rank-``dim`` dense SNode is allocated
-            # at the permuted physical shape (``shape_seq``) with natural axes, and the canonical->physical
-            # permutation is encoded as ``_qd_layout`` on the field for AST-level subscript rewriting.
+            # See `lang/impl.py::_field` for the layout semantics: a single rank-`dim` dense SNode is allocated
+            # at the permuted physical shape (`shape_seq`) with natural axes, and the canonical->physical
+            # permutation is encoded as `_qd_layout` on the field for AST-level subscript rewriting.
             flat_axis_seq = list(range(dim))
             phys_offset = offset
             if order is not None and offset is not None:
@@ -981,6 +997,7 @@ class Matrix(QuadrantsOperations):
                         ScalarField(e), offset=phys_offset
                     )
                 if needs_grad:
+                    assert grad_field is not None
                     for e in grad_field._get_field_members():
                         impl._create_snode(flat_axis_seq, shape_seq, same_level=True).place(
                             ScalarField(e), offset=phys_offset
@@ -991,6 +1008,7 @@ class Matrix(QuadrantsOperations):
                                 ScalarField(e), offset=phys_offset
                             )
                 if needs_dual:
+                    assert dual_field is not None
                     for e in dual_field._get_field_members():
                         impl._create_snode(flat_axis_seq, shape_seq, same_level=True).place(
                             ScalarField(e), offset=phys_offset
@@ -998,19 +1016,23 @@ class Matrix(QuadrantsOperations):
             else:
                 impl._create_snode(flat_axis_seq, shape_seq, same_level=True).place(field, offset=phys_offset)
                 if needs_grad:
+                    assert grad_field is not None
                     impl._create_snode(flat_axis_seq, shape_seq, same_level=True).place(grad_field, offset=phys_offset)
                     if entries_grad_checkbit_field is not None:
                         impl._create_snode(flat_axis_seq, shape_seq, same_level=True).place(
                             entries_grad_checkbit_field, offset=phys_offset
                         )
                 if needs_dual:
+                    assert dual_field is not None
                     impl._create_snode(flat_axis_seq, shape_seq, same_level=True).place(dual_field, offset=phys_offset)
             if order is not None:
                 _qd_layout = tuple(axis_seq)
                 field._qd_layout = _qd_layout
                 if needs_grad:
+                    assert grad_field is not None
                     grad_field._qd_layout = _qd_layout
                 if needs_dual:
+                    assert dual_field is not None
                     dual_field._qd_layout = _qd_layout
         impl.get_runtime().field_initializers.add(field, captured_fill_value)
         return field
@@ -1027,7 +1049,7 @@ class Matrix(QuadrantsOperations):
             dtype (DataType): Data type of each value.
             shape (Union[int, tuple[int]]): Shape of the ndarray.
             needs_grad (bool, optional): If True, allocate a companion grad ndarray of the same shape and dtype,
-                accessible via ``arr.grad``. Requires ``dtype`` to be a real (floating-point) type. Defaults to False.
+                accessible via `arr.grad`. Requires `dtype` to be a real (floating-point) type. Defaults to False.
             fill (optional): Initial scalar or per-component values, submitted during allocation. Defaults to None.
 
         Example::
@@ -1050,20 +1072,20 @@ class Matrix(QuadrantsOperations):
 
     @classmethod
     def tensor(cls, n, m, dtype, shape, **kwargs):
-        """Allocate a tensor whose elements are ``n``-by-``m`` matrices.
+        """Allocate a tensor whose elements are `n`-by-`m` matrices.
 
-        Equivalent to ``qd.tensor(qd.types.matrix(n, m, dtype), shape, **kwargs)``.
+        Equivalent to `qd.tensor(qd.types.matrix(n, m, dtype), shape, **kwargs)`.
 
         Args:
             n (int): Number of rows of each matrix element.
             m (int): Number of columns of each matrix element.
-            dtype: Element data type (e.g. ``qd.f32``).
-            shape: Shape of the tensor (excluding the matrix dimensions) as an ``int`` or tuple of ``int``.
-            backend (qd.Backend, optional): Storage backend. Defaults to ``qd.Backend.NDARRAY``.
+            dtype: Element data type (e.g. `qd.f32`).
+            shape: Shape of the tensor (excluding the matrix dimensions) as an `int` or tuple of `int`.
+            backend (qd.Backend, optional): Storage backend. Defaults to `qd.Backend.NDARRAY`.
             layout (tuple of int, optional): Permutation of shape axes, outermost first. Matrix component axes stay
                 innermost. Defaults to the natural axis order.
-            fill (optional): Initial scalar or per-component values, as in ``qd.tensor(..., fill=...)``.
-            **kwargs: Additional options such as ``needs_grad``, forwarded to ``qd.tensor``.
+            fill (optional): Initial scalar or per-component values, as in `qd.tensor(..., fill=...)`.
+            **kwargs: Additional options such as `needs_grad`, forwarded to `qd.tensor`.
 
         Example::
 
@@ -1128,7 +1150,7 @@ class Matrix(QuadrantsOperations):
         return matrix_ops.cols(cols)
 
     def __hash__(self):
-        # TODO: refactor KernelTemplateMapper
+        # TODO: refactor KernelSpecializationMapper
         # If not, we get `unhashable type: Matrix` when
         # using matrices as template arguments.
         return id(self)
@@ -1193,6 +1215,11 @@ class Matrix(QuadrantsOperations):
 
 
 class Vector(Matrix):
+    """A vector of scalar elements.
+
+    Subclasses must preserve the shape and recorded `dtype` when element values change.
+    """
+
     def __init__(self, arr, dt=None, **kwargs):
         """Constructs a vector from given array.
 
@@ -1227,7 +1254,10 @@ class Vector(Matrix):
 
     @classmethod
     @python_scope
-    def ndarray(cls, n, dtype, shape, needs_grad=False, *, fill: _FillValue | None = None):
+    # Vector factories omit the matrix column-count parameter.
+    def ndarray(  # pyright: ignore[reportIncompatibleMethodOverride]
+        cls, n, dtype, shape, needs_grad=False, *, fill: _FillValue | None = None
+    ):
         """Defines a Quadrants ndarray with vector elements.
 
         Args:
@@ -1235,7 +1265,7 @@ class Vector(Matrix):
             dtype (DataType): Data type of each value.
             shape (Union[int, tuple[int]]): Shape of the ndarray.
             needs_grad (bool, optional): If True, allocate a companion grad ndarray of the same shape and dtype,
-                accessible via ``arr.grad``. Requires ``dtype`` to be a real (floating-point) type. Defaults to False.
+                accessible via `arr.grad`. Requires `dtype` to be a real (floating-point) type. Defaults to False.
             fill (optional): Initial scalar or per-component values, submitted during allocation. Defaults to None.
 
         Example:
@@ -1256,20 +1286,21 @@ class Vector(Matrix):
         return apply_initial_ndarray_fill(arr, fill)
 
     @classmethod
-    def tensor(cls, n, dtype, shape, **kwargs):
-        """Allocate a tensor whose elements are length-``n`` vectors.
+    # Vector factories omit the matrix column-count parameter.
+    def tensor(cls, n, dtype, shape, **kwargs):  # pyright: ignore[reportIncompatibleMethodOverride]
+        """Allocate a tensor whose elements are length-`n` vectors.
 
-        Equivalent to ``qd.tensor(qd.types.vector(n, dtype), shape, **kwargs)``.
+        Equivalent to `qd.tensor(qd.types.vector(n, dtype), shape, **kwargs)`.
 
         Args:
             n (int): Length of each vector element.
-            dtype: Element data type (e.g. ``qd.f32``).
-            shape: Shape of the tensor (excluding the vector dimension) as an ``int`` or tuple of ``int``.
-            backend (qd.Backend, optional): Storage backend. Defaults to ``qd.Backend.NDARRAY``.
+            dtype: Element data type (e.g. `qd.f32`).
+            shape: Shape of the tensor (excluding the vector dimension) as an `int` or tuple of `int`.
+            backend (qd.Backend, optional): Storage backend. Defaults to `qd.Backend.NDARRAY`.
             layout (tuple of int, optional): Permutation of shape axes, outermost first. Vector components stay
                 innermost. Defaults to the natural axis order.
-            fill (optional): Initial scalar or per-component values, as in ``qd.tensor(..., fill=...)``.
-            **kwargs: Additional options such as ``needs_grad``, forwarded to ``qd.tensor``.
+            fill (optional): Initial scalar or per-component values, as in `qd.tensor(..., fill=...)`.
+            **kwargs: Additional options such as `needs_grad`, forwarded to `qd.tensor`.
 
         Example::
 
@@ -1306,7 +1337,7 @@ class MatrixField(Field):
 
         Args:
             versioned: If True, emit a DLPack v1 capsule (writable numpy arrays). If False (default), emit v0
-                (required by ``torch.utils.dlpack.from_dlpack``). See :meth:`ScalarField.to_dlpack`.
+                (required by `torch.utils.dlpack.from_dlpack`). See :meth:`ScalarField.to_dlpack`.
 
         Note: caller is responsible for calling qd.sync() between modifying the field and reading it.
         """
@@ -1320,8 +1351,8 @@ class MatrixField(Field):
                 "MatrixField.to_dlpack() requires torch to be installed "
                 "(the C++ layer checks torch version for DLPack byte_offset support)"
             ) from None
-        # See ``Field.to_dlpack`` for the rationale. Only the outer ``len(layout)`` spatial axes are permuted — the
-        # trailing element axes (``n``, ``m``) sit innermost and stay identity.
+        # See `Field.to_dlpack` for the rationale. Only the outer `len(layout)` spatial axes are permuted - the
+        # trailing element axes (`n`, `m`) sit innermost and stay identity.
         layout = getattr(self, "_qd_layout", None)
         if layout is not None:
             from quadrants.lang.field import (  # pylint: disable=C0415
@@ -1344,7 +1375,7 @@ class MatrixField(Field):
         i = indices[0]
         j = 0 if len(indices) == 1 else indices[1]
         sf = ScalarField(self.vars[i * self.m + j])
-        # Propagate the canonical->physical layout from the parent MatrixField so that subscripts / ``get_addr`` on
+        # Propagate the canonical->physical layout from the parent MatrixField so that subscripts / `get_addr` on
         # the extracted ScalarField go through the same rewrite (each member lives in the same permuted-physical SNode
         # hierarchy as the parent).
         parent_layout = getattr(self, "_qd_layout", None)
@@ -1367,10 +1398,7 @@ class MatrixField(Field):
         length = len(paths[0])
         if any(len(path) != length or qd_python_core.is_quant(path[length - 1]._dtype) for path in paths):
             return
-        for i in range(length):
-            if any(path[i] != paths[0][i] for path in paths):
-                depth_below_lca = i
-                break
+        depth_below_lca = next(i for i in range(length) if any(path[i] != paths[0][i] for path in paths))
         for i in range(depth_below_lca, length - 1):
             if any(
                 path[i].ptr.type != qd_python_core.SNodeType.dense
@@ -1431,7 +1459,8 @@ class MatrixField(Field):
             field_fill_quadrants_scope(self, val)
 
     @python_scope
-    def to_numpy(self, keep_dims=False, dtype=None, *, copy=True):
+    # MatrixField retains its public keep_dims parameter before dtype.
+    def to_numpy(self, keep_dims=False, dtype=None, *, copy=True):  # pyright: ignore[reportIncompatibleMethodOverride]
         """Converts the field instance to a NumPy array.
 
         Args:
@@ -1440,8 +1469,8 @@ class MatrixField(Field):
                 keep_dims=False, the resulting numpy array should skip the matrix dims with size 1. For example, a 4x1
                 or 1x4 matrix field with 5x6x7 elements results in an array of shape 5x6x7x4.
             dtype (DataType, optional): The desired data type of returned numpy array.
-            copy: ``True`` (default) returns an independent copy, ``False`` requires zero-copy or raises,
-                ``None`` uses zero-copy when available and falls back to a copy otherwise.
+            copy: `True` (default) returns an independent copy, `False` requires zero-copy or raises,
+                `None` uses zero-copy when available and falls back to a copy otherwise.
 
         Returns:
             numpy.ndarray: The result NumPy array.
@@ -1477,8 +1506,8 @@ class MatrixField(Field):
             device (torch.device, optional): The desired device of returned tensor.
             keep_dims (bool, optional): Whether to keep the dimension after conversion.
                 See :meth:`~quadrants.lang.field.MatrixField.to_numpy` for more detailed explanation.
-            copy: ``True`` (default) returns an independent copy, ``False`` requires zero-copy or raises,
-                ``None`` uses zero-copy when available and falls back to a copy otherwise.
+            copy: `True` (default) returns an independent copy, `False` requires zero-copy or raises,
+                `None` uses zero-copy when available and falls back to a copy otherwise.
 
         Returns:
             torch.tensor: The result torch tensor.
@@ -1541,7 +1570,8 @@ class MatrixField(Field):
         self[key]._set_entries(value)
 
     @python_scope
-    def __getitem__(self, key):
+    # Matrix fields return matrix/vector elements rather than scalar field values.
+    def __getitem__(self, key):  # pyright: ignore[reportIncompatibleMethodOverride]
         self._initialize_host_accessors()
         key = self._pad_key(key)
         _host_access = self._host_access(key)
@@ -1618,7 +1648,7 @@ class MatrixType(CompoundType):
                 entries = [args[0] for _ in range(self.m) for _ in range(self.n)]
                 return self._instantiate(entries)
             args = args[0]
-        # collect all input entries to a 1d list and then reshape — this is mostly for glsl style like vec4(v.xyz, 1.)
+        # collect all input entries to a 1d list and then reshape - this is mostly for glsl style like vec4(v.xyz, 1.)
         entries = []
         for x in args:
             if isinstance(x, (list, tuple)):
@@ -1729,9 +1759,9 @@ class MatrixType(CompoundType):
 class VectorType(MatrixType):
     def __init__(self, n, dtype, unpacked: bool = False):
         super().__init__(n, 1, 1, dtype)
-        # Per-thread storage-layout marker. When set, the type is only valid as a ``@qd.dataclass`` field annotation;
-        # ``__call__`` / ``field()`` / ``ndarray()`` refuse to instantiate, since the unpacked layout has no meaning
-        # outside of the @qd.dataclass field-expansion path. The flag itself is consumed by ``StructType.__init__``;
+        # Per-thread storage-layout marker. When set, the type is only valid as a `@qd.dataclass` field annotation;
+        # `__call__` / `field()` / `ndarray()` refuse to instantiate, since the unpacked layout has no meaning
+        # outside of the @qd.dataclass field-expansion path. The flag itself is consumed by `StructType.__init__`;
         # this class is otherwise unaware of it.
         self._is_unpacked = bool(unpacked)
 
@@ -1739,8 +1769,8 @@ class VectorType(MatrixType):
         if self._is_unpacked:
             raise QuadrantsSyntaxError(
                 f"cannot {what} a vector declared with unpacked=True; the unpacked layout is only honored on "
-                "``@qd.dataclass`` field annotations. Either drop ``unpacked=True`` or use the type in an annotation "
-                "like ``r: qd.types.vector(N, dtype, unpacked=True)`` on a class decorated with @qd.dataclass."
+                "`@qd.dataclass` field annotations. Either drop `unpacked=True` or use the type in an annotation "
+                "like `r: qd.types.vector(N, dtype, unpacked=True)` on a class decorated with @qd.dataclass."
             )
 
     def __call__(self, *args):
@@ -1782,7 +1812,7 @@ class VectorType(MatrixType):
                 entries = [args[0] for _ in range(self.n)]
                 return self._instantiate(entries)
             args = args[0]
-        # collect all input entries to a 1d list and then reshape — this is mostly for glsl style like vec4(v.xyz, 1.)
+        # collect all input entries to a 1d list and then reshape - this is mostly for glsl style like vec4(v.xyz, 1.)
         entries = []
         for x in args:
             if isinstance(x, (list, tuple)):
@@ -1816,7 +1846,8 @@ class VectorType(MatrixType):
         self._reject_if_unpacked("create a field of")
         return Vector.field(self.n, dtype=self.dtype, **kwargs)
 
-    def ndarray(self, **kwargs):
+    # VectorType creates VectorNdarray, while MatrixType creates MatrixNdarray.
+    def ndarray(self, **kwargs):  # pyright: ignore[reportIncompatibleMethodOverride]
         self._reject_if_unpacked("create an ndarray of")
         return Vector.ndarray(self.n, dtype=self.dtype, **kwargs)
 
@@ -1882,18 +1913,16 @@ class MatrixNdarray(Ndarray):
 
     @python_scope
     def __getitem__(self, key):
-        if isinstance(key, slice):
-            return self._slice_to_buffer_view(key)
         key = () if key is None else (key,) if isinstance(key, numbers.Number) else tuple(key)
         return Matrix([[NdarrayHostAccess(self, key, (i, j)) for j in range(self.m)] for i in range(self.n)])
 
     @python_scope
     def to_numpy(self, dtype=None, *, copy=True):
-        """Converts this ndarray to a ``numpy.ndarray``.
+        """Converts this ndarray to a `numpy.ndarray`.
 
         Args:
-            copy: ``True`` (default) returns an independent copy, ``False`` requires zero-copy or raises,
-                ``None`` uses zero-copy when available and falls back to a copy otherwise.
+            copy: `True` (default) returns an independent copy, `False` requires zero-copy or raises,
+                `None` uses zero-copy when available and falls back to a copy otherwise.
 
         Example::
 
@@ -1932,13 +1961,13 @@ class MatrixNdarray(Ndarray):
 
     @python_scope
     def to_torch(self, device=None, *, copy=True):
-        """Convert this matrix ndarray to a ``torch.Tensor`` of shape ``self.shape + (n, m)``.
+        """Convert this matrix ndarray to a `torch.Tensor` of shape `self.shape + (n, m)`.
 
         Mirrors :meth:`MatrixField.to_torch`.
 
         Args:
-            copy: ``True`` (default) returns an independent copy, ``False`` requires zero-copy or raises,
-                ``None`` uses zero-copy when available and falls back to a copy otherwise.
+            copy: `True` (default) returns an independent copy, `False` requires zero-copy or raises,
+                `None` uses zero-copy when available and falls back to a copy otherwise.
         """
         if copy is not True:
             result = _try_zerocopy_torch(self, copy=copy, device=device, is_ndarray=True)
@@ -1948,7 +1977,7 @@ class MatrixNdarray(Ndarray):
 
     @python_scope
     def from_torch(self, arr):
-        """Load all entries from a ``torch.Tensor`` of shape ``self.shape + (n, m)``. Mirrors
+        """Load all entries from a `torch.Tensor` of shape `self.shape + (n, m)`. Mirrors
         :meth:`MatrixField.from_torch`."""
         self._copy_from_torch(arr, as_vector=0)
 
@@ -2033,18 +2062,16 @@ class VectorNdarray(Ndarray):
 
     @python_scope
     def __getitem__(self, key):
-        if isinstance(key, slice):
-            return self._slice_to_buffer_view(key)
         key = () if key is None else (key,) if isinstance(key, numbers.Number) else tuple(key)
         return Vector([NdarrayHostAccess(self, key, (i,)) for i in range(self.n)])
 
     @python_scope
     def to_numpy(self, dtype=None, *, copy=True):
-        """Converts this vector ndarray to a ``numpy.ndarray``.
+        """Converts this vector ndarray to a `numpy.ndarray`.
 
         Args:
-            copy: ``True`` (default) returns an independent copy, ``False`` requires zero-copy or raises,
-                ``None`` uses zero-copy when available and falls back to a copy otherwise.
+            copy: `True` (default) returns an independent copy, `False` requires zero-copy or raises,
+                `None` uses zero-copy when available and falls back to a copy otherwise.
 
         Example::
 
@@ -2086,13 +2113,13 @@ class VectorNdarray(Ndarray):
 
     @python_scope
     def to_torch(self, device=None, *, copy=True):
-        """Convert this vector ndarray to a ``torch.Tensor`` of shape ``self.shape + (n,)``.
+        """Convert this vector ndarray to a `torch.Tensor` of shape `self.shape + (n,)`.
 
         Mirrors :meth:`MatrixField.to_torch` on the vector code path.
 
         Args:
-            copy: ``True`` (default) returns an independent copy, ``False`` requires zero-copy or raises,
-                ``None`` uses zero-copy when available and falls back to a copy otherwise.
+            copy: `True` (default) returns an independent copy, `False` requires zero-copy or raises,
+                `None` uses zero-copy when available and falls back to a copy otherwise.
         """
         if copy is not True:
             result = _try_zerocopy_torch(self, copy=copy, device=device, is_ndarray=True)
@@ -2102,7 +2129,7 @@ class VectorNdarray(Ndarray):
 
     @python_scope
     def from_torch(self, arr):
-        """Load all entries from a ``torch.Tensor`` of shape ``self.shape + (n,)``."""
+        """Load all entries from a `torch.Tensor` of shape `self.shape + (n,)`."""
         self._copy_from_torch(arr, as_vector=1)
 
     @python_scope

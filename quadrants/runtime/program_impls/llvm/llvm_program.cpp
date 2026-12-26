@@ -9,7 +9,7 @@
 #include "quadrants/codegen/llvm/struct_llvm.h"
 #include "quadrants/runtime/llvm/kernel_launcher.h"
 #include "quadrants/runtime/cpu/kernel_launcher.h"
-#include "quadrants/analysis/offline_cache_util.h"
+#include "quadrants/analysis/ir_keyed_cache_util.h"
 
 #if defined(QD_WITH_CUDA)
 #include "quadrants/codegen/cuda/codegen_cuda.h"

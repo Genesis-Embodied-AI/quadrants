@@ -33,7 +33,7 @@ assert isinstance(a, qd.Tensor)
 assert isinstance(b, qd.Tensor)
 ```
 
-`qd.tensor()` (and the `qd.Vector.tensor` / `qd.Matrix.tensor` siblings) returns a `qd.Tensor` wrapper that uniformly forwards a fixed surface (`shape`, `dtype`, `layout`, `to_numpy`, `from_numpy`, `to_torch`, `from_torch`, `to_dlpack`, `fill`, `copy_from`, `grad`, host-side `__getitem__` / `__setitem__`, pickle) regardless of which backend it wraps. Drop down to the bare impl with `t._unwrap()` (returns the underlying object that `qd.ndarray` or `qd.field` created - a `qd.Ndarray` or `qd.ScalarField` instance respectively) only if you need a backend-specific knob.
+`qd.tensor()` (and the `qd.Vector.tensor` / `qd.Matrix.tensor` siblings) returns a `qd.Tensor` wrapper that uniformly forwards a fixed surface (`shape`, `dtype`, `layout`, `to_numpy`, `from_numpy`, `to_torch`, `from_torch`, `to_dlpack`, `fill`, `copy_from`, `grad`, host-side `__getitem__` / `__setitem__`, pickle) regardless of which backend it wraps.
 
 The default backend is `qd.Backend.NDARRAY`: it avoids recompilation when sizes change.
 
@@ -172,12 +172,12 @@ src = np.zeros((N, B), dtype=np.float32)
 a.from_numpy(src)
 assert (a.to_numpy() == src).all()
 
-# DLPack carries the canonical shape with permuted strides; the resulting torch tensor is a transposed view of the underlying buffer (no data movement until you call ``.contiguous()``).
+# DLPack carries the canonical shape with permuted strides; the resulting torch tensor is a transposed view of the underlying buffer (no data movement until you call `.contiguous()`).
 import torch
 t = torch.utils.dlpack.from_dlpack(a.to_dlpack())
 assert tuple(t.shape) == (N, B)
 
-# ``to_torch`` / ``from_torch`` are equivalent on either backend.
+# `to_torch` / `from_torch` are equivalent on either backend.
 out = a.to_torch()
 assert tuple(out.shape) == (N, B)
 a.from_torch(out)
@@ -303,7 +303,6 @@ qd.init(arch=qd.x64)
 a = qd.ndarray(qd.f32, shape=(4, 5))
 t = qd.wrap(a)
 assert isinstance(t, qd.Tensor)
-assert t._unwrap() is a   # same underlying impl
 ```
 
 `qd.wrap` is the only sanctioned way to construct a wrapper around a bare impl after the fact. The `qd.Tensor(impl)` constructor itself rejects double-wrapping so you can't accidentally end up with a `Tensor` containing a `Tensor`.

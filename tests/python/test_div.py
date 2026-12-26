@@ -1,7 +1,6 @@
 import pytest
 
 import quadrants as qd
-from quadrants.lang import impl
 
 from tests.helpers import test_utils
 
@@ -62,9 +61,8 @@ def test_true_div(arg1, a, arg2, b, arg3, c):
     assert z[()] == c
 
 
-@test_utils.test()
+@test_utils.test(default_ip=qd.i64)
 def test_div_default_ip():
-    impl.get_runtime().set_default_ip(qd.i64)
     z = qd.field(qd.f32, shape=())
 
     @qd.kernel

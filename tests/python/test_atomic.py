@@ -204,7 +204,7 @@ def test_atomic_add_with_if_simplify():
                 # If we look at the IR, this branch should be simplified, since nobody
                 # is using atomic_add's result.
                 qd.atomic_add(x[i], i)
-                x[i] += step
+                qd.atomic_add(x[i], step)
 
     func()
 
@@ -221,7 +221,7 @@ def test_local_atomic_with_if():
     def test():
         if True:
             x = 0
-            x += 1
+            qd.atomic_add(x, 1)
             ret[()] = x
 
     test()
@@ -264,7 +264,7 @@ def test_atomic_sub_with_type_promotion():
     @qd.kernel
     def test_with_field():
         v: qd.uint16 = 1000
-        v -= A[()]
+        qd.atomic_sub(v, A[()])
         B[()] = v
 
     A[()] = 255
@@ -581,12 +581,12 @@ def test_atomic_add_vector_field_fanout():
 def _skip_if_no_int64_atomic_rmw(dtype):
     """Skip when the device cannot do general-purpose 64-bit integer atomic RMW.
 
-    Metal sets ``spirv_has_atomic_int64=1`` on Apple7+ / Mac2 in ``metal_device.mm`` (the gate is misnamed
-    ``feature_floating_point_atomics``), but MSL only exposes 64-bit atomics as ``atomic_fetch_min/max`` on
-    ``uint64`` starting at Apple9 (M3+, A17+); ``atomic_add`` / ``and`` / ``or`` / ``xor`` are not available at
+    Metal sets `spirv_has_atomic_int64=1` on Apple7+ / Mac2 in `metal_device.mm` (the gate is misnamed
+    `feature_floating_point_atomics`), but MSL only exposes 64-bit atomics as `atomic_fetch_min/max` on
+    `uint64` starting at Apple9 (M3+, A17+); `atomic_add` / `and` / `or` / `xor` are not available at
     all. The pipeline create then fails with RhiResult=-1 ("SPIR-V shader was rejected by the backend"). Tightening
     the Metal cap itself is intentionally out of scope here -- the cap is consumed by adstack fallbacks in
-    ``runtime/gfx`` and lowering it needs a separate audit -- so we just skip the affected dtypes on Metal instead.
+    `runtime/gfx` and lowering it needs a separate audit -- so we just skip the affected dtypes on Metal instead.
     """
     if dtype not in (qd.i64, qd.u64):
         return

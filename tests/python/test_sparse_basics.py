@@ -18,7 +18,7 @@ def test_pointer():
     @qd.kernel
     def func():
         for i in x:
-            s[()] += 1
+            qd.atomic_add(s[()], 1)
 
     x[0] = 1
     x[127] = 1
@@ -42,7 +42,7 @@ def test_pointer_is_active():
     @qd.kernel
     def func():
         for i in range(n * n):
-            s[()] += qd.is_active(ptr, qd.rescale_index(x, ptr, [i]))
+            qd.atomic_add(s[()], qd.is_active(ptr, qd.rescale_index(x, ptr, [i])))
 
     x[0] = 1
     x[127] = 1
@@ -65,7 +65,7 @@ def test_pointer_is_active_2():
     @qd.kernel
     def func():
         for i, j in qd.ndrange(n, n):
-            s[()] += qd.is_active(x.parent(), [i, j])
+            qd.atomic_add(s[()], qd.is_active(x.parent(), [i, j]))
 
     x[0, 0] = 1
     x[0, 127] = 1
@@ -88,7 +88,7 @@ def test_pointer2():
     @qd.kernel
     def func():
         for i in x:
-            s[()] += 1
+            qd.atomic_add(s[()], 1)
 
     x[0] = 1
     x[127] = 1

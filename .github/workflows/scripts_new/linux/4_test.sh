@@ -12,7 +12,7 @@ python tests/run_tests.py -v -r 3 --coverage -m "not needs_torch"
 pip install torch --index-url https://download.pytorch.org/whl/cpu
 QD_KERNEL_COVERAGE=0 python tests/run_tests.py -v -r 3 --coverage --cov-append -m needs_torch
 
-# Phase 3: run tests that are skipped under kernel coverage (offline cache, snode layout, FE-LL observations,
+# Phase 3: run tests that are skipped under kernel coverage (IR-keyed cache, snode layout, FE-LL observations,
 # etc.) without --coverage so QD_KERNEL_COVERAGE stays 0.
 QD_KERNEL_COVERAGE=0 python tests/run_tests.py -v -r 3 -m "not needs_torch"
 

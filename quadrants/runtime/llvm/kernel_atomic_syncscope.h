@@ -1,6 +1,7 @@
 #pragma once
 
 #include "llvm/IR/LLVMContext.h"
+#include "llvm/Support/AtomicOrdering.h"
 
 #include "quadrants/rhi/arch.h"
 
@@ -16,7 +17,7 @@ namespace quadrants::lang {
 // ever needs (one kernel = one device; the host only reads results after kernel completion, which forces a full cache
 // flush regardless), and it lets the AMDGPU backend emit the native atomics. CUDA/NVPTX and CPU already lower
 // System-scope seq_cst atomics to single-instruction hardware atomics, so they keep the System default. SPIR-V backends
-// spell the same "Device" scope explicitly in `spirv_codegen.cpp`. See `docs/source/user_guide/atomics.md` for the
+// spell the same "Device" scope explicitly in `task_codegen.cpp`. See `docs/source/user_guide/atomics.md` for the
 // per-backend scope summary.
 //
 // This helper is shared by two emit sites that must agree:
@@ -31,6 +32,14 @@ inline llvm::SyncScope::ID kernel_atomic_syncscope(llvm::LLVMContext *ctx, Arch 
     return ctx->getOrInsertSyncScopeID("agent");
   }
   return llvm::SyncScope::System;
+}
+
+// User-kernel atomics use SC on CPU and relaxed ordering on GPUs using LLVM code generation.
+inline llvm::AtomicOrdering kernel_atomic_ordering(Arch arch) {
+  if (arch_is_cpu(arch)) {
+    return llvm::AtomicOrdering::SequentiallyConsistent;
+  }
+  return llvm::AtomicOrdering::Monotonic;
 }
 
 }  // namespace quadrants::lang

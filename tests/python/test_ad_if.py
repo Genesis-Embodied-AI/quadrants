@@ -268,8 +268,8 @@ def test_if_condition_depend_on_for_loop_index():
                     f = qd.Vector([1.0, 1.0, 1.0])
                 else:
                     f = f_bend[0] * pos[coord]
-                F[coord] += f
-            pos[coord] += 1.0 * t
+                qd.atomic_add(F[coord], f)
+            qd.atomic_add(pos[coord], 1.0 * t)
 
     with qd.ad.Tape(loss=loss_n):
         simulation(5)
@@ -286,7 +286,7 @@ def _run_nested_if_inside_for_loop(qd_dtype):
         for i in w:
             if w[i] > 0:
                 if w[i] < 10:
-                    loss[()] += w[i] * w[i]
+                    qd.atomic_add(loss[()], w[i] * w[i])
 
     for i, v in enumerate(w_vals):
         w[i] = v
@@ -347,13 +347,13 @@ def test_ad_nested_if_elif_else_inside_for_loop():
         for i in w:
             if w[i] > 0:
                 if w[i] < 5:
-                    loss[()] += 2 * w[i] * w[i]
+                    qd.atomic_add(loss[()], 2 * w[i] * w[i])
                 elif w[i] < 10:
-                    loss[()] += w[i] * w[i]
+                    qd.atomic_add(loss[()], w[i] * w[i])
                 else:
-                    loss[()] += 3 * w[i]
+                    qd.atomic_add(loss[()], 3 * w[i])
             else:
-                loss[()] += -w[i]
+                qd.atomic_add(loss[()], -w[i])
 
     for i, v in enumerate(w_vals):
         w[i] = v
@@ -399,7 +399,7 @@ def test_ad_nested_for_loops_global_load():
         for i in x:
             a = x[i]
             for _ in range(n_inner):
-                y[()] += a
+                qd.atomic_add(y[()], a)
 
     for i in range(n):
         x[i] = 1.0
@@ -439,7 +439,7 @@ def test_ad_nested_if_inside_while_loop():
             while step < 1:
                 if w[i] > 0:
                     if w[i] < 10:
-                        loss[()] += w[i] * w[i]
+                        qd.atomic_add(loss[()], w[i] * w[i])
                 step = step + 1
 
     for i, v in enumerate(w_vals):

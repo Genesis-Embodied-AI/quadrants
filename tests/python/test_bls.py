@@ -1,3 +1,5 @@
+import pytest
+
 import quadrants as qd
 
 from tests.helpers import test_utils
@@ -185,3 +187,18 @@ def test_bls_large_block():
 # TODO: BLS on CPU
 # TODO: BLS boundary out of bound
 # TODO: BLS with TLS
+
+
+@test_utils.test(arch=qd.cpu, opt_level=0)
+def test_block_local_requires_optimization() -> None:
+    """Check that qd.block_local rejects opt_level=0 without changing the configured level."""
+    values = qd.field(qd.i32, shape=1)
+
+    @qd.kernel
+    def read() -> qd.i32:
+        qd.block_local(values)
+        return values[0]
+
+    with pytest.raises(qd.QuadrantsSyntaxError, match=r"qd.block_local\(\) requires opt_level >= 1"):
+        read()
+    assert qd.lang.impl.current_cfg().opt_level == 0

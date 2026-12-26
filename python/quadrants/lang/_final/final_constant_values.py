@@ -1,7 +1,7 @@
-"""Validate Final constant values and construct their specialization keys."""
+"""Validate Final constant values and construct their specialization signatures."""
 
 import enum
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from quadrants.lang._final.final_class_identity import (
     _is_supported_builtin_scalar_type,
@@ -10,26 +10,39 @@ from quadrants.lang._final.final_class_identity import (
     _unpack_u64,
 )
 from quadrants.lang._final.final_enum_validation import _reject_stateful_enum_member
+from quadrants.lang._kernel_types import SpecSigTarget
+
+MEM_SPEC_SIG = SpecSigTarget.MEMORY
+
+if TYPE_CHECKING:
+    from quadrants.lang._runtime_typing.types import (
+        FinalValueMemorySpecializationSignatureCache,
+    )
 
 # Separate constants that Python considers equal, such as True, 1, and an IntEnum member.
-_FLOAT_KEY_TAG = "f64"
-_ENUM_KEY_TAG = "enum"
-_SCALAR_KEY_TAG = "scalar"
+_FLOAT_SPEC_SIG_TAG = "f64"
+_ENUM_SPEC_SIG_TAG = "enum"
+_SCALAR_SPEC_SIG_TAG = "scalar"
 
 
-def _enum_member_map_key(cls: type, live: bool) -> tuple:
-    """Build a key for every enum member's name and value.
+def _build_enum_member_map_spec_sig(cls: type, spec_sig_target: SpecSigTarget) -> tuple:
+    """Build a specialization signature for every enum member's name and value.
 
     Include siblings because compiled code can access them through the selected member's class.
     """
     member_map = getattr(cls, "_member_map_", None)
     if not isinstance(member_map, dict):
         return ()
-    return tuple((name, final_scalar_key(member.value, live)) for name, member in member_map.items())
+    return tuple((name, get_final_value_spec_sig(member.value, spec_sig_target)) for name, member in member_map.items())
 
 
-def final_scalar_key(value: Any, live: bool = False) -> tuple[Any, ...]:
-    """Validate a Final value and build its specialization key.
+# FIXME: Cache enum validation and specialization signatures under the documented immutability assumption.
+# Benchmark this before migrating frequently used Genesis Config objects to dataclass Final fields.
+def get_final_value_spec_sig(value: Any, spec_sig_target: SpecSigTarget) -> tuple[Any, ...]:
+    """Validate a Final value and build its specialization signature.
+
+    MEMORY uses class identity. DISK requires classes to be resolvable by their module and qualified name; otherwise
+    raise UncacheableFinalValueError so fastcache can skip this call.
 
     Keep distinct constants separate even when Python considers them equal, such as True and 1 or an IntEnum member and
     its integer value. Float keys preserve exact bits, including signed zero and NaN payloads.
@@ -37,23 +50,42 @@ def final_scalar_key(value: Any, live: bool = False) -> tuple[Any, ...]:
     Revalidate on each launch so a later change to a constant's class cannot silently reuse compiled code.
     """
     if type(value) is float:
-        return (_FLOAT_KEY_TAG, _unpack_u64(_pack_f64(value))[0])
+        return (_FLOAT_SPEC_SIG_TAG, _unpack_u64(_pack_f64(value))[0])
     if isinstance(value, enum.Enum):
-        # Before the ``float``/``int`` branches so a mixed-in enum keys by identity, not value.
+        # Before the `float`/`int` branches so a mixed-in enum keys by identity, not value.
         _reject_stateful_enum_member(value)
         cls = type(value)
+        value_spec_sig = get_final_value_spec_sig(value.value, spec_sig_target)
+        member_map_spec_sig = _build_enum_member_map_spec_sig(cls, spec_sig_target)
         return (
-            _ENUM_KEY_TAG,
-            *_subclass_identity(cls, live),
+            _ENUM_SPEC_SIG_TAG,
+            *_subclass_identity(cls, spec_sig_target),
             value.name,
-            final_scalar_key(value.value, live),
-            _enum_member_map_key(cls, live),
+            value_spec_sig,
+            member_map_spec_sig,
         )
     cls = type(value)
     if not _is_supported_builtin_scalar_type(cls):
         raise TypeError(
-            f"A ``Final`` field received {cls.__module__}.{cls.__qualname__}, which is not a supported "
+            f"A `Final` field received {cls.__module__}.{cls.__qualname__}, which is not a supported "
             "compile-time constant. Use an exact builtin bool, int, float or str, or a supported enum member. "
             "Custom scalar subclasses and NumPy scalars are not supported."
         )
-    return (_SCALAR_KEY_TAG, cls.__module__, cls.__qualname__, value)
+    return (_SCALAR_SPEC_SIG_TAG, cls.__module__, cls.__qualname__, value)
+
+
+def cached_get_final_value_mem_spec_sig(
+    value: object, final_value_mem_spec_sig_by_value_id: "FinalValueMemorySpecializationSignatureCache | None"
+) -> tuple[Any, ...]:
+    """Return a cached Final-value specialization signature, or validate, build, and cache it for this kernel call."""
+    cached = (
+        final_value_mem_spec_sig_by_value_id.get(id(value))
+        if final_value_mem_spec_sig_by_value_id is not None
+        else None
+    )
+    if cached is not None and cached[0] is value:
+        return cached[1]
+    mem_spec_sig = get_final_value_spec_sig(value, spec_sig_target=MEM_SPEC_SIG)
+    if final_value_mem_spec_sig_by_value_id is not None:
+        final_value_mem_spec_sig_by_value_id[id(value)] = (value, mem_spec_sig)
+    return mem_spec_sig

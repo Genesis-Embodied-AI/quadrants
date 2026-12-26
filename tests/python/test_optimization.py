@@ -123,7 +123,7 @@ def test_advanced_store_elimination_in_loop():
                 a = 2
                 a = 3
             a = 4
-            val[()] += a
+            qd.atomic_add(val[()], a)
 
     func()
     assert val[()] == 8

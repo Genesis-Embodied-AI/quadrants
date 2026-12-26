@@ -2,7 +2,6 @@
 
 import copy
 import pickle
-import sys
 
 import numpy as np
 import pytest
@@ -66,7 +65,7 @@ def test_compound_layout_kernel_writes(backend: qd.Backend, dtype: MatrixType, l
     x = qd.tensor(dtype, shape, backend=backend, layout=layout)
     expected = test_utils.new_numpy_tensor_containing_index_codes(shape, x.element_shape)
 
-    test_utils.fill_index_codes(x, dtype)
+    test_utils.fill_index_codes(x)
 
     np.testing.assert_array_equal(x.to_numpy(), expected)
 
@@ -515,16 +514,8 @@ def test_compound_layout_dlpack_writes(backend: qd.Backend, dtype: MatrixType, l
     ],
 )
 @test_utils.test()
-def test_compound_layout_grad(backend: qd.Backend, dtype: MatrixType, request: pytest.FixtureRequest) -> None:
+def test_compound_layout_grad(backend: qd.Backend, dtype: MatrixType) -> None:
     """Check that gradients retain the layout and compute correct values across different input and output layouts."""
-    if sys.platform == "darwin" and qd.lang.impl.current_cfg().arch == qd.vulkan and backend == qd.Backend.NDARRAY:
-        request.node.add_marker(
-            pytest.mark.xfail(
-                reason="MoltenVK forwards ndarray gradient loads past the stores that clear them",
-                raises=AssertionError,
-                strict=True,
-            )
-        )
     shape = (2, 4, 5)
     x = qd.tensor(dtype, shape, backend=backend, layout=(2, 0, 1), needs_grad=True)
     y = qd.tensor(dtype, x.shape, backend=backend, layout=(1, 0, 2), needs_grad=True)
@@ -542,7 +533,7 @@ def test_compound_layout_grad(backend: qd.Backend, dtype: MatrixType, request: p
     @qd.kernel
     def sum_components(y: qd.Tensor, loss: qd.Tensor) -> None:
         for I in qd.grouped(y):
-            loss[()] += y[I].sum()
+            qd.atomic_add(loss[()], y[I].sum())
 
     x.fill(3)
     loss.fill(0)
@@ -598,7 +589,7 @@ def test_compound_layout_kernel_specialization(backend: qd.Backend, dtype: Matri
 
     for layout in (None, (1, 0), None):
         x = qd.tensor(dtype, shape, backend=backend, layout=layout)
-        test_utils.fill_index_codes(x, dtype)
+        test_utils.fill_index_codes(x)
 
         np.testing.assert_array_equal(x.to_numpy(), expected)
 

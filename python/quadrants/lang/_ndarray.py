@@ -35,11 +35,11 @@ _Ndarray = TypeVar("_Ndarray", bound="Ndarray")
 
 
 def _invert_layout(layout):
-    """Return the inverse permutation of ``layout`` as a tuple.
+    """Return the inverse permutation of `layout` as a tuple.
 
-    ``layout`` lists the *canonical* axis index at each successive physical-memory axis (outermost first). The inverse
+    `layout` lists the *canonical* axis index at each successive physical-memory axis (outermost first). The inverse
     maps each canonical axis back to the physical-memory axis it lives on, which is exactly what numpy's
-    ``transpose(axes=)`` and DLPack's ``shape`` / ``strides`` arrays consume.
+    `transpose(axes=)` and DLPack's `shape` / `strides` arrays consume.
     """
     n = len(layout)
     inv = [0] * n
@@ -49,7 +49,7 @@ def _invert_layout(layout):
 
 
 def _is_identity_layout(layout):
-    """``True`` if ``layout`` is ``None`` or the identity permutation."""
+    """`True` if `layout` is `None` or the identity permutation."""
     return layout is None or layout == tuple(range(len(layout)))
 
 
@@ -61,10 +61,10 @@ class Ndarray:
         shape (Tuple[int]): Shape of the Ndarray.
     """
 
-    # PERF-CRITICAL: This class attribute lets hotpath code access ``arg._qd_layout`` directly instead of ``getattr(arg,
-    # "_qd_layout", None)``. Direct attribute access is measurably faster on the per-kernel-arg path in
-    # _template_mapper_hotpath._extract_arg. Instance-level _qd_layout (set during layout-tagged allocation) shadows
-    # this default.
+    # PERF-CRITICAL: This class attribute lets hotpath code access `arg._qd_layout` directly instead of `getattr(arg,
+    # "_qd_layout", None)`. Direct attribute access is measurably faster on the per-kernel-arg path in
+    # _kernel_specialization_mapper_hotpath._build_arg_mem_spec_sig. Instance-level _qd_layout (set during
+    # layout-tagged allocation) shadows this default.
     _qd_layout: tuple[int, ...] | None = None
 
     def __init__(self):
@@ -81,7 +81,7 @@ class Ndarray:
         impl.get_runtime().ndarrays.add(self)
 
     def __reduce__(self):
-        """Pickle support. Gradients (``.grad``) are not preserved because they are considered transient computation
+        """Pickle support. Gradients (`.grad`) are not preserved because they are considered transient computation
         state."""
         return _ndarray_pickle.unpickle, (_ndarray_pickle.serialize(self),)
 
@@ -98,15 +98,15 @@ class Ndarray:
 
         Args:
             versioned: If True, emit a DLPack v1 capsule (writable numpy arrays). If False (default), emit v0
-                (required by ``torch.utils.dlpack.from_dlpack``). See :meth:`ScalarField.to_dlpack`.
+                (required by `torch.utils.dlpack.from_dlpack`). See :meth:`ScalarField.to_dlpack`.
 
         The returned capsule carries the *canonical* shape and a permuted strides array on layout-tagged ndarrays, so
         consumers (`torch.utils.dlpack.from_dlpack`, etc.) see a transposed view of the physical buffer with no data
         movement. On untagged ndarrays this is byte-identical to the legacy export.
 
-        Mirrors the field-backend behaviour: ``to_dlpack()`` on a field allocated via ``qd.tensor(...,
-        backend=qd.Backend.FIELD, layout=...)`` (translated to ``order=...``) likewise returns a canonical view via
-        permuted strides — see the C++ ``field_to_dlpack`` SNode-walk path.
+        Mirrors the field-backend behaviour: `to_dlpack()` on a field allocated via `qd.tensor(...,
+        backend=qd.Backend.FIELD, layout=...)` (translated to `order=...`) likewise returns a canonical view via
+        permuted strides - see the C++ `field_to_dlpack` SNode-walk path.
         """
         if impl.current_cfg().arch == _arch_metal:
             impl.get_runtime().sync()
@@ -128,10 +128,10 @@ class Ndarray:
 
     @property
     def layout(self):
-        """Canonical-axis-permutation tuple, or ``None`` for identity.
+        """Canonical-axis-permutation tuple, or `None` for identity.
 
-        Mirrors :attr:`Field.layout`: returns the same value the caller passed to ``qd.tensor(..., layout=...)`` (or
-        ``None`` if that kwarg was omitted / was the identity permutation). Lets downstream code introspect the
+        Mirrors :attr:`Field.layout`: returns the same value the caller passed to `qd.tensor(..., layout=...)` (or
+        `None` if that kwarg was omitted / was the identity permutation). Lets downstream code introspect the
         physical layout without having to know which backend produced the tensor.
         """
         layout = getattr(self, "_qd_layout", None)
@@ -143,14 +143,14 @@ class Ndarray:
     def shape(self):
         """Canonical shape the user sees and indexes inside kernels.
 
-        On a layout-tagged ndarray (``_qd_layout`` set), the underlying buffer is allocated at the *physical* (permuted)
+        On a layout-tagged ndarray (`_qd_layout` set), the underlying buffer is allocated at the *physical* (permuted)
         shape; this property inverts the layout permutation so callers see the canonical shape they passed to
-        ``qd.tensor(..., shape=)``.
+        `qd.tensor(..., shape=)`.
 
         On an untagged ndarray (no layout, or identity layout) physical and canonical coincide and this returns the
         physical shape.
 
-        ``to_numpy()`` / ``to_torch()`` / ``to_dlpack()`` also return canonical views (with ``_qd_layout`` reflected
+        `to_numpy()` / `to_torch()` / `to_dlpack()` also return canonical views (with `_qd_layout` reflected
         as a non-identity stride pattern on the DLPack side); the layout is purely an internal performance hint.
         """
         phys = self._physical_shape
@@ -229,8 +229,8 @@ class Ndarray:
     def _ndarray_to_numpy(self):
         """Converts ndarray to a numpy array.
 
-        Returns the *canonical* view: the output array has ``self.shape`` (the user-facing shape passed to
-        ``qd.tensor(..., shape=)``) and is filled by a kernel whose canonical iteration is mapped to the underlying
+        Returns the *canonical* view: the output array has `self.shape` (the user-facing shape passed to
+        `qd.tensor(..., shape=)`) and is filled by a kernel whose canonical iteration is mapped to the underlying
         physical buffer through the AST layout-permutation. Untagged ndarrays see canonical == physical and pay no extra
         cost.
 
@@ -285,10 +285,10 @@ class Ndarray:
 
     @python_scope
     def _copy_to_new_torch(self, as_vector, device=None):
-        """Mirror of ``_copy_to_new_numpy`` that fills a torch tensor instead of a numpy array.
+        """Mirror of `_copy_to_new_numpy` that fills a torch tensor instead of a numpy array.
 
-        Allocates a ``torch.zeros`` of the canonical shape including any trailing element-axis extents and dispatches
-        the same ``ndarray_matrix_to_ext_arr`` bridge kernel - torch tensors expose the same external-array interface
+        Allocates a `torch.zeros` of the canonical shape including any trailing element-axis extents and dispatches
+        the same `ndarray_matrix_to_ext_arr` bridge kernel - torch tensors expose the same external-array interface
         to the kernel as numpy arrays do.
         """
         import torch  # pylint: disable=C0415
@@ -308,7 +308,7 @@ class Ndarray:
 
     @python_scope
     def _copy_from_torch(self, arr, as_vector):
-        """Mirror of ``_copy_from_numpy`` that ingests a torch tensor. ``.contiguous()`` is forced so the bridge kernel
+        """Mirror of `_copy_from_numpy` that ingests a torch tensor. `.contiguous()` is forced so the bridge kernel
         sees a tightly-packed external array."""
         contig = arr.contiguous()
         canonical_shape = self._total_canonical_shape()
@@ -369,14 +369,14 @@ class Ndarray:
     def has_grad(self) -> bool:
         """Whether this ndarray has a gradient companion ndarray allocated.
 
-        ``True`` iff the ndarray was allocated with ``needs_grad=True``.
+        `True` iff the ndarray was allocated with `needs_grad=True`.
         """
         return self.grad is not None
 
     def has_dual(self) -> bool:
         """Whether this ndarray has a dual companion ndarray allocated.
 
-        ``Ndarray`` does not support dual storage; always returns ``False``.
+        `Ndarray` does not support dual storage; always returns `False`.
         """
         return False
 
@@ -395,22 +395,6 @@ class Ndarray:
             val (Union[int, float]): Value to fill.
         """
         raise NotImplementedError()
-
-    def _slice_to_buffer_view(self, key: slice):
-        """Convert a slice key into a BufferView over this 1D ndarray.
-
-        Called from ``__getitem__`` when the key is a ``slice``.
-        Supports start/stop with negative indices; step must be 1.
-        """
-        from quadrants.lang.buffer_view import BufferView  # pylint: disable=C0415  # noqa: I001
-
-        if len(self.shape) != 1:
-            raise TypeError(f"ndarray slice to BufferView requires a 1D array, got shape {self.shape}")
-        start, stop, step = key.indices(self.shape[0])
-        if step != 1:
-            raise ValueError(f"BufferView slice requires step=1, got step={step}")
-        size = max(stop - start, 0)
-        return BufferView(self, start, size)
 
     @python_scope
     def _normalize_index(self, key):
@@ -461,8 +445,6 @@ class ScalarNdarray(Ndarray):
 
     @python_scope
     def __getitem__(self, key):
-        if isinstance(key, slice):
-            return self._slice_to_buffer_view(key)
         self._initialize_host_accessor()
         return self.host_accessor.getter(*self._normalize_index(key))
 
@@ -471,9 +453,9 @@ class ScalarNdarray(Ndarray):
         """Return a canonical-view NumPy array.
 
         Args:
-            dtype: Optional numpy dtype to cast the result to. ``None`` keeps the native ndarray dtype.
-            copy: ``True`` (default) returns an independent copy, ``False`` requires zero-copy or raises,
-                ``None`` uses zero-copy when available and falls back to a copy otherwise.
+            dtype: Optional numpy dtype to cast the result to. `None` keeps the native ndarray dtype.
+            copy: `True` (default) returns an independent copy, `False` requires zero-copy or raises,
+                `None` uses zero-copy when available and falls back to a copy otherwise.
         """
         if copy is not True:
             from quadrants.lang.field import (  # pylint: disable=C0415
@@ -502,13 +484,13 @@ class ScalarNdarray(Ndarray):
     def to_torch(self, device=None, *, copy=True):
         """Return a canonical-view torch tensor.
 
-        Mirrors :meth:`Field.to_torch`. The destination is a ``torch.zeros(self.shape, ...)`` allocation that the
+        Mirrors :meth:`Field.to_torch`. The destination is a `torch.zeros(self.shape, ...)` allocation that the
         bridge kernel writes into via the canonical iteration path, so layout-tagged ndarrays produce a canonical
-        view just like ``to_numpy()`` does.
+        view just like `to_numpy()` does.
 
         Args:
-            copy: ``True`` (default) returns an independent copy, ``False`` requires zero-copy or raises,
-                ``None`` uses zero-copy when available and falls back to a copy otherwise.
+            copy: `True` (default) returns an independent copy, `False` requires zero-copy or raises,
+                `None` uses zero-copy when available and falls back to a copy otherwise.
         """
         if copy is not True:
             from quadrants.lang.field import (  # pylint: disable=C0415
@@ -536,8 +518,8 @@ class ScalarNdarray(Ndarray):
     def from_torch(self, arr):
         """Load all values from a torch tensor.
 
-        The torch tensor must have the same canonical shape as ``self``; a non-contiguous source is materialised via
-        ``.contiguous()`` so the bridge kernel sees a tightly packed external array.
+        The torch tensor must have the same canonical shape as `self`; a non-contiguous source is materialised via
+        `.contiguous()` so the bridge kernel sees a tightly packed external array.
         """
         contig = arr.contiguous()
         canonical_shape = tuple(self.shape)

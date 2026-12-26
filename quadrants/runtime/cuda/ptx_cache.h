@@ -7,7 +7,7 @@
 #include <memory>
 #include <unordered_map>
 
-#include "quadrants/util/offline_cache.h"
+#include "quadrants/util/ir_keyed_cache.h"
 
 namespace quadrants::lang {
 
@@ -53,13 +53,13 @@ class PtxCache final {
   // using WrappedByKey = std::unordered_map<std::string, WrappedPtx>;
 
   struct Config {
-    std::string offline_cache_path;
+    std::string disk_cache_path;
   };
 
   explicit PtxCache(const Config init_params, const CompileConfig &compile_config, int compute_capability);
 
   void dump();
-  void clean_offline_cache(offline_cache::CleanCachePolicy policy, int max_bytes, double cleaning_factor) const;
+  void clean_disk_cache(ir_keyed_cache::CleanCachePolicy policy, int max_bytes, double cleaning_factor) const;
   void store_ptx(const std::string &cache_key, const std::string &ptx);
   std::optional<std::string> load_ptx(const std::string &cache_key);
   std::string make_cache_key(const std::string &llvm_ir, bool use_fast_math) const;

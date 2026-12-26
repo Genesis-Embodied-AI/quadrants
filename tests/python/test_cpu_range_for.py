@@ -37,16 +37,16 @@ def test_cpu_range_for_block_bounds(
     def k_dynamic_range(begin: qd.i32, end: qd.i32) -> qd.i32:
         total = 0
         for i in range(begin, end):
-            num_visits[i + 2] += 1
-            total += i
+            qd.atomic_add(num_visits[i + 2], 1)
+            qd.atomic_add(total, i)
         return total
 
     @qd.kernel
     def k_constant_range(begin: qd.Template, end: qd.Template) -> qd.i32:
         total = 0
         for i in range(begin, end):
-            num_visits[i + 2] += 1
-            total += i
+            qd.atomic_add(num_visits[i + 2], 1)
+            qd.atomic_add(total, i)
         return total
 
     kernel = k_constant_range if constant_bounds else k_dynamic_range
@@ -98,7 +98,7 @@ def test_cpu_range_for_block_overflow(cpu_per_worker_min_block_dim):
     def k_dynamic_range(begin: qd.i32, end: qd.i32):
         for i in range(begin, end):
             if begin <= i < end:
-                out[i - begin] += 1
+                qd.atomic_add(out[i - begin], 1)
             else:
                 qd.atomic_or(out[INVALID_VISIT_INDEX], 1)
 
@@ -106,7 +106,7 @@ def test_cpu_range_for_block_overflow(cpu_per_worker_min_block_dim):
     def k_constant_range(begin: qd.Template, end: qd.Template):
         for i in range(begin, end):
             if begin <= i < end:
-                out[i - begin] += 1
+                qd.atomic_add(out[i - begin], 1)
             else:
                 qd.atomic_or(out[INVALID_VISIT_INDEX], 1)
 
@@ -194,7 +194,7 @@ def test_cpu_block_idx_serial_and_nested(cpu_work_scheduling):
         result = 0
         qd.loop_config(serialize=True)
         for i in range(10):
-            result += qd.block_idx()
+            qd.atomic_add(result, qd.block_idx())
         return result
 
     assert k_serial() == 0

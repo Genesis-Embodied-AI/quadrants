@@ -6,7 +6,7 @@ target_sources(quadrants_util
     bit.cpp
     file_sequence_writer.cpp
     lang_util.cpp
-    offline_cache.cpp
+    ir_keyed_cache.cpp
     short_name.cpp
     str.cpp
     testing.cpp

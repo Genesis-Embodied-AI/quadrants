@@ -1,7 +1,7 @@
-"""Tests for ``qd.Tensor``: value-dispatch kernel-argument annotation.
+"""Tests for `qd.Tensor`: value-dispatch kernel-argument annotation.
 
-A kernel parameter annotated with ``qd.Tensor`` accepts either a Field (handled like ``qd.Template``) or an Ndarray
-(handled like ``qd.types.ndarray()``). The same kernel object compiles distinct cache entries for each branch.
+A kernel parameter annotated with `qd.Tensor` accepts either a Field (handled like `qd.Template`) or an Ndarray
+(handled like `qd.types.ndarray()`). The same kernel object compiles distinct cache entries for each branch.
 """
 
 import numpy as np
@@ -17,16 +17,16 @@ from tests.helpers import test_utils
 
 
 def test_tensor_is_a_class():
-    """``qd.Tensor`` is the wrapper *class* (not a Template singleton). Used both as kernel-arg
-    annotation and as a constructor: ``qd.Tensor(impl)`` produces a wrapper. The annotation branch in
-    ``_func_base.py`` recognises ``annotation is qd.Tensor`` explicitly.
+    """`qd.Tensor` is the wrapper *class* (not a Template singleton). Used both as kernel-arg
+    annotation and as a constructor: `qd.Tensor(impl)` produces a wrapper. The annotation branch in
+    `_func_base.py` recognises `annotation is qd.Tensor` explicitly.
     """
     assert isinstance(qd.Tensor, type)
 
 
 @test_utils.test(arch=qd.cpu)
 def test_tensor_factory_returns_wrapper():
-    """``qd.tensor(...)`` returns ``qd.Tensor`` instances."""
+    """`qd.tensor(...)` returns `qd.Tensor` instances."""
     a = qd.tensor(qd.i32, shape=(4,), backend=qd.Backend.NDARRAY)
     b = qd.tensor(qd.i32, shape=(4,), backend=qd.Backend.FIELD)
     assert isinstance(a, qd.Tensor)
@@ -35,7 +35,7 @@ def test_tensor_factory_returns_wrapper():
 
 @test_utils.test(arch=qd.cpu)
 def test_tensor_double_wrap_rejected():
-    """``qd.Tensor`` requires an Ndarray or Field impl; rejects wrapping another wrapper to avoid silent identity
+    """`qd.Tensor` requires an Ndarray or Field impl; rejects wrapping another wrapper to avoid silent identity
     confusion."""
     a = qd.tensor(qd.i32, shape=(4,), backend=qd.Backend.NDARRAY)
     with pytest.raises(TypeError):
@@ -98,7 +98,7 @@ def test_tensor_accepts_field():
 
 @test_utils.test(arch=qd.cpu)
 def test_tensor_accepts_raw_field():
-    """A kernel parameter annotated ``qd.Tensor`` also accepts a raw ``qd.field()`` (not wrapped in ``qd.Tensor``).
+    """A kernel parameter annotated `qd.Tensor` also accepts a raw `qd.field()` (not wrapped in `qd.Tensor`).
     The raw Field falls through to the template path internally."""
     a = qd.field(qd.i32, shape=(4,))
 
@@ -133,7 +133,7 @@ def test_tensor_dispatch_same_kernel_both_backends():
     np.testing.assert_array_equal(a_nd.to_numpy(), [1, 2, 3, 4])
 
     # Two cache entries (one per backend branch).
-    assert len(fill._primal.mapper.mapping) == 2
+    assert len(fill._primal._mapper.mapping) == 2
 
 
 @test_utils.test(arch=qd.cpu)
@@ -149,7 +149,7 @@ def test_tensor_repeat_same_backend_reuses_cache():
     fill(a)
     fill(b)
 
-    assert len(fill._primal.mapper.mapping) == 1
+    assert len(fill._primal._mapper.mapping) == 1
 
 
 @test_utils.test(arch=qd.cpu)
@@ -163,9 +163,9 @@ def test_tensor_layouts_keep_separate_cache_entries():
     a_swap = qd.tensor(qd.i32, shape=(2, 3), backend=qd.Backend.NDARRAY, layout=(1, 0))
 
     k(a_id)
-    assert len(k._primal.mapper.mapping) == 1
+    assert len(k._primal._mapper.mapping) == 1
     k(a_swap)
-    assert len(k._primal.mapper.mapping) == 2
+    assert len(k._primal._mapper.mapping) == 2
 
 
 # ----------------------------------------------------------------------------
@@ -200,7 +200,7 @@ def test_tensor_slot_cached_wrapper_accepts_none_or_bare_impl(later_kind):
 
     add_bias(out, bias_wrapper)
     np.testing.assert_array_equal(out.to_numpy(), np.arange(4, dtype=np.float32) + 100.0)
-    assert len(add_bias._primal.mapper.mapping) == (2 if later is None else 1)
+    assert len(add_bias._primal._mapper.mapping) == (2 if later is None else 1)
 
 
 @test_utils.test(arch=[qd.cpu, qd.cuda, qd.amdgpu, qd.metal], require=qd.extension.adstack)
@@ -223,7 +223,7 @@ def test_tensor_slot_none_then_wrapper_survives_tape_replay():
 
     np.testing.assert_allclose(loss.to_numpy(), 6.0)
     np.testing.assert_allclose(bias.grad.to_numpy(), [2.0, 0.0, 0.0, 0.0])
-    assert len(pick_first._primal.mapper.mapping) == 2
+    assert len(pick_first._primal._mapper.mapping) == 2
 
 
 @test_utils.test()
@@ -238,20 +238,21 @@ def test_tensor_slot_later_wrapper_uses_impl_identity_cache():
             out[i] = bias[i]
 
     copy(out, bias)
-    cache_size = len(copy._primal.mapper._mapping_cache)
+    cache_size = len(copy._primal._mapper._mapping_cache)
     copy(out, bias_wrapper)
 
-    assert len(copy._primal.mapper._mapping_cache) == cache_size
+    assert len(copy._primal._mapper._mapping_cache) == cache_size
 
 
 @test_utils.test()
-def test_none_argument_populates_spec_key_cache():
-    """A ``None`` in a ``qd.Tensor`` slot must land in the template mapper's spec-key cache.
+def test_none_argument_populates_specialization_signature_cache():
+    """
+    A `None` in a `qd.Tensor` slot must land in the template mapper's specialization signature cache.
 
-    ``TemplateMapper.lookup`` skips ``weakref``-tracking any argument whose type is in ``_primitive_types``.
-    ``NoneType`` is in that set, so ``weakref.ref(None)`` - which raises ``TypeError`` - is never attempted and the
-    entry is stored. Were ``NoneType`` absent, the ``TypeError`` would drop the entry and every ``None`` launch would
-    re-run full spec-key extraction instead of hitting the cache.
+    `KernelSpecializationMapper.build_mem_spec_sig` skips `weakref`-tracking any argument whose type is in
+    `_primitive_types`. `NoneType` is in that set, so `weakref.ref(None)` - which raises `TypeError` - is never
+    attempted and the entry is stored. Were `NoneType` absent, the `TypeError` would drop the entry and every
+    `None` launch would re-run full specialization signature extraction instead of hitting the cache.
     """
     n = 4
     a = qd.ndarray(qd.f32, shape=(n,))
@@ -271,13 +272,13 @@ def test_none_argument_populates_spec_key_cache():
     # A single launch with the optional slot absent must leave a cache entry behind.
     k(a, None, c)
     np.testing.assert_array_equal(c.to_numpy(), np.arange(n, dtype=np.float32))
-    assert len(k._primal.mapper._mapping_cache) == 1
+    assert len(k._primal._mapper._mapping_cache) == 1
 
     # The present branch still works and specializes separately; the absent-branch entry is retained.
     k(a, b, c)
     np.testing.assert_array_equal(c.to_numpy(), np.arange(n, dtype=np.float32) + 100.0)
-    assert len(k._primal.mapper.mapping) == 2
-    assert len(k._primal.mapper._mapping_cache) == 2
+    assert len(k._primal._mapper.mapping) == 2
+    assert len(k._primal._mapper._mapping_cache) == 2
 
 
 # Vector / matrix element types: qd.Tensor must dispatch the compound-element tensors built by qd.Vector.tensor /
@@ -346,16 +347,16 @@ def test_tensor_is_in_qd_namespace():
 # ----------------------------------------------------------------------------
 # Module-scope kernel decl with qd.Tensor annotation.
 #
-# This is the *Genesis* pattern: every Genesis kernel is a module-level global, decorated with ``@qd.kernel`` at import
-# time — long before ``qd.init()`` runs and long before any tensor is allocated. The tests above all decorate inside
-# the test body (after ``@test_utils.test`` has called ``qd.init()``), so they don't exercise this code path.
+# This is the *Genesis* pattern: every Genesis kernel is a module-level global, decorated with `@qd.kernel` at import
+# time - long before `qd.init()` runs and long before any tensor is allocated. The tests above all decorate inside
+# the test body (after `@test_utils.test` has called `qd.init()`), so they don't exercise this code path.
 #
 # Pinning here that:
-# - The decorator is happy with ``qd.Tensor`` evaluated at module load time (i.e. before any qd.init).
+# - The decorator is happy with `qd.Tensor` evaluated at module load time (i.e. before any qd.init).
 # - First call lazily compiles for whatever backend / layout the arg actually has.
-# - The four (backend × layout) combinations called against the *same* module-level kernel object produce four distinct
+# - The four (backend x layout) combinations called against the *same* module-level kernel object produce four distinct
 #   cache entries with no fragmentation, and each writes the right canonical values.
-# Runs on whatever archs the test runner targets (no ``arch=`` filter) so cpu and gpu codegen are both covered.
+# Runs on whatever archs the test runner targets (no `arch=` filter) so cpu and gpu codegen are both covered.
 # ----------------------------------------------------------------------------
 
 
@@ -391,7 +392,7 @@ def test_module_level_qd_tensor_kernel(backend, layout):
 
 @test_utils.test()
 def test_module_level_qd_tensor_kernel_all_combos_share_decl():
-    """The same module-level kernel object, called against all four (backend × layout) combos, must produce correct
+    """The same module-level kernel object, called against all four (backend x layout) combos, must produce correct
     canonical values *and* not fragment the JIT cache beyond what each backend genuinely needs.
 
     Cache-entry expectations (per backend):
@@ -405,11 +406,11 @@ def test_module_level_qd_tensor_kernel_all_combos_share_decl():
     into the cache key and re-fragmenting per call. Anything lower on the ndarray side would mean two layouts collided
     onto one compiled body, which the value asserts above already catch independently.
 
-    Mirrors the Genesis pattern in ``set_gravity``: one decl, multiple backend/layout
+    Mirrors the Genesis pattern in `set_gravity`: one decl, multiple backend/layout
     instances at runtime.
     """
     expected = _expected_canonical()
-    n_before = len(_module_level_fill_2d._primal.mapper.mapping)
+    n_before = len(_module_level_fill_2d._primal._mapper.mapping)
 
     tensors = []
     for backend in BACKENDS:
@@ -425,7 +426,7 @@ def test_module_level_qd_tensor_kernel_all_combos_share_decl():
             err_msg=f"backend={backend} layout={layout}",
         )
 
-    n_after = len(_module_level_fill_2d._primal.mapper.mapping)
+    n_after = len(_module_level_fill_2d._primal._mapper.mapping)
     added = n_after - n_before
     # 2 (ndarray, one per layout) + 1 (field, layout-agnostic at the cache-key layer) = 3. We allow [2, 3] because a
     # future field change that splits per-layout would still be acceptable; what we really want to forbid is unbounded
@@ -439,7 +440,7 @@ def test_module_level_qd_tensor_kernel_all_combos_share_decl():
 # qd.Tensor across a qd.reset() / qd.init() cycle.
 #
 # Pattern: define a kernel, init quadrants, allocate a Field-backed tensor, run the kernel, then *destroy* the runtime
-# via ``qd.reset()`` and *re-init* it before allocating an Ndarray-backed tensor and re-running the same kernel. Both
+# via `qd.reset()` and *re-init* it before allocating an Ndarray-backed tensor and re-running the same kernel. Both
 # halves write the right canonical values.
 #
 # This exercises the path where a single kernel-decl object survives a runtime teardown (its compiled cache is
@@ -518,7 +519,7 @@ def test_tensor_accepts_torch():
 @test_utils.test(arch=qd.cpu)
 def test_tensor_numpy_collapses_to_one_spec():
     """Two different numpy arrays of the same dtype/ndim share one specialization (not one per instance), and numpy
-    no longer raises ``unhashable type: 'numpy.ndarray'``."""
+    no longer raises `unhashable type: 'numpy.ndarray'`."""
     out = qd.ndarray(qd.f32, shape=(4,))
 
     @qd.kernel
@@ -529,7 +530,7 @@ def test_tensor_numpy_collapses_to_one_spec():
     copy(out, np.array([1, 2, 3, 4], dtype=np.float32))
     copy(out, np.array([5, 6, 7, 8], dtype=np.float32))
     np.testing.assert_array_equal(out.to_numpy(), [5, 6, 7, 8])
-    assert len(copy._primal.mapper.mapping) == 1
+    assert len(copy._primal._mapper.mapping) == 1
 
 
 @test_utils.test(arch=qd.cpu)
@@ -545,12 +546,12 @@ def test_tensor_torch_collapses_to_one_spec():
     copy(out, torch.tensor([1.0, 2.0, 3.0, 4.0], dtype=torch.float32))
     copy(out, torch.tensor([5.0, 6.0, 7.0, 8.0], dtype=torch.float32))
     np.testing.assert_array_equal(out.to_numpy(), [5, 6, 7, 8])
-    assert len(copy._primal.mapper.mapping) == 1
+    assert len(copy._primal._mapper.mapping) == 1
 
 
 @test_utils.test(arch=qd.cpu)
 def test_tensor_external_array_does_not_reroute_field():
-    """Widening qd.Tensor to external arrays must not divert Field (which also exposes ``.shape`` / ``.dtype``) off
+    """Widening qd.Tensor to external arrays must not divert Field (which also exposes `.shape` / `.dtype`) off
     the template path. A field and a numpy array through the same slot produce two distinct specializations, and both
     yield correct values."""
     out = qd.ndarray(qd.f32, shape=(4,))
@@ -568,4 +569,4 @@ def test_tensor_external_array_does_not_reroute_field():
     copy(out, np.array([5, 6, 7, 8], dtype=np.float32))
     np.testing.assert_array_equal(out.to_numpy(), [5, 6, 7, 8])
     # field -> template path (field marker), numpy -> ndarray path: two distinct specializations.
-    assert len(copy._primal.mapper.mapping) == 2
+    assert len(copy._primal._mapper.mapping) == 2

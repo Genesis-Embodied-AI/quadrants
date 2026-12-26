@@ -6,12 +6,18 @@ import dataclasses
 import traceback
 from enum import Enum
 from textwrap import TextWrapper
-from typing import TYPE_CHECKING, Any, List
+from typing import TYPE_CHECKING, Any, List, NamedTuple
 
 from quadrants._lib import core as _qd_core
 from quadrants._lib.core.quadrants_python import ASTBuilder
 from quadrants.lang import impl
+from quadrants.lang._kernel_launch_plan import ArgumentLaunchPlan
+from quadrants.lang._name_utils import ArgumentPath
 from quadrants.lang._ndrange import ndrange
+from quadrants.lang._runtime_typing.types import (
+    DataclassSchema,
+    is_runtime_dataclass_schema,
+)
 from quadrants.lang.ast.symbol_resolver import ASTResolver
 from quadrants.lang.exception import (
     QuadrantsCompilationError,
@@ -19,16 +25,21 @@ from quadrants.lang.exception import (
     QuadrantsSyntaxError,
     handle_exception_from_cpp,
 )
+from quadrants.lang.util import is_dataclass_instance
 
 if TYPE_CHECKING:
+    from .._fast_caching.args_hasher import OuterDataclassSchemasInDataOrientedArgs
     from .._func_base import FuncBase
     from .._pruning import Pruning
+    from .._runtime_typing.types import DataclassInstance
+    from ..kernel import Kernel
+    from ..kernel_arguments import ArgMetadata
 
 AutodiffMode = _qd_core.AutodiffMode
 
 
 class Builder:
-    def __call__(self, ctx: "ASTTransformerFuncContext", node: ast.AST):
+    def __call__(self, ctx: "FuncCompilePassContext", node: ast.AST):
         method_name = "build_" + node.__class__.__name__
         method = getattr(self, method_name, None)
         try:
@@ -177,59 +188,111 @@ class PureViolation:
     var_name: str
 
 
-class ASTTransformerGlobalContext:
-    def __init__(
-        self, current_kernel: "Kernel", pruning: "Pruning", currently_compiling_materialize_key, pass_idx: int
-    ) -> None:
+class KernelCompileContext:
+    """State shared by all passes of one kernel compilation."""
+
+    def __init__(self, current_kernel: "Kernel", pruning: "Pruning", currently_compiling_materialize_key) -> None:
         self.current_kernel: "Kernel" = current_kernel
         self.pruning: "Pruning" = pruning
         self.currently_compiling_materialize_key = currently_compiling_materialize_key
+        self.current_pass: KernelCompilePassContext
+
+
+class MemberBinding(NamedTuple):
+    """A member's pruning path, runtime annotation from its inferred schema, and result of compiling an access."""
+
+    argument_path: ArgumentPath
+    runtime_annotation: Any
+    # Result of compiling a member access: an Expr for a runtime scalar, an array representation, a Python constant, or
+    # a nested dataclass instance.
+    member_access_result: Any
+
+
+class KernelCompilePassContext:
+    """State shared by the kernel and its function calls during one compilation pass."""
+
+    def __init__(self, pass_idx: int) -> None:
         self.pass_idx: int = pass_idx
         self.ndarray_to_any_array: dict[int, Any] = {}
-        self.struct_ndarray_launch_info: list[tuple] = []
-        # Lifted-primitive support for ``@qd.data_oriented(template_primitives=False)``. Mirrors the two ndarray
-        # structures above, plus a provenance map driving the two-pass pruning.
-        # * ``struct_primitive_provenance`` maps ``(id(parent_obj), attr_name)`` to ``(flat_name, arg_idx, attr_chain,
-        #   kind)`` for every reachable primitive member of a flagged template arg. Built (cheaply, no kernel-arg
-        #   declaration) on every compilation pass. ``build_Attribute`` uses it to ``mark_used`` the accessed
-        #   primitives during the non-enforcing discovery pass.
-        # * ``struct_primitive_to_expr`` maps the same key to the arg-load ``Expr``. Populated only in the enforcing
-        #   pass, and only for primitives actually accessed by the body (pruning), so ``build_Attribute`` can return
-        #   the runtime scalar arg instead of baking the value.
-        # * ``struct_primitive_launch_info`` records ``(arg_id, template_arg_idx, attr_chain, kind)`` tuples (``kind``
-        #   in ``{'f', 'i', 'u'}``) so the launch path can read the live value and bind it.
-        self.struct_primitive_provenance: dict[tuple[int, str], tuple] = {}
-        self.struct_primitive_to_expr: dict[tuple[int, str], Any] = {}
-        self.struct_primitive_launch_info: list[tuple] = []
-        # Caller-side `loop_depth` snapshot for the in-flight `@qd.func` invocation. Each func compile creates a fresh
-        # `ASTTransformerFuncContext` with `loop_depth = 0`, so without this snapshot a non-static `range(...)` loop
-        # inside a func body would not see any outer for-loops in the caller and would skip the backward-mode dynamic-
-        # range diagnostic, silently emitting a wrong adjoint. `CallTransformer.build_Call` writes the caller
-        # `ctx.loop_depth` here before invoking the func and restores the previous value after, so the new func ctx
-        # can seed its `loop_depth` from this field via `_func_base.py`.
+        self.ndarray_argument_paths: set[ArgumentPath] = set()
+        self.argument_launch_plans: list[ArgumentLaunchPlan | None] = []
+        # (parent ID, attribute name) pairs for outermost dataclasses stored on data-oriented instances.
+        # Used to reject dataclass accesses through undiscovered attributes, such as properties.
+        self.discovered_outer_dataclass_parent_id_attribute_name_pair_set: set[tuple[int, str]] = set()
+        # Map all argument dataclass IDs to schemas and diagnostic paths, including unused nested members.
+        # Used for member errors, None comparisons, binding, and rejecting captured dataclasses.
+        self.runtime_schema_by_id: dict[int, tuple[DataclassSchema, str]] = {}
+        self.binding_by_member: dict[tuple[int, str], MemberBinding] = {}
+        # IDs of dataclass instances registered in this pass.
+        # Instance                          Discovery              Enforcement
+        # Dataclass-annotated kernel arg    Always                 Always, even if unused
+        # Nested dataclass-typed field      Every declared path    Only paths kept by pruning
+        self.bound_dataclass_ids: set[int] = set()
+        # Carry caller loop depth into fresh qd.func contexts so backward-mode dynamic-range checks see outer loops.
+        # Saved and restored around each call.
         self.caller_loop_depth: int = 0
-        # Caller-side "am I (transitively) inside non-static control flow?" snapshot for the in-flight `@qd.func`
-        # invocation. Each func compile creates a fresh `ASTTransformerFuncContext` whose own
-        # `non_static_control_flow_status` starts False, so a `@qd.func(requires_top_level=True)` reached *through* an
-        # unmarked helper called from a runtime for / if / while would not observe the caller's control-flow context
-        # and would escape the top-level check. `CallTransformer.build_Call` writes
-        # `ctx.is_in_non_static_control_flow() or <inherited>` here before invoking the func (so it accumulates down a
-        # multi-level call chain) and restores the previous value after; the new func ctx seeds
-        # `inherited_non_static_control_flow` from this field via `_func_base.py`. Kept separate from the live
-        # `non_static_control_flow_status` flag on purpose: that flag also gates the "return inside non-static if/for"
-        # diagnostic in `build_Return`, and seeding it True would spuriously reject a top-level `return` in a helper.
+        # Carry runtime control flow through nested calls so requires_top_level checks cannot be bypassed by helpers.
+        # Saved and restored around each call. Separate from the callee's local control-flow flag so ordinary helper
+        # returns remain valid.
         self.caller_in_non_static_control_flow: bool = False
 
+    def register_outer_dataclass_schemas_in_data_oriented_args(
+        self,
+        py_args: tuple[Any, ...],
+        arg_metas: list["ArgMetadata"],
+        outer_dataclass_schemas_in_data_oriented_args: "OuterDataclassSchemasInDataOrientedArgs",
+    ) -> None:
+        for index, path, schema in outer_dataclass_schemas_in_data_oriented_args:
+            parent_data_oriented = py_args[index]
+            dotted_argument_path = arg_metas[index].name
+            for attr in path[:-1]:
+                parent_data_oriented = getattr(parent_data_oriented, attr)
+                dotted_argument_path += "." + attr
+            attr = path[-1]
+            self.discovered_outer_dataclass_parent_id_attribute_name_pair_set.add((id(parent_data_oriented), attr))
+            self.register_runtime_dataclass_schema_tree(
+                getattr(parent_data_oriented, attr), schema, f"{dotted_argument_path}.{attr}"
+            )
 
-class ASTTransformerFuncContext:
+    def register_runtime_dataclass_schema_tree(
+        self, dataclass_instance: "DataclassInstance", schema: DataclassSchema, name: str
+    ) -> None:
+        """Register this dataclass's schema and all nested dataclass schemas for this pass."""
+        if id(dataclass_instance) in self.runtime_schema_by_id:
+            return
+
+        self.runtime_schema_by_id[id(dataclass_instance)] = (schema, name)
+        for field in schema.fields.values():
+            if is_runtime_dataclass_schema(field.type):
+                self.register_runtime_dataclass_schema_tree(
+                    getattr(dataclass_instance, field.name), field.type, f"{name}.{field.name}"
+                )
+
+
+class FuncCompilePassContext:
+    """State for compiling one kernel or qd.func invocation during one compiler pass."""
+
+    def validate_dataclass_is_kernel_argument(self, py_obj: Any) -> None:
+        """Reject captured dataclass classes and instances."""
+        is_dataclass_class = isinstance(py_obj, type) and dataclasses.is_dataclass(py_obj)
+        if not is_dataclass_instance(py_obj) and not is_dataclass_class:
+            return
+
+        if id(py_obj) not in self.kernel_compile_context.current_pass.runtime_schema_by_id:
+            raise QuadrantsSyntaxError(
+                "Captured Python dataclasses are unsupported. "
+                "Pass the dataclass as a kernel argument, directly or indirectly."
+            )
+
     def __init__(
         self,
-        global_context: ASTTransformerGlobalContext,
-        template_slot_locations,
+        kernel_compile_context: KernelCompileContext,
+        runtime_template_slot_locations,
         end_lineno: int,
         is_kernel: bool,
         func: "FuncBase",
-        arg_features: list[tuple[Any, ...]] | None,
+        runtime_arg_metas: list["ArgMetadata"],
+        arg_mem_spec_sigs: list[tuple[Any, ...]] | None,
         global_vars: dict[str, Any],
         template_vars: dict[str, Any],
         is_pure: bool,
@@ -240,17 +303,17 @@ class ASTTransformerFuncContext:
         ast_builder: ASTBuilder | None,
         is_real_function: bool,
         autodiff_mode: AutodiffMode,
-        raise_on_templated_floats: bool,
     ):
         from quadrants import extension  # pylint: disable=import-outside-toplevel
 
-        self.global_context: ASTTransformerGlobalContext = global_context
+        self.kernel_compile_context: KernelCompileContext = kernel_compile_context
         self.func: "FuncBase" = func
+        self.runtime_arg_metas = runtime_arg_metas
         self.local_scopes: list[dict[str, Any]] = []
         self.loop_scopes: List[LoopScopeAttribute] = []
-        self.template_slot_locations = template_slot_locations
+        self.runtime_template_slot_locations = runtime_template_slot_locations
         self.is_kernel: bool = is_kernel
-        self.arg_features: list[tuple[Any, ...]] = arg_features
+        self.arg_mem_spec_sigs: list[tuple[Any, ...]] = arg_mem_spec_sigs
         self.returns = None
         self.global_vars: dict[str, Any] = global_vars
         self.template_vars: dict[str, Any] = template_vars
@@ -276,19 +339,28 @@ class ASTTransformerFuncContext:
         self.visited_funcdef = False
         self.is_real_function = is_real_function
         self.kernel_args: list = []
-        # Bare (non-flattened) parameter names of the ``@qd.func`` being processed, so ``build_Name`` can seed
-        # ``_qd_arg_chain`` for chains rooted at them. Kept apart from ``kernel_args`` rather than appended to it, which
-        # would make the "kernel arg is immutable" diagnostic fire for func params.
+        # Parameter names of the `@qd.func` being processed, so `build_Name` can seed `_qd_arg_path` for chains rooted
+        # at them. Kept apart from `kernel_args` rather than appended to it, which would make the "kernel arg is
+        # immutable" diagnostic fire for func params.
         self.fn_param_names: set[str] = set()
+        # In order to freeze used data-oriented members after loading a kernel from disk, record their paths from kernel
+        # arguments. data_oriented_arg_path_by_id maps object identities to paths, so a local alias such as
+        # `local = sim.config` lets us record `local.count` as `sim.config.count`.
+        # This tracking is only needed for fastcache-enabled kernels; None disables it for other kernels.
+        kernel = kernel_compile_context.current_kernel
+        self.data_oriented_arg_path_by_id: dict[int, tuple[Any, ArgumentPath]] | None = (
+            {}
+            if kernel.runtime.src_keyed_cache and kernel.quadrants_callable and kernel.quadrants_callable.is_pure
+            else None
+        )
         self.only_parse_function_def: bool = False
         self.autodiff_mode = autodiff_mode
         self.loop_depth: int = 0
         # Whether the (transitive) caller chain that reached this func compile was already inside non-static control
-        # flow. Seeded from `global_context.caller_in_non_static_control_flow` in `_func_base.py`; kernels start at the
-        # top of the call stack so they always begin False. Consulted (together with the local
+        # flow. Inherited from the current pass in `_func_base.py`; kernels
+        # start at the top of the call stack so they always begin False. Consulted (together with the local
         # `non_static_control_flow_status`) by the `requires_top_level` guard in `CallTransformer.build_Call`.
         self.inherited_non_static_control_flow: bool = False
-        self.raise_on_templated_floats = raise_on_templated_floats
         self.expanding_dataclass_call_parameters: bool = False
 
         self.adstack_enabled: bool = (
@@ -382,8 +454,6 @@ class ASTTransformerFuncContext:
         violates_pure, found_name = False, False
         if name in self.template_vars:
             var = self.template_vars[name]
-            if self.raise_on_templated_floats and isinstance(var, float):
-                raise ValueError("Not permitted to access floats as templated values")
             found_name = True
         elif name in self.global_vars:
             var = self.global_vars[name]
@@ -391,8 +461,6 @@ class ASTTransformerFuncContext:
                 reason = f"{name} is in global vars, therefore violates pure"
                 violates_pure = True
             found_name = True
-            if self.raise_on_templated_floats and isinstance(var, float):
-                raise ValueError("Not permitted to access floats as global values")
 
         if found_name:
             from quadrants.lang.matrix import (  # pylint: disable-msg=C0415
@@ -413,17 +481,17 @@ class ASTTransformerFuncContext:
         """Return the location, source lines, and caret markers, caching the result for each source span and node type."""
         key = (node.lineno, node.col_offset, node.end_lineno, node.end_col_offset, node.__class__.__name__)
         # self.func is persistent, whereas context is ephemeral
-        cached = self.func.pos_info_cache.get(key)
+        cached = self.func._pos_info_cache.get(key)
         if cached is not None:
             return cached
         msg = self._get_formatted_location_with_source_context(node)
-        self.func.pos_info_cache[key] = msg
+        self.func._pos_info_cache[key] = msg
         return msg
 
     def _get_formatted_location_with_source_context(self, node: ast.AST) -> str:
         """
         Returns a formatted string: a source-location snippet for node, consisting of a location header, the relevant
-        source line(s), and a caret (^) underline marking the exact columns the node spans — the same shape as a
+        source line(s), and a caret (^) underline marking the exact columns the node spans - the same shape as a
         Python traceback frame.
         """
         msg = f'File "{self.file}", line {node.lineno + self.lineno_offset}, in {self.func.func.__name__}:\n'
@@ -473,7 +541,7 @@ class ASTTransformerFuncContext:
         return msg
 
 
-def get_decorator(ctx: ASTTransformerFuncContext, node) -> str:
+def get_decorator(ctx: FuncCompilePassContext, node) -> str:
     if not isinstance(node, ast.Call):
         return ""
     for wanted, name in [
@@ -487,37 +555,16 @@ def get_decorator(ctx: ASTTransformerFuncContext, node) -> str:
     return ""
 
 
-def maybe_lifted_primitive(ctx: ASTTransformerFuncContext, parent: Any, attr: str):
-    """Handle access to a primitive member that ``@qd.data_oriented(template_primitives=False)`` lifted into a
-    runtime scalar kernel arg (see ``predeclare_struct_primitives``).
-
-    Returns the arg-load ``Expr`` to substitute for the baked value in the enforcing pass; returns ``None`` when
-    the attribute is not a lifted primitive, or during the non-enforcing discovery pass (where the access is
-    instead recorded via ``mark_used`` and the caller falls back to baking the throw-away discovery-pass IR).
-
-    Raises ``QuadrantsSyntaxError`` if the lifted primitive is used inside ``qd.static(...)``: that context
-    requires a compile-time constant, which a runtime-lifted primitive is not. Under this flag there is no
-    per-attribute baked escape hatch, so a ``qd.static`` use is unambiguously a mistake and we surface it loudly
-    rather than silently baking a value that will not track mutations.
-    """
-    provenance = ctx.global_context.struct_primitive_provenance
-    if not provenance:
+def resolve_bound_member(func_ctx: FuncCompilePassContext, parent: Any, node: ast.Attribute) -> Any:
+    """Read a registered member and record its kernel input as used during discovery."""
+    binding = func_ctx.kernel_compile_context.current_pass.binding_by_member.get((id(parent), node.attr))
+    if binding is None:
+        if id(parent) in func_ctx.kernel_compile_context.current_pass.bound_dataclass_ids:
+            raise QuadrantsSyntaxError(f"Member {ast.unparse(node)!r} is absent from the declared dataclass fields")
         return None
-    key = (id(parent), attr)
-    entry = provenance.get(key)
-    if entry is None:
-        return None
-    if ctx.is_in_static_scope():
-        raise QuadrantsSyntaxError(
-            f"'{attr}' is a primitive member of a @qd.data_oriented(template_primitives=False) object, so it is "
-            f"a runtime kernel argument and cannot be used inside qd.static(). Either remove qd.static(), or "
-            f"decorate the class @qd.data_oriented (the default, template_primitives=True) to bake '{attr}' as a "
-            f"compile-time constant."
-        )
-    pruning = ctx.global_context.pruning
+
+    pruning = func_ctx.kernel_compile_context.pruning
     if not pruning.enforcing:
-        # Record under the kernel's func id (see ``predeclare_struct_primitives``) so the enforcing pass declares
-        # this primitive and the existing fastcache serialisation captures it.
-        pruning.mark_used(pruning.KERNEL_FUNC_ID, entry[0])
-        return None
-    return ctx.global_context.struct_primitive_to_expr.get(key)
+        # The kernel declares this input even when a @qd.func reads it.
+        pruning.mark_used(pruning.KERNEL_FUNC_ID, binding.argument_path)
+    return binding.member_access_result

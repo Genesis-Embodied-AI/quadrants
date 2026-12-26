@@ -5,7 +5,7 @@ _type_factory = _qd_python_core.get_type_factory_instance()
 
 
 class CompoundType:
-    def from_kernel_struct_ret(self, launch_ctx, index: tuple):
+    def from_kernel_struct_ret(self, launch_ctx, ret_index: tuple):
         raise NotImplementedError()
 
 
@@ -35,8 +35,8 @@ def vector(n=None, dtype=None, *, unpacked: bool = False):
     Args:
         n (int): dimension of the vector.
         dtype (:mod:`~quadrants.types.primitive_types`): vector data type.
-        unpacked (bool): per-thread storage-layout marker. When ``True``, the type is only valid as a
-            ``@qd.dataclass`` field annotation, where it expands into ``n`` independent scalar slots (one ``alloca``
+        unpacked (bool): per-thread storage-layout marker. When `True`, the type is only valid as a
+            `@qd.dataclass` field annotation, where it expands into `n` independent scalar slots (one `alloca`
             per slot) instead of one packed slot. The unpacked layout lets the optimiser promote slots to registers
             independently and spill only the ones it has to. See :doc:`/user_guide/matrix_vector` for details.
 

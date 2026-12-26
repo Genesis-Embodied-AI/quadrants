@@ -93,7 +93,7 @@ def fill_tensor_with_index_codes(x: qd.Template) -> None:
 
 
 @qd.kernel
-def fill_index_codes(x: qd.Tensor, dtype: qd.Template) -> None:
+def fill_index_codes(x: qd.Tensor) -> None:
     """Write each scalar component's index code through canonical kernel indices."""
     fill_tensor_with_index_codes(x)
 
@@ -287,7 +287,7 @@ def test(arch=None, exclude=None, require=None, **options):
         :parameter arch: backends to include
         :parameter exclude: backends and platforms to exclude
         :parameter require: extensions required
-        :parameter options: other options to be passed into ``qd.init``
+        :parameter options: other options to be passed into `qd.init`
 
     """
 
@@ -315,9 +315,9 @@ def test(arch=None, exclude=None, require=None, **options):
                 exclude_arch = pair
 
             assert (exclude_arch is not None) or (exclude_sys is not None)
-            # Use explicit ``is not None`` rather than truthiness: nanobind enum members are falsy when their
+            # Use explicit `is not None` rather than truthiness: nanobind enum members are falsy when their
             # integer value is 0 (e.g. Arch.x64 == 0), unlike pybind11 enums which were always truthy. A bare
-            # ``if exclude_arch`` would therefore silently skip excluding the x64/cpu arch.
+            # `if exclude_arch` would therefore silently skip excluding the x64/cpu arch.
             if exclude_arch is not None and exclude_sys is not None:
                 if exclude_arch == arch and exclude_sys == system:
                     return True

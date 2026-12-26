@@ -256,7 +256,7 @@ def test_atomic_add_f16():
     def foo():
         # Parallel sum
         for i in range(1000):
-            f[0] += 1.12
+            qd.atomic_add(f[0], 1.12)
 
         # Serial sum
         for _ in range(1):

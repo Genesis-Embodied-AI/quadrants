@@ -244,7 +244,7 @@ std::vector<PerTaskAdStackRuntime> GfxRuntime::publish_adstack_metadata_spirv(
   // `OpAtomicCompareExchange`'s it into `AdStackOverflow[1]` when the latter is still 0 (the FIRST
   // overflowing task across the dispatch records its identity). Slots for forward-only tasks default
   // to 0; the codegen short-circuits the cmpxchg when the loaded id is 0 anyway, but the explicit fill
-  // keeps the buffer deterministic across launches and survives the offline-cache reload path.
+  // keeps the buffer deterministic across launches and survives the IR-keyed cache reload path.
   // Allocation policy mirrors `adstack_bound_row_capacity_buffer_` in
   // `adstack_bound_reducer_launch.cpp`: `host_write=true` SSBO, grow on amortised doubling, displaced
   // buffer parked in `ctx_buffers_` for in-flight cmdlist safety.

@@ -7,7 +7,7 @@ class CuptiMetric:
     """A class to add CUPTI metric for :class:`~quadrants.profiler.kernel_profiler.KernelProfiler`.
 
     This class is designed to add user selected CUPTI metrics.
-    Only available for the CUDA backend now, i.e. you need ``qd.init(kernel_profiler=True, arch=qd.cuda)``.
+    Only available for the CUDA backend now, i.e. you need `qd.init(kernel_profiler=True, arch=qd.cuda)`.
     For usage of this class, see examples in func :func:`~quadrants.profiler.set_kernel_profiler_metrics` and :func:`~quadrants.profiler.collect_kernel_profiler_metrics`.
 
     Args:
@@ -30,7 +30,7 @@ class CuptiMetric:
         >>> @qd.kernel
         >>> def reduction():
         >>>     for i in x:
-        >>>         y[()] += x[i]
+        >>>         qd.atomic_add(y[()], x[i])
 
         >>> global_op_atom = qd.profiler.CuptiMetric(
         >>>     name='l1tex__t_set_accesses_pipe_lsu_mem_global_op_atom.sum',

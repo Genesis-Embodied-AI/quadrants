@@ -6,6 +6,7 @@ from quadrants.lang import misc
 from quadrants.lang.exception import QuadrantsRuntimeError, QuadrantsTypeError
 from quadrants.lang.impl import field, fields_builder, grouped
 from quadrants.lang.kernel_impl import data_oriented, kernel
+from quadrants.lang.ops import atomic_add
 from quadrants.types import primitive_types, template
 
 
@@ -80,7 +81,7 @@ def MatrixFreeCG(A, b, x, tol=1e-6, maxiter=5000, quiet=True):
     def reduce(p: template(), q: template()) -> solver_dtype:
         result = solver_dtype(0.0)
         for I in grouped(p):
-            result += p[I] * q[I]
+            atomic_add(result, p[I] * q[I])
         return result
 
     @kernel
@@ -218,7 +219,7 @@ def MatrixFreeBICGSTAB(A, b, x, tol=1e-6, maxiter=5000, quiet=True):
     def reduce(p: template(), q: template()) -> solver_dtype:
         result = solver_dtype(0.0)
         for I in grouped(p):
-            result += p[I] * q[I]
+            atomic_add(result, p[I] * q[I])
         return result
 
     @kernel

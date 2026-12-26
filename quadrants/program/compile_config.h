@@ -17,7 +17,6 @@ struct CompileConfig {
   int opt_level;
   int external_optimization_level;
   int max_vector_width;
-  bool raise_on_templated_floats{false};
   bool print_preprocessed_ir;
   bool print_ir;
   bool print_accessor_ir;
@@ -110,7 +109,7 @@ struct CompileConfig {
   // synchronisation at interop points (to_torch / from_torch).
   bool external_metal_command_queue_is_torch_queue{false};
 
-  CompileConfig();
+  explicit CompileConfig(bool debug = false);
 
   void fit();
 };

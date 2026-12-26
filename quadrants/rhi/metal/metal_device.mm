@@ -103,28 +103,9 @@ MetalPipeline *MetalPipeline::create_compute_pipeline(const MetalDevice &device,
   spirv_cross::CompilerMSL::Options options{};
   options.enable_decoration_binding = true;
 
-  // Choose a proper msl version according to the device capability.
-  DeviceCapabilityConfig caps = device.get_caps();
-  bool feature_simd_scoped_permute_operations = caps.contains(DeviceCapability::spirv_has_subgroup_vote) ||
-                                                caps.contains(DeviceCapability::spirv_has_subgroup_ballot);
-  bool feature_simd_scoped_reduction_operations = caps.contains(DeviceCapability::spirv_has_subgroup_arithmetic);
-
-  if (feature_simd_scoped_permute_operations || feature_simd_scoped_reduction_operations) {
-    // Subgroups are only supported in Metal 2.1 and up.
-    options.set_msl_version(2, 1, 0);
-  }
-  bool feature_64_bit_integer_math = caps.contains(DeviceCapability::spirv_has_int64);
-  if (feature_64_bit_integer_math) {
-    options.set_msl_version(2, 3, 0);
-  }
-  // OpAtomicFAddEXT -> SPIRV-Cross emits `atomic_float` / atomic_fetch_add_explicit, which require
-  // Metal Shading Language 3.0. Without this (and a matching MTLCompileOptions languageVersion in
-  // get_mtl_library), newLibraryWithSource fails with "unknown type name 'atomic_float'" and the
-  // subsequent nil computeFunction triggers an ObjC assert (Abort trap: 6).
-  if (caps.contains(DeviceCapability::spirv_has_atomic_float_add) ||
-      caps.contains(DeviceCapability::spirv_has_atomic_float)) {
-    options.set_msl_version(3, 0, 0);
-  }
+  // macOS 15 supports MSL 3.2, including device-scope atomic_thread_fence. Match get_mtl_library's compiler
+  // language version; individual GPU features are still gated by device capabilities.
+  options.set_msl_version(3, 2, 0);
 
   compiler.set_msl_options(options);
 
@@ -1432,6 +1413,7 @@ std::unique_ptr<Pipeline> MetalDevice::create_raster_pipeline(const std::vector<
   RHI_ASSERT(has_fragment && has_vertex);
 
   spirv_cross::CompilerMSL::Options options{};
+  options.set_msl_version(3, 2, 0);
 
   // Compile spirv binaries to MSL source
   MetalShaderBindingMapping mapping;
@@ -1516,17 +1498,9 @@ MTLLibrary_id MetalDevice::get_mtl_library(const std::string &source) const {
   MTLLibrary_id mtl_library = nil;
   NSError *err = nil;
   NSString *msl_ns = [[NSString alloc] initWithUTF8String:source.c_str()];
-  // Match SPIRV-Cross's MSL version. `atomic_float` (from OpAtomicFAddEXT) is only valid under
-  // MTLLanguageVersion3_0+; compiling with options:nil rejects it as "unknown type name".
-  MTLCompileOptions *compile_opts = nil;
-  DeviceCapabilityConfig caps = get_caps();
-  if (caps.contains(DeviceCapability::spirv_has_atomic_float_add) ||
-      caps.contains(DeviceCapability::spirv_has_atomic_float)) {
-    compile_opts = [[MTLCompileOptions alloc] init];
-    if (@available(macOS 13.0, iOS 16.0, *)) {
-      compile_opts.languageVersion = MTLLanguageVersion3_0;
-    }
-  }
+  // Match SPIRV-Cross's MSL 3.2 baseline, including on devices without native floating-point atomics.
+  MTLCompileOptions *compile_opts = [[MTLCompileOptions alloc] init];
+  compile_opts.languageVersion = MTLLanguageVersion3_2;
   mtl_library = [mtl_device_ newLibraryWithSource:msl_ns options:compile_opts error:&err];
   [compile_opts release];
   [msl_ns release];

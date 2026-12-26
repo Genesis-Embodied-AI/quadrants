@@ -178,7 +178,7 @@ if(QD_WITH_LLVM)
             ExecutionEngine
             InstCombine
             OrcJIT
-            RuntimeDyld
+            JITLink
             TransformUtils
             BitReader
             BitWriter

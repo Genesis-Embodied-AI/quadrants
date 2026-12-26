@@ -225,7 +225,7 @@ Quadrants compiles LLVM -> PTX directly via the LLVM NVPTX target — it does no
 qd.init(
     arch=qd.cuda,
     print_kernel_asm=True,    # dump PTX to CWD as quadrants_kernel_nvptx_NNNN.ptx
-    offline_cache=False,      # bypass the kernel cache so the dump fires every time
+    offline_cache=False,  # bypass the kernel cache so the dump fires every time
 )
 ```
 
@@ -276,9 +276,9 @@ Dumps `quadrants_kernel_cuda_llvm_ir_optimized_NNNN.ll`. In LLVM IR, every per-f
 grep -nE "alloca" quadrants_kernel_cuda_llvm_ir_optimized_0007.ll | head
 ```
 
-### Gotcha: the offline cache
+### Gotcha: the IR-keyed cache
 
-`print_kernel_asm` and `print_kernel_llvm_ir*` only fire on the first compile per kernel-key. If your kernel is already in the offline cache, the dump won't be regenerated. Either:
+`print_kernel_asm` and `print_kernel_llvm_ir*` only fire on the first compile per kernel-key. If your kernel is already in the IR-keyed cache, the dump won't be regenerated. Either:
 
 - pass `offline_cache=False` to `qd.init` (cleanest), or
 - delete the cache (path is printed at `qd.init` time; typically under `~/.cache/quadrants/`).

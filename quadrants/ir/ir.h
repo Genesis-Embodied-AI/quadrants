@@ -435,8 +435,8 @@ struct GraphRegionTag {
       : graph_do_while_level_id(level), stream_parallel_group_id(group), checkpoint_id(checkpoint), is_set(true) {
   }
   // 4-arg ctor: (level, group, region, checkpoint). Builds a full tag from the loose ForLoopConfig ints a
-  // `FrontendForStmt` carries, so the offline-cache-key generator can route a for-loop through the same
-  // `cache_key_members()` list as a per-`Stmt` `region_tag` (see gen_offline_cache_key.cpp).
+  // `FrontendForStmt` carries, so the IR-keyed cache-key generator can route a for-loop through the same
+  // `cache_key_members()` list as a per-`Stmt` `region_tag` (see gen_ir_keyed_cache_key.cpp).
   GraphRegionTag(int level, int group, int region, int checkpoint)
       : graph_do_while_level_id(level),
         stream_parallel_group_id(group),
@@ -447,7 +447,7 @@ struct GraphRegionTag {
 
   // The fields that distinguish a tag for the OFFLINE CACHE KEY: everything *semantic* (anything that changes how the
   // offloader groups or gates a task) except `is_set` (a build-time "was this stamped" provenance flag, not a property
-  // of the kernel). This is the SINGLE list gen_offline_cache_key.cpp iterates -- add a field here the moment you add
+  // of the kernel). This is the SINGLE list gen_ir_keyed_cache_key.cpp iterates -- add a field here the moment you add
   // one to the struct, or two kernels that differ only in that field silently share a cached module. The static_assert
   // below ties this list to the struct's size so an >=int-sized field added to the struct but omitted here fails to
   // compile.
@@ -496,7 +496,7 @@ static_assert(sizeof(GraphRegionTag) ==
                           decltype(std::declval<const GraphRegionTag &>().cache_key_members())>::value +
                           sizeof(bool),
                       alignof(GraphRegionTag)),
-              "GraphRegionTag layout changed: add the new field to cache_key_members() (offline cache key) and, if it "
+              "GraphRegionTag layout changed: add the new field to cache_key_members() (IR-keyed cache key) and, if it "
               "is semantic for equality, to equality_members(); keep is_set the last member.");
 
 class Stmt : public IRNode {

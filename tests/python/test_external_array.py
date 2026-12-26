@@ -146,7 +146,7 @@ def test_read_only_argument_is_not_clobbered(container):
     @qd.kernel
     def sum_into_first_element(src: qd.types.NDArray[qd.i32, 1], dst: qd.types.NDArray[qd.i32, 1]):
         for pid in range(src.shape[0]):
-            dst[0] += src[pid]
+            qd.atomic_add(dst[0], src[pid])
 
     src = container.make(8, preset)
     dst = container.make(1, 0)

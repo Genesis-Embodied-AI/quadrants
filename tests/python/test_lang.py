@@ -20,7 +20,7 @@ def test_nested_subscript():
     @qd.kernel
     def inc():
         for i in range(1):
-            x[x[i]] += 1
+            qd.atomic_add(x[x[i]], 1)
 
     inc()
 

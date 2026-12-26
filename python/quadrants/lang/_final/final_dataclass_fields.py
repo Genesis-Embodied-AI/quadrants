@@ -1,78 +1,72 @@
-"""Discover and validate Final dataclass fields and their containers."""
+"""Discover Final dataclass fields, infer their schema annotations, and validate their containers."""
 
 import dataclasses
-import enum
-import sys
 import typing
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-# Supported Final scalar types; enums are handled separately.
-_FINAL_SCALAR_TYPES = frozenset({bool, int, float, str})
+from quadrants.lang._final.final_annotation import dataclass_field_is_final
+from quadrants.lang._final.final_annotation import (  # pylint: disable=unused-import
+    is_final_annotation as is_final_annotation,
+)
+from quadrants.lang._final.final_constant_values import get_final_value_spec_sig
+from quadrants.lang._kernel_types import SpecSigTarget
+from quadrants.lang._runtime_typing.deferred_errors import (
+    create_deferred_member_type_for_invalid_dataclass_member,
+)
 
-# Tailored hints for types where ``Final[T]`` is a likely mistake. Matched by name to avoid import cycles.
-_FINAL_REJECT_HINTS: "dict[str, str]" = {
-    "NdarrayType": "arrays are runtime data, not compile-time constants - drop the ``Final`` and annotate the field "
-    "with ``qd.types.NDArray[dtype, ndim]`` as usual",
-    "MatrixType": "matrices are runtime data, not compile-time constants - drop the ``Final``",
-    "StructType": "``qd.dataclass`` structs are runtime data, not compile-time constants - drop the ``Final``",
-    "Tensor": "``qd.Tensor`` is runtime data, not a compile-time constant - drop the ``Final``",
-    # ``qd.Template`` and ``qd.types.annotations.template`` are both named ``Template``.
-    "Template": "``Final[qd.Template]`` is redundant - a ``qd.Template`` field is already compile-time; use "
-    "``Final[<python type>]`` (e.g. ``Final[int]``) instead",
-}
+MEM_SPEC_SIG = SpecSigTarget.MEMORY
+
+if TYPE_CHECKING:
+    from typing import _SpecialForm
+
+    from quadrants.lang._runtime_typing.types import (
+        DeferredMemberType,
+        FinalValueMemorySpecializationSignatureCache,
+    )
+
+# typing.Final is a marker object, not an ordinary Python class like int.
+# Its runtime implementation is called _SpecialForm.
+#
+# Static type checkers give Final special meaning: they interpret it as part of an annotation,
+# rather than an ordinary value.
+#
+# This cast tells the checker:
+# "Here, treat typing.Final as a marker object that we can store and return."
+#
+# _FINAL_MARKER therefore has type _SpecialForm for type checking.
+# At runtime, cast returns typing.Final unchanged. It does not convert or copy the object.
+#
+# Quoting "_SpecialForm" passes a string instead of looking up the name at runtime.
+# cast ignores that argument and never resolves the string, so the import is only needed for type checking.
+_FINAL_MARKER = typing.cast("_SpecialForm", typing.Final)
 
 
-def is_final_annotation(annotation: Any) -> bool:
-    """Check whether an annotation is a subscripted Final marker.
+def validate_final_field_and_cache_mem_spec_sig(
+    py_obj: object,
+    final_value_mem_spec_sig_by_value_id: "FinalValueMemorySpecializationSignatureCache | None" = None,
+) -> "_SpecialForm | DeferredMemberType":
+    """Validate a Final field and cache its value's specialization signature when a cache is supplied.
 
-    Bare Final is rejected by declaration validation rather than recognized here.
+    Return the Final marker on success or a deferred error description on failure.
+
+    Args:
+        py_obj: The actual Python object stored in the Final field, such as 7.
+        final_value_mem_spec_sig_by_value_id: Cache mapping id(value) to (value, memory specialization signature).
+            Schema inference and kernel selection share successfully validated signatures within the current call.
     """
-    return typing.get_origin(annotation) is typing.Final
+    try:
+        mem_spec_sig = get_final_value_spec_sig(py_obj, spec_sig_target=MEM_SPEC_SIG)
+        if final_value_mem_spec_sig_by_value_id is not None:
+            final_value_mem_spec_sig_by_value_id[id(py_obj)] = (py_obj, mem_spec_sig)
+    except TypeError as error:
+        return create_deferred_member_type_for_invalid_dataclass_member(TypeError, str(error), py_obj)
+    # A schema needs only the marker; the specialization signature and compiler retain the actual value and its type.
+    return _FINAL_MARKER
 
 
 def _describe_annotation(annotation: Any) -> str:
     """Return a readable name for an annotation."""
     return getattr(annotation, "__name__", None) or repr(annotation)
-
-
-def _reject_hint_for(inner: Any) -> str | None:
-    """Return a suggested fix for an unsupported Final annotation, if available."""
-    for name in (type(inner).__name__, _describe_annotation(inner)):
-        hint = _FINAL_REJECT_HINTS.get(name)
-        if hint is not None:
-            return hint
-    return None
-
-
-def _validate_final_inner_type(dc_type: type, field_name: str, annotation: Any) -> None:
-    """Reject Final annotations whose inner type cannot be a compile-time constant."""
-    inner = typing.get_args(annotation)
-    if len(inner) != 1:
-        raise TypeError(
-            f"{dc_type.__name__}.{field_name}: ``typing.Final`` takes exactly one type argument, got "
-            f"``Final[{', '.join(_describe_annotation(a) for a in inner)}]``."
-        )
-    inner_type = inner[0]
-
-    if inner_type in _FINAL_SCALAR_TYPES:
-        return
-    if isinstance(inner_type, type) and issubclass(inner_type, enum.Enum):
-        return
-
-    hint = _reject_hint_for(inner_type)
-    if hint is None:
-        if isinstance(inner_type, type) and dataclasses.is_dataclass(inner_type):
-            hint = (
-                "nested dataclasses are walked structurally - drop the ``Final`` from this field and mark the "
-                "leaf fields inside it as ``Final[...]`` instead"
-            )
-        else:
-            allowed = ", ".join(sorted(t.__name__ for t in _FINAL_SCALAR_TYPES))
-            hint = f"``Final[T]`` supports T in {{{allowed}}} or an ``enum.Enum`` subclass"
-    raise TypeError(
-        f"{dc_type.__name__}.{field_name}: ``Final[{_describe_annotation(inner_type)}]`` cannot be baked as a "
-        f"Quadrants compile-time constant - {hint}."
-    )
 
 
 def _rebinding_is_prevented(dc_type: type) -> bool:
@@ -87,13 +81,13 @@ def _rebinding_is_prevented(dc_type: type) -> bool:
 
 
 # Cache nested Final paths by type identity. Retain each type to prevent id reuse.
-_final_path_cache: "dict[int, tuple[type, tuple[str, ...] | None]]" = {}
+_first_direct_or_nested_final_field_path_by_dataclass_type: "dict[int, tuple[type, tuple[str, ...] | None]]" = {}
 
 
 def _first_final_path(dc_type: type, visiting: "frozenset[int]") -> "tuple[str, ...] | None":
     """Validate nested dataclass declarations and return the first Final field path, if any."""
-    entry = _final_path_cache.get(id(dc_type))
-    if entry is not None and entry[0] is dc_type:  # identity guard against a recycled ``id``
+    entry = _first_direct_or_nested_final_field_path_by_dataclass_type.get(id(dc_type))
+    if entry is not None and entry[0] is dc_type:  # identity guard against a recycled `id`
         return entry[1]
     # IDs keep custom metaclass equality and hashing out of cycle detection.
     if id(dc_type) in visiting:
@@ -108,31 +102,8 @@ def _first_final_path(dc_type: type, visiting: "frozenset[int]") -> "tuple[str, 
                 if child is not None:
                     path = (field.name,) + child
                     break
-    _final_path_cache[id(dc_type)] = (dc_type, path)
+    _first_direct_or_nested_final_field_path_by_dataclass_type[id(dc_type)] = (dc_type, path)
     return path
-
-
-def _string_annotation_looks_final(dc_type: type, field_name: str, annotation: str) -> bool:
-    """Check whether a string annotation appears to name Final.
-
-    Resolve fields separately so an unrelated unresolved annotation cannot hide a Final marker. Like get_type_hints,
-    this evaluates annotation expressions from the defining module.
-    """
-    globalns: dict = {}
-    localns: dict = {}
-    for klass in dc_type.__mro__:
-        if field_name in getattr(klass, "__annotations__", {}):
-            module = sys.modules.get(klass.__module__)
-            globalns = getattr(module, "__dict__", None) or {}
-            localns = dict(vars(klass))
-            break
-    for expr in (annotation.strip(), annotation.split("[", 1)[0].strip()):
-        try:
-            resolved = eval(expr, globalns, localns)
-        except Exception:
-            continue
-        return resolved is typing.Final or is_final_annotation(resolved)
-    return "Final" in annotation
 
 
 def _build_final_plan(dc_type: type) -> "frozenset[str]":
@@ -140,43 +111,26 @@ def _build_final_plan(dc_type: type) -> "frozenset[str]":
     final_names = []
     for field in dataclasses.fields(dc_type):
         annotation = field.type
-        if isinstance(annotation, str):
-            # Reject string Final annotations rather than silently treating them as runtime fields.
-            if _string_annotation_looks_final(dc_type, field.name, annotation):
-                raise TypeError(
-                    f"{dc_type.__name__}.{field.name}: annotation is the unresolved string {annotation!r}. Quadrants "
-                    f"cannot see ``Final`` through a string annotation, so this field would silently become a runtime "
-                    f"kernel argument. Remove ``from __future__ import annotations`` from the module defining "
-                    f"{dc_type.__name__}, or annotate with the real type object."
-                )
-            continue
-        if annotation is typing.Final:
-            # Reject bare Final, which is_final_annotation does not recognize.
-            raise TypeError(
-                f"{dc_type.__name__}.{field.name}: bare ``typing.Final`` is not supported as a Quadrants "
-                f"compile-time template field. Write ``Final[T]`` with a concrete type, e.g. "
-                f"``{field.name}: Final[int]``."
-            )
-        if not is_final_annotation(annotation):
-            # A ``Final``-like form that is not ``typing.Final`` would also silently become a runtime arg.
+        if not dataclass_field_is_final(dc_type, field.name, annotation):
+            # A `Final`-like form that is not `typing.Final` would also silently become a runtime arg.
             origin = typing.get_origin(annotation)
             if origin is not None and "Final" in _describe_annotation(origin):
                 raise TypeError(
-                    f"{dc_type.__name__}.{field.name}: annotation {annotation!r} looks like a ``Final`` special form "
-                    f"but is not ``typing.Final`` (got origin {origin!r}). Use ``typing.Final`` from the standard "
+                    f"{dc_type.__name__}.{field.name}: annotation {annotation!r} looks like a `Final` special form "
+                    f"but is not `typing.Final` (got origin {origin!r}). Use `typing.Final` from the standard "
                     f"library."
                 )
             continue
-        _validate_final_inner_type(dc_type, field.name, annotation)
         final_names.append(field.name)
 
     if final_names and not _rebinding_is_prevented(dc_type):
-        # ``lookup`` memoises on ``id(arg)``, so a reassignment after launch one would reuse the stale kernel.
+        # `build_mem_spec_sig` memoises on `id(arg)`, so a reassignment after launch one would reuse the
+        # stale kernel.
         raise TypeError(
-            f"{dc_type.__name__} has ``Final`` field(s) {sorted(final_names)} but is not frozen. A ``Final`` field's "
+            f"{dc_type.__name__} has `Final` field(s) {sorted(final_names)} but is not frozen. A `Final` field's "
             f"value is baked into the compiled kernel, so it must not be reassignable - reassigning it would silently "
             f"keep using the kernel compiled for the old value. Declare the class as "
-            f"``@dataclasses.dataclass(frozen=True)`` (or ``unsafe_hash=True`` if you must keep it mutable and accept "
+            f"`@dataclasses.dataclass(frozen=True)` (or `unsafe_hash=True` if you must keep it mutable and accept "
             f"responsibility for never reassigning these fields)."
         )
 
@@ -190,27 +144,27 @@ def _build_final_plan(dc_type: type) -> "frozenset[str]":
                 continue
             leaf = ".".join((dc_type.__name__, field.name) + nested)
             raise TypeError(
-                f"{dc_type.__name__} is not frozen but reaches the ``Final`` field {leaf} through its field "
-                f"``{field.name}``. A ``Final`` value is baked into the compiled kernel, so no dataclass on the path "
-                f"to it may be reassignable - rebinding ``{dc_type.__name__}.{field.name}`` would silently keep using "
+                f"{dc_type.__name__} is not frozen but reaches the `Final` field {leaf} through its field "
+                f"`{field.name}`. A `Final` value is baked into the compiled kernel, so no dataclass on the path "
+                f"to it may be reassignable - rebinding `{dc_type.__name__}.{field.name}` would silently keep using "
                 f"the kernel compiled for the previous value. Declare {dc_type.__name__} as "
-                f"``@dataclasses.dataclass(frozen=True)`` (or ``unsafe_hash=True`` if you must keep it mutable and "
-                f"accept responsibility for never reassigning ``{field.name}``)."
+                f"`@dataclasses.dataclass(frozen=True)` (or `unsafe_hash=True` if you must keep it mutable and "
+                f"accept responsibility for never reassigning `{field.name}`)."
             )
     return frozenset(final_names)
 
 
 # Cache Final field names by type identity. Retain each type to prevent id reuse.
-_final_plan_cache: "dict[int, tuple[type, frozenset[str]]]" = {}
+_direct_final_field_names_by_dataclass_type: "dict[int, tuple[type, frozenset[str]]]" = {}
 
 
 def final_field_names(dc_type: Any) -> "frozenset[str]":
     """Return cached Final field names, validating declarations on the first lookup."""
-    entry = _final_plan_cache.get(id(dc_type))
-    if entry is not None and entry[0] is dc_type:  # identity guard against a recycled ``id``
+    entry = _direct_final_field_names_by_dataclass_type.get(id(dc_type))
+    if entry is not None and entry[0] is dc_type:  # identity guard against a recycled `id`
         return entry[1]
     names = _build_final_plan(dc_type)
-    _final_plan_cache[id(dc_type)] = (dc_type, names)
+    _direct_final_field_names_by_dataclass_type[id(dc_type)] = (dc_type, names)
     return names
 
 

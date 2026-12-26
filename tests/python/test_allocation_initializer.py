@@ -431,7 +431,7 @@ def test_initializer_tensor_default_backend() -> None:
     # The tensor factory must initialize its default ndarray backend and preserve later fills.
     tensor = qd.tensor(dtype=qd.i32, shape=(), fill=7)
     assert isinstance(tensor, qd.Tensor)
-    assert isinstance(tensor._unwrap(), qd.Ndarray)
+    assert isinstance(tensor._impl, qd.Ndarray)
     assert tensor[()] == 7
     tensor.fill(3)
     assert tensor[()] == 3

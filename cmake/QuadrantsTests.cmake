@@ -21,7 +21,7 @@ file(GLOB_RECURSE QUADRANTS_TESTS_SOURCE
         "tests/cpp/rhi/common/*.cpp"
         "tests/cpp/struct/*.cpp"
         "tests/cpp/transforms/*.cpp"
-        "tests/cpp/offline_cache/*.cpp")
+        "tests/cpp/ir_keyed_cache/*.cpp")
 
 if(QD_WITH_LLVM)
   file(GLOB QUADRANTS_TESTS_LLVM_SOURCE "tests/cpp/llvm/*.cpp")

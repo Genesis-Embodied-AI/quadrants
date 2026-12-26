@@ -162,7 +162,7 @@ class Tape:
             >>> @qd.kernel
             >>> def sum(a: qd.float32):
             >>>     for I in qd.grouped(x):
-            >>>         y[()] += x[I] ** a
+            >>>         qd.atomic_add(y[()], x[I] ** a)
             >>>
             >>> with qd.ad.Tape(loss = y):
             >>>     sum(2)

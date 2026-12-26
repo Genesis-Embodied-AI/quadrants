@@ -1,7 +1,7 @@
 #include "quadrants/program/function.h"
 #include "quadrants/program/program.h"
 #include "quadrants/ir/transforms.h"
-#include "quadrants/analysis/offline_cache_util.h"
+#include "quadrants/analysis/ir_keyed_cache_util.h"
 
 namespace quadrants::lang {
 
@@ -25,7 +25,7 @@ void Function::set_function_body(const std::function<void()> &func) {
 
   if (program->compile_config().offline_cache) {  // For generating AST-Key
     std::ostringstream oss;
-    gen_offline_cache_key(ir.get(), &oss);
+    gen_ir_keyed_cache_key(ir.get(), &oss);
     ast_serialization_data_ = oss.str();
   }
 }

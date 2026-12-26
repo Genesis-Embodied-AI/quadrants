@@ -1,16 +1,16 @@
-"""Tests for ``qd.tensor(..., backend=NDARRAY, layout=...)``.
+"""Tests for `qd.tensor(..., backend=NDARRAY, layout=...)`.
 
-an earlier change added the AST subscript-rewrite plumbing for layout-tagged ``AnyArray``s; an earlier change wires it
-through the public factory so users no longer need the internal ``_with_layout`` helper.
+an earlier change added the AST subscript-rewrite plumbing for layout-tagged `AnyArray`s; an earlier change wires it
+through the public factory so users no longer need the internal `_with_layout` helper.
 
 Contract verified here:
 
-- ``shape`` is the **canonical** shape the user indexes inside kernels; ``Ndarray.shape`` inverts the layout permutation
-  when ``_qd_layout`` is set so the user-facing contract is consistent across backends.
-- The underlying allocation is sized to the *physical* (permuted) shape (``_physical_shape``), but ``to_numpy()``
+- `shape` is the **canonical** shape the user indexes inside kernels; `Ndarray.shape` inverts the layout permutation
+  when `_qd_layout` is set so the user-facing contract is consistent across backends.
+- The underlying allocation is sized to the *physical* (permuted) shape (`_physical_shape`), but `to_numpy()`
   permutes back to the canonical view so callers never have to reason about the layout.
-- The instance is auto-tagged with ``_qd_layout`` so kernel subscripts ``x[i, j, ...]`` are rewritten correctly.
-- ``order=`` is still rejected as a keyword.
+- The instance is auto-tagged with `_qd_layout` so kernel subscripts `x[i, j, ...]` are rewritten correctly.
+- `order=` is still rejected as a keyword.
 - Identity layouts produce no tag and behave exactly like a plain untagged ndarray.
 """
 
@@ -31,15 +31,15 @@ from tests.helpers import test_utils
 def test_factory_no_layout_does_not_tag():
     qd.init(arch=qd.x64)
     a = qd.tensor(qd.i32, shape=(3, 4), backend=qd.Backend.NDARRAY)
-    assert getattr(a._unwrap(), "_qd_layout", None) is None
+    assert getattr(a._impl, "_qd_layout", None) is None
     assert tuple(a.shape) == (3, 4)
 
 
 def test_factory_identity_layout_does_not_tag():
-    """Identity layout collapses to ``None`` (matches the FIELD path)."""
+    """Identity layout collapses to `None` (matches the FIELD path)."""
     qd.init(arch=qd.x64)
     a = qd.tensor(qd.i32, shape=(3, 4), backend=qd.Backend.NDARRAY, layout=(0, 1))
-    assert getattr(a._unwrap(), "_qd_layout", None) is None
+    assert getattr(a._impl, "_qd_layout", None) is None
     assert tuple(a.shape) == (3, 4)
 
 
@@ -59,7 +59,7 @@ def test_factory_non_identity_layout_allocates_physical_and_tags():
     a = qd.tensor(qd.i32, shape=(3, 4), backend=qd.Backend.NDARRAY, layout=(1, 0))
     # Canonical shape is what the user passed; physical buffer is (4, 3).
     assert tuple(a.shape) == (3, 4)
-    impl = a._unwrap()
+    impl = a._impl
     assert tuple(impl._physical_shape) == (4, 3)
     assert impl._qd_layout == (1, 0)
 
@@ -69,7 +69,7 @@ def test_factory_non_identity_rank3_layout_allocates_physical_and_tags():
     a = qd.tensor(qd.i32, shape=(2, 3, 4), backend=qd.Backend.NDARRAY, layout=(2, 0, 1))
     # Canonical (2, 3, 4); physical buffer = (4, 2, 3) per layout (2, 0, 1).
     assert tuple(a.shape) == (2, 3, 4)
-    impl = a._unwrap()
+    impl = a._impl
     assert tuple(impl._physical_shape) == (4, 2, 3)
     assert impl._qd_layout == (2, 0, 1)
 
@@ -96,7 +96,7 @@ def test_factory_layout_rank2_transpose_matches_direct_canonical():
     """Same kernel + same canonical shape, two ndarrays:
     - direct (no layout): canonical == physical == (3, 4).
     - factory-tagged (layout=(1, 0)): canonical == (3, 4), physical == (4, 3).
-    ``to_numpy()`` returns the canonical view in both cases, so the two numpy arrays must compare equal
+    `to_numpy()` returns the canonical view in both cases, so the two numpy arrays must compare equal
     element-for-element.
     """
     M, N = 3, 4
@@ -143,7 +143,7 @@ def test_factory_layout_rank3_all_permutations(layout):
     # User-facing shape is canonical regardless of layout.
     assert tuple(a.shape) == canonical
     physical = tuple(canonical[axis] for axis in layout)
-    impl = a._unwrap()
+    impl = a._impl
     assert tuple(impl._physical_shape) == physical
     # Identity layout collapses to no tag (matches the FIELD path).
     if layout == tuple(range(3)):
@@ -246,7 +246,7 @@ def test_factory_layout_distinguishes_cache_entries():
     a_swap = qd.tensor(qd.i32, shape=(M, N), backend=qd.Backend.NDARRAY, layout=(1, 0))
 
     k(a_id)
-    assert len(k._primal.mapper.mapping) == 1
+    assert len(k._primal._mapper.mapping) == 1
 
     k(a_swap)
-    assert len(k._primal.mapper.mapping) == 2
+    assert len(k._primal._mapper.mapping) == 2

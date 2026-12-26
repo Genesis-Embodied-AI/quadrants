@@ -1,9 +1,9 @@
-"""Pin the **physical-byte equivalence** contract for ``layout=``.
+"""Pin the **physical-byte equivalence** contract for `layout=`.
 
 Motivation:
 
-The ``layout=`` kwarg on ``qd.tensor`` is documented as a *physical memory permutation*: ``shape`` is the canonical
-(user-indexed) shape, and ``layout`` describes the order in which canonical axes are materialised in memory, outermost
+The `layout=` kwarg on `qd.tensor` is documented as a *physical memory permutation*: `shape` is the canonical
+(user-indexed) shape, and `layout` describes the order in which canonical axes are materialised in memory, outermost
 first. The promise to downstream users (in particular Genesis kernels) is that:
 
     qd.tensor(dtype, shape=S_natural, backend=X)
@@ -17,19 +17,19 @@ allocate **byte-identical** physical buffers. Equivalently: indexing the second 
 writes to the *same* raw memory address as indexing the first tensor with the natural key.
 
 That promise drives the canonical-shape rewrites Genesis is doing for its constraint-state tensors, where shape
-``(n_constraints, B)`` is being rotated to ``(B, n_constraints)`` with ``layout=(1, 0)`` so that batch-major access
+`(n_constraints, B)` is being rotated to `(B, n_constraints)` with `layout=(1, 0)` so that batch-major access
 patterns at the call sites read more naturally without changing the underlying memory order. If the rewrite quietly
 produced a different physical buffer, every kernel access would land on a different cache line and the rewrite would
 silently regress performance.
 
-Existing layout tests in ``test_tensor_layout.py`` / ``test_tensor_factory_layout_ndarray.py`` /
-``test_tensor_layout_interop.py`` cover the canonical-view contract (``shape``, ``to_numpy``, ``to_torch``,
-``to_dlpack``, ``.grad``), and ``test_to_dlpack_layout_shows_up_as_strides_not_shape`` confirms the DLPack view uses
+Existing layout tests in `test_tensor_layout.py` / `test_tensor_factory_layout_ndarray.py` /
+`test_tensor_layout_interop.py` cover the canonical-view contract (`shape`, `to_numpy`, `to_torch`,
+`to_dlpack`, `.grad`), and `test_to_dlpack_layout_shows_up_as_strides_not_shape` confirms the DLPack view uses
 non-contiguous strides on layout-tagged tensors. None of them assert that the *raw bytes* of two equivalent
 (canonical, layout) configurations are bit-identical, which is the property this file pins.
 
 Method: write a single sentinel via host setitem at canonical-equivalent positions on both tensors, dump the raw 1-D
-byte view via DLPack (which, unlike ``to_torch()``, returns a faithful non-copy view of the underlying allocation),
+byte view via DLPack (which, unlike `to_torch()`, returns a faithful non-copy view of the underlying allocation),
 and assert the raw arrays compare equal.
 """
 
@@ -47,8 +47,8 @@ BACKEND_IDS = ["field", "ndarray"]
 def _raw_view(tensor):
     """Return a 1-D numpy view of the underlying physical allocation.
 
-    Goes through DLPack to bypass the canonical-view permutation that ``to_torch()`` materialises (see
-    ``test_to_dlpack_layout_shows_up_as_strides_not_shape``); the untyped storage of the resulting torch tensor *is*
+    Goes through DLPack to bypass the canonical-view permutation that `to_torch()` materialises (see
+    `test_to_dlpack_layout_shows_up_as_strides_not_shape`); the untyped storage of the resulting torch tensor *is*
     the underlying physical buffer.
     """
     torch = pytest.importorskip("torch")
@@ -76,7 +76,7 @@ def _invert(layout):
 
 @pytest.mark.parametrize("backend", BACKENDS, ids=BACKEND_IDS)
 def test_layout_rank2_transpose_is_byte_identical_to_default(backend):
-    """``qd.tensor(shape=(N, B))`` and ``qd.tensor(shape=(B, N), layout=(1, 0))`` must have byte-identical physical
+    """`qd.tensor(shape=(N, B))` and `qd.tensor(shape=(B, N), layout=(1, 0))` must have byte-identical physical
     allocations.
 
     Sentinel write at canonical-equivalent positions:
@@ -123,8 +123,8 @@ def test_layout_rank2_transpose_full_pattern_byte_identical(backend):
 
 
 # ---------------------------------------------------------------------------
-# Rank-3: parameterise over every non-identity permutation. The contract generalises: for any ``layout`` permutation,
-# allocating with ``shape=permute(canonical, layout)`` and ``layout=invert(layout)`` must match the natural-canonical
+# Rank-3: parameterise over every non-identity permutation. The contract generalises: for any `layout` permutation,
+# allocating with `shape=permute(canonical, layout)` and `layout=invert(layout)` must match the natural-canonical
 # default.
 # ---------------------------------------------------------------------------
 
@@ -225,8 +225,8 @@ def test_layout_identity_is_byte_identical_to_no_layout(backend):
 
 # ---------------------------------------------------------------------------
 # Negative control on NDARRAY (whose physical allocation is not subject to the field-side global SNode root-tree
-# fusion that can collapse distinct-shape ``qd.field`` allocations into surprising layouts on the CPU x64 backend).
-# Without ``layout=(1, 0)``, simply swapping the canonical shape must produce a *different* physical buffer.
+# fusion that can collapse distinct-shape `qd.field` allocations into surprising layouts on the CPU x64 backend).
+# Without `layout=(1, 0)`, simply swapping the canonical shape must produce a *different* physical buffer.
 # ---------------------------------------------------------------------------
 
 
@@ -247,8 +247,8 @@ def test_layout_negative_control_ndarray_swapped_shape_no_layout_differs():
     parent_raw = _raw_view(parent)
     swapped_raw = _raw_view(swapped_no_layout)
     assert parent_raw.shape == swapped_raw.shape == (N * B,)
-    # The two buffers must NOT match: without ``layout=(1, 0)``, shape ``(B, N)`` row-major lays ``b`` out as the slow
-    # axis, not ``c``.
+    # The two buffers must NOT match: without `layout=(1, 0)`, shape `(B, N)` row-major lays `b` out as the slow
+    # axis, not `c`.
     assert not np.array_equal(parent_raw, swapped_raw), (
         "negative control failed: shape-swap-without-layout produced a "
         "byte-identical buffer; the byte-identity tests above could be "

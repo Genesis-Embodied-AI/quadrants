@@ -1,15 +1,15 @@
-"""Tests for ``@qd.func(requires_top_level=True)``.
+"""Tests for `@qd.func(requires_top_level=True)`.
 
-A func marked ``requires_top_level=True`` may only be called at the **top level** of a kernel (or
-directly inside a ``while qd.graph.do_while(...)`` body, which the compiler also treats as top level).
-Calling it nested inside ordinary runtime ``for`` / ``if`` / ``while`` control flow is rejected at
+A func marked `requires_top_level=True` may only be called at the **top level** of a kernel (or
+directly inside a `while qd.graph.do_while(...)` body, which the compiler also treats as top level).
+Calling it nested inside ordinary runtime `for` / `if` / `while` control flow is rejected at
 compile time with a :class:`QuadrantsSyntaxError`, because nesting demotes the func's per-phase
 top-level loops out of top-level position (collapsing the inter-phase grid-wide barriers) and would
-otherwise silently corrupt the result. ``qd.static`` (compile-time) loops do not trip the check.
+otherwise silently corrupt the result. `qd.static` (compile-time) loops do not trip the check.
 
 The check also applies *transitively*: reaching the marked func through one or more intermediate
-unmarked ``@qd.func`` helpers that were themselves called from runtime control flow is rejected too,
-since ``@qd.func`` bodies are inlined into the caller.
+unmarked `@qd.func` helpers that were themselves called from runtime control flow is rejected too,
+since `@qd.func` bodies are inlined into the caller.
 """
 
 import numpy as np
@@ -43,7 +43,7 @@ def test_top_level_call_is_allowed():
 
 @test_utils.test(arch=qd.cpu)
 def test_static_loop_is_allowed():
-    """A ``qd.static`` loop is compile-time unrolled, so the call stays top level and is allowed."""
+    """A `qd.static` loop is compile-time unrolled, so the call stays top level and is allowed."""
 
     @qd.func(requires_top_level=True)
     def bump(x: Template, n):
@@ -116,7 +116,7 @@ def test_nested_in_runtime_while_is_rejected():
 
 @test_utils.test(arch=qd.cpu)
 def test_unmarked_func_is_unaffected():
-    """A plain ``@qd.func`` (the default) may still be nested in runtime control flow."""
+    """A plain `@qd.func` (the default) may still be nested in runtime control flow."""
 
     @qd.func
     def bump(x: Template, n):
@@ -135,7 +135,7 @@ def test_unmarked_func_is_unaffected():
 
 @test_utils.test(arch=qd.cpu)
 def test_indirect_nested_in_runtime_for_is_rejected():
-    """Reaching the marked func through an unmarked helper that is itself nested in a runtime ``for``
+    """Reaching the marked func through an unmarked helper that is itself nested in a runtime `for`
     must still be rejected: the helper is inlined, so the marked func's phase loops still end up nested."""
 
     @qd.func(requires_top_level=True)
@@ -255,7 +255,7 @@ def test_top_level_call_via_helper_is_allowed():
 @test_utils.test(arch=qd.cpu)
 def test_helper_with_top_level_return_called_in_runtime_if_is_allowed():
     """Regression guard for the fix: the inherited non-static-control-flow context must NOT be the same flag
-    that gates ``build_Return``. A helper with a top-level ``return`` called from inside a runtime ``if`` must
+    that gates `build_Return`. A helper with a top-level `return` called from inside a runtime `if` must
     still compile (otherwise we would spuriously raise 'Return inside non-static if/for is not supported')."""
 
     @qd.func
@@ -275,7 +275,7 @@ def test_helper_with_top_level_return_called_in_runtime_if_is_allowed():
 
 @test_utils.test(arch=qd.cpu)
 def test_bare_func_decorator_still_works():
-    """Regression for the dual bare/factory decorator: bare ``@qd.func`` keeps working."""
+    """Regression for the dual bare/factory decorator: bare `@qd.func` keeps working."""
 
     @qd.func
     def add2(x):
@@ -292,8 +292,8 @@ def test_bare_func_decorator_still_works():
 
 @test_utils.test(arch=qd.cpu)
 def test_class_func_detection_still_works():
-    """Regression for the decorator's stack-frame handling: ``@qd.func`` on a class method must
-    still be detected as a class func so it binds ``self`` correctly."""
+    """Regression for the decorator's stack-frame handling: `@qd.func` on a class method must
+    still be detected as a class func so it binds `self` correctly."""
 
     @qd.data_oriented
     class C:
@@ -315,7 +315,7 @@ def test_class_func_detection_still_works():
 
 @test_utils.test(arch=qd.cuda)
 def test_graph_do_while_body_counts_as_top_level():
-    """A ``graph_do_while`` body is treated as top level, so a requires_top_level func may be called
+    """A `graph_do_while` body is treated as top level, so a requires_top_level func may be called
     directly inside it."""
 
     @qd.func(requires_top_level=True)

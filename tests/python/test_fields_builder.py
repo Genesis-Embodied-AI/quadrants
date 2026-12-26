@@ -210,7 +210,7 @@ def test_field_builder_place_grad():
     @qd.kernel
     def calc_loss(arr: qd.Template, loss: qd.Template):
         for i in arr:
-            loss[()] += arr[i]
+            qd.atomic_add(loss[()], arr[i])
 
     arr = qd.field(qd.f32, needs_grad=True)
     fb0 = qd.FieldsBuilder()

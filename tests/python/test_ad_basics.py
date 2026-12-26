@@ -298,7 +298,7 @@ def test_select():
     @qd.kernel
     def func():
         for i in range(N):
-            loss[i] += qd.select(i % 2, x[i], y[i])
+            qd.atomic_add(loss[i], qd.select(i % 2, x[i], y[i]))
 
     func()
     func.grad()
@@ -363,8 +363,8 @@ def test_obey_kernel_simplicity():
             # OK: nested for loop
             for j in qd.static(range(3)):
                 # OK: a series of non-for-loop statements
-                y[i] += x[i] * 42
-                y[i] -= x[i] * 5
+                qd.atomic_add(y[i], x[i] * 42)
+                qd.atomic_sub(y[i], x[i] * 5)
 
     y.grad[0] = 1.0
     x[0] = 0.1
@@ -387,7 +387,7 @@ def test_violate_kernel_simplicity1():
         for i in x:
             y[i] = x[i] * 42
             for j in qd.static(range(3)):
-                y[i] += x[i]
+                qd.atomic_add(y[i], x[i])
 
     func()
     func.grad()
@@ -405,8 +405,8 @@ def test_violate_kernel_simplicity2():
     def func():
         for i in x:
             for j in qd.static(range(3)):
-                y[i] += x[i]
-            y[i] += x[i] * 42
+                qd.atomic_add(y[i], x[i])
+            qd.atomic_add(y[i], x[i] * 42)
 
     func()
     func.grad()
@@ -486,7 +486,7 @@ def test_ad_frac():
     @qd.kernel
     def calc_loss(input_field: qd.Template, loss: qd.Template):
         for i in input_field:
-            loss[()] += input_field[i]
+            qd.atomic_add(loss[()], input_field[i])
 
     n = 10
     field0 = qd.field(dtype=qd.f32, shape=(n,), needs_grad=True)
@@ -562,3 +562,26 @@ def test_ad_set_loss_grad():
 
     assert loss[()] == 4
     assert x.grad[()] == 4
+
+
+@pytest.mark.parametrize("mode", ["reverse", "forward", "validation"])
+@test_utils.test(arch=qd.cpu, opt_level=0, debug=True)
+def test_autodiff_requires_optimization(mode: str) -> None:
+    """Check that automatic differentiation rejects opt_level=0 without changing the configured level."""
+    x = qd.field(qd.f32, shape=(), needs_grad=True, needs_dual=True)
+    y = qd.field(qd.f32, shape=(), needs_grad=True, needs_dual=True)
+
+    @qd.kernel
+    def square():
+        y[None] = x[None] * x[None]
+
+    with pytest.raises(qd.QuadrantsRuntimeError, match="Automatic differentiation requires opt_level >= 1"):
+        if mode == "reverse":
+            square.grad()
+        elif mode == "forward":
+            with qd.ad.FwdMode(loss=y, param=x, seed=[1.0]):
+                square()
+        else:
+            with qd.ad.Tape(y, validation=True):
+                square()
+    assert qd.lang.impl.current_cfg().opt_level == 0

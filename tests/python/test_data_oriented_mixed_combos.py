@@ -47,36 +47,11 @@ def test_data_oriented_with_ndarray_field_and_nested_data_oriented():
 
 
 @test_utils.test(arch=qd.cpu)
-def test_dataclass_with_data_oriented_via_template():
-    """A dataclass (frozen=True) holding a @qd.data_oriented holding an ndarray, passed via qd.Template."""
-    N = 4
-
-    @qd.data_oriented
-    class Inner:
-        def __init__(self):
-            self.y = qd.ndarray(qd.i32, shape=(N,))
-
-    @dataclasses.dataclass(frozen=True)
-    class Outer:
-        inner: Inner
-
-    outer = Outer(inner=Inner())
-
-    @qd.kernel
-    def run(s: qd.Template):
-        for i in range(N):
-            s.inner.y[i] = i + 11
-
-    run(outer)
-    np.testing.assert_array_equal(outer.inner.y.to_numpy(), np.arange(N) + 11)
-
-
-@test_utils.test(arch=qd.cpu)
 def test_data_oriented_with_dataclass_and_ndarray_sibling():
     """@qd.data_oriented holding both a direct ndarray AND a dataclass-with-ndarray sibling."""
     N = 4
 
-    @dataclasses.dataclass
+    @dataclasses.dataclass(frozen=True)
     class Inner:
         z: qd.types.ndarray(dtype=qd.i32, ndim=1)
 

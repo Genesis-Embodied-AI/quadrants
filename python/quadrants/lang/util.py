@@ -1,14 +1,9 @@
-# pyright: reportPrivateImportUsage=false
-# Reason: this file accesses public torch API (torch.zeros, torch.float32,
-# torch.bool, ...) which the torch stubs (as of pyright 1.1.409) flag as
-# private because they are not explicitly re-exported via __all__ /
-# `from ... import ... as ...`. The accesses are intended public API.
 import functools
 import os
 import traceback
 import types
 import warnings
-from typing import Any
+from typing import TYPE_CHECKING, Any, ClassVar, Protocol, TypeGuard
 
 import numpy as np
 from colorama import Fore, Style
@@ -16,6 +11,8 @@ from colorama import Fore, Style
 from quadrants._lib import core as _qd_core
 from quadrants._logging import is_logging_effective
 from quadrants.lang import impl
+from quadrants.lang._weak_identity_cache import WeakIdentityCache
+from quadrants.lang.exception import QuadrantsRuntimeTypeError
 from quadrants.types import Template
 from quadrants.types.primitive_types import (
     all_types,
@@ -33,7 +30,29 @@ from quadrants.types.primitive_types import (
     u64,
 )
 
+if TYPE_CHECKING:
+    from quadrants.lang._runtime_typing.types import DataclassInstance
+
 MAP_TYPE_IDS = {id(dtype): dtype for dtype in all_types}
+
+
+def cast_float(x: float | np.floating | np.integer | int) -> float:
+    if not isinstance(x, (int, float, np.integer, np.floating)):
+        raise ValueError(f"Invalid argument type '{type(x)}")
+    return float(x)
+
+
+def cast_int(x: int | np.integer) -> int:
+    if not isinstance(x, (int, np.integer)):
+        raise ValueError(f"Invalid argument type '{type(x)}")
+    return int(x)
+
+
+def get_member_at_path(py_obj: Any, path: tuple[str, ...]) -> Any:
+    """Follow the attribute names in path and return the resulting object."""
+    for name in path:
+        py_obj = getattr(py_obj, name)
+    return py_obj
 
 
 def has_pytorch():
@@ -331,13 +350,48 @@ def get_traceback(stacklevel=1):
     return "".join(traceback.format_list(s))
 
 
-def is_data_oriented(obj: Any) -> bool:
-    # Look up ``_data_oriented`` directly via ``__dict__`` on each class in the MRO, never through ``getattr``. Some
-    # third-party metaclasses (notably Pydantic's ``ModelMetaclass``) override ``__getattr__`` and recurse infinitely
-    # on missing attributes when probed for arbitrary names — ``getattr(type(obj), "_data_oriented", False)`` blows
-    # the stack on a Genesis ``RigidOptions`` instance. The MRO walk via ``__dict__`` skips any descriptor /
-    # ``__getattr__`` machinery; ``@qd.data_oriented`` always sets the flag directly on the decorated class so this
-    # finds it via ``cls.__dict__["_data_oriented"]`` without ever touching the metaclass attribute protocol.
+class DataOriented(Protocol):
+    """An instance whose class carries the data-oriented marker."""
+
+    _data_oriented: ClassVar[bool]
+
+
+# Class layouts do not depend on qd.init settings; weak keys release entries when classes are collected.
+_has_slots_by_data_oriented_class: WeakIdentityCache[bool] = WeakIdentityCache()
+
+
+def cached_reject_slotted_data_oriented_class(data_oriented_class: type) -> None:
+    """Reject slotted data-oriented kernel containers, caching the check by class identity."""
+    has_slots = _has_slots_by_data_oriented_class.get(data_oriented_class)
+    if has_slots is None:
+        # Empty-slot bases such as ABC are safe when the instance still has a dictionary.
+        # Member descriptors identify actual slot storage, rather than the __slots__ declaration.
+        # Named-tuple subclasses can have a dictionary, but their named values still live in tuple storage.
+        # Their field descriptors are not MemberDescriptorType, so the MRO check below does not catch them.
+        has_slots = issubclass(data_oriented_class, tuple) or (
+            # CPython uses __dictoffset__ to locate the instance dictionary pointer in the object's memory layout.
+            # Zero means no instance dictionary; positive and negative values both indicate dictionary support.
+            data_oriented_class.__dictoffset__ == 0
+            or any(
+                isinstance(member, types.MemberDescriptorType)
+                for base in data_oriented_class.__mro__
+                for member in base.__dict__.values()
+            )
+        )
+        _has_slots_by_data_oriented_class[data_oriented_class] = has_slots
+    if has_slots:
+        raise QuadrantsRuntimeTypeError(
+            f"Data-oriented class {data_oriented_class.__name__!r} cannot be passed to a kernel "
+            "because it lacks an instance dictionary or stores members in slots. "
+            "Use an ordinary data-oriented class with members stored in __dict__, not a slotted class or named tuple."
+        )
+
+
+def is_data_oriented(obj: object) -> TypeGuard[DataOriented]:
+    """Check whether the object's class inherits the data-oriented marker.
+
+    Class dictionaries bypass metaclass attribute hooks, which can recurse indefinitely on Genesis's Pydantic objects.
+    """
     for klass in type(obj).__mro__:
         flag = klass.__dict__.get("_data_oriented")
         if flag is not None:
@@ -345,32 +399,21 @@ def is_data_oriented(obj: Any) -> bool:
     return False
 
 
-def wants_runtime_primitives(obj: Any) -> bool:
-    # True when ``obj`` is an instance of a class decorated ``@qd.data_oriented(template_primitives=False)``, meaning
-    # its primitive (int/float/bool) members should be lifted into runtime scalar kernel args rather than baked into
-    # the compiled kernel as compile-time constants. Uses the same metaclass-safe MRO ``__dict__`` walk as
-    # ``is_data_oriented`` (never ``getattr``). The flag stores the ``template_primitives`` value (True = bake, the
-    # default), so runtime-lifting is requested iff the nearest flag in the MRO is explicitly ``False``.
-    for klass in type(obj).__mro__:
-        flag = klass.__dict__.get("_qd_template_primitives")
-        if flag is not None:
-            return flag is False
-    return False
+def is_dataclass_instance(obj: Any) -> TypeGuard["DataclassInstance"]:
+    """Recognize a dataclass instance, excluding class objects.
 
-
-def is_dataclass_instance(obj: Any) -> bool:
-    # Metaclass-safe replacement for ``dataclasses.is_dataclass(obj) and not isinstance(obj, type)``. The stdlib
-    # implementation calls ``hasattr(type(obj), '__dataclass_fields__')``, which delegates to the metaclass
-    # ``__getattr__`` for missing names. Pathological metaclasses (Pydantic's ``ModelMetaclass``) recurse infinitely
-    # on arbitrary attribute lookups and blow the stack. Walking the MRO and probing ``__dict__`` directly avoids
-    # any descriptor / ``__getattr__`` machinery, mirroring ``is_data_oriented`` above. Also folds in the
-    # ``not isinstance(obj, type)`` guard since callers always pair the two.
+    Direct class-dictionary lookup avoids the metaclass recursion that dataclasses.is_dataclass can trigger.
+    """
     if isinstance(obj, type):
         return False
     for klass in type(obj).__mro__:
         if "__dataclass_fields__" in klass.__dict__:
             return True
     return False
+
+
+def is_container(obj: object) -> bool:
+    return is_dataclass_instance(obj) or is_data_oriented(obj)
 
 
 def is_qd_template(annotation: Any) -> bool:

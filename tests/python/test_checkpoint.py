@@ -1,28 +1,25 @@
-"""Tests for ``qd.checkpoint`` -- yield/resume stage primitive for graph kernels.
+"""Tests for `qd.checkpoint` -- yield/resume stage primitive for graph kernels.
 
 These tests cover the auto-checkpoint surface:
 
-  - The user-facing API is ``qd.checkpoint(cp_id, yield_on=flag)``. Both arguments are required; ``cp_id`` is a user
-    label (``int`` or ``IntEnum`` value), and ``yield_on`` is a 0-d ``qd.i32`` ndarray kernel parameter.
-  - The kernel must be decorated with ``@qd.kernel(graph=True, checkpoints=True)`` to use ``qd.checkpoint(...)``. The
+  - The user-facing API is `qd.checkpoint(cp_id, yield_on=flag)`. Both arguments are required; `cp_id` is a user
+    label (`int` or `IntEnum` value), and `yield_on` is a 0-d `qd.i32` ndarray kernel parameter.
+  - The kernel must be decorated with `@qd.kernel(graph=True, checkpoints=True)` to use `qd.checkpoint(...)`. The
     flag opts the kernel into the resume model and enables the auto-wrap pass.
-  - Auto-wrap: every top-level for-loop in the kernel body (including inside ``while qd.graph.do_while(...):``) that
-    is not inside a ``with qd.checkpoint(...)`` becomes an implicit no-yield checkpoint. Implicit checkpoints carry no
-    user label and never appear in ``GraphStatus.checkpoint``, but they DO consume an internal cp_id slot so a resume
+  - Auto-wrap: every top-level for-loop in the kernel body (including inside `while qd.graph.do_while(...):`) that
+    is not inside a `with qd.checkpoint(...)` becomes an implicit no-yield checkpoint. Implicit checkpoints carry no
+    user label and never appear in `GraphStatus.checkpoint`, but they DO consume an internal cp_id slot so a resume
     launch can skip them along with the explicit checkpoints declared earlier in source order.
-  - ``status.checkpoint`` round-trips the user-supplied label (so ``qd.checkpoint(Stage.SIM, ...)`` surfaces as
-    ``Stage.SIM`` on yield). ``kernel.resume(from_checkpoint=Stage.SIM)`` skips every checkpoint (implicit + explicit)
-    declared before ``Stage.SIM`` in source order.
+  - `status.checkpoint` round-trips the user-supplied label (so `qd.checkpoint(Stage.SIM, ...)` surfaces as
+    `Stage.SIM` on yield). `kernel.resume(from_checkpoint=Stage.SIM)` skips every checkpoint (implicit + explicit)
+    declared before `Stage.SIM` in source order.
 
 The behavioural assertions (yield, resume, kernel completes normally on no-yield) run on every backend that implements
-the host-side yield/resume contract -- see ``_supports_checkpoint_yield_resume`` below. The CUDA-native-only counters
-(IF conditional node count) are guarded behind ``_is_checkpoint_if_path_native``.
+the host-side yield/resume contract -- see `_supports_checkpoint_yield_resume` below. The CUDA-native-only counters
+(IF conditional node count) are guarded behind `_is_checkpoint_if_path_native`.
 """
 
-import os
 import pathlib
-import subprocess
-import sys
 from enum import IntEnum
 
 import numpy as np
@@ -33,9 +30,7 @@ import quadrants as qd
 from quadrants.lang import impl
 
 from tests.helpers import test_utils
-
-TEST_RAN = "test ran"
-RET_SUCCESS = 42
+from tests.helpers.fastcache import run_in_fresh_process
 
 
 def _on_cuda():
@@ -95,11 +90,11 @@ def _last_yield_cp_id_on_last_call():
 
 
 def test_checkpoint_is_no_op_outside_kernels():
-    """At Python runtime (outside kernels) ``qd.checkpoint`` must be a usable no-op context manager.
+    """At Python runtime (outside kernels) `qd.checkpoint` must be a usable no-op context manager.
 
     Lets downstream consumers import the symbol unconditionally and use it inside helpers that are sometimes called
     from Python and sometimes from kernels. The new API has two required args; both are accepted unchanged here (the
-    Python runtime stub is just ``del cp_id, yield_on; yield``).
+    Python runtime stub is just `del cp_id, yield_on; yield`).
     """
     sentinel = []
     with qd.checkpoint(0, None):
@@ -116,8 +111,8 @@ def test_checkpoint_is_no_op_outside_kernels():
 
 @test_utils.test()
 def test_checkpoint_in_non_checkpoints_kernel_raises():
-    """Using ``qd.checkpoint(...)`` in a ``@qd.kernel(graph=True)`` without ``checkpoints=True`` must error at compile
-    time, pointing at the fix-it (add ``checkpoints=True``)."""
+    """Using `qd.checkpoint(...)` in a `@qd.kernel(graph=True)` without `checkpoints=True` must error at compile
+    time, pointing at the fix-it (add `checkpoints=True`)."""
 
     @qd.kernel(graph=True)
     def k(x: qd.types.ndarray(qd.i32, ndim=1), flag: qd.types.ndarray(qd.i32, ndim=0)):
@@ -132,7 +127,7 @@ def test_checkpoint_in_non_checkpoints_kernel_raises():
 
 
 def test_kernel_checkpoints_requires_graph_true():
-    """``@qd.kernel(checkpoints=True)`` without ``graph=True`` is rejected at decorator time -- the resume model is only
+    """`@qd.kernel(checkpoints=True)` without `graph=True` is rejected at decorator time -- the resume model is only
     meaningful for graph kernels (the gate / yield-check lowering, the resume_point slot, and the kernel.resume API all
     depend on the graph-capture path)."""
     with pytest.raises(qd.QuadrantsSyntaxError, match=r"checkpoints=True\) requires graph=True"):
@@ -150,7 +145,7 @@ def test_kernel_checkpoints_requires_graph_true():
 
 @test_utils.test()
 def test_checkpoint_missing_cp_id_raises():
-    """``qd.checkpoint()`` with no args must raise with a message that points at the required signature."""
+    """`qd.checkpoint()` with no args must raise with a message that points at the required signature."""
 
     @qd.kernel(graph=True, checkpoints=True)
     def k(x: qd.types.ndarray(qd.i32, ndim=1)):
@@ -165,7 +160,7 @@ def test_checkpoint_missing_cp_id_raises():
 
 @test_utils.test()
 def test_checkpoint_missing_yield_on_raises():
-    """``qd.checkpoint(cp_id)`` without ``yield_on=`` is rejected at compile time."""
+    """`qd.checkpoint(cp_id)` without `yield_on=` is rejected at compile time."""
 
     @qd.kernel(graph=True, checkpoints=True)
     def k(x: qd.types.ndarray(qd.i32, ndim=1)):
@@ -180,7 +175,7 @@ def test_checkpoint_missing_yield_on_raises():
 
 @test_utils.test()
 def test_checkpoint_non_int_cp_id_raises():
-    """``cp_id`` must be statically determinable to an int / IntEnum value; a string / float / unresolved Name fails."""
+    """`cp_id` must be statically determinable to an int / IntEnum value; a string / float / unresolved Name fails."""
 
     @qd.kernel(graph=True, checkpoints=True)
     def k(x: qd.types.ndarray(qd.i32, ndim=1), flag: qd.types.ndarray(qd.i32, ndim=0)):
@@ -196,8 +191,8 @@ def test_checkpoint_non_int_cp_id_raises():
 
 @test_utils.test()
 def test_checkpoint_duplicate_cp_id_raises():
-    """Each user-supplied ``cp_id`` must be unique within a kernel so the host loop can map ``status.checkpoint`` and
-    ``kernel.resume(from_checkpoint=...)`` unambiguously."""
+    """Each user-supplied `cp_id` must be unique within a kernel so the host loop can map `status.checkpoint` and
+    `kernel.resume(from_checkpoint=...)` unambiguously."""
 
     @qd.kernel(graph=True, checkpoints=True)
     def k(x: qd.types.ndarray(qd.i32, ndim=1), flag: qd.types.ndarray(qd.i32, ndim=0)):
@@ -216,7 +211,7 @@ def test_checkpoint_duplicate_cp_id_raises():
 
 @test_utils.test()
 def test_checkpoint_yield_on_nonexistent_arg_raises():
-    """``yield_on`` must reference an ndarray kernel argument; typos / scope mismatches must error early."""
+    """`yield_on` must reference an ndarray kernel argument; typos / scope mismatches must error early."""
 
     @qd.kernel(graph=True, checkpoints=True)
     def k(x: qd.types.ndarray(qd.i32, ndim=1), flag: qd.types.ndarray(qd.i32, ndim=0)):
@@ -232,8 +227,8 @@ def test_checkpoint_yield_on_nonexistent_arg_raises():
 
 @test_utils.test()
 def test_checkpoint_yield_on_must_be_name_or_attribute():
-    """``yield_on=`` must reference an ndarray kernel argument -- either a bare ``ast.Name`` or an ``ast.Attribute``
-    chain (for ``@qd.data_oriented`` member ndarrays). Arbitrary expressions are not supported; pinning the diagnostic
+    """`yield_on=` must reference an ndarray kernel argument -- either a bare `ast.Name` or an `ast.Attribute`
+    chain (for `@qd.data_oriented` member ndarrays). Arbitrary expressions are not supported; pinning the diagnostic
     so the user knows to refactor."""
 
     @qd.kernel(graph=True, checkpoints=True)
@@ -250,7 +245,7 @@ def test_checkpoint_yield_on_must_be_name_or_attribute():
 
 @test_utils.test()
 def test_checkpoint_unexpected_kwarg_raises():
-    """Only ``cp_id`` and ``yield_on`` are accepted; other kwargs must error so typos surface immediately."""
+    """Only `cp_id` and `yield_on` are accepted; other kwargs must error so typos surface immediately."""
 
     @qd.kernel(graph=True, checkpoints=True)
     def k(x: qd.types.ndarray(qd.i32, ndim=1), flag: qd.types.ndarray(qd.i32, ndim=0)):
@@ -288,8 +283,8 @@ def test_checkpoint_nested_raises():
 
 @test_utils.test()
 def test_autowrap_assigns_implicit_cp_id_per_for_loop():
-    """In a ``checkpoints=True`` kernel, every top-level for-loop not inside a ``with qd.checkpoint(...)`` consumes one
-    internal cp_id slot (with a ``None`` user label). Three plain for-loops -> three implicit slots."""
+    """In a `checkpoints=True` kernel, every top-level for-loop not inside a `with qd.checkpoint(...)` consumes one
+    internal cp_id slot (with a `None` user label). Three plain for-loops -> three implicit slots."""
     N = 4
 
     @qd.kernel(graph=True, checkpoints=True)
@@ -313,7 +308,7 @@ def test_autowrap_assigns_implicit_cp_id_per_for_loop():
 @test_utils.test()
 def test_autowrap_mixes_explicit_and_implicit_in_source_order():
     """Mix of explicit yielders and auto-wrapped for-loops produces a dense source-order internal cp_id sequence with
-    user labels interleaved with ``None`` for the implicit slots."""
+    user labels interleaved with `None` for the implicit slots."""
     N = 4
 
     @qd.kernel(graph=True, checkpoints=True)
@@ -341,7 +336,7 @@ def test_autowrap_mixes_explicit_and_implicit_in_source_order():
 
 @test_utils.test()
 def test_autowrap_recurses_into_graph_do_while_body():
-    """The auto-wrap pass recurses into ``while qd.graph.do_while(...):`` bodies so for-loops nested inside the WHILE
+    """The auto-wrap pass recurses into `while qd.graph.do_while(...):` bodies so for-loops nested inside the WHILE
     body get the same implicit-checkpoint treatment."""
     N = 4
 
@@ -403,9 +398,9 @@ def test_autowrap_leaves_kernel_prologue_alone():
 
 @test_utils.test()
 def test_checkpoint_bare_assign_raises():
-    """A bare ``Assign`` at the top level of an explicit ``with qd.checkpoint(...)`` body must raise
-    ``QuadrantsSyntaxError`` at compile time, not be silently wrapped. The user should be steered to ``for _ in
-    range(1): <stmt>`` explicitly so they see each top-level statement becomes its own offloaded task."""
+    """A bare `Assign` at the top level of an explicit `with qd.checkpoint(...)` body must raise
+    `QuadrantsSyntaxError` at compile time, not be silently wrapped. The user should be steered to `for _ in
+    range(1): <stmt>` explicitly so they see each top-level statement becomes its own offloaded task."""
 
     @qd.kernel(graph=True, checkpoints=True)
     def k(c: qd.types.ndarray(qd.i32, ndim=0), flag: qd.types.ndarray(qd.i32, ndim=0)):
@@ -420,7 +415,7 @@ def test_checkpoint_bare_assign_raises():
 
 @test_utils.test()
 def test_checkpoint_bare_assign_error_message_suggests_for_wrap():
-    """The rejection message must show the user the exact ``for _ in range(1):`` rewrite. Pin a representative subset
+    """The rejection message must show the user the exact `for _ in range(1):` rewrite. Pin a representative subset
     of the message so a future copy-edit can't silently drop the actionable fix-it hint."""
 
     @qd.kernel(graph=True, checkpoints=True)
@@ -436,7 +431,7 @@ def test_checkpoint_bare_assign_error_message_suggests_for_wrap():
 
 @test_utils.test()
 def test_checkpoint_docstring_allowed():
-    """A docstring at the top of a checkpoint body is allowed (it's a no-op ``Expr(Constant)``)."""
+    """A docstring at the top of a checkpoint body is allowed (it's a no-op `Expr(Constant)`)."""
     N = 4
 
     @qd.kernel(graph=True, checkpoints=True)
@@ -469,8 +464,8 @@ class _Stage(IntEnum):
 
 @test_utils.test()
 def test_intenum_label_resolves_to_internal_cp_id():
-    """``qd.checkpoint(Stage.SIM, ...)`` resolves the IntEnum to its int value internally and stores the IntEnum
-    instance (not the raw int) in the user-label table, so the round-trip through ``GraphStatus.checkpoint`` preserves
+    """`qd.checkpoint(Stage.SIM, ...)` resolves the IntEnum to its int value internally and stores the IntEnum
+    instance (not the raw int) in the user-label table, so the round-trip through `GraphStatus.checkpoint` preserves
     enum identity."""
     N = 4
 
@@ -501,7 +496,7 @@ def test_intenum_label_resolves_to_internal_cp_id():
 
 @test_utils.test()
 def test_checkpoint_no_yield_when_flag_is_zero():
-    """With ``yield_on`` flag == 0 the kernel completes normally and reports no yield. Sanity check that the yield-check
+    """With `yield_on` flag == 0 the kernel completes normally and reports no yield. Sanity check that the yield-check
     kernel doesn't fire spurious yields."""
     N = 8
 
@@ -525,8 +520,8 @@ def test_checkpoint_no_yield_when_flag_is_zero():
 
 @test_utils.test()
 def test_checkpoint_yields_when_flag_is_set():
-    """A non-zero ``yield_on`` flag fires the yield-check kernel: the first checkpoint records its cp_id into
-    ``yield_signal``, bumps ``resume_point`` so every later checkpoint (explicit and implicit) is skipped."""
+    """A non-zero `yield_on` flag fires the yield-check kernel: the first checkpoint records its cp_id into
+    `yield_signal`, bumps `resume_point` so every later checkpoint (explicit and implicit) is skipped."""
     if not _supports_checkpoint_yield_resume():
         pytest.skip("yield semantics require the CUDA-native IF path or CPU host-branch gating")
     N = 8
@@ -555,7 +550,7 @@ def test_checkpoint_yields_when_flag_is_set():
 @test_utils.test()
 def test_checkpoint_yield_first_wins_subsequent_skipped():
     """When two yielders both set their flag in the same launch, the *first* (in source / declaration order) wins:
-    ``yield_signal`` is atomic-CAS'd from -1 only by the first writer, later writers see the slot already filled and
+    `yield_signal` is atomic-CAS'd from -1 only by the first writer, later writers see the slot already filled and
     no-op. The second checkpoint's body is itself skipped on the gating prologue, so the test also validates that the
     skip propagates."""
     if not _supports_checkpoint_yield_resume():
@@ -590,9 +585,9 @@ def test_checkpoint_yield_first_wins_subsequent_skipped():
 
 @test_utils.test()
 def test_checkpoint_yield_does_not_clear_user_flag():
-    """The framework never writes into the user's ``yield_on`` buffer -- after a yield the flag retains whatever value
-    the body wrote. The host loop is responsible for clearing the flag before ``resume(...)`` (the canonical pattern in
-    ``docs/source/user_guide/graph.md``)."""
+    """The framework never writes into the user's `yield_on` buffer -- after a yield the flag retains whatever value
+    the body wrote. The host loop is responsible for clearing the flag before `resume(...)` (the canonical pattern in
+    `docs/source/user_guide/graph.md`)."""
     if not _supports_checkpoint_yield_resume():
         pytest.skip("requires yield/resume support")
     N = 4
@@ -623,7 +618,7 @@ def test_checkpoint_yield_does_not_clear_user_flag():
 
 @test_utils.test()
 def test_resume_by_int_label_skips_implicit_and_explicit_before():
-    """``kernel.resume(from_checkpoint=N)`` with a raw int label skips every checkpoint (implicit AND explicit) declared
+    """`kernel.resume(from_checkpoint=N)` with a raw int label skips every checkpoint (implicit AND explicit) declared
     earlier in source order. Three pieces of work (implicit, explicit, implicit) and resume from the explicit's label
     skips the first implicit; resume from a later sentinel skips both implicit + the explicit."""
     if not _supports_checkpoint_yield_resume():
@@ -659,7 +654,7 @@ def test_resume_by_int_label_skips_implicit_and_explicit_before():
 @test_utils.test()
 def test_resume_by_intenum_label_round_trip():
     """The canonical IntEnum-driven host loop: yield from one stage, resume from a later one. The IntEnum identity
-    round-trips through ``status.checkpoint``, and ``kernel.resume(from_checkpoint=Stage.X)`` is readable at the call
+    round-trips through `status.checkpoint`, and `kernel.resume(from_checkpoint=Stage.X)` is readable at the call
     site."""
     if not _supports_checkpoint_yield_resume():
         pytest.skip("requires yield/resume support")
@@ -698,7 +693,7 @@ def test_resume_by_intenum_label_round_trip():
 
 @test_utils.test()
 def test_resume_unknown_label_raises():
-    """``kernel.resume(from_checkpoint=<unknown>)`` raises ``RuntimeError`` listing the kernel's available labels."""
+    """`kernel.resume(from_checkpoint=<unknown>)` raises `RuntimeError` listing the kernel's available labels."""
     if not _supports_checkpoint_yield_resume():
         pytest.skip("requires yield/resume support")
     N = 4
@@ -721,7 +716,7 @@ def test_resume_unknown_label_raises():
 
 @test_utils.test()
 def test_resume_non_int_arg_raises():
-    """``kernel.resume(from_checkpoint=<non-int>)`` is rejected at the host wrapper before reaching compilation."""
+    """`kernel.resume(from_checkpoint=<non-int>)` is rejected at the host wrapper before reaching compilation."""
     if not _supports_checkpoint_yield_resume():
         pytest.skip("requires yield/resume support")
 
@@ -789,7 +784,7 @@ def test_canonical_yield_resume_loop():
 
 @test_utils.test()
 def test_checkpoint_inside_graph_do_while_completes_when_no_yield():
-    """A checkpoint inside a ``qd.graph.do_while`` body is the canonical qipc pattern. With ``yield_on`` flag == 0 the
+    """A checkpoint inside a `qd.graph.do_while` body is the canonical qipc pattern. With `yield_on` flag == 0 the
     WHILE loop runs to completion as if there were no checkpoint."""
     N = 8
 
@@ -819,7 +814,7 @@ def test_checkpoint_inside_graph_do_while_completes_when_no_yield():
 
 @test_utils.test()
 def test_checkpoint_yield_exits_graph_do_while_early():
-    """When a checkpoint inside a ``graph_do_while`` body yields, the WHILE loop exits even though the user's loop
+    """When a checkpoint inside a `graph_do_while` body yields, the WHILE loop exits even though the user's loop
     condition is still true."""
     if not _supports_checkpoint_yield_resume_in_while_loop():
         pytest.skip("requires yield/resume + graph_do_while support")
@@ -856,10 +851,10 @@ def test_checkpoint_yield_exits_graph_do_while_early():
 # Member-ndarray support for `yield_on=` (both `@qd.data_oriented` self-members and `@dataclasses.dataclass` parameter
 # members).
 #
-# ``qd.checkpoint(yield_on=self.flag)`` and ``qd.checkpoint(yield_on=params.flag)`` (where ``params`` is a kernel
-# parameter typed as a ``@dataclasses.dataclass``) both resolve the member ndarray to a flat C++ arg-id at AST-build
-# time via ``ASTTransformer._resolve_ndarray_kernel_arg_id``: it builds the expression and reads the resolved
-# ``ExternalTensorExpression.arg_id``, so any attribute chain that ends up as a kernel ndarray arg works the same way
+# `qd.checkpoint(yield_on=self.flag)` and `qd.checkpoint(yield_on=params.flag)` (where `params` is a kernel
+# parameter typed as a `@dataclasses.dataclass`) both resolve the member ndarray to a flat C++ arg-id at AST-build
+# time via `ASTTransformer._resolve_ndarray_kernel_arg_id`: it builds the expression and reads the resolved
+# `ExternalTensorExpression.arg_id`, so any attribute chain that ends up as a kernel ndarray arg works the same way
 # as a bare parameter name. This frees users from having to forward flag members as bare kernel parameters when the
 # rest of the kernel already operates on the dataclass / data-oriented owner.
 # ----------------------------------------------------------------------------------------------------------------------
@@ -867,8 +862,8 @@ def test_checkpoint_yield_exits_graph_do_while_early():
 
 @test_utils.test()
 def test_checkpoint_yield_on_data_oriented_member_metadata():
-    """`yield_on=self.flag` is accepted and the resolved label is stored verbatim (``"self.flag"``) in
-    ``checkpoint_yield_on_args``, while ``checkpoint_yield_on_cpp_arg_ids`` carries the flat C++ arg-id the runtime
+    """`yield_on=self.flag` is accepted and the resolved label is stored verbatim (`"self.flag"`) in
+    `checkpoint_yield_on_args`, while `checkpoint_yield_on_cpp_arg_ids` carries the flat C++ arg-id the runtime
     forwards to the launch context. Verifies the AST-build-time resolution path without booting the backend."""
     N = 4
 
@@ -897,14 +892,14 @@ def test_checkpoint_yield_on_data_oriented_member_metadata():
 
 @test_utils.test()
 def test_checkpoint_yield_on_dataclass_member_metadata():
-    """`yield_on=params.flag` for a ``@dataclasses.dataclass`` kernel parameter takes the same AST-build-time resolution
-    path as ``self.flag`` for a ``@qd.data_oriented`` owner -- the resolved label round-trips into
-    ``checkpoint_yield_on_args`` and the flat arg-id lands in ``checkpoint_yield_on_cpp_arg_ids``."""
+    """`yield_on=params.flag` for a `@dataclasses.dataclass` kernel parameter takes the same AST-build-time resolution
+    path as `self.flag` for a `@qd.data_oriented` owner -- the resolved label round-trips into
+    `checkpoint_yield_on_args` and the flat arg-id lands in `checkpoint_yield_on_cpp_arg_ids`."""
     import dataclasses  # pylint: disable=import-outside-toplevel
 
     N = 4
 
-    @dataclasses.dataclass
+    @dataclasses.dataclass(frozen=True)
     class Params:
         x: qd.types.NDArray[qd.i32, 1]
         flag: qd.types.NDArray[qd.i32, 0]
@@ -946,7 +941,7 @@ def test_checkpoint_yield_on_dataclass_member_yields_and_resumes():
         pytest.skip("backend does not implement checkpoint yield/resume")
     N = 4
 
-    @dataclasses.dataclass
+    @dataclasses.dataclass(frozen=True)
     class Params:
         x: qd.types.NDArray[qd.i32, 1]
         flag: qd.types.NDArray[qd.i32, 0]
@@ -1033,7 +1028,7 @@ def test_checkpoint_yield_on_member_non_ndarray_attribute_raises():
 @test_utils.test()
 def test_checkpoint_yield_on_data_oriented_member_yields_and_resumes():
     """Behavioural round-trip for `yield_on=self.flag`: setting the member flag from inside the kernel yields, and
-    ``kernel.resume(from_checkpoint=...)`` skips ahead to the named checkpoint. Same surface contract as the
+    `kernel.resume(from_checkpoint=...)` skips ahead to the named checkpoint. Same surface contract as the
     bare-parameter form (`test_checkpoint_yield_on_yields_and_resumes`); the only difference is where the flag lives."""
     if not _supports_checkpoint_yield_resume():
         pytest.skip("backend does not implement checkpoint yield/resume")
@@ -1073,7 +1068,7 @@ def test_checkpoint_yield_on_data_oriented_member_yields_and_resumes():
 # Module-level kernel for the fastcache-restoration test below. Lives outside any test so the child subprocess can
 # import the test module and reach it without re-creating the (closure-captured) outer scope. The kernel has to be
 # annotated with `fastcache=True` (=> implies `pure`) and lifted out of any decorator-bound owner so it qualifies for
-# the src_ll_cache path. We model the data_oriented owner as the `_FastcacheYieldOnSelfCheckpoint` class below.
+# the src_keyed_cache path. We model the data_oriented owner as the `_FastcacheYieldOnSelfCheckpoint` class below.
 
 
 @qd.data_oriented
@@ -1095,13 +1090,12 @@ class _FastcacheCheckpointArgs(pydantic.BaseModel):
     expect_loaded_from_fastcache: bool
 
 
-def _fastcache_checkpoint_child(args: list[str]) -> None:
-    args_obj = _FastcacheCheckpointArgs.model_validate_json(args[0])
+def checkpoint_fastcache_restores_self_member_yield_on_child(args: _FastcacheCheckpointArgs) -> None:
     qd.init(
-        arch=getattr(qd, args_obj.arch),
+        arch=getattr(qd, args.arch),
         offline_cache=True,
-        offline_cache_file_path=args_obj.offline_cache_file_path,
-        src_ll_cache=True,
+        offline_cache_file_path=args.offline_cache_file_path,
+        src_keyed_cache=True,
     )
 
     N = 8
@@ -1127,26 +1121,17 @@ def _fastcache_checkpoint_child(args: list[str]) -> None:
     assert primal.checkpoint_user_labels_by_cp_id == [
         0
     ], f"checkpoint_user_labels_by_cp_id should round-trip as [0], got {primal.checkpoint_user_labels_by_cp_id!r}"
-    assert primal.src_ll_cache_observations.cache_loaded == args_obj.expect_loaded_from_fastcache, (
-        f"cache_loaded={primal.src_ll_cache_observations.cache_loaded!r} but expected "
-        f"{args_obj.expect_loaded_from_fastcache!r}"
+    assert primal.src_keyed_cache_observations.cache_loaded == args.expect_loaded_from_fastcache, (
+        f"cache_loaded={primal.src_keyed_cache_observations.cache_loaded!r} but expected "
+        f"{args.expect_loaded_from_fastcache!r}"
     )
-
-    print(TEST_RAN)
-    sys.exit(RET_SUCCESS)
 
 
 @test_utils.test()
-def test_checkpoint_fastcache_restores_self_member_yield_on(tmp_path: pathlib.Path):
-    """After a fast-cache restore in a fresh process, a `@qd.kernel(graph=True, checkpoints=True, fastcache=True)`
-    kernel with `yield_on=self.flag` must repopulate `checkpoint_yield_on_args` / `checkpoint_yield_on_cpp_arg_ids` /
-    `checkpoint_user_labels_by_cp_id` from the persisted ``CacheValue`` -- not from the AST transformer, which is
-    skipped on a cache hit. Without the schema-v3 round-trip the launch path's `forward_yield_on_table_to_ctx` would
-    be a no-op and yield/resume would silently break for fast-cached checkpoint kernels."""
+def test_checkpoint_fastcache_restores_self_member_yield_on(tmp_path: pathlib.Path) -> None:
+    """Check that a fresh process restores checkpoint argument mappings and computes the expected output."""
     assert qd.lang is not None
     arch = qd.lang.impl.current_cfg().arch.name
-    env = dict(os.environ)
-    env["PYTHONPATH"] = "."
 
     for expect_loaded in [False, True]:
         args_obj = _FastcacheCheckpointArgs(
@@ -1154,15 +1139,7 @@ def test_checkpoint_fastcache_restores_self_member_yield_on(tmp_path: pathlib.Pa
             offline_cache_file_path=str(tmp_path / "cache"),
             expect_loaded_from_fastcache=expect_loaded,
         )
-        cmd_line = [sys.executable, __file__, _fastcache_checkpoint_child.__name__, args_obj.model_dump_json()]
-        proc = subprocess.run(cmd_line, capture_output=True, text=True, env=env)
-        if proc.returncode != RET_SUCCESS:
-            print(" ".join(cmd_line))
-            print(proc.stdout)
-            print("-" * 100)
-            print(proc.stderr)
-        assert TEST_RAN in proc.stdout
-        assert proc.returncode == RET_SUCCESS
+        run_in_fresh_process(checkpoint_fastcache_restores_self_member_yield_on_child, args_obj)
 
 
 # Module-level IntEnum so `_resolve_intenum_member` can find it via importlib from the persisted qualname
@@ -1186,13 +1163,12 @@ def _fastcache_intenum_kernel(
             x[i] = x[i] + 10
 
 
-def _fastcache_intenum_child(args: list[str]) -> None:
-    args_obj = _FastcacheCheckpointArgs.model_validate_json(args[0])
+def checkpoint_fastcache_preserves_intenum_label_identity_child(args: _FastcacheCheckpointArgs) -> None:
     qd.init(
-        arch=getattr(qd, args_obj.arch),
+        arch=getattr(qd, args.arch),
         offline_cache=True,
-        offline_cache_file_path=args_obj.offline_cache_file_path,
-        src_ll_cache=True,
+        offline_cache_file_path=args.offline_cache_file_path,
+        src_keyed_cache=True,
     )
 
     N = 4
@@ -1215,24 +1191,14 @@ def _fastcache_intenum_child(args: list[str]) -> None:
     assert all(
         isinstance(lbl, _FastcacheStage) for lbl in labels
     ), f"every label slot must be a _FastcacheStage instance, got {[type(lbl).__name__ for lbl in labels]!r}"
-    assert primal.src_ll_cache_observations.cache_loaded == args_obj.expect_loaded_from_fastcache
-
-    print(TEST_RAN)
-    sys.exit(RET_SUCCESS)
+    assert primal.src_keyed_cache_observations.cache_loaded == args.expect_loaded_from_fastcache
 
 
 @test_utils.test()
-def test_checkpoint_fastcache_preserves_intenum_label_identity(tmp_path: pathlib.Path):
-    """Fast-cache restore must rebuild ``checkpoint_user_labels_by_cp_id`` with the original ``IntEnum`` members, not
-    just int-equal plain ints. Schema v4 adds a parallel ``checkpoint_user_label_enum_qualnames`` column so
-    ``_resolve_intenum_member`` can re-import the enum class on cache hit -- pydantic coerces ``IntEnum`` to ``int`` at
-    ``CacheValue`` construction, which would otherwise silently drop enum identity and break the documented contract
-    that ``qd.checkpoint(Stage.X, ...)`` surfaces as ``Stage.X`` (not the raw int) on ``status.checkpoint`` after a
-    fast-cache hit."""
+def test_checkpoint_fastcache_preserves_intenum_label_identity(tmp_path: pathlib.Path) -> None:
+    """Check that a fresh process restores checkpoint labels as members of the original IntEnum class."""
     assert qd.lang is not None
     arch = qd.lang.impl.current_cfg().arch.name
-    env = dict(os.environ)
-    env["PYTHONPATH"] = "."
 
     for expect_loaded in [False, True]:
         args_obj = _FastcacheCheckpointArgs(
@@ -1240,15 +1206,7 @@ def test_checkpoint_fastcache_preserves_intenum_label_identity(tmp_path: pathlib
             offline_cache_file_path=str(tmp_path / "cache"),
             expect_loaded_from_fastcache=expect_loaded,
         )
-        cmd_line = [sys.executable, __file__, _fastcache_intenum_child.__name__, args_obj.model_dump_json()]
-        proc = subprocess.run(cmd_line, capture_output=True, text=True, env=env)
-        if proc.returncode != RET_SUCCESS:
-            print(" ".join(cmd_line))
-            print(proc.stdout)
-            print("-" * 100)
-            print(proc.stderr)
-        assert TEST_RAN in proc.stdout
-        assert proc.returncode == RET_SUCCESS
+        run_in_fresh_process(checkpoint_fastcache_preserves_intenum_label_identity_child, args_obj)
 
 
 # ----------------------------------------------------------------------------------------------------------------------
@@ -1285,11 +1243,3 @@ def test_checkpoint_emits_if_nodes_on_cuda_native():
         assert (
             _num_checkpoints_on_last_call() == 3
         ), f"expected 3 IF conditional nodes (2 implicit + 1 explicit), got {_num_checkpoints_on_last_call()}"
-
-
-# Subprocess dispatch for fast-cache restoration tests above (mirrors the pattern in `test_graph_do_while.py`). The
-# parent test invokes us via `subprocess.run([sys.executable, __file__, <child_fn_name>, <json_args>])` so the child
-# runs in a fresh interpreter with a clean `qd.init` -- the only way to exercise the cross-process fast-cache load
-# path that ``Kernel._try_load_fastcache`` takes after a previous run has populated the on-disk cache.
-if __name__ == "__main__":
-    globals()[sys.argv[1]](sys.argv[2:])

@@ -3,6 +3,7 @@
 from quadrants.lang.impl import grouped, root, static
 from quadrants.lang.kernel_impl import kernel
 from quadrants.lang.misc import ij, ijk
+from quadrants.lang.ops import atomic_add
 from quadrants.lang.snode import is_active
 from quadrants.lang.struct import Struct
 from quadrants.types.annotations import template
@@ -62,7 +63,7 @@ def usage(x: template()) -> f32:
     cnt = 0
     for I in grouped(x.parent()):
         if is_active(x.parent(), I):
-            cnt += 1
+            atomic_add(cnt, 1)
     total = 1.0
     if static(len(x.shape) == 2):
         total = x.shape[0] * x.shape[1]

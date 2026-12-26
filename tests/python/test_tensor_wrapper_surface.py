@@ -2,18 +2,18 @@
 
 Pins the wrapper behavior the user-facing factory relies on:
 
-- Interop forwards — ``to_numpy``/``from_numpy``/``to_torch``/``from_torch``/``to_dlpack``/``fill``/``copy_from`` all
+- Interop forwards - `to_numpy`/`from_numpy`/`to_torch`/`from_torch`/`to_dlpack`/`fill`/`copy_from` all
   produce / consume canonical views via the wrapper, on both backends, at every layout.
-- Pickle via ``__reduce__`` round-trips symmetrically on both backends (the pre-existing ``Field`` asymmetry is closed
-  *at the wrapper layer* without touching the upstream ``Field`` type).
-- ``.grad`` wraps lazily, returns a ``Tensor`` (not the bare impl), and is identity-stable across accesses (so
+- Pickle via `__reduce__` round-trips symmetrically on both backends (the pre-existing `Field` asymmetry is closed
+  *at the wrapper layer* without touching the upstream `Field` type).
+- `.grad` wraps lazily, returns a `Tensor` (not the bare impl), and is identity-stable across accesses (so
   autograd-tape identity checks hold after migration).
-- ``VectorTensor`` / ``MatrixTensor`` carry ``element_shape`` and round-trip via pickle on both backends.
-- ``qd.wrap`` picks the right subclass for a bare impl.
+- `VectorTensor` / `MatrixTensor` carry `element_shape` and round-trip via pickle on both backends.
+- `qd.wrap` picks the right subclass for a bare impl.
 
-``qd.tensor()`` (and the Vector/Matrix variants) returns wrappers, so most tests below can use the
-factory result directly. The ``qd.wrap`` tests still allocate bare impls (via ``qd.field`` / ``qd.ndarray`` /
-``qd.Vector.field`` / ``qd.Matrix.field``) and exercise the explicit wrap path.
+`qd.tensor()` (and the Vector/Matrix variants) returns wrappers, so most tests below can use the
+factory result directly. The `qd.wrap` tests still allocate bare impls (via `qd.field` / `qd.ndarray` /
+`qd.Vector.field` / `qd.Matrix.field`) and exercise the explicit wrap path.
 """
 
 import itertools
@@ -91,7 +91,7 @@ def test_wrapper_to_torch_roundtrip(backend, layout):
 @pytest.mark.parametrize("layout", _LAYOUTS_RANK2)
 @test_utils.test(arch=qd.cpu)
 def test_wrapper_to_dlpack_canonical_shape(backend, layout):
-    # ``field_to_dlpack`` in C++ unconditionally imports torch to check its DLPack byte-offset support. Skip early when
+    # `field_to_dlpack` in C++ unconditionally imports torch to check its DLPack byte-offset support. Skip early when
     # torch is absent so the test is marked "skipped" rather than crashing the worker.
     torch = pytest.importorskip("torch")
     canonical = (3, 4)
@@ -128,7 +128,7 @@ def test_wrapper_copy_from_wrapper_and_bare(backend, layout):
 
     # And a bare impl on the RHS (convenience for migration).
     tc = qd.tensor(qd.i32, shape=canonical, backend=backend, layout=layout)
-    tc.copy_from(a._unwrap())
+    tc.copy_from(a._impl)
     np.testing.assert_array_equal(tc.to_numpy(), src)
 
 
@@ -194,7 +194,7 @@ def test_wrapper_grad_is_identity_stable(backend):
     t = qd.tensor(qd.f32, shape=(4,), backend=backend, needs_grad=True)
     g1 = t.grad
     g2 = t.grad
-    # ``cached_property`` guarantees the same wrapper object is returned on repeat access; needed for autograd-tape
+    # `cached_property` guarantees the same wrapper object is returned on repeat access; needed for autograd-tape
     # identity checks.
     assert g1 is g2
 
@@ -202,9 +202,9 @@ def test_wrapper_grad_is_identity_stable(backend):
 @pytest.mark.parametrize("backend", BACKENDS, ids=BACKEND_IDS)
 @test_utils.test(arch=qd.cpu)
 def test_wrapper_grad_none_when_no_grad_int_dtype(backend):
-    # Pre-existing Quadrants asymmetry: a ``Field`` with a real dtype always has a zombie ``.grad`` stub created by
-    # ``create_field_member`` regardless of ``needs_grad=``, while an ``Ndarray`` correctly reports ``grad = None``.
-    # Int dtypes skip the stub path on both backends, so this test uses ``qd.i32`` to get symmetric ``grad is None``
+    # Pre-existing Quadrants asymmetry: a `Field` with a real dtype always has a zombie `.grad` stub created by
+    # `create_field_member` regardless of `needs_grad=`, while an `Ndarray` correctly reports `grad = None`.
+    # Int dtypes skip the stub path on both backends, so this test uses `qd.i32` to get symmetric `grad is None`
     # behaviour.
     t = qd.tensor(qd.i32, shape=(4,), backend=backend)
     assert t.grad is None
@@ -264,7 +264,7 @@ def test_matrix_tensor_pickle_roundtrip(backend):
 
 
 # ----------------------------------------------------------------------
-# ``qd.wrap`` helper picks the right subclass when given a bare impl
+# `qd.wrap` helper picks the right subclass when given a bare impl
 # ----------------------------------------------------------------------
 
 

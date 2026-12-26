@@ -1,4 +1,4 @@
-"""Tests for the external Metal command queue feature (``external_metal_command_queue``)."""
+"""Tests for the external Metal command queue feature (`external_metal_command_queue`)."""
 
 import numpy as np
 import pytest
@@ -11,7 +11,7 @@ pytestmark = pytest.mark.needs_torch
 
 
 def _get_mps_command_queue() -> int:
-    """Extract PyTorch MPS's MTLCommandQueue* via ``qd.interop``."""
+    """Extract PyTorch MPS's MTLCommandQueue* via `qd.interop`."""
     queue_ptr = qd.interop.get_mps_command_queue()
     if not queue_ptr:
         pytest.skip("qd.interop.get_mps_command_queue() returned 0")

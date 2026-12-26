@@ -31,7 +31,7 @@ def test_snode_clear_gradient():
 
     @qd.kernel
     def compute():
-        y[()] += x[()] ** 2
+        qd.atomic_add(y[()], x[()] ** 2)
 
     with qd.ad.Tape(loss=y):
         compute()

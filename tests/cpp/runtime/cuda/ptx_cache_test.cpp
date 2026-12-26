@@ -22,7 +22,7 @@ TEST(PtxCache, TestBasic) {
   } dir_cleaner{cleanup};
 
   PtxCache::Config config;
-  config.offline_cache_path = temp_dir.string();
+  config.disk_cache_path = temp_dir.string();
 
   CompileConfig compile_config;
   compile_config.arch = Arch::cuda;
@@ -89,7 +89,7 @@ TEST(PtxCache, TestSmVersionPartitioning) {
   } dir_cleaner{cleanup};
 
   PtxCache::Config config;
-  config.offline_cache_path = temp_dir.string();
+  config.disk_cache_path = temp_dir.string();
 
   CompileConfig compile_config;
   compile_config.arch = Arch::cuda;
@@ -151,7 +151,7 @@ TEST(PtxCache, OfflineCacheDisabledSkipsDisk) {
   } dir_cleaner{temp_dir};
 
   PtxCache::Config config;
-  config.offline_cache_path = temp_dir.string();
+  config.disk_cache_path = temp_dir.string();
 
   CompileConfig compile_config;
   compile_config.arch = Arch::cuda;
@@ -167,7 +167,7 @@ TEST(PtxCache, OfflineCacheDisabledSkipsDisk) {
   ptx_cache->store_ptx(key, "ptx-payload");
   ASSERT_EQ("ptx-payload", ptx_cache->load_ptx(key));
 
-  // dump() must not write anything to disk when the offline cache is disabled.
+  // dump() must not write anything to disk when the IR-keyed cache is disabled.
   ptx_cache->dump();
   EXPECT_FALSE(std::filesystem::exists(sm_dir))
       << "ptx_cache_sm_* directory must not be created when offline_cache=false";

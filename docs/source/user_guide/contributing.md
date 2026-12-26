@@ -1,5 +1,30 @@
 # Advanced: Contributing to quadrants
 
+The requirements in "Reporting a bug", "Requesting a feature", and "Contributing code" below apply to external contributors, including agents acting on their behalf. Maintainers and agents acting at their direction are exempt from these contribution eligibility requirements, including the requirements for a self-reported issue and a personal use case, and the restriction on standalone typo, formatting, and documentation PRs. The development guidance in the rest of this document applies to everyone.
+
+## Reporting a bug
+
+**A good bug report is the most useful contribution you can make.** The limiting factor of progress is understanding what needs to change, then reviewing, validating, and maintaining it.
+
+A bug is incorrect behavior that a script using the public Quadrants API can trigger. An internal implementation limitation that no such script reaches is not a bug; internal functions only need to handle the inputs Quadrants passes them.
+
+- Search existing issues and discussions before opening an issue.
+- Describe how the bug blocks your own practical application of Quadrants: what you are building and what fails. A synthetic reproducer alone does not demonstrate a real use case.
+- Provide a standalone minimal reproduction script using the public Quadrants API. If that is not possible, share the relevant application code rather than only describing it in prose.
+- Follow the bug report template, including the expected behavior and environment details.
+
+## Requesting a feature
+
+Describe the problem you want to solve and your real use case: what you are building with Quadrants and what is blocking you. Feature requests are prioritized against the project roadmap, with no commitment on whether or when they will be implemented.
+
+## Contributing code
+
+A pull request must address an issue that you opened, by fixing a bug as defined above or implementing a feature request. A partial fix is acceptable when it stands on its own merits, such as unblocking some use cases or fixing some failure cases.
+
+If someone else already reported the issue, do not open a duplicate. Instead, post a comment on the existing issue that meets every requirement of a new bug report or feature request, starting with how it blocks your own practical application of Quadrants. Link that comment in your pull request. Simply implementing someone else's issue, including by passing it to an AI agent, does not meet these requirements.
+
+Other changes, including standalone typo, formatting, and documentation fixes, must be reported through an issue instead of a pull request.
+
 ## Good practice reminder
 
 * *testing*: Any new features or modified code should be tested. see [unit_testing.md](unit_testing.md)
@@ -232,10 +257,10 @@ Quadrants comprises at least three important parts:
 
 A dump written by `QD_DUMP_IR` (see [Dumping compiled IR](./debug.md#dumping-compiled-ir)) can be edited and fed back in, which is a quick way to try an instruction sequence by hand before changing codegen. `QD_LOAD_IR=1` makes the LLVM backends reparse `<debug_dump_path>/<task>_llvm.ll` instead of using the module they just built, and `QUADRANTS_LOAD_PTX=1` makes the CUDA backend read `<debug_dump_path>/<name>.ptx` instead of the PTX it just compiled. Both are read as integers, so `0` leaves them off.
 
-Both caches have to be off in the script under test, since the replacement files are only read while a kernel is being compiled and a cached kernel is handed back without compiling. `qd.init` raises a `ValueError` rather than let an already-cached kernel keep silently running its old code. `offline_cache` has an environment variable, `src_ll_cache` does not, so the latter has to be passed to `qd.init`:
+Both caches have to be off in the script under test, since the replacement files are only read while a kernel is being compiled and a cached kernel is handed back without compiling. `qd.init` raises a `ValueError` rather than let an already-cached kernel keep silently running its old code. Use `qd.init` options or the corresponding `QD_OFFLINE_CACHE=0` and `QD_SRC_KEYED_CACHE=0` environment variables:
 
 ```python
-qd.init(arch=qd.cuda, offline_cache=False, src_ll_cache=False)
+qd.init(arch=qd.cuda, offline_cache=False, src_keyed_cache=False)
 ```
 
 ```bash

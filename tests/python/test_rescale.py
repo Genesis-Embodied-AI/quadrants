@@ -14,7 +14,7 @@ def test_rescale():
     def set_b():
         for I in qd.grouped(a):
             Ib = qd.rescale_index(a, b, I)
-            b[Ib] += 1.0
+            qd.atomic_add(b[Ib], 1.0)
 
     @qd.kernel
     def set_a():

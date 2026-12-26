@@ -324,7 +324,7 @@ class AdStackCache {
   // launch of a task whose codegen-time registration could not capture size_exprs (the codegen-time
   // `current_task->ad_stack` had not yet been finalized). No-op for `id == 0` and ids outside the registry range.
   void update_adstack_sizing_info_size_exprs(uint32_t id, std::vector<SerializedSizeExpr> size_exprs);
-  // Re-populate the per-`Program` registry for offline-cache-loaded LLVM kernels. `registry_id` is now content-stable
+  // Re-populate the per-`Program` registry for IR-keyed cache-loaded LLVM kernels. `registry_id` is now content-stable
   // (`fnv1a32(kernel_name + ":" + task_id_in_kernel)`) and serialised, so the dispatcher and metadata-publish gates
   // already see the right id without us touching anything; this loop exists purely to seed the `Program`-level registry
   // so `diagnose_adstack_overflow_message` can resolve the cmpxchg-recorded id on the rare overflow path. Idempotent
@@ -436,7 +436,7 @@ class AdStackCache {
   // Adstack-overflow identity registry storage. Keyed by the content-stable hash id assigned by
   // `register_adstack_sizing_info` (`fnv1a32(kernel_name + ":" + task_id_in_kernel)`); the same id is baked into the
   // codegen-emitted `cmpxchg(0, id)` so a host lookup of the slot the cmpxchg wrote resolves to the matching entry
-  // across re-compiles, `Program` lifetimes, and offline-cache reloads. Id `0` is reserved for "not registered" - the
+  // across re-compiles, `Program` lifetimes, and IR-keyed cache reloads. Id `0` is reserved for "not registered" - the
   // codegen short-circuits the cmpxchg in that case. Map (rather than vector) because the hash is non-contiguous and
   // may collide; collisions are resolved by linear-probing within the map (see `register_adstack_sizing_info` for the
   // loop). The reverse lookup map (keyed by `identity_key`) keeps `register_adstack_sizing_info` idempotent across

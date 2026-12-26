@@ -1,13 +1,13 @@
 """Regression coverage for the AMDGPU launcher's skip-redundant-RuntimeContext-HtoD optimization.
 
-See ``quadrants/runtime/amdgpu/kernel_launcher.cpp``. On the default-stream path, repeated same-handle launches
-reuse a cached ``RuntimeContext`` and skip the per-launch host->device copy; results must be identical whether or
+See `quadrants/runtime/amdgpu/kernel_launcher.cpp`. On the default-stream path, repeated same-handle launches
+reuse a cached `RuntimeContext` and skip the per-launch host->device copy; results must be identical whether or
 not a launch skipped the upload.
 
 The subtle property under test: per-launch-varying data (ndarray/scalar args) reaches the device via the
-separately-uploaded ``arg_buffer``, not the cached ``RuntimeContext``, which holds only the stable ``arg_buffer``
-device address and so keeps hitting the cache. The genuine re-upload path -- a ``checkpoint_*_ptr`` mutation, which
-lives inside ``RuntimeContext`` -- is covered by ``tests/python/test_checkpoint.py``.
+separately-uploaded `arg_buffer`, not the cached `RuntimeContext`, which holds only the stable `arg_buffer`
+device address and so keeps hitting the cache. The genuine re-upload path -- a `checkpoint_*_ptr` mutation, which
+lives inside `RuntimeContext` -- is covered by `tests/python/test_checkpoint.py`.
 
 On non-AMDGPU backends the same kernels run through the generic launcher as a cross-backend baseline.
 """
@@ -53,7 +53,7 @@ def test_repeated_launch_reduction_result_buffer():
     def total() -> qd.f32:
         s = 0.0
         for i in f:
-            s += f[i]
+            qd.atomic_add(s, f[i])
         return s
 
     for k in range(1, 17):

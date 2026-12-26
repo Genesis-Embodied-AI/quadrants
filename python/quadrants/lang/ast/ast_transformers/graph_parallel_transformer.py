@@ -1,15 +1,15 @@
 # type: ignore
-"""AST recognition, validation, and lowering for ``qd.graph_parallel_context()`` / ``qd.graph_parallel()`` blocks.
+"""AST recognition, validation, and lowering for `qd.graph_parallel_context()` / `qd.graph_parallel()` blocks.
 
-Lives alongside ``checkpoint_transformer.py`` / ``function_def_transformer.py`` so that ``ast_transformer.py`` doesn't
-have to grow per-feature. ``ASTTransformer.build_With`` forwards ``qd.graph_parallel_context()`` regions and their
-``qd.graph_parallel()`` sections into the static methods here.
+Lives alongside `checkpoint_transformer.py` / `function_def_transformer.py` so that `ast_transformer.py` doesn't
+have to grow per-feature. `ASTTransformer.build_With` forwards `qd.graph_parallel_context()` regions and their
+`qd.graph_parallel()` sections into the static methods here.
 
-A ``qd.graph_parallel_context()`` region tags its body with a per-kernel region id (via
-``begin/end_graph_parallel_context``) and each ``qd.graph_parallel()`` section inside lowers to a stream-parallel group
-(via ``begin/end_stream_parallel``). The graph builder forks the distinct groups of one region in a contiguous run and
+A `qd.graph_parallel_context()` region tags its body with a per-kernel region id (via
+`begin/end_graph_parallel_context`) and each `qd.graph_parallel()` section inside lowers to a stream-parallel group
+(via `begin/end_stream_parallel`). The graph builder forks the distinct groups of one region in a contiguous run and
 joins them; the region id keeps two back-to-back regions apart (each gets its own join). See
-``docs/source/user_guide/graph.md`` for the user-facing surface.
+`docs/source/user_guide/graph.md` for the user-facing surface.
 """
 
 from __future__ import annotations
@@ -17,7 +17,7 @@ from __future__ import annotations
 import ast
 
 from quadrants.lang.ast.ast_transformer_utils import (
-    ASTTransformerFuncContext,
+    FuncCompilePassContext,
     get_decorator,
 )
 from quadrants.lang.ast.ast_transformers import graph_api
@@ -33,7 +33,7 @@ from quadrants.lang.exception import QuadrantsSyntaxError
 class GraphParallelTransformer:
     @staticmethod
     def is_graph_parallel_context_call(node: ast.expr) -> bool:
-        """If *node* is a ``qd.graph.parallel_context()`` (or deprecated ``qd.graph_parallel_context()``) call return
+        """If *node* is a `qd.graph.parallel_context()` (or deprecated `qd.graph_parallel_context()`) call return
         True, else False."""
         if not isinstance(node, ast.Call):
             return False
@@ -45,8 +45,8 @@ class GraphParallelTransformer:
 
     @staticmethod
     def is_parallel_section_call(node: ast.expr) -> bool:
-        """If *node* is a ``qd.graph.parallel()`` (or deprecated ``qd.graph_parallel()``) section call return True, else
-        False. The call shape is validated here so misuse raises at the ``with`` site rather than later."""
+        """If *node* is a `qd.graph.parallel()` (or deprecated `qd.graph_parallel()`) section call return True, else
+        False. The call shape is validated here so misuse raises at the `with` site rather than later."""
         if not isinstance(node, ast.Call):
             return False
         if not graph_api.matches(node.func, "parallel"):
@@ -56,19 +56,19 @@ class GraphParallelTransformer:
         return True
 
     @staticmethod
-    def build_graph_parallel_context_with(ctx: ASTTransformerFuncContext, node: ast.With, build_stmts) -> None:
-        """Handles ``with qd.graph_parallel_context():`` fork/join regions.
+    def build_graph_parallel_context_with(ctx: FuncCompilePassContext, node: ast.With, build_stmts) -> None:
+        """Handles `with qd.graph_parallel_context():` fork/join regions.
 
         Validates the use-site (kernel must be graph=True, no nesting), then validates the whole region grammar up-front
-        via ``validate_region`` (the single source of truth for what a region / section may contain), then walks the
+        via `validate_region` (the single source of truth for what a region / section may contain), then walks the
         body. The region is bracketed with begin/end_graph_parallel_context() so its body carries a per-kernel region id,
-        and each ``qd.graph_parallel`` section inside lowers to a stream-parallel group (via begin/end_stream_parallel).
+        and each `qd.graph_parallel` section inside lowers to a stream-parallel group (via begin/end_stream_parallel).
         The graph builder forks the distinct groups of one region in a contiguous run and joins them; the region id keeps
         two back-to-back regions apart (each gets its own join)."""
         graph_api.warn_if_deprecated(node.items[0].context_expr.func, "parallel_context")
         if not ctx.is_kernel:
             raise QuadrantsSyntaxError("qd.graph.parallel_context() can only be used inside @qd.kernel, not @qd.func")
-        kernel = ctx.global_context.current_kernel
+        kernel = ctx.kernel_compile_context.current_kernel
         if kernel is None or not kernel.use_graph:
             raise QuadrantsSyntaxError("qd.graph.parallel_context() requires @qd.kernel(graph=True)")
         # A region cannot coexist with the checkpoint/resume model. Its section for-loops escape the checkpoint net:
@@ -114,18 +114,18 @@ class GraphParallelTransformer:
     #                   `qd.checkpoint`, `qd.graph_parallel_context`, or a nested `qd.graph_parallel` section).
     # ------------------------------------------------------------------------------------------------------------------
     @staticmethod
-    def validate_region(ctx: ASTTransformerFuncContext, node: ast.With) -> None:
-        """Validate an entire ``qd.graph_parallel_context()`` region (body + every section's body) up-front. The single
+    def validate_region(ctx: FuncCompilePassContext, node: ast.With) -> None:
+        """Validate an entire `qd.graph_parallel_context()` region (body + every section's body) up-front. The single
         entry point for the region/section grammar; see the block comment above."""
         GraphParallelTransformer._validate_region_body(ctx, node.body)
 
     @staticmethod
-    def _validate_region_body(ctx: ASTTransformerFuncContext, stmts: list[ast.stmt]) -> None:
+    def _validate_region_body(ctx: FuncCompilePassContext, stmts: list[ast.stmt]) -> None:
         """A region body may contain only `with qd.graph_parallel():` sections, optionally wrapped in compile-time
-        `if qd.static(...)` (the optional ``qd.graph_parallel`` section pattern, e.g. qipc's ENABLE_EE) or
+        `if qd.static(...)` (the optional `qd.graph_parallel` section pattern, e.g. qipc's ENABLE_EE) or
         `for ... in qd.static(...)` loops (one section per element of a compile-time sequence). Docstrings / coverage
         probes / `pass` are allowed. Anything else (a runtime for-loop, a bare assignment, etc.) is a serial task that
-        would silently fall outside any ``qd.graph_parallel`` section, so reject it. Each section found here has its body
+        would silently fall outside any `qd.graph_parallel` section, so reject it. Each section found here has its body
         validated by `_validate_section_body`.
 
         Both the `if` and `for` cases are restricted to `qd.static(...)` on purpose: a static branch/loop is resolved
@@ -157,19 +157,19 @@ class GraphParallelTransformer:
             )
 
     @staticmethod
-    def _validate_section_body(ctx: ASTTransformerFuncContext, stmts: list[ast.stmt]) -> None:
-        """A ``qd.graph_parallel()`` section body must be straight-line task work: no nested graph-structuring construct
-        (``qd.graph_do_while``, ``qd.checkpoint``, ``qd.graph_parallel_context``, or a nested ``qd.graph_parallel``
-        section) anywhere inside it. See ``docs/source/user_guide/graph.md``.
+    def _validate_section_body(ctx: FuncCompilePassContext, stmts: list[ast.stmt]) -> None:
+        """A `qd.graph_parallel()` section body must be straight-line task work: no nested graph-structuring construct
+        (`qd.graph_do_while`, `qd.checkpoint`, `qd.graph_parallel_context`, or a nested `qd.graph_parallel`
+        section) anywhere inside it. See `docs/source/user_guide/graph.md`.
 
         These are rejected because the CUDA graph builder's fork/join path only groups a section's *direct*,
-        same-loop-level, non-checkpoint tasks: a nested ``qd.checkpoint`` stamps ``checkpoint_id >= 0`` and a nested
-        ``qd.graph_do_while`` stamps a child ``graph_do_while_level_id``, so those tasks fall outside the contiguous run
+        same-loop-level, non-checkpoint tasks: a nested `qd.checkpoint` stamps `checkpoint_id >= 0` and a nested
+        `qd.graph_do_while` stamps a child `graph_do_while_level_id`, so those tasks fall outside the contiguous run
         the builder forks -- the supposedly parallel section would be silently serialized / split instead of failing
-        here. (A ``qd.graph_parallel_context`` nested in a section is also caught by the use-site check downstream, and a
-        nested section by ``begin_stream_parallel``'s C++ guard, but naming all four here keeps the section grammar in
-        one place and fails early with a clear message.) The walk uses ``ast.walk`` so a construct buried inside an
-        inner ``for`` / ``if`` is still caught."""
+        here. (A `qd.graph_parallel_context` nested in a section is also caught by the use-site check downstream, and a
+        nested section by `begin_stream_parallel`'s C++ guard, but naming all four here keeps the section grammar in
+        one place and fails early with a clear message.) The walk uses `ast.walk` so a construct buried inside an
+        inner `for` / `if` is still caught."""
         for stmt in stmts:
             for node in ast.walk(stmt):
                 if isinstance(node, ast.While) and GraphParallelTransformer._is_graph_do_while_test(node.test):
@@ -197,22 +197,22 @@ class GraphParallelTransformer:
 
     @staticmethod
     def _is_graph_do_while_test(node: ast.expr) -> bool:
-        """True if *node* is a ``qd.graph.do_while(...)`` (or deprecated ``qd.graph_do_while(...)``) call (the test of a
-        ``while`` loop). Mirrors ``ASTTransformer._is_graph_do_while_call`` but returns a bool and lives here to avoid
-        importing ``ASTTransformer`` (which would be a circular import)."""
+        """True if *node* is a `qd.graph.do_while(...)` (or deprecated `qd.graph_do_while(...)`) call (the test of a
+        `while` loop). Mirrors `ASTTransformer._is_graph_do_while_call` but returns a bool and lives here to avoid
+        importing `ASTTransformer` (which would be a circular import)."""
         if not isinstance(node, ast.Call):
             return False
         return graph_api.matches(node.func, "do_while")
 
     @staticmethod
-    def build_parallel_section_with(ctx: ASTTransformerFuncContext, node: ast.With, build_stmts) -> None:
-        """Handles a ``with qd.graph_parallel():`` section of a ``qd.graph_parallel_context()`` region.
+    def build_parallel_section_with(ctx: FuncCompilePassContext, node: ast.With, build_stmts) -> None:
+        """Handles a `with qd.graph_parallel():` section of a `qd.graph_parallel_context()` region.
 
-        The section body grammar is validated up-front by ``validate_region`` (called from
-        ``build_graph_parallel_context_with``); here we only re-check the use-site (a section must be inside a region --
-        a case ``validate_region`` never sees) and then reuse the stream-parallel tagging: begin_stream_parallel()
-        assigns this ``qd.graph_parallel`` section a fresh ``stream_parallel_group_id`` that every for-loop in the body
-        inherits, so the offloaded tasks carry the ``qd.graph_parallel`` section id all the way to the graph builder."""
+        The section body grammar is validated up-front by `validate_region` (called from
+        `build_graph_parallel_context_with`); here we only re-check the use-site (a section must be inside a region --
+        a case `validate_region` never sees) and then reuse the stream-parallel tagging: begin_stream_parallel()
+        assigns this `qd.graph_parallel` section a fresh `stream_parallel_group_id` that every for-loop in the body
+        inherits, so the offloaded tasks carry the `qd.graph_parallel` section id all the way to the graph builder."""
         graph_api.warn_if_deprecated(node.items[0].context_expr.func, "parallel")
         if not getattr(ctx, "_in_graph_parallel_context", False):
             raise QuadrantsSyntaxError(

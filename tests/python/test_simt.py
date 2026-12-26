@@ -28,18 +28,18 @@ def _skip_if_f64_unsupported(dtype):
 # Scenario tables for the sized reduce / scan tests below.  We deliberately sample (dtype, log2_size) rather than
 # take the full cartesian product, because the two axes are orthogonal in the lowering:
 #
-# * Different ``log2_size`` values exercise different unroll depths of the same ``shuffle_down`` / ``shuffle_xor`` /
-#   ``shuffle_up`` tree (one extra step per increment).  The tree shape is the same regardless of dtype, so once we
+# * Different `log2_size` values exercise different unroll depths of the same `shuffle_down` / `shuffle_xor` /
+#   `shuffle_up` tree (one extra step per increment).  The tree shape is the same regardless of dtype, so once we
 #   have verified the tree behaves correctly at one dtype we mostly just need spot checks at the other dtypes.
-# * Different dtypes exercise different lowering paths inside ``subgroup.shuffle*`` (e.g. 64-bit values are split into
-#   two 32-bit shuffles on AMDGPU, ``f64`` and ``i64`` are skipped on Metal / MoltenVK).  That lowering is
-#   independent of ``log2_size`` -- a bug in the i64 path is just as visible at ``log2_size = 1`` as at ``log2_size =
-#   5``.
+# * Different dtypes exercise different lowering paths inside `subgroup.shuffle*` (e.g. 64-bit values are split into
+#   two 32-bit shuffles on AMDGPU, `f64` and `i64` are skipped on Metal / MoltenVK).  That lowering is
+#   independent of `log2_size` -- a bug in the i64 path is just as visible at `log2_size = 1` as at `log2_size =
+#   5`.
 #
-# So every scenario table holds ``log2_size = 1`` (the shortest tree, catches one-step-only bugs) and ``log2_size =
-# 5`` (the full-wave32 / 32-lane-tile-on-wave64 case, the most common production size) for ``i32``, plus one row
-# per non-i32 dtype at ``log2_size = 5``.  We don't include ``log2_size = 6`` in the bulk matrix -- that's covered by
-# the dedicated ``test_subgroup_*_log2_size_6`` tests further down, which only run on AMDGPU wave64.  Net effect:
+# So every scenario table holds `log2_size = 1` (the shortest tree, catches one-step-only bugs) and `log2_size =
+# 5` (the full-wave32 / 32-lane-tile-on-wave64 case, the most common production size) for `i32`, plus one row
+# per non-i32 dtype at `log2_size = 5`.  We don't include `log2_size = 6` in the bulk matrix -- that's covered by
+# the dedicated `test_subgroup_*_log2_size_6` tests further down, which only run on AMDGPU wave64.  Net effect:
 # ~6 cases per test instead of the previous cartesian ~25, ~4x fewer pytest invocations across the whole sized
 # reduce / scan suite.
 
@@ -53,8 +53,8 @@ _SCENARIOS_FULL_DTYPE = [
     (qd.f64, 5),
 ]
 
-# i32 + floats (no 64-bit ints) -- used by ``inclusive_mul_tiled`` / ``exclusive_mul_tiled`` (64-bit-int product would
-# overflow the tests' 1/2-mixed input) and the min / max scans (only ``inclusive_add_tiled`` / ``exclusive_add_tiled``
+# i32 + floats (no 64-bit ints) -- used by `inclusive_mul_tiled` / `exclusive_mul_tiled` (64-bit-int product would
+# overflow the tests' 1/2-mixed input) and the min / max scans (only `inclusive_add_tiled` / `exclusive_add_tiled`
 # test the four-way i32 / i64 / u64 / f32 / f64 matrix; min / max stick to one int width plus the two floats).
 _SCENARIOS_I32_AND_FLOATS = [
     (qd.i32, 1),
@@ -63,7 +63,7 @@ _SCENARIOS_I32_AND_FLOATS = [
     (qd.f64, 5),
 ]
 
-# Integer dtypes only -- used by the bitwise ops (``inclusive_and_tiled`` / ``or`` / ``xor`` and their exclusive
+# Integer dtypes only -- used by the bitwise ops (`inclusive_and_tiled` / `or` / `xor` and their exclusive
 # variants), which don't accept float dtypes.
 _SCENARIOS_INT = [
     (qd.i32, 1),
@@ -72,8 +72,8 @@ _SCENARIOS_INT = [
     (qd.u64, 5),
 ]
 
-# Same shape as ``_SCENARIOS_FULL_DTYPE`` but with ``log2_size = 0`` instead of ``1`` as the boundary case -- the
-# segmented_reduce tests accept ``log2_size = 0`` as a degenerate group-of-1 case (the implicit-head-at-group-base
+# Same shape as `_SCENARIOS_FULL_DTYPE` but with `log2_size = 0` instead of `1` as the boundary case -- the
+# segmented_reduce tests accept `log2_size = 0` as a degenerate group-of-1 case (the implicit-head-at-group-base
 # fallback collapses to "each lane is its own segment").  Used by segmented_reduce_{add, min, max}.
 _SCENARIOS_SEGMENTED = [
     (qd.i32, 0),
@@ -84,8 +84,8 @@ _SCENARIOS_SEGMENTED = [
     (qd.f64, 5),
 ]
 
-# Float dtypes only -- used by ``all_equal_float_contract`` which locks the ``NaN != NaN`` / ``+0.0 == -0.0`` shape on
-# floats specifically.  ``log2_size = 1`` covers the smallest comparison group; ``5`` covers the full-warp shortcut on
+# Float dtypes only -- used by `all_equal_float_contract` which locks the `NaN != NaN` / `+0.0 == -0.0` shape on
+# floats specifically.  `log2_size = 1` covers the smallest comparison group; `5` covers the full-warp shortcut on
 # CUDA.
 _SCENARIOS_FLOAT = [
     (qd.f32, 1),
@@ -556,20 +556,9 @@ def test_block_sync():
         assert a[i] == N - 1
 
 
-# The test relies on `grid.mem_fence()` ordering each block's *non-atomic* `a[i] = 1` write before the subsequent
-# per-block atomic-add counter. CUDA and AMDGPU honor this strictly via their `mem_fence` intrinsics; native Vulkan
-# (Linux / Windows) honors it via `OpMemoryBarrier(ScopeDevice, ...)`. Metal does NOT, even on Apple Silicon: MSL
-# `atomic_thread_fence(memory_scope_device)` -- which is what MoltenVK / SPIRV-Cross translate
-# `OpMemoryBarrier(ScopeDevice, ...)` to -- only orders *atomic* memory accesses across the device, not plain stores;
-# this is a documented Metal limitation called out in the `grid.mem_fence()` Metal caveat in `grid.md`. So we exclude
-# the native `metal` backend, and additionally skip `vulkan` on macOS at runtime, since on macOS Vulkan is really
-# MoltenVK lowering SPIR-V to MSL and inherits the same limitation. Workloads that need cross-workgroup ordering on
-# Metal (or Vulkan-on-Mac) have to publish through atomic stores (e.g. `qd.atomic_or(a[i], 1)`) rather than rely on a
-# plain store + fence.
-@test_utils.test(arch=qd.gpu, exclude=qd.metal)
+@test_utils.test(arch=qd.gpu)
 def test_grid_mem_fence():
-    if qd.lang.impl.current_cfg().arch == qd.vulkan and platform.system() == "Darwin":
-        pytest.skip("Vulkan on macOS is MoltenVK->Metal; non-atomic stores are not ordered by grid.mem_fence")
+    """Check that the last block observes every block's payload after the atomic counter and matching fences."""
     N = 1000
     BLOCK_SIZE = 1
     a = qd.field(dtype=qd.u32, shape=N)
@@ -585,13 +574,76 @@ def test_grid_mem_fence():
             # Execute a prefix sum after all blocks finish
             actual_order_of_block = qd.atomic_add(block_counter, 1)
             if actual_order_of_block == N - 1:
+                # The atomic is not a fence: the last block needs its own fence before it reads the other blocks' stores
+                qd.simt.grid.mem_fence()
                 for j in range(1, N):
-                    a[j] += a[j - 1]
+                    qd.atomic_add(a[j], a[j - 1])
 
     foo()
 
     for i in range(N):
         assert a[i] == i + 1
+
+
+@pytest.mark.parametrize("use_ndarray", [False, True], ids=["field", "ndarray"])
+@test_utils.test()
+def test_grid_publication(use_ndarray: bool) -> None:
+    """Check that the last producer reads every field or ndarray payload after observing its atomic ready flag."""
+    use_gpu_fences = qd.lang.impl.current_cfg().arch in qd.gpu
+    blocks, block_size, words = 257, 64, 19
+    allocate = qd.ndarray if use_ndarray else qd.field
+    payload = allocate(qd.i32, shape=(blocks, words))
+    flags = allocate(qd.i32, shape=blocks)
+    arrivals = allocate(qd.i32, shape=1)
+    observed = allocate(qd.i32, shape=(blocks, words))
+
+    @qd.func
+    def publish(
+        data: qd.template(), ready: qd.template(), count: qd.template(), result: qd.template(), epoch: qd.i32
+    ) -> None:
+        qd.loop_config(block_dim=block_size)
+        for index in range(blocks * block_size):
+            if index % block_size == 0:
+                slot = index // block_size
+                for word in range(words):
+                    data[slot, word] = (epoch * blocks + slot) * words + word
+                if qd.static(use_gpu_fences):
+                    qd.simt.grid.mem_fence()
+                qd.atomic_exchange(ready[slot], epoch)
+                if qd.atomic_add(count[0], 1) == blocks - 1:
+                    for peer in range(blocks):
+                        if qd.atomic_or(ready[peer], 0) == epoch:
+                            if qd.static(use_gpu_fences):
+                                qd.simt.grid.mem_fence()
+                            for word in range(words):
+                                result[peer, word] = data[peer, word]
+
+    @qd.kernel
+    def publish_field(epoch: qd.i32) -> None:
+        publish(payload, flags, arrivals, observed, epoch)
+
+    @qd.kernel
+    def publish_ndarray(
+        data: qd.types.ndarray(dtype=qd.i32, ndim=2),
+        ready: qd.types.ndarray(dtype=qd.i32, ndim=1),
+        count: qd.types.ndarray(dtype=qd.i32, ndim=1),
+        result: qd.types.ndarray(dtype=qd.i32, ndim=2),
+        epoch: qd.i32,
+    ) -> None:
+        publish(data, ready, count, result, epoch)
+
+    word_count = blocks * words
+    for epoch in range(1, 21):
+        payload.fill(-2)
+        flags.fill(0)
+        arrivals.fill(0)
+        observed.fill(-1)
+        if use_ndarray:
+            publish_ndarray(payload, flags, arrivals, observed, epoch)
+        else:
+            publish_field(epoch)
+        expected = np.arange(epoch * word_count, (epoch + 1) * word_count, dtype=np.int32).reshape(blocks, words)
+        np.testing.assert_array_equal(observed.to_numpy(), expected)
 
 
 # Verifies the deprecation warning fires for the legacy `qd.simt.grid.memfence()` spelling. `pytest.warns` enables
@@ -778,7 +830,7 @@ def test_block_thread_idx_multi_block():
 
 # Multi-block coverage for `block.global_thread_idx()`: same shape as the test above, but the expected values span the
 # full grid (0..N-1) rather than wrapping per block. Together with `test_block_thread_idx_multi_block` this
-# distinguishes the two ops on every backend — a `global_thread_idx == thread_idx` aliasing regression fails one of the
+# distinguishes the two ops on every backend - a `global_thread_idx == thread_idx` aliasing regression fails one of the
 # two.
 @test_utils.test(arch=qd.gpu)
 def test_block_global_thread_idx_multi_block():
@@ -820,20 +872,20 @@ def _init_field(field, n, dtype):
 #
 # We exercise three regimes per arch by parameterizing on subgroups-per-block rather than absolute block_dim:
 # 1 subgroup (single-subgroup short-circuit path - no shared memory, no cross-subgroup fold), 4 subgroups
-# (multi-subgroup), 8 subgroups (multi-subgroup, larger).  The host-side ``_arch_subgroup_size()`` maps to ``block_dim``
-# at test-body entry, so wave32 archs (CUDA / Metal / NVIDIA Vulkan) get ``[32, 128, 256]`` and wave64 (AMDGPU) gets
-# ``[64, 256, 512]`` - both cover the single-subgroup short-circuit + multi-subgroup paths without skipping anything
-# at collection time.  Inside the kernel, the subgroup size is still read from ``subgroup.group_size()`` at compile
+# (multi-subgroup), 8 subgroups (multi-subgroup, larger).  The host-side `_arch_subgroup_size()` maps to `block_dim`
+# at test-body entry, so wave32 archs (CUDA / Metal / NVIDIA Vulkan) get `[32, 128, 256]` and wave64 (AMDGPU) gets
+# `[64, 256, 512]` - both cover the single-subgroup short-circuit + multi-subgroup paths without skipping anything
+# at collection time.  Inside the kernel, the subgroup size is still read from `subgroup.group_size()` at compile
 # time, so the same source compiles correctly on every backend without an API knob.
 
 # Dtype matrix for the block reduce / scan tests.  We cover all five "core" Quadrants scalar dtypes - i32 / i64 / u64 /
 # f32 / f64 - because QIPC needs 64-bit reductions for both index arithmetic (i64 / u64 prefix sums on segment offsets)
-# and double-precision physics (f64 reductions).  ``_skip_if_f64_unsupported`` filters out i64 / u64 / f64 on backends
+# and double-precision physics (f64 reductions).  `_skip_if_f64_unsupported` filters out i64 / u64 / f64 on backends
 # that genuinely can't carry those dtypes through buffer / kernel I/O (Metal, MoltenVK on Darwin), so the same matrix
 # parametrizes every test even though some scenarios skip on some backends.
 #
-# No implementation change is needed for 64-bit support: the block reductions / scans are pure ``shuffle*`` +
-# ``SharedArray`` + per-thread folds, every layer of which is already dtype-generic in subgroup.py.  The only thing
+# No implementation change is needed for 64-bit support: the block reductions / scans are pure `shuffle*` +
+# `SharedArray` + per-thread folds, every layer of which is already dtype-generic in subgroup.py.  The only thing
 # that genuinely couldn't go to 64-bit cheaply would be an op that reduces via shared-memory atomic_min / atomic_max on
 # floats - those expand to a CAS loop on every backend, which would tank perf - and the block ops in this file
 # deliberately avoid that path.
@@ -843,9 +895,9 @@ _BLOCK_REDUCE_SG_PER_BLOCK = [1, 4, 8]
 
 
 def _block_exclusive_min_sentinel(dtype):
-    """Host-side mirror of ``_subgroup._typed_min_identity``: lane-0 sentinel for an exclusive_min scan in ``dtype``.
+    """Host-side mirror of `_subgroup._typed_min_identity`: lane-0 sentinel for an exclusive_min scan in `dtype`.
 
-    ``+inf`` for real dtypes, ``np.iinfo(dtype).max`` for integer dtypes (``UINT_MAX`` / ``INT_MAX`` per signedness).
+    `+inf` for real dtypes, `np.iinfo(dtype).max` for integer dtypes (`UINT_MAX` / `INT_MAX` per signedness).
     """
     if dtype in (qd.f32, qd.f64):
         return float("inf")
@@ -854,9 +906,9 @@ def _block_exclusive_min_sentinel(dtype):
 
 
 def _block_exclusive_max_sentinel(dtype):
-    """Host-side mirror of ``_subgroup._typed_max_identity``: lane-0 sentinel for an exclusive_max scan in ``dtype``.
+    """Host-side mirror of `_subgroup._typed_max_identity`: lane-0 sentinel for an exclusive_max scan in `dtype`.
 
-    ``-inf`` for real dtypes, ``np.iinfo(dtype).min`` for signed ints, ``0`` for unsigned ints.
+    `-inf` for real dtypes, `np.iinfo(dtype).min` for signed ints, `0` for unsigned ints.
     """
     if dtype in (qd.f32, qd.f64):
         return float("-inf")
@@ -868,7 +920,7 @@ def _arch_subgroup_size():
     """Return the subgroup size for the active arch (host side).
 
     AMDGPU is pinned to wave64 in Quadrants; every other supported arch is wave32.  This is the host-side mirror of
-    the kernel-side ``subgroup.group_size()`` and is used by block-* tests to derive ``block_dim`` from a
+    the kernel-side `subgroup.group_size()` and is used by block-* tests to derive `block_dim` from a
     subgroups-per-block parameter so each arch tests its own canonical sizes.
     """
     return 64 if qd.lang.impl.current_cfg().arch == qd.amdgpu else 32
@@ -901,8 +953,8 @@ _BLOCK_REDUCE_OP_CASES = [
 
 
 def _init_block_reduce_src(src, N, dtype, *, permuted):
-    """Initialize ``src[0:N]`` for a block reduce test. ``permuted=False`` is the sequential ``1..N`` init from
-    ``_init_field`` (good for add); ``permuted=True`` is the stable hash ``((i * 1009) % 997) + 1`` so the per-block
+    """Initialize `src[0:N]` for a block reduce test. `permuted=False` is the sequential `1..N` init from
+    `_init_field` (good for add); `permuted=True` is the stable hash `((i * 1009) % 997) + 1` so the per-block
     min / max depends on lanes other than first / last."""
     if permuted:
         for i in range(N):
@@ -913,11 +965,11 @@ def _init_block_reduce_src(src, N, dtype, *, permuted):
 
 
 def _assert_block_reduce_close(actual, expected, dtype, *, tol_relative, ctx):
-    """Assert ``actual ~= expected`` per the block-reduce tolerance regime.
+    """Assert `actual ~= expected` per the block-reduce tolerance regime.
 
-    Int dtypes compare exactly. Floats use relative tolerance ``1e-4 * |expected|`` for accumulating ops (sums grow
+    Int dtypes compare exactly. Floats use relative tolerance `1e-4 * |expected|` for accumulating ops (sums grow
     with block_dim, so a relative bound is the only thing that stays meaningful across the 32 / 128 / 256 / 64 / 256 /
-    512 block-size sweep), and absolute tolerance ``1e-5`` for picker ops (min / max pick one element so the
+    512 block-size sweep), and absolute tolerance `1e-5` for picker ops (min / max pick one element so the
     magnitude is whatever was in the input -- a small absolute bound suffices).
     """
     if dtype in _BLOCK_REDUCE_INT_DTYPES:
@@ -933,8 +985,8 @@ def _assert_block_reduce_close(actual, expected, dtype, *, tol_relative, ctx):
 @pytest.mark.parametrize("sg_per_block", _BLOCK_REDUCE_SG_PER_BLOCK)
 @test_utils.test(arch=qd.gpu)
 def test_block_reduce(dtype, sg_per_block, op_name, ref_fn, init_permuted, tol_relative):
-    """Block reduce: thread 0 of each block holds ``<op>(src[block_base:block_base+block_dim])``. Unified across
-    ``add`` / ``min`` / ``max`` -- op-name is closure-captured into ``@qd.kernel``."""
+    """Block reduce: thread 0 of each block holds `<op>(src[block_base:block_base+block_dim])`. Unified across
+    `add` / `min` / `max` -- op-name is closure-captured into `@qd.kernel`."""
     _skip_if_f64_unsupported(dtype)
     op_fn = getattr(block, f"reduce_{op_name}")
     block_dim = sg_per_block * _arch_subgroup_size()
@@ -966,9 +1018,9 @@ def test_block_reduce(dtype, sg_per_block, op_name, ref_fn, init_permuted, tol_r
 @pytest.mark.parametrize("sg_per_block", _BLOCK_REDUCE_SG_PER_BLOCK)
 @test_utils.test(arch=qd.gpu)
 def test_block_reduce_all(dtype, sg_per_block, op_name, ref_fn, init_permuted, tol_relative):
-    """Block reduce broadcast: every thread of each block holds the block-wide ``<op>``. Verified by writing the
+    """Block reduce broadcast: every thread of each block holds the block-wide `<op>`. Verified by writing the
     per-thread output to a flat field, then asserting every thread of a given block reads the same aggregate.
-    Unified across ``add`` / ``min`` / ``max``."""
+    Unified across `add` / `min` / `max`."""
     _skip_if_f64_unsupported(dtype)
     op_fn = getattr(block, f"reduce_all_{op_name}")
     block_dim = sg_per_block * _arch_subgroup_size()
@@ -1048,7 +1100,7 @@ def _ref_exclusive_scan_op(values, op, identity):
 # kernel skeleton; only the per-op reference oracle, init pattern, and float tolerance differ. `add` accumulates
 # (sequential init, relative tol); `min` / `max` pick (permuted init, absolute tol). Exclusive `min` / `max` get
 # their own dedicated test below because they need a dtype-derived sentinel identity (+inf / iinfo(max), -inf /
-# iinfo(min)) at lane 0 with explicit ``isinf`` handling -- different enough that fusing them in would create more
+# iinfo(min)) at lane 0 with explicit `isinf` handling -- different enough that fusing them in would create more
 # branches than it removes.
 _PY_MIN = lambda a, b: a if a < b else b  # noqa: E731 (intentional 1-line lambda for ref oracle)
 _PY_MAX = lambda a, b: a if a > b else b  # noqa: E731
@@ -1063,8 +1115,8 @@ _BLOCK_INCLUSIVE_SCAN_OP_CASES = [
 
 def _assert_block_scan_close(actual, expected_j, dtype, *, tol_relative, ctx):
     """Per-thread assertion for block scan tests. Same int / relative-float / absolute-float regime as
-    ``_assert_block_reduce_close`` but with a floor on the relative-tol base so the first few prefixes (where
-    ``expected_j`` is near zero) don't tighten the bound to zero."""
+    `_assert_block_reduce_close` but with a floor on the relative-tol base so the first few prefixes (where
+    `expected_j` is near zero) don't tighten the bound to zero."""
     if dtype in _BLOCK_REDUCE_INT_DTYPES:
         assert actual == expected_j, f"{ctx}: got {actual}, expected {expected_j}"
     elif tol_relative:
@@ -1079,8 +1131,8 @@ def _assert_block_scan_close(actual, expected_j, dtype, *, tol_relative, ctx):
 @pytest.mark.parametrize("sg_per_block", _BLOCK_REDUCE_SG_PER_BLOCK)
 @test_utils.test(arch=qd.gpu)
 def test_block_inclusive(dtype, sg_per_block, op_name, ref_fn, init_permuted, tol_relative):
-    """Block inclusive prefix scan: thread ``i`` holds ``<op>(src[block_base..i])``. Unified across ``add`` / ``min``
-    / ``max``."""
+    """Block inclusive prefix scan: thread `i` holds `<op>(src[block_base..i])`. Unified across `add` / `min`
+    / `max`."""
     _skip_if_f64_unsupported(dtype)
     op_fn = getattr(block, f"inclusive_{op_name}")
     block_dim = sg_per_block * _arch_subgroup_size()
@@ -1110,7 +1162,7 @@ def test_block_inclusive(dtype, sg_per_block, op_name, ref_fn, init_permuted, to
 @pytest.mark.parametrize("sg_per_block", _BLOCK_REDUCE_SG_PER_BLOCK)
 @test_utils.test(arch=qd.gpu)
 def test_block_exclusive_add(dtype, sg_per_block):
-    """Block exclusive prefix sum: thread ``i`` holds ``sum(src[block_base..i-1])``; thread 0 holds 0."""
+    """Block exclusive prefix sum: thread `i` holds `sum(src[block_base..i-1])`; thread 0 holds 0."""
     _skip_if_f64_unsupported(dtype)
     block_dim = sg_per_block * _arch_subgroup_size()
     NUM_BLOCKS = 4
@@ -1147,10 +1199,10 @@ _BLOCK_EXCLUSIVE_MINMAX_CASES = [
 @pytest.mark.parametrize("sg_per_block", _BLOCK_REDUCE_SG_PER_BLOCK)
 @test_utils.test(arch=qd.gpu)
 def test_block_exclusive_minmax(dtype, sg_per_block, op_name, sentinel_fn, py_op, inf_sign):
-    """Block exclusive prefix ``<op>`` for ``op in {min, max}``; thread 0 of each block holds the dtype-derived
-    identity (``+inf`` / ``iinfo(dtype).max`` for min, ``-inf`` / ``iinfo(dtype).min`` for max). The float ``inf`` /
-    ``-inf`` lane-0 identity gets a sign-only check because ``inf - inf`` (or ``(-inf) - (-inf)``) is ``NaN`` and the
-    standard ``abs(diff) < tol`` compare would fail spuriously."""
+    """Block exclusive prefix `<op>` for `op in {min, max}`; thread 0 of each block holds the dtype-derived
+    identity (`+inf` / `iinfo(dtype).max` for min, `-inf` / `iinfo(dtype).min` for max). The float `inf` /
+    `-inf` lane-0 identity gets a sign-only check because `inf - inf` (or `(-inf) - (-inf)`) is `NaN` and the
+    standard `abs(diff) < tol` compare would fail spuriously."""
     _skip_if_f64_unsupported(dtype)
     op_fn = getattr(block, f"exclusive_{op_name}")
     block_dim = sg_per_block * _arch_subgroup_size()
@@ -1210,8 +1262,8 @@ _BLOCK_DIM_RR = _RADIX_DIGITS  # algorithm requires block_dim == RADIX_DIGITS
 def _ref_radix_rank(keys, bit_start, num_bits):
     """CPU oracle for `block.radix_rank_match_atomic_or`.
 
-    Returns ``(ranks, bins, excl_prefix)`` over a single tile of ``len(keys)`` u32 keys.  ``ranks[i]`` is the stable
-    rank of ``keys[i]`` when keys are sorted by their ``[bit_start, bit_start + num_bits)`` digit; threads with the
+    Returns `(ranks, bins, excl_prefix)` over a single tile of `len(keys)` u32 keys.  `ranks[i]` is the stable
+    rank of `keys[i]` when keys are sorted by their `[bit_start, bit_start + num_bits)` digit; threads with the
     same digit are ordered by their original index.
     """
     n = len(keys)
@@ -1236,17 +1288,17 @@ def _ref_radix_rank(keys, bit_start, num_bits):
 @pytest.mark.parametrize(
     "key_pattern,bit_start,num_bits",
     [
-        ("low_entropy", 0, 8),  # 16 distinct digits each appearing 16 times — heavy match path traffic
-        ("uniform", 0, 8),  # full 8-bit uniform — most digits get 1 key, some get 0
-        ("uniform_high_bits", 8, 8),  # digit drawn from bits [8, 16) — exercises bit_start > 0
+        ("low_entropy", 0, 8),  # 16 distinct digits each appearing 16 times - heavy match path traffic
+        ("uniform", 0, 8),  # full 8-bit uniform - most digits get 1 key, some get 0
+        ("uniform_high_bits", 8, 8),  # digit drawn from bits [8, 16) - exercises bit_start > 0
     ],
 )
 @test_utils.test(arch=qd.gpu)
 def test_block_radix_rank_match_atomic_or(key_pattern, bit_start, num_bits):
     """End-to-end test of `block.radix_rank_match_atomic_or` against a CPU oracle.
 
-    Single block of ``RADIX_DIGITS == 256`` threads with one key each; we verify per-thread ``rank`` plus the per-digit
-    ``bins`` and ``excl_prefix`` outparams.
+    Single block of `RADIX_DIGITS == 256` threads with one key each; we verify per-thread `rank` plus the per-digit
+    `bins` and `excl_prefix` outparams.
     """
     keys_in = qd.field(dtype=qd.u32, shape=_BLOCK_DIM_RR)
     ranks_out = qd.field(dtype=qd.i32, shape=_BLOCK_DIM_RR)
@@ -1305,7 +1357,7 @@ def test_block_radix_rank_match_atomic_or(key_pattern, bit_start, num_bits):
     assert actual_excl == ref_excl, f"excl_prefix mismatch (pattern={key_pattern})"
 
     actual_ranks = [ranks_out[i] for i in range(_BLOCK_DIM_RR)]
-    # Ranks must be a permutation of [0, n) — uniqueness check first so any duplicate is caught even if the sorted
+    # Ranks must be a permutation of [0, n) - uniqueness check first so any duplicate is caught even if the sorted
     # invariant below silently masks it.
     assert sorted(actual_ranks) == list(
         range(_BLOCK_DIM_RR)
@@ -1722,9 +1774,9 @@ def test_subgroup_reduce_all_max_tiled(dtype, log2_size):
 
 
 def _python_segmented_reduce(values, heads, group_size, op):
-    """Reference: lane i within each group_size-sized group holds ``op-reduce(values[head_below..i+1])``.
+    """Reference: lane i within each group_size-sized group holds `op-reduce(values[head_below..i+1])`.
 
-    ``op`` is a binary function on Python scalars (e.g. ``operator.add``, ``min``, ``max``).
+    `op` is a binary function on Python scalars (e.g. `operator.add`, `min`, `max`).
     """
     import functools as _ft
 
@@ -1752,7 +1804,7 @@ def _python_segmented_reduce_add(values, heads, group_size):
 @pytest.mark.parametrize("dtype, log2_size", _SCENARIOS_SEGMENTED)
 @test_utils.test(arch=qd.gpu)
 def test_subgroup_segmented_reduce_add_tiled(dtype, log2_size):
-    """Segmented inclusive sum, sized by ``log2_size`` (covers full warp at log2_size=5)."""
+    """Segmented inclusive sum, sized by `log2_size` (covers full warp at log2_size=5)."""
     _skip_if_f64_unsupported(dtype)
     N = 32  # ballot covers the first 32 lanes
     src = qd.field(dtype=dtype, shape=N)
@@ -1766,7 +1818,7 @@ def test_subgroup_segmented_reduce_add_tiled(dtype, log2_size):
             dst[i] = subgroup.segmented_reduce_add_tiled(src[i], head[i], log2_size)
 
     _init_varied_int_or_float(src, N, dtype)
-    # Head pattern: heads at lanes 0, 3, 7, 12, 19, 25 — varied gaps, plus one group where the group base is not a head
+    # Head pattern: heads at lanes 0, 3, 7, 12, 19, 25 - varied gaps, plus one group where the group base is not a head
     # (e.g. for log2_size=2, lane 4 is a group base but not a head, exercising the implicit head fallback).
     head_lanes = {0, 3, 7, 12, 19, 25}
     heads_py = [1 if i in head_lanes else 0 for i in range(N)]
@@ -1868,8 +1920,8 @@ def test_subgroup_segmented_reduce_add_tiled_truthy_predicate():
         assert dst_binary[i] == dst_truthy[i], f"lane {i}: binary={dst_binary[i]}, truthy={dst_truthy[i]}"
 
 
-# Segmented reduce min / max — share the head-pattern + Python-verifier strategy with `segmented_reduce_add_tiled`,
-# but the input data is a *non-monotonic* sequence (via ``_init_varied_int_or_float``) so each segment's min / max
+# Segmented reduce min / max - share the head-pattern + Python-verifier strategy with `segmented_reduce_add_tiled`,
+# but the input data is a *non-monotonic* sequence (via `_init_varied_int_or_float`) so each segment's min / max
 # actually depends on the data and not just on the segment endpoints.
 
 
@@ -1908,14 +1960,14 @@ def _check_segmented_reduce(qd_op, py_op, dtype, log2_size):
 @pytest.mark.parametrize("dtype, log2_size", _SCENARIOS_SEGMENTED)
 @test_utils.test(arch=qd.gpu)
 def test_subgroup_segmented_reduce_min_tiled(dtype, log2_size):
-    """Segmented inclusive min, sized by ``log2_size`` (covers full warp at log2_size=5)."""
+    """Segmented inclusive min, sized by `log2_size` (covers full warp at log2_size=5)."""
     _check_segmented_reduce(subgroup.segmented_reduce_min_tiled, lambda a, b: min(a, b), dtype, log2_size)
 
 
 @pytest.mark.parametrize("dtype, log2_size", _SCENARIOS_SEGMENTED)
 @test_utils.test(arch=qd.gpu)
 def test_subgroup_segmented_reduce_max_tiled(dtype, log2_size):
-    """Segmented inclusive max, sized by ``log2_size`` (covers full warp at log2_size=5)."""
+    """Segmented inclusive max, sized by `log2_size` (covers full warp at log2_size=5)."""
     _check_segmented_reduce(subgroup.segmented_reduce_max_tiled, lambda a, b: max(a, b), dtype, log2_size)
 
 
@@ -2009,14 +2061,14 @@ def test_subgroup_segmented_reduce_min_tiled_truthy_predicate():
 @pytest.mark.parametrize("log2_size", [0, 1, 2, 3, 4, 5])
 @test_utils.test(arch=qd.gpu)
 def test_subgroup_segmented_reduce_add_tiled_block64(log2_size):
-    """Run ``segmented_reduce_add_tiled`` with ``block_dim=64`` and identical patterns in both 32-lane halves.
+    """Run `segmented_reduce_add_tiled` with `block_dim=64` and identical patterns in both 32-lane halves.
 
     On wave32 hardware (CUDA, RDNA wave32, Vulkan / Metal on most desktop GPUs) this dispatches as two independent
     32-lane subgroups, so each half exercises the lanes-0..31 path that the existing N=32 tests already cover.
 
     On wave64 hardware (AMDGPU CDNA, GFX9, RDNA explicit-wave64) this runs as a single 64-lane wavefront.  Lanes
-    32..63 then need correct results inside their own ``log2_size`` group — which only works after the half-local
-    ``_segment_head_distance_tiled`` rewrite (this commit).  Without the fix, lanes 32..63 hit u32 overshift /
+    32..63 then need correct results inside their own `log2_size` group - which only works after the half-local
+    `_segment_head_distance_tiled` rewrite (this commit).  Without the fix, lanes 32..63 hit u32 overshift /
     out-of-range bit-mask arithmetic and produce garbage.
 
     The test is structured so it passes on wave32 either way; the wave64 fix is what makes it pass on wave64.  We
@@ -2056,7 +2108,7 @@ def test_subgroup_segmented_reduce_add_tiled_block64(log2_size):
 _INT_DTYPES = (qd.i32, qd.i64, qd.u32, qd.u64)
 
 # Per-dtype numpy companion type, used by the exclusive_min / exclusive_max wide-int identity tests to spell the
-# expected lane-0 identity (``np.iinfo(dtype).max`` for min, ``.min`` for max).  Bool / 8-bit / 16-bit are omitted
+# expected lane-0 identity (`np.iinfo(dtype).max` for min, `.min` for max).  Bool / 8-bit / 16-bit are omitted
 # because the underlying subgroup ops are exercised only at 32 / 64 bit widths.
 _NP_FOR_INT_DTYPE = {
     qd.i32: np.int32,
@@ -2067,16 +2119,16 @@ _NP_FOR_INT_DTYPE = {
 
 
 def _exclusive_min_lane0_identity(dtype):
-    """Expected lane-0 value for ``exclusive_min_tiled`` -- mirrors what ``_typed_min_identity`` emits in
-    ``quadrants/lang/simt/subgroup.py``: ``+inf`` for real dtypes, ``np.iinfo(dtype).max`` for integer dtypes."""
+    """Expected lane-0 value for `exclusive_min_tiled` -- mirrors what `_typed_min_identity` emits in
+    `quadrants/lang/simt/subgroup.py`: `+inf` for real dtypes, `np.iinfo(dtype).max` for integer dtypes."""
     if dtype in (qd.f32, qd.f64):
         return float("inf")
     return int(np.iinfo(_NP_FOR_INT_DTYPE[dtype]).max)
 
 
 def _exclusive_max_lane0_identity(dtype):
-    """Expected lane-0 value for ``exclusive_max_tiled`` -- ``-inf`` for real dtypes, ``np.iinfo(dtype).min`` for
-    integer dtypes (``0`` for the unsigned widths)."""
+    """Expected lane-0 value for `exclusive_max_tiled` -- `-inf` for real dtypes, `np.iinfo(dtype).min` for
+    integer dtypes (`0` for the unsigned widths)."""
     if dtype in (qd.f32, qd.f64):
         return float("-inf")
     return int(np.iinfo(_NP_FOR_INT_DTYPE[dtype]).min)
@@ -2128,7 +2180,7 @@ def test_subgroup_inclusive_add_tiled(dtype, log2_size):
 
 def _init_small_int_or_float(field, n, dtype):
     """Bound the 32-way product to 2**8 == 256 (i32-safe, f32-exact): most lanes hold 1, every fourth lane holds 2.
-    With log2_size=5 (32 lanes / group), 8 lanes contribute a factor of 2 → product ≤ 256.  Smaller log2_size only sees
+    With log2_size=5 (32 lanes / group), 8 lanes contribute a factor of 2 -> product <= 256. Smaller log2_size sees
     a subset."""
     for i in range(n):
         field[i] = 2 if (i % 4 == 0) else 1
@@ -2201,20 +2253,20 @@ def test_subgroup_inclusive_xor_tiled(dtype, log2_size):
 
 # --- Generic-op (non-commutative) inclusive scan --------------------------------------
 #
-# The seven typed wrappers above are all commutative (``a + b == b + a`` etc.), so they're direction-invariant: an
-# implementation of ``_inclusive_scan_tiled`` that folds ``op(current, predecessor)`` and one that folds
-# ``op(predecessor, current)`` produce the same numeric result for every commutative ``op``.  That means none of the
+# The seven typed wrappers above are all commutative (`a + b == b + a` etc.), so they're direction-invariant: an
+# implementation of `_inclusive_scan_tiled` that folds `op(current, predecessor)` and one that folds
+# `op(predecessor, current)` produce the same numeric result for every commutative `op`.  That means none of the
 # above tests catch a fold-direction bug in the generic primitive itself.
 #
-# This test wires a deliberately non-commutative associative monoid into ``_inclusive_scan_tiled`` directly: the
-# affine semigroup over ``i32`` where each lane holds a packed ``(m, c)`` representing the function
-# ``f(x) = m*x + c``, with ``m`` in the high 16 bits and ``c`` in the low 16 bits, both mod ``2**16``.  Composition
-# of two affine functions ``f1`` then ``f2`` is
+# This test wires a deliberately non-commutative associative monoid into `_inclusive_scan_tiled` directly: the
+# affine semigroup over `i32` where each lane holds a packed `(m, c)` representing the function
+# `f(x) = m*x + c`, with `m` in the high 16 bits and `c` in the low 16 bits, both mod `2**16`.  Composition
+# of two affine functions `f1` then `f2` is
 #
 #     (m, c) = (m1 * m2, m1 * c2 + c1)   (mod 2**16 per component)
 #
 # Easy to verify (it's standard associativity of function composition); the second component is asymmetric in
-# ``(a, b)`` so swapping argument order produces a measurably different ``(m, c)`` for the inputs used here.  Pure
+# `(a, b)` so swapping argument order produces a measurably different `(m, c)` for the inputs used here.  Pure
 # Python-trace logic, so one arch (CUDA) is enough.
 
 
@@ -2237,13 +2289,13 @@ def _affine_compose_py(a, b):
 @pytest.mark.parametrize("log2_size", [1, 2, 5])
 @test_utils.test(arch=qd.cuda)
 def test_subgroup_inclusive_scan_tiled_noncommutative(log2_size):
-    """Regression test for ``_inclusive_scan_tiled``'s fold direction.
+    """Regression test for `_inclusive_scan_tiled`'s fold direction.
 
-    Hillis-Steele scan at step ``i`` reads ``partner = shuffle_up(value, 1<<i)`` -- the predecessor lane.  The correct
-    left-fold recurrence is ``value = op(partner, value)`` (lane ``k`` accumulates
-    ``op(a[0], op(a[1], ..., op(a[k-1], a[k])))``).  The previous implementation had ``op(value, partner)``, which on
+    Hillis-Steele scan at step `i` reads `partner = shuffle_up(value, 1<<i)` -- the predecessor lane.  The correct
+    left-fold recurrence is `value = op(partner, value)` (lane `k` accumulates
+    `op(a[0], op(a[1], ..., op(a[k-1], a[k])))`).  The previous implementation had `op(value, partner)`, which on
     commutative ops (every existing typed wrapper) is invisible but on non-commutative ops produces the reversed
-    composition.  Verify lane ``k`` of each ``2**log2_size``-lane group matches the host-side left-fold under affine
+    composition.  Verify lane `k` of each `2**log2_size`-lane group matches the host-side left-fold under affine
     function composition, which is associative but explicitly non-commutative.
     """
     from quadrants.lang.simt.reductions import _inclusive_scan_tiled
@@ -2269,8 +2321,8 @@ def test_subgroup_inclusive_scan_tiled_noncommutative(log2_size):
             dst[i] = _inclusive_scan_tiled(src[i], _affine_compose, log2_size)
 
     # Per-lane affine: lane k -> m = (k % 7) + 2, c = (k * 5 + 3) & 0xff.  Small distinct prime-ish values so the
-    # cumulative ``m`` doesn't trivialise (constant-1 m's would collapse the test to commutative addition on the c
-    # component) and the cumulative ``c`` mixes both factors at every step.
+    # cumulative `m` doesn't trivialise (constant-1 m's would collapse the test to commutative addition on the c
+    # component) and the cumulative `c` mixes both factors at every step.
     for k in range(N):
         src[k] = _affine_pack((k % 7) + 2, (k * 5 + 3) & 0xFF)
 
@@ -2283,7 +2335,7 @@ def test_subgroup_inclusive_scan_tiled_noncommutative(log2_size):
         for k in range(group_size):
             if k > 0:
                 running = _affine_compose_py(running, src[base + k])
-            # ``src``/``dst`` are ``qd.i32`` so the kernel returns a signed Python int via the field accessor; the
+            # `src`/`dst` are `qd.i32` so the kernel returns a signed Python int via the field accessor; the
             # host fold above is in unbounded Python ints.  Compare in unsigned 32-bit form -- the (m, c) packing
             # already lives in the low 32 bits and we never inspect the sign separately.
             got = dst[base + k] & 0xFFFFFFFF
@@ -2357,13 +2409,13 @@ def test_subgroup_exclusive_mul_tiled(dtype, log2_size):
     )
 
 
-# Unlike inclusive_mul / inclusive_min / inclusive_max / exclusive_mul which all live in ``_SCENARIOS_I32_AND_FLOATS``
-# (no dtype-specific identity code path -- they either don't need a lane-0 sentinel or inherit the universal ``1``
+# Unlike inclusive_mul / inclusive_min / inclusive_max / exclusive_mul which all live in `_SCENARIOS_I32_AND_FLOATS`
+# (no dtype-specific identity code path -- they either don't need a lane-0 sentinel or inherit the universal `1`
 # literal), exclusive_min / exclusive_max emit a dtype-typed identity constant in the generated IR
-# (``np.iinfo(dtype).{max,min}`` / ``+-inf``).  The u64 max path in particular routes through
-# ``_clamp_unsigned_to_range`` (val > int64 max -> two's-complement conversion to -1).  Extend the parameter set here
-# so every supported int width and signedness exercises the identity-emission code in ``_typed_min_identity`` /
-# ``_typed_max_identity``.
+# (`np.iinfo(dtype).{max,min}` / `+-inf`).  The u64 max path in particular routes through
+# `_clamp_unsigned_to_range` (val > int64 max -> two's-complement conversion to -1).  Extend the parameter set here
+# so every supported int width and signedness exercises the identity-emission code in `_typed_min_identity` /
+# `_typed_max_identity`.
 _SCENARIOS_EXCLUSIVE_MINMAX = _SCENARIOS_I32_AND_FLOATS + [(qd.i64, 5), (qd.u32, 5), (qd.u64, 5)]
 
 
@@ -2371,7 +2423,7 @@ _SCENARIOS_EXCLUSIVE_MINMAX = _SCENARIOS_I32_AND_FLOATS + [(qd.i64, 5), (qd.u32,
 @test_utils.test(arch=qd.gpu)
 def test_subgroup_exclusive_min_tiled(dtype, log2_size):
     """Exclusive prefix min.  Lane 0 of each group is the dtype-typed identity (+inf for floats,
-    ``np.iinfo(dtype).max`` for ints) -- the wrapper auto-derives it from ``value``'s dtype, so the caller doesn't
+    `np.iinfo(dtype).max` for ints) -- the wrapper auto-derives it from `value`'s dtype, so the caller doesn't
     pass one."""
     _check_exclusive_scan(
         subgroup.exclusive_min_tiled,
@@ -2387,7 +2439,7 @@ def test_subgroup_exclusive_min_tiled(dtype, log2_size):
 @test_utils.test(arch=qd.gpu)
 def test_subgroup_exclusive_max_tiled(dtype, log2_size):
     """Exclusive prefix max.  Lane 0 of each group is the dtype-typed identity (-inf for floats,
-    ``np.iinfo(dtype).min`` for ints; ``0`` for unsigned widths)."""
+    `np.iinfo(dtype).min` for ints; `0` for unsigned widths)."""
     _check_exclusive_scan(
         subgroup.exclusive_max_tiled,
         lambda a, b: max(a, b),
@@ -2441,7 +2493,7 @@ def test_subgroup_exclusive_xor_tiled(dtype, log2_size):
 @pytest.mark.parametrize("log2_size", [1, 5])
 @test_utils.test(arch=qd.gpu)
 def test_subgroup_all_true_tiled(log2_size):
-    """``all_true_tiled(predicate, log2_size)`` is ``i32(all(predicate != 0))`` over each ``2**log2_size`` group,
+    """`all_true_tiled(predicate, log2_size)` is `i32(all(predicate != 0))` over each `2**log2_size` group,
     broadcast to every lane in the group."""
     N = 64
     src = qd.field(dtype=qd.i32, shape=N)
@@ -2482,7 +2534,7 @@ def test_subgroup_all_true_tiled(log2_size):
 @pytest.mark.parametrize("log2_size", [1, 5])
 @test_utils.test(arch=qd.gpu)
 def test_subgroup_any_true_tiled(log2_size):
-    """``any_true_tiled(predicate, log2_size)`` is ``i32(any(predicate != 0))`` over each ``2**log2_size`` group,
+    """`any_true_tiled(predicate, log2_size)` is `i32(any(predicate != 0))` over each `2**log2_size` group,
     broadcast to every lane in the group."""
     N = 64
     src = qd.field(dtype=qd.i32, shape=N)
@@ -2523,9 +2575,9 @@ def test_subgroup_any_true_tiled(log2_size):
 @pytest.mark.parametrize("dtype, log2_size", _SCENARIOS_FULL_DTYPE)
 @test_utils.test(arch=qd.gpu)
 def test_subgroup_all_equal_tiled(dtype, log2_size):
-    """``all_equal_tiled(value, log2_size)`` is ``i32(all values equal)`` over each ``2**log2_size`` group, broadcast to
-    every lane in the group.  Equality is the backend's native ``==``; we restrict scenarios to exactly-representable
-    values (small integers / their f32+f64 castings) so float ``==`` is unambiguous."""
+    """`all_equal_tiled(value, log2_size)` is `i32(all values equal)` over each `2**log2_size` group, broadcast to
+    every lane in the group.  Equality is the backend's native `==`; we restrict scenarios to exactly-representable
+    values (small integers / their f32+f64 castings) so float `==` is unambiguous."""
     _skip_if_f64_unsupported(dtype)
     N = 64
     src = qd.field(dtype=dtype, shape=N)
@@ -2568,9 +2620,9 @@ def test_subgroup_all_equal_tiled(dtype, log2_size):
 @pytest.mark.parametrize("dtype, log2_size", _SCENARIOS_FLOAT)
 @test_utils.test(arch=qd.gpu)
 def test_subgroup_all_equal_tiled_float_contract(dtype, log2_size):
-    """``all_equal_tiled`` on floats uses the backend's native ``==``: ``NaN != NaN`` and ``+0.0 == -0.0``, matching
-    SPIR-V ``OpGroupNonUniformAllEqual``.  Locks both contracts so a future refactor (e.g. swapping in
-    ``__match_all_sync`` on CUDA) can't silently regress to bit-equality."""
+    """`all_equal_tiled` on floats uses the backend's native `==`: `NaN != NaN` and `+0.0 == -0.0`, matching
+    SPIR-V `OpGroupNonUniformAllEqual`.  Locks both contracts so a future refactor (e.g. swapping in
+    `__match_all_sync` on CUDA) can't silently regress to bit-equality."""
     _skip_if_f64_unsupported(dtype)
     N = 64
     src = qd.field(dtype=dtype, shape=N)
@@ -2623,7 +2675,7 @@ def test_subgroup_all_equal_tiled_float_contract(dtype, log2_size):
 
 @test_utils.test(arch=qd.gpu)
 def test_subgroup_ballot_first_n_all_true():
-    """``ballot_first_n(p=1, n=32)`` with every lane voting true returns the full 32-bit bitmask (lanes 0..31)."""
+    """`ballot_first_n(p=1, n=32)` with every lane voting true returns the full 32-bit bitmask (lanes 0..31)."""
     N = 32
     result = qd.field(dtype=qd.u32, shape=N)
 
@@ -2641,7 +2693,7 @@ def test_subgroup_ballot_first_n_all_true():
 
 @test_utils.test(arch=qd.gpu)
 def test_subgroup_ballot_first_n_all_false():
-    """``ballot_first_n(p=0, n=32)`` with every lane voting false returns zero."""
+    """`ballot_first_n(p=0, n=32)` with every lane voting false returns zero."""
     N = 32
     result = qd.field(dtype=qd.u32, shape=N)
 
@@ -2678,7 +2730,7 @@ def test_subgroup_ballot_first_n_even_lanes():
 
 @test_utils.test(arch=qd.gpu)
 def test_subgroup_ballot_first_n_popcount():
-    """popcount of ``ballot_first_n(1, 32)`` equals 32 (the u32 mask is full); group_size may be 32 or 64."""
+    """popcount of `ballot_first_n(1, 32)` equals 32 (the u32 mask is full); group_size may be 32 or 64."""
     N = 32
     ballot_val = qd.field(dtype=qd.u32, shape=N)
     sg_size = qd.field(dtype=qd.i32, shape=N)
@@ -2701,10 +2753,10 @@ def test_subgroup_ballot_first_n_popcount():
 @pytest.mark.parametrize("n", [1, 4, 8, 16, 24, 31, 32])
 @test_utils.test(arch=qd.gpu)
 def test_subgroup_ballot_first_n_partial(n):
-    """``ballot_first_n(1, n)`` with all lanes voting true returns ``(1 << n) - 1`` (or ``0xFFFFFFFF`` at ``n=32``).
+    """`ballot_first_n(1, n)` with all lanes voting true returns `(1 << n) - 1` (or `0xFFFFFFFF` at `n=32`).
 
-    Exercises the ``n < 32`` masking path: lanes ``[n, 32)`` must contribute zero to the result, so bits ``[n, 32)``
-    of the mask must be clear regardless of those lanes' actual predicates.  ``n == 32`` exercises the shortcut
+    Exercises the `n < 32` masking path: lanes `[n, 32)` must contribute zero to the result, so bits `[n, 32)`
+    of the mask must be clear regardless of those lanes' actual predicates.  `n == 32` exercises the shortcut
     (no masking).
     """
     N = 32
@@ -2725,9 +2777,9 @@ def test_subgroup_ballot_first_n_partial(n):
 
 @test_utils.test(arch=qd.gpu)
 def test_subgroup_ballot_first_n_partial_truthy_per_lane():
-    """``ballot_first_n(predicate, n)`` with a per-lane-varying predicate: each lane votes ``lane & 1``, so the
-    result over the first ``n`` lanes is ``(0xAAAAAAAA & ((1 << n) - 1))``.  Verifies that the masking really does
-    select lanes ``< n`` and not e.g. ``< 32`` always."""
+    """`ballot_first_n(predicate, n)` with a per-lane-varying predicate: each lane votes `lane & 1`, so the
+    result over the first `n` lanes is `(0xAAAAAAAA & ((1 << n) - 1))`.  Verifies that the masking really does
+    select lanes `< n` and not e.g. `< 32` always."""
     N = 32
     result = qd.field(dtype=qd.u32, shape=N)
 
@@ -2747,11 +2799,11 @@ def test_subgroup_ballot_first_n_partial_truthy_per_lane():
 
 @test_utils.test(arch=qd.gpu)
 def test_subgroup_ballot_all_true():
-    """``ballot(1)`` with every lane voting true returns a u64 bitmask covering the whole subgroup.
-    On wave32 we expect ``0xFFFFFFFF`` (low 32 bits set, high 32 zero); on wave64 we expect ``0xFFFFFFFFFFFFFFFF``.
+    """`ballot(1)` with every lane voting true returns a u64 bitmask covering the whole subgroup.
+    On wave32 we expect `0xFFFFFFFF` (low 32 bits set, high 32 zero); on wave64 we expect `0xFFFFFFFFFFFFFFFF`.
 
-    Uses ``block_dim=64`` so every wave has every lane active on both wave32 (two full 32-lane waves) and wave64
-    (one full 64-lane wave) — required to satisfy the ``ballot`` "all lanes active" contract on wave64.
+    Uses `block_dim=64` so every wave has every lane active on both wave32 (two full 32-lane waves) and wave64
+    (one full 64-lane wave) - required to satisfy the `ballot` "all lanes active" contract on wave64.
     """
     N = 64
     result = qd.field(dtype=qd.u64, shape=N)
@@ -2775,7 +2827,7 @@ def test_subgroup_ballot_all_true():
 
 @test_utils.test(arch=qd.gpu)
 def test_subgroup_ballot_all_false():
-    """``ballot(0)`` returns zero everywhere — verifies no spurious bits leak in from uninitialised wave64
+    """`ballot(0)` returns zero everywhere - verifies no spurious bits leak in from uninitialised wave64
     high-half lanes."""
     N = 32
     result = qd.field(dtype=qd.u64, shape=N)
@@ -2794,12 +2846,12 @@ def test_subgroup_ballot_all_false():
 
 @test_utils.test(arch=qd.gpu)
 def test_subgroup_ballot_even_lanes():
-    """Even lanes vote true; odd lanes vote false.  Result: ``0x5555...`` over the whole subgroup width.
+    """Even lanes vote true; odd lanes vote false.  Result: `0x5555...` over the whole subgroup width.
 
-    On wave32 we get ``0x0000000055555555`` (low 32 bits, high 32 zero); on wave64 we get ``0x5555555555555555``
+    On wave32 we get `0x0000000055555555` (low 32 bits, high 32 zero); on wave64 we get `0x5555555555555555`
     (all 64 bits in the alternating pattern).
 
-    Uses ``block_dim=64`` to keep every lane active on wave64 (required by the ``ballot`` "all lanes
+    Uses `block_dim=64` to keep every lane active on wave64 (required by the `ballot` "all lanes
     active" contract); on wave32 the workgroup splits into two waves and each wave's ballot covers its own 32 lanes.
     """
     N = 64
@@ -2828,8 +2880,8 @@ def test_subgroup_ballot_even_lanes():
 
 @test_utils.test(arch=qd.gpu)
 def test_subgroup_ballot_high_half_only():
-    """Only lanes ``>= 32`` vote true.  On wave32 the result is zero (no such lanes exist); on wave64 the result is
-    ``0xFFFFFFFF00000000``.  This is the test that distinguishes a *correct* wave64 implementation from a wave32-only
+    """Only lanes `>= 32` vote true.  On wave32 the result is zero (no such lanes exist); on wave64 the result is
+    `0xFFFFFFFF00000000`.  This is the test that distinguishes a *correct* wave64 implementation from a wave32-only
     one: a broken wave64 path that always uses the i32 ballot would silently report 0 here."""
     N = 64
     result = qd.field(dtype=qd.u64, shape=N)
@@ -2859,14 +2911,14 @@ def test_subgroup_ballot_high_half_only():
             assert result[i] == expected, f"subgroup-leader lane {i}: got {result[i]:#x}, expected {expected:#x}"
 
 
-# Lane masks: each lane queries its own mask via ``invocation_id()`` and we cross-check against the closed-form
-# ``(1 << lane) - 1`` etc.  We cap at 32 lanes (the ``u32`` mask range), regardless of ``group_size()`` — wave64 lanes
+# Lane masks: each lane queries its own mask via `invocation_id()` and we cross-check against the closed-form
+# `(1 << lane) - 1` etc.  We cap at 32 lanes (the `u32` mask range), regardless of `group_size()` - wave64 lanes
 # 32..63 are not representable in this op.
 
 
 @test_utils.test(arch=qd.gpu)
 def test_subgroup_lanemask_lt():
-    """``lanemask_lt(lane)`` returns ``(1 << lane) - 1`` for every lane in ``[0, 31]``."""
+    """`lanemask_lt(lane)` returns `(1 << lane) - 1` for every lane in `[0, 31]`."""
     N = 32
     out = qd.field(dtype=qd.u32, shape=N)
 
@@ -2884,7 +2936,7 @@ def test_subgroup_lanemask_lt():
 
 @test_utils.test(arch=qd.gpu)
 def test_subgroup_lanemask_le():
-    """``lanemask_le(lane)`` covers bits ``[0..lane]``; lane 31 must give ``0xFFFFFFFF``."""
+    """`lanemask_le(lane)` covers bits `[0..lane]`; lane 31 must give `0xFFFFFFFF`."""
     N = 32
     out = qd.field(dtype=qd.u32, shape=N)
 
@@ -2902,7 +2954,7 @@ def test_subgroup_lanemask_le():
 
 @test_utils.test(arch=qd.gpu)
 def test_subgroup_lanemask_eq():
-    """``lanemask_eq(lane)`` is exactly one bit at ``lane``."""
+    """`lanemask_eq(lane)` is exactly one bit at `lane`."""
     N = 32
     out = qd.field(dtype=qd.u32, shape=N)
 
@@ -2920,7 +2972,7 @@ def test_subgroup_lanemask_eq():
 
 @test_utils.test(arch=qd.gpu)
 def test_subgroup_lanemask_gt():
-    """``lanemask_gt(lane)`` covers bits strictly above ``lane``; lane 31 must give 0."""
+    """`lanemask_gt(lane)` covers bits strictly above `lane`; lane 31 must give 0."""
     N = 32
     out = qd.field(dtype=qd.u32, shape=N)
 
@@ -2938,7 +2990,7 @@ def test_subgroup_lanemask_gt():
 
 @test_utils.test(arch=qd.gpu)
 def test_subgroup_lanemask_ge():
-    """``lanemask_ge(lane)`` covers bits ``>= lane``; lane 0 must give ``0xFFFFFFFF``."""
+    """`lanemask_ge(lane)` covers bits `>= lane`; lane 0 must give `0xFFFFFFFF`."""
     N = 32
     out = qd.field(dtype=qd.u32, shape=N)
 
@@ -2956,7 +3008,7 @@ def test_subgroup_lanemask_ge():
 
 @test_utils.test(arch=qd.gpu)
 def test_subgroup_lanemask_explicit_lane_id():
-    """Pass an explicit (non-current-lane) ``lane_id`` to verify the op generalises beyond the CUDA built-in form
+    """Pass an explicit (non-current-lane) `lane_id` to verify the op generalises beyond the CUDA built-in form
     (which only takes the current lane).  Use a per-lane-varying expression so the kernel does not constant-fold."""
     N = 32
     out_lt = qd.field(dtype=qd.u32, shape=N)
@@ -2984,7 +3036,7 @@ def test_subgroup_lanemask_explicit_lane_id():
 
 @test_utils.test(arch=qd.gpu)
 def test_subgroup_lanemask_consistency():
-    """Cross-check the family: ``lt | eq == le``, ``ge | lt == 0xFFFFFFFF``, ``gt & le == 0``, etc."""
+    """Cross-check the family: `lt | eq == le`, `ge | lt == 0xFFFFFFFF`, `gt & le == 0`, etc."""
     N = 32
     lt_f = qd.field(dtype=qd.u32, shape=N)
     le_f = qd.field(dtype=qd.u32, shape=N)
@@ -3034,11 +3086,11 @@ def test_subgroup_invocation_id_range():
 
 @test_utils.test(arch=qd.gpu)
 def test_subgroup_sync():
-    """Smoke test that ``subgroup.sync()`` traces, codegens, and runs on every GPU backend.
+    """Smoke test that `subgroup.sync()` traces, codegens, and runs on every GPU backend.
 
     Verifies the trivial "sync inside a uniform-CF kernel doesn't break the emitted code" contract on CUDA
-    (``__syncwarp(0xFFFFFFFF)``), AMDGPU (``llvm.amdgcn.wave.barrier``), and SPIR-V (``OpControlBarrier(Subgroup,
-    Subgroup, 0)``).  We do not attempt to test reconvergence semantics here — that would require deliberately
+    (`__syncwarp(0xFFFFFFFF)`), AMDGPU (`llvm.amdgcn.wave.barrier`), and SPIR-V (`OpControlBarrier(Subgroup,
+    Subgroup, 0)`).  We do not attempt to test reconvergence semantics here - that would require deliberately
     divergent control flow plus a memory-visible side-channel and is too flaky to be a unit test.
     """
     N = 64
@@ -3058,11 +3110,11 @@ def test_subgroup_sync():
 
 @test_utils.test(arch=qd.gpu)
 def test_subgroup_mem_fence():
-    """Smoke test that ``subgroup.mem_fence()`` traces, codegens, and runs on every GPU backend: CUDA
-    (``__threadfence_block()``), AMDGPU (LLVM workgroup-scope ``fence``), and SPIR-V (``OpMemoryBarrier(Subgroup,
-    AcquireRelease | UniformMemory | WorkgroupMemory)``).
+    """Smoke test that `subgroup.mem_fence()` traces, codegens, and runs on every GPU backend: CUDA
+    (`__threadfence_block()`), AMDGPU (LLVM workgroup-scope `fence`), and SPIR-V (`OpMemoryBarrier(Subgroup,
+    AcquireRelease | UniformMemory | WorkgroupMemory)`).
 
-    Like ``test_subgroup_sync``, we verify only that the kernel compiles and runs.  Testing actual memory-ordering
+    Like `test_subgroup_sync`, we verify only that the kernel compiles and runs.  Testing actual memory-ordering
     semantics requires constructing a producer/consumer race that only the fence makes legal, which is hard to write
     portably and easy to make flaky.
     """
@@ -3083,10 +3135,10 @@ def test_subgroup_mem_fence():
 
 @test_utils.test(arch=qd.gpu)
 def test_subgroup_group_size():
-    """``subgroup.group_size()`` returns the active subgroup size.
+    """`subgroup.group_size()` returns the active subgroup size.
 
-    Lowers to a constant ``32`` on CUDA, ``llvm.amdgcn.wavefrontsize`` on AMDGPU (constant-folded by the AMDGPU backend
-    to 32 or 64 depending on wavefront mode), and ``OpSubgroupSize`` on SPIR-V.  We verify (a) every lane sees the same
+    Lowers to a constant `32` on CUDA, `llvm.amdgcn.wavefrontsize` on AMDGPU (constant-folded by the AMDGPU backend
+    to 32 or 64 depending on wavefront mode), and `OpSubgroupSize` on SPIR-V.  We verify (a) every lane sees the same
     value and (b) that value is one of the sizes the spec actually allows on real hardware ({32, 64}).
     """
     N = 128
@@ -3107,15 +3159,15 @@ def test_subgroup_group_size():
 
 @test_utils.test(arch=qd.gpu)
 def test_subgroup_elect():
-    """``subgroup.elect()`` returns ``1`` on lane 0 of every subgroup, ``0`` elsewhere.
+    """`subgroup.elect()` returns `1` on lane 0 of every subgroup, `0` elsewhere.
 
-    Implemented as a ``@qd.func`` wrapper over ``invocation_id() == 0``, so it works on every backend that lowers
-    ``invocation_id``.  We verify, in a single kernel, that:
+    Implemented as a `@qd.func` wrapper over `invocation_id() == 0`, so it works on every backend that lowers
+    `invocation_id`.  We verify, in a single kernel, that:
 
-    * ``elect()`` returns 0 or 1.
-    * Every elected lane has ``invocation_id() == 0``, and every non-elected lane has ``invocation_id() != 0`` — i.e.
+    * `elect()` returns 0 or 1.
+    * Every elected lane has `invocation_id() == 0`, and every non-elected lane has `invocation_id() != 0` - i.e.
       lane 0 is exactly the elected one.
-    * The total elected count equals ``N / group_size()`` — one per subgroup.
+    * The total elected count equals `N / group_size()` - one per subgroup.
     """
     N = 256
     elected = qd.field(dtype=qd.i32, shape=N)
@@ -3152,9 +3204,9 @@ def _drain_deprecation_warnings(records):
 
 
 def test_subgroup_barrier_deprecation_warn_once(monkeypatch):
-    """``subgroup.barrier()`` is a deprecated alias for ``subgroup.sync()``.  It must emit a single
-    ``DeprecationWarning`` on first use (regardless of how many times it is called) and forward to ``sync()``.
-    Pure-Python unit test: ``sync`` is monkey-patched to a no-op so the test does not require a Quadrants kernel
+    """`subgroup.barrier()` is a deprecated alias for `subgroup.sync()`.  It must emit a single
+    `DeprecationWarning` on first use (regardless of how many times it is called) and forward to `sync()`.
+    Pure-Python unit test: `sync` is monkey-patched to a no-op so the test does not require a Quadrants kernel
     context."""
     import warnings as _w
 
@@ -3179,8 +3231,8 @@ def test_subgroup_barrier_deprecation_warn_once(monkeypatch):
 
 
 def test_subgroup_memory_barrier_deprecation_warn_once(monkeypatch):
-    """``subgroup.memory_barrier()`` is a deprecated alias for ``subgroup.mem_fence()``.  Mirror of
-    ``test_subgroup_barrier_deprecation_warn_once``."""
+    """`subgroup.memory_barrier()` is a deprecated alias for `subgroup.mem_fence()`.  Mirror of
+    `test_subgroup_barrier_deprecation_warn_once`."""
     import warnings as _w
 
     from quadrants.lang.simt import subgroup as sg
@@ -3204,10 +3256,10 @@ def test_subgroup_memory_barrier_deprecation_warn_once(monkeypatch):
 
 
 def test_subgroup_ballot_full_subgroup_deprecation_warn_once(monkeypatch):
-    """``subgroup.ballot_full_subgroup(predicate)`` is a deprecated alias for ``subgroup.ballot(predicate)`` after
+    """`subgroup.ballot_full_subgroup(predicate)` is a deprecated alias for `subgroup.ballot(predicate)` after
     the rename to "tiled forms get a _tiled suffix; full-subgroup ops are unsuffixed".  Same one-warning-per-process
-    contract as ``barrier()`` / ``memory_barrier()`` -- exactly one ``DeprecationWarning`` over many calls, and the
-    predicate forwards through to ``ballot()`` unchanged."""
+    contract as `barrier()` / `memory_barrier()` -- exactly one `DeprecationWarning` over many calls, and the
+    predicate forwards through to `ballot()` unchanged."""
     import warnings as _w
 
     from quadrants.lang.simt import subgroup as sg
@@ -3269,7 +3321,7 @@ def test_vulkan_subgroup_id_survives_reinit():
 
 @test_utils.test(arch=qd.gpu)
 def test_subgroup_group_size_returns_python_int():
-    """``subgroup.group_size()`` returns a plain Python ``int`` callable from host scope, with the value matching the
+    """`subgroup.group_size()` returns a plain Python `int` callable from host scope, with the value matching the
     active backend's subgroup width (32 on CUDA / SPIR-V wave32 devices, 64 on AMDGPU).
     """
     sz = subgroup.group_size()
@@ -3279,7 +3331,7 @@ def test_subgroup_group_size_returns_python_int():
 
 @test_utils.test(arch=qd.gpu)
 def test_subgroup_log2_group_size_returns_python_int():
-    """``log2_group_size()`` is ``int(log2(group_size()))`` with a power-of-two assert; values are 5 or 6."""
+    """`log2_group_size()` is `int(log2(group_size()))` with a power-of-two assert; values are 5 or 6."""
     l2 = subgroup.log2_group_size()
     assert isinstance(l2, int), f"expected int, got {type(l2).__name__}"
     assert (1 << l2) == subgroup.group_size(), f"log2_group_size {l2} doesn't match group_size {subgroup.group_size()}"
@@ -3288,8 +3340,8 @@ def test_subgroup_log2_group_size_returns_python_int():
 
 @test_utils.test(arch=qd.gpu)
 def test_subgroup_group_size_folds_into_kernel_ir():
-    """``subgroup.group_size()`` inside a kernel body folds to a constant literal — verified by storing it into a field
-    and reading back the host-side value of ``group_size()``."""
+    """`subgroup.group_size()` inside a kernel body folds to a constant literal - verified by storing it into a field
+    and reading back the host-side value of `group_size()`."""
     N = 64
     out = qd.field(dtype=qd.i32, shape=N)
 
@@ -3307,14 +3359,14 @@ def test_subgroup_group_size_folds_into_kernel_ir():
 
 @test_utils.test(arch=qd.gpu)
 def test_subgroup_group_size_stable_across_reinit(req_arch, req_options):
-    """``group_size()`` / ``log2_group_size()`` return the same value after a ``qd.reset()`` + ``qd.init()`` on the
-    same backend.  Regression guard: a stale-cached subgroup size on the ``Program`` could silently survive reset and
+    """`group_size()` / `log2_group_size()` return the same value after a `qd.reset()` + `qd.init()` on the
+    same backend.  Regression guard: a stale-cached subgroup size on the `Program` could silently survive reset and
     corrupt kernels launched on the second init (e.g. if the SPIR-V probe path didn't re-run, or if the LLVM backends
     cached the wrong arch constant).  Three cycles to catch order-dependent caches.
 
-    Takes ``req_arch`` / ``req_options`` from the fixture so the re-init mirrors what conftest's ``wanted_arch`` does
-    for the first init (notably ``device_memory_GB`` and ``print_full_traceback``).  Don't read
-    ``impl.current_cfg().arch`` after the first ``qd.reset()`` -- the live config goes away with the runtime."""
+    Takes `req_arch` / `req_options` from the fixture so the re-init mirrors what conftest's `wanted_arch` does
+    for the first init (notably `device_memory_GB` and `print_full_traceback`).  Don't read
+    `impl.current_cfg().arch` after the first `qd.reset()` -- the live config goes away with the runtime."""
     sz_ref = subgroup.group_size()
     l2_ref = subgroup.log2_group_size()
     assert isinstance(sz_ref, int) and isinstance(l2_ref, int)
@@ -3335,8 +3387,8 @@ def test_subgroup_group_size_stable_across_reinit(req_arch, req_options):
 
 @test_utils.test(arch=qd.gpu)
 def test_subgroup_log2_group_size_feeds_into_template():
-    """``log2_group_size()`` can be passed directly into ``qd.Template`` arguments - e.g. ``reduce_add_tiled(v,
-    log2_group_size())`` matches what hand-written ``log2_size=5/6`` would produce."""
+    """`log2_group_size()` can be passed directly into `qd.Template` arguments - e.g. `reduce_add_tiled(v,
+    log2_group_size())` matches what hand-written `log2_size=5/6` would produce."""
     N = 64
     src = qd.field(dtype=qd.i32, shape=N)
     out = qd.field(dtype=qd.i32, shape=N)
@@ -3356,20 +3408,20 @@ def test_subgroup_log2_group_size_feeds_into_template():
 
 
 # --------------------------------------------------------------------------------------------------------------------
-# Full-subgroup wrappers: smoke-test each full-subgroup op against its ``_tiled`` form with explicit
-# ``log2_size=log2_group_size()``.  Picks N to be ``group_size()`` so the full-subgroup form is meaningful on both
+# Full-subgroup wrappers: smoke-test each full-subgroup op against its `_tiled` form with explicit
+# `log2_size=log2_group_size()`.  Picks N to be `group_size()` so the full-subgroup form is meaningful on both
 # wave32 and wave64.
 # --------------------------------------------------------------------------------------------------------------------
 
 
 def _check_full_matches_tiled(full_fn, tiled_fn, *, dtype=qd.i32, host_init=None, atol=1e-5):
-    """Run ``full_fn(v)`` and ``tiled_fn(v, log2_size=log2_group_size())`` over the active subgroup and confirm they
+    """Run `full_fn(v)` and `tiled_fn(v, log2_size=log2_group_size())` over the active subgroup and confirm they
     produce identical results in every lane.  Both calls are inside the same kernel so the compile-time-resolved
-    ``log2_group_size()`` lines up with whatever subgroup width Quadrants picked for the launch.
+    `log2_group_size()` lines up with whatever subgroup width Quadrants picked for the launch.
 
-    ``dtype``: lane-value dtype (defaults to ``qd.i32``).  Float dtypes use a tolerance compare.
-    ``host_init(src, n)``: optional host-side initializer.  If ``None``, fills ``src[i] = i + 1`` from inside the
-    kernel (fine for add / min / max / scans where the running aggregate stays bounded for ``N <= 64``); pass a custom
+    `dtype`: lane-value dtype (defaults to `qd.i32`).  Float dtypes use a tolerance compare.
+    `host_init(src, n)`: optional host-side initializer.  If `None`, fills `src[i] = i + 1` from inside the
+    kernel (fine for add / min / max / scans where the running aggregate stays bounded for `N <= 64`); pass a custom
     initializer for mul / and / or / xor where the per-step aggregate would otherwise overflow or collapse.
     """
     _skip_if_f64_unsupported(dtype)
@@ -3417,15 +3469,15 @@ def _init_full_small_int(src, n):
 
 
 def _init_full_bitwise(src, n):
-    """Per-lane single-bit pattern for bitwise scans: ``1 << (i % 7)``.  Non-zero on every lane so AND has signal, OR
+    """Per-lane single-bit pattern for bitwise scans: `1 << (i % 7)`.  Non-zero on every lane so AND has signal, OR
     grows monotonically, XOR alternates."""
     for i in range(n):
         src[i] = 1 << (i % 7)
 
 
-# Each entry is a thin ``_check_full_matches_tiled(subgroup.X, subgroup.X_tiled, ...)`` wrapper. Collapsed into one
+# Each entry is a thin `_check_full_matches_tiled(subgroup.X, subgroup.X_tiled, ...)` wrapper. Collapsed into one
 # op-parametrized test to drop ~80 LOC of duplication. The pytest ids match the names of the original
-# ``test_subgroup_<op>`` functions so test reports / `-k` selectors stay stable.
+# `test_subgroup_<op>` functions so test reports / `-k` selectors stay stable.
 _FULL_VS_TILED_INT_CASES = [
     pytest.param("reduce_add", None, id="reduce_add"),
     pytest.param("reduce_all_add", None, id="reduce_all_add"),
@@ -3453,8 +3505,8 @@ _FULL_VS_TILED_INT_CASES = [
 @pytest.mark.parametrize("op_name,host_init", _FULL_VS_TILED_INT_CASES)
 @test_utils.test(arch=qd.gpu)
 def test_subgroup_full_matches_tiled(op_name, host_init):
-    """For each subgroup op ``X``, verify ``subgroup.X(v)`` matches ``subgroup.X_tiled(v, log2_group_size())``
-    lane-by-lane on ``qd.i32``. Covers reduce / inclusive / exclusive families; bitwise ops + ``mul`` use a custom
+    """For each subgroup op `X`, verify `subgroup.X(v)` matches `subgroup.X_tiled(v, log2_group_size())`
+    lane-by-lane on `qd.i32`. Covers reduce / inclusive / exclusive families; bitwise ops + `mul` use a custom
     initializer that keeps the per-lane aggregate bounded."""
     full_fn = getattr(subgroup, op_name)
     tiled_fn = getattr(subgroup, f"{op_name}_tiled")
@@ -3491,8 +3543,8 @@ def test_subgroup_all_equal():
 
 @test_utils.test(arch=qd.gpu)
 def test_subgroup_exclusive_min():
-    """``exclusive_min(value)`` matches ``exclusive_min_tiled(value, log2_group_size())`` lane-by-lane.  Lane 0 holds
-    the dtype's auto-derived identity (``np.iinfo(qd.i32).max`` here)."""
+    """`exclusive_min(value)` matches `exclusive_min_tiled(value, log2_group_size())` lane-by-lane.  Lane 0 holds
+    the dtype's auto-derived identity (`np.iinfo(qd.i32).max` here)."""
     N = subgroup.group_size()
     src = qd.field(dtype=qd.i32, shape=N)
     out_full = qd.field(dtype=qd.i32, shape=N)
@@ -3520,8 +3572,8 @@ def test_subgroup_exclusive_min():
 
 @test_utils.test(arch=qd.gpu)
 def test_subgroup_exclusive_max():
-    """``exclusive_max(value)`` matches ``exclusive_max_tiled(value, log2_group_size())`` lane-by-lane.  Lane 0 holds
-    the dtype's auto-derived identity (``np.iinfo(qd.i32).min`` here)."""
+    """`exclusive_max(value)` matches `exclusive_max_tiled(value, log2_group_size())` lane-by-lane.  Lane 0 holds
+    the dtype's auto-derived identity (`np.iinfo(qd.i32).min` here)."""
     N = subgroup.group_size()
     src = qd.field(dtype=qd.i32, shape=N)
     out_full = qd.field(dtype=qd.i32, shape=N)
@@ -3549,8 +3601,8 @@ def test_subgroup_exclusive_max():
 
 @test_utils.test(arch=qd.gpu)
 def test_subgroup_segmented_reduce_min():
-    """``segmented_reduce_min(value, head_flag)`` matches
-    ``segmented_reduce_min_tiled(value, head_flag, log2_group_size())``."""
+    """`segmented_reduce_min(value, head_flag)` matches
+    `segmented_reduce_min_tiled(value, head_flag, log2_group_size())`."""
     N = subgroup.group_size()
     src = qd.field(dtype=qd.i32, shape=N)
     head = qd.field(dtype=qd.i32, shape=N)
@@ -3576,8 +3628,8 @@ def test_subgroup_segmented_reduce_min():
 
 @test_utils.test(arch=qd.gpu)
 def test_subgroup_segmented_reduce_max():
-    """``segmented_reduce_max(value, head_flag)`` matches
-    ``segmented_reduce_max_tiled(value, head_flag, log2_group_size())``."""
+    """`segmented_reduce_max(value, head_flag)` matches
+    `segmented_reduce_max_tiled(value, head_flag, log2_group_size())`."""
     N = subgroup.group_size()
     src = qd.field(dtype=qd.i32, shape=N)
     head = qd.field(dtype=qd.i32, shape=N)
@@ -3610,7 +3662,7 @@ def test_subgroup_segmented_reduce_max():
 @pytest.mark.parametrize("dtype", [qd.f32, qd.f64])
 @test_utils.test(arch=qd.gpu)
 def test_subgroup_full_matches_tiled_float(op_name, dtype):
-    """Float-dtype coverage of the dtype-agnostic ``full`` wrappers (``reduce_add``, ``inclusive_add``). One f32 + one
+    """Float-dtype coverage of the dtype-agnostic `full` wrappers (`reduce_add`, `inclusive_add`). One f32 + one
     f64 case per family is enough to catch an i32-only regression in a wrapper."""
     full_fn = getattr(subgroup, op_name)
     tiled_fn = getattr(subgroup, f"{op_name}_tiled")
@@ -3650,7 +3702,7 @@ def test_subgroup_segmented_reduce_add_float(dtype):
 
 @test_utils.test(arch=qd.gpu)
 def test_subgroup_all_true():
-    """``all_true`` reduces across every lane in the subgroup.  Setting one lane false flips the result."""
+    """`all_true` reduces across every lane in the subgroup.  Setting one lane false flips the result."""
     N = subgroup.group_size()
     flag = qd.field(dtype=qd.i32, shape=N)
     out = qd.field(dtype=qd.i32, shape=N)
@@ -3675,7 +3727,7 @@ def test_subgroup_all_true():
 
 @test_utils.test(arch=qd.gpu)
 def test_subgroup_any_true():
-    """``any_true`` ORs across every lane: 0 only when every lane votes false."""
+    """`any_true` ORs across every lane: 0 only when every lane votes false."""
     N = subgroup.group_size()
     flag = qd.field(dtype=qd.i32, shape=N)
     out = qd.field(dtype=qd.i32, shape=N)
@@ -3700,9 +3752,9 @@ def test_subgroup_any_true():
 
 @test_utils.test(arch=qd.gpu)
 def test_subgroup_segmented_reduce_add():
-    """``segmented_reduce_add`` uses ``log2_size = log2_group_size()``; on wave32 backends that's 5 (covers the
+    """`segmented_reduce_add` uses `log2_size = log2_group_size()`; on wave32 backends that's 5 (covers the
     full warp), on AMDGPU wave64 it's 6 (covers the full wave).  Compares against the base call with the same
-    ``log2_size``."""
+    `log2_size`."""
     N = subgroup.group_size()
     src = qd.field(dtype=qd.i32, shape=N)
     head = qd.field(dtype=qd.i32, shape=N)
@@ -3735,8 +3787,8 @@ def test_subgroup_segmented_reduce_add():
 
 @test_utils.test(arch=qd.amdgpu)
 def test_subgroup_segmented_reduce_add_tiled_log2_size_6():
-    """``log2_size=6`` reduces across all 64 lanes of an AMDGPU wave64 wavefront.  Exercises the u64-bitmask path
-    in ``_segment_head_distance_tiled``."""
+    """`log2_size=6` reduces across all 64 lanes of an AMDGPU wave64 wavefront.  Exercises the u64-bitmask path
+    in `_segment_head_distance_tiled`."""
     N = 64
     src = qd.field(dtype=qd.i32, shape=N)
     head = qd.field(dtype=qd.i32, shape=N)
@@ -3767,7 +3819,7 @@ def test_subgroup_segmented_reduce_add_tiled_log2_size_6():
 
 @test_utils.test(arch=qd.amdgpu)
 def test_subgroup_segmented_reduce_max_tiled_log2_size_6():
-    """``log2_size=6`` ``segmented_reduce_max_tiled`` across a wave64 wavefront — same coverage as the ``_add``
+    """`log2_size=6` `segmented_reduce_max_tiled` across a wave64 wavefront - same coverage as the `_add`
     variant for the u64 path."""
     N = 64
     src = qd.field(dtype=qd.i32, shape=N)
@@ -3798,51 +3850,51 @@ def test_subgroup_segmented_reduce_max_tiled_log2_size_6():
 
 
 # --------------------------------------------------------------------------------------------------------------------
-# Full-wave (``log2_size = 6``) absolute-correctness tests for the four shuffle-tree families.  Each is a thin
-# wrapper around the existing per-family helper -- the helpers already loop over ``N // group_size`` groups, which
-# at ``log2_size = 6`` and ``N = 64`` collapses to one group spanning the whole wave64 subgroup.  We deliberately
-# don't expand the bulk ``[1, 2, 3, 4, 5]`` parameterization to include ``6``: the dtype-lowering paths are
-# orthogonal to the unroll-depth path, so ``i32`` at ``log2_size = 6`` is enough to lock the cross-half shuffle
-# step at offset 32 that the AMDGPU wave64 fix introduces.  The ``_full`` variant tests above already check the
-# (matching) ``base(v, log2_group_size())`` shape for every op + dtype.  ``arch=qd.amdgpu`` is the only forced-wave64
+# Full-wave (`log2_size = 6`) absolute-correctness tests for the four shuffle-tree families.  Each is a thin
+# wrapper around the existing per-family helper -- the helpers already loop over `N // group_size` groups, which
+# at `log2_size = 6` and `N = 64` collapses to one group spanning the whole wave64 subgroup.  We deliberately
+# don't expand the bulk `[1, 2, 3, 4, 5]` parameterization to include `6`: the dtype-lowering paths are
+# orthogonal to the unroll-depth path, so `i32` at `log2_size = 6` is enough to lock the cross-half shuffle
+# step at offset 32 that the AMDGPU wave64 fix introduces.  The `_full` variant tests above already check the
+# (matching) `base(v, log2_group_size())` shape for every op + dtype.  `arch=qd.amdgpu` is the only forced-wave64
 # target today; the cross-half shuffle traffic these probe is implementation-defined on wave32 backends.
 # --------------------------------------------------------------------------------------------------------------------
 
 
 @test_utils.test(arch=qd.amdgpu)
 def test_subgroup_reduce_add_tiled_log2_size_6():
-    """``log2_size = 6`` ``reduce_add_tiled`` over a wave64 subgroup.  Exercises the cross-half ``shuffle_down(v, 32)``
+    """`log2_size = 6` `reduce_add_tiled` over a wave64 subgroup.  Exercises the cross-half `shuffle_down(v, 32)`
     step of the tree, which on RDNA pre-fix silently dropped the upper-half contribution."""
     _check_reduce_lane0(subgroup.reduce_add_tiled, lambda a, b: a + b, qd.i32, 6, _init_field)
 
 
 @test_utils.test(arch=qd.amdgpu)
 def test_subgroup_reduce_all_add_tiled_log2_size_6():
-    """``log2_size = 6`` ``reduce_all_add_tiled`` over a wave64 subgroup.  Butterfly uses ``shuffle_xor(v, 32)`` at the
+    """`log2_size = 6` `reduce_all_add_tiled` over a wave64 subgroup.  Butterfly uses `shuffle_xor(v, 32)` at the
     final step, which on RDNA pre-fix wrapped within SIMD32 and broadcast the wrong value to every lane."""
     _check_reduce_all(subgroup.reduce_all_add_tiled, lambda a, b: a + b, qd.i32, 6, _init_field)
 
 
 @test_utils.test(arch=qd.amdgpu)
 def test_subgroup_inclusive_add_tiled_log2_size_6():
-    """``log2_size = 6`` ``inclusive_add_tiled`` over a wave64 subgroup.  Final Hillis-Steele step does
-    ``shuffle_up(v, 32)``, exercising the cross-half path."""
+    """`log2_size = 6` `inclusive_add_tiled` over a wave64 subgroup.  Final Hillis-Steele step does
+    `shuffle_up(v, 32)`, exercising the cross-half path."""
     _check_inclusive_scan(subgroup.inclusive_add_tiled, lambda a, b: a + b, qd.i32, 6, _init_field)
 
 
 @test_utils.test(arch=qd.amdgpu)
 def test_subgroup_exclusive_add_tiled_log2_size_6():
-    """``log2_size = 6`` ``exclusive_add_tiled`` over a wave64 subgroup.  Same shuffle_up tree as
-    ``inclusive_add_tiled`` plus an extra ``shuffle_up`` to shift the result down by one lane and an
+    """`log2_size = 6` `exclusive_add_tiled` over a wave64 subgroup.  Same shuffle_up tree as
+    `inclusive_add_tiled` plus an extra `shuffle_up` to shift the result down by one lane and an
     identity-at-lane-0 substitution."""
     _check_exclusive_scan(subgroup.exclusive_add_tiled, lambda a, b: a + b, 0, qd.i32, 6, _init_field)
 
 
 # --------------------------------------------------------------------------------------------------------------------
-# Direct cross-half shuffle coverage. All five tests require a wave64 subgroup. They exercise both algorithms
-# selected for the shared helper: the native full-wave read on gfx9 and the two-half swap/read/select implementation
-# on gfx10/11. On wave32 backends, the cross-half source lane is out of range, so these tests skip rather than assert
-# an implementation-defined result. The separate gfx12 correctness fix changes that target's algorithm selection.
+# Direct cross-half shuffle coverage. All five tests require a wave64 subgroup. They exercise both algorithms selected
+# for the shared helper: the native full-wave read on gfx9/gfx12 and the two-half swap/read/select implementation on
+# gfx10/11. On wave32 backends, the cross-half source lane is out of range, so these tests skip rather than assert an
+# implementation-defined result.
 # --------------------------------------------------------------------------------------------------------------------
 
 
@@ -3854,8 +3906,8 @@ def _skip_unless_wave64():
 @pytest.mark.parametrize("dtype", [qd.i32, qd.f32, qd.f64])
 @test_utils.test(arch=qd.gpu)
 def test_subgroup_shuffle_xor_cross_half(dtype):
-    """``shuffle_xor(v, 32)`` swaps the two halves of a wave64 subgroup.  Pre-fix, on AMD RDNA gfx10+ this would
-    wrap within each SIMD32 and return ``v`` unchanged for every lane.  Gated on wave64."""
+    """`shuffle_xor(v, 32)` swaps the two halves of a wave64 subgroup.  Pre-fix, on AMD RDNA gfx10+ this would
+    wrap within each SIMD32 and return `v` unchanged for every lane.  Gated on wave64."""
     _skip_if_f64_unsupported(dtype)
     _skip_unless_wave64()
     N = 64
@@ -3882,7 +3934,7 @@ def test_subgroup_shuffle_xor_cross_half(dtype):
 @pytest.mark.parametrize("dtype", [qd.i32, qd.f32, qd.f64])
 @test_utils.test(arch=qd.gpu)
 def test_subgroup_shuffle_down_offset_32(dtype):
-    """``shuffle_down(v, 32)``: each lane in [0, 32) reads from ``lane + 32``.  Lanes in [32, 64) read out-of-range
+    """`shuffle_down(v, 32)`: each lane in [0, 32) reads from `lane + 32`.  Lanes in [32, 64) read out-of-range
     (implementation-defined, not asserted).  Pre-fix this returned garbage on RDNA wave64."""
     _skip_if_f64_unsupported(dtype)
     _skip_unless_wave64()
@@ -3964,7 +4016,7 @@ def test_subgroup_reduce_add_tiled_every_tile(log2_size):
 @pytest.mark.parametrize("dtype", [qd.i32, qd.f32, qd.f64])
 @test_utils.test(arch=qd.gpu)
 def test_subgroup_shuffle_up_offset_32(dtype):
-    """``shuffle_up(v, 32)``: each lane in [32, 64) reads from ``lane - 32``.  Lanes in [0, 32) read out-of-range
+    """`shuffle_up(v, 32)`: each lane in [32, 64) reads from `lane - 32`.  Lanes in [0, 32) read out-of-range
     (implementation-defined).  Pre-fix this returned garbage on RDNA wave64."""
     _skip_if_f64_unsupported(dtype)
     _skip_unless_wave64()
@@ -3991,7 +4043,7 @@ def test_subgroup_shuffle_up_offset_32(dtype):
 @pytest.mark.parametrize("dtype", [qd.i32, qd.f32, qd.f64])
 @test_utils.test(arch=qd.gpu)
 def test_subgroup_shuffle_absolute_lane_high_half(dtype):
-    """``shuffle(v, lane >= 32)``: each lane in the bottom half reads from a fixed lane in the top half.  Pre-fix
+    """`shuffle(v, lane >= 32)`: each lane in the bottom half reads from a fixed lane in the top half.  Pre-fix
     this was the canonical cross-half failure mode on RDNA wave64."""
     _skip_if_f64_unsupported(dtype)
     _skip_unless_wave64()
@@ -4019,7 +4071,7 @@ def test_subgroup_shuffle_absolute_lane_high_half(dtype):
 
 @test_utils.test(arch=qd.gpu)
 def test_subgroup_reduce_add_absolute():
-    """End-to-end correctness: ``reduce_add`` over a wave64 subgroup must equal the Python sum.  Pre-fix the
+    """End-to-end correctness: `reduce_add` over a wave64 subgroup must equal the Python sum.  Pre-fix the
     top-half lanes never contributed on RDNA, so this returned half the expected value (or worse)."""
     _skip_unless_wave64()
     N = 64
@@ -4039,31 +4091,31 @@ def test_subgroup_reduce_add_absolute():
 
     k()
 
-    # ``reduce_add_tiled`` returns the full sum in lane 0 of each tile; for log2_size = log2_group_size() the tile
+    # `reduce_add_tiled` returns the full sum in lane 0 of each tile; for log2_size = log2_group_size() the tile
     # is the whole subgroup, so we only check lane 0.  (The other lanes' values are implementation-defined.)
     assert dst[0] == expected, f"reduce_add lane 0: got {dst[0]}, expected {expected}"
 
 
 # --------------------------------------------------------------------------------------------------------------------
-# Bitonic key/value sort tests.  ``subgroup.bitonic_sort_kv_tiled`` is a register-resident sort over ``2**log2_size``
-# consecutive lanes, one ``(key, value)`` pair per lane.  The compare is a lex compare on ``(key, value)``: ties on
+# Bitonic key/value sort tests.  `subgroup.bitonic_sort_kv_tiled` is a register-resident sort over `2**log2_size`
+# consecutive lanes, one `(key, value)` pair per lane.  The compare is a lex compare on `(key, value)`: ties on
 # the key break on ascending value (this is NOT a textbook stable sort -- see the primitive's docstring).  We exercise:
 #
 # 1. Full-warp sort, scrambled keys -- locks the "sorted ascending on key" contract across the standard
-#    ``log2_size = 5`` schedule (15 compare-exchange stages).
+#    `log2_size = 5` schedule (15 compare-exchange stages).
 # 2. Lex tiebreak on duplicate keys -- the test feeds each key twice with two distinct values and asserts the result
-#    is sorted by ``(key, value)`` lex order rather than just by key.
-# 3. Sentinel-padded short-input pattern -- the documented way to sort fewer than ``2**log2_size`` real elements;
-#    high-lane sentinel keys (``INT_MAX``) drift to the tail and the real prefix ends up sorted at the head.
-# 4. Multiple independent tiles per subgroup (``log2_size = 3``) -- ``group_size() / 8`` tiles sort independently.
+#    is sorted by `(key, value)` lex order rather than just by key.
+# 3. Sentinel-padded short-input pattern -- the documented way to sort fewer than `2**log2_size` real elements;
+#    high-lane sentinel keys (`INT_MAX`) drift to the tail and the real prefix ends up sorted at the head.
+# 4. Multiple independent tiles per subgroup (`log2_size = 3`) -- `group_size() / 8` tiles sort independently.
 # 5. f32 keys -- exercises the f32 shuffle path (Genesis's only call site uses f32 keys + i32 values).
-# 6. AMDGPU wave64 ``log2_size = 6`` -- one full wave64 sort, exercises the cross-half shuffle step at offset 32.
+# 6. AMDGPU wave64 `log2_size = 6` -- one full wave64 sort, exercises the cross-half shuffle step at offset 32.
 # --------------------------------------------------------------------------------------------------------------------
 
 
 def _check_sort_kv(N, log2_size, keys_py, vals_py, key_dtype, val_dtype):
-    """Run ``bitonic_sort_kv_tiled`` over ``N`` lanes (single block_dim), then verify each ``2**log2_size``-aligned
-    tile is sorted lex-ascending on ``(key, value)``.  Returns the device-side result arrays for any caller-specific
+    """Run `bitonic_sort_kv_tiled` over `N` lanes (single block_dim), then verify each `2**log2_size`-aligned
+    tile is sorted lex-ascending on `(key, value)`.  Returns the device-side result arrays for any caller-specific
     extra asserts."""
     assert len(keys_py) == N and len(vals_py) == N
     assert N % (1 << log2_size) == 0, "N must be a multiple of the tile size"
@@ -4116,12 +4168,12 @@ def test_subgroup_bitonic_sort_kv_tiled_log2_size_5_i32():
 @test_utils.test(arch=qd.gpu)
 def test_subgroup_bitonic_sort_kv_tiled_lex_tiebreak_on_duplicate_keys():
     """Lex-tiebreak check: every key appears twice, with two distinct values.  The sort orders equal-keyed pairs by
-    ascending ``value`` (the documented lex tiebreak); this is *not* a textbook-stable sort, but the lex order is
-    deterministic and observable here because we choose ``value``s that disambiguate.  See ``bitonic_sort_kv_tiled``'s
+    ascending `value` (the documented lex tiebreak); this is *not* a textbook-stable sort, but the lex order is
+    deterministic and observable here because we choose `value`s that disambiguate.  See `bitonic_sort_kv_tiled`'s
     docstring for the textbook-stability caveat."""
     N = 32
     # Keys 0..15 each appear twice.  We deliberately do NOT put the two copies adjacent -- the first copy gets value
-    # ``key * 2`` and the second gets value ``key * 2 + 1``, so a lex sort on (key, value) puts them in that order
+    # `key * 2` and the second gets value `key * 2 + 1`, so a lex sort on (key, value) puts them in that order
     # regardless of their input lane positions.  Then we scramble the lane positions.
     pairs = []
     for k in range(16):
@@ -4136,9 +4188,9 @@ def test_subgroup_bitonic_sort_kv_tiled_lex_tiebreak_on_duplicate_keys():
 
 @test_utils.test(arch=qd.gpu)
 def test_subgroup_bitonic_sort_kv_tiled_sentinel_padded_short_input():
-    """Short-input pattern: only the first ``n`` lanes carry real data; the remaining lanes pad with ``INT_MAX`` as a
-    sentinel key (any real key compares less).  After the sort, lanes ``[0, n)`` must hold the sorted real data and
-    lanes ``[n, group_size)`` must still carry the sentinel."""
+    """Short-input pattern: only the first `n` lanes carry real data; the remaining lanes pad with `INT_MAX` as a
+    sentinel key (any real key compares less).  After the sort, lanes `[0, n)` must hold the sorted real data and
+    lanes `[n, group_size)` must still carry the sentinel."""
     N = 32
     n = 11  # arbitrary < group_size
     SENTINEL = 2**31 - 1
@@ -4159,7 +4211,7 @@ def test_subgroup_bitonic_sort_kv_tiled_sentinel_padded_short_input():
 
 @test_utils.test(arch=qd.gpu)
 def test_subgroup_bitonic_sort_kv_tiled_multiple_tiles_per_subgroup():
-    """``log2_size = 3`` (tile = 8 lanes): N / 8 independent 8-element sorts within each subgroup.  Verifies the
+    """`log2_size = 3` (tile = 8 lanes): N / 8 independent 8-element sorts within each subgroup.  Verifies the
     tiling really is per-tile -- a single subgroup runs 4 (wave32) or 8 (wave64) independent sorts, none of which can
     see across to the others."""
     N = 32
@@ -4183,8 +4235,8 @@ def test_subgroup_bitonic_sort_kv_tiled_f32_key_i32_value():
 
 @test_utils.test(arch=qd.amdgpu)
 def test_subgroup_bitonic_sort_kv_tiled_log2_size_6():
-    """``log2_size = 6`` bitonic sort over a wave64 AMDGPU subgroup.  Exercises the cross-half shuffle step at
-    ``j_mask = 32`` that on RDNA pre-fix silently wrapped within SIMD32; the cross-half lowering described in
+    """`log2_size = 6` bitonic sort over a wave64 AMDGPU subgroup.  Exercises the cross-half shuffle step at
+    `j_mask = 32` that on RDNA pre-fix silently wrapped within SIMD32; the cross-half lowering described in
     `AMDGPU wave64 cross-half lowering` makes this work."""
     N = 64
     keys_py = [((i * 13 + 7) % 64) for i in range(N)]
@@ -4194,9 +4246,9 @@ def test_subgroup_bitonic_sort_kv_tiled_log2_size_6():
 
 @test_utils.test(arch=qd.gpu)
 def test_subgroup_bitonic_sort_kv_full_subgroup_matches_tiled():
-    """The bare ``bitonic_sort_kv(k, v)`` wrapper must produce the same result as ``bitonic_sort_kv_tiled(k, v,
-    log2_group_size())``.  Verifies the convention shared with ``reduce_add`` / ``reduce_all_add`` / etc. -- the
-    full-subgroup form is a thin Python wrapper that forwards to the ``_tiled`` form with the resolved log2_size."""
+    """The bare `bitonic_sort_kv(k, v)` wrapper must produce the same result as `bitonic_sort_kv_tiled(k, v,
+    log2_group_size())`.  Verifies the convention shared with `reduce_add` / `reduce_all_add` / etc. -- the
+    full-subgroup form is a thin Python wrapper that forwards to the `_tiled` form with the resolved log2_size."""
     block_dim = subgroup.group_size()
     keys = qd.field(dtype=qd.i32, shape=block_dim)
     vals = qd.field(dtype=qd.i32, shape=block_dim)

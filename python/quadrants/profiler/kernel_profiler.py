@@ -10,7 +10,7 @@ from quadrants.profiler.kernel_metrics import default_cupti_metrics
 class StatisticalResult:
     """Statistical result of records.
 
-    Profiling records with the same kernel name will be counted in a ``StatisticalResult`` instance via function ``insert_record(time)``.
+    Profiling records with the same kernel name will be counted in a `StatisticalResult` instance via function `insert_record(time)`.
     Currently, only the kernel elapsed time is counted, other statistics related to the kernel will be added in the feature.
     """
 
@@ -45,8 +45,8 @@ class KernelProfiler:
     Kernel profiler acquires kernel profiling records from backend, counts records in Python scope,
     and prints the results to the console by :func:`~quadrants.profiler.kernel_profiler.KernelProfiler.print_info`.
 
-    ``KernelProfiler`` now support detailed low-level performance metrics (such as memory bandwidth consumption) in its advanced mode.
-    This mode is only available for the CUDA backend with CUPTI toolkit, i.e. you need ``qd.init(kernel_profiler=True, arch=qd.cuda)``.
+    `KernelProfiler` now support detailed low-level performance metrics (such as memory bandwidth consumption) in its advanced mode.
+    This mode is only available for the CUDA backend with CUPTI toolkit, i.e. you need `qd.init(kernel_profiler=True, arch=qd.cuda)`.
 
     Note:
         For details about using CUPTI in Quadrants, please visit https://docs.taichi-lang.org/docs/profiler#advanced-mode.
@@ -98,10 +98,10 @@ class KernelProfiler:
         return self._total_time_ms / 1000  # ms to s
 
     def clear_info(self):
-        """Clear all records both in front-end :class:`~quadrants.profiler.kernel_profiler.KernelProfiler` and back-end instance ``KernelProfilerBase``.
+        """Clear all records both in front-end :class:`~quadrants.profiler.kernel_profiler.KernelProfiler` and back-end instance `KernelProfilerBase`.
 
         Note:
-            The values of ``self._profiling_mode`` and ``self._metric_list`` will not be cleared.
+            The values of `self._profiling_mode` and `self._metric_list` will not be cleared.
         """
         if self._check_not_turned_on_with_warning_message():
             return None
@@ -186,7 +186,7 @@ class KernelProfiler:
         """Clear member variables in :class:`~quadrants.profiler.kernel_profiler.KernelProfiler`.
 
         Note:
-            The values of ``self._profiling_mode`` and ``self._metric_list`` will not be cleared.
+            The values of `self._profiling_mode` and `self._metric_list` will not be cleared.
         """
         self._total_time_ms = 0.0
         self._traced_records.clear()
@@ -340,12 +340,12 @@ _qd_kernel_profiler = KernelProfiler()
 
 
 def get_default_kernel_profiler():
-    """We have only one :class:`~quadrants.profiler.kernelprofiler.KernelProfiler` instance(i.e. ``_qd_kernel_profiler``) now.
+    """We have only one :class:`~quadrants.profiler.kernelprofiler.KernelProfiler` instance(i.e. `_qd_kernel_profiler`) now.
 
-    For ``KernelProfiler`` using ``CuptiToolkit``, GPU devices can only work in a certain configuration.
+    For `KernelProfiler` using `CuptiToolkit`, GPU devices can only work in a certain configuration.
     Profiling mode and metrics are configured by the host(CPU) via CUPTI APIs, and device(GPU) will use
     its counter registers to collect specific metrics.
-    So if there are multiple instances of ``KernelProfiler``, the device will work in the latest configuration,
+    So if there are multiple instances of `KernelProfiler`, the device will work in the latest configuration,
     the profiling configuration of other instances will be changed as a result.
     For data retention purposes, multiple instances will be considered in the future.
     """
@@ -355,10 +355,10 @@ def get_default_kernel_profiler():
 def print_kernel_profiler_info(mode="count"):
     """Print the profiling results of Quadrants kernels.
 
-    To enable this profiler, set ``kernel_profiler=True`` in ``qd.init()``.
-    ``'count'`` mode: print the statistics (min,max,avg time) of launched kernels,
-    ``'trace'`` mode: print the records of launched kernels with specific profiling metrics (time, memory load/store and core utilization etc.),
-    and defaults to ``'count'``.
+    To enable this profiler, set `kernel_profiler=True` in `qd.init()`.
+    `'count'` mode: print the statistics (min,max,avg time) of launched kernels,
+    `'trace'` mode: print the records of launched kernels with specific profiling metrics (time, memory load/store and core utilization etc.),
+    and defaults to `'count'`.
 
     Args:
         mode (str): the way to print profiling results.
@@ -445,7 +445,7 @@ def get_kernel_profiler_total_time():
 def set_kernel_profiler_toolkit(toolkit_name="default"):
     """Set the toolkit used by KernelProfiler.
 
-    Currently, we only support toolkits: ``'default'`` and ``'cupti'``.
+    Currently, we only support toolkits: `'default'` and `'cupti'`.
 
     Args:
         toolkit_name (str): string of toolkit name.
@@ -499,7 +499,7 @@ def set_kernel_profiler_metrics(metric_list=default_cupti_metrics):
         >>> @qd.kernel
         >>> def reduction():
         >>>     for i in x:
-        >>>         y[()] += x[i]
+        >>>         qd.atomic_add(y[()], x[i])
 
         >>> # In the case of not parameter, Quadrants will print its pre-defined metrics list
         >>> qd.profiler.get_predefined_cupti_metrics()
@@ -547,7 +547,7 @@ def collect_kernel_profiler_metrics(metric_list=default_cupti_metrics):
         >>> @qd.kernel
         >>> def reduction():
         >>>     for i in x:
-        >>>         y[()] += x[i]
+        >>>         qd.atomic_add(y[()], x[i])
 
         >>> # In the case of not parameter, Quadrants will print its pre-defined metrics list
         >>> qd.profiler.get_predefined_cupti_metrics()
@@ -568,7 +568,7 @@ def collect_kernel_profiler_metrics(metric_list=default_cupti_metrics):
         >>>     qd.profiler.print_kernel_profiler_info('trace')
 
     Note:
-        The configuration of the ``metric_list`` will be clear when exit from this context.
+        The configuration of the `metric_list` will be clear when exit from this context.
     """
     get_default_kernel_profiler().set_metrics(metric_list)
     yield get_default_kernel_profiler()

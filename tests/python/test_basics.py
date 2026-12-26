@@ -133,8 +133,8 @@ def test_nested_for_with_atomic():
     @qd.kernel
     def nested_loops():
         for i in range(2):
-            x[()] += 1
+            qd.atomic_add(x[()], 1)
             for j in range(1):
-                x[()] += 2
+                qd.atomic_add(x[()], 2)
 
     nested_loops()

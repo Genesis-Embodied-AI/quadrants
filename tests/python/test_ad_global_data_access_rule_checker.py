@@ -85,7 +85,7 @@ def test_break_gdar_rule_1():
     @qd.kernel
     def func_broke_rule_1():
         loss[()] = x[1] * b[()]
-        b[()] += 100
+        qd.atomic_add(b[()], 100)
 
     for i in range(N):
         x[i] = i
@@ -109,7 +109,7 @@ def test_skip_grad_replaced():
     @qd.kernel
     def kernel_1():
         loss[()] = x[1] * b[()]
-        b[()] += 100
+        qd.atomic_add(b[()], 100)
 
     @qd.ad.grad_replaced
     def kernel_2():

@@ -16,7 +16,7 @@ def test_matrix_non_constant_index():
         for i in range(5):
             for j, k in qd.ndrange(2, 2):
                 m[i][j, k] = (j + 1) * (k + 1) * n[i][j, k]
-                loss[()] += m[i][j, k]
+                qd.atomic_add(loss[()], m[i][j, k])
 
     loss.grad[()] = 1.0
     func1.grad()

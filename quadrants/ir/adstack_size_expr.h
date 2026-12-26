@@ -11,9 +11,9 @@ namespace quadrants::lang {
 class SNode;
 class Stmt;
 
-// Flat, offline-cache-serialisable representation of a `SizeExpr` tree. Each node references at most two operands
+// Flat, IR-keyed cache-serialisable representation of a `SizeExpr` tree. Each node references at most two operands
 // by index into the same vector; the tree root is always the last element so the evaluator can walk the vector
-// linearly in post-order. `snode_id` is the owning `SNode`'s global id (the same handle `offline_cache_util` uses
+// linearly in post-order. `snode_id` is the owning `SNode`'s global id (the same handle `ir_keyed_cache_util` uses
 // for all snode serialisation) so the host-side evaluator can resolve it back to the live `SNode *` via
 // `Program::get_snode_by_id(...)` after a cache hit. `indices` are stored as `int32`; non-negative entries are
 // fixed constant indices, negative entries `-(var_id + 1)` reference a currently-bound loop variable captured by
@@ -93,7 +93,7 @@ class SizeExpr {
   // only when they come from the same source loop, so `expr_sub`'s fusion keys on this pointer; alpha-equal ranges
   // alone also match two independent fallback wraps, whose fused body would pair unrelated indices. Intentionally
   // absent from `SerializedSizeExprNode`: the pointer is dead weight once the pass returns (fusion never runs on
-  // deserialized trees) and would dangle across the offline-cache round trip anyway.
+  // deserialized trees) and would dangle across the IR-keyed cache round trip anyway.
   Stmt *source_loop{nullptr};
 
   SizeExpr() = default;
@@ -189,7 +189,7 @@ class SizeExpr {
     return e;
   }
 
-  // Flatten this tree into the post-order `SerializedSizeExpr` representation that survives the offline cache.
+  // Flatten this tree into the post-order `SerializedSizeExpr` representation that survives the IR-keyed cache.
   // The root lands at `nodes.back()`; callers that want to walk it evaluate left-to-right because each node's
   // operand indices point to strictly earlier slots. `SNode *` is serialised as `SNode::id`.
   SerializedSizeExpr serialize() const;

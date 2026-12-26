@@ -1,8 +1,6 @@
 import importlib
-import os
 import pathlib
 import shutil
-import subprocess
 import sys
 from enum import IntEnum
 from typing import Callable
@@ -16,10 +14,8 @@ from quadrants.lang._fast_caching import function_hasher, src_hasher
 from quadrants.lang._wrap_inspect import get_source_info_and_src
 
 from tests.helpers import test_utils
+from tests.helpers.fastcache import run_in_fresh_process
 from tests.helpers.runtime import qd_init_same_arch
-
-TEST_RAN = "test ran"
-RET_SUCCESS = 42
 
 
 @pytest.mark.parametrize(
@@ -127,11 +123,11 @@ def test_src_hasher_validate_hashed_function_infos(monkeypatch, tmp_path: pathli
 def test_src_hasher_store_validate(monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path, temporary_module) -> None:
     test_files_path = pathlib.Path("tests/python/quadrants/lang/fast_caching/test_files")
 
-    offline_cache_path = tmp_path / "cache"
+    ir_keyed_cache_path = tmp_path / "cache"
     temp_import_path = tmp_path / "temp_import"
     temp_import_path.mkdir(exist_ok=True)
 
-    qd_init_same_arch(offline_cache_file_path=str(offline_cache_path))
+    qd_init_same_arch(offline_cache_file_path=str(ir_keyed_cache_path))
 
     monkeypatch.syspath_prepend(temp_import_path)
 
@@ -151,16 +147,18 @@ def test_src_hasher_store_validate(monkeypatch: pytest.MonkeyPatch, tmp_path: pa
     fileinfos = get_fileinfos([mod.f1.fn, mod.f2.fn])
     # L2 key: source+config (L1) + narrow-args-hash. Use an empty narrow-args-hash since the test isn't exercising args
     # at all - it tests the helper-source-change invalidation logic, which lives in L2.
-    fast_cache_key = src_hasher.make_full_cache_key(src_hasher.make_source_config_key(kernel_info), narrow_args_hash="")
+    disk_spec_sig = src_hasher.build_disk_spec_sig(
+        src_hasher.make_source_config_key(kernel_info), pruned_args_disk_spec_sig=""
+    )
 
-    assert fast_cache_key is not None
+    assert disk_spec_sig is not None
 
     kernel_cache_key = "I'm a kernel cache key"
 
-    assert src_hasher.load(fast_cache_key) is None
+    assert src_hasher.load(disk_spec_sig) is None
 
-    some_used_vars = {"fee", "fi", "fo"}
-    src_hasher.store(kernel_cache_key, fast_cache_key, fileinfos, some_used_vars)
+    some_used_vars = {("fee",), ("fi",), ("fo",)}
+    src_hasher.store(kernel_cache_key, disk_spec_sig, fileinfos, some_used_vars)
 
     def assert_loaded(cache_key: str) -> None:
         res = src_hasher.load(cache_key)
@@ -169,20 +167,20 @@ def test_src_hasher_store_validate(monkeypatch: pytest.MonkeyPatch, tmp_path: pa
     def assert_not_loaded(cache_key: str) -> None:
         assert src_hasher.load(cache_key) is None
 
-    assert_loaded(fast_cache_key)
+    assert_loaded(disk_spec_sig)
 
     setup_folder("child_diff_same.py")
-    assert_loaded(fast_cache_key)
+    assert_loaded(disk_spec_sig)
 
     setup_folder("child_diff_diff.py")
-    assert_not_loaded(fast_cache_key)
+    assert_not_loaded(disk_spec_sig)
 
     setup_folder("child_diff_same.py")
-    assert_loaded(fast_cache_key)
+    assert_loaded(disk_spec_sig)
 
     assert_not_loaded("abcdefg")
 
-    loaded = src_hasher.load(fast_cache_key)
+    loaded = src_hasher.load(disk_spec_sig)
     assert loaded is not None
     assert loaded.used_py_dataclass_parameters == some_used_vars
     # The new schema-v3+v4 AST-resolved fields default to empty for kernels with no graph_do_while / checkpoint
@@ -198,31 +196,31 @@ def test_src_hasher_store_validate(monkeypatch: pytest.MonkeyPatch, tmp_path: pa
 def test_src_hasher_store_validate_round_trips_schema_v3_metadata(
     monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path, temporary_module
 ) -> None:
-    """Schema v3 (`cachevalue-v3-ast-resolved-ids`) added AST-resolved arg-id fields to the persisted ``CacheValue`` so
+    """Schema v3 (`cachevalue-v3-ast-resolved-ids`) added AST-resolved arg-id fields to the persisted `CacheValue` so
     the launch path can forward them after a fast-cache restore (which skips AST transformation). This test pins the
-    round-trip for the new fields -- ``graph_do_while_levels`` as 3-tuples carrying ``cond_cpp_arg_id``, plus
-    ``checkpoint_yield_on_args`` / ``checkpoint_yield_on_cpp_arg_ids`` / ``checkpoint_user_labels_by_cp_id``. Without
+    round-trip for the new fields -- `graph_do_while_levels` as 3-tuples carrying `cond_cpp_arg_id`, plus
+    `checkpoint_yield_on_args` / `checkpoint_yield_on_cpp_arg_ids` / `checkpoint_user_labels_by_cp_id`. Without
     this, a schema bug (wrong tuple arity, dropped field, mis-typed BaseModel default) would only surface via a hard-to-
     debug functional regression in a fast-cached checkpoint / graph_do_while kernel."""
     test_files_path = pathlib.Path("tests/python/quadrants/lang/fast_caching/test_files")
 
-    offline_cache_path = tmp_path / "cache"
+    ir_keyed_cache_path = tmp_path / "cache"
     temp_import_path = tmp_path / "temp_import"
     temp_import_path.mkdir(exist_ok=True)
 
-    qd_init_same_arch(offline_cache_file_path=str(offline_cache_path))
+    qd_init_same_arch(offline_cache_file_path=str(ir_keyed_cache_path))
 
     monkeypatch.syspath_prepend(temp_import_path)
     shutil.copy2(test_files_path / "child_diff_base.py", temp_import_path / "child_diff_schema_v3.py")
     mod = temporary_module("child_diff_schema_v3")
     info, _src = _wrap_inspect.get_source_info_and_src(mod.f1.fn)
     fileinfos = [info]
-    # L2 key (source+config, then the args-narrow tail) - the layer ``store`` / ``load`` operate on.
+    # L2 key (source+config, then the args-narrow tail) - the layer `store` / `load` operate on.
     l1_key = src_hasher.make_source_config_key(info)
-    narrow_args_hash = src_hasher.compute_narrow_args_hash(False, info, [], [], None)
-    assert narrow_args_hash is not None
-    fast_cache_key = src_hasher.make_full_cache_key(l1_key, narrow_args_hash)
-    assert fast_cache_key is not None
+    pruned_args_disk_spec_sig = src_hasher.build_pruned_args_disk_spec_sig(info, [], [], None)
+    assert pruned_args_disk_spec_sig is not None
+    disk_spec_sig = src_hasher.build_disk_spec_sig(l1_key, pruned_args_disk_spec_sig)
+    assert disk_spec_sig is not None
 
     gdw_levels = [("self.outer", -1, 4), ("self.inner", 0, 5)]
     cp_yield_args = ["self.flag", None, "params.flag"]
@@ -231,16 +229,16 @@ def test_src_hasher_store_validate_round_trips_schema_v3_metadata(
 
     src_hasher.store(
         "kernel_cache_key_v3",
-        fast_cache_key,
+        disk_spec_sig,
         fileinfos,
-        {"used_var"},
+        {("used_var",)},
         graph_do_while_levels=gdw_levels,
         checkpoint_yield_on_args=cp_yield_args,
         checkpoint_yield_on_cpp_arg_ids=cp_yield_cpp_ids,
         checkpoint_user_labels_by_cp_id=cp_user_labels,
     )
 
-    loaded = src_hasher.load(fast_cache_key)
+    loaded = src_hasher.load(disk_spec_sig)
     assert loaded is not None
     assert loaded.frontend_cache_key == "kernel_cache_key_v3"
     assert loaded.graph_do_while_levels == [("self.outer", -1, 4), ("self.inner", 0, 5)]
@@ -256,39 +254,39 @@ def test_src_hasher_intenum_qualname_round_trip(
     monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path, temporary_module
 ) -> None:
     """Schema v4 (`cachevalue-v4-intenum-qualnames`) added a parallel `checkpoint_user_label_enum_qualnames` column so
-    an ``IntEnum`` cp_id round-trips through fast-cache restore as the original enum member rather than the underlying
-    int. ``src_hasher.store`` derives the qualname column from the live label list (which still holds the original
-    ``IntEnum`` instances) before pydantic int-coerces them; ``_resolve_intenum_member`` re-imports the enum class on
+    an `IntEnum` cp_id round-trips through fast-cache restore as the original enum member rather than the underlying
+    int. `src_hasher.store` derives the qualname column from the live label list (which still holds the original
+    `IntEnum` instances) before pydantic int-coerces them; `_resolve_intenum_member` re-imports the enum class on
     load. This test covers both the store-side derivation (mixed IntEnum / plain int / None) and the load-side
     resolution (verifies identity is preserved, not just int equality)."""
     test_files_path = pathlib.Path("tests/python/quadrants/lang/fast_caching/test_files")
-    offline_cache_path = tmp_path / "cache"
+    ir_keyed_cache_path = tmp_path / "cache"
     temp_import_path = tmp_path / "temp_import"
     temp_import_path.mkdir(exist_ok=True)
-    qd_init_same_arch(offline_cache_file_path=str(offline_cache_path))
+    qd_init_same_arch(offline_cache_file_path=str(ir_keyed_cache_path))
     monkeypatch.syspath_prepend(temp_import_path)
     shutil.copy2(test_files_path / "child_diff_base.py", temp_import_path / "child_diff_v4_intenum.py")
     mod = temporary_module("child_diff_v4_intenum")
     info, _src = _wrap_inspect.get_source_info_and_src(mod.f1.fn)
-    # L2 key (source+config, then the args-narrow tail) - the layer ``store`` / ``load`` operate on.
+    # L2 key (source+config, then the args-narrow tail) - the layer `store` / `load` operate on.
     l1_key = src_hasher.make_source_config_key(info)
-    narrow_args_hash = src_hasher.compute_narrow_args_hash(False, info, [], [], None)
-    assert narrow_args_hash is not None
-    fast_cache_key = src_hasher.make_full_cache_key(l1_key, narrow_args_hash)
-    assert fast_cache_key is not None
+    pruned_args_disk_spec_sig = src_hasher.build_pruned_args_disk_spec_sig(info, [], [], None)
+    assert pruned_args_disk_spec_sig is not None
+    disk_spec_sig = src_hasher.build_disk_spec_sig(l1_key, pruned_args_disk_spec_sig)
+    assert disk_spec_sig is not None
 
     # Reference the module-level enum below so it has a real importable qualname.
     src_hasher.store(
         "kernel_cache_key_v4",
-        fast_cache_key,
+        disk_spec_sig,
         [info],
-        {"used_var"},
+        {("used_var",)},
         checkpoint_yield_on_args=["flag", None, "flag"],
         checkpoint_yield_on_cpp_arg_ids=[1, -1, 1],
         checkpoint_user_labels_by_cp_id=[_HasherTestStage.LOAD, None, _HasherTestStage.REDUCE],
     )
 
-    loaded = src_hasher.load(fast_cache_key)
+    loaded = src_hasher.load(disk_spec_sig)
     assert loaded is not None
     # Persisted raw labels are plain ints (pydantic coerced them); the qualname column is what carries identity.
     assert loaded.checkpoint_user_labels_by_cp_id == [5, None, 9]
@@ -373,22 +371,18 @@ class VaryKernelFuncKernelArgs(pydantic.BaseModel):
     module_name: str
 
 
-def src_hasher_vary_kernel_func_child(args: list[str]) -> None:
-    args_obj: VaryKernelFuncKernelArgs = VaryKernelFuncKernelArgs.model_validate_json(args[0])
+def src_hasher_vary_kernel_func_child(args: VaryKernelFuncKernelArgs) -> None:
     qd.init(
-        arch=getattr(qd, args_obj.arch),
+        arch=getattr(qd, args.arch),
         offline_cache=True,
-        offline_cache_file_path=args_obj.offline_cache_file_path,
-        src_ll_cache=True,
+        offline_cache_file_path=args.offline_cache_file_path,
+        src_keyed_cache=True,
     )
-    sys.path.append(args_obj.module_file_path)
-    mod = importlib.import_module(args_obj.module_name)
+    sys.path.append(args.module_file_path)
+    mod = importlib.import_module(args.module_name)
     info, _src = _wrap_inspect.get_source_info_and_src(mod.f1.fn)
     cache_key = src_hasher.make_source_config_key(info)
     print(f"CACHE_KEY={cache_key}")
-
-    print(TEST_RAN)
-    sys.exit(RET_SUCCESS)
 
 
 # Should be enough to run these on cpu I think, and anything involving
@@ -396,17 +390,17 @@ def src_hasher_vary_kernel_func_child(args: list[str]) -> None:
 @test_utils.test(arch=qd.cpu)
 @pytest.mark.skipif(sys.platform.startswith("win"), reason="Windows stderr not working with capfd")
 def test_src_hasher_vary_kernel_func(tmp_path: pathlib.Path) -> None:
+    """Check that identical function sources share a cache key and changed sources have different keys."""
     test_files_path = pathlib.Path("tests/python/quadrants/lang/fast_caching/test_files")
 
     assert qd.lang is not None
     arch = qd.lang.impl.current_cfg().arch.name
-    env = dict(os.environ)
-    env["PYTHONPATH"] = "."
 
     module_file_path = tmp_path / "module"
     module_file_path.mkdir()
 
-    def get_cache_key(name: str) -> str | None:
+    keys = []
+    for name in ("f1_base", "f1_same", "f1_diff"):
         target_mod = "target"
         shutil.copy(test_files_path / f"{name}.py", module_file_path / f"{target_mod}.py")
         args_obj = VaryKernelFuncKernelArgs(
@@ -415,40 +409,17 @@ def test_src_hasher_vary_kernel_func(tmp_path: pathlib.Path) -> None:
             module_file_path=str(module_file_path),
             module_name=target_mod,
         )
-        args_json = VaryKernelFuncKernelArgs.model_dump_json(args_obj)
-        cmd_line = [sys.executable, __file__, src_hasher_vary_kernel_func_child.__name__, args_json]
-        print("cmd_line", " ".join(cmd_line))
-        proc = subprocess.run(
-            cmd_line,
-            capture_output=True,
-            text=True,
-            env=env,
-        )
-        if proc.returncode != RET_SUCCESS:
-            print(" ".join(cmd_line))
-            print(proc.stdout)  # needs to do this to see error messages
-            print("-" * 100)
-            print(proc.stderr)
-        assert TEST_RAN in proc.stdout
-        assert proc.returncode == RET_SUCCESS
+        stdout = run_in_fresh_process(src_hasher_vary_kernel_func_child, args_obj)
         cache_key = None
-        for line in proc.stdout.split("\n"):
-            print("line", line)
+        for line in stdout.splitlines():
             if line.startswith("CACHE_KEY="):
                 cache_key = line.strip().partition("=")[2]
         assert cache_key
-        return cache_key
+        keys.append(cache_key)
 
-    key_base = get_cache_key("f1_base")
-    key_same = get_cache_key("f1_same")
-    key_diff = get_cache_key("f1_diff")
+    key_base, key_same, key_diff = keys
 
     assert key_base is not None
     assert key_base != ""
     assert key_base == key_same
     assert key_base != key_diff
-
-
-# The following lines are critical for subprocess-using tests to work.
-if __name__ == "__main__":
-    globals()[sys.argv[1]](sys.argv[2:])

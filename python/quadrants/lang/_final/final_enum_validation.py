@@ -4,7 +4,7 @@ import enum
 from typing import Any
 
 from quadrants.lang._final.final_class_identity import (
-    _STRUCTURAL_CLASS_ATTRS,
+    _CLASS_METADATA_ATTRS,
     _is_supported_builtin_scalar_type,
     _observable_metaclass_attr,
     _slot_names,
@@ -41,7 +41,7 @@ _FRAMEWORK_ENUM_CLASSES = frozenset(
     if isinstance(c, type)
 )
 
-# Library enum metaclasses (``EnumMeta`` / >=3.11 ``EnumType``); only user subclasses below them are inspected.
+# Library enum metaclasses (`EnumMeta` / >=3.11 `EnumType`); only user subclasses below them are inspected.
 _FRAMEWORK_ENUM_METACLASSES = frozenset(
     c for c in (type, object, getattr(enum, "EnumMeta", None), getattr(enum, "EnumType", None)) if isinstance(c, type)
 )
@@ -143,7 +143,7 @@ def _enum_probe_classes() -> "list[type]":
         A = 1
         B = 2
 
-    class _DMI(int, enum.Enum):  # a hand-written ``IntEnum`` (direct ``int`` mix-in)
+    class _DMI(int, enum.Enum):  # a hand-written `IntEnum` (direct `int` mix-in)
         A = 1
         B = 2
 
@@ -156,7 +156,7 @@ def _enum_probe_classes() -> "list[type]":
             B = 2
 
         probes.append(_F)
-    _str_enum_base = getattr(enum, "StrEnum", None)  # 3.11+; ``getattr`` (not ``enum.StrEnum``) keeps pylint happy
+    _str_enum_base = getattr(enum, "StrEnum", None)  # 3.11+; `getattr` (not `enum.StrEnum`) keeps pylint happy
     if _str_enum_base is not None:
 
         class _SE(_str_enum_base):
@@ -165,7 +165,7 @@ def _enum_probe_classes() -> "list[type]":
 
         probes.append(_SE)
 
-        class _DMS(str, enum.Enum):  # a hand-written ``StrEnum`` (direct ``str`` mix-in)
+        class _DMS(str, enum.Enum):  # a hand-written `StrEnum` (direct `str` mix-in)
             A = "a"
             B = "b"
 
@@ -209,7 +209,7 @@ def _compute_enum_generated_class_attrs() -> "frozenset[str]":
         pass
 
     def _generated(probe: type) -> "set[str]":
-        # Keep enum-valued machinery sunders (``_boundary_``); exclude members/aliases (enum-valued, plain name).
+        # Keep enum-valued machinery sunders (`_boundary_`); exclude members/aliases (enum-valued, plain name).
         """Collect generated enum attributes, excluding ordinary members and aliases."""
         return {
             n for n, v in vars(probe).items() if not isinstance(v, enum.Enum) or (n.startswith("_") and n.endswith("_"))
@@ -239,10 +239,10 @@ def _compute_enum_reference_checked_attrs() -> "frozenset[str]":
             default = reference.get(name, _MISSING)
             if default is not _MISSING and getattr(member, "__func__", member) is getattr(default, "__func__", default):
                 matches[name] = matches.get(name, 0) + 1
-    return frozenset(name for name, count in appears.items() if matches.get(name, 0) == count) - _STRUCTURAL_CLASS_ATTRS
+    return frozenset(name for name, count in appears.items() if matches.get(name, 0) == count) - _CLASS_METADATA_ATTRS
 
 
-# Fallback allowlist (see ``_compute_enum_generated_class_attrs``); the primary path uses the per-class reference.
+# Fallback allowlist (see `_compute_enum_generated_class_attrs`); the primary path uses the per-class reference.
 _ENUM_GENERATED_CLASS_ATTRS = _compute_enum_generated_class_attrs()
 
 # Names fixed by the bases/mix-in, so an override is caught by comparing to a member-free reference.
@@ -280,13 +280,13 @@ def _observable_class_dict_attr(klass: type) -> "str | None":
         if isinstance(member, enum.Enum) and not is_sunder_dunder:
             if _is_official_enum_member(klass, name, member):
                 continue  # a machinery member/alias - keyed by member identity
-            return name  # a user-added enum-valued attribute (``Mode.X = Mode.A``), absent from the key
+            return name  # a user-added enum-valued attribute (`Mode.X = Mode.A`), absent from the key
         if name in _OBSERVABLE_DUNDERS:
             if _dunder_copied_from_base(klass, name, member):
                 continue  # base/data-type dunder copied by the machinery (>=3.11)
             return name  # a genuine user operator/behavior dunder override
         if is_sunder_dunder:
-            if name in _STRUCTURAL_CLASS_ATTRS:
+            if name in _CLASS_METADATA_ATTRS:
                 continue  # structural names (some absent from the programmatic reference); always exempt
             if reference is _MISSING:
                 reference = _enum_machinery_class_dict(klass)
@@ -306,7 +306,7 @@ def _observable_class_dict_attr(klass: type) -> "str | None":
                 if _generated_attr_is_user_override(klass, name, member, None):
                     return name
                 continue
-            return name  # a user sunder/dunder hook (``_missing_`` / ``_repr_html_`` / ...)
+            return name  # a user sunder/dunder hook (`_missing_` / `_repr_html_` / ...)
         return name  # a user method / property / class var
     return None
 
@@ -320,7 +320,7 @@ def _enum_class_behavior_attr(enum_cls: type) -> "str | None":
         attr = _observable_class_dict_attr(klass)
         if attr is not None:
             return attr
-    enum_metacls: type = type(enum_cls)  # ``: type`` keeps ``__mro__`` an instance read
+    enum_metacls: type = type(enum_cls)  # `: type` keeps `__mro__` an instance read
     for mcls in enum_metacls.__mro__:
         if mcls in _FRAMEWORK_ENUM_METACLASSES:
             continue
@@ -343,19 +343,19 @@ def _reject_stateful_enum_member(value: Any) -> None:
         if extra is not None:
             member_name = getattr(member, "name", None) or "<value>"
             raise TypeError(
-                f"A ``Final`` field received a member of {cls.__module__}.{cls.__qualname__}: ``{member_name}`` "
-                f"has user-defined per-member state (e.g. attribute {extra!r}). A ``Final`` value is baked as a "
+                f"A `Final` field received a member of {cls.__module__}.{cls.__qualname__}: `{member_name}` "
+                f"has user-defined per-member state (e.g. attribute {extra!r}). A `Final` value is baked as a "
                 f"compile-time literal keyed by member identity, so per-member state a kernel could read (e.g. "
-                f"``cfg.mode.unit``) would not select a distinct specialization. Use a plain ``enum`` (state-free "
-                f"members), or bake the needed value as a separate ``Final`` field."
+                f"`cfg.mode.unit`) would not select a distinct specialization. Use a plain `enum` (state-free "
+                f"members), or bake the needed value as a separate `Final` field."
             )
     behavior = _enum_class_behavior_attr(cls)
     if behavior is not None:
         raise TypeError(
-            f"A ``Final`` field received a member of {cls.__module__}.{cls.__qualname__}, an ``enum`` class that "
-            f"defines observable class-level behavior (e.g. attribute {behavior!r}). ``module``/``qualname`` does "
+            f"A `Final` field received a member of {cls.__module__}.{cls.__qualname__}, an `enum` class that "
+            f"defines observable class-level behavior (e.g. attribute {behavior!r}). `module`/`qualname` does "
             f"not uniquely identify a dynamically created class, so two same-named enum classes (e.g. from a "
-            f"factory) whose ``{behavior}`` a kernel could read (``cfg.mode.{behavior}``) would select the same "
-            f"specialization. Use a plain ``enum`` (no user methods/properties/class vars), or bake the needed "
-            f"value as a separate ``Final`` field."
+            f"factory) whose `{behavior}` a kernel could read (`cfg.mode.{behavior}`) would select the same "
+            f"specialization. Use a plain `enum` (no user methods/properties/class vars), or bake the needed "
+            f"value as a separate `Final` field."
         )

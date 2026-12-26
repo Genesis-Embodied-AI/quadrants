@@ -254,7 +254,7 @@ def test_struct_arg_with_matrix():
         ret = a.a + a.b.b
         for i in range(3):
             for j in range(2):
-                ret += a.b.a[i, j] * (i + 1) * (j + 2)
+                qd.atomic_add(ret, a.b.a[i, j] * (i + 1) * (j + 2))
         return ret
 
     arg = s1(a=1, b=s0(a=mat(1, 2, 3, 4, 5, 6), b=123))
@@ -318,9 +318,93 @@ def test_arg_4k():
     def bar(a: vec1024) -> qd.i32:
         ret = 0
         for i in range(1024):
-            ret += a[i]
+            qd.atomic_add(ret, a[i])
 
         return ret
 
     a = vec1024([i for i in range(1024)])
     assert bar(a) == 523776
+
+
+@pytest.mark.parametrize("reorder", ["declarations", "launch"])
+@test_utils.test(arch=qd.cpu)
+def test_argument_values_follow_recorded_slots(reorder: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Check that reversing native declarations or launch traversal still sends each value to the correct slot.
+
+    Direct scalars, nested dataclass members, and ndarrays must keep their values distinct. Changing inputs on the
+    second call exercises an uncached launch using the same compiled kernel.
+    """
+    import dataclasses
+    import importlib
+    from typing import Any
+
+    kernel_module = importlib.import_module("quadrants.lang.kernel")
+    from quadrants.lang._kernel_launch_plan import (
+        ArgumentLaunchPlan,
+        KernelLaunchPlan,
+        LeafLaunchPlan,
+    )
+    from quadrants.lang.ast.ast_transformer_utils import FuncCompilePassContext
+    from quadrants.lang.ast.ast_transformers import function_def_transformer
+
+    if reorder == "declarations":
+        bind_kernel_arg = function_def_transformer.bind_kernel_arg
+        plans_by_name: dict[str, ArgumentLaunchPlan] = {}
+
+        def bind_in_reverse(
+            ctx: FuncCompilePassContext,
+            argument_name: str,
+            argument_type: Any,
+            this_arg_mem_spec_sig: tuple[Any, ...] | None,
+            arg_value: Any = None,
+        ) -> ArgumentLaunchPlan:
+            if not plans_by_name:
+                assert ctx.py_args is not None
+                assert ctx.arg_mem_spec_sigs is not None
+                for i in reversed(range(len(ctx.runtime_arg_metas))):
+                    arg_meta = ctx.runtime_arg_metas[i]
+                    plans_by_name[arg_meta.name] = bind_kernel_arg(
+                        ctx, arg_meta.name, arg_meta.annotation, ctx.arg_mem_spec_sigs[i], ctx.py_args[i]
+                    )
+            return plans_by_name.pop(argument_name)
+
+        monkeypatch.setattr(function_def_transformer, "bind_kernel_arg", bind_in_reverse)
+    else:
+        create_plan = kernel_module.create_kernel_launch_plan
+
+        def reverse_members(argument_launch_plan: ArgumentLaunchPlan) -> None:
+            if isinstance(argument_launch_plan, LeafLaunchPlan):
+                return
+
+            argument_launch_plan.members.reverse()
+            for _, member_launch_plan in argument_launch_plan.members:
+                reverse_members(member_launch_plan)
+
+        def create_reversed_plan(argument_launch_plans: list[ArgumentLaunchPlan | None]) -> KernelLaunchPlan:
+            plan = create_plan(argument_launch_plans)
+            for _, argument_launch_plan in plan:
+                reverse_members(argument_launch_plan)
+            return tuple(reversed(plan))
+
+        monkeypatch.setattr(kernel_module, "create_kernel_launch_plan", create_reversed_plan)
+
+    @dataclasses.dataclass(frozen=True)
+    class Inner:
+        value: int
+
+    @dataclasses.dataclass(frozen=True)
+    class State:
+        value: int
+        inner: Inner
+        unused: int = 99
+
+    @qd.kernel
+    def run(bias: qd.i32, state: State, array: qd.types.NDArray[qd.i32, 1]) -> qd.i32:
+        return bias + 10 * state.value + 100 * state.inner.value + 1000 * array[0]
+
+    array = qd.ndarray(qd.i32, shape=1)
+    array[0] = 4
+    state = State(2, Inner(3))
+    assert run(1, state, array) == 4321
+    array[0] = 6
+    assert run(8, state, array) == 6328
