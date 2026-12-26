@@ -3962,7 +3962,7 @@ def test_subgroup_shuffle_down_offset_32(dtype):
 @pytest.mark.parametrize("dtype", [qd.i32, qd.f32, qd.f64])
 @test_utils.test(arch=qd.gpu)
 def test_subgroup_shuffle_down_every_in_range_lane(dtype, offset):
-    """``shuffle_down(v, offset)`` reads lane ``i + offset`` on every lane where that is still in the subgroup,
+    """`shuffle_down(v, offset)` reads lane `i + offset` on every lane where that is still in the subgroup,
     including lanes whose source is in the next 16-lane row (e.g. lane 15 at offset 1)."""
     _skip_if_f64_unsupported(dtype)
     N = 64
@@ -3990,7 +3990,7 @@ def test_subgroup_shuffle_down_every_in_range_lane(dtype, offset):
 @pytest.mark.parametrize("log2_size", [1, 2, 3, 4, 5, 6])
 @test_utils.test(arch=qd.gpu)
 def test_subgroup_reduce_add_tiled_every_tile(log2_size):
-    """Lane 0 of every ``2**log2_size`` tile holds that tile's sum, not only the first tile."""
+    """Lane 0 of every `2**log2_size` tile holds that tile's sum, not only the first tile."""
     N = 64
     if 1 << log2_size > subgroup.group_size():
         pytest.skip(f"tile of {1 << log2_size} lanes exceeds subgroup_size={subgroup.group_size()}")

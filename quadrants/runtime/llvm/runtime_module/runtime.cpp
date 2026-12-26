@@ -1181,15 +1181,15 @@ f64 amdgpu_shuffle_down_f64(i32 offset, f64 value) {
   return u.d;
 }
 
-// ``shuffle_down`` for the reduction trees in ``reductions.py``, which only read lane 0 of each
-// ``2**log2_size`` tile. For offsets {1, 2, 4, 8} it emits one DPP ``row_shl:N`` (lane ``i`` reads lane ``i + N``
+// `shuffle_down` for the reduction trees in `reductions.py`, which only read lane 0 of each
+// `2**log2_size` tile. For offsets {1, 2, 4, 8} it emits one DPP `row_shl:N` (lane `i` reads lane `i + N`
 // within its 16-lane row); a lane whose source is in the next row keeps its own value. At offsets <= 8 every lane that
 // lane 0 of a tile still depends on reads from its own row (larger tiles fold their other rows in at offsets 32 and 16
 // first), so the tile result is unchanged. Offset 16 crosses a row and offset >= 32 crosses the wave half, so both use
-// the generic helper. Inline asm rather than ``__builtin_amdgcn_update_dpp`` because this file is compiled
-// to host bitcode and retargeted to amdgcn only at JIT time; ``offset`` folds to a constant after inlining. The
-// backend's hazard recognizer cannot see a DPP read inside inline asm, so ``s_nop 1`` supplies the 2 wait states GFX9
-// requires between a VALU write of ``value`` (usually the previous tree step's ``op``) and the DPP read of it.
+// the generic helper. Inline asm rather than `__builtin_amdgcn_update_dpp` because this file is compiled
+// to host bitcode and retargeted to amdgcn only at JIT time; `offset` folds to a constant after inlining. The
+// backend's hazard recognizer cannot see a DPP read inside inline asm, so `s_nop 1` supplies the 2 wait states GFX9
+// requires between a VALU write of `value` (usually the previous tree step's `op`) and the DPP read of it.
 i32 amdgpu_reduce_shuffle_down_i32(i32 offset, i32 value) {
 #if defined(ARCH_amdgpu) && (defined(__x86_64__) || defined(__i386__) || defined(__amdgcn__))
   i32 r = value;

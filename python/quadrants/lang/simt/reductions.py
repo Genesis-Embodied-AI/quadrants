@@ -40,10 +40,10 @@ from quadrants.types.primitive_types import i32, u32, u64
 
 
 def _tree_shuffle_down(value, offset):
-    """``shuffle_down`` for the lane-0 reduction trees below.  On AMDGPU, offsets 1, 2, 4 and 8 lower to a single DPP
-    ``row_shl``, which leaves lanes whose source is in the next 16-lane row with their own value.  Lane 0 of every
-    ``2**log2_size`` tile never reads such a lane, so only the partial values in the other lanes differ from
-    ``shuffle_down``."""
+    """`shuffle_down` for the lane-0 reduction trees below.  On AMDGPU, offsets 1, 2, 4 and 8 lower to a single DPP
+    `row_shl`, which leaves lanes whose source is in the next 16-lane row with their own value.  Lane 0 of every
+    `2**log2_size` tile never reads such a lane, so only the partial values in the other lanes differ from
+    `shuffle_down`."""
     if impl.current_cfg().arch == _qd_core.amdgpu:
         return impl.call_internal("amdgpu_reduce_shuffle_down", value, offset, with_runtime_context=False)
     return shuffle_down(value, offset)
