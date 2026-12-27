@@ -1,3 +1,4 @@
+#include "quadrants/rhi/llvm/llvm_device.h"
 #include <numeric>
 
 #include "quadrants/program/adstack_size_expr_eval.h"
@@ -52,6 +53,20 @@ Ndarray::Ndarray(Program *prog,
                  "not supported yet.");
   }
   ndarray_alloc_ = prog->allocate_memory_on_device(nelement_ * element_size_, prog->result_buffer);
+}
+
+Ndarray::Ndarray(Program *prog, void *device_ptr, DataType type, const std::vector<int> &shape_)
+    : dtype(type),
+      shape(shape_),
+      layout(ExternalArrayLayout::kNull),
+      nelement_(std::accumulate(shape_.begin(), shape_.end(), std::size_t(1), std::multiplies<>())),
+      element_size_(data_type_size(type)),
+      total_physical_shape_(shape_),
+      prog_(prog) {
+  QD_ASSERT(prog->compile_config().arch == Arch::cuda);
+  auto *device = dynamic_cast<LlvmDevice *>(prog->get_compute_device());
+  QD_ASSERT(device != nullptr);
+  ndarray_alloc_ = device->import_memory(device_ptr, nelement_ * element_size_);
 }
 
 Ndarray::Ndarray(DeviceAllocation &devalloc,
