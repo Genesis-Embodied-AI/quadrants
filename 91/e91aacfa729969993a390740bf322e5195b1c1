@@ -1,0 +1,21 @@
+python/quadrants/lang/_fast_caching/python_side_cache.py
+  s_e4256915ac18ee::t_949cb0a6a230a9 1,43-44,57-63,74
+tests/python/quadrants/lang/fast_caching/test_python_side_cache.py
+  s_e4256915ac18ee::t_d2db910d529179 1-102
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "91e91aacfa729969993a390740bf322e5195b1c1",
+  "prompts": {},
+  "sessions": {
+    "s_e4256915ac18ee": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bfc2f916-41d8-481b-b59b-a4833956bb35",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Trinity Chung <trinity.chung@genesis-ai.company>"
+    }
+  }
+}
