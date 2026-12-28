@@ -1,3 +1,4 @@
+import contextlib
 import json
 import os
 import tempfile
@@ -39,7 +40,8 @@ class PythonSideCache:
         """
         Updates file date/time.
         """
-        with open(filepath, "a"):
+        # Ignore a failed update rather than let it reach try_load, which would discard the value it has read.
+        with contextlib.suppress(OSError):
             os.utime(filepath, None)
 
     def store(self, fast_cache_key: str, value: str) -> None:
@@ -52,7 +54,13 @@ class PythonSideCache:
             f.write(value)
             f.flush()
             os.fsync(f.fileno())
-        os.replace(tmp_path, filepath)
+        try:
+            os.replace(tmp_path, filepath)
+        except OSError:
+            # Skip the store rather than fail the kernel call, since a later miss recompiles and stores again.
+            # Windows denies the replace while another process has the entry open.
+            with contextlib.suppress(OSError):
+                os.unlink(tmp_path)
 
     def try_load(self, fast_cache_key: str) -> str | None:
         filepath = self._get_filepath(fast_cache_key)
@@ -63,6 +71,6 @@ class PythonSideCache:
                 res = f.read()
             self._touch(filepath)
             return res
-        except (pydantic.ValidationError, json.JSONDecodeError, UnicodeDecodeError) as e:
+        except (OSError, pydantic.ValidationError, json.JSONDecodeError, UnicodeDecodeError) as e:
             warnings.warn(f"Failed to read from cache at {filepath} {e}")
         return None
