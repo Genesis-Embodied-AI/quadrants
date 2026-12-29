@@ -37,7 +37,7 @@ sys.path.insert(0, str(REPO_ROOT / "scripts"))
 # allows any CUDA 13.x. This is deliberately a hand-maintained copy of the SM->toolkit design in _fatbin_common.py so a
 # regression in that mapping is caught here instead of silently regenerating a bad header.
 EXPECTED_LAYOUT = {
-    "build_condition_kernel_fatbin": [("12.8", [90, 100, 120]), ("13.0+", [110])],
+    "build_condition_kernel_fatbin": [("12.8", [60, 70, 80, 90, 100, 120]), ("13.0+", [110])],
     "build_checkpoint_gate_fatbin": [("12.8", [90, 100, 120]), ("13.0+", [110])],
     "build_checkpoint_yield_check_fatbin": [("12.8", [60, 70, 80, 90, 100, 120]), ("13.0+", [110])],
 }
