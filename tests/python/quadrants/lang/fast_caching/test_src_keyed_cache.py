@@ -13,7 +13,7 @@ import quadrants as qd
 
 _KERNEL_COVERAGE = os.environ.get("QD_KERNEL_COVERAGE") == "1"
 import quadrants.lang
-from quadrants.lang._fast_caching import args_hasher
+from quadrants.lang._fast_caching import args_hasher, python_side_cache
 from quadrants.lang._kernel_types import KernelBatchedArgType, SrcKeyedCacheObservations
 
 from tests.helpers import test_utils
@@ -133,6 +133,41 @@ def test_src_keyed_cache_with_corruption(tmp_path: pathlib.Path) -> None:
             has_pure._primal._current_launch.compiled_kernel_data._debug_dump_to_string()
             == last_compiled_kernel_data_str
         )
+
+
+@pytest.mark.parametrize("operation", ["replace", "open", "utime"])
+@test_utils.test(arch=qd.cpu)
+def test_src_keyed_cache_file_access_error(
+    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch, operation: str
+) -> None:
+    """Check that a kernel runs when replacing, opening or updating the date of its cache files raises an `OSError`.
+
+    A cached kernel still loads when only the date update fails. No temporary file is left behind.
+    """
+
+    @qd.kernel(fastcache=True)
+    def increment(x: qd.types.ndarray()) -> None:
+        for i in x:
+            x[i] += 1
+
+    def run_kernel() -> None:
+        qd_init_same_arch(offline_cache_file_path=str(tmp_path), offline_cache=True)
+        x = qd.ndarray(qd.i32, (4,))
+        increment(x)
+        assert x.to_numpy().tolist() == [1, 1, 1, 1]
+
+    def raise_os_error(*args: object, **kwargs: object) -> None:
+        raise OSError("Injected failure")
+
+    # Opening an entry and updating its date only happen on a load, which needs an entry stored by an earlier run.
+    if operation != "replace":
+        run_kernel()
+    target = python_side_cache if operation == "open" else python_side_cache.os
+    monkeypatch.setattr(target, operation, raise_os_error, raising=False)
+    run_kernel()
+
+    assert increment._primal.src_keyed_cache_observations.cache_loaded == (operation == "utime")
+    assert not list(tmp_path.glob("python_side_cache/*.tmp"))
 
 
 # Should be enough to run these on cpu I think, and anything involving
